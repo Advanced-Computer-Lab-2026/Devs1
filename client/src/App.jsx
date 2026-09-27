@@ -1,27 +1,206 @@
-import { useEffect, useState } from "react";
-import api from "./api/axios";
+import { useState } from "react";
+import { Navigate, Route, Routes, Link, useLocation, useNavigate } from "react-router-dom";
+import { getApiErrorMessage, requestPasswordReset, resetPassword } from "./api/authApi";
+import { useAuth } from "./context/useAuth";
+import "./App.css";
 
-function App() {
-  const [message, setMessage] = useState("");
+function BrandMark() {
+  return <span className="brand-mark" aria-hidden="true"><span>U</span></span>;
+}
 
-  useEffect(() => {
-    api
-      .get("/")
-      .then((response) => {
-        setMessage(response.data.message);
-      })
-      .catch((error) => {
-        console.error("Error connecting to backend:", error);
-        setMessage("Could not connect to backend");
-      });
-  }, []);
+function AuthLayout({ children, title, description, step }) {
+  return (
+    <main className="auth-shell">
+      <section className="auth-visual" aria-label="University Schedule Management System">
+        <div className="visual-topline"><BrandMark /><span>University Schedule<br />Management System</span></div>
+        <div className="visual-copy">
+          <p className="kicker">GUC · ONE CAMPUS VIEW</p>
+          <h1>Make room for<br /><em>what matters.</em></h1>
+          <p>Schedules, courses, and campus access gathered in one calm place.</p>
+        </div>
+        <div className="schedule-preview" aria-hidden="true">
+          <div className="preview-bar"><span>My schedule</span><span>Week 04</span></div>
+          <div className="preview-grid">
+            <span>08:00</span><i /><i /><i /><span>10:00</span><b /><i /><i /><span>12:00</span><i /><b /><i />
+          </div>
+        </div>
+        <div className="visual-footer"><span className="status-dot" /> Secure access for every GUC role</div>
+      </section>
+      <section className="auth-area">
+        <div className="auth-card">
+          <div className="mobile-brand"><BrandMark /><span>University Schedule</span></div>
+          <div className="step-label">{step}</div>
+          <h2>{title}</h2>
+          <p className="form-description">{description}</p>
+          {children}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Feedback({ message, type = "error" }) {
+  return message ? <p className={`feedback feedback-${type}`} role="status">{message}</p> : null;
+}
+
+function LoginPage() {
+  const { login, isAuthenticated } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [message, setMessage] = useState(location.state?.message || "");
+  const [loading, setLoading] = useState(false);
+
+  if (isAuthenticated) return <Navigate to="/home" replace />;
+
+  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setMessage("");
+    setLoading(true);
+    try {
+      await login(form.email, form.password);
+      navigate("/home", { replace: true });
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to log in. Please check your details."));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div>
-      <h1>Devs1</h1>
-      <p>{message}</p>
-    </div>
+    <AuthLayout step="01 / ACCESS" title="Welcome back." description="Sign in with your GUC credentials to continue.">
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label htmlFor="email">GUC email</label>
+        <input id="email" name="email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={form.email} onChange={update} required />
+        <label htmlFor="password">Password</label>
+        <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={update} required />
+        <button className="primary-button" type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
+      </form>
+      <Feedback message={message} />
+      <Link className="text-link centered-link" to="/forgot-password">Forgot password?</Link>
+    </AuthLayout>
   );
+}
+
+function ForgotPasswordPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setMessage("");
+    setLoading(true);
+    try {
+      await requestPasswordReset(email);
+      navigate("/reset-password", { state: { email } });
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to request a password reset."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthLayout step="02 / RECOVERY" title="Reset access." description="We will send a one-time code to your GUC email.">
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label htmlFor="reset-email">GUC email</label>
+        <input id="reset-email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        <button className="primary-button" type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
+      </form>
+      <Feedback message={message} />
+      <Link className="text-link centered-link" to="/login">Back to login</Link>
+    </AuthLayout>
+  );
+}
+
+function ResetPasswordPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ email: location.state?.email || "", otp: "", newPassword: "", confirmPassword: "" });
+  const [message, setMessage] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (form.newPassword !== form.confirmPassword) {
+      setMessage("Passwords do not match.");
+      return;
+    }
+    setMessage("");
+    setLoading(true);
+    try {
+      await resetPassword(form.email, form.otp, form.newPassword);
+      setSuccess(true);
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to reset your password."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (success) {
+    return (
+      <AuthLayout step="03 / COMPLETE" title="You are all set." description="Your password has been updated successfully.">
+        <div className="success-panel"><span className="success-icon">✓</span><p>You can now sign in with your new password.</p></div>
+        <button className="primary-button" type="button" onClick={() => navigate("/login", { replace: true, state: { message: "Password reset successful. You can now log in." } })}>Return to login <span aria-hidden="true">→</span></button>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout step="03 / VERIFY" title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password.">
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label htmlFor="otp">One-time password</label>
+        <input id="otp" name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" placeholder="000000" value={form.otp} onChange={update} required />
+        <label htmlFor="new-password">New password</label>
+        <input id="new-password" name="newPassword" type="password" autoComplete="new-password" placeholder="Choose a new password" value={form.newPassword} onChange={update} required />
+        <label htmlFor="confirm-password">Confirm password</label>
+        <input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Repeat your new password" value={form.confirmPassword} onChange={update} required />
+        <button className="primary-button" type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
+      </form>
+      <Feedback message={message} />
+      <Link className="text-link centered-link" to="/login">Back to login</Link>
+    </AuthLayout>
+  );
+}
+
+function HomePage() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+
+  const handleLogout = async () => {
+    setLoading(true);
+    await logout();
+    navigate("/login", { replace: true });
+  };
+
+  return (
+    <main className="home-shell">
+      <header className="home-header"><div className="home-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div><span className="secure-label"><span className="status-dot" /> Secure session</span></header>
+      <section className="home-content">
+        <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
+        <h1>Welcome, {user.fullName.split(" ")[0]}.</h1>
+        <p className="home-intro">Your account is ready. More of your university workspace will appear here as you move through the system.</p>
+        <div className="identity-card"><div className="avatar">{user.fullName.charAt(0)}</div><div><p className="identity-name">{user.fullName}</p><p className="identity-email">{user.email}</p></div><span className="role-pill">{user.role}</span></div>
+        <button className="primary-button logout-button" type="button" onClick={handleLogout} disabled={loading}>{loading ? "Logging out..." : "Log out"}<span aria-hidden="true">↗</span></button>
+      </section>
+    </main>
+  );
+}
+
+function ProtectedRoute({ children }) {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? children : <Navigate to="/login" replace />;
+}
+
+function App() {
+  return <Routes><Route path="/login" element={<LoginPage />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>;
 }
 
 export default App;

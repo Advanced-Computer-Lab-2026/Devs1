@@ -1,184 +1,178 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
-
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
+:root {
+  --navy: #152b57;
+  --ink: #1e3156;
+  --muted: #72809c;
+  --blue: #526ed4;
+  --blue-soft: #e4ebff;
+  --line: #dbe3f4;
+  --surface: #ffffff;
+  --canvas: #f5f8ff;
+  --success: #36a67b;
 }
 
-.hero {
+* { box-sizing: border-box; }
+
+button, input { font: inherit; }
+
+.auth-shell {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(360px, 0.92fr) minmax(460px, 1.08fr);
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+.auth-visual {
   position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
   display: flex;
+  min-height: 100svh;
   flex-direction: column;
-  gap: 25px;
-  place-content: center;
+  overflow: hidden;
+  padding: 48px clamp(34px, 6vw, 88px) 38px;
+  background: var(--navy);
+  color: #fff;
+}
+
+.auth-visual::before,
+.auth-visual::after {
+  position: absolute;
+  content: "";
+  border: 1px solid rgba(179, 198, 255, 0.18);
+  border-radius: 50%;
+}
+
+.auth-visual::before { width: 540px; height: 540px; right: -280px; top: 16%; }
+.auth-visual::after { width: 720px; height: 720px; right: -390px; top: 8%; }
+
+.visual-topline,
+.home-brand,
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  font: 700 14px/1.15 "Avenir Next", "Trebuchet MS", sans-serif;
+  letter-spacing: 0.2px;
+}
+
+.brand-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
   place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #7792ed, #405dbd);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  color: #fff;
+  font: 700 23px Georgia, serif;
 }
 
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
+.visual-copy { position: relative; z-index: 1; margin: auto 0 52px; max-width: 480px; }
+.kicker,
+.step-label {
+  margin: 0 0 18px;
+  color: #91a9ff;
+  font: 700 11px/1.2 "Avenir Next", "Trebuchet MS", sans-serif;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
 }
 
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
+.visual-copy h1,
+.home-content h1 {
+  margin: 0;
+  color: #fff;
+  font: 400 clamp(42px, 5vw, 76px)/0.99 Georgia, serif;
+  letter-spacing: 0;
 }
 
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
+.visual-copy h1 em { color: #99b1ff; font-style: normal; }
+.visual-copy p:not(.kicker) { max-width: 340px; margin: 25px 0 0; color: #b8c6e9; font: 16px/1.6 "Avenir Next", "Trebuchet MS", sans-serif; }
 
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
-}
-
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
-}
-
-.ticks {
+.schedule-preview {
   position: relative;
-  width: 100%;
+  z-index: 1;
+  width: min(100%, 490px);
+  padding: 16px;
+  border: 1px solid rgba(187, 204, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px rgba(5, 16, 48, 0.25);
+  backdrop-filter: blur(8px);
+}
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
+.preview-bar { display: flex; justify-content: space-between; margin-bottom: 14px; color: #d8e1ff; font: 700 11px "Avenir Next", sans-serif; text-transform: uppercase; letter-spacing: 0.8px; }
+.preview-grid { display: grid; grid-template-columns: 44px repeat(3, 1fr); grid-auto-rows: 32px; gap: 6px; color: #9eb3ef; font: 10px "Avenir Next", sans-serif; }
+.preview-grid i, .preview-grid b { display: block; border-radius: 4px; background: rgba(150, 174, 255, 0.16); }
+.preview-grid b { background: #6c87ec; box-shadow: 0 4px 12px rgba(108, 135, 236, 0.35); }
+.visual-footer { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin-top: 28px; color: #8ea2d5; font: 11px "Avenir Next", sans-serif; }
+.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px rgba(54, 166, 123, 0.14); }
 
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
-  }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
-  }
+.auth-area { display: grid; min-height: 100svh; place-items: center; padding: 42px 7vw; }
+.auth-card { width: min(100%, 440px); animation: enter 500ms ease both; }
+.mobile-brand { display: none; color: var(--navy); }
+.mobile-brand .brand-mark { color: #fff; }
+.auth-card .step-label { color: var(--blue); }
+.auth-card h2 { margin: 0 0 12px; color: var(--navy); font: 400 clamp(40px, 5vw, 58px)/1 Georgia, serif; }
+.form-description { margin: 0 0 34px; color: var(--muted); font: 15px/1.6 "Avenir Next", "Trebuchet MS", sans-serif; }
+.auth-form { display: grid; gap: 10px; }
+.auth-form label { margin-top: 11px; color: var(--ink); font: 700 11px/1.2 "Avenir Next", "Trebuchet MS", sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+.auth-form input { width: 100%; border: 1px solid var(--line); border-radius: 5px; padding: 14px 15px; outline: none; background: var(--surface); color: var(--ink); font: 15px "Avenir Next", "Trebuchet MS", sans-serif; box-shadow: 0 5px 18px rgba(35, 64, 125, 0.04); }
+.auth-form input::placeholder { color: #a3aec3; }
+.auth-form input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(82, 110, 212, 0.13); }
+.primary-button { display: flex; width: 100%; align-items: center; justify-content: space-between; margin-top: 20px; border: 0; border-radius: 5px; padding: 15px 18px; background: var(--blue); color: #fff; cursor: pointer; font: 700 13px "Avenir Next", "Trebuchet MS", sans-serif; letter-spacing: 0.7px; text-transform: uppercase; box-shadow: 0 8px 20px rgba(82, 110, 212, 0.22); transition: transform 180ms ease, background 180ms ease; }
+.primary-button:hover { transform: translateY(-2px); background: #405dbd; }
+.primary-button:disabled { cursor: wait; opacity: 0.7; transform: none; }
+.primary-button span { font-size: 20px; font-weight: 400; line-height: 0; }
+.text-link { color: var(--blue); font: 700 13px "Avenir Next", "Trebuchet MS", sans-serif; text-decoration: none; }
+.text-link:hover { color: var(--navy); text-decoration: underline; }
+.centered-link { display: block; margin-top: 24px; text-align: center; }
+.feedback { margin: 20px 0 0; padding: 11px 13px; border-radius: 4px; font: 13px/1.4 "Avenir Next", "Trebuchet MS", sans-serif; }
+.feedback-error { background: #fff0f0; color: #b54252; }
+.feedback-success { background: #edf9f4; color: #287e5e; }
+.success-panel { display: flex; align-items: center; gap: 14px; margin: 28px 0 4px; padding: 15px; border: 1px solid #ccebdd; border-radius: 5px; background: #f1fbf6; color: #32775d; font: 13px/1.4 "Avenir Next", sans-serif; }
+.success-panel p { margin: 0; }
+.success-icon { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; background: var(--success); color: #fff; font-weight: 700; }
+
+.home-shell { min-height: 100svh; background: var(--canvas); color: var(--ink); }
+.home-header { display: flex; align-items: center; justify-content: space-between; padding: 26px clamp(24px, 7vw, 100px); border-bottom: 1px solid var(--line); background: #fff; }
+.home-brand { color: var(--navy); }
+.home-brand .brand-mark { color: #fff; }
+.secure-label { display: flex; align-items: center; gap: 9px; color: var(--muted); font: 12px "Avenir Next", sans-serif; }
+.home-content { width: min(100%, 820px); margin: 0 auto; padding: 100px 24px; }
+.home-content .kicker { color: var(--blue); }
+.home-content h1 { color: var(--navy); font-size: clamp(48px, 7vw, 84px); }
+.home-intro { max-width: 530px; margin: 22px 0 48px; color: var(--muted); font: 16px/1.65 "Avenir Next", sans-serif; }
+.identity-card { display: flex; align-items: center; gap: 15px; padding: 18px; border: 1px solid var(--line); border-radius: 6px; background: #fff; box-shadow: 0 12px 30px rgba(35, 64, 125, 0.06); }
+.avatar { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 50%; background: var(--blue-soft); color: var(--blue); font: 700 21px Georgia, serif; }
+.identity-name { margin: 0 0 4px; color: var(--navy); font: 700 15px "Avenir Next", sans-serif; }
+.identity-email { margin: 0; color: var(--muted); font: 12px "Avenir Next", sans-serif; }
+.role-pill { margin-left: auto; border-radius: 4px; padding: 7px 10px; background: var(--blue-soft); color: var(--blue); font: 700 10px "Avenir Next", sans-serif; letter-spacing: 0.8px; }
+.logout-button { width: 150px; margin-top: 30px; }
+
+@keyframes enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 820px) {
+  .auth-shell { display: block; }
+  .auth-visual { min-height: 235px; padding: 24px; }
+  .visual-copy, .schedule-preview, .visual-footer { display: none; }
+  .visual-topline { font-size: 13px; }
+  .auth-area { min-height: calc(100svh - 235px); padding: 54px 24px; }
+  .mobile-brand { display: flex; margin-bottom: 40px; }
+}
+
+@media (max-width: 520px) {
+  .auth-visual { min-height: 185px; }
+  .auth-area { min-height: calc(100svh - 185px); padding: 38px 20px; }
+  .mobile-brand { margin-bottom: 32px; }
+  .auth-card h2 { font-size: 44px; }
+  .home-header { padding: 20px; }
+  .home-brand { font-size: 12px; }
+  .home-brand .brand-mark { width: 36px; height: 36px; }
+  .secure-label { font-size: 0; }
+  .home-content { padding: 72px 20px; }
+  .home-content h1 { font-size: 54px; }
+  .identity-card { align-items: flex-start; flex-wrap: wrap; }
+  .role-pill { width: 100%; margin-left: 63px; text-align: center; }
 }

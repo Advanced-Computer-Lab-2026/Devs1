@@ -35,7 +35,12 @@ const studentSchema = new mongoose.Schema(
       enum: ["CS", "DMET"],
       required: true,
     },
-
+    gpa: {
+        type: Number,
+        required: true,
+        min: 0,
+        max: 4,
+    },
     currentSemester: {
       type: Number,
       required: true,
