@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Navigate, Route, Routes, Link, useLocation, useNavigate } from "react-router-dom";
 import { getApiErrorMessage, requestPasswordReset, resetPassword } from "./api/authApi";
 import { useAuth } from "./context/useAuth";
+import CourseOfferingListPage from "./pages/CourseOfferingListPage";
+import CourseOfferingFormPage from "./pages/CourseOfferingFormPage";
 import "./App.css";
+import "./pages/courseOffering.css";
 
 function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><span>U</span></span>;
@@ -173,6 +176,8 @@ function HomePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  // Only administrators get a way in; the server still enforces this with 403.
+  const isAdministrator = user.role === "ADMINISTRATOR";
 
   const handleLogout = async () => {
     setLoading(true);
@@ -188,6 +193,13 @@ function HomePage() {
         <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
         <h1>Welcome, {user.fullName.split(" ")[0]}.</h1>
         <p className="home-intro">Your account is ready. More of your university workspace will appear here as you move through the system.</p>
+        {isAdministrator ? (
+          <div className="home-nav">
+            <Link className="primary-button home-cta" to="/admin/course-offerings">
+              Manage course offerings <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        ) : null}
       </section>
     </main>
   );
@@ -199,7 +211,7 @@ function ProtectedRoute({ children }) {
 }
 
 function App() {
-  return <Routes><Route path="/login" element={<LoginPage />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>;
+  return <Routes><Route path="/login" element={<LoginPage />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} /><Route path="/admin/course-offerings" element={<ProtectedRoute><CourseOfferingListPage /></ProtectedRoute>} /><Route path="/admin/course-offerings/new" element={<ProtectedRoute><CourseOfferingFormPage /></ProtectedRoute>} /><Route path="/admin/course-offerings/:offeringId/edit" element={<ProtectedRoute><CourseOfferingFormPage /></ProtectedRoute>} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>;
 }
 
 export default App;
