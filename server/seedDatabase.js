@@ -8,7 +8,7 @@ const Student = require("./src/models/Student");
 const Advisor = require("./src/models/Advisor");
 
 const users = [
-  // 10 Advising Students
+  // 11 Advising Students
   {
     username: "student10001",
     fullName: "Ahmed Hassan",
@@ -254,6 +254,23 @@ const users = [
     currentSemester: 2,
     academicStanding: "GOOD_ACADEMIC_STANDING",
     enrollmentStatus: "INACTIVE",
+  },
+},
+ {
+  username: "student10012",
+  fullName: "extratestuser",
+  email: "testuser@student.guc.edu.eg",
+  role: "STUDENT",
+  accountStatus: "ACTIVE",
+  student: {
+    studentId: "61-11111",
+    studentType: "ADVISING",
+    faculty: "MET",
+    major: "CS",
+    gpa: 2.3,
+    currentSemester: 2,
+    academicStanding: "GOOD_ACADEMIC_STANDING",
+    enrollmentStatus: "ACTIVE",
   },
 },
 ];
