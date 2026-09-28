@@ -71,9 +71,9 @@ function LoginPage() {
   return (
     <AuthLayout step="01 / ACCESS" title="Welcome back." description="Sign in with your GUC credentials to continue.">
       <form className="auth-form" onSubmit={handleSubmit}>
-        <label htmlFor="email">GUC email</label>
+        <label htmlFor="email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="email" name="email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={form.email} onChange={update} required />
-        <label htmlFor="password">Password</label>
+        <label htmlFor="password">Password <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={update} required />
         <button className="primary-button" type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
       </form>

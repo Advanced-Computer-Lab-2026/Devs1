@@ -118,6 +118,7 @@ button, input { font: inherit; }
 .form-description { margin: 0 0 34px; color: var(--muted); font: 15px/1.6 "Avenir Next", "Trebuchet MS", sans-serif; }
 .auth-form { display: grid; gap: 10px; }
 .auth-form label { margin-top: 11px; color: var(--ink); font: 700 11px/1.2 "Avenir Next", "Trebuchet MS", sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+.required-marker { margin-left: 3px; color: #c93645; }
 .auth-form input { width: 100%; border: 1px solid var(--line); border-radius: 5px; padding: 14px 15px; outline: none; background: var(--surface); color: var(--ink); font: 15px "Avenir Next", "Trebuchet MS", sans-serif; box-shadow: 0 5px 18px rgba(35, 64, 125, 0.04); }
 .auth-form input::placeholder { color: #a3aec3; }
 .auth-form input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(82, 110, 212, 0.13); }
