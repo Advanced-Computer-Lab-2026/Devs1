@@ -4,6 +4,8 @@ import { getApiErrorMessage, requestPasswordReset, resetPassword } from "./api/a
 import { useAuth } from "./context/useAuth";
 import CourseOfferingListPage from "./pages/CourseOfferingListPage";
 import CourseOfferingFormPage from "./pages/CourseOfferingFormPage";
+import AcademicTermsPage from "./pages/AcademicTermsPage";
+import CourseCataloguePage from "./pages/CourseCataloguePage";
 import "./App.css";
 import "./pages/courseOffering.css";
 
@@ -187,9 +189,22 @@ function HomePage() {
 
   return (
     <main className="home-shell">
-      <header className="home-header"><button className="primary-button logout-button" type="button" onClick={handleLogout} disabled={loading}><span aria-hidden="true">←</span>{loading ? "Logging out..." : "Log out"}</button><div className="home-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div><div className="home-header-actions"><span className="secure-label"><span className="status-dot" /> Secure session</span></div></header>
+      <header className="home-header">
+        <button className="primary-button logout-button" type="button" onClick={handleLogout} disabled={loading}>
+          <span aria-hidden="true">←</span>{loading ? "Logging out..." : "Log out"}
+        </button>
+        <div className="home-brand">
+          <BrandMark />
+          <span>University Schedule<br /><strong>Management System</strong></span>
+        </div>
+        <div className="home-header-actions">
+          <span className="secure-label"><span className="status-dot" /> Secure session</span>
+        </div>
+      </header>
+
+
+
       <section className="home-content">
-        <div className="identity-card"><div className="avatar">{user.fullName.charAt(0)}</div><div><p className="identity-name">{user.fullName}</p><p className="identity-email">{user.email}</p></div><span className="role-pill">{user.role}</span></div>
         <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
         <h1>Welcome, {user.fullName.split(" ")[0]}.</h1>
         <p className="home-intro">Your account is ready. More of your university workspace will appear here as you move through the system.</p>
@@ -200,6 +215,44 @@ function HomePage() {
             </Link>
           </div>
         ) : null}
+        <p className="home-intro">
+          Your account is ready. More of your university workspace will appear here as you move through the system.
+        </p>
+        <div className="identity-card">
+          <div className="avatar">{user.fullName.charAt(0)}</div>
+          <div>
+            <p className="identity-name">{user.fullName}</p>
+            <p className="identity-email">{user.email}</p>
+          </div>
+          <span className="role-pill">{user.role}</span>
+        </div>
+
+        {/* Administrator Quick Action Card */}
+        {user.role === "ADMINISTRATOR" && (
+          <div className="admin-action-card">
+            <div>
+              <h3>Academic Terms & Deadlines</h3>
+              <p>Create new terms, adjust teaching dates, and configure advising/schedule-swap deadlines.</p>
+            </div>
+            <Link to="/admin/terms" className="admin-nav-button">
+              Manage Terms <span>→</span>
+            </Link>
+          </div>
+        )}
+
+        {/* Course Catalogue Quick Action Card */}
+        {user.role === "ADMINISTRATOR" && (
+          <div className="admin-action-card">
+            <div>
+              <h3>Course Catalogue</h3>
+              <p>Browse, search, and manage the university's complete catalogue of core, elective, and humanities courses.</p>
+            </div>
+            <Link to="/courses" className="admin-nav-button">
+              View Catalogue <span>→</span>
+            </Link>
+          </div>
+        )}
+
       </section>
     </main>
   );
@@ -210,8 +263,47 @@ function ProtectedRoute({ children }) {
   return isAuthenticated ? children : <Navigate to="/login" replace />;
 }
 
+function AdminRoute({ children }) {
+  const { isAuthenticated, user } = useAuth();
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (user?.role !== "ADMINISTRATOR") return <Navigate to="/home" replace />;
+  return children;
+}
+
 function App() {
   return <Routes><Route path="/login" element={<LoginPage />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} /><Route path="/admin/course-offerings" element={<ProtectedRoute><CourseOfferingListPage /></ProtectedRoute>} /><Route path="/admin/course-offerings/new" element={<ProtectedRoute><CourseOfferingFormPage /></ProtectedRoute>} /><Route path="/admin/course-offerings/:offeringId/edit" element={<ProtectedRoute><CourseOfferingFormPage /></ProtectedRoute>} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>;
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route
+        path="/home"
+        element={
+          <ProtectedRoute>
+            <HomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/terms"
+        element={
+          <AdminRoute>
+            <AcademicTermsPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/courses"
+        element={
+          <ProtectedRoute>
+            <CourseCataloguePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>
+  );
 }
 
 export default App;

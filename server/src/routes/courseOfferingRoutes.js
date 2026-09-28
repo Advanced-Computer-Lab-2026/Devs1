@@ -16,12 +16,12 @@ const {
   validateListOfferingsQuery,
 } = require("../validators/courseOfferingValidator");
 const authMiddleware = require("../middleware/authMiddleware");
-const { allowRoles } = require("../middleware/roleMiddleware");
+const { requireRole } = require("../middleware/roleMiddleware");
 
 const router = express.Router();
 
 
-const administratorOnly = allowRoles("ADMINISTRATOR");
+const administratorOnly = requireRole("ADMINISTRATOR");
 
 router.get("/", authMiddleware, administratorOnly, validateListOfferingsQuery, list);
 router.get(
