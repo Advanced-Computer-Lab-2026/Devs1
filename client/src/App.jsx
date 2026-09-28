@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, Link, useLocation, useNavigate } from "react-r
 import { getApiErrorMessage, requestPasswordReset, resetPassword } from "./api/authApi";
 import { useAuth } from "./context/useAuth";
 import AcademicTermsPage from "./pages/AcademicTermsPage";
+import CourseCataloguePage from "./pages/CourseCataloguePage";
 import "./App.css";
 
 function BrandMark() {
@@ -196,7 +197,14 @@ function HomePage() {
         </div>
       </header>
 
+
+
       <section className="home-content">
+        <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
+        <h1>Welcome, {user.fullName.split(" ")[0]}.</h1>
+        <p className="home-intro">
+          Your account is ready. More of your university workspace will appear here as you move through the system.
+        </p>
         <div className="identity-card">
           <div className="avatar">{user.fullName.charAt(0)}</div>
           <div>
@@ -219,11 +227,19 @@ function HomePage() {
           </div>
         )}
 
-        <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
-        <h1>Welcome, {user.fullName.split(" ")[0]}.</h1>
-        <p className="home-intro">
-          Your account is ready. More of your university workspace will appear here as you move through the system.
-        </p>
+        {/* Course Catalogue Quick Action Card */}
+        {user.role === "ADMINISTRATOR" && (
+          <div className="admin-action-card">
+            <div>
+              <h3>Course Catalogue</h3>
+              <p>Browse, search, and manage the university's complete catalogue of core, elective, and humanities courses.</p>
+            </div>
+            <Link to="/courses" className="admin-nav-button">
+              View Catalogue <span>→</span>
+            </Link>
+          </div>
+        )}
+
       </section>
     </main>
   );
@@ -261,6 +277,14 @@ function App() {
           <AdminRoute>
             <AcademicTermsPage />
           </AdminRoute>
+        }
+      />
+      <Route
+        path="/courses"
+        element={
+          <ProtectedRoute>
+            <CourseCataloguePage />
+          </ProtectedRoute>
         }
       />
       <Route path="*" element={<Navigate to="/login" replace />} />
