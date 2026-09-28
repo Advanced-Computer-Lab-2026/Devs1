@@ -245,6 +245,16 @@ const users = [
   email: "inactive10001@student.guc.edu.eg",
   role: "STUDENT",
   accountStatus: "INACTIVE",
+  student: {
+    studentId: "61-10011",
+    studentType: "ADVISING",
+    faculty: "MET",
+    major: "CS",
+    gpa: 2.3,
+    currentSemester: 2,
+    academicStanding: "GOOD_ACADEMIC_STANDING",
+    enrollmentStatus: "INACTIVE",
+  },
 },
 ];
 
@@ -257,41 +267,47 @@ const seedDatabase = async () => {
     const passwordHash = await bcrypt.hash("Test1234!", 10);
 
     for (const data of users) {
-      const existingUser = await User.findOne({ email: data.email });
-
-      if (existingUser) {
-        console.log(`User already exists: ${data.email}`);
-        continue;
-      }
-
-      const user = await User.create({
-        username: data.username,
-        fullName: data.fullName,
-        email: data.email,
-        passwordHash,
-        role: data.role,
-        accountStatus: data.accountStatus,
-      });
+      const user = await User.findOneAndUpdate(
+        { email: data.email },
+        {
+          $set: {
+            username: data.username,
+            fullName: data.fullName,
+            role: data.role,
+            accountStatus: data.accountStatus,
+          },
+          $setOnInsert: { passwordHash },
+        },
+        { new: true, upsert: true, runValidators: true }
+      );
 
       if (data.student) {
-        await Student.create({
-          user: user._id,
-          ...data.student,
-        });
+        await Student.findOneAndUpdate(
+          { user: user._id },
+          { $set: data.student },
+          { upsert: true, new: true, runValidators: true }
+        );
       }
 
       if (data.advisor) {
-        await Advisor.create({
-          user: user._id,
-          advisingSystemStatus: "ACTIVE",
-        });
+        await Advisor.findOneAndUpdate(
+          { user: user._id },
+          { $set: { advisingSystemStatus: "ACTIVE" } },
+          { upsert: true, new: true, runValidators: true }
+        );
       }
 
-      console.log(`Created: ${data.email}`);
+      console.log(`Ensured: ${data.email}`);
     }
 
+    const counts = await User.aggregate([
+      { $match: { email: { $in: users.map(({ email }) => email) } } },
+      { $group: { _id: "$role", count: { $sum: 1 } } },
+    ]);
+    console.log("Seeded role counts:", counts);
+
     console.log("\nDatabase seeding completed.");
-    console.log("Test password for all accounts: Test1234!");
+    console.log("Test password for newly created accounts: Test1234!");
   } catch (error) {
     console.error("Seeding failed:", error.message);
   } finally {
