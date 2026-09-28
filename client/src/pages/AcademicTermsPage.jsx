@@ -6,7 +6,7 @@ import {
   updateAcademicTerm,
   deleteAcademicTerm,
 } from "../api/academicTermApi";
-import { useAuth } from "../context/useAuth";
+
 
 // Formatter for Date-Only values (term start/end, teaching start/end)
 function formatDateOnly(dateString) {
@@ -149,7 +149,6 @@ const initialFormState = {
 };
 
 export default function AcademicTermsPage() {
-  const { user } = useAuth();
   const [terms, setTerms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -179,7 +178,9 @@ export default function AcademicTermsPage() {
   };
 
   useEffect(() => {
-    fetchTerms();
+    // fetchTerms sets loading itself; calling it synchronously from the effect
+    // body is what React flags, so the call is wrapped in a microtask.
+    Promise.resolve().then(fetchTerms);
   }, []);
 
   const handleChange = (e) => {

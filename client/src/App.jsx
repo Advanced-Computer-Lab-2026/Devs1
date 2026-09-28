@@ -4,6 +4,7 @@ import { getApiErrorMessage, requestPasswordReset, resetPassword } from "./api/a
 import { useAuth } from "./context/useAuth";
 import CourseOfferingListPage from "./pages/CourseOfferingListPage";
 import CourseOfferingFormPage from "./pages/CourseOfferingFormPage";
+import CourseOfferingDetailPage from "./pages/CourseOfferingDetailPage";
 import AcademicTermsPage from "./pages/AcademicTermsPage";
 import CourseCataloguePage from "./pages/CourseCataloguePage";
 import "./App.css";
@@ -215,9 +216,6 @@ function HomePage() {
             </Link>
           </div>
         ) : null}
-        <p className="home-intro">
-          Your account is ready. More of your university workspace will appear here as you move through the system.
-        </p>
         <div className="identity-card">
           <div className="avatar">{user.fullName.charAt(0)}</div>
           <div>
@@ -227,8 +225,8 @@ function HomePage() {
           <span className="role-pill">{user.role}</span>
         </div>
 
-        {/* Administrator Quick Action Card */}
-        {user.role === "ADMINISTRATOR" && (
+        {/* Academic Terms Quick Action Card */}
+        {isAdministrator && (
           <div className="admin-action-card">
             <div>
               <h3>Academic Terms & Deadlines</h3>
@@ -241,7 +239,7 @@ function HomePage() {
         )}
 
         {/* Course Catalogue Quick Action Card */}
-        {user.role === "ADMINISTRATOR" && (
+        {isAdministrator && (
           <div className="admin-action-card">
             <div>
               <h3>Course Catalogue</h3>
@@ -271,7 +269,6 @@ function AdminRoute({ children }) {
 }
 
 function App() {
-  return <Routes><Route path="/login" element={<LoginPage />} /><Route path="/forgot-password" element={<ForgotPasswordPage />} /><Route path="/reset-password" element={<ResetPasswordPage />} /><Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} /><Route path="/admin/course-offerings" element={<ProtectedRoute><CourseOfferingListPage /></ProtectedRoute>} /><Route path="/admin/course-offerings/new" element={<ProtectedRoute><CourseOfferingFormPage /></ProtectedRoute>} /><Route path="/admin/course-offerings/:offeringId/edit" element={<ProtectedRoute><CourseOfferingFormPage /></ProtectedRoute>} /><Route path="*" element={<Navigate to="/login" replace />} /></Routes>;
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -299,6 +296,38 @@ function App() {
           <ProtectedRoute>
             <CourseCataloguePage />
           </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/course-offerings"
+        element={
+          <AdminRoute>
+            <CourseOfferingListPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/course-offerings/new"
+        element={
+          <AdminRoute>
+            <CourseOfferingFormPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/course-offerings/:offeringId"
+        element={
+          <AdminRoute>
+            <CourseOfferingDetailPage />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/course-offerings/:offeringId/edit"
+        element={
+          <AdminRoute>
+            <CourseOfferingFormPage />
+          </AdminRoute>
         }
       />
       <Route path="*" element={<Navigate to="/login" replace />} />

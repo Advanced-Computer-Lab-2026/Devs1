@@ -413,7 +413,9 @@ export default function CourseCataloguePage() {
   };
 
   useEffect(() => {
-    fetchCourses();
+    // fetchCourses sets loading itself; calling it synchronously from the effect
+    // body is what React flags, so the call is wrapped in a microtask.
+    Promise.resolve().then(fetchCourses);
   }, []);
 
   const openAddModal = () => {

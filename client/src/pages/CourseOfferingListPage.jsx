@@ -1,20 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
-import { listAcademicTerms, listCatalogueCourses } from "../api/catalogueApi";
+import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
+import { listCatalogueCourses } from "../api/catalogueApi";
 import { listCourseOfferings } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
 import { MAJORS, PUBLICATION_STATUSES, statusLabel } from "./courseOfferingConstants";
 
 const EMPTY_FILTERS = {
-  course: "",
   academicTerm: "",
+  course: "",
   publicationStatus: "",
   major: "",
   semester: "",
   studyGroup: "",
   schedulableOnly: false,
 };
+
+// Requirement 23 scopes viewing to a single academic term, so the term is
+// resolved before any offering is requested.
+const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
 
 const countsSummary = (curriculum) => {
   if (!curriculum) return "Curriculum counts unavailable";
@@ -31,11 +36,14 @@ export default function CourseOfferingListPage() {
   const [offerings, setOfferings] = useState([]);
   const [courses, setCourses] = useState([]);
   const [terms, setTerms] = useState([]);
+  const [selectedTermLabel, setSelectedTermLabel] = useState("");
+  const [termResolved, setTermResolved] = useState(false);
   const [message, setMessage] = useState(location.state?.message || "");
   // Starts true because the first load runs on mount.
   const [loading, setLoading] = useState(true);
 
-  // Reference data for the filter dropdowns, loaded once on mount.
+  // Reference data for the filter dropdowns, plus resolving which term the page
+  // opens on. The offerings request waits for this to finish.
   useEffect(() => {
     let cancelled = false;
 
@@ -47,13 +55,48 @@ export default function CourseOfferingListPage() {
         if (!cancelled) setCourses([]);
       });
 
-    listAcademicTerms()
-      .then((response) => {
-        if (!cancelled) setTerms(response.data.terms);
-      })
-      .catch(() => {
-        if (!cancelled) setTerms([]);
-      });
+    const resolveTerm = async () => {
+      let availableTerms;
+
+      try {
+        const response = await getAcademicTerms();
+        availableTerms = response.data.terms || [];
+      } catch {
+        availableTerms = [];
+      }
+
+      if (cancelled) return;
+
+      setTerms(availableTerms);
+
+      // Prefer the active or next upcoming term, which is what an administrator
+      // almost always wants to see first.
+      let defaultTerm = availableTerms[0];
+
+      try {
+        const active = await getActiveAcademicTerm();
+        defaultTerm = active.data.term;
+      } catch {
+        // 404 simply means no active term; fall back to the first available.
+      }
+
+      if (cancelled) return;
+
+      if (defaultTerm) {
+        const id = String(defaultTerm._id);
+        setFilters((current) => ({ ...current, academicTerm: id }));
+        setSelectedTermLabel(termLabel(defaultTerm));
+      } else {
+        setMessage(
+          "No academic term exists yet. Create one before viewing course offerings."
+        );
+        setLoading(false);
+      }
+
+      setTermResolved(true);
+    };
+
+    Promise.resolve().then(resolveTerm);
 
     return () => {
       cancelled = true;
@@ -65,6 +108,9 @@ export default function CourseOfferingListPage() {
   const requestSerial = useRef(0);
 
   useEffect(() => {
+    // No term selected yet means there is nothing to view for requirement 23.
+    if (!termResolved || !filters.academicTerm) return undefined;
+
     const serial = requestSerial.current + 1;
     requestSerial.current = serial;
 
@@ -87,7 +133,7 @@ export default function CourseOfferingListPage() {
       });
 
     return () => undefined;
-  }, [filters]);
+  }, [filters, termResolved]);
 
   const update = (event) => {
     const { name, value, type, checked } = event.target;
@@ -101,10 +147,23 @@ export default function CourseOfferingListPage() {
     }));
   };
 
+  // The selected term is the headline of requirement 23, so its label is kept
+  // for the heading and the empty state.
+  const handleTermChange = (event) => {
+    const termId = event.target.value;
+    const term = terms.find((item) => String(item._id) === termId);
+
+    setMessage("");
+    setLoading(true);
+    setSelectedTermLabel(term ? termLabel(term) : "");
+    setFilters((current) => ({ ...current, academicTerm: termId }));
+  };
+
   return (
     <AdminPageShell
-      title="Course offerings."
-      description="Every catalogue course delivered in one academic term, with its instructors, eligible groups and lecture, tutorial and lab slots."
+      eyebrow="REQUIREMENT 23 · VIEW OFFERINGS"
+      title={selectedTermLabel ? `${selectedTermLabel} offerings.` : "Course offerings."}
+      description="Every catalogue course delivered in the selected academic term, with its instructors, eligible groups and lecture, tutorial and lab slots."
       actions={
         <Link className="primary-button action-button" to="/admin/course-offerings/new">
           New offering <span aria-hidden="true">+</span>
@@ -117,21 +176,33 @@ export default function CourseOfferingListPage() {
 
       <section className="admin-panel">
         <div className="filter-grid">
-          <label htmlFor="course">Course</label>
-          <select id="course" name="course" value={filters.course} onChange={update}>
-            <option value="">All courses</option>
-            {courses.map((course) => (
-              <option key={course.id} value={course.id}>
-                {course.code} — {course.name}
+          <label htmlFor="academicTerm">
+            Academic term <span className="required-marker">*</span>
+          </label>
+          <select
+            id="academicTerm"
+            name="academicTerm"
+            value={filters.academicTerm}
+            onChange={handleTermChange}
+            required
+          >
+            <option value="" disabled>
+              Select an academic term
+            </option>
+            {terms.map((term) => (
+              <option key={term._id} value={term._id}>
+                {termLabel(term)}
               </option>
             ))}
           </select>
 
-          <label htmlFor="academicTerm">Academic term</label>
-          <select id="academicTerm" name="academicTerm" value={filters.academicTerm} onChange={update}>
-            <option value="">All terms</option>
-            {terms.map((term) => (
-              <option key={term.id} value={term.id}>{term.label}</option>
+          <label htmlFor="course">Course</label>
+          <select id="course" name="course" value={filters.course} onChange={update}>
+            <option value="">All courses in this term</option>
+            {courses.map((course) => (
+              <option key={course.id} value={course.id}>
+                {course.code} — {course.name}
+              </option>
             ))}
           </select>
 
@@ -167,7 +238,12 @@ export default function CourseOfferingListPage() {
             onClick={() => {
               setMessage("");
               setLoading(true);
-              setFilters(EMPTY_FILTERS);
+              // The academic term is required, so reset clears every other
+              // refinement but keeps the term in view.
+              setFilters((current) => ({
+                ...EMPTY_FILTERS,
+                academicTerm: current.academicTerm,
+              }));
             }}
           >
             Reset filters
@@ -176,8 +252,18 @@ export default function CourseOfferingListPage() {
       </section>
 
       {loading ? <p className="admin-hint">Loading course offerings...</p> : null}
-      {!loading && offerings.length === 0 ? (
-        <p className="admin-hint">No course offering matches the selected filters yet.</p>
+
+      {!loading && !filters.academicTerm ? (
+        <p className="admin-hint">
+          Select an academic term to view its course offerings.
+        </p>
+      ) : null}
+
+      {!loading && filters.academicTerm && offerings.length === 0 ? (
+        <p className="admin-hint">
+          No course offering has been created for {selectedTermLabel} yet. Use
+          &ldquo;New offering&rdquo; to add the first one.
+        </p>
       ) : null}
 
       <div className="offering-list">
@@ -185,7 +271,14 @@ export default function CourseOfferingListPage() {
           <article className="offering-card" key={offering.id}>
             <header className="offering-card-header">
               <div>
-                <h2>{offering.courseDetails?.code || "Course"}</h2>
+                <h2>
+                  <Link
+                    className="detail-list-name"
+                    to={`/admin/course-offerings/${offering.id}`}
+                  >
+                    {offering.courseDetails?.code || "Course"}
+                  </Link>
+                </h2>
                 <p className="offering-subtitle">
                   {offering.courseDetails?.name || "Course name unavailable"}
                 </p>
@@ -279,8 +372,14 @@ export default function CourseOfferingListPage() {
             </table>
 
             <footer className="offering-card-footer">
-              <Link className="text-link" to={`/admin/course-offerings/${offering.id}/edit`}>
-                Edit offering and slots
+              <Link className="text-link" to={`/admin/course-offerings/${offering.id}`}>
+                View all details and slots
+              </Link>
+              <Link
+                className="text-link"
+                to={`/admin/course-offerings/${offering.id}/edit`}
+              >
+                Edit offering
               </Link>
             </footer>
           </article>
