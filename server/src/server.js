@@ -13,7 +13,10 @@ const courseRoutes = require("./routes/courseRoutes");
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+// The limit is raised above the 100kb default so a full course catalogue CSV
+// (requirement 128) can be uploaded. CSV is sent as a JSON string, so the body
+// is slightly larger than the file itself.
+app.use(express.json({ limit: "5mb" }));
 app.use("/api/auth", authRoutes);
 app.use("/api/catalogue", catalogueRoutes);
 app.use("/api/course-offerings", courseOfferingRoutes);

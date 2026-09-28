@@ -47,6 +47,25 @@ const courseSchema = Joi.object({
     .default([]),
 });
 
+// The CSV arrives as a JSON string rather than a multipart upload so that no
+// file upload dependency is needed. MAX_CSV_LENGTH matches the JSON body limit
+// configured in server.js, minus room for the JSON envelope.
+const MAX_CSV_LENGTH = 4 * 1024 * 1024;
+
+const importCoursesSchema = Joi.object({
+  csv: Joi.string()
+    .min(1)
+    .max(MAX_CSV_LENGTH)
+    .required()
+    .messages({
+      "string.empty": "No CSV content was received.",
+      "string.max": `The file is too large. The maximum supported size is ${Math.floor(
+        MAX_CSV_LENGTH / (1024 * 1024)
+      )} MB.`,
+      "any.required": "A CSV file is required.",
+    }),
+}).required();
+
 const updateCourseSchema = Joi.object({
   code: Joi.string().trim().uppercase(),
   name: Joi.string().trim(),
@@ -84,6 +103,11 @@ const validate = (schema) => (req, res, next) => {
 };
 
 module.exports = {
+  MAX_CSV_LENGTH,
+  // Exported so the CSV import (requirement 128) can validate imported rows with
+  // exactly the same rules and messages as the manual create form.
+  courseSchema,
   validateCreateCourse: validate(courseSchema),
   validateUpdateCourse: validate(updateCourseSchema),
+  validateImportCourses: validate(importCoursesSchema),
 };

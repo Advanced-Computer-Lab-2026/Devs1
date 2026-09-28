@@ -7,6 +7,7 @@ import {
   deleteCourse,
 } from "../api/courseApi";
 import { useAuth } from "../context/useAuth";
+import CourseImportModal from "./CourseImportModal";
 
 const initialFormState = {
   code: "",
@@ -387,6 +388,7 @@ export default function CourseCataloguePage() {
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editingCourseId, setEditingCourseId] = useState(null);
   const [form, setForm] = useState(initialFormState);
@@ -559,6 +561,12 @@ export default function CourseCataloguePage() {
         submitting={submitting}
       />
 
+      <CourseImportModal
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={fetchCourses}
+      />
+
       {/* Header Banner */}
       <div className="catalogue-header-row">
         <div>
@@ -569,9 +577,18 @@ export default function CourseCataloguePage() {
           </p>
         </div>
         {isAdmin && (
-          <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
-            + Add New Course
-          </button>
+          <div className="catalogue-header-actions">
+            <button
+              type="button"
+              className="secondary-button add-course-header-btn"
+              onClick={() => setImportOpen(true)}
+            >
+              Import from CSV
+            </button>
+            <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
+              + Add New Course
+            </button>
+          </div>
         )}
       </div>
 
