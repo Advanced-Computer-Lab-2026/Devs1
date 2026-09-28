@@ -182,7 +182,7 @@ function HomePage() {
 
   return (
     <main className="home-shell">
-      <header className="home-header"><button className="primary-button logout-button" type="button" onClick={handleLogout} disabled={loading}>{loading ? "Logging out..." : "Log out"}<span aria-hidden="true">↗</span></button><div className="home-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div><div className="home-header-actions"><span className="secure-label"><span className="status-dot" /> Secure session</span></div></header>
+      <header className="home-header"><button className="primary-button logout-button" type="button" onClick={handleLogout} disabled={loading}><span aria-hidden="true">←</span>{loading ? "Logging out..." : "Log out"}</button><div className="home-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div><div className="home-header-actions"><span className="secure-label"><span className="status-dot" /> Secure session</span></div></header>
       <section className="home-content">
         <div className="identity-card"><div className="avatar">{user.fullName.charAt(0)}</div><div><p className="identity-name">{user.fullName}</p><p className="identity-email">{user.email}</p></div><span className="role-pill">{user.role}</span></div>
         <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
