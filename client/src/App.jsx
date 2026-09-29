@@ -7,6 +7,8 @@ import CourseOfferingFormPage from "./pages/CourseOfferingFormPage";
 import CourseOfferingDetailPage from "./pages/CourseOfferingDetailPage";
 import AcademicTermsPage from "./pages/AcademicTermsPage";
 import CourseCataloguePage from "./pages/CourseCataloguePage";
+import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
+import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import "./App.css";
 import "./pages/courseOffering.css";
 
@@ -181,6 +183,8 @@ function HomePage() {
   const [loading, setLoading] = useState(false);
   // Only administrators get a way in; the server still enforces this with 403.
   const isAdministrator = user.role === "ADMINISTRATOR";
+  const isAdvisingStaff = user.role === "ADVISOR" || user.role === "COORDINATOR";
+  const isStudent = user.role === "STUDENT";
 
   const handleLogout = async () => {
     setLoading(true);
@@ -238,6 +242,32 @@ function HomePage() {
           </div>
         )}
 
+        {/* Advising Students Quick Action Card (requirement 50) */}
+        {isAdvisingStaff && (
+          <div className="admin-action-card">
+            <div>
+              <h3>Advising Students</h3>
+              <p>See every advising student with their assigned advisor, workflow status and what is blocking their schedule.</p>
+            </div>
+            <Link to="/advising/students" className="admin-nav-button">
+              View Students <span>→</span>
+            </Link>
+          </div>
+        )}
+
+        {/* Academic History Quick Action Card (requirements 54 and 56) */}
+        {isStudent && (
+          <div className="admin-action-card">
+            <div>
+              <h3>My Academic History</h3>
+              <p>Review your completed courses and grades, current courses and remaining courses, and download your transcript as a PDF.</p>
+            </div>
+            <Link to="/my/academic-history" className="admin-nav-button">
+              View History <span>→</span>
+            </Link>
+          </div>
+        )}
+
         {/* Course Catalogue Quick Action Card */}
         {isAdministrator && (
           <div className="admin-action-card">
@@ -265,6 +295,13 @@ function AdminRoute({ children }) {
   const { isAuthenticated, user } = useAuth();
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (user?.role !== "ADMINISTRATOR") return <Navigate to="/home" replace />;
+  return children;
+}
+
+function RoleRoute({ roles, children }) {
+  const { isAuthenticated, user } = useAuth();
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!roles.includes(user?.role)) return <Navigate to="/home" replace />;
   return children;
 }
 
@@ -328,6 +365,30 @@ function App() {
           <AdminRoute>
             <CourseOfferingFormPage />
           </AdminRoute>
+        }
+      />
+      <Route
+        path="/advising/students"
+        element={
+          <RoleRoute roles={["ADVISOR", "COORDINATOR"]}>
+            <AdvisingStudentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/advising/students/:studentId/academic-history"
+        element={
+          <RoleRoute roles={["ADVISOR", "COORDINATOR"]}>
+            <AcademicHistoryPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/my/academic-history"
+        element={
+          <RoleRoute roles={["STUDENT"]}>
+            <AcademicHistoryPage />
+          </RoleRoute>
         }
       />
       <Route path="*" element={<Navigate to="/login" replace />} />

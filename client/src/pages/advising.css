@@ -1,0 +1,174 @@
+/* Advising students (requirement 50) and academic history (requirements 54, 56). */
+
+.admin-content.is-wide { width: min(100%, 1360px); }
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.page-heading-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.page-description {
+  max-width: 720px;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font: 15px/1.6 "Avenir Next", "Trebuchet MS", sans-serif;
+}
+
+.download-button { gap: 14px; padding: 13px 18px; }
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin: 28px 0 0;
+}
+
+.stat-tile {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.table-panel { padding: 8px 16px; overflow-x: auto; }
+.table-panel .group-table { margin-top: 0; }
+
+.advising-table td { vertical-align: top; }
+.advising-table tr.is-mine td { background: #f8faff; }
+.advising-table tr.is-mine td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+
+.cell-primary { display: block; color: var(--navy); font-weight: 600; }
+.cell-secondary { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.cell-muted { color: var(--muted); font-style: italic; }
+.cell-action { white-space: nowrap; text-align: right; }
+.cell-nowrap { white-space: nowrap; }
+.advising-table td:nth-child(5) { min-width: 200px; }
+.mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 12px; }
+
+.mine-badge {
+  margin-left: 8px;
+  border-radius: 3px;
+  padding: 2px 6px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font: 700 9px "Avenir Next", sans-serif;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.waiting-on {
+  display: block;
+  color: var(--ink);
+  font: 700 10px "Avenir Next", "Trebuchet MS", sans-serif;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.status-badge { display: inline-block; white-space: nowrap; }
+.workflow-not_started,
+.workflow-reopened { background: #eef1f7; color: #5c6a86; }
+.workflow-draft,
+.workflow-ready_for_student_review { background: var(--blue-soft); color: var(--blue); }
+.workflow-change_request_pending,
+.workflow-pending_approval,
+.workflow-awaiting_payment_choice { background: #fdf0e3; color: #9a6320; }
+.workflow-ready_to_process,
+.workflow-deferred_to_next_installment { background: #eaf4fb; color: #2f6f99; }
+.workflow-processed { background: #e6f6ef; color: #287e5e; }
+
+.summary-grid { gap: 20px; }
+.detail-sub { margin: 4px 0 0; color: var(--muted); font: 12px "Avenir Next", sans-serif; }
+
+.section-meta { color: var(--muted); font: 12px "Avenir Next", "Trebuchet MS", sans-serif; }
+
+.term-block { margin-top: 26px; }
+
+.term-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding-bottom: 6px;
+  color: var(--navy);
+  font: 700 17px Georgia, serif;
+}
+
+.term-heading span { color: var(--muted); font: 12px "Avenir Next", sans-serif; }
+
+.history-table { margin-top: 8px; table-layout: fixed; }
+
+/* Fixed column widths keep every term's table aligned with the others. */
+.completed-table th:nth-child(1) { width: 13%; }
+.completed-table th:nth-child(2) { width: 39%; }
+.completed-table th:nth-child(3) { width: 14%; }
+.completed-table th:nth-child(4) { width: 16%; }
+.completed-table th:nth-child(5),
+.completed-table th:nth-child(6) { width: 9%; }
+.current-table th:nth-child(1) { width: 13%; }
+.current-table th:nth-child(2) { width: 43%; }
+.current-table th:nth-child(3) { width: 14%; }
+.current-table th:nth-child(4) { width: 21%; }
+.current-table th:nth-child(5) { width: 9%; }
+.remaining-table th:nth-child(1) { width: 12%; }
+.remaining-table th:nth-child(2) { width: 30%; }
+.remaining-table th:nth-child(3) { width: 8%; }
+.remaining-table th:nth-child(4) { width: 20%; }
+.remaining-table th:nth-child(5) { width: 13%; }
+.remaining-table th:nth-child(6) { width: 17%; }
+.history-table td { vertical-align: top; }
+.history-table .num { text-align: right; }
+.panel-header + .history-table { margin-top: 18px; }
+
+.grade {
+  display: inline-block;
+  min-width: 30px;
+  color: var(--navy);
+  font-weight: 700;
+  text-align: center;
+}
+
+.attempt-badge {
+  border-radius: 3px;
+  padding: 2px 6px;
+  background: #fdf0e3;
+  color: #9a6320;
+  font-size: 12px;
+}
+
+.prereq-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.prereq-list li { display: inline-flex; gap: 4px; font-size: 12px; }
+.prereq-list .is-met { color: #287e5e; }
+.prereq-list .is-missing { color: #b54252; }
+
+.remaining-not-taken { background: #eef1f7; color: #5c6a86; }
+.remaining-failed { background: #fdecec; color: #b54252; }
+.remaining-unattended { background: #fdf0e3; color: #9a6320; }
+
+@media (max-width: 720px) {
+  .table-panel { padding: 4px 10px; }
+  .advising-table,
+  .history-table { display: block; overflow-x: auto; table-layout: auto; }
+  .cell-action { text-align: left; }
+}
