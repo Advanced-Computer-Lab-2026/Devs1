@@ -9,6 +9,7 @@ import AcademicTermsPage from "./pages/AcademicTermsPage";
 import CourseCataloguePage from "./pages/CourseCataloguePage";
 import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
+import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
 import "./App.css";
 import "./pages/courseOffering.css";
 
@@ -184,6 +185,7 @@ function HomePage() {
   // Only administrators get a way in; the server still enforces this with 403.
   const isAdministrator = user.role === "ADMINISTRATOR";
   const isAdvisingStaff = user.role === "ADVISOR" || user.role === "COORDINATOR";
+  const isCoordinator = user.role === "COORDINATOR";
   const isStudent = user.role === "STUDENT";
 
   const handleLogout = async () => {
@@ -217,6 +219,17 @@ function HomePage() {
           <div className="home-nav">
             <Link className="primary-button home-cta" to="/admin/course-offerings">
               Manage course offerings <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        ) : null}
+        {(isAdministrator || isCoordinator) ? (
+          <div className="admin-action-card">
+            <div>
+              <h3>Student Directory</h3>
+              <p>Search students, review their scheduling workflow, and manage advisor membership.</p>
+            </div>
+            <Link to="/coordinator/students" className="admin-nav-button">
+              View Students <span>→</span>
             </Link>
           </div>
         ) : null}
@@ -372,6 +385,14 @@ function App() {
         element={
           <RoleRoute roles={["ADVISOR", "COORDINATOR"]}>
             <AdvisingStudentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/coordinator/students"
+        element={
+          <RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}>
+            <CoordinatorStudentsPage />
           </RoleRoute>
         }
       />

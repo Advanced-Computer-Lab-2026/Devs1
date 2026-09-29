@@ -11,6 +11,7 @@ const courseOfferingRoutes = require("./routes/courseOfferingRoutes");
 const academicTermRoutes = require("./routes/academicTermRoutes");
 const courseRoutes = require("./routes/courseRoutes");
 const advisingStudentRoutes = require("./routes/advisingStudentRoutes");
+const coordinatorRoutes = require("./routes/coordinatorRoutes");
 const app = express();
 
 app.use(cors());
@@ -24,6 +25,7 @@ app.use("/api/course-offerings", courseOfferingRoutes);
 app.use("/api/academic-terms", academicTermRoutes);
 app.use("/api/courses", courseRoutes);
 app.use("/api/advising-students", advisingStudentRoutes);
+app.use("/api/coordinator", coordinatorRoutes);
 
 
 const PORT = process.env.PORT || 5000;
