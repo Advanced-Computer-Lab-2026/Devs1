@@ -18,12 +18,12 @@ const REMAINING_STATUS = {
   UNATTENDED: { label: "Unattended", className: "remaining-unattended" },
 };
 
-function SectionHeader({ title, count, hours }) {
+function SectionHeader({ title, count, hours, suffix = "" }) {
   return (
     <div className="panel-header">
       <h2 className="panel-title">{title}</h2>
       <span className="section-meta">
-        {count} course{count === 1 ? "" : "s"} · {formatHours(hours)} credit hours
+        {count} course{count === 1 ? "" : "s"}{suffix} · {formatHours(hours)} credit hours
       </span>
     </div>
   );
@@ -145,21 +145,26 @@ export default function AcademicHistoryPage() {
 
           <section className="admin-panel" aria-labelledby="completed-heading">
             <SectionHeader
-              title={<span id="completed-heading">Completed courses</span>}
+              title={<span id="completed-heading">Completed semesters</span>}
               count={totals.completedCourses}
               hours={totals.completedHours}
+              suffix=" passed"
             />
             {history.completedTerms.length === 0 ? (
-              <p className="admin-hint">No completed courses on record yet.</p>
+              <p className="admin-hint">No completed semesters on record yet.</p>
             ) : null}
             {history.completedTerms.map((group) => (
               <div className="term-block" key={group.term.id}>
                 <h3 className="term-heading">
                   {termLabel(group.term)}
-                  <span>{formatHours(group.creditHours)} credit hours</span>
+                  <span>
+                    {group.creditHours === group.attemptedHours
+                      ? `${formatHours(group.creditHours)} credit hours`
+                      : `${formatHours(group.creditHours)} of ${formatHours(group.attemptedHours)} credit hours passed`}
+                  </span>
                 </h3>
                 <table className="group-table history-table completed-table">
-                  <caption className="visually-hidden">Completed courses, {termLabel(group.term)}</caption>
+                  <caption className="visually-hidden">Results, {termLabel(group.term)}</caption>
                   <thead>
                     <tr>
                       <th scope="col">Code</th>
@@ -172,19 +177,28 @@ export default function AcademicHistoryPage() {
                   </thead>
                   <tbody>
                     {group.courses.map((course) => (
-                      <tr key={course.recordId}>
+                      <tr key={course.recordId} className={course.status === "COMPLETED" ? undefined : "is-failed"}>
                         <td className="mono">{course.code}</td>
                         <td>{course.name}</td>
                         <td>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</td>
                         <td>
-                          {course.attemptType === "REGULAR" ? (
+                          {course.isRetake ? (
+                            <span className="attempt-badge retake-badge">Retake</span>
+                          ) : course.attemptType === "REGULAR" ? (
                             ATTEMPT_LABELS.REGULAR
                           ) : (
                             <span className="attempt-badge">{ATTEMPT_LABELS[course.attemptType]}</span>
                           )}
                         </td>
                         <td className="num">{formatHours(course.creditHours)}</td>
-                        <td className="num"><span className="grade">{course.grade || "—"}</span></td>
+                        <td className="num">
+                          <span
+                            className={`grade${course.status === "COMPLETED" ? "" : " grade-fail"}`}
+                            title={course.status === "UNATTENDED" ? "Unattended" : course.status === "FAILED" ? "Failed" : undefined}
+                          >
+                            {course.grade || "—"}
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -217,7 +231,10 @@ export default function AcademicHistoryPage() {
                   {history.currentCourses.map((course) => (
                     <tr key={course.recordId}>
                       <td className="mono">{course.code}</td>
-                      <td>{course.name}</td>
+                      <td>
+                        {course.name}
+                        {course.isRetake ? <span className="attempt-badge retake-badge inline-badge">Retake</span> : null}
+                      </td>
                       <td>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</td>
                       <td>{termLabel(course.term)}</td>
                       <td className="num">{formatHours(course.creditHours)}</td>

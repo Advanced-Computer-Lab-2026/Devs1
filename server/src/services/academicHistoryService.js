@@ -2,6 +2,8 @@ const Student = require("../models/Student");
 const Course = require("../models/Course");
 const AcademicRecord = require("../models/AcademicRecord");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
+const { calculateGpa, compareAttempts, standingForGpa } = require("./gpaService");
+const { semesterForMajor } = require("./curriculumService");
 
 const SEASON_ORDER = { WINTER: 0, SPRING: 1, SUMMER: 2 };
 const ATTEMPT_ORDER = { REGULAR: 0, FIRST_MAKEUP: 1, SECOND_MAKEUP: 2 };
@@ -55,6 +57,7 @@ const toCourseRow = (record) => ({
   grade: record.grade || null,
   attemptType: record.attemptType,
   status: record.status,
+  isRetake: Boolean(record.isRetake),
 });
 
 const toTermSummary = (term) => ({
@@ -63,8 +66,10 @@ const toTermSummary = (term) => ({
   season: term.season,
 });
 
-// Records are grouped by academic term so the completed courses read like a
-// transcript, oldest term first, with makeup attempts after regular ones.
+const sumHours = (rows) => rows.reduce((sum, row) => sum + row.creditHours, 0);
+
+// Records are grouped by academic term so the history reads like a transcript,
+// oldest term first, each course's makeups right after its regular attempt.
 const groupByTerm = (records) => {
   const groups = new Map();
 
@@ -79,19 +84,21 @@ const groupByTerm = (records) => {
   return [...groups.values()]
     .sort((a, b) => compareTerms(a.term, b.term))
     .map((group) => {
+      // A course's regular attempt and its makeups sit next to each other.
       group.courses.sort(
         (a, b) =>
-          ATTEMPT_ORDER[a.attemptType] - ATTEMPT_ORDER[b.attemptType] ||
-          a.code.localeCompare(b.code)
+          a.code.localeCompare(b.code) ||
+          ATTEMPT_ORDER[a.attemptType] - ATTEMPT_ORDER[b.attemptType]
       );
+      const hoursByCourse = new Map(group.courses.map((course) => [course.code, course.creditHours]));
       return {
         ...group,
-        creditHours: group.courses.reduce((sum, course) => sum + course.creditHours, 0),
+        // Hours passed in this term, out of the hours of every course attempted.
+        creditHours: sumHours(group.courses.filter((course) => course.status === "COMPLETED")),
+        attemptedHours: [...hoursByCourse.values()].reduce((sum, hours) => sum + hours, 0),
       };
     });
 };
-
-const sumHours = (rows) => rows.reduce((sum, row) => sum + row.creditHours, 0);
 
 const getAcademicHistory = async (viewer, studentId) => {
   const student = await resolveStudentForViewer(viewer, studentId);
@@ -113,6 +120,37 @@ const getAcademicHistory = async (viewer, studentId) => {
   // A record whose course or term was deleted can no longer be placed anywhere.
   const validRecords = records.filter((record) => record.course && record.academicTerm);
 
+  const attemptOf = (record) => ({
+    courseKey: String(record.course._id),
+    grade: record.grade,
+    creditHours: record.creditHours,
+    academicYear: record.academicTerm.academicYear,
+    season: record.academicTerm.season,
+    attemptType: record.attemptType,
+  });
+
+  // A regular attempt in a later term than the course's first attempt is a retake.
+  const firstTermByCourse = new Map();
+  for (const record of validRecords) {
+    const key = String(record.course._id);
+    const first = firstTermByCourse.get(key);
+    if (!first || compareTerms(record.academicTerm, first) < 0) {
+      firstTermByCourse.set(key, record.academicTerm);
+    }
+  }
+  for (const record of validRecords) {
+    record.isRetake =
+      record.attemptType === "REGULAR" &&
+      compareTerms(firstTermByCourse.get(String(record.course._id)), record.academicTerm) < 0;
+  }
+
+  // GPA and standing follow from the grades (latest attempt of each course), so
+  // the page and the PDF can never disagree with the transcript. The stored value
+  // is only used for a student with no graded course yet.
+  const calculatedGpa = calculateGpa(
+    validRecords.filter((record) => record.status !== "CURRENT").map(attemptOf)
+  );
+
   const completedRecords = validRecords.filter((record) => record.status === "COMPLETED");
   const currentRecords = validRecords.filter((record) => record.status === "CURRENT");
 
@@ -127,7 +165,7 @@ const getAcademicHistory = async (viewer, studentId) => {
     const key = String(record.course._id);
     if (passedCourseIds.has(key)) continue;
     const previous = latestUnsuccessful.get(key);
-    if (!previous || compareTerms(previous.academicTerm, record.academicTerm) <= 0) {
+    if (!previous || compareAttempts(attemptOf(previous), attemptOf(record)) < 0) {
       latestUnsuccessful.set(key, record);
     }
   }
@@ -152,7 +190,7 @@ const getAcademicHistory = async (viewer, studentId) => {
         name: course.name,
         courseType: course.courseType,
         creditHours: course.creditHours,
-        recommendedSemester: course.recommendedSemester ?? null,
+        recommendedSemester: semesterForMajor(course, student.major),
         offeringSeasons: course.offeringSeasons || [],
         prerequisites: prerequisites.map((prerequisite) => ({
           code: prerequisite.code,
@@ -170,9 +208,20 @@ const getAcademicHistory = async (viewer, studentId) => {
             }
           : null,
       };
-    });
+    })
+    // Sorted by the semester for this student's major, which can differ from
+    // the catalogue's default order.
+    .sort(
+      (a, b) =>
+        (a.recommendedSemester ?? 99) - (b.recommendedSemester ?? 99) || a.code.localeCompare(b.code)
+    );
 
-  const completedTerms = groupByTerm(completedRecords);
+  // Every graded attempt stays in the term it was taken, so a failed grade is
+  // kept in its original semester and a retake appears in the semester it was
+  // passed. The GPA above still counts only the latest attempt of each course.
+  const completedTerms = groupByTerm(
+    validRecords.filter((record) => record.status !== "CURRENT")
+  );
   const currentCourses = groupByTerm(currentRecords).flatMap((group) =>
     group.courses.map((course) => ({ ...course, term: group.term }))
   );
@@ -186,9 +235,9 @@ const getAcademicHistory = async (viewer, studentId) => {
       email: student.user?.email || "",
       faculty: student.faculty,
       major: student.major,
-      gpa: student.gpa,
+      gpa: calculatedGpa ?? student.gpa,
       currentSemester: student.currentSemester,
-      academicStanding: student.academicStanding,
+      academicStanding: calculatedGpa === null ? student.academicStanding : standingForGpa(calculatedGpa),
       completedHours: sumHours(completedRecords),
       advisor: advisorUser
         ? { fullName: advisorUser.fullName, email: advisorUser.email }
