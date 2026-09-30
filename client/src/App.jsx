@@ -9,6 +9,7 @@ import AcademicTermsPage from "./pages/AcademicTermsPage";
 import CourseCataloguePage from "./pages/CourseCataloguePage";
 import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
+import WalletPage from "./pages/WalletPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
 import "./App.css";
 import "./pages/courseOffering.css";
@@ -281,6 +282,19 @@ function HomePage() {
           </div>
         )}
 
+              {/* Student Wallet Quick Action Card (requirement 89) */}
+          {isStudent && (
+            <div className="admin-action-card">
+              <div>
+                <h3>My Wallet</h3>
+                <p>View your wallet balance, refund credits, payment debits, and transaction history.</p>
+              </div>
+              <Link to="/my/wallet" className="admin-nav-button">
+                View Wallet <span>→</span>
+              </Link>
+            </div>
+          )}
+
         {/* Course Catalogue Quick Action Card */}
         {isAdministrator && (
           <div className="admin-action-card">
@@ -411,6 +425,14 @@ function App() {
             <AcademicHistoryPage />
           </RoleRoute>
         }
+      />
+      <Route
+     path="/my/wallet"
+     element={
+       <RoleRoute roles={["STUDENT"]}>
+         <WalletPage />
+       </RoleRoute>
+     }
       />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

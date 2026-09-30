@@ -31,3 +31,7 @@ export const readBlobErrorMessage = async (error, fallback) => {
   }
   return data?.message || fallback;
 };
+
+
+// Requirement 89.
+export const getMyWallet = () => api.get("/api/advising-students/me/wallet");
