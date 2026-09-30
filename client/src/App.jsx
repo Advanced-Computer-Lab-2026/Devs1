@@ -11,6 +11,7 @@ import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import WalletPage from "./pages/WalletPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
+import SchedulePage from "./pages/SchedulePage";
 import "./App.css";
 import "./pages/courseOffering.css";
 
@@ -294,6 +295,31 @@ function HomePage() {
               </Link>
             </div>
           )}
+        {/* Schedule Quick Action Card (requirement 31) */}
+        {isStudent && (
+          <div className="admin-action-card">
+            <div>
+              <h3>My Schedule</h3>
+              <p>View your current weekly schedule including course times, locations, and days off.</p>
+            </div>
+            <Link to="/my/schedule" className="admin-nav-button">
+              View Schedule <span>→</span>
+            </Link>
+          </div>
+        )}
+
+        {/* Schedule Access for Advising Staff (requirement 31) */}
+        {isAdvisingStaff && (
+          <div className="admin-action-card">
+            <div>
+              <h3>Student Schedules</h3>
+              <p>View weekly schedules for advising students to review their course times and locations.</p>
+            </div>
+            <Link to="/advising/students" className="admin-nav-button">
+              View Students <span>→</span>
+            </Link>
+          </div>
+        )}
 
         {/* Course Catalogue Quick Action Card */}
         {isAdministrator && (
@@ -427,12 +453,36 @@ function App() {
         }
       />
       <Route
-     path="/my/wallet"
-     element={
-       <RoleRoute roles={["STUDENT"]}>
-         <WalletPage />
-       </RoleRoute>
-     }
+        path="/my/wallet"
+        element={
+          <RoleRoute roles={["STUDENT"]}>
+            <WalletPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/my/schedule"
+        element={
+          <RoleRoute roles={["STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"]}>
+            <SchedulePage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/advising/students/:studentId/schedule"
+        element={
+          <RoleRoute roles={["ADVISOR", "COORDINATOR"]}>
+            <SchedulePage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/admin/students/:studentId/schedule"
+        element={
+          <RoleRoute roles={["ADMINISTRATOR"]}>
+            <SchedulePage />
+          </RoleRoute>
+        }
       />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

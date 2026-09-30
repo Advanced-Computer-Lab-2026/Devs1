@@ -1,0 +1,341 @@
+/* Requirement 31: Weekly Schedule View */
+
+.status-card {
+  margin-bottom: 28px;
+}
+
+.status-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.status-badge {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font: 600 12px "Avenir Next", "Trebuchet MS", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+
+.status-badge[data-status="not_started"] {
+  background: #f5f5f5;
+  color: var(--muted);
+}
+
+.status-badge[data-status="draft"] {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-badge[data-status="ready_for_student_review"] {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.status-badge[data-status="change_request_pending"],
+.status-badge[data-status="reopened"] {
+  background: #fed7aa;
+  color: #92400e;
+}
+
+.status-badge[data-status="pending_approval"],
+.status-badge[data-status="awaiting_payment_choice"] {
+  background: #fed7aa;
+  color: #92400e;
+}
+
+.status-badge[data-status="deferred_to_next_installment"],
+.status-badge[data-status="ready_to_process"] {
+  background: #fef08a;
+  color: #854d0e;
+}
+
+.status-badge[data-status="processed"] {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.status-details {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.status-type,
+.status-hours {
+  font: 13px "Avenir Next", "Trebuchet MS", sans-serif;
+  color: var(--muted);
+}
+
+.status-hours::before {
+  content: "·";
+  margin: 0 4px;
+}
+
+.error-panel {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.error-message {
+  margin: 0;
+  color: #991b1b;
+  font: 14px/1.6 "Avenir Next", "Trebuchet MS", sans-serif;
+}
+
+.empty-schedule {
+  text-align: center;
+  padding: 40px 24px;
+}
+
+/* Course Summary Panel */
+.course-summary-panel {
+  margin-bottom: 28px;
+}
+
+.courses-list {
+  display: grid;
+  gap: 12px;
+}
+
+.course-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+}
+
+.course-code {
+  font: 600 12px "Avenir Next", "Trebuchet MS", sans-serif;
+  color: var(--blue);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.course-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.course-name {
+  font: 500 14px "Avenir Next", "Trebuchet MS", sans-serif;
+  color: var(--navy);
+}
+
+.course-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font: 12px "Avenir Next", "Trebuchet MS", sans-serif;
+  color: var(--muted);
+}
+
+.mandatory-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  background: #fef08a;
+  color: #854d0e;
+  border-radius: 3px;
+  font: 700 10px "Avenir Next", "Trebuchet MS", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+/* Weekly Calendar */
+.weekly-calendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.calendar-day {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  overflow: hidden;
+}
+
+.day-header {
+  padding: 12px;
+  border-bottom: 2px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.day-name {
+  margin: 0;
+  font: 600 14px "Avenir Next", "Trebuchet MS", sans-serif;
+  color: var(--navy);
+  text-transform: capitalize;
+}
+
+.day-off-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  background: #fedede;
+  color: #991b1b;
+  border-radius: 3px;
+  font: 700 10px "Avenir Next", "Trebuchet MS", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.day-activities {
+  padding: 12px;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.empty-day {
+  color: var(--muted);
+  font: 12px italic "Avenir Next", "Trebuchet MS", sans-serif;
+  text-align: center;
+  padding: 20px 0;
+}
+
+.activity-slot {
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.activity-type-badge {
+  display: inline-block;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font: 700 9px "Avenir Next", "Trebuchet MS", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.activity-type-badge[data-type="lecture"] {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.activity-type-badge[data-type="tutorial"] {
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.activity-type-badge[data-type="lab"] {
+  background: #fef08a;
+  color: #854d0e;
+}
+
+.activity-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-course {
+  font: 600 12px "Avenir Next", "Trebuchet MS", sans-serif;
+  color: var(--navy);
+  margin-bottom: 4px;
+  word-break: break-word;
+}
+
+.activity-course strong {
+  color: var(--blue);
+}
+
+.activity-time {
+  font: 11px "Avenir Next", "Trebuchet MS", sans-serif;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.activity-room {
+  font: 11px "Avenir Next", "Trebuchet MS", sans-serif;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* Days Off Panel */
+.days-off-panel {
+  margin-top: 28px;
+}
+
+.days-off-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.day-off-item {
+  display: inline-block;
+  padding: 8px 12px;
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  font: 13px "Avenir Next", "Trebuchet MS", sans-serif;
+  font-weight: 500;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .weekly-calendar {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+  }
+
+  .activity-slot {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .status-info {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .course-item {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .weekly-calendar {
+    grid-template-columns: 1fr;
+  }
+
+  .day-header {
+    padding: 10px;
+  }
+
+  .day-name {
+    font-size: 12px;
+  }
+
+  .activity-slot {
+    padding: 8px;
+  }
+}
