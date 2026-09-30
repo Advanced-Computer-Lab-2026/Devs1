@@ -48,6 +48,16 @@ const courseSchema = new mongoose.Schema(
       max: 10,
     },
 
+    // Overrides recommendedSemester for a major that takes the course in a
+    // different semester (e.g. DMET 502: semester 5 for DMET, 7 for CS).
+    majorSemesters: [
+      {
+        _id: false,
+        major: { type: String, enum: ["CS", "DMET"], required: true },
+        semester: { type: Number, min: 1, max: 10, required: true },
+      },
+    ],
+
     offeringSeasons: [
       {
         type: String,

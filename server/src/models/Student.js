@@ -35,11 +35,12 @@ const studentSchema = new mongoose.Schema(
       enum: ["CS", "DMET"],
       required: true,
     },
+    // GUC scale: 0.7 is the best grade; F counts as 5.0 until the course is passed.
     gpa: {
         type: Number,
         required: true,
-        min: 0,
-        max: 4,
+        min: 0.7,
+        max: 5,
     },
     currentSemester: {
       type: Number,

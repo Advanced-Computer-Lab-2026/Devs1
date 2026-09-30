@@ -61,7 +61,8 @@ const drawTable = (doc, columns, rows) => {
   const widths = columns.map((column) => column.width * totalWidth);
 
   const drawRow = (cells, { header = false, shaded = false } = {}) => {
-    doc.font(header ? "Helvetica-Bold" : "Helvetica").fontSize(header ? 8 : 9);
+    const useRowFont = () => doc.font(header ? "Helvetica-Bold" : "Helvetica").fontSize(header ? 8 : 9);
+    useRowFont();
     const heights = cells.map((cell, index) =>
       doc.heightOfString(cell, { width: widths[index] - ROW_PADDING * 2 })
     );
@@ -70,6 +71,8 @@ const drawTable = (doc, columns, rows) => {
     if (doc.y + rowHeight > bottomLimit(doc)) {
       doc.addPage();
       if (!header) drawRow(columns.map((column) => column.header.toUpperCase()), { header: true });
+      // The repeated header switched to its bold font.
+      useRowFont();
     }
 
     const top = doc.y;
@@ -188,18 +191,28 @@ const renderTranscriptPdf = (history) =>
 
     drawSummary(doc, history);
 
-    sectionHeading(doc, "Completed courses");
+    sectionHeading(doc, "Completed semesters");
     if (history.completedTerms.length === 0) {
-      emptyNote(doc, "No completed courses on record.");
+      emptyNote(doc, "No completed semesters on record.");
     }
     for (const group of history.completedTerms) {
-      subHeading(doc, termLabel(group.term), `${formatHours(group.creditHours)} credit hours`);
+      subHeading(
+        doc,
+        termLabel(group.term),
+        group.creditHours === group.attemptedHours
+          ? `${formatHours(group.creditHours)} credit hours`
+          : `${formatHours(group.creditHours)} of ${formatHours(group.attemptedHours)} credit hours passed`
+      );
       drawTable(
         doc,
         [
           { header: "Code", width: 0.14, value: (row) => row.code },
           { header: "Course", width: 0.46, value: (row) => row.name },
-          { header: "Attempt", width: 0.18, value: (row) => attemptLabel(row.attemptType) },
+          {
+            header: "Attempt",
+            width: 0.18,
+            value: (row) => (row.isRetake ? "Retake" : attemptLabel(row.attemptType)),
+          },
           { header: "Hours", width: 0.1, value: (row) => formatHours(row.creditHours), align: "right" },
           { header: "Grade", width: 0.12, value: (row) => row.grade || "—", align: "center" },
         ],
