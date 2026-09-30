@@ -9,6 +9,7 @@ const Advisor = require("./src/models/Advisor");
 const AdvisorAssignment = require("./src/models/AdvisorAssignment");
 const AcademicRecord = require("./src/models/AcademicRecord");
 const Schedule = require("./src/models/Schedule");
+const WalletTransaction = require("./src/models/WalletTransaction");
 const MandatoryCourseRemovalRequest = require("./src/models/MandatoryCourseRemovalRequest");
 const { getCurrentActiveAcademicTerm } = require("./src/services/academicTermService");
 
@@ -36,6 +37,69 @@ const UNASSIGNED_STUDENT = "61-11111";
 // Has failed courses in its transcript, so one of them gets a pending removal
 // request, which blocks the schedule on the Coordinator.
 const REMOVAL_REQUEST_STUDENT = "61-10002";
+
+
+// Sample wallet transactions for Requirement 89 (only for Good Academic Standing students).
+const WALLET_TRANSACTIONS_BY_STUDENT = {
+  "61-10001": [
+    {
+      reference: "REF-2026-1001",
+      type: "REFUND_CREDIT",
+      amount: 3200,
+      description: "Refund credit for cancelled extra-hours request (4 hrs · CSEN 603)",
+      transactionDate: new Date("2026-02-10T11:15:00Z"),
+    },
+    {
+      reference: "PAY-2026-1042",
+      type: "PAYMENT_DEBIT",
+      amount: 1600,
+      description: "Wallet payment for approved extra-hours request (2 hrs · MNGT 601)",
+      transactionDate: new Date("2026-09-18T14:30:00Z"),
+    },
+  ],
+  "61-10003": [
+    {
+      reference: "REF-2026-1012",
+      type: "REFUND_CREDIT",
+      amount: 4000,
+      description: "Refund credit for cancelled repeated-course extra hours (4 hrs · CSEN 602)",
+      transactionDate: new Date("2026-03-14T09:30:00Z"),
+    },
+    {
+      reference: "PAY-2026-1055",
+      type: "PAYMENT_DEBIT",
+      amount: 1600,
+      description: "Wallet payment for approved extra-hours request (2 hrs · MNGT 601)",
+      transactionDate: new Date("2026-09-19T13:00:00Z"),
+    },
+  ],
+  "61-10006": [
+    {
+      reference: "REF-2026-1020",
+      type: "REFUND_CREDIT",
+      amount: 3200,
+      description: "Refund credit for cancelled extra-hours request (4 hrs · DMET 601)",
+      transactionDate: new Date("2026-04-02T10:00:00Z"),
+    },
+    {
+      reference: "PAY-2026-1071",
+      type: "PAYMENT_DEBIT",
+      amount: 3200,
+      description: "Wallet payment for approved extra-hours request (4 hrs · HUMA 1001)",
+      transactionDate: new Date("2026-09-21T15:45:00Z"),
+    },
+  ],
+  "61-10007": [
+    {
+      reference: "REF-2026-1033",
+      type: "REFUND_CREDIT",
+      amount: 1600,
+      description: "Refund credit for cancelled extra-hours charge (2 hrs · AS 102)",
+      transactionDate: new Date("2026-05-11T12:20:00Z"),
+    },
+  ],
+};
+
 
 const findOutstandingFailure = async (studentId) => {
   const records = await AcademicRecord.find({ student: studentId }).lean();
@@ -115,6 +179,30 @@ const seedAdvisingData = async () => {
         console.warn(`${student.studentId} has no outstanding failed course; no removal request created.`);
       }
     }
+        const sampleTransactions = WALLET_TRANSACTIONS_BY_STUDENT[student.studentId] || [];
+    let runningBalance = 0;
+
+    for (const tx of sampleTransactions) {
+      runningBalance =
+        tx.type === "REFUND_CREDIT" ? runningBalance + tx.amount : runningBalance - tx.amount;
+
+      await WalletTransaction.findOneAndUpdate(
+        { student: student._id, reference: tx.reference },
+        {
+          $set: {
+            ...tx,
+            student: student._id,
+            balanceAfterTransaction: runningBalance,
+          },
+        },
+        { upsert: true, returnDocument: "after", runValidators: true }
+      );
+    }
+
+    await Student.updateOne(
+      { _id: student._id },
+      { $set: { walletBalance: runningBalance } }
+    );
   }
 
   console.log(
