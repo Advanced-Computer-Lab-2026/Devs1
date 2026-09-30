@@ -165,6 +165,12 @@ export default function AdvisingStudentsPage() {
                     >
                       Academic history <span aria-hidden="true">→</span>
                     </Link>
+                    <Link
+                      className="text-link"
+                      to={`/advising/students/${student.studentId}/schedule`}
+                    >
+                      Schedule <span aria-hidden="true">→</span>
+                    </Link>
                   </td>
                 </tr>
               ))}
