@@ -5,6 +5,7 @@ const {
   getAdvisingStudents,
   getStudentAcademicHistory,
   downloadTranscriptPdf,
+  getMyWallet,
   requireActiveAdvisor,
 } = require("../controllers/advisingStudentController");
 
@@ -26,6 +27,9 @@ router.get(
 // "/:studentId" so "me" is never read as a student ID.
 router.get("/me/academic-history", requireRole("STUDENT"), getStudentAcademicHistory);
 router.get("/me/academic-history/pdf", requireRole("STUDENT"), downloadTranscriptPdf);
+
+// Requirement 89: signed-in advising student views their wallet balance and transaction history.
+router.get("/me/wallet", requireRole("STUDENT"), getMyWallet);
 
 // Requirements 54 and 56 for Advisors and Coordinators, by GUC student ID.
 router.get(

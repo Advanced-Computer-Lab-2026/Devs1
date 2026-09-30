@@ -2,7 +2,11 @@ const Advisor = require("../models/Advisor");
 const { listAdvisingStudents } = require("../services/advisingStudentService");
 const { getAcademicHistory } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
+const { getStudentWallet } = require("../services/walletService");
 
+  
+
+  
 // Requirement 50.
 const getAdvisingStudents = async (req, res) => {
   try {
@@ -50,6 +54,19 @@ const downloadTranscriptPdf = async (req, res) => {
   }
 };
 
+// Requirement 89.
+const getMyWallet = async (req, res) => {
+  try {
+    const wallet = await getStudentWallet(req.user);
+    res.status(200).json(wallet);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load student wallet:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load wallet information.",
+    });
+  }
+};
+
 // An Advisor removed from the advising system (requirement 12) keeps their login
 // but loses access to advising data.
 const requireActiveAdvisor = async (req, res, next) => {
@@ -74,5 +91,6 @@ module.exports = {
   getAdvisingStudents,
   getStudentAcademicHistory,
   downloadTranscriptPdf,
+  getMyWallet,
   requireActiveAdvisor,
 };

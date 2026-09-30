@@ -61,7 +61,12 @@ const studentSchema = new mongoose.Schema(
       required: true,
       default: "ACTIVE",
     },
-
+    walletBalance: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+    },
     advisingReasons: [
       {
         type: String,
