@@ -1,0 +1,21 @@
+html {
+  background: #f5f8ff;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: #f5f8ff;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  min-height: 100svh;
+}
