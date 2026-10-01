@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
-import { listCoordinatorStudents } from "../api/coordinatorApi";
+import {
+  getCoordinatorStudent,
+  listCoordinatorStudents,
+  updateAccountStatus,
+} from "../api/coordinatorApi";
+import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import "./coordinator.css";
 
 // Requirement 6: display every GUC student with a workflow status derived from recorded actions.
 // Requirement 7: search by student ID, full name, or GUC email.
 // Requirement 8: filter by the supported student and workflow attributes.
+// Requirement 9: open the summary for a student selected from the displayed results.
+// Requirement 10: administrators activate or deactivate an account without removing records.
 export default function CoordinatorStudentsPage() {
+  const { user } = useAuth();
+  const isAdministrator = user?.role === "ADMINISTRATOR";
   const [filters, setFilters] = useState({
     search: "",
     studentType: "",
@@ -20,6 +29,7 @@ export default function CoordinatorStudentsPage() {
     accountStatus: "",
   });
   const [students, setStudents] = useState([]);
+  const [selected, setSelected] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -47,6 +57,30 @@ export default function CoordinatorStudentsPage() {
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
+  // Requirement 9: load the selected row's student summary.
+  const selectStudent = async (studentId) => {
+    try {
+      const response = await getCoordinatorStudent(studentId);
+      setSelected(response.data);
+      setMessage("");
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to load student details."));
+    }
+  };
+
+  // Requirement 10: change the user status only; related records are retained.
+  const changeAccountStatus = async () => {
+    const accountStatus = selected.accountStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+    try {
+      await updateAccountStatus(selected.userId, accountStatus);
+      setSelected((current) => ({ ...current, accountStatus }));
+      await loadStudents();
+      setMessage(`Account ${accountStatus.toLowerCase()}.`);
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to update account status."));
+    }
+  };
+
   const workflowStatusOptions = [
     "Not Started",
     "Draft",
@@ -69,7 +103,7 @@ export default function CoordinatorStudentsPage() {
     <AppPageShell
       eyebrow="COORDINATOR WORKSPACE"
       title="Student directory."
-      description="Review each student's current scheduling workflow, search by identity, and filter the student list."
+      description="Review each student's current scheduling workflow, search and filter the directory, and open student details."
       backTo="/home"
       backLabel="Home"
       wide
@@ -157,6 +191,43 @@ export default function CoordinatorStudentsPage() {
         </label>
       </section>
 
+      {selected ? (
+        <section className="admin-panel student-detail-panel" aria-label="Selected student details">
+          <div className="student-detail-heading">
+            <div>
+              <p className="detail-label">Selected student</p>
+              <h2>{selected.fullName}</h2>
+              <p>{selected.email} · {selected.studentId}</p>
+            </div>
+            <button className="secondary-button" type="button" onClick={() => setSelected(null)}>
+              Close
+            </button>
+          </div>
+          <dl className="student-detail-grid">
+            <div><dt>Student type</dt><dd>{selected.studentType}</dd></div>
+            <div><dt>Major</dt><dd>{selected.major}</dd></div>
+            <div><dt>Current semester</dt><dd>{selected.currentSemester}</dd></div>
+            <div><dt>Academic standing</dt><dd>{selected.academicStanding}</dd></div>
+            <div>
+              <dt>Advisor</dt>
+              <dd>{selected.advisor ? `${selected.advisor.fullName} · ${selected.advisor.email}` : "Not assigned"}</dd>
+            </div>
+            <div><dt>Workflow</dt><dd>{selected.workflow.label}</dd></div>
+            <div><dt>Blocking step</dt><dd>{selected.workflow.blockingStep || "Nothing blocking"}</dd></div>
+            <div><dt>Account status</dt><dd>{selected.accountStatus}</dd></div>
+            <div>
+              <dt>Last update</dt>
+              <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString() : "—"}</dd>
+            </div>
+          </dl>
+          {isAdministrator ? (
+            <button className="secondary-button" type="button" onClick={changeAccountStatus}>
+              {selected.accountStatus === "ACTIVE" ? "Deactivate account" : "Activate account"}
+            </button>
+          ) : null}
+        </section>
+      ) : null}
+
       <section className="admin-panel table-panel coordinator-table-panel">
         <div className="directory-summary">
           <h2>GUC students</h2>
@@ -179,6 +250,7 @@ export default function CoordinatorStudentsPage() {
                   <th>Blocking step</th>
                   <th>Last update</th>
                   <th>Account</th>
+                  <th>Details</th>
                 </tr>
               </thead>
               <tbody>
@@ -219,6 +291,16 @@ export default function CoordinatorStudentsPage() {
                       {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString() : "—"}
                     </td>
                     <td>{student.accountStatus}</td>
+                    <td>
+                      <button
+                        className="text-link directory-detail-button"
+                        type="button"
+                        aria-label={`View details for ${student.fullName}`}
+                        onClick={() => selectStudent(student.studentId)}
+                      >
+                        View details →
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -1,4 +1,8 @@
-const { listStudents } = require("../services/coordinatorStudentService");
+const {
+  listStudents,
+  getStudentDetails,
+  updateUserAccountStatus,
+} = require("../services/coordinatorStudentService");
 
 // Requirements 6-8: coordinators and administrators can list, search, and filter
 // all GUC students by their current scheduling workflow.
@@ -11,4 +15,32 @@ const getStudents = async (req, res) => {
   }
 };
 
-module.exports = { getStudents };
+// Requirement 9: return the selected student's directory summary.
+const getStudent = async (req, res) => {
+  try {
+    res.status(200).json(await getStudentDetails(req.params.studentId));
+  } catch (error) {
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the student.",
+    });
+  }
+};
+
+// Requirement 10: administrators can activate or deactivate an account.
+const updateUserAccount = async (req, res) => {
+  const { accountStatus } = req.body || {};
+  if (!["ACTIVE", "INACTIVE"].includes(accountStatus)) {
+    return res.status(400).json({ message: "Account status must be ACTIVE or INACTIVE." });
+  }
+
+  try {
+    const user = await updateUserAccountStatus(req.params.userId, accountStatus);
+    if (!user) return res.status(404).json({ message: "User not found." });
+    return res.status(200).json({ message: "Account status updated.", user });
+  } catch (error) {
+    console.error("Failed to update account status:", error);
+    return res.status(500).json({ message: "Unable to update account status." });
+  }
+};
+
+module.exports = { getStudents, getStudent, updateUserAccount };

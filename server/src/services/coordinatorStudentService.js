@@ -1,3 +1,4 @@
+const User = require("../models/User");
 const Student = require("../models/Student");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const Schedule = require("../models/Schedule");
@@ -137,7 +138,7 @@ const listStudents = async (filters = {}) => {
       workflow.label = workflow.label.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
     }
     return {
-      id, studentId: student.studentId, fullName: student.user.fullName, email: student.user.email,
+      id, userId: String(student.user._id), studentId: student.studentId, fullName: student.user.fullName, email: student.user.email,
       studentType: student.studentType, major: student.major, currentSemester: student.currentSemester,
       academicStanding: student.academicStanding, accountStatus: student.user.accountStatus,
       advisor: advisorUser ? { id: String(assignment.advisor._id), fullName: advisorUser.fullName, email: advisorUser.email } : null,
@@ -153,4 +154,24 @@ const listStudents = async (filters = {}) => {
   return { academicTerm: term ? { id: String(term._id), academicYear: term.academicYear, season: term.season } : null, count: rows.length, students: rows };
 };
 
-module.exports = { listStudents };
+// Requirement 9: open a student's summary from a selected directory result.
+const getStudentDetails = async (studentId) => {
+  const result = await listStudents();
+  const student = result.students.find((row) => row.studentId === studentId);
+  if (!student) {
+    const error = new Error("Student not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+  return student;
+};
+
+// Requirement 10: update only the user account flag; student and workflow
+// records remain intact, and loginUser rejects accounts that are inactive.
+const updateUserAccountStatus = async (userId, accountStatus) => User.findByIdAndUpdate(
+  userId,
+  { $set: { accountStatus } },
+  { new: true, runValidators: true, select: "fullName email role accountStatus" }
+);
+
+module.exports = { listStudents, getStudentDetails, updateUserAccountStatus };
