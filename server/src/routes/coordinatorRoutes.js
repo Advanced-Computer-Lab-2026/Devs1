@@ -5,6 +5,8 @@ const {
   getStudents,
   getStudent,
   updateUserAccount,
+  lookupAdvisor,
+  changeAdvisorMembership,
 } = require("../controllers/coordinatorStudentController");
 
 const router = express.Router();
@@ -19,5 +21,16 @@ router.get("/students/:studentId", requireRole("COORDINATOR", "ADMINISTRATOR"), 
 
 // Requirement 10: administrator account control preserves student history.
 router.patch("/users/:userId/account-status", requireRole("ADMINISTRATOR"), updateUserAccount);
+
+// Requirements 11-12: only coordinators manage advisor membership.
+router.get("/advisors/lookup", requireRole("COORDINATOR"), lookupAdvisor);
+router.post("/advisors", requireRole("COORDINATOR"), (req, res, next) => {
+  req.params.action = "add";
+  next();
+}, changeAdvisorMembership);
+router.delete("/advisors", requireRole("COORDINATOR"), (req, res, next) => {
+  req.params.action = "remove";
+  next();
+}, changeAdvisorMembership);
 
 module.exports = router;

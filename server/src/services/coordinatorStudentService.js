@@ -1,5 +1,6 @@
 const User = require("../models/User");
 const Student = require("../models/Student");
+const Advisor = require("../models/Advisor");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const Schedule = require("../models/Schedule");
 const WholeScheduleSwapRequest = require("../models/WholeScheduleSwapRequest");
@@ -174,4 +175,81 @@ const updateUserAccountStatus = async (userId, accountStatus) => User.findByIdAn
   { new: true, runValidators: true, select: "fullName email role accountStatus" }
 );
 
-module.exports = { listStudents, getStudentDetails, updateUserAccountStatus };
+const normalizeAdvisorEmail = (email) => {
+  if (typeof email !== "string" || !email.trim()) {
+    const error = new Error("Advisor GUC email is required.");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail.endsWith("@guc.edu.eg")) {
+    const error = new Error("A valid GUC advisor email is required.");
+    error.statusCode = 400;
+    throw error;
+  }
+  return normalizedEmail;
+};
+
+// Requirement 11: validate the GUC advisor email and return the name to display.
+const getAdvisorByEmail = async (email) => {
+  const normalizedEmail = normalizeAdvisorEmail(email);
+  const user = await User.findOne({ email: normalizedEmail, role: "ADVISOR" })
+    .select("fullName email")
+    .lean();
+  if (!user) {
+    const error = new Error("Advisor email address not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+  return user;
+};
+
+// Requirements 11-12: soft removal preserves prior assignments and schedule activities.
+const updateAdvisorMembership = async (email, action, actorId) => {
+  const normalizedEmail = normalizeAdvisorEmail(email);
+  const user = await User.findOne({ email: normalizedEmail, role: "ADVISOR" });
+  if (!user) {
+    const error = new Error("Advisor email address not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  let advisor = await Advisor.findOne({ user: user._id });
+  if (action === "add") {
+    if (advisor) {
+      advisor.advisingSystemStatus = "ACTIVE";
+      advisor.addedAt = new Date();
+      advisor.addedBy = actorId;
+      advisor.removedAt = undefined;
+      advisor.removedBy = undefined;
+      await advisor.save();
+    } else {
+      advisor = await Advisor.create({ user: user._id, addedBy: actorId });
+    }
+  } else {
+    if (!advisor || advisor.advisingSystemStatus === "REMOVED") {
+      const error = new Error("Advisor is not currently in the advising system.");
+      error.statusCode = 404;
+      throw error;
+    }
+    advisor.advisingSystemStatus = "REMOVED";
+    advisor.removedAt = new Date();
+    advisor.removedBy = actorId;
+    await advisor.save();
+  }
+
+  return {
+    fullName: user.fullName,
+    email: user.email,
+    advisingSystemStatus: advisor.advisingSystemStatus,
+  };
+};
+
+module.exports = {
+  listStudents,
+  getStudentDetails,
+  updateUserAccountStatus,
+  getAdvisorByEmail,
+  updateAdvisorMembership,
+};

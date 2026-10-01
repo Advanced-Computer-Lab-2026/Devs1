@@ -228,7 +228,7 @@ function HomePage() {
           <div className="admin-action-card">
             <div>
               <h3>Student Directory</h3>
-              <p>Search students, review their scheduling workflow, and filter the directory.</p>
+              <p>Search students, review their scheduling workflow, and manage advisor membership.</p>
             </div>
             <Link to="/coordinator/students" className="admin-nav-button">
               View Students <span>→</span>

@@ -2,6 +2,8 @@ const {
   listStudents,
   getStudentDetails,
   updateUserAccountStatus,
+  getAdvisorByEmail,
+  updateAdvisorMembership,
 } = require("../services/coordinatorStudentService");
 
 // Requirements 6-8: coordinators and administrators can list, search, and filter
@@ -43,4 +45,37 @@ const updateUserAccount = async (req, res) => {
   }
 };
 
-module.exports = { getStudents, getStudent, updateUserAccount };
+// Requirement 11: look up an advisor by GUC email before adding or removing them.
+const lookupAdvisor = async (req, res) => {
+  try {
+    return res.status(200).json({ advisor: await getAdvisorByEmail(req.query.email) });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to look up the advisor.",
+    });
+  }
+};
+
+// Requirements 11-12: coordinator actions add or soft-remove advisor membership.
+const changeAdvisorMembership = async (req, res) => {
+  const action = req.params.action;
+  try {
+    const advisor = await updateAdvisorMembership(req.body?.email, action, req.user.id);
+    return res.status(200).json({
+      message: action === "add" ? "Advisor added." : "Advisor removed.",
+      advisor,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to update advisor membership.",
+    });
+  }
+};
+
+module.exports = {
+  getStudents,
+  getStudent,
+  updateUserAccount,
+  lookupAdvisor,
+  changeAdvisorMembership,
+};

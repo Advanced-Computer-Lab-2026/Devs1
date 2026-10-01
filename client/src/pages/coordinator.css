@@ -5,7 +5,8 @@
   margin: 24px 0;
 }
 
-.coordinator-filters label {
+.coordinator-filters label,
+.advisor-lookup-form label {
   display: grid;
   gap: 7px;
   color: var(--ink, #26332e);
@@ -14,7 +15,8 @@
 }
 
 .coordinator-filters input,
-.coordinator-filters select {
+.coordinator-filters select,
+.advisor-lookup-form input {
   width: 100%;
   min-height: 42px;
   padding: 9px 11px;
@@ -26,14 +28,20 @@
 }
 
 .coordinator-search { grid-column: span 2; }
+.advisor-membership-panel,
 .student-detail-panel,
 .coordinator-table-panel { margin: 20px 0; }
-.directory-summary { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.advisor-membership-panel h2,
 .student-detail-heading h2,
 .directory-summary h2 { margin: 0; font-size: 1.1rem; }
+.advisor-membership-panel .admin-hint { margin: 6px 0 14px; }
+.advisor-lookup-form { display: flex; align-items: flex-end; gap: 12px; }
+.advisor-lookup-form label { flex: 1; }
 .student-detail-panel > .secondary-button,
 .student-detail-heading .secondary-button,
-.directory-detail-button {
+.directory-detail-button,
+.advisor-lookup-form .secondary-button,
+.advisor-preview .secondary-button {
   min-height: 40px;
   padding: 8px 12px;
   border: 1px solid #cbd6d1;
@@ -45,12 +53,16 @@
   cursor: pointer;
   white-space: nowrap;
 }
+.advisor-preview { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.advisor-preview > span { display: grid; gap: 4px; margin-right: auto; }
+.advisor-preview > span span { color: #64736d; font-size: 0.85rem; }
 .student-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .student-detail-heading p { margin: 5px 0 0; color: #64736d; }
 .student-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 22px 0; }
 .student-detail-grid div { min-width: 0; }
 .student-detail-grid dt { margin-bottom: 5px; color: #64736d; font-size: 0.78rem; }
 .student-detail-grid dd { margin: 0; overflow-wrap: anywhere; color: #26332e; font-size: 0.9rem; }
+.directory-summary { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .directory-summary span { color: #64736d; font-size: 0.85rem; }
 .coordinator-table-scroll { overflow-x: auto; }
 .coordinator-table { min-width: 1160px; }
@@ -65,4 +77,6 @@
   .coordinator-filters { grid-template-columns: 1fr; }
   .coordinator-search { grid-column: auto; }
   .student-detail-grid { grid-template-columns: 1fr; }
+  .advisor-lookup-form,
+  .advisor-preview { align-items: stretch; flex-direction: column; }
 }

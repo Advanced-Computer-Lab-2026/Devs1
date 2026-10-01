@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import {
+  addAdvisor,
   getCoordinatorStudent,
   listCoordinatorStudents,
+  lookupAdvisor,
+  removeAdvisor,
   updateAccountStatus,
 } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
@@ -14,9 +17,11 @@ import "./coordinator.css";
 // Requirement 8: filter by the supported student and workflow attributes.
 // Requirement 9: open the summary for a student selected from the displayed results.
 // Requirement 10: administrators activate or deactivate an account without removing records.
+// Requirements 11-12: coordinators add and remove advisors by GUC email.
 export default function CoordinatorStudentsPage() {
   const { user } = useAuth();
   const isAdministrator = user?.role === "ADMINISTRATOR";
+  const isCoordinator = user?.role === "COORDINATOR";
   const [filters, setFilters] = useState({
     search: "",
     studentType: "",
@@ -30,6 +35,8 @@ export default function CoordinatorStudentsPage() {
   });
   const [students, setStudents] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [advisorEmail, setAdvisorEmail] = useState("");
+  const [advisorPreview, setAdvisorPreview] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -78,6 +85,33 @@ export default function CoordinatorStudentsPage() {
       setMessage(`Account ${accountStatus.toLowerCase()}.`);
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to update account status."));
+    }
+  };
+
+  // Requirement 11: show the advisor's name after validating their GUC email.
+  const previewAdvisor = async (event) => {
+    event.preventDefault();
+    try {
+      const response = await lookupAdvisor(advisorEmail);
+      setAdvisorPreview(response.data.advisor);
+      setMessage("");
+    } catch (error) {
+      setAdvisorPreview(null);
+      setMessage(getApiErrorMessage(error, "Unable to find an advisor with that email."));
+    }
+  };
+
+  // Requirements 11-12: add or remove membership after confirming the email.
+  const changeAdvisor = async (action) => {
+    try {
+      const response = action === "add"
+        ? await addAdvisor(advisorEmail)
+        : await removeAdvisor(advisorEmail);
+      setAdvisorPreview(response.data.advisor);
+      setMessage(response.data.message);
+      if (action === "remove") setAdvisorPreview(null);
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to update advisor membership."));
     }
   };
 
@@ -190,6 +224,45 @@ export default function CoordinatorStudentsPage() {
           </select>
         </label>
       </section>
+
+      {isCoordinator ? (
+        <section className="admin-panel advisor-membership-panel">
+          <div>
+            <h2>Advisor membership</h2>
+            <p className="admin-hint">Look up an advisor by GUC email, then add or remove them from the advising system.</p>
+          </div>
+          <form className="advisor-lookup-form" onSubmit={previewAdvisor}>
+            <label>
+              Advisor GUC email
+              <input
+                type="email"
+                value={advisorEmail}
+                onChange={(event) => {
+                  setAdvisorEmail(event.target.value);
+                  setAdvisorPreview(null);
+                }}
+                placeholder="name@guc.edu.eg"
+                required
+              />
+            </label>
+            <button className="secondary-button" type="submit">Look up</button>
+          </form>
+          {advisorPreview ? (
+            <div className="advisor-preview">
+              <span>
+                <strong>{advisorPreview.fullName}</strong>
+                <span>{advisorPreview.email}</span>
+              </span>
+              <button className="secondary-button" type="button" onClick={() => changeAdvisor("add")}>
+                Add advisor
+              </button>
+              <button className="secondary-button" type="button" onClick={() => changeAdvisor("remove")}>
+                Remove advisor
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {selected ? (
         <section className="admin-panel student-detail-panel" aria-label="Selected student details">
