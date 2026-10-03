@@ -4,6 +4,7 @@ const {
   list,
   getById,
   update,
+  remove,
   upsertGroup,
   removeGroup,
 } = require("../controllers/courseOfferingController");
@@ -39,6 +40,13 @@ router.put(
   validateOfferingParams,
   validateUpdateOffering,
   update
+);
+router.delete(
+  "/:offeringId",
+  authMiddleware,
+  administratorOnly,
+  validateOfferingParams,
+  remove
 );
 router.patch(
   "/:offeringId/groups",

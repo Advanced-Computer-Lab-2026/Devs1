@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
+const Schedule = require("../models/Schedule");
 
 const COMPONENT_TYPES = ["LECTURE", "TUTORIAL", "LAB"];
 
@@ -544,8 +545,41 @@ const deleteCourseOfferingGroup = async (offeringId, groupId) => {
   const offering = await getOfferingOrFail(offeringId);
   const course = await getCourseOrFail(offering.course);
 
-  if (!offering.groups.id(groupId)) {
+  const targetGroup = offering.groups.id(groupId);
+  if (!targetGroup) {
     throw new OfferingError("Slot not found on this course offering.", 404);
+  }
+
+  // Check if slot has assigned students count
+  if (targetGroup.assignedStudentCount > 0) {
+    throw new OfferingError(
+      `Cannot delete ${describeGroup(
+        targetGroup
+      )} because it currently has ${targetGroup.assignedStudentCount} assigned student(s). Move or remove these student assignments before deleting this slot.`,
+      400
+    );
+  }
+
+  // Check if any student schedule references this specific group slot
+  const groupField =
+    targetGroup.type === "LECTURE"
+      ? "entries.lectureGroupNumber"
+      : targetGroup.type === "TUTORIAL"
+      ? "entries.tutorialGroupNumber"
+      : "entries.labGroupNumber";
+
+  const assignedSchedules = await Schedule.countDocuments({
+    "entries.courseOffering": offering._id,
+    [groupField]: targetGroup.groupNumber,
+  });
+
+  if (assignedSchedules > 0) {
+    throw new OfferingError(
+      `Cannot delete ${describeGroup(
+        targetGroup
+      )} because ${assignedSchedules} student schedule(s) are assigned to it. Move or remove these student assignments before deleting this slot.`,
+      400
+    );
   }
 
   const groups = offering.groups
@@ -569,6 +603,41 @@ const deleteCourseOfferingGroup = async (offeringId, groupId) => {
   return mapOffering(offering, course);
 };
 
+const deleteCourseOffering = async (offeringId) => {
+  const offering = await getOfferingOrFail(offeringId);
+
+  // Check if any group within the offering has assigned students
+  const totalAssignedStudents = (offering.groups || []).reduce(
+    (sum, group) => sum + (group.assignedStudentCount || 0),
+    0
+  );
+
+  if (totalAssignedStudents > 0) {
+    throw new OfferingError(
+      `Cannot delete course offering because it currently has ${totalAssignedStudents} assigned student(s) across its slots. Move or remove these student assignments before deleting this offering.`,
+      400
+    );
+  }
+
+  // Check if any student schedule references this course offering
+  const assignedSchedules = await Schedule.countDocuments({
+    "entries.courseOffering": offering._id,
+  });
+
+  if (assignedSchedules > 0) {
+    throw new OfferingError(
+      `Cannot delete course offering because ${assignedSchedules} student schedule(s) are currently assigned to it. Move or remove these student assignments before deleting this offering.`,
+      400
+    );
+  }
+
+  await CourseOffering.findByIdAndDelete(offering._id);
+
+  return {
+    message: "Course offering deleted successfully.",
+    id: String(offering._id),
+  };
+};
 
 const assertCourseIsSchedulable = async (courseId, academicTermId) => {
   const offering = await CourseOffering.findOne({
@@ -598,6 +667,7 @@ module.exports = {
   updateCourseOffering,
   upsertCourseOfferingGroup,
   deleteCourseOfferingGroup,
+  deleteCourseOffering,
   assertCourseIsSchedulable,
 };
 

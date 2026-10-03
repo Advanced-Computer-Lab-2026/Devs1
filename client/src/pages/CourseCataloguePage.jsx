@@ -7,17 +7,53 @@ import {
   deleteCourse,
 } from "../api/courseApi";
 import { useAuth } from "../context/useAuth";
-import CourseImportModal from "./CourseImportModal";
+
+// Winter runs the odd semesters and Spring the even ones, so the recommended
+// semester picker only offers semesters that can actually run in the selected
+// season(s). Summer is deliberately absent from the catalogue form: it is not a
+// semester-bearing season here, and it stays in the API enums so summer course
+// offerings can still be created later.
+const OFFERING_SEASONS = ["WINTER", "SPRING"];
+const ALL_SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+// Selecting both seasons offers the union of the two, i.e. every semester.
+const semestersForSeasons = (seasons) =>
+  ALL_SEMESTERS.filter((semester) => {
+    const isOdd = semester % 2 === 1;
+    return seasons.some((season) => (season === "WINTER" ? isOdd : !isOdd));
+  });
+
+// The semester a major takes a course in, mirroring curriculumService.js on the
+// server: the major-specific override when the curriculum sheet lists one,
+// otherwise the course's recommended semester.
+const semesterForMajor = (course, major) =>
+  course.majorSemesters?.find((entry) => entry.major === major)?.semester ??
+  course.recommendedSemester ??
+  null;
+
+// A prerequisite has to run for every major the course itself runs for, and to
+// sit in a strictly earlier semester for each of them. A CS+DMET course
+// therefore never accepts a CS-only prerequisite, because a CS student taking it
+// would not satisfy the DMET half of the curriculum. Taking the strictest
+// semester across the majors keeps a course with a per-major override (DMET 502
+// is semester 5 for DMET but 7 for CS) from being offered as a prerequisite a
+// CS student has not reached yet.
+const isEligiblePrerequisite = (candidate, { courseSemester, majors }) =>
+  majors.every((major) => (candidate.majors || []).includes(major)) &&
+  majors.every((major) => {
+    const semester = semesterForMajor(candidate, major);
+    return semester !== null && semester < courseSemester;
+  });
 
 const initialFormState = {
   code: "",
   name: "",
-  creditHours: 3,
+  creditHours: 4,
   courseType: "CORE",
   faculty: "MET",
   majors: ["CS", "DMET"],
   recommendedSemester: 1,
-  offeringSeasons: ["WINTER", "SPRING"],
+  offeringSeasons: [...OFFERING_SEASONS],
   lectureHours: 2,
   tutorialHours: 2,
   labHours: 0,
@@ -68,6 +104,48 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
   );
 }
 
+// Confirmation Dialog Modal
+function ConfirmModal({ isOpen, title, description, details, confirmLabel, onConfirm, onCancel }) {
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && isOpen) onCancel();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onCancel]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
+      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header-row">
+          <div className="modal-icon-badge" aria-hidden="true">!</div>
+          <div>
+            <h3 className="modal-title">{title}</h3>
+          </div>
+        </div>
+        <p className="modal-description">{description}</p>
+        {details.length > 0 && (
+          <ul className="modal-error-list">
+            {details.map((detail, idx) => (
+              <li key={idx}>{detail}</li>
+            ))}
+          </ul>
+        )}
+        <div className="modal-footer">
+          <button type="button" className="secondary-button" onClick={onCancel} autoFocus>
+            Cancel
+          </button>
+          <button type="button" className="primary-button modal-close-btn" onClick={onConfirm}>
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Course Form Modal (Add / Edit)
 function CourseFormModal({
   isOpen,
@@ -81,15 +159,129 @@ function CourseFormModal({
   submitting,
 }) {
   const [prereqSearch, setPrereqSearch] = useState("");
+  // Holds a semester change that would drop prerequisites, so the form is only
+  // touched once the administrator has confirmed it.
+  const [pendingPrereqChange, setPendingPrereqChange] = useState(null);
+
+  // The recommended semester can only be one the selected offering seasons
+  // actually run, so the picker's options are derived from them.
+  const semesterOptions = useMemo(
+    () => semestersForSeasons(form.offeringSeasons || []),
+    [form.offeringSeasons],
+  );
+
+  // Prerequisites must run for the same majors and sit in an earlier semester.
+  const eligiblePrereqs = useMemo(() => {
+    const courseSemester = Number(form.recommendedSemester) || null;
+    const majors = form.majors || [];
+
+    return allCourses.filter((course) => {
+      if (course._id === editingCourseId) return false;
+      const matchesSearch =
+        course.code.toLowerCase().includes(prereqSearch.toLowerCase()) ||
+        course.name.toLowerCase().includes(prereqSearch.toLowerCase());
+      if (!matchesSearch) return false;
+      if (courseSemester === null || majors.length === 0) return false;
+      return isEligiblePrerequisite(course, { courseSemester, majors });
+    });
+  }, [allCourses, editingCourseId, form.recommendedSemester, form.majors, prereqSearch]);
+
+  // Prerequisites already chosen stay listed even when the new semester makes
+  // them ineligible, so an administrator changing the semester can see exactly
+  // what a change would drop instead of having it happen silently.
+  const selectablePrereqs = useMemo(() => {
+    const alreadyListed = form.prerequisites
+      .map((id) => allCourses.find((course) => course._id === id))
+      .filter(Boolean);
+    return [
+      ...eligiblePrereqs,
+      ...alreadyListed.filter((c) => !eligiblePrereqs.some((e) => e._id === c._id)),
+    ];
+  }, [eligiblePrereqs, form.prerequisites, allCourses]);
+
+  const courseSemester = Number(form.recommendedSemester) || null;
+  const majors = form.majors || [];
+
+  const prereqEmptyMessage = !majors.length
+    ? "Select the applicable majors to see eligible prerequisites."
+    : courseSemester === null
+      ? "Select a recommended semester to see eligible prerequisites."
+      : courseSemester === 1
+        ? "Semester 1 courses have no earlier semesters to take."
+        : "No earlier-semester courses in the same major match your search.";
 
   if (!isOpen) return null;
 
-  const handleInputChange = (e) => {
-    const { name, value, type } = e.target;
+  // Applies a semester change, dropping the prerequisites it invalidates. The
+  // caller has already asked the administrator to confirm that drop.
+  const applySemesterChange = (nextSemester, invalidatedIds, nextSeasons) => {
     setForm((prev) => ({
       ...prev,
-      [name]: type === "number" ? (value === "" ? "" : Number(value)) : value,
+      offeringSeasons: nextSeasons ?? prev.offeringSeasons,
+      recommendedSemester: nextSemester,
+      prerequisites: prev.prerequisites.filter((id) => !invalidatedIds.includes(id)),
     }));
+    setPendingPrereqChange(null);
+  };
+
+  // Gates a semester change behind a confirmation when it would invalidate
+  // already-selected prerequisites. Nothing is written until the administrator
+  // chooses to continue, so cancelling leaves the form exactly as it was.
+  const requestSemesterChange = (nextSemester, nextSeasons) => {
+    const courseSemester = Number(nextSemester) || null;
+    const majors = form.majors || [];
+    const invalidatedIds =
+      courseSemester === null || majors.length === 0
+        ? []
+        : form.prerequisites.filter((id) => {
+            const course = allCourses.find((item) => item._id === id);
+            if (!course) return false;
+            return !isEligiblePrerequisite(course, { courseSemester, majors });
+          });
+
+    if (invalidatedIds.length === 0) {
+      applySemesterChange(nextSemester, [], nextSeasons);
+      return;
+    }
+
+    setPendingPrereqChange({
+      nextSemester,
+      nextSeasons,
+      invalidatedIds,
+      details: invalidatedIds.map((id) => {
+        const course = allCourses.find((item) => item._id === id);
+        return course ? `${course.code} — ${course.name}` : id;
+      }),
+    });
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value, type } = e.target;
+    const parsedVal = type === "number" ? (value === "" ? "" : Number(value)) : value;
+
+    setForm((prev) => {
+      const nextState = {
+        ...prev,
+        [name]: parsedVal,
+      };
+
+      if (name === "lectureHours" || name === "tutorialHours" || name === "labHours") {
+        const lec = Number(name === "lectureHours" ? parsedVal : nextState.lectureHours) || 0;
+        const tut = Number(name === "tutorialHours" ? parsedVal : nextState.tutorialHours) || 0;
+        const lab = Number(name === "labHours" ? parsedVal : nextState.labHours) || 0;
+        nextState.creditHours = lec + tut + lab;
+      }
+
+      // The semester is applied through requestSemesterChange instead, so an
+      // invalidating change can be confirmed before anything is written.
+      if (name === "recommendedSemester") return prev;
+
+      return nextState;
+    });
+
+    if (name === "recommendedSemester") {
+      requestSemesterChange(parsedVal);
+    }
   };
 
   const handleMajorToggle = (major) => {
@@ -102,12 +294,23 @@ function CourseFormModal({
   };
 
   const handleSeasonToggle = (season) => {
-    setForm((prev) => {
-      const seasons = prev.offeringSeasons.includes(season)
-        ? prev.offeringSeasons.filter((s) => s !== season)
-        : [...prev.offeringSeasons, season];
-      return { ...prev, offeringSeasons: seasons };
-    });
+    const seasons = form.offeringSeasons.includes(season)
+      ? form.offeringSeasons.filter((s) => s !== season)
+      : [...form.offeringSeasons, season];
+    // A semester the new season selection can no longer offer is cleared. That
+    // can invalidate prerequisites, so the whole change is confirmed first.
+    const nextSemester = semestersForSeasons(seasons).includes(
+      Number(form.recommendedSemester),
+    )
+      ? form.recommendedSemester
+      : "";
+
+    if (nextSemester === form.recommendedSemester) {
+      setForm((prev) => ({ ...prev, offeringSeasons: seasons }));
+      return;
+    }
+
+    requestSemesterChange(nextSemester, seasons);
   };
 
   const handlePrereqToggle = (courseId) => {
@@ -119,16 +322,23 @@ function CourseFormModal({
     });
   };
 
-  // Filter available prerequisites (exclude the course itself when editing)
-  const availablePrereqs = allCourses.filter(
-    (c) =>
-      c._id !== editingCourseId &&
-      (c.code.toLowerCase().includes(prereqSearch.toLowerCase()) ||
-        c.name.toLowerCase().includes(prereqSearch.toLowerCase()))
-  );
-
   return (
     <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+      <ConfirmModal
+        isOpen={pendingPrereqChange !== null}
+        title="Prerequisites Will Be Removed"
+        description="Changing the semester makes the following prerequisites invalid, because a prerequisite must sit in an earlier semester and cover every major this course runs for. Do you want to continue?"
+        details={pendingPrereqChange?.details || []}
+        confirmLabel="Remove & Continue"
+        onConfirm={() =>
+          applySemesterChange(
+            pendingPrereqChange.nextSemester,
+            pendingPrereqChange.invalidatedIds,
+            pendingPrereqChange.nextSeasons,
+          )
+        }
+        onCancel={() => setPendingPrereqChange(null)}
+      />
       <div className="modal-content course-modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="course-modal-header">
           <div>
@@ -200,16 +410,30 @@ function CourseFormModal({
                 id="creditHours"
                 name="creditHours"
                 type="number"
-                step="1"
-                min="1"
-                value={form.creditHours}
-                onChange={handleInputChange}
-                required
+                value={
+                  Number(form.lectureHours || 0) +
+                  Number(form.tutorialHours || 0) +
+                  Number(form.labHours || 0)
+                }
+                readOnly
+                disabled
+                className="readonly-input"
+                style={{
+                  backgroundColor: "rgba(241, 245, 249, 0.7)",
+                  cursor: "not-allowed",
+                  fontWeight: "600",
+                }}
+                title="Credit hours is automatically calculated as Lecture + Tutorial + Lab hours"
               />
+              <span style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)", marginTop: "4px", display: "block" }}>
+                Auto-calculated (Lecture + Tutorial + Lab hours)
+              </span>
             </div>
 
             <div className="form-group">
-              <label htmlFor="faculty">Faculty</label>
+              <label htmlFor="faculty">
+                Faculty <span className="required-marker">*</span>
+              </label>
               <input
                 id="faculty"
                 name="faculty"
@@ -220,22 +444,11 @@ function CourseFormModal({
               />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="recommendedSemester">Recommended Semester (1-10)</label>
-              <input
-                id="recommendedSemester"
-                name="recommendedSemester"
-                type="number"
-                min="1"
-                max="10"
-                value={form.recommendedSemester || ""}
-                onChange={handleInputChange}
-              />
-            </div>
-
             {/* Majors Multi-Select */}
             <div className="form-group">
-              <label>Applicable Majors</label>
+              <label>
+                Applicable Majors <span className="required-marker">*</span>
+              </label>
               <div className="checkbox-group">
                 {["CS", "DMET"].map((major) => (
                   <label key={major} className="checkbox-pill">
@@ -252,9 +465,11 @@ function CourseFormModal({
 
             {/* Offering Seasons Multi-Select */}
             <div className="form-group">
-              <label>Offering Seasons</label>
+              <label>
+                Offering Seasons <span className="required-marker">*</span>
+              </label>
               <div className="checkbox-group">
-                {["WINTER", "SPRING", "SUMMER"].map((season) => (
+                {OFFERING_SEASONS.map((season) => (
                   <label key={season} className="checkbox-pill">
                     <input
                       type="checkbox"
@@ -267,9 +482,42 @@ function CourseFormModal({
               </div>
             </div>
 
+            {/* Recommended Semester, restricted to the semesters the selected
+                offering seasons can actually run. */}
+            <div className="form-group">
+              <label htmlFor="recommendedSemester">
+                Recommended Semester <span className="required-marker">*</span>
+              </label>
+              <select
+                id="recommendedSemester"
+                name="recommendedSemester"
+                className="select-input"
+                value={form.recommendedSemester ?? ""}
+                onChange={handleInputChange}
+                disabled={semesterOptions.length === 0}
+                required
+              >
+                <option value="">
+                  {semesterOptions.length === 0
+                    ? "Select an offering season first"
+                    : "Select a semester..."}
+                </option>
+                {semesterOptions.map((semester) => (
+                  <option key={semester} value={semester}>
+                    Semester {semester}
+                  </option>
+                ))}
+              </select>
+              <span className="semester-rule-hint">
+                Winter: 1, 3, 5, 7, 9 &middot; Spring: 2, 4, 6, 8, 10
+              </span>
+            </div>
+
             {/* Contact Hours Breakdown */}
             <div className="form-group">
-              <label htmlFor="lectureHours">Lecture Hours / Week</label>
+              <label htmlFor="lectureHours">
+                Lecture Hours / Week <span className="required-marker">*</span>
+              </label>
               <input
                 id="lectureHours"
                 name="lectureHours"
@@ -277,11 +525,14 @@ function CourseFormModal({
                 min="0"
                 value={form.lectureHours}
                 onChange={handleInputChange}
+                required
               />
             </div>
 
             <div className="form-group">
-              <label htmlFor="tutorialHours">Tutorial Hours / Week</label>
+              <label htmlFor="tutorialHours">
+                Tutorial Hours / Week <span className="required-marker">*</span>
+              </label>
               <input
                 id="tutorialHours"
                 name="tutorialHours"
@@ -289,11 +540,14 @@ function CourseFormModal({
                 min="0"
                 value={form.tutorialHours}
                 onChange={handleInputChange}
+                required
               />
             </div>
 
             <div className="form-group">
-              <label htmlFor="labHours">Lab Hours / Week</label>
+              <label htmlFor="labHours">
+                Lab Hours / Week <span className="required-marker">*</span>
+              </label>
               <input
                 id="labHours"
                 name="labHours"
@@ -301,6 +555,7 @@ function CourseFormModal({
                 min="0"
                 value={form.labHours}
                 onChange={handleInputChange}
+                required
               />
             </div>
 
@@ -315,10 +570,10 @@ function CourseFormModal({
                 className="prereq-search-input"
               />
               <div className="prereq-selector-list">
-                {availablePrereqs.length === 0 ? (
-                  <div className="no-prereq-msg">No matching courses found.</div>
+                {selectablePrereqs.length === 0 ? (
+                  <div className="no-prereq-msg">{prereqEmptyMessage}</div>
                 ) : (
-                  availablePrereqs.slice(0, 15).map((c) => {
+                  selectablePrereqs.slice(0, 15).map((c) => {
                     const isSelected = form.prerequisites.includes(c._id);
                     return (
                       <button
@@ -329,11 +584,20 @@ function CourseFormModal({
                       >
                         <span className="prereq-check">{isSelected ? "✓" : "+"}</span>
                         <strong>{c.code}</strong> — {c.name}
+                        {c.recommendedSemester && (
+                          <span className="meta-tag sem-tag prereq-sem-tag">
+                            Sem {c.recommendedSemester}
+                          </span>
+                        )}
                       </button>
                     );
                   })
                 )}
               </div>
+              <span className="semester-rule-hint">
+                A prerequisite must cover {form.majors.join(" and ")} and sit in a
+                semester before {form.recommendedSemester || "this course"}.
+              </span>
               {form.prerequisites.length > 0 && (
                 <div className="selected-prereqs-summary">
                   <span className="summary-label">Selected Prerequisites ({form.prerequisites.length}):</span>
@@ -388,7 +652,6 @@ export default function CourseCataloguePage() {
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editingCourseId, setEditingCourseId] = useState(null);
   const [form, setForm] = useState(initialFormState);
@@ -415,9 +678,7 @@ export default function CourseCataloguePage() {
   };
 
   useEffect(() => {
-    // fetchCourses sets loading itself; calling it synchronously from the effect
-    // body is what React flags, so the call is wrapped in a microtask.
-    Promise.resolve().then(fetchCourses);
+    fetchCourses();
   }, []);
 
   const openAddModal = () => {
@@ -428,20 +689,38 @@ export default function CourseCataloguePage() {
   };
 
   const openEditModal = (course) => {
+    const lec = course.lectureHours ?? 0;
+    const tut = course.tutorialHours ?? 0;
+    const lab = course.labHours ?? 0;
+    const calculatedCredits = lec + tut + lab;
+
+    // Courses stored before Summer left the form may still list it, and a stored
+    // semester may not match the stored seasons, so normalise both here rather
+    // than opening the form in a state the picker cannot represent.
+    const offeringSeasons = (course.offeringSeasons || OFFERING_SEASONS).filter(
+      (season) => OFFERING_SEASONS.includes(season),
+    );
+    const storedSemester = course.recommendedSemester || "";
+    const recommendedSemester = semestersForSeasons(offeringSeasons).includes(
+      Number(storedSemester),
+    )
+      ? storedSemester
+      : "";
+
     setIsEditing(true);
     setEditingCourseId(course._id);
     setForm({
       code: course.code,
       name: course.name,
-      creditHours: course.creditHours,
+      creditHours: calculatedCredits || course.creditHours || 0,
       courseType: course.courseType,
       faculty: course.faculty || "MET",
       majors: course.majors || [],
-      recommendedSemester: course.recommendedSemester || "",
-      offeringSeasons: course.offeringSeasons || ["WINTER", "SPRING"],
-      lectureHours: course.lectureHours || 0,
-      tutorialHours: course.tutorialHours || 0,
-      labHours: course.labHours || 0,
+      recommendedSemester,
+      offeringSeasons,
+      lectureHours: lec,
+      tutorialHours: tut,
+      labHours: lab,
       prerequisites: (course.prerequisites || []).map((p) => (typeof p === "object" ? p._id : p)),
     });
     setModalOpen(true);
@@ -455,12 +734,71 @@ export default function CourseCataloguePage() {
     e.preventDefault();
     setMessage({ text: "", type: "" });
 
+    const calculatedCreditHours =
+      Number(form.lectureHours || 0) +
+      Number(form.tutorialHours || 0) +
+      Number(form.labHours || 0);
+
+    const payload = {
+      ...form,
+      creditHours: calculatedCreditHours,
+      lectureHours: Number(form.lectureHours || 0),
+      tutorialHours: Number(form.tutorialHours || 0),
+      labHours: Number(form.labHours || 0),
+      recommendedSemester:
+        form.recommendedSemester === "" || form.recommendedSemester === null
+          ? null
+          : Number(form.recommendedSemester),
+    };
+
     // Client side validation
     const errors = [];
-    if (!form.code.trim()) errors.push("Course code is required.");
-    if (!form.name.trim()) errors.push("Course name is required.");
-    if (form.creditHours < 0) errors.push("Credit hours cannot be negative.");
-    if (isEditing && form.prerequisites.includes(editingCourseId)) {
+    if (!payload.code.trim()) errors.push("Course code is required.");
+    if (!payload.name.trim()) errors.push("Course name is required.");
+    if (!payload.faculty.trim()) errors.push("Faculty is required.");
+    if (payload.majors.length === 0)
+      errors.push("At least one applicable major is required.");
+    if (payload.offeringSeasons.length === 0)
+      errors.push("At least one offering season is required.");
+    if (payload.recommendedSemester === null)
+      errors.push("A recommended semester is required.");
+    if (form.lectureHours === "" || form.lectureHours === null)
+      errors.push("Lecture hours are required (use 0 if there are none).");
+    if (form.tutorialHours === "" || form.tutorialHours === null)
+      errors.push("Tutorial hours are required (use 0 if there are none).");
+    if (form.labHours === "" || form.labHours === null)
+      errors.push("Lab hours are required (use 0 if there are none).");
+
+    // Every prerequisite must cover the course's majors and sit in an earlier
+    // semester, the same rule the picker applies when offering options.
+    if (payload.recommendedSemester !== null && payload.majors.length > 0) {
+      for (const prereqId of payload.prerequisites) {
+        const prereq = courses.find((item) => item._id === prereqId);
+        if (!prereq) continue;
+        if (
+          !isEligiblePrerequisite(prereq, {
+            courseSemester: payload.recommendedSemester,
+            majors: payload.majors,
+          })
+        ) {
+          errors.push(
+            `${prereq.code} is not a valid prerequisite: it must cover ${payload.majors.join(
+              " and ",
+            )} and be in a semester before ${payload.recommendedSemester}.`,
+          );
+        }
+      }
+    }
+    if (payload.creditHours < 1) errors.push("Credit hours must be at least 1 (sum of lecture, tutorial, and lab hours).");
+    if (
+      payload.recommendedSemester !== null &&
+      !semestersForSeasons(payload.offeringSeasons || []).includes(payload.recommendedSemester)
+    ) {
+      errors.push(
+        "Recommended semester must be a semester the selected offering seasons run (Winter takes odd, Spring takes even).",
+      );
+    }
+    if (isEditing && payload.prerequisites.includes(editingCourseId)) {
       errors.push("A course cannot list itself as a prerequisite.");
     }
 
@@ -476,11 +814,11 @@ export default function CourseCataloguePage() {
     setSubmitting(true);
     try {
       if (isEditing) {
-        await updateCourse(editingCourseId, form);
-        setMessage({ text: `Course ${form.code} updated successfully!`, type: "success" });
+        await updateCourse(editingCourseId, payload);
+        setMessage({ text: `Course ${payload.code} updated successfully!`, type: "success" });
       } else {
-        await createCourse(form);
-        setMessage({ text: `Course ${form.code} added to catalogue!`, type: "success" });
+        await createCourse(payload);
+        setMessage({ text: `Course ${payload.code} added to catalogue!`, type: "success" });
       }
       setModalOpen(false);
       await fetchCourses();
@@ -561,12 +899,6 @@ export default function CourseCataloguePage() {
         submitting={submitting}
       />
 
-      <CourseImportModal
-        isOpen={importOpen}
-        onClose={() => setImportOpen(false)}
-        onImported={fetchCourses}
-      />
-
       {/* Header Banner */}
       <div className="catalogue-header-row">
         <div>
@@ -577,18 +909,9 @@ export default function CourseCataloguePage() {
           </p>
         </div>
         {isAdmin && (
-          <div className="catalogue-header-actions">
-            <button
-              type="button"
-              className="secondary-button add-course-header-btn"
-              onClick={() => setImportOpen(true)}
-            >
-              Import from CSV
-            </button>
-            <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
-              + Add New Course
-            </button>
-          </div>
+          <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
+            + Add New Course
+          </button>
         )}
       </div>
 

@@ -6,6 +6,7 @@ const {
   updateCourseOffering,
   upsertCourseOfferingGroup,
   deleteCourseOfferingGroup,
+  deleteCourseOffering,
 } = require("../services/courseOfferingService");
 
 // Domain failures carry their own HTTP status. Anything else is unexpected, so
@@ -66,6 +67,18 @@ const update = async (req, res) => {
   }
 };
 
+const remove = async (req, res) => {
+  try {
+    const result = await deleteCourseOffering(req.validated.params.offeringId);
+    res.status(200).json({
+      message: result.message || "Course offering deleted successfully.",
+      id: result.id,
+    });
+  } catch (error) {
+    respondWithError(res, error);
+  }
+};
+
 const upsertGroup = async (req, res) => {
   try {
     const offering = await upsertCourseOfferingGroup(
@@ -101,6 +114,7 @@ module.exports = {
   list,
   getById,
   update,
+  remove,
   upsertGroup,
   removeGroup,
 };
