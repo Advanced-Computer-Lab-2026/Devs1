@@ -1,29 +1,20 @@
 const Joi = require("joi");
 
 const courseSchema = Joi.object({
-  code: Joi.string()
-    .trim()
-    .uppercase()
-    .required()
-    .messages({
-      "string.empty": "Course code is required.",
-      "any.required": "Course code is required.",
-    }),
-  name: Joi.string()
-    .trim()
-    .required()
-    .messages({
-      "string.empty": "Course name is required.",
-      "any.required": "Course name is required.",
-    }),
-  creditHours: Joi.number()
-    .min(1)
-    .required()
-    .messages({
-      "number.base": "Credit hours must be a number.",
-      "number.min": "Credit hours must be at least 1.",
-      "any.required": "Credit hours are required.",
-    }),
+  code: Joi.string().trim().uppercase().required().messages({
+    "string.empty": "Course code is required.",
+    "any.required": "Course code is required.",
+  }),
+  name: Joi.string().trim().required().messages({
+    "string.empty": "Course name is required.",
+    "any.required": "Course name is required.",
+  }),
+  creditHours: Joi.number().min(1).integer().required().messages({
+    "number.integer": "Credit hours must be a whole number",
+    "number.base": "Credit hours must be a number.",
+    "number.min": "Credit hours must be at least 1.",
+    "any.required": "Credit hours are required.",
+  }),
   courseType: Joi.string()
     .valid("CORE", "ELECTIVE", "HUMA")
     .required()
@@ -32,19 +23,20 @@ const courseSchema = Joi.object({
       "any.required": "Course type is required.",
     }),
   faculty: Joi.string().trim().default("MET"),
-  majors: Joi.array()
-    .items(Joi.string().valid("CS", "DMET"))
-    .default([]),
-  recommendedSemester: Joi.number().integer().min(1).max(10).allow(null).optional(),
+  majors: Joi.array().items(Joi.string().valid("CS", "DMET")).default([]),
+  recommendedSemester: Joi.number()
+    .integer()
+    .min(1)
+    .max(10)
+    .allow(null)
+    .optional(),
   offeringSeasons: Joi.array()
     .items(Joi.string().valid("WINTER", "SPRING", "SUMMER"))
     .default(["WINTER", "SPRING"]),
   lectureHours: Joi.number().min(0).default(0),
   tutorialHours: Joi.number().min(0).default(0),
   labHours: Joi.number().min(0).default(0),
-  prerequisites: Joi.array()
-    .items(Joi.string().hex().length(24))
-    .default([]),
+  prerequisites: Joi.array().items(Joi.string().hex().length(24)).default([]),
 });
 
 // The CSV arrives as a JSON string rather than a multipart upload so that no
@@ -60,7 +52,7 @@ const importCoursesSchema = Joi.object({
     .messages({
       "string.empty": "No CSV content was received.",
       "string.max": `The file is too large. The maximum supported size is ${Math.floor(
-        MAX_CSV_LENGTH / (1024 * 1024)
+        MAX_CSV_LENGTH / (1024 * 1024),
       )} MB.`,
       "any.required": "A CSV file is required.",
     }),
@@ -69,12 +61,18 @@ const importCoursesSchema = Joi.object({
 const updateCourseSchema = Joi.object({
   code: Joi.string().trim().uppercase(),
   name: Joi.string().trim(),
-  creditHours: Joi.number().min(0),
+  creditHours: Joi.number().min(1).integer().required().messages({
+    "number.integer": "Credit hours must be a whole number",
+    "number.base": "Credit hours must be a number.",
+    "number.min": "Credit hours must be at least 1.",
+  }),
   courseType: Joi.string().valid("CORE", "ELECTIVE", "HUMA"),
   faculty: Joi.string().trim(),
   majors: Joi.array().items(Joi.string().valid("CS", "DMET")),
   recommendedSemester: Joi.number().integer().min(1).max(10).allow(null),
-  offeringSeasons: Joi.array().items(Joi.string().valid("WINTER", "SPRING", "SUMMER")),
+  offeringSeasons: Joi.array().items(
+    Joi.string().valid("WINTER", "SPRING", "SUMMER"),
+  ),
   lectureHours: Joi.number().min(0),
   tutorialHours: Joi.number().min(0),
   labHours: Joi.number().min(0),

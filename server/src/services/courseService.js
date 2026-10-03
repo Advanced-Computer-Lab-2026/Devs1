@@ -8,6 +8,20 @@ const createCourse = async (courseData) => {
     throw error;
   }
 
+  // Ensure creditHours is calculated as the sum of lectureHours, tutorialHours, and labHours
+  if (
+    courseData.creditHours === undefined ||
+    courseData.creditHours === null ||
+    (courseData.lectureHours !== undefined &&
+      courseData.tutorialHours !== undefined &&
+      courseData.labHours !== undefined)
+  ) {
+    courseData.creditHours =
+      (Number(courseData.lectureHours) || 0) +
+      (Number(courseData.tutorialHours) || 0) +
+      (Number(courseData.labHours) || 0);
+  }
+
   const course = new Course(courseData);
   await course.save();
   return await Course.findById(course._id).populate("prerequisites", "code name creditHours");
@@ -69,6 +83,22 @@ const updateCourse = async (courseId, updateData) => {
     const error = new Error("A course cannot list itself as a prerequisite.");
     error.statusCode = 400;
     throw error;
+  }
+
+  // Recalculate creditHours if contact hours were changed without explicit creditHours
+  if (
+    updateData.creditHours === undefined &&
+    (updateData.lectureHours !== undefined ||
+      updateData.tutorialHours !== undefined ||
+      updateData.labHours !== undefined)
+  ) {
+    const current = await Course.findById(courseId);
+    if (current) {
+      const lec = updateData.lectureHours !== undefined ? Number(updateData.lectureHours) : current.lectureHours;
+      const tut = updateData.tutorialHours !== undefined ? Number(updateData.tutorialHours) : current.tutorialHours;
+      const lab = updateData.labHours !== undefined ? Number(updateData.labHours) : current.labHours;
+      updateData.creditHours = (Number(lec) || 0) + (Number(tut) || 0) + (Number(lab) || 0);
+    }
   }
 
   const updated = await Course.findByIdAndUpdate(

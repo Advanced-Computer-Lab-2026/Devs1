@@ -1543,6 +1543,14 @@ input {
   margin-top: 4px;
 }
 
+/* Explains which semesters the selected offering seasons allow. */
+.semester-rule-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--muted, #64748b);
+}
+
 .checkbox-pill {
   display: inline-flex;
   align-items: center;
@@ -1603,6 +1611,12 @@ input {
 
 .prereq-check {
   font-weight: 700;
+}
+
+/* Pushes the semester badge to the right edge of a prerequisite row. */
+.prereq-sem-tag {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .no-prereq-msg {
