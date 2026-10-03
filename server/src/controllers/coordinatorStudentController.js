@@ -1,13 +1,13 @@
-const User = require("../models/User");
 const {
   listStudents,
   getStudentDetails,
+  updateUserAccountStatus,
   getAdvisorByEmail,
   updateAdvisorMembership,
 } = require("../services/coordinatorStudentService");
 
-// Requirements 6-9: coordinators and administrators can search/filter the
-// complete student index and open a selected student's summary.
+// Requirements 6-8: coordinators and administrators can list, search, and filter
+// all GUC students by their current scheduling workflow.
 const getStudents = async (req, res) => {
   try {
     res.status(200).json(await listStudents(req.query));
@@ -17,48 +17,65 @@ const getStudents = async (req, res) => {
   }
 };
 
+// Requirement 9: return the selected student's directory summary.
 const getStudent = async (req, res) => {
   try {
     res.status(200).json(await getStudentDetails(req.params.studentId));
   } catch (error) {
-    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to load the student." });
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the student.",
+    });
   }
 };
 
-const lookupAdvisor = async (req, res) => {
-  try {
-    res.status(200).json({ advisor: await getAdvisorByEmail(req.query.email) });
-  } catch (error) {
-    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to look up the advisor." });
-  }
-};
-
-// Requirement 10 applies to user accounts generally, including staff accounts.
-const updateUserAccountStatus = async (req, res) => {
-  if (!["ACTIVE", "INACTIVE"].includes(req.body?.accountStatus)) {
+// Requirement 10: administrators can activate or deactivate an account.
+const updateUserAccount = async (req, res) => {
+  const { accountStatus } = req.body || {};
+  if (!["ACTIVE", "INACTIVE"].includes(accountStatus)) {
     return res.status(400).json({ message: "Account status must be ACTIVE or INACTIVE." });
   }
+
   try {
-    const user = await User.findByIdAndUpdate(
-      req.params.userId,
-      { $set: { accountStatus: req.body.accountStatus } },
-      { new: true, runValidators: true, select: "fullName email role accountStatus" }
-    );
+    const user = await updateUserAccountStatus(req.params.userId, accountStatus);
     if (!user) return res.status(404).json({ message: "User not found." });
-    res.status(200).json({ message: "Account status updated.", user });
+    return res.status(200).json({ message: "Account status updated.", user });
   } catch (error) {
-    res.status(500).json({ message: "Unable to update account status." });
+    console.error("Failed to update account status:", error);
+    return res.status(500).json({ message: "Unable to update account status." });
   }
 };
 
-// Requirements 11-12.
-const changeAdvisorMembership = async (req, res) => {
+// Requirement 11: look up an advisor by GUC email before adding or removing them.
+const lookupAdvisor = async (req, res) => {
   try {
-    const result = await updateAdvisorMembership(req.body?.email, req.params.action, req.user.id);
-    res.status(200).json({ message: req.params.action === "add" ? "Advisor added." : "Advisor removed.", advisor: result });
+    return res.status(200).json({ advisor: await getAdvisorByEmail(req.query.email) });
   } catch (error) {
-    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to update advisor membership." });
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to look up the advisor.",
+    });
   }
 };
 
-module.exports = { getStudents, getStudent, lookupAdvisor, updateUserAccountStatus, changeAdvisorMembership };
+// Requirements 11-12: coordinator actions add or soft-remove advisor membership.
+const changeAdvisorMembership = async (req, res) => {
+  const action = req.params.action;
+  try {
+    const advisor = await updateAdvisorMembership(req.body?.email, action, req.user.id);
+    return res.status(200).json({
+      message: action === "add" ? "Advisor added." : "Advisor removed.",
+      advisor,
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to update advisor membership.",
+    });
+  }
+};
+
+module.exports = {
+  getStudents,
+  getStudent,
+  updateUserAccount,
+  lookupAdvisor,
+  changeAdvisorMembership,
+};
