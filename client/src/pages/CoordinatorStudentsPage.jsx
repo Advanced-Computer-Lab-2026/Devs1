@@ -40,8 +40,8 @@ export default function CoordinatorStudentsPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const loadStudents = useCallback(async () => {
-    setLoading(true);
+  const loadStudents = useCallback(async (showLoading = false) => {
+    if (showLoading) setLoading(true);
     try {
       const params = Object.fromEntries(
         Object.entries(filters).filter(([, value]) => value !== "")
@@ -57,10 +57,14 @@ export default function CoordinatorStudentsPage() {
   }, [filters]);
 
   useEffect(() => {
-    loadStudents();
+    const loadTimer = window.setTimeout(() => {
+      void loadStudents();
+    }, 0);
+    return () => window.clearTimeout(loadTimer);
   }, [loadStudents]);
 
   const updateFilter = (event) => {
+    setLoading(true);
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
@@ -81,7 +85,7 @@ export default function CoordinatorStudentsPage() {
     try {
       await updateAccountStatus(selected.userId, accountStatus);
       setSelected((current) => ({ ...current, accountStatus }));
-      await loadStudents();
+      await loadStudents(true);
       setMessage(`Account ${accountStatus.toLowerCase()}.`);
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to update account status."));
