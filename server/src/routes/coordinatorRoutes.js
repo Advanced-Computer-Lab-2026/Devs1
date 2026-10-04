@@ -6,6 +6,7 @@ const {
   getStudent,
   updateUserAccount,
   lookupAdvisor,
+  assignAdvisorToStudent,
   changeAdvisorMembership,
 } = require("../controllers/coordinatorStudentController");
 
@@ -18,6 +19,13 @@ router.get("/students", requireRole("COORDINATOR", "ADMINISTRATOR"), getStudents
 
 // Requirement 9: select a student from the searched or filtered directory.
 router.get("/students/:studentId", requireRole("COORDINATOR", "ADMINISTRATOR"), getStudent);
+
+// Requirement 14: coordinators assign or reassign an Advisor to an advising student.
+router.put(
+  "/students/:studentId/advisor-assignment",
+  requireRole("COORDINATOR"),
+  assignAdvisorToStudent
+);
 
 // Requirement 10: administrator account control preserves student history.
 router.patch("/users/:userId/account-status", requireRole("ADMINISTRATOR"), updateUserAccount);

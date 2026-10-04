@@ -10,6 +10,11 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { deriveWorkflow } = require("./advisingStudentService");
 const { sendAdvisorMembershipNotification } = require("./emailService");
+const assignmentError = (statusCode, message) => {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+};
 
 // Requirement 6: status is derived from recorded schedule and request actions.
 const deriveNormalWorkflow = (schedule, swapRequest) => {
@@ -206,6 +211,85 @@ const getAdvisorByEmail = async (email) => {
   return user;
 };
 
+// Requirement 14: assign or reassign an active Advisor to an advising student.
+// Each change ends the previous assignment and creates a new history record;
+// schedules, requests, plans, and all other student records are left untouched.
+const assignAdvisorToStudent = async (studentId, email, coordinatorId) => {
+  const normalizedEmail = normalizeAdvisorEmail(email);
+  const student = await Student.findOne({ studentId, studentType: "ADVISING" })
+    .select("_id studentId");
+  if (!student) {
+    throw assignmentError(404, "Advising student not found.");
+  }
+
+  const advisorUser = await User.findOne({ email: normalizedEmail, role: "ADVISOR" })
+    .select("_id fullName email")
+    .lean();
+  if (!advisorUser) {
+    throw assignmentError(404, "Advisor email address not found.");
+  }
+
+  const advisor = await Advisor.findOne({
+    user: advisorUser._id,
+    advisingSystemStatus: "ACTIVE",
+  }).select("_id").lean();
+  if (!advisor) {
+    throw assignmentError(409, "The advisor must be an active member of the advising system.");
+  }
+
+  // Keep ending the old assignment and creating the replacement atomic so the
+  // student never loses assignment history or ends up with two active advisors.
+  const session = await AdvisorAssignment.startSession();
+  let assignmentId;
+  try {
+    await session.withTransaction(async () => {
+      const currentAssignment = await AdvisorAssignment.findOne({
+        student: student._id,
+        status: "ACTIVE",
+      }).session(session);
+
+      // Re-selecting the current Advisor is a no-op, so it does not add a false
+      // reassignment event to the student's advisor history.
+      if (currentAssignment && String(currentAssignment.advisor) === String(advisor._id)) {
+        assignmentId = currentAssignment._id;
+        return;
+      }
+
+      if (currentAssignment) {
+        const endedAt = new Date();
+        const endResult = await AdvisorAssignment.updateOne(
+          { _id: currentAssignment._id, status: "ACTIVE" },
+          { $set: { status: "ENDED", endedAt, endedBy: coordinatorId } },
+          { session }
+        );
+        if (endResult.modifiedCount !== 1) {
+          throw assignmentError(409, "The student's advisor assignment changed. Refresh and try again.");
+        }
+      }
+
+      const newAssignment = new AdvisorAssignment({
+        student: student._id,
+        advisor: advisor._id,
+        assignedBy: coordinatorId,
+      });
+      await newAssignment.save({ session });
+      assignmentId = newAssignment._id;
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return {
+    studentId: student.studentId,
+    advisor: {
+      id: String(advisor._id),
+      fullName: advisorUser.fullName,
+      email: advisorUser.email,
+      assignedAt: (await AdvisorAssignment.findById(assignmentId).select("assignedAt").lean())?.assignedAt,
+    },
+  };
+};
+
 // Requirements 11-12: soft removal preserves prior assignments and schedule activities.
 const updateAdvisorMembership = async (email, action, actorId) => {
   const normalizedEmail = normalizeAdvisorEmail(email);
@@ -261,5 +345,6 @@ module.exports = {
   getStudentDetails,
   updateUserAccountStatus,
   getAdvisorByEmail,
+  assignAdvisorToStudent,
   updateAdvisorMembership,
 };

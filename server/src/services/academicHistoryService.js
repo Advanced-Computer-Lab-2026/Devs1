@@ -108,6 +108,8 @@ const getAcademicHistory = async (viewer, studentId) => {
       .populate("course", "code name courseType creditHours")
       .populate("academicTerm", "academicYear season")
       .lean(),
+    // Requirement 15: include the currently assigned Advisor's name and email
+    // in this student's academic-history response for the student-facing page.
     AdvisorAssignment.findOne({ student: student._id, status: "ACTIVE" })
       .populate({ path: "advisor", populate: { path: "user", select: "fullName email" } })
       .lean(),

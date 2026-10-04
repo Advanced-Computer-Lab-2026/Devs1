@@ -3,6 +3,7 @@ const {
   getStudentDetails,
   updateUserAccountStatus,
   getAdvisorByEmail,
+  assignAdvisorToStudent: assignAdvisorToStudentService,
   updateAdvisorMembership,
 } = require("../services/coordinatorStudentService");
 
@@ -56,6 +57,23 @@ const lookupAdvisor = async (req, res) => {
   }
 };
 
+// Requirement 14: assign or reassign an Advisor without changing the student's
+// schedules, requests, plans, or previous advisor-assignment records.
+const assignAdvisorToStudent = async (req, res) => {
+  try {
+    const result = await assignAdvisorToStudentService(
+      req.params.studentId,
+      req.body?.email,
+      req.user.id
+    );
+    return res.status(200).json({ message: "Advisor assignment updated.", ...result });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to assign the advisor.",
+    });
+  }
+};
+
 // Requirements 11-12: coordinator actions add or soft-remove advisor membership.
 const changeAdvisorMembership = async (req, res) => {
   const action = req.params.action;
@@ -77,5 +95,6 @@ module.exports = {
   getStudent,
   updateUserAccount,
   lookupAdvisor,
+  assignAdvisorToStudent,
   changeAdvisorMembership,
 };

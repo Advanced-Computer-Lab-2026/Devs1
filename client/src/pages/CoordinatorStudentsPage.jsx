@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import {
   addAdvisor,
+  assignAdvisorToStudent,
   getCoordinatorStudent,
   listCoordinatorStudents,
   lookupAdvisor,
@@ -18,6 +19,7 @@ import "./coordinator.css";
 // Requirement 9: open the summary for a student selected from the displayed results.
 // Requirement 10: administrators activate or deactivate an account without removing records.
 // Requirements 11-12: coordinators add and remove advisors by GUC email.
+// Requirement 14: coordinators assign or reassign advisors for advising students.
 export default function CoordinatorStudentsPage() {
   const { user } = useAuth();
   const isAdministrator = user?.role === "ADMINISTRATOR";
@@ -36,7 +38,9 @@ export default function CoordinatorStudentsPage() {
   const [students, setStudents] = useState([]);
   const [selected, setSelected] = useState(null);
   const [advisorEmail, setAdvisorEmail] = useState("");
+  const [assignmentAdvisorEmail, setAssignmentAdvisorEmail] = useState("");
   const [advisorPreview, setAdvisorPreview] = useState(null);
+  const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -73,9 +77,30 @@ export default function CoordinatorStudentsPage() {
     try {
       const response = await getCoordinatorStudent(studentId);
       setSelected(response.data);
+      setAssignmentAdvisorEmail("");
       setMessage("");
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to load student details."));
+    }
+  };
+
+  // Requirement 14: assign or reassign the selected advising student while
+  // retaining the previous assignment and leaving their other records intact.
+  const saveAdvisorAssignment = async (event) => {
+    event.preventDefault();
+    if (!selected) return;
+
+    setAssignmentLoading(true);
+    try {
+      const response = await assignAdvisorToStudent(selected.studentId, assignmentAdvisorEmail);
+      setSelected((current) => ({ ...current, advisor: response.data.advisor }));
+      setAssignmentAdvisorEmail("");
+      await loadStudents(true);
+      setMessage(response.data.message);
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to assign the advisor."));
+    } finally {
+      setAssignmentLoading(false);
     }
   };
 
@@ -297,6 +322,25 @@ export default function CoordinatorStudentsPage() {
               <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString() : "—"}</dd>
             </div>
           </dl>
+          {isCoordinator && selected.studentType === "ADVISING" ? (
+            <form className="advisor-lookup-form" onSubmit={saveAdvisorAssignment}>
+              <label>
+                Advisor GUC email
+                <input
+                  type="email"
+                  value={assignmentAdvisorEmail}
+                  onChange={(event) => setAssignmentAdvisorEmail(event.target.value)}
+                  placeholder="name@guc.edu.eg"
+                  required
+                />
+              </label>
+              <button className="secondary-button" type="submit" disabled={assignmentLoading}>
+                {assignmentLoading
+                  ? "Saving..."
+                  : selected.advisor ? "Reassign advisor" : "Assign advisor"}
+              </button>
+            </form>
+          ) : null}
           {isAdministrator ? (
             <button className="secondary-button" type="button" onClick={changeAccountStatus}>
               {selected.accountStatus === "ACTIVE" ? "Deactivate account" : "Activate account"}

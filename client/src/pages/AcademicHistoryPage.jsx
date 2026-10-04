@@ -113,6 +113,7 @@ export default function AcademicHistoryPage() {
           <section className="admin-panel">
             <div className="detail-header summary-grid">
               <div>
+                {/* Requirement 15: an advising student can view their assigned Advisor's full name and GUC email. */}
                 <p className="detail-label">Advisor</p>
                 <p className="detail-value">{student.advisor?.fullName || "Not assigned"}</p>
                 {student.advisor ? <p className="detail-sub">{student.advisor.email}</p> : null}

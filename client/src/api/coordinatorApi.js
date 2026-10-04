@@ -12,3 +12,6 @@ export const lookupAdvisor = (email) => api.get("/api/coordinator/advisors/looku
 export const addAdvisor = (email) => api.post("/api/coordinator/advisors", { email });
 // Requirement 12: remove advisor membership while retaining prior history.
 export const removeAdvisor = (email) => api.delete("/api/coordinator/advisors", { data: { email } });
+// Requirement 14: assign or reassign an active advisor to an advising student.
+export const assignAdvisorToStudent = (studentId, email) =>
+  api.put(`/api/coordinator/students/${encodeURIComponent(studentId)}/advisor-assignment`, { email });
