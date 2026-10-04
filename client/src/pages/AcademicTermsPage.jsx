@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
 import {
   getAcademicTerms,
   createAcademicTerm,
   updateAcademicTerm,
   deleteAcademicTerm,
 } from "../api/academicTermApi";
+import AdminPageShell from "./AdminPageShell";
 
 
 // Formatter for Date-Only values (term start/end, teaching start/end)
@@ -312,6 +312,7 @@ export default function AcademicTermsPage() {
   };
 
   return (
+    <AdminPageShell eyebrow="ACADEMIC CALENDAR" title="Academic terms & deadlines." description="Set teaching dates, registration windows, advising deadlines, and schedule swap cutoffs.">
     <div className="admin-page">
       {/* Error Modal Popup */}
       <ErrorModal
@@ -320,17 +321,6 @@ export default function AcademicTermsPage() {
         errors={errorModal.errors}
         onClose={closeErrorModal}
       />
-
-      <div className="admin-header-row">
-        <div>
-          <Link to="/home" className="back-link">← Back to Overview</Link>
-          <h1 className="admin-title">Academic Term Management</h1>
-          <p className="admin-subtitle">
-            Define terms, teaching intervals, course registration windows, advising deadlines, and schedule swap cutoffs.
-          </p>
-        </div>
-        <div className="admin-badge">Admin Controls</div>
-      </div>
 
       {message.text && (
         <div className={`feedback feedback-${message.type}`} role="alert">
@@ -704,5 +694,6 @@ export default function AcademicTermsPage() {
         )}
       </section>
     </div>
+    </AdminPageShell>
   );
 }

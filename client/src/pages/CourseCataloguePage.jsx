@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
 import {
   getCourses,
   createCourse,
@@ -8,6 +7,7 @@ import {
 } from "../api/courseApi";
 import { useAuth } from "../context/useAuth";
 import CourseImportModal from "./CourseImportModal";
+import AppPageShell from "./AppPageShell";
 
 const initialFormState = {
   code: "",
@@ -541,6 +541,20 @@ export default function CourseCataloguePage() {
   }, [courses, typeFilter, majorFilter, semesterFilter, searchQuery]);
 
   return (
+    <AppPageShell
+      eyebrow="ACADEMIC CATALOGUE"
+      title="University course catalogue."
+      description="Explore core subjects, electives, and humanities across faculties and majors."
+      backTo="/home"
+      backLabel="Dashboard"
+      wide
+      actions={isAdmin ? (
+        <>
+          <button type="button" className="secondary-button add-course-header-btn" onClick={() => setImportOpen(true)}>Import from CSV</button>
+          <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>+ Add New Course</button>
+        </>
+      ) : null}
+    >
     <div className="catalogue-page">
       <ErrorModal
         isOpen={errorModal.isOpen}
@@ -568,30 +582,6 @@ export default function CourseCataloguePage() {
       />
 
       {/* Header Banner */}
-      <div className="catalogue-header-row">
-        <div>
-          <Link to="/home" className="back-link">← Back to Overview</Link>
-          <h1 className="catalogue-title">University Course Catalogue</h1>
-          <p className="catalogue-subtitle">
-            Explore and manage core subjects, electives, and humanities across faculties and majors.
-          </p>
-        </div>
-        {isAdmin && (
-          <div className="catalogue-header-actions">
-            <button
-              type="button"
-              className="secondary-button add-course-header-btn"
-              onClick={() => setImportOpen(true)}
-            >
-              Import from CSV
-            </button>
-            <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
-              + Add New Course
-            </button>
-          </div>
-        )}
-      </div>
-
       {message.text && (
         <div className={`feedback feedback-${message.type}`} role="alert">
           {message.text}
@@ -774,5 +764,6 @@ export default function CourseCataloguePage() {
         )}
       </section>
     </div>
+    </AppPageShell>
   );
 }

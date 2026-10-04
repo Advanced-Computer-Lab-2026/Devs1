@@ -12,6 +12,8 @@ import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import WalletPage from "./pages/WalletPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
 import SchedulePage from "./pages/SchedulePage";
+import ThemeToggle from "./pages/ThemeToggle";
+import WorkspaceSidebar from "./pages/WorkspaceSidebar";
 import "./App.css";
 import "./pages/courseOffering.css";
 
@@ -22,6 +24,7 @@ function BrandMark() {
 function AuthLayout({ children, title, description, step }) {
   return (
     <main className="auth-shell">
+      <div className="auth-theme-control"><ThemeToggle /></div>
       <section className="auth-visual" aria-label="University Schedule Management System">
         <div className="visual-topline"><BrandMark /><span>University Schedule<br />Management System</span></div>
         <div className="visual-copy">
@@ -196,149 +199,147 @@ function HomePage() {
     navigate("/login", { replace: true });
   };
 
+  const feature = isAdministrator
+    ? {
+        eyebrow: "COURSE OPERATIONS",
+        title: "Keep the course cycle moving.",
+        description: "Create and maintain the course offerings students will use to plan their semester.",
+        link: "/admin/course-offerings",
+        action: "Manage offerings",
+        motif: "02",
+      }
+    : isStudent
+      ? {
+          eyebrow: "YOUR ACADEMIC RECORD",
+          title: "See how far you’ve come.",
+          description: "Review your grades, completed credits, current courses, and transcript in one place.",
+          link: "/my/academic-history",
+          action: "Open academic history",
+          motif: "A+",
+        }
+      : isCoordinator
+        ? {
+            eyebrow: "STUDENT SERVICES",
+            title: "A clearer view of every student.",
+            description: "Find a student, review their scheduling workflow, and manage advisor membership.",
+            link: "/coordinator/students",
+            action: "Open student directory",
+            motif: "G",
+          }
+        : {
+            eyebrow: "ADVISING WORKSPACE",
+            title: "Make every advising conversation count.",
+            description: "See advising status, identify blockers, and open student schedules from the same workspace.",
+            link: "/advising/students",
+            action: "Open advising workspace",
+            motif: "↗",
+          };
+
   return (
-    <main className="home-shell">
-      <header className="home-header">
-        <button className="primary-button logout-button" type="button" onClick={handleLogout} disabled={loading}>
-          <span aria-hidden="true">←</span>{loading ? "Logging out..." : "Log out"}
-        </button>
-        <div className="home-brand">
-          <BrandMark />
-          <span>University Schedule<br /><strong>Management System</strong></span>
-        </div>
-        <div className="home-header-actions">
-          <span className="secure-label"><span className="status-dot" /> Secure session</span>
-        </div>
-      </header>
-
-
-
-      <section className="home-content">
-        <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
-        <h1>Welcome, {user.fullName.split(" ")[0]}.</h1>
-        <p className="home-intro">Your account is ready. More of your university workspace will appear here as you move through the system.</p>
-        {isAdministrator ? (
-          <div className="home-nav">
-            <Link className="primary-button home-cta" to="/admin/course-offerings">
-              Manage course offerings <span aria-hidden="true">→</span>
-            </Link>
+    <main className="home-shell app-shell home-dashboard">
+      <WorkspaceSidebar user={user} onLogout={handleLogout} logoutLoading={loading} />
+      <div className="app-main">
+        <header className="app-topbar">
+          <div className="topbar-context">
+            <span className="topbar-label">GERMAN UNIVERSITY IN CAIRO</span>
+            <span className="topbar-separator">/</span>
+            <span className="topbar-current">Campus workspace</span>
           </div>
-        ) : null}
-        {(isAdministrator || isCoordinator) ? (
-          <div className="admin-action-card">
-            <div>
-              <h3>Student Directory</h3>
-              <p>Search students, review their scheduling workflow, and manage advisor membership.</p>
-            </div>
-            <Link to="/coordinator/students" className="admin-nav-button">
-              View Students <span>→</span>
-            </Link>
-          </div>
-        ) : null}
-        <div className="identity-card">
-          <div className="avatar">{user.fullName.charAt(0)}</div>
-          <div>
-            <p className="identity-name">{user.fullName}</p>
-            <p className="identity-email">{user.email}</p>
-          </div>
-          <span className="role-pill">{user.role}</span>
-        </div>
+          <div className="topbar-status"><span className="campus-state-dot" /> Private session</div>
+        </header>
 
-        {/* Academic Terms Quick Action Card */}
-        {isAdministrator && (
-          <div className="admin-action-card">
-            <div>
-              <h3>Academic Terms & Deadlines</h3>
-              <p>Create new terms, adjust teaching dates, and configure advising/schedule-swap deadlines.</p>
-            </div>
-            <Link to="/admin/terms" className="admin-nav-button">
-              Manage Terms <span>→</span>
-            </Link>
+        <section className="home-content">
+          <div className="dashboard-intro">
+            <p className="kicker">A BETTER VIEW OF YOUR UNIVERSITY</p>
+            <h1>Welcome, <span>{user.fullName.split(" ")[0]}</span>.</h1>
+            <p>Your tools and next steps, gathered in one place.</p>
           </div>
-        )}
 
-        {/* Advising Students Quick Action Card (requirement 50) */}
-        {isAdvisingStaff && (
-          <div className="admin-action-card">
-            <div>
-              <h3>Advising Students</h3>
-              <p>See every advising student with their assigned advisor, workflow status and what is blocking their schedule.</p>
-            </div>
-            <Link to="/advising/students" className="admin-nav-button">
-              View Students <span>→</span>
-            </Link>
-          </div>
-        )}
-
-        {/* Academic History Quick Action Card (requirements 54 and 56) */}
-        {isStudent && (
-          <div className="admin-action-card">
-            <div>
-              <h3>My Academic History</h3>
-              <p>Review your completed courses and grades, current courses and remaining courses, and download your transcript as a PDF.</p>
-            </div>
-            <Link to="/my/academic-history" className="admin-nav-button">
-              View History <span>→</span>
-            </Link>
-          </div>
-        )}
-
-              {/* Student Wallet Quick Action Card (requirement 89) */}
-          {isStudent && (
-            <div className="admin-action-card">
-              <div>
-                <h3>My Wallet</h3>
-                <p>View your wallet balance, refund credits, payment debits, and transaction history.</p>
-              </div>
-              <Link to="/my/wallet" className="admin-nav-button">
-                View Wallet <span>→</span>
+          <section className={`featured-card${isStudent ? " is-academic" : ""}`} aria-labelledby="featured-heading">
+            <div className="featured-copy">
+              <p className="featured-eyebrow"><span className="featured-eyebrow-mark" />{feature.eyebrow}</p>
+              <h2 id="featured-heading">{feature.title}</h2>
+              <p>{feature.description}</p>
+              <Link className="featured-action" to={feature.link}>
+                <span>{feature.action}</span><span className="featured-action-arrow" aria-hidden="true">→</span>
               </Link>
             </div>
-          )}
-        {/* Schedule Quick Action Card (requirement 31) */}
-        {isStudent && (
-          <div className="admin-action-card">
-            <div>
-              <h3>My Schedule</h3>
-              <p>View your current weekly schedule including course times, locations, and days off.</p>
+            <div className="featured-art" aria-hidden="true">
+              <span className="art-orbit art-orbit-one" />
+              <span className="art-orbit art-orbit-two" />
+              <span className="art-sun" />
+              <span className="art-slab art-slab-one" />
+              <span className="art-slab art-slab-two" />
+              <span className="art-index">{feature.motif}</span>
+              <span className="art-caption">PLAN · REVIEW · MOVE FORWARD</span>
             </div>
-            <Link to="/my/schedule" className="admin-nav-button">
-              View Schedule <span>→</span>
-            </Link>
-          </div>
-        )}
+          </section>
 
-        {/* Schedule Access for Advising Staff (requirement 31) */}
-        {isAdvisingStaff && (
-          <div className="admin-action-card">
-            <div>
-              <h3>Student Schedules</h3>
-              <p>View weekly schedules for advising students to review their course times and locations.</p>
-            </div>
-            <Link to="/advising/students" className="admin-nav-button">
-              View Students <span>→</span>
-            </Link>
-          </div>
-        )}
+          {(isAdministrator || isStudent || isCoordinator) ? (
+            <section className="dashboard-actions" aria-labelledby="actions-heading">
+              <div className="dashboard-section-heading">
+                <div>
+                  <p className="kicker">THE REST OF YOUR TOOLKIT</p>
+                  <h2 id="actions-heading">Quick access</h2>
+                </div>
+                <span className="dashboard-section-note">Choose a space to continue</span>
+              </div>
+              <div className="dashboard-action-grid">
+                {isAdministrator && (
+                  <Link className="dashboard-action-card" to="/coordinator/students">
+                    <span className="action-card-index">01</span>
+                    <span className="action-card-copy"><small>STUDENT SERVICES</small><strong>Student directory</strong><span>Search students and review their scheduling workflow.</span></span>
+                    <span className="action-card-arrow" aria-hidden="true">↗</span>
+                  </Link>
+                )}
+                {isCoordinator && (
+                  <Link className="dashboard-action-card" to="/advising/students">
+                    <span className="action-card-index">01</span>
+                    <span className="action-card-copy"><small>ADVISOR WORKFLOW</small><strong>Advising students</strong><span>Review advising status and what is blocking a schedule.</span></span>
+                    <span className="action-card-arrow" aria-hidden="true">↗</span>
+                  </Link>
+                )}
+                {isAdministrator && (
+                  <Link className="dashboard-action-card" to="/admin/terms">
+                    <span className="action-card-index">02</span>
+                    <span className="action-card-copy"><small>ACADEMIC CALENDAR</small><strong>Terms & deadlines</strong><span>Set teaching dates and advising or swap deadlines.</span></span>
+                    <span className="action-card-arrow" aria-hidden="true">↗</span>
+                  </Link>
+                )}
+                {isStudent && (
+                  <Link className="dashboard-action-card" to="/my/schedule">
+                    <span className="action-card-index">01</span>
+                    <span className="action-card-copy"><small>YOUR WEEK</small><strong>My schedule</strong><span>See class times, locations, and days off.</span></span>
+                    <span className="action-card-arrow" aria-hidden="true">↗</span>
+                  </Link>
+                )}
+                {isStudent && (
+                  <Link className="dashboard-action-card" to="/my/wallet">
+                    <span className="action-card-index">02</span>
+                    <span className="action-card-copy"><small>STUDENT FINANCES</small><strong>My wallet</strong><span>Check your balance and transaction history.</span></span>
+                    <span className="action-card-arrow" aria-hidden="true">↗</span>
+                  </Link>
+                )}
+                {isAdministrator && (
+                  <Link className="dashboard-action-card" to="/courses">
+                    <span className="action-card-index">03</span>
+                    <span className="action-card-copy"><small>ACADEMIC CATALOGUE</small><strong>Course catalogue</strong><span>Browse and manage core, elective, and humanities courses.</span></span>
+                    <span className="action-card-arrow" aria-hidden="true">↗</span>
+                  </Link>
+                )}
+              </div>
+            </section>
+          ) : null}
 
-        {/* Course Catalogue Quick Action Card */}
-        {isAdministrator && (
-          <div className="admin-action-card">
-            <div>
-              <h3>Course Catalogue</h3>
-              <p>Browse, search, and manage the university's complete catalogue of core, elective, and humanities courses.</p>
-            </div>
-            <Link to="/courses" className="admin-nav-button">
-              View Catalogue <span>→</span>
-            </Link>
-          </div>
-        )}
-
-      </section>
+          <footer className="dashboard-footer">
+            <span>GUC · UNIVERSITY SCHEDULE MANAGEMENT</span>
+            <span>Signed in as {user.role.toLowerCase()}</span>
+          </footer>
+        </section>
+      </div>
     </main>
   );
 }
-
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuth();
   return isAuthenticated ? children : <Navigate to="/login" replace />;

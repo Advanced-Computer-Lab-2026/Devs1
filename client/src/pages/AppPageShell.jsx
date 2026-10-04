@@ -1,14 +1,11 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import WorkspaceSidebar from "./WorkspaceSidebar";
 import "./courseOffering.css";
 import "./advising.css";
 
-function BrandMark() {
-  return <span className="brand-mark" aria-hidden="true"><span>U</span></span>;
-}
-
-// Page frame for any signed-in role. Every page gets an explicit back link so
-// navigation never depends on the browser's back button.
+// Shared frame for signed-in pages keeps navigation, appearance, and session
+// controls in the same place while each page keeps its own workflow.
 export default function AppPageShell({ eyebrow, title, description, backTo, backLabel, actions, wide = false, children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -19,35 +16,34 @@ export default function AppPageShell({ eyebrow, title, description, backTo, back
   };
 
   return (
-    <main className="home-shell">
-      <header className="home-header">
-        <Link className="home-brand" to="/home">
-          <BrandMark />
-          <span>University Schedule<br /><strong>Management System</strong></span>
-        </Link>
-        <div className="home-header-actions">
-          <span className="secure-label"><span className="status-dot" /> {user?.role}</span>
-          <button className="primary-button logout-button" type="button" onClick={handleLogout}>
-            <span aria-hidden="true">←</span>Log out
-          </button>
-        </div>
-      </header>
-      <section className={`admin-content${wide ? " is-wide" : ""}`}>
-        {backTo ? (
-          <Link className="text-link back-link" to={backTo}>
-            <span aria-hidden="true">←</span> {backLabel || "Back"}
-          </Link>
-        ) : null}
-        <div className="page-heading">
-          <div>
-            <p className="kicker">{eyebrow}</p>
-            <h1 className="admin-title">{title}</h1>
+    <main className="home-shell app-shell">
+      <WorkspaceSidebar user={user} onLogout={handleLogout} />
+      <div className="app-main">
+        <header className="app-topbar">
+          <div className="topbar-context">
+            <span className="topbar-label">GUC · STUDENT SERVICES</span>
+            <span className="topbar-separator">/</span>
+            <span className="topbar-current">{user?.role?.toLowerCase()} workspace</span>
           </div>
-          {actions ? <div className="page-heading-actions">{actions}</div> : null}
-        </div>
-        {description ? <p className="page-description">{description}</p> : null}
-        {children}
-      </section>
+          <div className="topbar-status"><span className="campus-state-dot" /> Private session</div>
+        </header>
+        <section className={`admin-content${wide ? " is-wide" : ""}`}>
+          {backTo ? (
+            <Link className="text-link back-link" to={backTo}>
+              <span aria-hidden="true">&larr;</span> {backLabel || "Back"}
+            </Link>
+          ) : null}
+          <div className="page-heading">
+            <div>
+              <p className="kicker">{eyebrow}</p>
+              <h1 className="admin-title">{title}</h1>
+            </div>
+            {actions ? <div className="page-heading-actions">{actions}</div> : null}
+          </div>
+          {description ? <p className="page-description">{description}</p> : null}
+          {children}
+        </section>
+      </div>
     </main>
   );
 }
