@@ -9,6 +9,7 @@ const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalR
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { deriveWorkflow } = require("./advisingStudentService");
+const { sendAdvisorMembershipNotification } = require("./emailService");
 
 // Requirement 6: status is derived from recorded schedule and request actions.
 const deriveNormalWorkflow = (schedule, swapRequest) => {
@@ -216,8 +217,10 @@ const updateAdvisorMembership = async (email, action, actorId) => {
   }
 
   let advisor = await Advisor.findOne({ user: user._id });
+  let membershipChanged = false;
   if (action === "add") {
     if (advisor) {
+      membershipChanged = advisor.advisingSystemStatus !== "ACTIVE";
       advisor.advisingSystemStatus = "ACTIVE";
       advisor.addedAt = new Date();
       advisor.addedBy = actorId;
@@ -226,6 +229,7 @@ const updateAdvisorMembership = async (email, action, actorId) => {
       await advisor.save();
     } else {
       advisor = await Advisor.create({ user: user._id, addedBy: actorId });
+      membershipChanged = true;
     }
   } else {
     if (!advisor || advisor.advisingSystemStatus === "REMOVED") {
@@ -237,6 +241,12 @@ const updateAdvisorMembership = async (email, action, actorId) => {
     advisor.removedAt = new Date();
     advisor.removedBy = actorId;
     await advisor.save();
+    membershipChanged = true;
+  }
+
+  // Requirement 13: notify the Advisor after their membership has changed.
+  if (membershipChanged) {
+    await sendAdvisorMembershipNotification(user.email, action);
   }
 
   return {
