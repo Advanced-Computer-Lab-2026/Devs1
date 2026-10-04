@@ -40,7 +40,12 @@ export default function CoordinatorStudentsPage() {
   const [advisorEmail, setAdvisorEmail] = useState("");
   const [assignmentAdvisorEmail, setAssignmentAdvisorEmail] = useState("");
   const [advisorPreview, setAdvisorPreview] = useState(null);
+  const [membershipFeedback, setMembershipFeedback] = useState(null);
+  const [membershipLoading, setMembershipLoading] = useState(false);
   const [assignmentLoading, setAssignmentLoading] = useState(false);
+  const [assignmentFeedback, setAssignmentFeedback] = useState(null);
+  const [accountFeedback, setAccountFeedback] = useState(null);
+  const [accountLoading, setAccountLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -78,6 +83,8 @@ export default function CoordinatorStudentsPage() {
       const response = await getCoordinatorStudent(studentId);
       setSelected(response.data);
       setAssignmentAdvisorEmail("");
+      setAssignmentFeedback(null);
+      setAccountFeedback(null);
       setMessage("");
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to load student details."));
@@ -91,14 +98,21 @@ export default function CoordinatorStudentsPage() {
     if (!selected) return;
 
     setAssignmentLoading(true);
+    setAssignmentFeedback(null);
     try {
       const response = await assignAdvisorToStudent(selected.studentId, assignmentAdvisorEmail);
       setSelected((current) => ({ ...current, advisor: response.data.advisor }));
       setAssignmentAdvisorEmail("");
       await loadStudents(true);
-      setMessage(response.data.message);
+      setAssignmentFeedback({
+        type: "success",
+        text: `Advisor assignment updated successfully: ${response.data.advisor.fullName} (${response.data.advisor.email}) is assigned to ${selected.fullName}.`,
+      });
     } catch (error) {
-      setMessage(getApiErrorMessage(error, "Unable to assign the advisor."));
+      setAssignmentFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to assign the advisor."),
+      });
     } finally {
       setAssignmentLoading(false);
     }
@@ -107,40 +121,70 @@ export default function CoordinatorStudentsPage() {
   // Requirement 10: change the user status only; related records are retained.
   const changeAccountStatus = async () => {
     const accountStatus = selected.accountStatus === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+    setAccountLoading(true);
+    setAccountFeedback(null);
+    setMessage("");
     try {
       await updateAccountStatus(selected.userId, accountStatus);
       setSelected((current) => ({ ...current, accountStatus }));
       await loadStudents(true);
-      setMessage(`Account ${accountStatus.toLowerCase()}.`);
+      setAccountFeedback({
+        type: "success",
+        text: `Account ${accountStatus === "ACTIVE" ? "activated" : "deactivated"} successfully for ${selected.fullName}.`,
+      });
     } catch (error) {
-      setMessage(getApiErrorMessage(error, "Unable to update account status."));
+      setAccountFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to update account status."),
+      });
+    } finally {
+      setAccountLoading(false);
     }
   };
 
   // Requirement 11: show the advisor's name after validating their GUC email.
   const previewAdvisor = async (event) => {
     event.preventDefault();
+    setMembershipLoading(true);
+    setMembershipFeedback(null);
+    setMessage("");
     try {
       const response = await lookupAdvisor(advisorEmail);
       setAdvisorPreview(response.data.advisor);
-      setMessage("");
     } catch (error) {
       setAdvisorPreview(null);
-      setMessage(getApiErrorMessage(error, "Unable to find an advisor with that email."));
+      setMembershipFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to find an advisor with that email."),
+      });
+    } finally {
+      setMembershipLoading(false);
     }
   };
 
   // Requirements 11-12: add or remove membership after confirming the email.
   const changeAdvisor = async (action) => {
+    setMembershipLoading(true);
+    setMembershipFeedback(null);
+    setMessage("");
     try {
       const response = action === "add"
         ? await addAdvisor(advisorEmail)
         : await removeAdvisor(advisorEmail);
       setAdvisorPreview(response.data.advisor);
-      setMessage(response.data.message);
+      const membershipAction = action === "add" ? "added to" : "removed from";
+      setMembershipFeedback({
+        type: "success",
+        text: `${response.data.advisor.fullName} (${response.data.advisor.email}) was ${membershipAction} the advising system successfully.`,
+      });
       if (action === "remove") setAdvisorPreview(null);
     } catch (error) {
-      setMessage(getApiErrorMessage(error, "Unable to update advisor membership."));
+      setMembershipFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to update advisor membership."),
+      });
+    } finally {
+      setMembershipLoading(false);
     }
   };
 
@@ -266,15 +310,19 @@ export default function CoordinatorStudentsPage() {
               <input
                 type="email"
                 value={advisorEmail}
+                disabled={membershipLoading}
                 onChange={(event) => {
                   setAdvisorEmail(event.target.value);
                   setAdvisorPreview(null);
+                  setMembershipFeedback(null);
                 }}
                 placeholder="name@guc.edu.eg"
                 required
               />
             </label>
-            <button className="secondary-button" type="submit">Look up</button>
+            <button className="secondary-button" type="submit" disabled={membershipLoading}>
+              {membershipLoading ? "Working..." : "Look up"}
+            </button>
           </form>
           {advisorPreview ? (
             <div className="advisor-preview">
@@ -282,13 +330,21 @@ export default function CoordinatorStudentsPage() {
                 <strong>{advisorPreview.fullName}</strong>
                 <span>{advisorPreview.email}</span>
               </span>
-              <button className="secondary-button" type="button" onClick={() => changeAdvisor("add")}>
+              <button className="secondary-button" type="button" onClick={() => changeAdvisor("add")} disabled={membershipLoading}>
                 Add advisor
               </button>
-              <button className="secondary-button" type="button" onClick={() => changeAdvisor("remove")}>
+              <button className="secondary-button" type="button" onClick={() => changeAdvisor("remove")} disabled={membershipLoading}>
                 Remove advisor
               </button>
             </div>
+          ) : null}
+          {membershipFeedback ? (
+            <p
+              className={`feedback feedback-${membershipFeedback.type}`}
+              role={membershipFeedback.type === "error" ? "alert" : "status"}
+            >
+              {membershipFeedback.text}
+            </p>
           ) : null}
         </section>
       ) : null}
@@ -329,7 +385,10 @@ export default function CoordinatorStudentsPage() {
                 <input
                   type="email"
                   value={assignmentAdvisorEmail}
-                  onChange={(event) => setAssignmentAdvisorEmail(event.target.value)}
+                  onChange={(event) => {
+                    setAssignmentAdvisorEmail(event.target.value);
+                    setAssignmentFeedback(null);
+                  }}
                   placeholder="name@guc.edu.eg"
                   required
                 />
@@ -341,10 +400,30 @@ export default function CoordinatorStudentsPage() {
               </button>
             </form>
           ) : null}
+          {assignmentFeedback ? (
+            <p
+              className={`feedback feedback-${assignmentFeedback.type}`}
+              role={assignmentFeedback.type === "error" ? "alert" : "status"}
+            >
+              {assignmentFeedback.text}
+            </p>
+          ) : null}
           {isAdministrator ? (
-            <button className="secondary-button" type="button" onClick={changeAccountStatus}>
-              {selected.accountStatus === "ACTIVE" ? "Deactivate account" : "Activate account"}
-            </button>
+            <>
+              <button className="secondary-button" type="button" onClick={changeAccountStatus} disabled={accountLoading}>
+                {accountLoading
+                  ? "Updating account..."
+                  : selected.accountStatus === "ACTIVE" ? "Deactivate account" : "Activate account"}
+              </button>
+              {accountFeedback ? (
+                <p
+                  className={`feedback feedback-${accountFeedback.type}`}
+                  role={accountFeedback.type === "error" ? "alert" : "status"}
+                >
+                  {accountFeedback.text}
+                </p>
+              ) : null}
+            </>
           ) : null}
         </section>
       ) : null}
