@@ -64,15 +64,6 @@
   background:
     radial-gradient(circle at 88% 18%, rgba(40, 189, 210, 0.28), transparent 34%),
     linear-gradient(145deg, #193b3f, #182123 65%);
-  transition: max-height 320ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.academic-terms-page .admin-header-row.form-open {
-  max-height: 1250px;
-}
-
-.academic-terms-page .admin-header-row.form-closing {
-  max-height: 280px;
 }
 
 .academic-terms-page .admin-header-row::after {
@@ -215,20 +206,27 @@
 
 .academic-terms-page .create-term-card {
   position: relative;
-  z-index: 1;
-  align-self: start;
-  width: 100%;
-  max-height: none;
+  width: min(920px, 100%);
+  max-height: min(90svh, 900px);
   margin: 0;
-  padding-top: 28px;
-  overflow: visible;
+  padding: 28px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgba(25, 27, 28, 0.96);
   animation: create-form-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
   transform-origin: top center;
 }
 
-.academic-terms-page .admin-header-row .create-term-card {
-  background: rgba(25, 27, 28, 0.92);
-  backdrop-filter: blur(10px);
+.academic-terms-page .term-form-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 20, 22, 0.72);
+  backdrop-filter: blur(6px);
+  animation: term-modal-fade 200ms ease both;
 }
 
 .academic-terms-page .create-term-card.closing {
@@ -286,43 +284,43 @@
   letter-spacing: 0;
 }
 
-.academic-terms-page .admin-header-row .create-term-card .card-header {
+.academic-terms-page .create-term-card .card-header {
   margin-bottom: 16px;
 }
 
-.academic-terms-page .admin-header-row .create-term-card .card-header h2 {
+.academic-terms-page .create-term-card .card-header h2 {
   font-size: 22px;
 }
 
-.academic-terms-page .admin-header-row .create-term-card .card-header p {
+.academic-terms-page .create-term-card .card-header p {
   font-size: 12px;
   line-height: 1.45;
 }
 
-.academic-terms-page .admin-header-row .create-term-card .form-grid {
+.academic-terms-page .create-term-card .form-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.academic-terms-page .admin-header-row .create-term-card .form-divider-label {
+.academic-terms-page .create-term-card .form-divider-label {
   margin-top: 6px;
   padding: 9px 10px;
   font-size: 10px;
 }
 
-.academic-terms-page .admin-header-row .create-term-card .form-group label {
+.academic-terms-page .create-term-card .form-group label {
   font-size: 9px;
 }
 
-.academic-terms-page .admin-header-row .create-term-card .form-group input,
-.academic-terms-page .admin-header-row .create-term-card .form-group select {
+.academic-terms-page .create-term-card .form-group input,
+.academic-terms-page .create-term-card .form-group select {
   min-height: 39px;
   border-radius: 10px;
   padding: 9px 10px;
   font-size: 12px;
 }
 
-.academic-terms-page .admin-header-row .create-term-card .create-submit-btn {
+.academic-terms-page .create-term-card .create-submit-btn {
   min-width: 190px;
   margin-top: 14px;
   padding: 11px 13px;
@@ -632,6 +630,12 @@
 }
 
 .academic-terms-page .editing-card {
+  width: min(760px, 100%);
+  max-height: min(90svh, 900px);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: none;
   border-color: rgba(40, 189, 210, 0.45);
   box-shadow: 0 0 0 3px var(--term-accent-soft);
 }
@@ -651,6 +655,10 @@
 .academic-terms-page .save-btn {
   min-width: 150px;
   margin-top: 0;
+}
+
+@keyframes term-modal-fade {
+  from { opacity: 0; }
 }
 
 .academic-terms-page .loading-state,
@@ -743,13 +751,21 @@
     min-height: 210px;
   }
 
-  .academic-terms-page .admin-header-row .create-term-card {
-    max-height: none;
-  }
-
   .academic-terms-page .admin-badge {
     justify-self: start;
     order: -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .academic-terms-page .term-form-overlay {
+    padding: 10px;
+  }
+
+  .academic-terms-page .create-term-card,
+  .academic-terms-page .editing-card {
+    max-height: calc(100svh - 20px);
+    padding: 22px 18px 18px;
   }
 }
 
