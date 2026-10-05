@@ -7,6 +7,7 @@ import {
   deleteCourse,
 } from "../api/courseApi";
 import { useAuth } from "../context/useAuth";
+import "./courseCatalogue.css";
 
 // Winter runs the odd semesters and Spring the even ones, so the recommended
 // semester picker only offers semesters that can actually run in the selected
@@ -149,6 +150,7 @@ function ConfirmModal({ isOpen, title, description, details, confirmLabel, onCon
 // Course Form Modal (Add / Edit)
 function CourseFormModal({
   isOpen,
+  isClosing,
   isEditing,
   form,
   setForm,
@@ -234,10 +236,10 @@ function CourseFormModal({
       courseSemester === null || majors.length === 0
         ? []
         : form.prerequisites.filter((id) => {
-            const course = allCourses.find((item) => item._id === id);
-            if (!course) return false;
-            return !isEligiblePrerequisite(course, { courseSemester, majors });
-          });
+          const course = allCourses.find((item) => item._id === id);
+          if (!course) return false;
+          return !isEligiblePrerequisite(course, { courseSemester, majors });
+        });
 
     if (invalidatedIds.length === 0) {
       applySemesterChange(nextSemester, [], nextSeasons);
@@ -323,7 +325,7 @@ function CourseFormModal({
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <section className={`admin-card create-course-card${isClosing ? " closing" : ""}`}>
       <ConfirmModal
         isOpen={pendingPrereqChange !== null}
         title="Prerequisites Will Be Removed"
@@ -339,299 +341,297 @@ function CourseFormModal({
         }
         onCancel={() => setPendingPrereqChange(null)}
       />
-      <div className="modal-content course-modal-content" onClick={(e) => e.stopPropagation()}>
-        <div className="course-modal-header">
-          <div>
-            <span className="step-label">{isEditing ? "EDIT COURSE" : "NEW COURSE"}</span>
-            <h2 className="modal-title">
-              {isEditing ? `Edit Course: ${form.code}` : "Add Course to Catalogue"}
-            </h2>
-          </div>
-          <button type="button" className="close-icon-btn" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
+      <div className="course-modal-header">
+        <div>
+          <span className="step-label">{isEditing ? "EDIT COURSE" : "NEW COURSE"}</span>
+          <h2 className="modal-title">
+            {isEditing ? `Edit Course: ${form.code}` : "Add Course to Catalogue"}
+          </h2>
         </div>
+        <button type="button" className="close-icon-btn" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </div>
 
-        <form onSubmit={onSubmit} className="course-form">
-          <div className="form-grid">
-            <div className="form-group">
-              <label htmlFor="courseCode">
-                Course Code <span className="required-marker">*</span>
-              </label>
-              <input
-                id="courseCode"
-                name="code"
-                type="text"
-                placeholder="e.g. CSEN 501"
-                value={form.code}
-                onChange={handleInputChange}
-                required
-              />
+      <form onSubmit={onSubmit} className="course-form">
+        <div className="form-grid">
+          <div className="form-group">
+            <label htmlFor="courseCode">
+              Course Code <span className="required-marker">*</span>
+            </label>
+            <input
+              id="courseCode"
+              name="code"
+              type="text"
+              placeholder="e.g. CSEN 501"
+              value={form.code}
+              onChange={handleInputChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="courseName">
+              Course Name <span className="required-marker">*</span>
+            </label>
+            <input
+              id="courseName"
+              name="name"
+              type="text"
+              placeholder="e.g. Data Base I"
+              value={form.name}
+              onChange={handleInputChange}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="courseType">
+              Course Type <span className="required-marker">*</span>
+            </label>
+            <select
+              id="courseType"
+              name="courseType"
+              value={form.courseType}
+              onChange={handleInputChange}
+              required
+              className="select-input"
+            >
+              <option value="CORE">Core Course</option>
+              <option value="ELECTIVE">Elective Course</option>
+              <option value="HUMA">Humanities Course</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="faculty">
+              Faculty <span className="required-marker">*</span>
+            </label>
+            <input
+              id="faculty"
+              name="faculty"
+              type="text"
+              value={form.faculty}
+              onChange={handleInputChange}
+              required
+            />
+          </div>
+
+          {/* Majors Multi-Select */}
+          <div className="form-group">
+            <label>
+              Applicable Majors <span className="required-marker">*</span>
+            </label>
+            <div className="checkbox-group">
+              {["CS", "DMET"].map((major) => (
+                <label key={major} className="checkbox-pill">
+                  <input
+                    type="checkbox"
+                    checked={form.majors.includes(major)}
+                    onChange={() => handleMajorToggle(major)}
+                  />
+                  <span>{major}</span>
+                </label>
+              ))}
             </div>
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="courseName">
-                Course Name <span className="required-marker">*</span>
-              </label>
-              <input
-                id="courseName"
-                name="name"
-                type="text"
-                placeholder="e.g. Data Base I"
-                value={form.name}
-                onChange={handleInputChange}
-                required
-              />
+          {/* Offering Seasons Multi-Select */}
+          <div className="form-group">
+            <label>
+              Offering Seasons <span className="required-marker">*</span>
+            </label>
+            <div className="checkbox-group">
+              {OFFERING_SEASONS.map((season) => (
+                <label key={season} className="checkbox-pill">
+                  <input
+                    type="checkbox"
+                    checked={form.offeringSeasons.includes(season)}
+                    onChange={() => handleSeasonToggle(season)}
+                  />
+                  <span>{season}</span>
+                </label>
+              ))}
             </div>
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="courseType">
-                Course Type <span className="required-marker">*</span>
-              </label>
-              <select
-                id="courseType"
-                name="courseType"
-                value={form.courseType}
-                onChange={handleInputChange}
-                required
-                className="select-input"
-              >
-                <option value="CORE">Core Course</option>
-                <option value="ELECTIVE">Elective Course</option>
-                <option value="HUMA">Humanities Course</option>
-              </select>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="creditHours">
-                Credit Hours <span className="required-marker">*</span>
-              </label>
-              <input
-                id="creditHours"
-                name="creditHours"
-                type="number"
-                value={
-                  Number(form.lectureHours || 0) +
-                  Number(form.tutorialHours || 0) +
-                  Number(form.labHours || 0)
-                }
-                readOnly
-                disabled
-                className="readonly-input"
-                style={{
-                  backgroundColor: "rgba(241, 245, 249, 0.7)",
-                  cursor: "not-allowed",
-                  fontWeight: "600",
-                }}
-                title="Credit hours is automatically calculated as Lecture + Tutorial + Lab hours"
-              />
-              <span style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)", marginTop: "4px", display: "block" }}>
-                Auto-calculated (Lecture + Tutorial + Lab hours)
-              </span>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="faculty">
-                Faculty <span className="required-marker">*</span>
-              </label>
-              <input
-                id="faculty"
-                name="faculty"
-                type="text"
-                value={form.faculty}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-
-            {/* Majors Multi-Select */}
-            <div className="form-group">
-              <label>
-                Applicable Majors <span className="required-marker">*</span>
-              </label>
-              <div className="checkbox-group">
-                {["CS", "DMET"].map((major) => (
-                  <label key={major} className="checkbox-pill">
-                    <input
-                      type="checkbox"
-                      checked={form.majors.includes(major)}
-                      onChange={() => handleMajorToggle(major)}
-                    />
-                    <span>{major}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Offering Seasons Multi-Select */}
-            <div className="form-group">
-              <label>
-                Offering Seasons <span className="required-marker">*</span>
-              </label>
-              <div className="checkbox-group">
-                {OFFERING_SEASONS.map((season) => (
-                  <label key={season} className="checkbox-pill">
-                    <input
-                      type="checkbox"
-                      checked={form.offeringSeasons.includes(season)}
-                      onChange={() => handleSeasonToggle(season)}
-                    />
-                    <span>{season}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Recommended Semester, restricted to the semesters the selected
+          {/* Recommended Semester, restricted to the semesters the selected
                 offering seasons can actually run. */}
-            <div className="form-group">
-              <label htmlFor="recommendedSemester">
-                Recommended Semester <span className="required-marker">*</span>
-              </label>
-              <select
-                id="recommendedSemester"
-                name="recommendedSemester"
-                className="select-input"
-                value={form.recommendedSemester ?? ""}
-                onChange={handleInputChange}
-                disabled={semesterOptions.length === 0}
-                required
-              >
-                <option value="">
-                  {semesterOptions.length === 0
-                    ? "Select an offering season first"
-                    : "Select a semester..."}
+          <div className="form-group">
+            <label htmlFor="recommendedSemester">
+              Recommended Semester <span className="required-marker">*</span>
+            </label>
+            <select
+              id="recommendedSemester"
+              name="recommendedSemester"
+              className="select-input"
+              value={form.recommendedSemester ?? ""}
+              onChange={handleInputChange}
+              disabled={semesterOptions.length === 0}
+              required
+            >
+              <option value="">
+                {semesterOptions.length === 0
+                  ? "Select an offering season first"
+                  : "Select a semester..."}
+              </option>
+              {semesterOptions.map((semester) => (
+                <option key={semester} value={semester}>
+                  Semester {semester}
                 </option>
-                {semesterOptions.map((semester) => (
-                  <option key={semester} value={semester}>
-                    Semester {semester}
-                  </option>
-                ))}
-              </select>
-              <span className="semester-rule-hint">
-                Winter: 1, 3, 5, 7, 9 &middot; Spring: 2, 4, 6, 8, 10
-              </span>
-            </div>
+              ))}
+            </select>
+            <span className="semester-rule-hint">
+              Winter: 1, 3, 5, 7, 9 &middot; Spring: 2, 4, 6, 8, 10
+            </span>
+          </div>
 
-            {/* Contact Hours Breakdown */}
-            <div className="form-group">
-              <label htmlFor="lectureHours">
-                Lecture Hours / Week <span className="required-marker">*</span>
-              </label>
-              <input
-                id="lectureHours"
-                name="lectureHours"
-                type="number"
-                min="0"
-                value={form.lectureHours}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
+          {/* Contact Hours Breakdown */}
+          <div className="form-group">
+            <label htmlFor="lectureHours">
+              Lecture Hours / Week <span className="required-marker">*</span>
+            </label>
+            <input
+              id="lectureHours"
+              name="lectureHours"
+              type="number"
+              min="0"
+              value={form.lectureHours}
+              onChange={handleInputChange}
+              required
+            />
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="tutorialHours">
-                Tutorial Hours / Week <span className="required-marker">*</span>
-              </label>
-              <input
-                id="tutorialHours"
-                name="tutorialHours"
-                type="number"
-                min="0"
-                value={form.tutorialHours}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
+          <div className="form-group">
+            <label htmlFor="tutorialHours">
+              Tutorial Hours / Week <span className="required-marker">*</span>
+            </label>
+            <input
+              id="tutorialHours"
+              name="tutorialHours"
+              type="number"
+              min="0"
+              value={form.tutorialHours}
+              onChange={handleInputChange}
+              required
+            />
+          </div>
 
-            <div className="form-group">
-              <label htmlFor="labHours">
-                Lab Hours / Week <span className="required-marker">*</span>
-              </label>
-              <input
-                id="labHours"
-                name="labHours"
-                type="number"
-                min="0"
-                value={form.labHours}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
+          <div className="form-group">
+            <label htmlFor="labHours">
+              Lab Hours / Week <span className="required-marker">*</span>
+            </label>
+            <input
+              id="labHours"
+              name="labHours"
+              type="number"
+              min="0"
+              value={form.labHours}
+              onChange={handleInputChange}
+              required
+            />
+          </div>
 
-            {/* Prerequisites Picker */}
-            <div className="form-group full-width">
-              <label>Prerequisites</label>
-              <input
-                type="text"
-                placeholder="Search existing courses to add as prerequisite..."
-                value={prereqSearch}
-                onChange={(e) => setPrereqSearch(e.target.value)}
-                className="prereq-search-input"
-              />
-              <div className="prereq-selector-list">
-                {selectablePrereqs.length === 0 ? (
-                  <div className="no-prereq-msg">{prereqEmptyMessage}</div>
-                ) : (
-                  selectablePrereqs.slice(0, 15).map((c) => {
-                    const isSelected = form.prerequisites.includes(c._id);
-                    return (
-                      <button
-                        key={c._id}
-                        type="button"
-                        className={`prereq-tag-btn ${isSelected ? "selected" : ""}`}
-                        onClick={() => handlePrereqToggle(c._id)}
-                      >
-                        <span className="prereq-check">{isSelected ? "✓" : "+"}</span>
-                        <strong>{c.code}</strong> — {c.name}
-                        {c.recommendedSemester && (
-                          <span className="meta-tag sem-tag prereq-sem-tag">
-                            Sem {c.recommendedSemester}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-              <span className="semester-rule-hint">
-                A prerequisite must cover {form.majors.join(" and ")} and sit in a
-                semester before {form.recommendedSemester || "this course"}.
-              </span>
-              {form.prerequisites.length > 0 && (
-                <div className="selected-prereqs-summary">
-                  <span className="summary-label">Selected Prerequisites ({form.prerequisites.length}):</span>
-                  {form.prerequisites.map((pId) => {
-                    const c = allCourses.find((item) => item._id === pId);
-                    return (
-                      <span key={pId} className="selected-prereq-chip">
-                        {c ? c.code : pId}
-                        <button
-                          type="button"
-                          onClick={() => handlePrereqToggle(pId)}
-                          className="remove-chip-btn"
-                        >
-                          ✕
-                        </button>
-                      </span>
-                    );
-                  })}
-                </div>
+          <div className="form-group">
+            <label htmlFor="creditHours">
+              Credit Hours <span className="required-marker">*</span>
+            </label>
+            <input
+              id="creditHours"
+              name="creditHours"
+              type="number"
+              value={
+                Number(form.lectureHours || 0) +
+                Number(form.tutorialHours || 0) +
+                Number(form.labHours || 0)
+              }
+              readOnly
+              disabled
+              className="readonly-input"
+              style={{
+                backgroundColor: "rgba(28, bd, d2, 0.7)",
+                cursor: "not-allowed",
+                fontWeight: "600",
+              }}
+              title="Credit hours is automatically calculated as Lecture + Tutorial + Lab hours"
+            />
+            <span style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)", marginTop: "4px", display: "block" }}>
+              Auto-calculated (Lecture + Tutorial + Lab hours)
+            </span>
+          </div>
+
+          {/* Prerequisites Picker */}
+          <div className="form-group full-width">
+            <label>Prerequisites</label>
+            <input
+              type="text"
+              placeholder="Search existing courses to add as prerequisite..."
+              value={prereqSearch}
+              onChange={(e) => setPrereqSearch(e.target.value)}
+              className="prereq-search-input"
+            />
+            <div className="prereq-selector-list">
+              {selectablePrereqs.length === 0 ? (
+                <div className="no-prereq-msg">{prereqEmptyMessage}</div>
+              ) : (
+                selectablePrereqs.slice(0, 15).map((c) => {
+                  const isSelected = form.prerequisites.includes(c._id);
+                  return (
+                    <button
+                      key={c._id}
+                      type="button"
+                      className={`prereq-tag-btn ${isSelected ? "selected" : ""}`}
+                      onClick={() => handlePrereqToggle(c._id)}
+                    >
+                      <span className="prereq-check">{isSelected ? "✓" : "+"}</span>
+                      <strong>{c.code}</strong> — {c.name}
+                      {c.recommendedSemester && (
+                        <span className="meta-tag sem-tag prereq-sem-tag">
+                          Sem {c.recommendedSemester}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
               )}
             </div>
+            <span className="semester-rule-hint">
+              A prerequisite must cover {form.majors.join(" and ")} and sit in a
+              semester before {form.recommendedSemester || "this course"}.
+            </span>
+            {form.prerequisites.length > 0 && (
+              <div className="selected-prereqs-summary">
+                <span className="summary-label">Selected Prerequisites ({form.prerequisites.length}):</span>
+                {form.prerequisites.map((pId) => {
+                  const c = allCourses.find((item) => item._id === pId);
+                  return (
+                    <span key={pId} className="selected-prereq-chip">
+                      {c ? c.code : pId}
+                      <button
+                        type="button"
+                        onClick={() => handlePrereqToggle(pId)}
+                        className="remove-chip-btn"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
+        </div>
 
-          <div className="modal-footer">
-            <button type="button" className="secondary-button" onClick={onClose} disabled={submitting}>
-              Cancel
-            </button>
-            <button type="submit" className="primary-button save-course-btn" disabled={submitting}>
-              {submitting ? "Saving Course..." : isEditing ? "Update Course" : "Add to Catalogue"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="modal-footer">
+          <button type="button" className="secondary-button" onClick={onClose} disabled={submitting}>
+            Cancel
+          </button>
+          <button type="submit" className="primary-button save-course-btn" disabled={submitting}>
+            {submitting ? "Saving Course..." : isEditing ? "Update Course" : "Add to Catalogue"}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 
@@ -652,6 +652,7 @@ export default function CourseCataloguePage() {
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
+  const [isCourseFormClosing, setIsCourseFormClosing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editingCourseId, setEditingCourseId] = useState(null);
   const [form, setForm] = useState(initialFormState);
@@ -682,6 +683,7 @@ export default function CourseCataloguePage() {
   }, []);
 
   const openAddModal = () => {
+    setIsCourseFormClosing(false);
     setIsEditing(false);
     setEditingCourseId(null);
     setForm(initialFormState);
@@ -689,6 +691,7 @@ export default function CourseCataloguePage() {
   };
 
   const openEditModal = (course) => {
+    setIsCourseFormClosing(false);
     const lec = course.lectureHours ?? 0;
     const tut = course.tutorialHours ?? 0;
     const lab = course.labHours ?? 0;
@@ -727,7 +730,11 @@ export default function CourseCataloguePage() {
   };
 
   const closeModal = () => {
-    setModalOpen(false);
+    setIsCourseFormClosing(true);
+    window.setTimeout(() => {
+      setModalOpen(false);
+      setIsCourseFormClosing(false);
+    }, 320);
   };
 
   const handleFormSubmit = async (e) => {
@@ -879,7 +886,7 @@ export default function CourseCataloguePage() {
   }, [courses, typeFilter, majorFilter, semesterFilter, searchQuery]);
 
   return (
-    <div className="catalogue-page">
+    <div className="catalogue-page course-catalogue-page">
       <ErrorModal
         isOpen={errorModal.isOpen}
         title={errorModal.title}
@@ -887,20 +894,8 @@ export default function CourseCataloguePage() {
         onClose={() => setErrorModal({ isOpen: false, title: "", errors: [] })}
       />
 
-      <CourseFormModal
-        isOpen={modalOpen}
-        isEditing={isEditing}
-        form={form}
-        setForm={setForm}
-        allCourses={courses}
-        editingCourseId={editingCourseId}
-        onClose={closeModal}
-        onSubmit={handleFormSubmit}
-        submitting={submitting}
-      />
-
       {/* Header Banner */}
-      <div className="catalogue-header-row">
+      <div className={`catalogue-header-row${modalOpen ? " form-open" : ""}${isCourseFormClosing ? " form-closing" : ""}`}>
         <div>
           <Link to="/home" className="back-link">← Back to Overview</Link>
           <h1 className="catalogue-title">University Course Catalogue</h1>
@@ -908,11 +903,23 @@ export default function CourseCataloguePage() {
             Explore and manage core subjects, electives, and humanities across faculties and majors.
           </p>
         </div>
-        {isAdmin && (
+        {isAdmin && !modalOpen && (
           <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
             + Add New Course
           </button>
         )}
+        <CourseFormModal
+          isOpen={modalOpen}
+          isClosing={isCourseFormClosing}
+          isEditing={isEditing}
+          form={form}
+          setForm={setForm}
+          allCourses={courses}
+          editingCourseId={editingCourseId}
+          onClose={closeModal}
+          onSubmit={handleFormSubmit}
+          submitting={submitting}
+        />
       </div>
 
       {message.text && (

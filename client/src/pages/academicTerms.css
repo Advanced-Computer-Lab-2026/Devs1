@@ -1,0 +1,807 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap");
+
+.academic-terms-page {
+  --term-bg: #101112;
+  --term-panel: #191b1c;
+  --term-panel-raised: #202223;
+  --term-line: rgba(255, 255, 255, 0.075);
+  --term-text: #f2f6f6;
+  --term-muted: #879091;
+  --term-soft: #b9c1c1;
+  --term-accent: #28bdd2;
+  --term-accent-soft: rgba(40, 189, 210, 0.14);
+  --term-danger: #ff5c5c;
+  --term-danger-soft: rgba(255, 92, 92, 0.12);
+  --term-success: #4ade80;
+  --term-success-soft: rgba(74, 222, 128, 0.12);
+  width: min(1500px, calc(100% - 56px));
+  min-height: calc(100svh - 56px);
+  margin: 28px auto;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 78% 10%, rgba(40, 189, 210, 0.2), transparent 33%),
+    radial-gradient(circle at 9% 92%, rgba(40, 189, 210, 0.16), transparent 30%),
+    var(--term-bg);
+  color: var(--term-text);
+  box-shadow: 0 30px 80px rgba(5, 20, 22, 0.34);
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
+.academic-terms-page *,
+.academic-terms-page *::before,
+.academic-terms-page *::after {
+  box-sizing: border-box;
+}
+
+.academic-terms-page h1,
+.academic-terms-page h2,
+.academic-terms-page h3,
+.academic-terms-page p {
+  margin: 0;
+}
+
+.academic-terms-page button,
+.academic-terms-page input,
+.academic-terms-page select {
+  font: inherit;
+}
+
+.academic-terms-page .admin-header-row {
+  position: relative;
+  min-height: 280px;
+  max-height: 280px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 520px);
+  gap: 18px;
+  align-items: start;
+  margin: 0 0 16px;
+  padding: 26px;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid rgba(40, 189, 210, 0.28);
+  background:
+    radial-gradient(circle at 88% 18%, rgba(40, 189, 210, 0.28), transparent 34%),
+    linear-gradient(145deg, #193b3f, #182123 65%);
+  transition: max-height 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.academic-terms-page .admin-header-row.form-open {
+  max-height: 1250px;
+}
+
+.academic-terms-page .admin-header-row.form-closing {
+  max-height: 280px;
+}
+
+.academic-terms-page .admin-header-row::after {
+  content: "";
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  right: -74px;
+  top: -74px;
+  border: 1px solid rgba(40, 189, 210, 0.16);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 32px rgba(40, 189, 210, 0.035),
+    0 0 0 64px rgba(40, 189, 210, 0.025);
+}
+
+.academic-terms-page .admin-header-row>div:first-child {
+  position: relative;
+  z-index: 1;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 228px;
+  max-width: 780px;
+}
+
+.academic-terms-page .back-link {
+  width: fit-content;
+  margin-bottom: auto;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--term-soft);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.academic-terms-page .back-link:hover {
+  border-color: rgba(40, 189, 210, 0.35);
+  color: var(--term-text);
+  transform: translateX(-2px);
+}
+
+.academic-terms-page .admin-title {
+  max-width: 720px;
+  margin-top: 52px;
+  color: var(--term-text);
+  font-size: clamp(34px, 4vw, 56px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.academic-terms-page .admin-subtitle {
+  max-width: 750px;
+  margin-top: 15px;
+  color: #9aafb0;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.academic-terms-page .admin-badge {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  padding: 8px 11px;
+  border-radius: 99px;
+  background: rgba(40, 189, 210, 0.14);
+  color: #6ce0ed;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.academic-terms-page .feedback {
+  margin: 0 0 16px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--term-line);
+  background: var(--term-panel);
+  color: var(--term-text);
+  font-size: 14px;
+}
+
+.academic-terms-page .feedback-success {
+  border-color: rgba(74, 222, 128, 0.24);
+  background: var(--term-success-soft);
+  color: #baf7ce;
+}
+
+.academic-terms-page .feedback-error {
+  border-color: rgba(255, 92, 92, 0.28);
+  background: var(--term-danger-soft);
+  color: #ffc5c5;
+}
+
+.academic-terms-page .admin-card {
+  margin: 0 0 16px;
+  padding: 24px;
+  border: 1px solid var(--term-line);
+  border-radius: 20px;
+  background: var(--term-panel);
+  box-shadow: none;
+}
+
+.academic-terms-page .add-term-action {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-self: start;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.academic-terms-page .primary-button.add-term-btn {
+  width: auto;
+  min-width: 0;
+  margin-top: 0;
+  padding: 11px 12px 11px 15px;
+  gap: 10px;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.academic-terms-page .add-term-btn span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(7, 53, 59, 0.14);
+  font-size: 19px;
+  line-height: 1;
+}
+
+.academic-terms-page .create-term-card {
+  position: relative;
+  z-index: 1;
+  align-self: start;
+  width: 100%;
+  max-height: none;
+  margin: 0;
+  padding-top: 28px;
+  overflow: visible;
+  animation: create-form-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+
+.academic-terms-page .admin-header-row .create-term-card {
+  background: rgba(25, 27, 28, 0.92);
+  backdrop-filter: blur(10px);
+}
+
+.academic-terms-page .create-term-card.closing {
+  animation: create-form-out 300ms ease both;
+  pointer-events: none;
+}
+
+.academic-terms-page .close-form-btn {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--term-line);
+  border-radius: 50%;
+  background: var(--term-panel-raised);
+  color: var(--term-soft);
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+  transition: 0.2s ease;
+}
+
+.academic-terms-page .close-form-btn:hover {
+  border-color: rgba(255, 92, 92, 0.32);
+  background: var(--term-danger-soft);
+  color: #ffb4b4;
+}
+
+.academic-terms-page .card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 24px;
+  padding-right: 48px;
+}
+
+.academic-terms-page .step-label {
+  margin: 0;
+  color: var(--term-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.academic-terms-page .card-header h2 {
+  color: var(--term-text);
+  font-size: clamp(25px, 2.4vw, 38px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: 0;
+}
+
+.academic-terms-page .admin-header-row .create-term-card .card-header {
+  margin-bottom: 16px;
+}
+
+.academic-terms-page .admin-header-row .create-term-card .card-header h2 {
+  font-size: 22px;
+}
+
+.academic-terms-page .admin-header-row .create-term-card .card-header p {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.academic-terms-page .admin-header-row .create-term-card .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.academic-terms-page .admin-header-row .create-term-card .form-divider-label {
+  margin-top: 6px;
+  padding: 9px 10px;
+  font-size: 10px;
+}
+
+.academic-terms-page .admin-header-row .create-term-card .form-group label {
+  font-size: 9px;
+}
+
+.academic-terms-page .admin-header-row .create-term-card .form-group input,
+.academic-terms-page .admin-header-row .create-term-card .form-group select {
+  min-height: 39px;
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 12px;
+}
+
+.academic-terms-page .admin-header-row .create-term-card .create-submit-btn {
+  min-width: 190px;
+  margin-top: 14px;
+  padding: 11px 13px;
+}
+
+.academic-terms-page .card-header p {
+  max-width: 720px;
+  color: var(--term-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.academic-terms-page .term-form,
+.academic-terms-page .edit-form-grid {
+  width: 100%;
+}
+
+.academic-terms-page .form-grid,
+.academic-terms-page .edit-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.academic-terms-page .form-group {
+  min-width: 0;
+}
+
+.academic-terms-page .form-group.full-width,
+.academic-terms-page .edit-actions.full-width {
+  grid-column: 1 / -1;
+}
+
+.academic-terms-page .form-group label {
+  margin-bottom: 7px;
+  color: var(--term-soft);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.academic-terms-page .required-marker {
+  color: var(--term-accent);
+}
+
+.academic-terms-page .form-group input,
+.academic-terms-page .form-group select,
+.academic-terms-page .select-input {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--term-line);
+  border-radius: 13px;
+  padding: 12px 14px;
+  outline: none;
+  background: var(--term-panel-raised);
+  color: var(--term-text);
+  font-size: 14px;
+  box-shadow: none;
+  color-scheme: dark;
+  transition: 0.2s ease;
+}
+
+.academic-terms-page .form-group input:focus,
+.academic-terms-page .form-group select:focus {
+  border-color: rgba(40, 189, 210, 0.55);
+  box-shadow: 0 0 0 4px var(--term-accent-soft);
+}
+
+.academic-terms-page .form-group input::placeholder {
+  color: #697273;
+}
+
+.academic-terms-page .form-divider-label {
+  grid-column: 1 / -1;
+  margin: 12px 0 2px;
+  padding: 12px 13px;
+  border: 1px solid var(--term-line);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--term-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.academic-terms-page .primary-button,
+.academic-terms-page .secondary-button,
+.academic-terms-page .edit-btn,
+.academic-terms-page .delete-btn {
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.academic-terms-page .primary-button {
+  width: fit-content;
+  min-width: 230px;
+  margin-top: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border: 0;
+  border-radius: 14px;
+  padding: 13px 16px;
+  background: var(--term-accent);
+  color: #07353b;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  box-shadow: 0 8px 24px rgba(40, 189, 210, 0.16);
+}
+
+.academic-terms-page .primary-button:hover {
+  background: #6ce0ed;
+  transform: translateY(-1px);
+}
+
+.academic-terms-page .primary-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+  transform: none;
+}
+
+.academic-terms-page .secondary-button {
+  border: 1px solid var(--term-line);
+  border-radius: 13px;
+  padding: 11px 16px;
+  background: var(--term-panel-raised);
+  color: var(--term-soft);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.academic-terms-page .secondary-button:hover {
+  border-color: rgba(40, 189, 210, 0.35);
+  color: var(--term-text);
+}
+
+.academic-terms-page .existing-terms-section {
+  background: var(--term-bg);
+}
+
+.academic-terms-page .terms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 12px;
+}
+
+.academic-terms-page .term-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  border: 1px solid var(--term-line);
+  border-radius: 16px;
+  background: var(--term-panel-raised);
+  color: var(--term-text);
+  box-shadow: none;
+  transition: 0.2s ease;
+}
+
+.academic-terms-page .term-card:hover {
+  border-color: rgba(40, 189, 210, 0.35);
+  transform: translateY(-1px);
+}
+
+.academic-terms-page .term-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.academic-terms-page .term-season-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-bottom: 7px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  background: var(--term-accent-soft);
+  color: var(--term-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.academic-terms-page .term-title,
+.academic-terms-page .editing-card h3 {
+  color: var(--term-text);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.12;
+}
+
+.academic-terms-page .term-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.academic-terms-page .edit-btn {
+  min-height: 34px;
+  border: 1px solid var(--term-line);
+  border-radius: 10px;
+  padding: 7px 11px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--term-soft);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.academic-terms-page .edit-btn:hover {
+  border-color: rgba(40, 189, 210, 0.35);
+  color: var(--term-accent);
+}
+
+.academic-terms-page .delete-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 92, 92, 0.3);
+  border-radius: 10px;
+  background: var(--term-danger-soft);
+  color: #ff9b9b;
+  font-size: 13px;
+}
+
+.academic-terms-page .delete-btn:hover {
+  background: rgba(255, 92, 92, 0.2);
+  color: #ffd0d0;
+}
+
+.academic-terms-page .deadline-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.academic-terms-page .status-pill {
+  padding: 6px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.academic-terms-page .pill-open {
+  background: var(--term-success-soft);
+  color: var(--term-success);
+}
+
+.academic-terms-page .pill-closed {
+  background: var(--term-danger-soft);
+  color: #ff9b9b;
+}
+
+.academic-terms-page .term-date-list {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.academic-terms-page .date-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.55fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--term-line);
+}
+
+.academic-terms-page .date-row:last-child {
+  border-bottom: 0;
+}
+
+.academic-terms-page .date-row.highlight-row {
+  margin-top: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--term-line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.academic-terms-page .date-label {
+  color: var(--term-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.academic-terms-page .date-value {
+  min-width: 0;
+  color: var(--term-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.academic-terms-page .date-deadline {
+  color: #6ce0ed;
+}
+
+.academic-terms-page .editing-card {
+  border-color: rgba(40, 189, 210, 0.45);
+  box-shadow: 0 0 0 3px var(--term-accent-soft);
+}
+
+.academic-terms-page .editing-card h3 {
+  margin-bottom: 16px;
+  font-size: 20px;
+}
+
+.academic-terms-page .edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.academic-terms-page .save-btn {
+  min-width: 150px;
+  margin-top: 0;
+}
+
+.academic-terms-page .loading-state,
+.academic-terms-page .empty-state {
+  display: grid;
+  min-height: 150px;
+  place-items: center;
+  border: 1px dashed var(--term-line);
+  border-radius: 16px;
+  background: var(--term-panel);
+  color: var(--term-muted);
+  font-size: 14px;
+}
+
+.academic-terms-page .modal-overlay {
+  background: rgba(5, 20, 22, 0.72);
+}
+
+.academic-terms-page .modal-content {
+  border: 1px solid rgba(255, 92, 92, 0.26);
+  border-radius: 18px;
+  background: var(--term-panel-raised);
+  color: var(--term-text);
+  box-shadow: 0 25px 65px rgba(0, 0, 0, 0.4);
+}
+
+.academic-terms-page .modal-title {
+  color: var(--term-text);
+  font: 800 21px/1.2 "DM Sans", system-ui, sans-serif;
+}
+
+.academic-terms-page .modal-description {
+  color: var(--term-muted);
+  font: 14px/1.5 "DM Sans", system-ui, sans-serif;
+}
+
+.academic-terms-page .modal-error-list {
+  border: 1px solid rgba(255, 92, 92, 0.28);
+  border-left: 4px solid var(--term-danger);
+  border-radius: 12px;
+  background: var(--term-danger-soft);
+  color: #ffc5c5;
+  font: 600 13px/1.6 "DM Sans", system-ui, sans-serif;
+}
+
+@keyframes create-form-in {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes create-form-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-26px) scale(0.98);
+  }
+}
+
+@media (max-width: 900px) {
+  .academic-terms-page {
+    width: min(100% - 24px, 1500px);
+    margin: 12px auto;
+    padding: 12px;
+    border-radius: 20px;
+  }
+
+  .academic-terms-page .admin-header-row,
+  .academic-terms-page .form-grid,
+  .academic-terms-page .edit-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .academic-terms-page .admin-header-row {
+    min-height: 250px;
+    padding: 20px;
+  }
+
+  .academic-terms-page .admin-header-row>div:first-child {
+    min-height: 210px;
+  }
+
+  .academic-terms-page .admin-header-row .create-term-card {
+    max-height: none;
+  }
+
+  .academic-terms-page .admin-badge {
+    justify-self: start;
+    order: -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .academic-terms-page {
+    width: 100%;
+    min-height: 100svh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .academic-terms-page .admin-header-row,
+  .academic-terms-page .admin-card {
+    border-radius: 16px;
+  }
+
+  .academic-terms-page .admin-card {
+    padding: 18px;
+  }
+
+  .academic-terms-page .terms-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .academic-terms-page .term-card-header,
+  .academic-terms-page .date-row {
+    grid-template-columns: 1fr;
+  }
+
+  .academic-terms-page .term-card-header {
+    flex-direction: column;
+  }
+
+  .academic-terms-page .date-value {
+    text-align: left;
+  }
+
+  .academic-terms-page .primary-button {
+    width: 100%;
+  }
+
+  .academic-terms-page .add-term-action {
+    justify-content: stretch;
+  }
+
+  .academic-terms-page .card-header {
+    padding-right: 42px;
+  }
+}
+
+html,
+body {
+  background: #101112;
+}

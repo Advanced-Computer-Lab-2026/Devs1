@@ -6,6 +6,7 @@ import {
   updateAcademicTerm,
   deleteAcademicTerm,
 } from "../api/academicTermApi";
+import "./academicTerms.css";
 
 
 // Formatter for Date-Only values (term start/end, teaching start/end)
@@ -156,6 +157,8 @@ export default function AcademicTermsPage() {
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [message, setMessage] = useState({ text: "", type: "" });
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [isCreateFormClosing, setIsCreateFormClosing] = useState(false);
   const [errorModal, setErrorModal] = useState({
     isOpen: false,
     title: "",
@@ -215,6 +218,19 @@ export default function AcademicTermsPage() {
 
   const closeErrorModal = () => {
     setErrorModal({ isOpen: false, title: "", errors: [] });
+  };
+
+  const openCreateForm = () => {
+    setIsCreateFormClosing(false);
+    setShowCreateForm(true);
+  };
+
+  const closeCreateForm = () => {
+    setIsCreateFormClosing(true);
+    window.setTimeout(() => {
+      setShowCreateForm(false);
+      setIsCreateFormClosing(false);
+    }, 320);
   };
 
   const handleSaveEdit = async (e) => {
@@ -295,6 +311,7 @@ export default function AcademicTermsPage() {
       await createAcademicTerm(payload);
       setMessage({ text: `Academic term ${form.season} ${form.academicYear} created successfully!`, type: "success" });
       setForm(initialFormState);
+      closeCreateForm();
       await fetchTerms();
     } catch (err) {
       const backendErrors =
@@ -312,7 +329,7 @@ export default function AcademicTermsPage() {
   };
 
   return (
-    <div className="admin-page">
+    <div className="admin-page academic-terms-page">
       {/* Error Modal Popup */}
       <ErrorModal
         isOpen={errorModal.isOpen}
@@ -321,15 +338,219 @@ export default function AcademicTermsPage() {
         onClose={closeErrorModal}
       />
 
-      <div className="admin-header-row">
+      <div className={`admin-header-row${showCreateForm ? " form-open" : ""}${isCreateFormClosing ? " form-closing" : ""}`}>
         <div>
           <Link to="/home" className="back-link">← Back to Overview</Link>
           <h1 className="admin-title">Academic Term Management</h1>
           <p className="admin-subtitle">
-            Define terms, teaching intervals, course registration windows, advising deadlines, and schedule swap cutoffs.
+            Define terms, teaching intervals, course registration windows, advising deadlines, and schedule swap deadlines.
           </p>
         </div>
-        <div className="admin-badge">Admin Controls</div>
+        {!showCreateForm && (
+          <div className="add-term-action">
+            <button
+              type="button"
+              className="primary-button add-term-btn"
+              onClick={openCreateForm}
+            >
+              Add Term
+              <span aria-hidden="true">+</span>
+            </button>
+          </div>
+        )}
+
+        {/* Creation Form */}
+        {showCreateForm && (
+          <section className={`admin-card create-term-card${isCreateFormClosing ? " closing" : ""}`}>
+            <button
+              type="button"
+              className="close-form-btn"
+              onClick={closeCreateForm}
+              aria-label="Close term creation form"
+            >
+              ×
+            </button>
+            <div className="card-header">
+              <span className="step-label">NEW TERM CREATION</span>
+              <h2>Define Academic Term & Deadlines</h2>
+              <p>Dates configured here directly govern system-wide student actions, advising, and schedule swaps.</p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="term-form">
+              <div className="form-grid">
+                <div className="form-group">
+                  <label htmlFor="academicYear">
+                    Academic Year <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="academicYear"
+                    name="academicYear"
+                    type="text"
+                    placeholder="e.g. 2026/2027"
+                    value={form.academicYear}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="season">
+                    Season <span className="required-marker">*</span>
+                  </label>
+                  <select
+                    id="season"
+                    name="season"
+                    value={form.season}
+                    onChange={handleChange}
+                    required
+                    className="select-input"
+                  >
+                    <option value="WINTER">Winter</option>
+                    <option value="SPRING">Spring</option>
+                    <option value="SUMMER">Summer</option>
+                  </select>
+                </div>
+
+                <div className="form-divider-label">1. Overall Term Duration (Date Only)</div>
+                <div className="form-group">
+                  <label htmlFor="termStartDate">
+                    Term Start Date <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="termStartDate"
+                    name="termStartDate"
+                    type="date"
+                    value={form.termStartDate}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="termEndDate">
+                    Term End Date <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="termEndDate"
+                    name="termEndDate"
+                    type="date"
+                    value={form.termEndDate}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-divider-label">2. Teaching Interval (Date Only)</div>
+                <div className="form-group">
+                  <label htmlFor="teachingStartDate">
+                    Teaching Start Date <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="teachingStartDate"
+                    name="teachingStartDate"
+                    type="date"
+                    value={form.teachingStartDate}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="teachingEndDate">
+                    Teaching End Date <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="teachingEndDate"
+                    name="teachingEndDate"
+                    type="date"
+                    value={form.teachingEndDate}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-divider-label">3. Course Registration Window</div>
+                <div className="form-group">
+                  <label htmlFor="registrationStartDate">
+                    Registration Start <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="registrationStartDate"
+                    name="registrationStartDate"
+                    type="datetime-local"
+                    value={form.registrationStartDate}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="registrationEndDate">
+                    Registration Deadline <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="registrationEndDate"
+                    name="registrationEndDate"
+                    type="datetime-local"
+                    value={form.registrationEndDate}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-divider-label">4. Advising & Schedule Swap Deadlines</div>
+                <div className="form-group">
+                  <label htmlFor="advisingStartDate">Advising Start Date (Optional)</label>
+                  <input
+                    id="advisingStartDate"
+                    name="advisingStartDate"
+                    type="datetime-local"
+                    value={form.advisingStartDate}
+                    onChange={handleChange}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="advisingDeadline">
+                    Advising Deadline <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="advisingDeadline"
+                    name="advisingDeadline"
+                    type="datetime-local"
+                    value={form.advisingDeadline}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-group full-width">
+                  <label htmlFor="wholeScheduleSwapDeadline">
+                    Normal Student Whole-Schedule Swap Deadline <span className="required-marker">*</span>
+                  </label>
+                  <input
+                    id="wholeScheduleSwapDeadline"
+                    name="wholeScheduleSwapDeadline"
+                    type="datetime-local"
+                    value={form.wholeScheduleSwapDeadline}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="primary-button create-submit-btn"
+                disabled={submitting}
+              >
+                {submitting ? "Saving Term..." : "Create Academic Term"}
+                <span aria-hidden="true">→</span>
+              </button>
+            </form>
+          </section>
+        )}
+
       </div>
 
       {message.text && (
@@ -338,187 +559,7 @@ export default function AcademicTermsPage() {
         </div>
       )}
 
-      {/* Creation Form */}
-      <section className="admin-card create-term-card">
-        <div className="card-header">
-          <span className="step-label">NEW TERM CREATION</span>
-          <h2>Define Academic Term & Deadlines</h2>
-          <p>Dates configured here directly govern system-wide student actions, advising, and schedule swaps.</p>
-        </div>
 
-        <form onSubmit={handleSubmit} className="term-form">
-          <div className="form-grid">
-            <div className="form-group">
-              <label htmlFor="academicYear">
-                Academic Year <span className="required-marker">*</span>
-              </label>
-              <input
-                id="academicYear"
-                name="academicYear"
-                type="text"
-                placeholder="e.g. 2026/2027"
-                value={form.academicYear}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="season">
-                Season <span className="required-marker">*</span>
-              </label>
-              <select
-                id="season"
-                name="season"
-                value={form.season}
-                onChange={handleChange}
-                required
-                className="select-input"
-              >
-                <option value="WINTER">Winter</option>
-                <option value="SPRING">Spring</option>
-                <option value="SUMMER">Summer</option>
-              </select>
-            </div>
-
-            <div className="form-divider-label">1. Overall Term Duration (Date Only)</div>
-            <div className="form-group">
-              <label htmlFor="termStartDate">
-                Term Start Date <span className="required-marker">*</span>
-              </label>
-              <input
-                id="termStartDate"
-                name="termStartDate"
-                type="date"
-                value={form.termStartDate}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="termEndDate">
-                Term End Date <span className="required-marker">*</span>
-              </label>
-              <input
-                id="termEndDate"
-                name="termEndDate"
-                type="date"
-                value={form.termEndDate}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-divider-label">2. Teaching Interval (Date Only)</div>
-            <div className="form-group">
-              <label htmlFor="teachingStartDate">
-                Teaching Start Date <span className="required-marker">*</span>
-              </label>
-              <input
-                id="teachingStartDate"
-                name="teachingStartDate"
-                type="date"
-                value={form.teachingStartDate}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="teachingEndDate">
-                Teaching End Date <span className="required-marker">*</span>
-              </label>
-              <input
-                id="teachingEndDate"
-                name="teachingEndDate"
-                type="date"
-                value={form.teachingEndDate}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-divider-label">3. Course Registration Window</div>
-            <div className="form-group">
-              <label htmlFor="registrationStartDate">
-                Registration Start <span className="required-marker">*</span>
-              </label>
-              <input
-                id="registrationStartDate"
-                name="registrationStartDate"
-                type="datetime-local"
-                value={form.registrationStartDate}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="registrationEndDate">
-                Registration Deadline <span className="required-marker">*</span>
-              </label>
-              <input
-                id="registrationEndDate"
-                name="registrationEndDate"
-                type="datetime-local"
-                value={form.registrationEndDate}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-divider-label">4. Advising & Schedule Swap Deadlines</div>
-            <div className="form-group">
-              <label htmlFor="advisingStartDate">Advising Start Date (Optional)</label>
-              <input
-                id="advisingStartDate"
-                name="advisingStartDate"
-                type="datetime-local"
-                value={form.advisingStartDate}
-                onChange={handleChange}
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="advisingDeadline">
-                Advising Deadline <span className="required-marker">*</span>
-              </label>
-              <input
-                id="advisingDeadline"
-                name="advisingDeadline"
-                type="datetime-local"
-                value={form.advisingDeadline}
-                onChange={handleChange}
-                required
-              />
-            </div>
-
-            <div className="form-group full-width">
-              <label htmlFor="wholeScheduleSwapDeadline">
-                Normal Student Whole-Schedule Swap Deadline <span className="required-marker">*</span>
-              </label>
-              <input
-                id="wholeScheduleSwapDeadline"
-                name="wholeScheduleSwapDeadline"
-                type="datetime-local"
-                value={form.wholeScheduleSwapDeadline}
-                onChange={handleChange}
-                required
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="primary-button create-submit-btn"
-            disabled={submitting}
-          >
-            {submitting ? "Saving Term..." : "Create Academic Term"}
-            <span aria-hidden="true">→</span>
-          </button>
-        </form>
-      </section>
 
       {/* Existing Terms List */}
       <section className="admin-card existing-terms-section">
