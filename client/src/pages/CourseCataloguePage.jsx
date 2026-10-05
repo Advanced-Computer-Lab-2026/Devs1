@@ -662,6 +662,7 @@ export default function CourseCataloguePage() {
     title: "",
     errors: [],
   });
+  const [deleteConfirmation, setDeleteConfirmation] = useState(null);
 
   const fetchCourses = async () => {
     setLoading(true);
@@ -679,7 +680,7 @@ export default function CourseCataloguePage() {
   };
 
   useEffect(() => {
-    fetchCourses();
+    Promise.resolve().then(fetchCourses);
   }, []);
 
   const openAddModal = () => {
@@ -730,6 +731,7 @@ export default function CourseCataloguePage() {
   };
 
   const closeModal = () => {
+    setMessage({ text: `${isEditing ? "Edit" : "Creation"} cancelled.`, type: "error" });
     setIsCourseFormClosing(true);
     window.setTimeout(() => {
       setModalOpen(false);
@@ -810,6 +812,7 @@ export default function CourseCataloguePage() {
     }
 
     if (errors.length > 0) {
+      setMessage({ text: errors[0], type: "error" });
       setErrorModal({
         isOpen: true,
         title: "Validation Error",
@@ -834,6 +837,8 @@ export default function CourseCataloguePage() {
         err.response?.data?.errors?.map((e) => e.message) ||
         (err.response?.data?.message ? [err.response.data.message] : ["Failed to save course."]);
 
+      setMessage({ text: backendErrors[0], type: "error" });
+
       setErrorModal({
         isOpen: true,
         title: isEditing ? "Unable to Update Course" : "Unable to Create Course",
@@ -844,17 +849,20 @@ export default function CourseCataloguePage() {
     }
   };
 
-  const handleDelete = async (courseId, courseCode) => {
-    if (!window.confirm(`Are you sure you want to delete course ${courseCode}?`)) return;
+  const handleDelete = async () => {
+    const { courseId, courseCode } = deleteConfirmation;
+    setDeleteConfirmation(null);
     try {
       await deleteCourse(courseId);
       setMessage({ text: `Course ${courseCode} deleted successfully.`, type: "success" });
       await fetchCourses();
     } catch (err) {
+      const errorMessage = err.response?.data?.message || "Failed to delete course.";
+      setMessage({ text: errorMessage, type: "error" });
       setErrorModal({
         isOpen: true,
         title: "Unable to Delete Course",
-        errors: [err.response?.data?.message || "Failed to delete course."],
+        errors: [errorMessage],
       });
     }
   };
@@ -892,6 +900,18 @@ export default function CourseCataloguePage() {
         title={errorModal.title}
         errors={errorModal.errors}
         onClose={() => setErrorModal({ isOpen: false, title: "", errors: [] })}
+      />
+      <ConfirmModal
+        isOpen={deleteConfirmation !== null}
+        title="Delete course?"
+        description={`Are you sure you want to delete course ${deleteConfirmation?.courseCode || "this course"}? This action cannot be undone.`}
+        confirmLabel="Delete"
+        details={[]}
+        onConfirm={handleDelete}
+        onCancel={() => {
+          setDeleteConfirmation(null);
+          setMessage({ text: "Deletion cancelled.", type: "error" });
+        }}
       />
 
       {/* Header Banner */}
@@ -1090,7 +1110,10 @@ export default function CourseCataloguePage() {
                       <button
                         type="button"
                         className="delete-course-btn"
-                        onClick={() => handleDelete(course._id, course.code)}
+                        onClick={() => setDeleteConfirmation({
+                          courseId: course._id,
+                          courseCode: course.code,
+                        })}
                         title="Delete course"
                       >
                         ✕

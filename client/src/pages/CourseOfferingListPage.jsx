@@ -5,6 +5,7 @@ import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi"
 import { listCatalogueCourses } from "../api/catalogueApi";
 import { listCourseOfferings } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
+import CourseOfferingFormPage from "./CourseOfferingFormPage";
 import { MAJORS, PUBLICATION_STATUSES, statusLabel } from "./courseOfferingConstants";
 
 const EMPTY_FILTERS = {
@@ -39,6 +40,7 @@ export default function CourseOfferingListPage() {
   const [selectedTermLabel, setSelectedTermLabel] = useState("");
   const [termResolved, setTermResolved] = useState(false);
   const [message, setMessage] = useState(location.state?.message || "");
+  const [showCreateModal, setShowCreateModal] = useState(false);
   // Starts true because the first load runs on mount.
   const [loading, setLoading] = useState(true);
 
@@ -161,15 +163,50 @@ export default function CourseOfferingListPage() {
 
   return (
     <AdminPageShell
-      eyebrow="REQUIREMENT 23 · VIEW OFFERINGS"
+      eyebrow="COURSE OFFERINGS"
       title={selectedTermLabel ? `${selectedTermLabel} offerings.` : "Course offerings."}
       description="Every catalogue course delivered in the selected academic term, with its instructors, eligible groups and lecture, tutorial and lab slots."
-      actions={
-        <Link className="primary-button action-button" to="/admin/course-offerings/new">
-          New offering <span aria-hidden="true">+</span>
-        </Link>
-      }
     >
+      <div className="offering-hero-action">
+        <button
+          className="primary-button offering-new-button"
+          type="button"
+          onClick={() => setShowCreateModal(true)}
+        >
+          New offering <span aria-hidden="true">+</span>
+        </button>
+      </div>
+
+      {showCreateModal ? (
+        <div className="offering-modal-overlay" role="dialog" aria-modal="true" aria-label="Create new course offering">
+          <div className="offering-modal">
+            <CourseOfferingFormPage
+              modal
+              onCancel={() => setShowCreateModal(false)}
+              onCreated={() => {
+                setShowCreateModal(false);
+                setMessage("Course offering created successfully.");
+                setLoading(true);
+                requestSerial.current += 1;
+                listCourseOfferings(
+                  Object.fromEntries(
+                    Object.entries(filters).filter(([, value]) => value !== "" && value !== false),
+                  ),
+                )
+                  .then((response) => {
+                    setOfferings(response.data.offerings);
+                    setLoading(false);
+                  })
+                  .catch((error) => {
+                    setMessage(getApiErrorMessage(error, "Unable to reload course offerings."));
+                    setLoading(false);
+                  });
+              }}
+            />
+          </div>
+        </div>
+      ) : null}
+
       {message ? (
         <p className="feedback feedback-success" role="status">{message}</p>
       ) : null}
@@ -251,7 +288,7 @@ export default function CourseOfferingListPage() {
         </div>
       </section>
 
-      {loading ? <p className="admin-hint">Loading course offerings...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator">Loading course offerings...</p> : null}
 
       {!loading && !filters.academicTerm ? (
         <p className="admin-hint">

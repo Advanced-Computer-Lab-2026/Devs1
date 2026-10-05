@@ -175,15 +175,6 @@ input {
   font: 11px "Avenir Next", sans-serif;
 }
 
-.status-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 4px rgba(54, 166, 123, 0.14);
-}
-
 .auth-area {
   display: grid;
   min-height: 100svh;
@@ -296,6 +287,25 @@ input {
   line-height: 0;
 }
 
+.loading-button {
+  justify-content: center;
+  gap: 10px;
+}
+
+.loading-button::before {
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  content: "";
+  animation: loading-spin .7s linear infinite;
+}
+
+.loading-button span {
+  display: none;
+}
+
 .text-link {
   color: var(--blue);
   font: 700 13px "Avenir Next", "Trebuchet MS", sans-serif;
@@ -389,14 +399,6 @@ input {
   margin-left: auto;
 }
 
-.secure-label {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--muted);
-  font: 12px "Avenir Next", sans-serif;
-}
-
 .home-content {
   width: min(100%, 820px);
   margin: 0 auto;
@@ -454,16 +456,6 @@ input {
   margin: 0;
   color: var(--muted);
   font: 12px "Avenir Next", sans-serif;
-}
-
-.role-pill {
-  margin-left: auto;
-  border-radius: 4px;
-  padding: 7px 10px;
-  background: var(--blue-soft);
-  color: var(--blue);
-  font: 700 10px "Avenir Next", sans-serif;
-  letter-spacing: 0.8px;
 }
 
 .logout-button {
@@ -557,10 +549,6 @@ input {
     padding: 12px 14px;
   }
 
-  .secure-label {
-    font-size: 0;
-  }
-
   .home-content {
     padding: 24px 20px 72px;
   }
@@ -574,11 +562,6 @@ input {
     flex-wrap: wrap;
   }
 
-  .role-pill {
-    width: 100%;
-    margin-left: 63px;
-    text-align: center;
-  }
 }
 
 /* ==========================================================================
@@ -1020,6 +1003,30 @@ input {
   padding: 40px;
   color: var(--muted);
   font: 14px "Avenir Next", sans-serif;
+}
+
+.loading-indicator,
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.loading-indicator::before,
+.loading-state::before {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  content: "";
+  animation: loading-spin .7s linear infinite;
+}
+
+@keyframes loading-spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (max-width: 768px) {

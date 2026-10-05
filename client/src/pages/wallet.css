@@ -1,0 +1,14 @@
+/* Wallet page-specific spacing; shared colors and surfaces come from frontendTheme.css. */
+.wallet-page .admin-panel,
+.wallet-page .admin-card {
+  min-width: 0;
+}
+
+.wallet-page .summary-grid {
+  gap: 16px;
+}
+
+.wallet-page .panel-header,
+.wallet-page .detail-header {
+  border-color: var(--ui-line);
+}

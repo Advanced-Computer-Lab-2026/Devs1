@@ -85,7 +85,7 @@ export default function AdvisingStudentsPage() {
         </div>
       ) : null}
 
-      {loading ? <p className="admin-hint">Loading advising students...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator">Loading advising students...</p> : null}
 
       {!loading && !message && students.length === 0 ? (
         <p className="admin-hint">There are no active advising students yet.</p>

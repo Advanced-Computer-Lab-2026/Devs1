@@ -76,7 +76,7 @@ const fromOffering = (offering) => ({
   })),
 });
 
-export default function CourseOfferingFormPage() {
+export default function CourseOfferingFormPage({ modal = false, onCreated, onCancel }) {
   const { offeringId } = useParams();
   const navigate = useNavigate();
   const isEdit = Boolean(offeringId) && offeringId !== "new";
@@ -223,6 +223,10 @@ export default function CourseOfferingFormPage() {
         setMessage("Course offering updated successfully.");
       } else {
         await createCourseOffering(buildPayload());
+        if (modal) {
+          onCreated?.();
+          return;
+        }
         navigate("/admin/course-offerings", {
           replace: true,
           state: { message: "Course offering created successfully." },
@@ -238,18 +242,28 @@ export default function CourseOfferingFormPage() {
   };
 
   if (loading) {
-    return <AdminPageShell eyebrow="REQUIREMENT 22" title="Loading offering..." />;
+    return (
+      <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
+        <p className="admin-hint loading-indicator">Please wait while the offering is loaded.</p>
+      </AdminPageShell>
+    );
   }
 
   return (
     <AdminPageShell
-      eyebrow="REQUIREMENT 22 · ADMINISTRATOR"
+      eyebrow={isEdit ? "EDIT OFFERING" : "NEW OFFERING"}
       title={isEdit ? "Edit course offering." : "New course offering."}
       description="A course offering delivers one catalogue course in one academic term, with its assigned instructors, eligible major / semester groups and every lecture, tutorial and lab slot."
       actions={
-        <Link className="ghost-button action-button" to="/admin/course-offerings">
-          Back to offerings
-        </Link>
+        modal ? (
+          <button className="ghost-button action-button" type="button" onClick={onCancel}>
+            Close
+          </button>
+        ) : (
+          <Link className="ghost-button action-button" to="/admin/course-offerings">
+            Back to offerings
+          </Link>
+        )
       }
     >
       {message ? (
@@ -478,7 +492,7 @@ export default function CourseOfferingFormPage() {
           })}
         </section>
 
-        <button className="primary-button" type="submit" disabled={saving}>
+        <button className={`primary-button${saving ? " loading-button" : ""}`} type="submit" disabled={saving}>
           {saving
             ? "Saving..."
             : isEdit
@@ -589,4 +603,3 @@ function EligibleGroupsSection({ eligibleGroups, onChange, onAdd, onRemove }) {
     </section>
   );
 }
-

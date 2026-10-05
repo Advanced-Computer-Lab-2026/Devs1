@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, Link, useLocation, useNavigate } from "react-router-dom";
 import { getApiErrorMessage, requestPasswordReset, resetPassword } from "./api/authApi";
 import { useAuth } from "./context/useAuth";
@@ -15,12 +15,13 @@ import SchedulePage from "./pages/SchedulePage";
 import AdminHomePage from "./pages/AdminHomePage";
 import "./App.css";
 import "./pages/courseOffering.css";
+import "./frontendTheme.css";
 
 function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><span>U</span></span>;
 }
 
-function AuthLayout({ children, title, description, step }) {
+function AuthLayout({ children, title, description, descriptionAction }) {
   return (
     <main className="auth-shell">
       <section className="auth-visual" aria-label="University Schedule Management System">
@@ -36,14 +37,26 @@ function AuthLayout({ children, title, description, step }) {
             <span>08:00</span><i /><i /><i /><span>10:00</span><b /><i /><i /><span>12:00</span><i /><b /><i />
           </div>
         </div>
-        <div className="visual-footer"><span className="status-dot" /> Secure access for every GUC role</div>
+        <div className="visual-footer">Secure access for every GUC account</div>
       </section>
+      <div className="auth-schedule-backdrop" aria-hidden="true">
+        <div className="auth-backdrop-heading"><BrandMark /><span>UNIVERSITY SCHEDULE<br />MANAGEMENT SYSTEM</span></div>
+        <div className="auth-backdrop-grid">
+          <span className="auth-backdrop-time">08:00</span><i /><i /><i /><i />
+          <span className="auth-backdrop-time">10:00</span><b /><i /><i /><i />
+          <span className="auth-backdrop-time">12:00</span><i /><i /><b /><i />
+          <span className="auth-backdrop-time">14:00</span><i /><b /><i /><i />
+        </div>
+        <div className="auth-backdrop-footer">COURSES · TERMS · STUDENTS · CAMPUS ACCESS</div>
+      </div>
       <section className="auth-area">
         <div className="auth-card">
-          <div className="mobile-brand"><BrandMark /><span>University Schedule</span></div>
-          <div className="step-label">{step}</div>
+          <div className="mobile-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div>
           <h2>{title}</h2>
-          <p className="form-description">{description}</p>
+          <div className="form-description-row">
+            <p className="form-description">{description}</p>
+            {descriptionAction}
+          </div>
           {children}
         </div>
       </section>
@@ -55,7 +68,16 @@ function Feedback({ message, type = "error" }) {
   return message ? <p className={`feedback feedback-${type}`} role="status">{message}</p> : null;
 }
 
-function LoginPage() {
+function ThemeControl({ theme, onChange }) {
+  return (
+    <div className="theme-control auth-theme-control" aria-label="Choose interface theme">
+      <button type="button" className={theme === "light" ? "active" : ""} onClick={() => onChange("light")} aria-label="Use light theme">☼</button>
+      <button type="button" className={theme === "dark" ? "active" : ""} onClick={() => onChange("dark")} aria-label="Use dark theme">☾</button>
+    </div>
+  );
+}
+
+function LoginPage({ theme, setTheme }) {
   const { login, isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -81,13 +103,17 @@ function LoginPage() {
   };
 
   return (
-    <AuthLayout step="01 / ACCESS" title="Welcome back." description="Sign in with your GUC credentials to continue.">
+    <AuthLayout
+      title="Welcome back."
+      description="Sign in with your GUC credentials to continue."
+      descriptionAction={<ThemeControl theme={theme} onChange={setTheme} />}
+    >
       <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="email" name="email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={form.email} onChange={update} required />
         <label htmlFor="password">Password <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={update} required />
-        <button className="primary-button" type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
+        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
       <Link className="text-link centered-link" to="/forgot-password">Forgot password?</Link>
@@ -116,11 +142,11 @@ function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout step="02 / RECOVERY" title="Reset access." description="We will send a one-time code to your GUC email.">
+    <AuthLayout title="Reset access." description="We will send a one-time code to your GUC email.">
       <form className="auth-form" onSubmit={handleSubmit}>
-        <label htmlFor="reset-email">GUC email</label>
+        <label htmlFor="reset-email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="reset-email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} required />
-        <button className="primary-button" type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
+        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
       <Link className="text-link centered-link" to="/login">Back to login</Link>
@@ -157,7 +183,7 @@ function ResetPasswordPage() {
 
   if (success) {
     return (
-      <AuthLayout step="03 / COMPLETE" title="You are all set." description="Your password has been updated successfully.">
+      <AuthLayout title="You are all set." description="Your password has been updated successfully.">
         <div className="success-panel"><span className="success-icon">✓</span><p>You can now sign in with your new password.</p></div>
         <button className="primary-button" type="button" onClick={() => navigate("/login", { replace: true, state: { message: "Password reset successful. You can now log in." } })}>Return to login <span aria-hidden="true">→</span></button>
       </AuthLayout>
@@ -165,15 +191,15 @@ function ResetPasswordPage() {
   }
 
   return (
-    <AuthLayout step="03 / VERIFY" title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password.">
+    <AuthLayout title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password.">
       <form className="auth-form" onSubmit={handleSubmit}>
-        <label htmlFor="otp">One-time password</label>
+        <label htmlFor="otp">One-time password <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="otp" name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" placeholder="000000" value={form.otp} onChange={update} required />
-        <label htmlFor="new-password">New password</label>
+        <label htmlFor="new-password">New password <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="new-password" name="newPassword" type="password" autoComplete="new-password" placeholder="Choose a new password" value={form.newPassword} onChange={update} required />
-        <label htmlFor="confirm-password">Confirm password</label>
+        <label htmlFor="confirm-password">Confirm password <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Repeat your new password" value={form.confirmPassword} onChange={update} required />
-        <button className="primary-button" type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
+        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
       <Link className="text-link centered-link" to="/login">Back to login</Link>
@@ -205,15 +231,12 @@ function HomePage() {
   return (
     <main className="home-shell">
       <header className="home-header">
-        <button className="primary-button logout-button" type="button" onClick={handleLogout} disabled={loading}>
+        <button className={`primary-button logout-button${loading ? " loading-button" : ""}`} type="button" onClick={handleLogout} disabled={loading}>
           <span aria-hidden="true">←</span>{loading ? "Logging out..." : "Log out"}
         </button>
         <div className="home-brand">
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>
-        </div>
-        <div className="home-header-actions">
-          <span className="secure-label"><span className="status-dot" /> Secure session</span>
         </div>
       </header>
 
@@ -247,7 +270,6 @@ function HomePage() {
             <p className="identity-name">{user.fullName}</p>
             <p className="identity-email">{user.email}</p>
           </div>
-          <span className="role-pill">{user.role}</span>
         </div>
 
         {/* Academic Terms Quick Action Card */}
@@ -365,9 +387,17 @@ function RoleRoute({ roles, children }) {
 }
 
 function App() {
+  const [theme, setTheme] = useState(() => window.localStorage.getItem("guc-theme") || "dark");
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("guc-theme", theme);
+  }, [theme]);
+
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
+    <div className={`app-root theme-${theme}`}>
+      <Routes>
+      <Route path="/login" element={<LoginPage theme={theme} setTheme={setTheme} />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route
@@ -491,7 +521,8 @@ function App() {
         }
       />
       <Route path="*" element={<Navigate to="/login" replace />} />
-    </Routes>
+      </Routes>
+    </div>
   );
 }
 

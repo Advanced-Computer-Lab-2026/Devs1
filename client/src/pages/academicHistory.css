@@ -1,0 +1,10 @@
+/* Academic history page-specific layout; visual tokens are shared globally. */
+.academic-history-page .admin-panel,
+.academic-history-page .admin-card {
+  min-width: 0;
+}
+
+.academic-history-page .panel-header,
+.academic-history-page .detail-header {
+  border-color: var(--ui-line);
+}

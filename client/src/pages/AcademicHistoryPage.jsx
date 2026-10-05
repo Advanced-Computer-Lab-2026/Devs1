@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "../api/authApi";
 import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
+import "./academicHistory.css";
 import {
   ATTEMPT_LABELS,
   COURSE_TYPE_LABELS,
@@ -41,7 +42,7 @@ export default function AcademicHistoryPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
-  const [downloadMessage, setDownloadMessage] = useState("");
+  const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
 
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +65,7 @@ export default function AcademicHistoryPage() {
 
   const handleDownload = async () => {
     setDownloading(true);
-    setDownloadMessage("");
+    setDownloadMessage({ text: "", type: "" });
     try {
       const response = await downloadTranscriptPdf(isStudent ? undefined : studentId);
       const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
@@ -75,8 +76,12 @@ export default function AcademicHistoryPage() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      setDownloadMessage({ text: "Transcript downloaded successfully.", type: "success" });
     } catch (error) {
-      setDownloadMessage(await readBlobErrorMessage(error, "Unable to download the transcript."));
+      setDownloadMessage({
+        text: await readBlobErrorMessage(error, "Unable to download the transcript."),
+        type: "error",
+      });
     } finally {
       setDownloading(false);
     }
@@ -86,6 +91,7 @@ export default function AcademicHistoryPage() {
   const totals = history?.totals;
 
   return (
+    <div className="academic-history-page">
     <AppPageShell
       eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
       title={student ? `${student.fullName}.` : isStudent ? "My academic history." : "Academic history."}
@@ -105,8 +111,10 @@ export default function AcademicHistoryPage() {
       }
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {downloadMessage ? <p className="feedback feedback-error" role="alert">{downloadMessage}</p> : null}
-      {loading ? <p className="admin-hint">Loading academic history...</p> : null}
+      {downloadMessage.text ? (
+        <p className={`feedback feedback-${downloadMessage.type}`} role="alert">{downloadMessage.text}</p>
+      ) : null}
+      {loading ? <p className="admin-hint loading-indicator">Loading academic history...</p> : null}
 
       {history ? (
         <>
@@ -325,5 +333,6 @@ export default function AcademicHistoryPage() {
         </>
       ) : null}
     </AppPageShell>
+    </div>
   );
 }

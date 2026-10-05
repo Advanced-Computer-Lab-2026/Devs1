@@ -149,12 +149,12 @@ export default function SchedulePage() {
     return (
       <AppPageShell
         eyebrow="SCHEDULE"
-        title="Loading your schedule…"
+        title="Your schedule"
         backTo={isStudent ? "/home" : "/advising/students"}
         backLabel={isStudent ? "Home" : "Advising students"}
       >
         <div className="admin-panel">
-          <p className="admin-hint">Please wait while we fetch your schedule.</p>
+          <p className="admin-hint loading-indicator">Please wait while we fetch your schedule.</p>
         </div>
       </AppPageShell>
     );
