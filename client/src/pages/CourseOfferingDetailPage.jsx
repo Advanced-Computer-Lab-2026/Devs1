@@ -90,13 +90,17 @@ export default function CourseOfferingDetailPage() {
   }, [offering]);
 
   if (loading) {
-    return <AdminPageShell eyebrow="REQUIREMENT 23" title="Loading offering..." />;
+    return (
+      <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
+        <p className="admin-hint loading-indicator">Please wait while the offering is loaded.</p>
+      </AdminPageShell>
+    );
   }
 
   if (!offering) {
     return (
       <AdminPageShell
-        eyebrow="REQUIREMENT 23"
+        eyebrow="COURSE OFFERING"
         title="Course offering."
         actions={
           <Link className="ghost-button action-button" to="/admin/course-offerings">
@@ -113,7 +117,7 @@ export default function CourseOfferingDetailPage() {
 
   return (
     <AdminPageShell
-      eyebrow="REQUIREMENT 23 · OFFERING DETAIL"
+      eyebrow="OFFERING DETAIL"
       title={`${offering.courseDetails?.code || "Course offering"}.`}
       description={`${offering.courseDetails?.name || ""}${
         offering.courseDetails?.creditHours

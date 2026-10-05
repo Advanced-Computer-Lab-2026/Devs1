@@ -135,6 +135,34 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
   );
 }
 
+function ConfirmModal({ isOpen, title, description, onConfirm, onCancel }) {
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && isOpen) onCancel();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onCancel]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
+      <div className="modal-content" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header-row">
+          <div className="modal-icon-badge" aria-hidden="true">!</div>
+          <div><h3 className="modal-title">{title}</h3></div>
+        </div>
+        <p className="modal-description">{description}</p>
+        <div className="modal-footer">
+          <button type="button" className="secondary-button" onClick={onCancel} autoFocus>Cancel</button>
+          <button type="button" className="primary-button modal-close-btn" onClick={onConfirm}>Delete</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const initialFormState = {
   academicYear: "2026/2027",
   season: "WINTER",
@@ -164,6 +192,7 @@ export default function AcademicTermsPage() {
     title: "",
     errors: [],
   });
+  const [deleteConfirmation, setDeleteConfirmation] = useState(null);
 
   const fetchTerms = async () => {
     setLoading(true);
@@ -214,6 +243,7 @@ export default function AcademicTermsPage() {
   const cancelEdit = () => {
     setEditingId(null);
     setEditForm({});
+    setMessage({ text: "Edit cancelled.", type: "error" });
   };
 
   const closeErrorModal = () => {
@@ -225,7 +255,8 @@ export default function AcademicTermsPage() {
     setShowCreateForm(true);
   };
 
-  const closeCreateForm = () => {
+  const closeCreateForm = (announce = true) => {
+    if (announce) setMessage({ text: "Creation cancelled.", type: "error" });
     setIsCreateFormClosing(true);
     window.setTimeout(() => {
       setShowCreateForm(false);
@@ -240,6 +271,7 @@ export default function AcademicTermsPage() {
     // Client-side date sequence validation
     const validationErrors = validateAcademicTermDates(editForm);
     if (validationErrors.length > 0) {
+      setMessage({ text: validationErrors[0], type: "error" });
       setErrorModal({
         isOpen: true,
         title: "Date Order Conflict in Update",
@@ -263,6 +295,8 @@ export default function AcademicTermsPage() {
         err.response?.data?.errors?.map((e) => e.message) ||
         (err.response?.data?.message ? [err.response.data.message] : ["Failed to update academic term."]);
 
+      setMessage({ text: backendErrors[0], type: "error" });
+
       setErrorModal({
         isOpen: true,
         title: "Unable to Update Academic Term",
@@ -273,8 +307,9 @@ export default function AcademicTermsPage() {
     }
   };
 
-  const handleDelete = async (termId, termName) => {
-    if (!window.confirm(`Are you sure you want to delete ${termName}?`)) return;
+  const handleDelete = async () => {
+    const { termId, termName } = deleteConfirmation;
+    setDeleteConfirmation(null);
     try {
       await deleteAcademicTerm(termId);
       setMessage({ text: `Term ${termName} deleted successfully.`, type: "success" });
@@ -294,6 +329,7 @@ export default function AcademicTermsPage() {
     // Client-side date sequence validation
     const validationErrors = validateAcademicTermDates(form);
     if (validationErrors.length > 0) {
+      setMessage({ text: validationErrors[0], type: "error" });
       setErrorModal({
         isOpen: true,
         title: "Invalid Date Sequence",
@@ -311,12 +347,14 @@ export default function AcademicTermsPage() {
       await createAcademicTerm(payload);
       setMessage({ text: `Academic term ${form.season} ${form.academicYear} created successfully!`, type: "success" });
       setForm(initialFormState);
-      closeCreateForm();
+      closeCreateForm(false);
       await fetchTerms();
     } catch (err) {
       const backendErrors =
         err.response?.data?.errors?.map((e) => e.message) ||
         (err.response?.data?.message ? [err.response.data.message] : ["Failed to create academic term."]);
+
+      setMessage({ text: backendErrors[0], type: "error" });
 
       setErrorModal({
         isOpen: true,
@@ -336,6 +374,16 @@ export default function AcademicTermsPage() {
         title={errorModal.title}
         errors={errorModal.errors}
         onClose={closeErrorModal}
+      />
+      <ConfirmModal
+        isOpen={deleteConfirmation !== null}
+        title="Delete academic term?"
+        description={`Are you sure you want to delete ${deleteConfirmation?.termName || "this term"}? This action cannot be undone.`}
+        onConfirm={handleDelete}
+        onCancel={() => {
+          setDeleteConfirmation(null);
+          setMessage({ text: "Deletion cancelled.", type: "error" });
+        }}
       />
 
       <div className={`admin-header-row${showCreateForm ? " form-open" : ""}${isCreateFormClosing ? " form-closing" : ""}`}>
@@ -585,7 +633,7 @@ export default function AcademicTermsPage() {
                     <h3>Edit Term Dates: {term.season} {term.academicYear}</h3>
                     <form onSubmit={handleSaveEdit} className="edit-form-grid">
                       <div className="form-group">
-                        <label>Term Start (Date Only)</label>
+                        <label>Term Start (Date Only) <span className="required-marker">*</span></label>
                         <input
                           name="termStartDate"
                           type="date"
@@ -595,7 +643,7 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Term End (Date Only)</label>
+                        <label>Term End (Date Only) <span className="required-marker">*</span></label>
                         <input
                           name="termEndDate"
                           type="date"
@@ -605,7 +653,7 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Teaching Start (Date Only)</label>
+                        <label>Teaching Start (Date Only) <span className="required-marker">*</span></label>
                         <input
                           name="teachingStartDate"
                           type="date"
@@ -615,7 +663,7 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Teaching End (Date Only)</label>
+                        <label>Teaching End (Date Only) <span className="required-marker">*</span></label>
                         <input
                           name="teachingEndDate"
                           type="date"
@@ -625,7 +673,7 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Registration Start</label>
+                        <label>Registration Start <span className="required-marker">*</span></label>
                         <input
                           name="registrationStartDate"
                           type="datetime-local"
@@ -635,7 +683,7 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Registration Deadline</label>
+                        <label>Registration Deadline <span className="required-marker">*</span></label>
                         <input
                           name="registrationEndDate"
                           type="datetime-local"
@@ -645,7 +693,7 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Advising Deadline</label>
+                        <label>Advising Deadline <span className="required-marker">*</span></label>
                         <input
                           name="advisingDeadline"
                           type="datetime-local"
@@ -655,7 +703,7 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Whole Schedule Swap Deadline</label>
+                        <label>Whole Schedule Swap Deadline <span className="required-marker">*</span></label>
                         <input
                           name="wholeScheduleSwapDeadline"
                           type="datetime-local"
@@ -696,7 +744,10 @@ export default function AcademicTermsPage() {
                       <button
                         type="button"
                         className="delete-btn"
-                        onClick={() => handleDelete(term._id, `${term.season} ${term.academicYear}`)}
+                        onClick={() => setDeleteConfirmation({
+                          termId: term._id,
+                          termName: `${term.season} ${term.academicYear}`,
+                        })}
                         title="Delete Term"
                       >
                         ✕

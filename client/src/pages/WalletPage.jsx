@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyWallet } from "../api/advisingApi";
 import AppPageShell from "./AppPageShell";
+import "./wallet.css";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 
 const formatCurrency = (amount) =>
@@ -57,6 +58,7 @@ export default function WalletPage() {
   const transactions = wallet?.transactions || [];
 
   return (
+    <div className="wallet-page">
     <AppPageShell
       eyebrow={student ? `STUDENT WALLET · ${student.studentId}` : "STUDENT WALLET"}
       title="My wallet."
@@ -65,7 +67,7 @@ export default function WalletPage() {
       backLabel="Home"
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <p className="admin-hint">Loading wallet...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator">Loading wallet...</p> : null}
 
       {wallet ? (
         <>
@@ -169,5 +171,6 @@ export default function WalletPage() {
         </>
       ) : null}
     </AppPageShell>
+    </div>
   );
 }

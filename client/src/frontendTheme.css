@@ -1,0 +1,842 @@
+/* Shared visual system derived from AdminHomePage/adminHome.css. */
+:root {
+  --ui-bg: #101112;
+  --ui-panel: #191b1c;
+  --ui-panel-raised: #202223;
+  --ui-line: rgba(255, 255, 255, .075);
+  --ui-text: #f2f6f6;
+  --ui-muted: #879091;
+  --ui-soft: #b9c1c1;
+  --ui-accent: #28bdd2;
+  --ui-accent-soft: rgba(40, 189, 210, .14);
+  --ui-shadow: 0 24px 60px rgba(5, 20, 22, .24);
+  color-scheme: dark;
+
+  /* Legacy page styles resolve through the same dashboard tokens. */
+  --navy: var(--ui-text);
+  --ink: var(--ui-text);
+  --muted: var(--ui-muted);
+  --blue: var(--ui-accent);
+  --blue-soft: var(--ui-accent-soft);
+  --line: var(--ui-line);
+  --surface: var(--ui-panel);
+  --canvas: var(--ui-bg);
+  --success: #56c7a0;
+}
+
+:root[data-theme="light"] {
+  --ui-bg: #a6c9ce;
+  --ui-panel: #f9fbfb;
+  --ui-panel-raised: #ffffff;
+  --ui-line: rgba(16, 44, 47, .1);
+  --ui-text: #142426;
+  --ui-muted: #6f7d7e;
+  --ui-soft: #445557;
+  /* A slightly deeper version of the accent keeps the baby-blue identity
+     while making small labels such as student IDs readable on the light canvas. */
+  --ui-accent: #16758b;
+  --ui-accent-soft: rgba(40, 189, 210, .12);
+  --ui-shadow: 0 24px 60px rgba(16, 44, 47, .18);
+  color-scheme: light;
+  --navy: var(--ui-text);
+  --ink: var(--ui-text);
+  --muted: var(--ui-muted);
+  --blue: var(--ui-accent);
+  --blue-soft: var(--ui-accent-soft);
+  --line: var(--ui-line);
+  --surface: var(--ui-panel);
+  --canvas: var(--ui-bg);
+}
+
+/* Fallback marker for required controls whose label has no explicit marker. */
+label:not(:has(.required-marker)):has(+ input[required])::after,
+label:not(:has(.required-marker)):has(+ select[required])::after,
+label:not(:has(.required-marker)):has(+ textarea[required])::after {
+  margin-left: 3px;
+  color: #c93645;
+  content: "*";
+}
+
+/* Required markers remain red in both themes, including page-specific rules. */
+.required-marker,
+.academic-terms-page .required-marker,
+.course-catalogue-page .required-marker {
+  color: #c93645 !important;
+}
+
+html,
+body,
+#root,
+.app-root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
+.app-root {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+}
+
+/* Auth screens use the same canvas, type scale, and surface contrast as the dashboard. */
+.auth-shell {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+}
+
+.auth-visual {
+  background:
+    radial-gradient(circle at 72% 12%, rgba(40, 189, 210, .24), transparent 33%),
+    linear-gradient(145deg, #102b2e, #1b6068);
+}
+
+.auth-area {
+  background: var(--ui-bg);
+}
+
+.auth-card h2 {
+  color: var(--ui-text);
+}
+
+.form-description,
+.auth-form label {
+  color: var(--ui-soft);
+}
+
+.auth-form input {
+  border-color: var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+}
+
+.auth-form input::placeholder {
+  color: var(--ui-muted);
+}
+
+/* Shared shell used by student, advisor, coordinator, and admin pages. */
+.home-shell {
+  min-height: 100svh;
+  background:
+    radial-gradient(circle at 80% 0%, rgba(40, 189, 210, .16), transparent 32%),
+    var(--ui-bg);
+  color: var(--ui-text);
+}
+
+.home-header {
+  width: min(1500px, calc(100% - 56px));
+  min-height: 76px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.home-brand,
+.home-brand:visited {
+  color: var(--ui-text);
+  text-decoration: none;
+}
+
+.home-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.page-description,
+.home-intro,
+.admin-content,
+.admin-content p {
+  color: var(--ui-soft);
+}
+
+.admin-content,
+.home-content {
+  width: min(1500px, calc(100% - 56px));
+  margin: 0 auto;
+  padding: 58px 0 84px;
+}
+
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 14px;
+}
+
+.admin-title,
+.home-content h1,
+.page-heading h1 {
+  color: var(--ui-text);
+  font: 500 clamp(34px, 5vw, 58px)/1.05 Georgia, serif;
+}
+
+.page-description,
+.home-intro {
+  max-width: 720px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.admin-panel,
+.admin-card,
+.admin-action-card,
+.identity-card,
+.status-card,
+.catalogue-controls-card,
+.course-card,
+.term-card {
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow);
+}
+
+.admin-panel,
+.admin-card,
+.admin-action-card,
+.identity-card {
+  padding: 24px;
+}
+
+.admin-panel h2,
+.admin-panel h3,
+.admin-card h2,
+.admin-card h3,
+.admin-action-card h3,
+.identity-card h3,
+.course-card h3,
+.term-card h3 {
+  color: var(--ui-text);
+}
+
+.admin-panel input,
+.admin-panel select,
+.admin-panel textarea,
+.admin-card input,
+.admin-card select,
+.admin-card textarea,
+.catalogue-controls-card input,
+.catalogue-controls-card select {
+  border-color: var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+}
+
+.primary-button,
+.admin-nav-button,
+.home-nav a {
+  border-radius: 10px;
+  background: var(--ui-accent);
+  color: #071719;
+  box-shadow: 0 10px 24px rgba(40, 189, 210, .2);
+}
+
+.text-link,
+.back-link,
+.admin-content a:not(.primary-button) {
+  color: var(--ui-accent);
+}
+
+/* Login theme control is the only theme control in the authenticated UI. */
+.auth-theme-control {
+  width: fit-content;
+  margin: 0 0 0 auto;
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--ui-line);
+  border-radius: 11px;
+  background: var(--ui-panel);
+}
+
+/* Keep the theme choice visually attached to the sign-in instruction. */
+.form-description-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.form-description-row .form-description {
+  flex: 1;
+  margin: 0;
+}
+
+.auth-form label {
+  margin-top: 5px;
+}
+
+@media (max-width: 520px) {
+  .form-description-row {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .auth-theme-control {
+    flex: 0 0 auto;
+  }
+}
+
+.auth-theme-control button {
+  width: 32px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+  font-size: 17px;
+}
+
+.auth-theme-control button.active {
+  background: var(--ui-panel-raised);
+  color: var(--ui-accent);
+}
+
+/* The dashboard remains the pixel reference, but now follows the pre-login choice. */
+:root[data-theme="light"] .admin-home-page.page {
+  --bg: #a6c9ce;
+  --panel: #f9fbfb;
+  --panel-raised: #ffffff;
+  --line: rgba(16, 44, 47, .1);
+  --text: #142426;
+  --muted: #6f7d7e;
+  --soft: #445557;
+  --accent-soft: rgba(40, 189, 210, .12);
+  color: var(--text);
+}
+
+@media (max-width: 760px) {
+  .home-header,
+  .admin-content,
+  .home-content {
+    width: min(100% - 32px, 640px);
+  }
+
+  .home-header {
+    min-height: 68px;
+  }
+
+  .admin-content,
+  .home-content {
+    padding: 36px 0 56px;
+  }
+
+  .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .home-header-actions {
+    gap: 8px;
+  }
+}
+
+/* Shared navigation affordance: every authenticated sub-page has a visible,
+   reversible destination at the top-left, independent of browser history. */
+.page-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.page-back-button:hover,
+.page-back-button:focus-visible {
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+  transform: translateX(-2px);
+}
+
+/* Keep all product pages on the reference's flat surface system. */
+.home-shell,
+.admin-page,
+.catalogue-page,
+.admin-home-page.page {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+}
+
+.home-header {
+  background: var(--ui-bg);
+  border-color: var(--ui-line);
+}
+
+.admin-panel,
+.admin-card,
+.admin-action-card,
+.identity-card,
+.status-card,
+.catalogue-controls-card,
+.course-card,
+.term-card,
+.offering-card,
+.panel,
+.greeting-card,
+.calendar-panel,
+.quick-actions,
+.insights-panel {
+  background: var(--ui-panel);
+  border-color: var(--ui-line);
+  color: var(--ui-text);
+  box-shadow: none;
+}
+
+.admin-title,
+.catalogue-title,
+.home-content h1,
+.admin-card h1,
+.admin-card h2,
+.admin-card h3,
+.course-card h3,
+.term-card h3,
+.offering-card h2,
+.day-name,
+.course-name,
+.activity-course,
+.detail-value,
+.detail-list-name {
+  color: var(--ui-text);
+}
+
+.admin-subtitle,
+.page-description,
+.admin-hint,
+.card-header p,
+.catalogue-subtitle,
+.home-intro,
+.course-meta,
+.offering-subtitle,
+.offering-fact,
+.detail-note,
+.detail-list-meta {
+  color: var(--ui-soft);
+}
+
+.admin-panel input,
+.admin-panel select,
+.admin-panel textarea,
+.admin-card input,
+.admin-card select,
+.admin-card textarea,
+.form-group input,
+.form-group select,
+.catalogue-controls-card input,
+.catalogue-controls-card select,
+.auth-form input {
+  background: var(--ui-panel-raised);
+  border-color: var(--ui-line);
+  color: var(--ui-text);
+}
+
+.admin-page,
+.catalogue-page {
+  min-height: 100svh;
+}
+
+.admin-home-page .dashboard-shell {
+  background: var(--ui-bg);
+}
+
+/* Remove ornamental gradients that made related pages look like different
+   products. The dashboard's information hierarchy remains unchanged. */
+.home-shell,
+.catalogue-page,
+.academic-terms-page,
+.admin-home-page.page,
+.auth-visual {
+  background-image: none;
+}
+
+.auth-visual {
+  background-color: var(--ui-panel);
+}
+
+/* Centered authentication layout with a quiet academic schedule backdrop. */
+.auth-shell {
+  position: relative;
+  display: block;
+  min-height: 100svh;
+  overflow: hidden;
+  background: var(--ui-bg);
+}
+
+.auth-visual {
+  display: none;
+}
+
+.auth-schedule-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  width: min(920px, 92vw);
+  margin: auto;
+  color: var(--ui-muted);
+  opacity: .16;
+  filter: saturate(.55);
+  pointer-events: none;
+  transform: rotate(-4deg) scale(1.08);
+}
+
+.auth-backdrop-heading,
+.auth-backdrop-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ui-soft);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+}
+
+.auth-backdrop-heading .brand-mark {
+  width: 38px;
+  height: 38px;
+  background: var(--ui-panel);
+  border-color: var(--ui-line);
+  color: var(--ui-accent);
+  box-shadow: none;
+}
+
+.auth-backdrop-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px repeat(4, 1fr);
+  grid-auto-rows: 74px;
+  gap: 10px;
+  padding: 44px 18px 18px;
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-panel-raised);
+}
+
+.auth-backdrop-grid::before {
+  content: "MON     TUE     WED     THU";
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  left: 82px;
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  word-spacing: 76px;
+}
+
+.auth-backdrop-time {
+  align-self: center;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.auth-backdrop-grid i,
+.auth-backdrop-grid b {
+  display: block;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel-raised);
+}
+
+.auth-backdrop-grid b {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+}
+
+.auth-backdrop-footer {
+  justify-content: flex-end;
+}
+
+.auth-area {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 40px 24px;
+  background: transparent;
+}
+
+.auth-card {
+  width: min(100%, 540px);
+  padding: 28px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.auth-card .mobile-brand {
+  display: flex;
+  margin-bottom: 42px;
+  color: var(--ui-text);
+}
+
+.auth-card .mobile-brand .brand-mark {
+  background: var(--ui-accent);
+  border: 0;
+  color: #071719;
+  box-shadow: none;
+}
+
+.auth-card .step-label {
+  color: var(--ui-accent);
+}
+
+.auth-card h2 {
+  font-size: clamp(38px, 5vw, 56px);
+}
+
+:root[data-theme="light"] .auth-schedule-backdrop {
+  opacity: .24;
+}
+
+@media (max-width: 600px) {
+  .auth-card {
+    padding: 28px 22px;
+  }
+
+  .auth-backdrop-grid {
+    transform: scale(.85);
+  }
+}
+
+.admin-home-page.page,
+.academic-terms-page,
+.course-catalogue-page {
+  --bg: var(--ui-bg);
+  --panel: var(--ui-panel);
+  --panel-raised: var(--ui-panel-raised);
+  --line: var(--ui-line);
+  --text: var(--ui-text);
+  --muted: var(--ui-muted);
+  --soft: var(--ui-soft);
+  --accent: var(--ui-accent);
+  --term-bg: var(--ui-bg);
+  --term-panel: var(--ui-panel);
+  --term-panel-raised: var(--ui-panel-raised);
+  --term-line: var(--ui-line);
+  --term-text: var(--ui-text);
+  --term-muted: var(--ui-muted);
+  --term-soft: var(--ui-soft);
+  --term-accent: var(--ui-accent);
+  --catalogue-bg: var(--ui-bg);
+  --catalogue-panel: var(--ui-panel);
+  --catalogue-panel-raised: var(--ui-panel-raised);
+  --catalogue-line: var(--ui-line);
+  --catalogue-text: var(--ui-text);
+  --catalogue-muted: var(--ui-muted);
+  --catalogue-soft: var(--ui-soft);
+  --catalogue-accent: var(--ui-accent);
+  border-color: var(--ui-line);
+  box-shadow: none;
+}
+
+.academic-terms-page,
+.course-catalogue-page {
+  background: var(--ui-bg);
+}
+
+.academic-terms-page .admin-header-row,
+.course-catalogue-page .catalogue-header-row {
+  background: var(--ui-panel);
+}
+
+.academic-terms-page .admin-header-row,
+.course-catalogue-page .catalogue-header-row {
+  background-image: none;
+  border-color: var(--ui-line);
+}
+
+.academic-terms-page .admin-header-row::after,
+.course-catalogue-page .catalogue-header-row::after {
+  display: none;
+}
+
+/* Create/edit forms open as focused dialogs instead of expanding the page. */
+.academic-terms-page:has(.create-term-card)::before,
+.academic-terms-page:has(.editing-card)::before {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  content: "";
+  background: rgba(5, 17, 22, .68);
+  backdrop-filter: blur(5px);
+}
+
+.course-catalogue-page:has(.create-course-card)::before {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  content: "";
+  background: rgba(5, 17, 22, .68);
+  backdrop-filter: blur(5px);
+}
+
+.academic-terms-page .create-term-card,
+.academic-terms-page .editing-card,
+.course-catalogue-page .create-course-card {
+  position: fixed;
+  z-index: 9999;
+  top: 50%;
+  left: 50%;
+  width: min(920px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translate(-50%, -50%);
+  animation: modalPopIn 220ms cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.academic-terms-page .editing-card {
+  width: min(760px, calc(100vw - 32px));
+}
+
+/* Keep dialogs centered while guaranteeing a usable, always-visible scrollbar. */
+.academic-terms-page .create-term-card,
+.academic-terms-page .editing-card,
+.course-catalogue-page .create-course-card {
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  height: min(820px, calc(100vh - 40px));
+  margin: 0 !important;
+  overflow-y: scroll !important;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--ui-accent) var(--ui-panel-raised);
+  animation: centered-modal-in 220ms cubic-bezier(.16, 1, .3, 1) both;
+  transform: translate(-50%, -50%);
+}
+
+.academic-terms-page .create-term-card::-webkit-scrollbar,
+.academic-terms-page .editing-card::-webkit-scrollbar,
+.course-catalogue-page .create-course-card::-webkit-scrollbar {
+  width: 12px;
+}
+
+.academic-terms-page .create-term-card::-webkit-scrollbar-track,
+.academic-terms-page .editing-card::-webkit-scrollbar-track,
+.course-catalogue-page .create-course-card::-webkit-scrollbar-track {
+  border-radius: 10px;
+  background: var(--ui-panel-raised);
+}
+
+.academic-terms-page .create-term-card::-webkit-scrollbar-thumb,
+.academic-terms-page .editing-card::-webkit-scrollbar-thumb,
+.course-catalogue-page .create-course-card::-webkit-scrollbar-thumb {
+  border: 3px solid var(--ui-panel-raised);
+  border-radius: 10px;
+  background: var(--ui-accent);
+}
+
+@keyframes centered-modal-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+/* Parent cards must not clip the dialog while it is opening or closing. */
+.academic-terms-page .admin-header-row,
+.course-catalogue-page .catalogue-header-row {
+  overflow: visible;
+}
+
+/* Every operation result is announced consistently at the top of the page. */
+.feedback {
+  position: fixed !important;
+  top: 18px;
+  left: 50%;
+  z-index: 11000;
+  width: min(560px, calc(100vw - 32px));
+  margin: 0 !important;
+  transform: translateX(-50%);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  box-shadow: 0 16px 34px rgba(5, 20, 22, .2);
+  text-align: center;
+  animation:
+    toast-in 220ms ease-out both,
+    toast-out 300ms ease-in 4.7s forwards;
+  pointer-events: none;
+}
+
+.feedback-success {
+  border-color: rgba(29, 142, 79, .35) !important;
+  background: #e9f8ef !important;
+  color: #176b3d !important;
+}
+
+.feedback-error {
+  border-color: rgba(190, 45, 57, .35) !important;
+  background: #fff0f1 !important;
+  color: #a12735 !important;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes toast-out {
+  from { opacity: 1; transform: translate(-50%, 0); }
+  to { opacity: 0; transform: translate(-50%, -10px); visibility: hidden; }
+}
+
+/* Native date/time pickers should follow the selected application theme. */
+:root[data-theme="light"] .academic-terms-page .form-group input,
+:root[data-theme="light"] .academic-terms-page .form-group select,
+:root[data-theme="light"] .academic-terms-page .select-input,
+:root[data-theme="light"] .course-catalogue-page .search-input,
+:root[data-theme="light"] .course-catalogue-page .filter-select,
+:root[data-theme="light"] .course-catalogue-page .form-group input,
+:root[data-theme="light"] .course-catalogue-page .form-group select,
+:root[data-theme="light"] .course-catalogue-page .select-input,
+:root[data-theme="light"] .course-catalogue-page .prereq-search-input {
+  color-scheme: light;
+}
+
+@media (max-width: 760px) {
+  .home-header {
+    align-items: flex-start;
+  }
+
+  .page-back-button {
+    order: -1;
+  }
+}

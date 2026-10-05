@@ -434,7 +434,7 @@ export default function CoordinatorStudentsPage() {
           <span>{loading ? "Loading…" : `${students.length} students`}</span>
         </div>
         {loading ? (
-          <p className="admin-hint">Loading students…</p>
+          <p className="admin-hint loading-indicator">Loading students…</p>
         ) : students.length === 0 ? (
           <p className="admin-hint">No students match these search and filter values.</p>
         ) : (

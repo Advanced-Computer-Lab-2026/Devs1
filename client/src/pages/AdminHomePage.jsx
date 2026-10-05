@@ -130,7 +130,6 @@ const quickActions = [
 export default function AdminHomePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [darkMode, setDarkMode] = useState(true);
   const [notice, setNotice] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [activeView, setActiveView] = useState("Dashboard");
@@ -176,7 +175,7 @@ export default function AdminHomePage() {
   });
 
   return (
-    <div className={`admin-home-page ${darkMode ? "page dark" : "page light"}`}>
+    <div className="admin-home-page page">
       <main className="dashboard-shell">
         {/* ── Greeting card (top-left) ──────────────────────────────────── */}
         <section className="greeting-card">
@@ -395,7 +394,6 @@ export default function AdminHomePage() {
                     <div className="profile-dropdown-user">
                       <strong>{user?.fullName}</strong>
                       <span>{user?.email}</span>
-                      <span className="role-tag">{user?.role}</span>
                     </div>
                     <div className="profile-dropdown-links">
                       <Link className="profile-dropdown-link" to="/admin/course-offerings">
@@ -524,24 +522,6 @@ export default function AdminHomePage() {
           >
             Go to offerings <Icon name="arrow" />
           </button>
-          <div className="theme-notch-wrapper">
-            <div className="theme-control">
-              <button
-                className={!darkMode ? "active" : ""}
-                onClick={() => setDarkMode(false)}
-                aria-label="Use light theme"
-              >
-                <Icon name="sun" size={16} />
-              </button>
-              <button
-                className={darkMode ? "active" : ""}
-                onClick={() => setDarkMode(true)}
-                aria-label="Use dark theme"
-              >
-                <Icon name="moon" size={16} />
-              </button>
-            </div>
-          </div>
         </section>
       </main>
 

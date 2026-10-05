@@ -1,11 +1,11 @@
 html {
-  background: #f5f8ff;
+  background: #101112;
 }
 
 body {
   min-width: 320px;
   margin: 0;
-  background: #f5f8ff;
+  background: #101112;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
