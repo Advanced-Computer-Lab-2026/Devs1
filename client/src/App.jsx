@@ -12,6 +12,7 @@ import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import WalletPage from "./pages/WalletPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
 import SchedulePage from "./pages/SchedulePage";
+import AdminHomePage from "./pages/AdminHomePage";
 import "./App.css";
 import "./pages/courseOffering.css";
 
@@ -195,6 +196,11 @@ function HomePage() {
     await logout();
     navigate("/login", { replace: true });
   };
+
+  // Render the new mockup-style dashboard for administrators
+  if (isAdministrator) {
+    return <AdminHomePage />;
+  }
 
   return (
     <main className="home-shell">
