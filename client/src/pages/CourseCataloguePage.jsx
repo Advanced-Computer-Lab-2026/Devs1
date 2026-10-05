@@ -325,7 +325,17 @@ function CourseFormModal({
   };
 
   return (
-    <section className={`admin-card create-course-card${isClosing ? " closing" : ""}`}>
+    <div
+      className="course-form-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditing ? "Edit course" : "Add course"}
+      onClick={onClose}
+    >
+    <section
+      className={`admin-card create-course-card${isClosing ? " closing" : ""}`}
+      onClick={(event) => event.stopPropagation()}
+    >
       <ConfirmModal
         isOpen={pendingPrereqChange !== null}
         title="Prerequisites Will Be Removed"
@@ -632,6 +642,7 @@ function CourseFormModal({
         </div>
       </form>
     </section>
+    </div>
   );
 }
 
@@ -894,7 +905,7 @@ export default function CourseCataloguePage() {
   }, [courses, typeFilter, majorFilter, semesterFilter, searchQuery]);
 
   return (
-    <div className="catalogue-page course-catalogue-page">
+    <div className="course-catalogue-page">
       <ErrorModal
         isOpen={errorModal.isOpen}
         title={errorModal.title}
@@ -915,7 +926,7 @@ export default function CourseCataloguePage() {
       />
 
       {/* Header Banner */}
-      <div className={`catalogue-header-row${modalOpen ? " form-open" : ""}${isCourseFormClosing ? " form-closing" : ""}`}>
+      <div className="catalogue-header-row">
         <div>
           <Link to="/home" className="back-link">← Back to Overview</Link>
           <h1 className="catalogue-title">University Course Catalogue</h1>
@@ -928,19 +939,19 @@ export default function CourseCataloguePage() {
             + Add New Course
           </button>
         )}
-        <CourseFormModal
-          isOpen={modalOpen}
-          isClosing={isCourseFormClosing}
-          isEditing={isEditing}
-          form={form}
-          setForm={setForm}
-          allCourses={courses}
-          editingCourseId={editingCourseId}
-          onClose={closeModal}
-          onSubmit={handleFormSubmit}
-          submitting={submitting}
-        />
       </div>
+      <CourseFormModal
+        isOpen={modalOpen}
+        isClosing={isCourseFormClosing}
+        isEditing={isEditing}
+        form={form}
+        setForm={setForm}
+        allCourses={courses}
+        editingCourseId={editingCourseId}
+        onClose={closeModal}
+        onSubmit={handleFormSubmit}
+        submitting={submitting}
+      />
 
       {message.text && (
         <div className={`feedback feedback-${message.type}`} role="alert">

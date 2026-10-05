@@ -568,12 +568,6 @@ input {
    Admin Academic Terms & Deadline Enforcements Styling
    ========================================================================== */
 
-.admin-page {
-  width: min(100%, 1060px);
-  margin: 0 auto;
-  padding: 40px 24px 100px;
-}
-
 .admin-header-row {
   display: flex;
   justify-content: space-between;
@@ -1161,12 +1155,6 @@ input {
 /* ==========================================================================
    Course Catalogue Styling
    ========================================================================== */
-
-.catalogue-page {
-  width: min(100%, 1160px);
-  margin: 0 auto;
-  padding: 40px 24px 100px;
-}
 
 .catalogue-header-row {
   display: flex;

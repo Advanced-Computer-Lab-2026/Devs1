@@ -65,15 +65,6 @@
   background:
     radial-gradient(circle at 88% 18%, rgba(40, 189, 210, 0.28), transparent 34%),
     linear-gradient(145deg, #193b3f, #182123 65%);
-  transition: max-height 320ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.course-catalogue-page .catalogue-header-row.form-open {
-  max-height: 1500px;
-}
-
-.course-catalogue-page .catalogue-header-row.form-closing {
-  max-height: 280px;
 }
 
 .course-catalogue-page .catalogue-header-row::after {
@@ -209,19 +200,31 @@
 
 .course-catalogue-page .create-course-card {
   position: relative;
-  z-index: 1;
-  align-self: start;
-  width: 100%;
+  width: min(100%, 1040px);
+  max-height: min(90svh, 900px);
   margin: 0;
   padding: 28px 24px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--catalogue-line);
   border-radius: 20px;
-  background: rgba(25, 27, 28, 0.92);
+  background: rgba(25, 27, 28, 0.98);
   color: var(--catalogue-text);
   box-shadow: none;
-  backdrop-filter: blur(10px);
   animation: catalogue-form-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
   transform-origin: top center;
+}
+
+.course-catalogue-page .course-form-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 20, 22, 0.72);
+  backdrop-filter: blur(6px);
+  animation: catalogue-modal-fade 200ms ease both;
 }
 
 .course-catalogue-page .create-course-card.closing {
@@ -1021,10 +1024,6 @@
     min-height: 210px;
   }
 
-  .course-catalogue-page .catalogue-header-row.form-open {
-    max-height: 2200px;
-  }
-
   .course-catalogue-page .filter-bar,
   .course-catalogue-page .select-filters {
     align-items: stretch;
@@ -1079,5 +1078,14 @@
 
   .course-catalogue-page .modal-content {
     padding: 20px;
+  }
+
+  .course-catalogue-page .course-form-overlay {
+    padding: 10px;
+  }
+
+  .course-catalogue-page .create-course-card {
+    max-height: calc(100svh - 20px);
+    padding: 22px 18px 18px;
   }
 }

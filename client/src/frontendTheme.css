@@ -49,19 +49,12 @@
 }
 
 /* Fallback marker for required controls whose label has no explicit marker. */
-label:not(:has(.required-marker)):has(+ input[required])::after,
-label:not(:has(.required-marker)):has(+ select[required])::after,
-label:not(:has(.required-marker)):has(+ textarea[required])::after {
+body:not(:has(.academic-terms-page, .course-catalogue-page)) label:not(:has(.required-marker)):has(+ input[required])::after,
+body:not(:has(.academic-terms-page, .course-catalogue-page)) label:not(:has(.required-marker)):has(+ select[required])::after,
+body:not(:has(.academic-terms-page, .course-catalogue-page)) label:not(:has(.required-marker)):has(+ textarea[required])::after {
   margin-left: 3px;
   color: #c93645;
   content: "*";
-}
-
-/* Required markers remain red in both themes, including page-specific rules. */
-.required-marker,
-.academic-terms-page .required-marker,
-.course-catalogue-page .required-marker {
-  color: #c93645 !important;
 }
 
 html,
@@ -71,13 +64,13 @@ body,
   min-height: 100%;
 }
 
-body {
+body:not(:has(.academic-terms-page, .course-catalogue-page)) {
   background: var(--ui-bg);
   color: var(--ui-text);
   font-family: "DM Sans", system-ui, sans-serif;
 }
 
-.app-root {
+.app-root:not(:has(.academic-terms-page, .course-catalogue-page)) {
   background: var(--ui-bg);
   color: var(--ui-text);
 }
@@ -373,8 +366,6 @@ body {
 
 /* Keep all product pages on the reference's flat surface system. */
 .home-shell,
-.admin-page,
-.catalogue-page,
 .admin-home-page.page {
   background: var(--ui-bg);
   color: var(--ui-text);
@@ -452,11 +443,6 @@ body {
   color: var(--ui-text);
 }
 
-.admin-page,
-.catalogue-page {
-  min-height: 100svh;
-}
-
 .admin-home-page .dashboard-shell {
   background: var(--ui-bg);
 }
@@ -464,8 +450,6 @@ body {
 /* Remove ornamental gradients that made related pages look like different
    products. The dashboard's information hierarchy remains unchanged. */
 .home-shell,
-.catalogue-page,
-.academic-terms-page,
 .admin-home-page.page,
 .auth-visual {
   background-image: none;
@@ -628,9 +612,7 @@ body {
   }
 }
 
-.admin-home-page.page,
-.academic-terms-page,
-.course-catalogue-page {
+.admin-home-page.page {
   --bg: var(--ui-bg);
   --panel: var(--ui-panel);
   --panel-raised: var(--ui-panel-raised);
@@ -659,126 +641,8 @@ body {
   box-shadow: none;
 }
 
-.academic-terms-page,
-.course-catalogue-page {
-  background: var(--ui-bg);
-}
-
-.academic-terms-page .admin-header-row,
-.course-catalogue-page .catalogue-header-row {
-  background: var(--ui-panel);
-}
-
-.academic-terms-page .admin-header-row,
-.course-catalogue-page .catalogue-header-row {
-  background-image: none;
-  border-color: var(--ui-line);
-}
-
-.academic-terms-page .admin-header-row::after,
-.course-catalogue-page .catalogue-header-row::after {
-  display: none;
-}
-
-/* Create/edit forms open as focused dialogs instead of expanding the page. */
-.academic-terms-page:has(.create-term-card)::before,
-.academic-terms-page:has(.editing-card)::before {
-  position: fixed;
-  inset: 0;
-  z-index: 9998;
-  content: "";
-  background: rgba(5, 17, 22, .68);
-  backdrop-filter: blur(5px);
-}
-
-.course-catalogue-page:has(.create-course-card)::before {
-  position: fixed;
-  inset: 0;
-  z-index: 9998;
-  content: "";
-  background: rgba(5, 17, 22, .68);
-  backdrop-filter: blur(5px);
-}
-
-.academic-terms-page .create-term-card,
-.academic-terms-page .editing-card,
-.course-catalogue-page .create-course-card {
-  position: fixed;
-  z-index: 9999;
-  top: 50%;
-  left: 50%;
-  width: min(920px, calc(100vw - 32px));
-  max-height: calc(100vh - 40px);
-  margin: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  transform: translate(-50%, -50%);
-  animation: modalPopIn 220ms cubic-bezier(.16, 1, .3, 1) both;
-}
-
-.academic-terms-page .editing-card {
-  width: min(760px, calc(100vw - 32px));
-}
-
-/* Keep dialogs centered while guaranteeing a usable, always-visible scrollbar. */
-.academic-terms-page .create-term-card,
-.academic-terms-page .editing-card,
-.course-catalogue-page .create-course-card {
-  top: 50% !important;
-  left: 50% !important;
-  right: auto !important;
-  bottom: auto !important;
-  height: min(820px, calc(100vh - 40px));
-  margin: 0 !important;
-  overflow-y: scroll !important;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  scrollbar-color: var(--ui-accent) var(--ui-panel-raised);
-  animation: centered-modal-in 220ms cubic-bezier(.16, 1, .3, 1) both;
-  transform: translate(-50%, -50%);
-}
-
-.academic-terms-page .create-term-card::-webkit-scrollbar,
-.academic-terms-page .editing-card::-webkit-scrollbar,
-.course-catalogue-page .create-course-card::-webkit-scrollbar {
-  width: 12px;
-}
-
-.academic-terms-page .create-term-card::-webkit-scrollbar-track,
-.academic-terms-page .editing-card::-webkit-scrollbar-track,
-.course-catalogue-page .create-course-card::-webkit-scrollbar-track {
-  border-radius: 10px;
-  background: var(--ui-panel-raised);
-}
-
-.academic-terms-page .create-term-card::-webkit-scrollbar-thumb,
-.academic-terms-page .editing-card::-webkit-scrollbar-thumb,
-.course-catalogue-page .create-course-card::-webkit-scrollbar-thumb {
-  border: 3px solid var(--ui-panel-raised);
-  border-radius: 10px;
-  background: var(--ui-accent);
-}
-
-@keyframes centered-modal-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -46%) scale(.97);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-/* Parent cards must not clip the dialog while it is opening or closing. */
-.academic-terms-page .admin-header-row,
-.course-catalogue-page .catalogue-header-row {
-  overflow: visible;
-}
-
 /* Every operation result is announced consistently at the top of the page. */
-.feedback {
+body:not(:has(.academic-terms-page, .course-catalogue-page)) .feedback {
   position: fixed !important;
   top: 18px;
   left: 50%;
@@ -796,13 +660,13 @@ body {
   pointer-events: none;
 }
 
-.feedback-success {
+body:not(:has(.academic-terms-page, .course-catalogue-page)) .feedback-success {
   border-color: rgba(29, 142, 79, .35) !important;
   background: #e9f8ef !important;
   color: #176b3d !important;
 }
 
-.feedback-error {
+body:not(:has(.academic-terms-page, .course-catalogue-page)) .feedback-error {
   border-color: rgba(190, 45, 57, .35) !important;
   background: #fff0f1 !important;
   color: #a12735 !important;
@@ -816,19 +680,6 @@ body {
 @keyframes toast-out {
   from { opacity: 1; transform: translate(-50%, 0); }
   to { opacity: 0; transform: translate(-50%, -10px); visibility: hidden; }
-}
-
-/* Native date/time pickers should follow the selected application theme. */
-:root[data-theme="light"] .academic-terms-page .form-group input,
-:root[data-theme="light"] .academic-terms-page .form-group select,
-:root[data-theme="light"] .academic-terms-page .select-input,
-:root[data-theme="light"] .course-catalogue-page .search-input,
-:root[data-theme="light"] .course-catalogue-page .filter-select,
-:root[data-theme="light"] .course-catalogue-page .form-group input,
-:root[data-theme="light"] .course-catalogue-page .form-group select,
-:root[data-theme="light"] .course-catalogue-page .select-input,
-:root[data-theme="light"] .course-catalogue-page .prereq-search-input {
-  color-scheme: light;
 }
 
 @media (max-width: 760px) {

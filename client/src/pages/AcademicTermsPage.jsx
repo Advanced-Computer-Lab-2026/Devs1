@@ -367,7 +367,7 @@ export default function AcademicTermsPage() {
   };
 
   return (
-    <div className="admin-page academic-terms-page">
+    <div className="academic-terms-page">
       {/* Error Modal Popup */}
       <ErrorModal
         isOpen={errorModal.isOpen}
@@ -386,7 +386,7 @@ export default function AcademicTermsPage() {
         }}
       />
 
-      <div className={`admin-header-row${showCreateForm ? " form-open" : ""}${isCreateFormClosing ? " form-closing" : ""}`}>
+      <div className="admin-header-row">
         <div>
           <Link to="/home" className="back-link">← Back to Overview</Link>
           <h1 className="admin-title">Academic Term Management</h1>
@@ -407,9 +407,20 @@ export default function AcademicTermsPage() {
           </div>
         )}
 
-        {/* Creation Form */}
+      </div>
+
         {showCreateForm && (
-          <section className={`admin-card create-term-card${isCreateFormClosing ? " closing" : ""}`}>
+          <div
+            className="term-form-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create academic term"
+            onClick={() => closeCreateForm()}
+          >
+          <section
+            className={`admin-card create-term-card${isCreateFormClosing ? " closing" : ""}`}
+            onClick={(event) => event.stopPropagation()}
+          >
             <button
               type="button"
               className="close-form-btn"
@@ -597,9 +608,8 @@ export default function AcademicTermsPage() {
               </button>
             </form>
           </section>
+          </div>
         )}
-
-      </div>
 
       {message.text && (
         <div className={`feedback feedback-${message.type}`} role="alert">
@@ -629,7 +639,15 @@ export default function AcademicTermsPage() {
 
               if (isEditing) {
                 return (
-                  <div key={term._id} className="term-card editing-card">
+                  <div
+                    key={term._id}
+                    className="term-form-overlay"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={`Edit ${term.season} ${term.academicYear}`}
+                    onClick={cancelEdit}
+                  >
+                  <div className="term-card editing-card" onClick={(event) => event.stopPropagation()}>
                     <h3>Edit Term Dates: {term.season} {term.academicYear}</h3>
                     <form onSubmit={handleSaveEdit} className="edit-form-grid">
                       <div className="form-group">
@@ -721,6 +739,7 @@ export default function AcademicTermsPage() {
                         </button>
                       </div>
                     </form>
+                  </div>
                   </div>
                 );
               }
