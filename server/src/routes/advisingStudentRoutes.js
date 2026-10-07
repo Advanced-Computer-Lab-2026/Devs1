@@ -6,6 +6,8 @@ const {
   getStudentAcademicHistory,
   downloadTranscriptPdf,
   getMyWallet,
+  getStudentSchedulingPreferences,
+  updateStudentSchedulingPreferences,
   requireActiveAdvisor,
 } = require("../controllers/advisingStudentController");
 
@@ -31,6 +33,23 @@ router.get("/me/academic-history/pdf", requireRole("STUDENT"), downloadTranscrip
 // Requirement 89: signed-in advising student views their wallet balance and transaction history.
 router.get("/me/wallet", requireRole("STUDENT"), getMyWallet);
 
+// Requirement 57: signed-in advising student views/submits their scheduling preferences.
+router.get(
+  "/me/scheduling-preferences",
+  requireRole("STUDENT"),
+  getStudentSchedulingPreferences
+);
+router.post(
+  "/me/scheduling-preferences",
+  requireRole("STUDENT"),
+  updateStudentSchedulingPreferences
+);
+router.put(
+  "/me/scheduling-preferences",
+  requireRole("STUDENT"),
+  updateStudentSchedulingPreferences
+);
+
 // Requirements 54 and 56 for Advisors and Coordinators, by GUC student ID.
 router.get(
   "/:studentId/academic-history",
@@ -43,6 +62,26 @@ router.get(
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
   downloadTranscriptPdf
+);
+
+// Requirement 57: Advisors and Coordinators view/update student scheduling preferences.
+router.get(
+  "/:studentId/scheduling-preferences",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  getStudentSchedulingPreferences
+);
+router.post(
+  "/:studentId/scheduling-preferences",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  updateStudentSchedulingPreferences
+);
+router.put(
+  "/:studentId/scheduling-preferences",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  updateStudentSchedulingPreferences
 );
 
 module.exports = router;

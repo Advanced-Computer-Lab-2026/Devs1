@@ -3,6 +3,10 @@ const { listAdvisingStudents } = require("../services/advisingStudentService");
 const { getAcademicHistory } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
 const { getStudentWallet } = require("../services/walletService");
+const {
+  getSchedulingPreferences,
+  submitSchedulingPreferences,
+} = require("../services/schedulingPreferenceService");
 
   
 
@@ -67,6 +71,39 @@ const getMyWallet = async (req, res) => {
   }
 };
 
+// Requirement 57. Students reach this through /me; the ID in the path is only
+// honoured for Advisors and Coordinators.
+const getStudentSchedulingPreferences = async (req, res) => {
+  try {
+    const preferences = await getSchedulingPreferences(req.user, req.params.studentId);
+    res.status(200).json(preferences);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load scheduling preferences:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load scheduling preferences.",
+    });
+  }
+};
+
+// Requirement 57.
+const updateStudentSchedulingPreferences = async (req, res) => {
+  try {
+    const { preferences, note } = req.body;
+    const result = await submitSchedulingPreferences(
+      req.user,
+      preferences,
+      note,
+      req.params.studentId
+    );
+    res.status(200).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to update scheduling preferences:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to update scheduling preferences.",
+    });
+  }
+};
+
 // An Advisor removed from the advising system (requirement 12) keeps their login
 // but loses access to advising data.
 const requireActiveAdvisor = async (req, res, next) => {
@@ -92,5 +129,7 @@ module.exports = {
   getStudentAcademicHistory,
   downloadTranscriptPdf,
   getMyWallet,
+  getStudentSchedulingPreferences,
+  updateStudentSchedulingPreferences,
   requireActiveAdvisor,
 };

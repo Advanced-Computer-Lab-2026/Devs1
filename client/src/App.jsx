@@ -15,6 +15,7 @@ import StandardScheduleListPage from "./pages/StandardScheduleListPage";
 import StandardScheduleFormPage from "./pages/StandardScheduleFormPage";
 import SchedulePage from "./pages/SchedulePage";
 import EligibleSwapGroupsPage from "./pages/EligibleSwapGroupsPage";
+import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage";
 import AdminHomePage from "./pages/AdminHomePage";
 import "./App.css";
 import "./pages/courseOffering.css";
@@ -337,6 +338,19 @@ function HomePage() {
               </Link>
             </div>
           )}
+          
+          {/* Student Scheduling Preferences Quick Action Card (requirement 57) */}
+          {isStudent && (
+            <div className="admin-action-card">
+              <div>
+                <h3>Scheduling Preferences</h3>
+                <p>Submit your scheduling preferences including preferred days, times, and groups for your advisor to consider.</p>
+              </div>
+              <Link to="/my/scheduling-preferences" className="admin-nav-button">
+                Set Preferences <span>→</span>
+              </Link>
+            </div>
+          )}
         {/* Schedule Quick Action Card (requirement 31) */}
         {isStudent && (
           <div className="admin-action-card">
@@ -531,6 +545,22 @@ function App() {
         element={
           <RoleRoute roles={["STUDENT"]}>
             <WalletPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/my/scheduling-preferences"
+        element={
+          <RoleRoute roles={["STUDENT"]}>
+            <SchedulingPreferencesPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/advising/students/:studentId/scheduling-preferences"
+        element={
+          <RoleRoute roles={["ADVISOR", "COORDINATOR"]}>
+            <SchedulingPreferencesPage />
           </RoleRoute>
         }
       />

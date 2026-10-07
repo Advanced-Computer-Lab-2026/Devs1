@@ -35,3 +35,19 @@ export const readBlobErrorMessage = async (error, fallback) => {
 
 // Requirement 89.
 export const getMyWallet = () => api.get("/api/advising-students/me/wallet");
+
+// Requirement 57. Without a student ID the signed-in advising student's own
+// preferences are returned; the server rejects any other combination.
+const preferencesPath = (studentId) =>
+  studentId
+    ? `/api/advising-students/${encodeURIComponent(studentId)}/scheduling-preferences`
+    : "/api/advising-students/me/scheduling-preferences";
+
+export const getSchedulingPreferences = (studentId) =>
+  api.get(preferencesPath(studentId));
+
+export const submitSchedulingPreferences = (preferences, note, studentId) =>
+  api.post(preferencesPath(studentId), { preferences, note });
+
+export const updateSchedulingPreferences = (preferences, note, studentId) =>
+  api.put(preferencesPath(studentId), { preferences, note });
