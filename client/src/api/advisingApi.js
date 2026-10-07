@@ -16,6 +16,16 @@ const historyPath = (studentId) =>
 
 export const getAcademicHistory = (studentId) => api.get(historyPath(studentId));
 
+// Requirement 55: transcript of one attended academic year. Without a year the
+// server picks the most recent one; it also returns every attended year.
+export const getTranscript = (studentId, academicYear) =>
+  api.get(
+    studentId
+      ? `/api/advising-students/${encodeURIComponent(studentId)}/transcript`
+      : "/api/advising-students/me/transcript",
+    { params: academicYear ? { academicYear } : {} }
+  );
+
 // Requirement 56. Requested as a blob because the download needs the auth
 // header, which a plain link cannot send.
 export const downloadTranscriptPdf = (studentId) =>

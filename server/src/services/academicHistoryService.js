@@ -260,7 +260,100 @@ const getAcademicHistory = async (viewer, studentId) => {
   };
 };
 
+const ACADEMIC_YEAR_PATTERN = /^\d{4}\/\d{4}$/;
+
+// The five columns of a GUC transcript year: regular results by season, then
+// the makeup results of the whole year.
+const TRANSCRIPT_SECTIONS = [
+  { key: "WINTER", label: "Winter", matches: (r) => r.attemptType === "REGULAR" && r.academicTerm.season === "WINTER" },
+  { key: "SPRING", label: "Spring", matches: (r) => r.attemptType === "REGULAR" && r.academicTerm.season === "SPRING" },
+  { key: "SUMMER", label: "Summer", matches: (r) => r.attemptType === "REGULAR" && r.academicTerm.season === "SUMMER" },
+  { key: "FIRST_MAKEUP", label: "First makeup", matches: (r) => r.attemptType === "FIRST_MAKEUP" },
+  { key: "SECOND_MAKEUP", label: "Second makeup", matches: (r) => r.attemptType === "SECOND_MAKEUP" },
+];
+
+// Requirement 55: the transcript of one academic year the student attended.
+// Access follows requirement 54 (resolveStudentForViewer): a student always gets
+// their own record, whatever student ID is sent.
+const getTranscriptForYear = async (viewer, studentId, requestedYear) => {
+  const student = await resolveStudentForViewer(viewer, studentId);
+
+  if (requestedYear && !ACADEMIC_YEAR_PATTERN.test(requestedYear)) {
+    throw httpError(400, "Academic years use the YYYY/YYYY format, for example 2024/2025.");
+  }
+
+  const records = (
+    await AcademicRecord.find({ student: student._id })
+      .populate("course", "code name courseType creditHours")
+      .populate("academicTerm", "academicYear season")
+      .lean()
+  ).filter((record) => record.course && record.academicTerm);
+
+  // Attended years are the years the student has any record in, oldest first.
+  const attendedYears = [...new Set(records.map((record) => record.academicTerm.academicYear))].sort();
+
+  // Without a requested year, open the most recent year that has results; a
+  // year with only in-progress courses is still selectable.
+  const yearsWithResults = attendedYears.filter((year) =>
+    records.some((record) => record.academicTerm.academicYear === year && record.status !== "CURRENT")
+  );
+  const academicYear =
+    requestedYear || yearsWithResults[yearsWithResults.length - 1] || attendedYears[attendedYears.length - 1] || null;
+  if (academicYear && !attendedYears.includes(academicYear)) {
+    throw httpError(404, `The student did not attend the ${academicYear} academic year.`);
+  }
+
+  // Same rule as the academic history: a regular attempt in a later term than
+  // the course's first attempt is a retake.
+  const firstTermByCourse = new Map();
+  for (const record of records) {
+    const key = String(record.course._id);
+    const first = firstTermByCourse.get(key);
+    if (!first || compareTerms(record.academicTerm, first) < 0) firstTermByCourse.set(key, record.academicTerm);
+  }
+
+  const yearRecords = records.filter((record) => record.academicTerm.academicYear === academicYear);
+
+  const sections = TRANSCRIPT_SECTIONS.map(({ key, label, matches }) => {
+    const courses = yearRecords
+      .filter(matches)
+      .map((record) => ({
+        ...toCourseRow({
+          ...record,
+          isRetake:
+            record.attemptType === "REGULAR" &&
+            compareTerms(firstTermByCourse.get(String(record.course._id)), record.academicTerm) < 0,
+        }),
+        season: record.academicTerm.season,
+      }))
+      .sort((a, b) => SEASON_ORDER[a.season] - SEASON_ORDER[b.season] || a.code.localeCompare(b.code));
+
+    return {
+      key,
+      label,
+      courses,
+      creditHoursPassed: sumHours(courses.filter((course) => course.status === "COMPLETED")),
+    };
+  });
+
+  return {
+    student: {
+      studentId: student.studentId,
+      fullName: student.user?.fullName || "",
+      major: student.major,
+    },
+    attendedYears,
+    academicYear,
+    sections,
+    totals: {
+      results: sections.reduce((sum, section) => sum + section.courses.length, 0),
+      creditHoursPassed: sections.reduce((sum, section) => sum + section.creditHoursPassed, 0),
+    },
+  };
+};
+
 module.exports = {
   getAcademicHistory,
+  getTranscriptForYear,
   resolveStudentForViewer,
 };

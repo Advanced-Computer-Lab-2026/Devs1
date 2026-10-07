@@ -285,3 +285,29 @@
   .preference-value { grid-column: 2; }
   .mandatory-table { display: block; overflow-x: auto; }
 }
+
+/* Transcript by academic year (requirement 55). */
+.year-select { display: flex; align-items: center; gap: 10px; }
+.year-select span { color: var(--muted); font: 700 10px "Avenir Next", sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+.year-select select {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ui-panel-raised, var(--surface));
+  color: var(--ink);
+  font: inherit;
+}
+.transcript-year-summary { display: block; margin-top: 10px; }
+.transcript-year.is-refreshing { opacity: 0.55; transition: opacity 120ms ease; }
+.year-table th:nth-child(1) { width: 12%; }
+.year-table th:nth-child(2) { width: 34%; }
+.year-table th:nth-child(3) { width: 12%; }
+.year-table th:nth-child(4) { width: 11%; }
+.year-table th:nth-child(5),
+.year-table th:nth-child(6) { width: 9%; }
+.year-table th:nth-child(7) { width: 13%; }
+
+@media (max-width: 720px) {
+  .year-select { width: 100%; justify-content: space-between; }
+}

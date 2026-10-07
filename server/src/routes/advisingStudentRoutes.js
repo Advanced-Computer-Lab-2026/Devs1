@@ -5,6 +5,7 @@ const {
   getAdvisingStudents,
   getAdvisingStudent,
   getStudentAcademicHistory,
+  getStudentTranscript,
   downloadTranscriptPdf,
   getMyWallet,
   requireActiveAdvisor,
@@ -30,6 +31,9 @@ router.get(
 router.get("/me/academic-history", requireRole("STUDENT"), getStudentAcademicHistory);
 router.get("/me/academic-history/pdf", requireRole("STUDENT"), downloadTranscriptPdf);
 
+// Requirement 55: transcript of one attended academic year (?academicYear=2024/2025).
+router.get("/me/transcript", requireRole("STUDENT"), getStudentTranscript);
+
 // Requirement 89: signed-in advising student views their wallet balance and transaction history.
 router.get("/me/wallet", requireRole("STUDENT"), getMyWallet);
 
@@ -47,6 +51,12 @@ router.get(
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
   getStudentAcademicHistory
+);
+router.get(
+  "/:studentId/transcript",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  getStudentTranscript
 );
 router.get(
   "/:studentId/academic-history/pdf",

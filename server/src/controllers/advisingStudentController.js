@@ -3,7 +3,7 @@ const {
   listAdvisingStudents,
   getAdvisingStudentDetails,
 } = require("../services/advisingStudentService");
-const { getAcademicHistory } = require("../services/academicHistoryService");
+const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
 const { getStudentWallet } = require("../services/walletService");
 
@@ -52,6 +52,21 @@ const getStudentAcademicHistory = async (req, res) => {
     if (!error.statusCode) console.error("Failed to load academic history:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to load the academic history.",
+    });
+  }
+};
+
+// Requirement 55. Same access rules as requirement 54: a student reaching this
+// through /me always gets their own transcript.
+const getStudentTranscript = async (req, res) => {
+  try {
+    const academicYear = typeof req.query.academicYear === "string" ? req.query.academicYear.trim() : "";
+    const transcript = await getTranscriptForYear(req.user, req.params.studentId, academicYear);
+    res.status(200).json(transcript);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load transcript:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the transcript.",
     });
   }
 };
@@ -115,6 +130,7 @@ module.exports = {
   getAdvisingStudents,
   getAdvisingStudent,
   getStudentAcademicHistory,
+  getStudentTranscript,
   downloadTranscriptPdf,
   getMyWallet,
   requireActiveAdvisor,
