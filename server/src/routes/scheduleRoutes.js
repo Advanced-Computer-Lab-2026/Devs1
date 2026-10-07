@@ -4,6 +4,8 @@ const { requireRole } = require("../middleware/roleMiddleware");
 const {
   getCurrentSchedule,
   getRegisteredCourses,
+  getCourseDetails,
+  getEligibleSwapGroupsList,
 } = require("../controllers/scheduleController");
 
 const router = express.Router();
@@ -40,6 +42,27 @@ router.get(
   "/:studentId/registered-courses",
   requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
   getRegisteredCourses
+);
+
+// Requirement 33: Student views lecture, tutorial, and lab details for a registered course
+router.get(
+  "/me/courses/:courseId",
+  requireRole("STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  getCourseDetails
+);
+
+// Requirement 33: Advisor, Coordinator, or Administrator views a student's course details
+router.get(
+  "/:studentId/courses/:courseId",
+  requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  getCourseDetails
+);
+
+// Requirement 34: Normal student views eligible destination groups for whole-schedule swap
+router.get(
+  "/me/swap-groups",
+  requireRole("STUDENT"),
+  getEligibleSwapGroupsList
 );
 
 module.exports = router;

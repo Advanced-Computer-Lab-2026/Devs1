@@ -2,6 +2,7 @@ const Student = require("../models/Student");
 const Schedule = require("../models/Schedule");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
+const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const AcademicTerm = require("../models/AcademicTerm");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
@@ -378,7 +379,390 @@ const getStudentRegisteredCourses = async (viewer, studentId) => {
   };
 };
 
+// Requirement 33: Student views lecture, tutorial, and lab details for a registered course
+// This endpoint allows a student to view the assigned groups for a course they're registered with
+const getStudentCourseDetails = async (viewer, courseId, studentId) => {
+  const { student } = await resolveStudentAndValidateAccess(viewer, studentId);
+  const currentTerm = await getCurrentActiveAcademicTerm();
+
+  if (!currentTerm) {
+    throw httpError(503, "No active academic term is currently set. Please contact administration.");
+  }
+
+  const schedule = await Schedule.findOne({
+    student: student._id,
+    academicTerm: currentTerm._id,
+  });
+
+  if (!schedule) {
+    throw httpError(404, "No schedule found for this student in the current academic term.");
+  }
+
+  // Verify student is registered for this course
+  const scheduleEntry = schedule.entries.find((e) => String(e.course) === String(courseId));
+  if (!scheduleEntry) {
+    throw httpError(404, "This student is not registered for this course.");
+  }
+
+  // Fetch course details
+  const course = await Course.findById(courseId);
+  if (!course) {
+    throw httpError(404, "Course not found.");
+  }
+
+  // Fetch course offering for this term
+  const courseOffering = await CourseOffering.findOne({
+    course: courseId,
+    academicTerm: currentTerm._id,
+  }).lean();
+
+  if (!courseOffering) {
+    throw httpError(404, "No offering found for this course in the current academic term.");
+  }
+
+  // Build groups data based on assigned group numbers
+  const groupsByType = {};
+  courseOffering.groups.forEach((group) => {
+    if (!groupsByType[group.type]) groupsByType[group.type] = [];
+    groupsByType[group.type].push(group);
+  });
+
+  const courseDetails = {
+    courseId: String(course._id),
+    code: course.code,
+    name: course.name,
+    creditHours: scheduleEntry.creditHours || course.creditHours || 0,
+    lectureHours: course.lectureHours || 0,
+    tutorialHours: course.tutorialHours || 0,
+    labHours: course.labHours || 0,
+    isMandatory: Boolean(scheduleEntry.isMandatory),
+    lectures: [],
+    tutorials: [],
+    labs: [],
+  };
+
+  // Add lecture details
+  if (scheduleEntry.lectureGroupNumber && groupsByType.LECTURE) {
+    const lectureGroup = groupsByType.LECTURE.find(
+      (g) => g.groupNumber === scheduleEntry.lectureGroupNumber
+    );
+    if (lectureGroup) {
+      courseDetails.lectures.push({
+        groupNumber: lectureGroup.groupNumber,
+        day: lectureGroup.day,
+        startTime: lectureGroup.startTime,
+        endTime: lectureGroup.endTime,
+        room: lectureGroup.room,
+        maximumCapacity: lectureGroup.maximumCapacity,
+        assignedStudentCount: lectureGroup.assignedStudentCount,
+      });
+    }
+  }
+
+  // Add tutorial details
+  if (scheduleEntry.tutorialGroupNumber && groupsByType.TUTORIAL) {
+    const tutorialGroup = groupsByType.TUTORIAL.find(
+      (g) => g.groupNumber === scheduleEntry.tutorialGroupNumber
+    );
+    if (tutorialGroup) {
+      courseDetails.tutorials.push({
+        groupNumber: tutorialGroup.groupNumber,
+        day: tutorialGroup.day,
+        startTime: tutorialGroup.startTime,
+        endTime: tutorialGroup.endTime,
+        room: tutorialGroup.room,
+        maximumCapacity: tutorialGroup.maximumCapacity,
+        assignedStudentCount: tutorialGroup.assignedStudentCount,
+      });
+    }
+  }
+
+  // Add lab details
+  if (scheduleEntry.labGroupNumber && groupsByType.LAB) {
+    const labGroup = groupsByType.LAB.find((g) => g.groupNumber === scheduleEntry.labGroupNumber);
+    if (labGroup) {
+      courseDetails.labs.push({
+        groupNumber: labGroup.groupNumber,
+        day: labGroup.day,
+        startTime: labGroup.startTime,
+        endTime: labGroup.endTime,
+        room: labGroup.room,
+        maximumCapacity: labGroup.maximumCapacity,
+        assignedStudentCount: labGroup.assignedStudentCount,
+      });
+    }
+  }
+
+  return courseDetails;
+};
+
+// Requirement 34: Normal student views eligible destination groups for whole-schedule swap
+// Shows only standard schedule groups for the same term whose course-code set exactly matches
+const getEligibleSwapGroups = async (viewer, studentId) => {
+  // Only normal students can view eligible swap groups
+  if (viewer.role !== "STUDENT") {
+    throw httpError(403, "Only students can view eligible swap groups.");
+  }
+
+  let student;
+  if (studentId) {
+    throw httpError(400, "Students can only view their own eligible swap groups.");
+  }
+
+  student = await Student.findOne({ user: viewer.id }).populate("user", "fullName email");
+  if (!student) {
+    throw httpError(404, "No student profile is linked to this account.");
+  }
+
+  if (student.studentType !== "NORMAL") {
+    throw httpError(403, "Only normal students can perform schedule swaps.");
+  }
+
+  const currentTerm = await getCurrentActiveAcademicTerm();
+  if (!currentTerm) {
+    throw httpError(503, "No active academic term is currently set. Please contact administration.");
+  }
+
+  // Get student's current schedule
+  const currentSchedule = await Schedule.findOne({
+    student: student._id,
+    academicTerm: currentTerm._id,
+  }).lean();
+
+  if (!currentSchedule) {
+    return {
+      studentId: String(student._id),
+      studentGucId: student.studentId,
+      academicTerm: {
+        id: String(currentTerm._id),
+        academicYear: currentTerm.academicYear,
+        season: currentTerm.season,
+      },
+      currentScheduleType: null,
+      currentGroupNumber: null,
+      studentCourseCodeSet: [],
+      eligibleGroups: [],
+      message: "No schedule found. Cannot determine eligible swap groups.",
+    };
+  }
+
+  // Only PROCESSED schedules can be swapped
+  if (currentSchedule.status !== "PROCESSED") {
+    return {
+      studentId: String(student._id),
+      studentGucId: student.studentId,
+      academicTerm: {
+        id: String(currentTerm._id),
+        academicYear: currentTerm.academicYear,
+        season: currentTerm.season,
+      },
+      currentScheduleType: currentSchedule.scheduleType,
+      currentGroupNumber: null,
+      studentCourseCodeSet: [],
+      eligibleGroups: [],
+      message: "Only processed schedules can be swapped. Your schedule is not ready for swap.",
+    };
+  }
+
+  // Extract course codes and IDs from current schedule
+  const courseIds = currentSchedule.entries.map((e) => String(e.course)).sort();
+  const courses = await Course.find({ _id: { $in: courseIds } }).lean();
+  const courseMap = new Map(courses.map((c) => [String(c._id), c]));
+
+  // Get sorted course codes for comparison
+  const currentCourseCodes = courseIds
+    .map((cid) => courseMap.get(cid)?.code || "")
+    .filter((code) => code)
+    .sort();
+
+  // Determine current group number if schedule is standard
+  let currentGroupNumber = null;
+  if (currentSchedule.scheduleType === "STANDARD") {
+    // Try to find the template for this student's current schedule
+    const currentTemplate = await StandardScheduleTemplate.findOne({
+      academicTerm: currentTerm._id,
+      major: student.major,
+      semester: student.currentSemester,
+      publicationStatus: "PUBLISHED",
+    });
+    if (currentTemplate) {
+      currentGroupNumber = currentTemplate.groupNumber;
+    }
+  }
+
+  // Find all published standard schedule templates for same term/major/semester
+  const allTemplates = await StandardScheduleTemplate.find({
+    academicTerm: currentTerm._id,
+    major: student.major,
+    semester: student.currentSemester,
+    publicationStatus: "PUBLISHED",
+  }).lean();
+
+  if (allTemplates.length === 0) {
+    return {
+      studentId: String(student._id),
+      studentGucId: student.studentId,
+      academicTerm: {
+        id: String(currentTerm._id),
+        academicYear: currentTerm.academicYear,
+        season: currentTerm.season,
+      },
+      currentScheduleType: currentSchedule.scheduleType,
+      currentGroupNumber,
+      studentCourseCodeSet: currentCourseCodes,
+      eligibleGroups: [],
+      message: "No standard schedule templates available for your program.",
+    };
+  }
+
+  // Filter templates with exact same course code set
+  const eligibleTemplates = [];
+  for (const template of allTemplates) {
+    // Skip current group if student is in a standard schedule
+    if (currentGroupNumber && template.groupNumber === currentGroupNumber) {
+      continue;
+    }
+
+    // Extract course codes from template
+    const templateCourseIds = template.courses
+      .map((c) => String(c.course))
+      .sort();
+    const templateCourseCodes = templateCourseIds
+      .map((cid) => courseMap.get(cid)?.code || "")
+      .filter((code) => code)
+      .sort();
+
+    // Check for exact match
+    if (
+      templateCourseCodes.length === currentCourseCodes.length &&
+      templateCourseCodes.every((code, idx) => code === currentCourseCodes[idx])
+    ) {
+      eligibleTemplates.push(template);
+    }
+  }
+
+  // Build complete weekly schedule for each eligible group
+  const eligibleGroups = [];
+
+  for (const template of eligibleTemplates) {
+    // Fetch offering and course details for this template
+    const offeringIds = template.courses.map((c) => String(c.courseOffering));
+    const offerings = await CourseOffering.find({ _id: { $in: offeringIds } }).lean();
+    const offeringMap = new Map(offerings.map((o) => [String(o._id), o]));
+
+    // Build activities for this group
+    const activities = [];
+    const dayOrder = { SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6 };
+    const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    for (const entry of template.courses) {
+      const course = courseMap.get(String(entry.course));
+      const offering = offeringMap.get(String(entry.courseOffering));
+
+      if (!course || !offering) continue;
+
+      // Build groups index
+      const groupsByType = {};
+      offering.groups.forEach((group) => {
+        if (!groupsByType[group.type]) groupsByType[group.type] = [];
+        groupsByType[group.type].push(group);
+      });
+
+      // Add lecture activities
+      if (entry.lectureGroupNumber && groupsByType.LECTURE) {
+        const lectureGroup = groupsByType.LECTURE.find((g) => g.groupNumber === entry.lectureGroupNumber);
+        if (lectureGroup) {
+          activities.push({
+            courseCode: course.code,
+            courseName: course.name,
+            type: "LECTURE",
+            day: lectureGroup.day,
+            dayIndex: dayOrder[lectureGroup.day] || 0,
+            dayName: dayNames[dayOrder[lectureGroup.day] || 0],
+            startTime: lectureGroup.startTime,
+            endTime: lectureGroup.endTime,
+            room: lectureGroup.room,
+            groupNumber: lectureGroup.groupNumber,
+          });
+        }
+      }
+
+      // Add tutorial activities
+      if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
+        const tutorialGroup = groupsByType.TUTORIAL.find((g) => g.groupNumber === entry.tutorialGroupNumber);
+        if (tutorialGroup) {
+          activities.push({
+            courseCode: course.code,
+            courseName: course.name,
+            type: "TUTORIAL",
+            day: tutorialGroup.day,
+            dayIndex: dayOrder[tutorialGroup.day] || 0,
+            dayName: dayNames[dayOrder[tutorialGroup.day] || 0],
+            startTime: tutorialGroup.startTime,
+            endTime: tutorialGroup.endTime,
+            room: tutorialGroup.room,
+            groupNumber: tutorialGroup.groupNumber,
+          });
+        }
+      }
+
+      // Add lab activities
+      if (entry.labGroupNumber && groupsByType.LAB) {
+        const labGroup = groupsByType.LAB.find((g) => g.groupNumber === entry.labGroupNumber);
+        if (labGroup) {
+          activities.push({
+            courseCode: course.code,
+            courseName: course.name,
+            type: "LAB",
+            day: labGroup.day,
+            dayIndex: dayOrder[labGroup.day] || 0,
+            dayName: dayNames[dayOrder[labGroup.day] || 0],
+            startTime: labGroup.startTime,
+            endTime: labGroup.endTime,
+            room: labGroup.room,
+            groupNumber: labGroup.groupNumber,
+          });
+        }
+      }
+    }
+
+    // Sort activities by day and time
+    activities.sort((a, b) => {
+      if (a.dayIndex !== b.dayIndex) return a.dayIndex - b.dayIndex;
+      return a.startTime.localeCompare(b.startTime);
+    });
+
+    eligibleGroups.push({
+      groupNumber: template.groupNumber,
+      studyGroup: template.studyGroup,
+      coursesCount: template.courses.length,
+      registeredCreditHours: template.registeredCreditHours,
+      weeklyActivities: activities,
+    });
+  }
+
+  // Sort eligible groups by group number
+  eligibleGroups.sort((a, b) => a.groupNumber - b.groupNumber);
+
+  return {
+    studentId: String(student._id),
+    studentGucId: student.studentId,
+    studentName: student.user.fullName,
+    academicTerm: {
+      id: String(currentTerm._id),
+      academicYear: currentTerm.academicYear,
+      season: currentTerm.season,
+    },
+    currentScheduleType: currentSchedule.scheduleType,
+    currentGroupNumber,
+    studentCourseCodeSet: currentCourseCodes,
+    eligibleGroups,
+  };
+};
+
 module.exports = {
   getStudentSchedule,
   getStudentRegisteredCourses,
+  getStudentCourseDetails,
+  getEligibleSwapGroups,
 };

@@ -17,3 +17,15 @@ const registeredCoursesPath = (studentId) =>
     : "/api/schedules/me/registered-courses";
 
 export const getStudentRegisteredCourses = (studentId) => api.get(registeredCoursesPath(studentId));
+
+// Requirement 33: Get lecture, tutorial, and lab details for a registered course
+const courseDetailsPath = (courseId, studentId) =>
+  studentId
+    ? `/api/schedules/${encodeURIComponent(studentId)}/courses/${encodeURIComponent(courseId)}`
+    : `/api/schedules/me/courses/${encodeURIComponent(courseId)}`;
+
+export const getStudentCourseDetails = (courseId, studentId) =>
+  api.get(courseDetailsPath(courseId, studentId));
+
+// Requirement 34: Get eligible destination groups for whole-schedule swap
+export const getEligibleSwapGroups = () => api.get("/api/schedules/me/swap-groups");

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getStudentSchedule } from "../api/scheduleApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
+import CourseDetailsModal from "./CourseDetailsModal";
 import "./schedule.css";
 
 // Status display labels for different schedule states
@@ -83,7 +84,7 @@ function WeeklyCalendar({ activities, daysOff }) {
   );
 }
 
-function CourseSummary({ courses, registeredCreditHours }) {
+function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
   if (!courses || courses.length === 0) {
     return null;
   }
@@ -99,8 +100,20 @@ function CourseSummary({ courses, registeredCreditHours }) {
       </div>
 
       <div className="courses-list">
-        {courses.map((course, idx) => (
-          <div key={idx} className="course-item">
+        {courses.map((course) => (
+          <div
+            key={course.courseId}
+            className="course-item"
+            onClick={() => onCourseClick(course)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onCourseClick(course);
+              }
+            }}
+          >
             <div className="course-code">{course.code}</div>
             <div className="course-details">
               <div className="course-name">{course.name}</div>
@@ -125,6 +138,7 @@ export default function SchedulePage() {
   const [schedule, setSchedule] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [selectedCourse, setSelectedCourse] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,6 +158,14 @@ export default function SchedulePage() {
       cancelled = true;
     };
   }, [isStudent, studentId]);
+
+  const handleCourseClick = (course) => {
+    setSelectedCourse(course);
+  };
+
+  const handleCloseModal = () => {
+    setSelectedCourse(null);
+  };
 
   if (loading) {
     return (
@@ -220,6 +242,19 @@ export default function SchedulePage() {
         </div>
       </div>
 
+      {/* Requirement 34: Schedule Swap Options for Normal Students */}
+      {isStudent && schedule.status === "PROCESSED" && (
+        <div className="admin-panel swap-options-panel">
+          <h3 className="panel-title">Schedule Options</h3>
+          <p className="panel-description">
+            You can view other groups with the same course set and swap to them if you prefer a different schedule.
+          </p>
+          <Link className="primary-button" to="/schedule/swap-groups">
+            View swap options <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      )}
+
       {/* No Schedule Message */}
       {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
         <div className="admin-panel empty-schedule">
@@ -229,7 +264,11 @@ export default function SchedulePage() {
 
       {/* Course Summary */}
       {schedule.courses && schedule.courses.length > 0 && (
-        <CourseSummary courses={schedule.courses} registeredCreditHours={schedule.registeredCreditHours} />
+        <CourseSummary
+          courses={schedule.courses}
+          registeredCreditHours={schedule.registeredCreditHours}
+          onCourseClick={handleCourseClick}
+        />
       )}
 
       {/* Weekly Calendar */}
@@ -255,6 +294,17 @@ export default function SchedulePage() {
             ))}
           </div>
         </div>
+      )}
+
+      {/* Requirement 33: Course Details Modal */}
+      {selectedCourse && (
+        <CourseDetailsModal
+          courseId={selectedCourse.courseId}
+          courseCode={selectedCourse.code}
+          courseName={selectedCourse.name}
+          studentId={studentId}
+          onClose={handleCloseModal}
+        />
       )}
     </AppPageShell>
   );
