@@ -5,6 +5,44 @@ import { getAdvisingStudent } from "../api/advisingApi";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 
+const PREFERENCE_LABELS = {
+  PREFERRED_DAY: "Preferred day",
+  AVOIDED_DAY: "Day to avoid",
+  PREFERRED_TIME_RANGE: "Preferred time",
+  AVOIDED_TIME_RANGE: "Time to avoid",
+  PREFERRED_GROUP: "Preferred group",
+  DESIRED_DAY_OFF: "Desired day off",
+};
+
+const REASON_LABELS = { FAILED: "Failed", UNATTENDED: "Unattended" };
+
+const titleCase = (text) =>
+  /^[A-Z_]+$/.test(text) ? text.charAt(0) + text.slice(1).toLowerCase().replace(/_/g, " ") : text;
+
+// Preference values are free-form (a day, a time range, a group), so they are
+// shown in the most readable form their shape allows.
+const formatPreferenceValue = (value) => {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "string" || typeof value === "number") return titleCase(String(value));
+  if (Array.isArray(value)) return value.map(formatPreferenceValue).join(", ");
+  if (value.start || value.end) {
+    const range = `${value.start || "?"} – ${value.end || "?"}`;
+    return value.day ? `${titleCase(value.day)} ${range}` : range;
+  }
+  if (value.courseCode || value.groupNumber) {
+    return [
+      value.courseCode,
+      value.componentType ? titleCase(value.componentType) : null,
+      value.groupNumber ? `group ${value.groupNumber}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return Object.entries(value)
+    .map(([key, item]) => `${key}: ${formatPreferenceValue(item)}`)
+    .join(", ");
+};
+
 const WAITING_ON_LABELS = {
   ADVISOR: "Advisor",
   COORDINATOR: "Coordinator",
@@ -12,8 +50,9 @@ const WAITING_ON_LABELS = {
 };
 
 // Requirement 53: the advising details of a student opened from the search or
-// filter results. Any Advisor may open any advising student; later sections
-// (scheduling preferences, mandatory courses) build on this page.
+// filter results. Any Advisor may open any advising student.
+// Requirements 58 and 61: the scheduling preferences and mandatory-course
+// candidates the Advisor works from while creating or updating the draft.
 export default function AdvisingStudentDetailPage() {
   const { studentId } = useParams();
   const location = useLocation();
@@ -148,6 +187,132 @@ export default function AdvisingStudentDetailPage() {
                 )}
               </div>
             </div>
+          </section>
+
+          {/* Requirement 58: the student's latest submitted scheduling preferences,
+              shown while the draft schedule for this term is created or updated. */}
+          <section className="admin-panel" aria-labelledby="preferences-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="preferences-heading">
+                Scheduling preferences{term ? ` · ${seasonLabel(term.season)} ${term.academicYear}` : ""}
+              </h2>
+              {details.preferences ? (
+                <span className="section-meta">
+                  Last updated {formatDateTime(details.preferences.updatedAt)}
+                  {details.preferences.submittedAt &&
+                  details.preferences.submittedAt !== details.preferences.updatedAt
+                    ? ` · submitted ${formatDateTime(details.preferences.submittedAt)}`
+                    : ""}
+                </span>
+              ) : null}
+            </div>
+            {details.preferences && details.preferences.items.length > 0 ? (
+              <>
+                <ol className="preference-list">
+                  {details.preferences.items.map((preference) => (
+                    <li key={`${preference.priority}-${preference.type}`}>
+                      <span className="preference-priority">{preference.priority}</span>
+                      <span className="preference-type">{PREFERENCE_LABELS[preference.type] || preference.type}</span>
+                      <span className="preference-value">{formatPreferenceValue(preference.value)}</span>
+                    </li>
+                  ))}
+                </ol>
+                {details.preferences.note ? (
+                  <p className="preference-note">“{details.preferences.note}”</p>
+                ) : null}
+              </>
+            ) : (
+              <p className="admin-hint">
+                No preferences submitted for this term. The draft schedule can still be created without them.
+              </p>
+            )}
+            <p className="detail-note">
+              Preferences are satisfied only when feasible. They never override mandatory courses,
+              prerequisites, published offerings, capacity, timetable clashes, credit-hour limits or
+              extra-hour approvals.
+            </p>
+          </section>
+
+          {/* Requirement 61: failed and unattended courses as mandatory-course
+              candidates; an approved removal takes a course off the list. */}
+          <section className="admin-panel" aria-labelledby="mandatory-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="mandatory-heading">Mandatory-course candidates</h2>
+              <span className="section-meta">
+                {details.mandatoryCourses.candidates.length} mandatory
+              </span>
+            </div>
+            <p className="detail-note mandatory-intro">
+              Failed and unattended courses must be included in the draft schedule before any other
+              course, unless a removal is approved. Courses not listed here are not mandatory.
+            </p>
+            {details.mandatoryCourses.candidates.length === 0 ? (
+              <p className="admin-hint">This student has no failed or unattended courses to repeat.</p>
+            ) : (
+              <table className="group-table mandatory-table">
+                <caption className="visually-hidden">Mandatory-course candidates</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Course</th>
+                    <th scope="col">Why mandatory</th>
+                    <th scope="col">Last attempt</th>
+                    <th scope="col" className="num">Hours</th>
+                    <th scope="col">This term</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {details.mandatoryCourses.candidates.map((course) => (
+                    <tr key={course.courseId}>
+                      <td>
+                        <span className="mandatory-badge">Mandatory</span>
+                        <span className="mono">{course.code}</span>
+                        <span className="cell-secondary">{course.name}</span>
+                      </td>
+                      <td>
+                        {course.reasons.map((reason) => (
+                          <span key={reason} className={`status-badge reason-${reason.toLowerCase()}`}>
+                            {REASON_LABELS[reason]}
+                          </span>
+                        ))}
+                        {course.removalPending ? (
+                          <span className="cell-secondary">Removal requested, awaiting Coordinator decision</span>
+                        ) : null}
+                      </td>
+                      <td className="cell-nowrap">
+                        {seasonLabel(course.lastAttempt.term.season)} {course.lastAttempt.term.academicYear}
+                        <span className="cell-secondary">Grade {course.lastAttempt.grade || "—"}</span>
+                      </td>
+                      <td className="num">{course.creditHours}</td>
+                      <td>
+                        {course.inCurrentRegistration
+                          ? "Already being retaken"
+                          : course.offeredThisTerm
+                            ? "Offered"
+                            : `Not offered in ${term ? seasonLabel(term.season) : "this term"}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {details.mandatoryCourses.removedByApproval.length > 0 ? (
+              <div className="removed-courses">
+                <p className="detail-label">No longer mandatory (removal approved)</p>
+                <ul className="detail-list">
+                  {details.mandatoryCourses.removedByApproval.map((course) => (
+                    <li key={course.courseId}>
+                      <span className="detail-list-name">
+                        {course.code} · {course.name}
+                      </span>
+                      <span className="detail-list-meta">
+                        {course.reasons.map((reason) => REASON_LABELS[reason]).join(" and ")}
+                        {course.removalDecidedAt ? ` · approved ${formatDateTime(course.removalDecidedAt)}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </section>
 
           <section className="admin-panel" aria-labelledby="requests-heading">

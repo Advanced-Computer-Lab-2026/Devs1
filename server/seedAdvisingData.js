@@ -11,6 +11,7 @@ const AcademicRecord = require("./src/models/AcademicRecord");
 const Schedule = require("./src/models/Schedule");
 const WalletTransaction = require("./src/models/WalletTransaction");
 const MandatoryCourseRemovalRequest = require("./src/models/MandatoryCourseRemovalRequest");
+const SchedulingPreference = require("./src/models/SchedulingPreference");
 const { getCurrentActiveAcademicTerm } = require("./src/services/academicTermService");
 
 // Sample advising data for requirement 50: advisor assignments, schedules in
@@ -37,6 +38,32 @@ const UNASSIGNED_STUDENT = "61-11111";
 // Has failed courses in its transcript, so one of them gets a pending removal
 // request, which blocks the schedule on the Coordinator.
 const REMOVAL_REQUEST_STUDENT = "61-10002";
+
+// Requirement 58: sample preferences for the current term, since students cannot
+// submit them yet (requirement 57). Priorities are stored out of order on
+// purpose; the advising details page lists them by priority.
+const PREFERENCES_BY_STUDENT = {
+  "61-10001": {
+    submittedAt: "2026-09-20T09:30:00Z",
+    updatedAt: "2026-09-27T18:05:00Z",
+    note: "I work part-time on Thursdays, so a day off then would help most.",
+    preferences: [
+      { type: "AVOIDED_DAY", value: "SATURDAY", priority: 3 },
+      { type: "DESIRED_DAY_OFF", value: "THURSDAY", priority: 1 },
+      { type: "PREFERRED_TIME_RANGE", value: { start: "08:15", end: "13:15" }, priority: 2 },
+      { type: "PREFERRED_GROUP", value: { courseCode: "CSEN 701", componentType: "TUTORIAL", groupNumber: 3 }, priority: 4 },
+    ],
+  },
+  "61-10004": {
+    submittedAt: "2026-09-22T11:00:00Z",
+    updatedAt: "2026-09-22T11:00:00Z",
+    preferences: [{ type: "PREFERRED_DAY", value: "SUNDAY", priority: 1 }],
+  },
+};
+
+// Requirement 61: an approved removal, so one failed course is shown as no
+// longer mandatory.
+const APPROVED_REMOVAL_STUDENT = "61-10003";
 
 
 // Sample wallet transactions for Requirement 89 (only for Good Academic Standing students).
@@ -177,6 +204,45 @@ const seedAdvisingData = async () => {
         );
       } else {
         console.warn(`${student.studentId} has no outstanding failed course; no removal request created.`);
+      }
+    }
+
+    const samplePreferences = PREFERENCES_BY_STUDENT[student.studentId];
+    if (samplePreferences) {
+      await SchedulingPreference.findOneAndUpdate(
+        { student: student._id, academicTerm: currentTerm._id },
+        {
+          $set: {
+            preferences: samplePreferences.preferences,
+            note: samplePreferences.note,
+            lastSubmittedAt: new Date(samplePreferences.submittedAt),
+            lastUpdatedAt: new Date(samplePreferences.updatedAt),
+          },
+        },
+        { upsert: true, returnDocument: "after", runValidators: true }
+      );
+    }
+
+    if (student.studentId === APPROVED_REMOVAL_STUDENT && advisor) {
+      const failure = await findOutstandingFailure(student._id);
+      if (failure) {
+        await MandatoryCourseRemovalRequest.findOneAndUpdate(
+          { student: student._id, course: failure.course },
+          {
+            $setOnInsert: {
+              advisor: advisor._id,
+              reasonType: "OTHER",
+              reason: "Sample request: course replaced by an equivalent after a curriculum review.",
+              status: "APPROVED",
+              responseNote: "Approved: the equivalent course was completed.",
+              decidedAt: new Date("2026-09-25T10:00:00Z"),
+              decidedBy: coordinator?._id,
+            },
+          },
+          { upsert: true, returnDocument: "after", runValidators: true }
+        );
+      } else {
+        console.warn(`${student.studentId} has no outstanding failed course; no approved removal created.`);
       }
     }
         const sampleTransactions = WALLET_TRANSACTIONS_BY_STUDENT[student.studentId] || [];

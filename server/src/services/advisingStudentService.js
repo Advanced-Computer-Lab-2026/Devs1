@@ -6,8 +6,9 @@ const SlotChangeRequest = require("../models/SlotChangeRequest");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const AcademicRecord = require("../models/AcademicRecord");
+const SchedulingPreference = require("../models/SchedulingPreference");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
-const { calculateGpa, standingForGpa } = require("./gpaService");
+const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
 
 // Requirement 50. The workflow status is never chosen by an Advisor; it is
 // derived from the student's schedule for the current term and from any
@@ -335,6 +336,93 @@ const termSummary = (term) =>
 
 const toOptions = (labels) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 
+// Requirement 58: the student's latest submitted preferences for the term being
+// scheduled, in priority order. Preferences are only advice for the Advisor; they
+// never change which courses, groups or hours the scheduling rules allow.
+const getLatestPreferences = async (studentObjectId, term) => {
+  if (!term) return null;
+
+  // One document per student and term holds the latest submission; sorting
+  // keeps the newest one even if older copies were ever stored.
+  const [latest] = await SchedulingPreference.find({ student: studentObjectId, academicTerm: term._id })
+    .sort({ lastSubmittedAt: -1, lastUpdatedAt: -1, updatedAt: -1 })
+    .limit(1)
+    .lean();
+  if (!latest) return null;
+
+  return {
+    submittedAt: latest.lastSubmittedAt || latest.createdAt,
+    updatedAt: latest.lastUpdatedAt || latest.updatedAt,
+    note: latest.note || "",
+    items: latest.preferences
+      .map((preference, index) => ({ ...preference, index }))
+      .sort((a, b) => a.priority - b.priority || a.index - b.index)
+      .map(({ type, value, priority }) => ({ type, value, priority })),
+  };
+};
+
+// Requirement 61: failed and unattended courses that have not been passed since
+// are mandatory-course candidates, listed once per course with every reason that
+// applies. An approved removal takes a course off the mandatory list.
+const getMandatoryCourseCandidates = (records, removals, term) => {
+  const attemptsByCourse = new Map();
+  for (const record of records) {
+    if (!record.course || !record.academicTerm || record.status === "CURRENT") continue;
+    const key = String(record.course._id);
+    if (!attemptsByCourse.has(key)) attemptsByCourse.set(key, []);
+    attemptsByCourse.get(key).push(record);
+  }
+
+  const inCurrentRegistration = new Set(
+    records.filter((record) => record.status === "CURRENT" && record.course).map((record) => String(record.course._id))
+  );
+  const removalByCourse = new Map(removals.map((removal) => [String(removal.course), removal]));
+
+  const toAttempt = (record) => ({
+    academicYear: record.academicTerm.academicYear,
+    season: record.academicTerm.season,
+    attemptType: record.attemptType,
+  });
+
+  const candidates = [];
+  const removed = [];
+
+  for (const [key, attempts] of attemptsByCourse) {
+    if (attempts.some((record) => record.status === "COMPLETED" || isPassingGrade(record.grade))) continue;
+    const unsuccessful = attempts.filter((record) => record.status === "FAILED" || record.status === "UNATTENDED");
+    if (unsuccessful.length === 0) continue;
+
+    const latest = unsuccessful.reduce((a, b) => (compareAttempts(toAttempt(a), toAttempt(b)) >= 0 ? a : b));
+    const { course } = latest;
+    const removal = removalByCourse.get(key);
+    const entry = {
+      courseId: key,
+      code: course.code,
+      name: course.name,
+      courseType: course.courseType,
+      creditHours: course.creditHours,
+      reasons: ["FAILED", "UNATTENDED"].filter((status) => unsuccessful.some((record) => record.status === status)),
+      lastAttempt: {
+        term: { academicYear: latest.academicTerm.academicYear, season: latest.academicTerm.season },
+        grade: latest.grade || null,
+        status: latest.status,
+      },
+      offeredThisTerm: Boolean(term && (course.offeringSeasons || []).includes(term.season)),
+      inCurrentRegistration: inCurrentRegistration.has(key),
+      removalPending: removal?.status === "PENDING",
+    };
+
+    if (removal?.status === "APPROVED") {
+      removed.push({ ...entry, removalDecidedAt: removal.decidedAt || removal.updatedAt, removalNote: removal.responseNote || "" });
+    } else {
+      candidates.push(entry);
+    }
+  }
+
+  const byCode = (a, b) => a.code.localeCompare(b.code);
+  return { candidates: candidates.sort(byCode), removedByApproval: removed.sort(byCode) };
+};
+
 // Requirements 50-52. List rows leave out the request details, which only the
 // advising details page (requirement 53) shows.
 const listAdvisingStudents = async ({ currentAdvisorId, filters = {} } = {}) => {
@@ -405,13 +493,21 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
     throw httpError(404, `No advising student with ID ${studentId} was found.`);
   }
 
-  const [term, records] = await Promise.all([
+  const [term, allRecords, removals] = await Promise.all([
     getCurrentActiveAcademicTerm(),
-    AcademicRecord.find({ student: student._id, status: { $ne: "CURRENT" } })
+    AcademicRecord.find({ student: student._id })
       .populate("academicTerm", "academicYear season")
+      .populate("course", "code name courseType creditHours offeringSeasons")
+      .lean(),
+    MandatoryCourseRemovalRequest.find({ student: student._id, status: { $in: ["APPROVED", "PENDING"] } })
+      .sort({ decidedAt: 1, submittedAt: 1 })
       .lean(),
   ]);
-  const [row] = await buildAdvisingRows([student], term, currentAdvisorId);
+  const records = allRecords.filter((record) => record.status !== "CURRENT");
+  const [[row], preferences] = await Promise.all([
+    buildAdvisingRows([student], term, currentAdvisorId),
+    getLatestPreferences(student._id, term),
+  ]);
 
   // GPA and standing come from the transcript, like the academic history page,
   // so the two pages always agree; the stored value is only a fallback.
@@ -419,7 +515,7 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
     records
       .filter((record) => record.academicTerm)
       .map((record) => ({
-        courseKey: String(record.course),
+        courseKey: String(record.course?._id || record.course),
         grade: record.grade,
         creditHours: record.creditHours,
         academicYear: record.academicTerm.academicYear,
@@ -436,6 +532,10 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
       academicStanding: gpa === null ? row.academicStanding : standingForGpa(gpa),
       enrollmentStatus: student.enrollmentStatus,
     },
+    // Requirements 58 and 61: shown while the draft schedule for this term is
+    // created or updated.
+    preferences,
+    mandatoryCourses: getMandatoryCourseCandidates(allRecords, removals, term),
     labels: {
       advisingReasons: ADVISING_REASONS,
       pendingRequestTypes: PENDING_REQUEST_TYPES,
