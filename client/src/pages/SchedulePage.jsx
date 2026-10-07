@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
-import { getStudentSchedule } from "../api/scheduleApi";
+import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
+import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import "./schedule.css";
@@ -125,6 +126,33 @@ export default function SchedulePage() {
   const [schedule, setSchedule] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+
+  // Requirement 49: a student downloads their own processed schedule as a PDF.
+  const handleDownload = async () => {
+    setDownloading(true);
+    setDownloadMessage({ text: "", type: "" });
+    try {
+      const response = await downloadSchedulePdf();
+      const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `schedule-${schedule.studentGucId}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setDownloadMessage({ text: "Schedule downloaded successfully.", type: "success" });
+    } catch (error) {
+      setDownloadMessage({
+        text: await readBlobErrorMessage(error, "Unable to download the schedule."),
+        type: "error",
+      });
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -191,6 +219,8 @@ export default function SchedulePage() {
   }
 
   const statusLabel = STATUS_LABELS[schedule.status] || schedule.status;
+  // Requirement 49: only a processed schedule can be downloaded or printed.
+  const canExport = isStudent && schedule.status === "PROCESSED";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
@@ -202,7 +232,28 @@ export default function SchedulePage() {
       title={`${studentLabel}'s schedule.`}
       backTo={isStudent ? "/home" : "/advising/students"}
       backLabel={isStudent ? "Home" : "Advising students"}
+      actions={
+        canExport ? (
+          <div className="schedule-export-actions">
+            <button className="secondary-button schedule-export-button" type="button" onClick={() => window.print()}>
+              Print
+            </button>
+            <button
+              className="primary-button action-button schedule-export-button"
+              type="button"
+              onClick={handleDownload}
+              disabled={downloading}
+            >
+              {downloading ? "Preparing PDF..." : "Download PDF"} <span aria-hidden="true">↓</span>
+            </button>
+          </div>
+        ) : null
+      }
     >
+      {downloadMessage.text ? (
+        <p className={`feedback feedback-${downloadMessage.type} no-print`} role="alert">{downloadMessage.text}</p>
+      ) : null}
+
       {/* Schedule Status Card */}
       <div className="admin-panel status-card">
         <div className="status-info">

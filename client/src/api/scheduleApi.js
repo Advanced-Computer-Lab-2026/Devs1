@@ -10,6 +10,11 @@ const schedulePath = (studentId) =>
 
 export const getStudentSchedule = (studentId) => api.get(schedulePath(studentId));
 
+// Requirement 49: the signed-in student's processed schedule as a PDF. Requested
+// as a blob because the download needs the auth header.
+export const downloadSchedulePdf = () =>
+  api.get("/api/schedules/me/current/pdf", { responseType: "blob" });
+
 // Requirement 32: Get registered courses and total credit hours for a student
 const registeredCoursesPath = (studentId) =>
   studentId

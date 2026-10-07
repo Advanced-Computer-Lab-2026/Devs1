@@ -1,7 +1,9 @@
 const {
   getStudentSchedule,
   getStudentRegisteredCourses,
+  getProcessedScheduleForDownload,
 } = require("../services/scheduleService");
+const { renderSchedulePdf } = require("../services/schedulePdfService");
 
 // Requirement 31: Get the current term's schedule for a student
 const getCurrentSchedule = async (req, res) => {
@@ -34,7 +36,25 @@ const getRegisteredCourses = async (req, res) => {
   }
 };
 
+// Requirement 49: the signed-in student downloads their own processed schedule.
+const downloadSchedulePdf = async (req, res) => {
+  try {
+    const schedule = await getProcessedScheduleForDownload(req.user);
+    const pdf = await renderSchedulePdf(schedule);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="schedule-${schedule.studentGucId}.pdf"`);
+    res.setHeader("Content-Length", pdf.length);
+    res.status(200).send(pdf);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to generate schedule PDF:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to generate the schedule PDF.",
+    });
+  }
+};
+
 module.exports = {
   getCurrentSchedule,
   getRegisteredCourses,
+  downloadSchedulePdf,
 };
