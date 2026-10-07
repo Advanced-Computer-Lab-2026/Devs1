@@ -8,6 +8,7 @@ import CourseOfferingDetailPage from "./pages/CourseOfferingDetailPage";
 import AcademicTermsPage from "./pages/AcademicTermsPage";
 import CourseCataloguePage from "./pages/CourseCataloguePage";
 import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
+import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import WalletPage from "./pages/WalletPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
@@ -521,6 +522,14 @@ function App() {
         element={
           <RoleRoute roles={["COORDINATOR"]}>
             <StandardScheduleFormPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/advising/students/:studentId"
+        element={
+          <RoleRoute roles={["ADVISOR", "COORDINATOR"]}>
+            <AdvisingStudentDetailPage />
           </RoleRoute>
         }
       />

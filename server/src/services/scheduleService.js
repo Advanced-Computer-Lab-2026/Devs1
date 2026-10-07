@@ -295,6 +295,21 @@ const getStudentSchedule = async (viewer, studentId) => {
   };
 };
 
+// Requirement 49: the signed-in student's own schedule for download or print.
+// Uses the same access rules as requirement 31 and only allows a schedule that
+// has been processed.
+const getProcessedScheduleForDownload = async (viewer) => {
+  const schedule = await getStudentSchedule(viewer);
+  if (schedule.status !== "PROCESSED") {
+    throw httpError(409, "Only a processed schedule can be downloaded or printed.");
+  }
+  const term = await AcademicTerm.findById(schedule.academicTermId).lean();
+  return {
+    ...schedule,
+    academicTerm: term ? { academicYear: term.academicYear, season: term.season } : null,
+  };
+};
+
 // Requirement 32: Student views registered courses and credit hours
 // Roles: NORMAL STUDENT and ADVISING STUDENT (plus authorized advisors/administrators)
 const getStudentRegisteredCourses = async (viewer, studentId) => {
@@ -765,4 +780,5 @@ module.exports = {
   getStudentRegisteredCourses,
   getStudentCourseDetails,
   getEligibleSwapGroups,
+  getProcessedScheduleForDownload,
 };

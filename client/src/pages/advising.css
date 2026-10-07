@@ -178,3 +178,136 @@
   .history-table { display: block; overflow-x: auto; table-layout: auto; }
   .cell-action { text-align: left; }
 }
+
+/* Search, filters and advising details (requirements 51-53). */
+.filter-clear { display: flex; align-items: flex-end; }
+.filter-clear .secondary-button { width: 100%; min-height: 42px; }
+.filter-clear .secondary-button:disabled { cursor: default; opacity: 0.5; }
+
+.advising-table.is-refreshing { opacity: 0.55; transition: opacity 120ms ease; }
+.student-link { color: var(--navy); text-decoration: none; }
+.student-link:hover { color: var(--blue); text-decoration: underline; }
+
+.page-heading-actions .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.mono-value { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 16px; }
+
+.advising-overview {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr;
+  gap: 20px;
+}
+
+.reason-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.reason-chip {
+  border-radius: 4px;
+  padding: 5px 9px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font: 700 11px "Avenir Next", "Trebuchet MS", sans-serif;
+}
+
+.requests-table { margin-top: 14px; }
+.requests-table td { vertical-align: top; }
+
+@media (max-width: 720px) {
+  .advising-overview { grid-template-columns: 1fr; }
+  .requests-table { display: block; overflow-x: auto; }
+}
+
+/* The shared .secondary-button keeps a light background in dark mode; these use
+   the theme tokens so they read correctly in both themes. */
+.filter-clear .secondary-button,
+.page-heading-actions .secondary-button {
+  border: 1px solid var(--line);
+  background: var(--ui-panel-raised, var(--surface));
+  color: var(--ink);
+}
+.filter-clear .secondary-button:not(:disabled):hover,
+.page-heading-actions .secondary-button:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+/* Scheduling preferences (requirement 58) and mandatory-course candidates (requirement 61). */
+.preference-list { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.preference-list li {
+  display: grid;
+  grid-template-columns: 32px 160px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.preference-priority {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font: 700 12px "Avenir Next", sans-serif;
+}
+.preference-type { color: var(--muted); font: 700 11px "Avenir Next", sans-serif; letter-spacing: 0.6px; text-transform: uppercase; }
+.preference-value { color: var(--ink); font-weight: 600; }
+.preference-note { margin: 12px 0 0; color: var(--ink); font-style: italic; }
+
+.mandatory-intro { margin-top: 10px; }
+.mandatory-table { margin-top: 14px; }
+.mandatory-table td { vertical-align: top; }
+.mandatory-table .num { text-align: right; }
+.mandatory-table .status-badge + .status-badge { margin-left: 6px; }
+.mandatory-badge {
+  display: inline-block;
+  margin-right: 8px;
+  border-radius: 3px;
+  padding: 2px 6px;
+  background: #fdecec;
+  color: #b54252;
+  font: 700 9px "Avenir Next", sans-serif;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.reason-failed { background: #fdecec; color: #b54252; }
+.reason-unattended { background: #fdf0e3; color: #9a6320; }
+.removed-courses { margin-top: 18px; }
+.removed-courses .detail-list { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .preference-list li { grid-template-columns: 32px 1fr; }
+  .preference-value { grid-column: 2; }
+  .mandatory-table { display: block; overflow-x: auto; }
+}
+
+/* Transcript by academic year (requirement 55). */
+.year-select { display: flex; align-items: center; gap: 10px; }
+.year-select span { color: var(--muted); font: 700 10px "Avenir Next", sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+.year-select select {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ui-panel-raised, var(--surface));
+  color: var(--ink);
+  font: inherit;
+}
+.transcript-year-summary { display: block; margin-top: 10px; }
+.transcript-year.is-refreshing { opacity: 0.55; transition: opacity 120ms ease; }
+.year-table th:nth-child(1) { width: 12%; }
+.year-table th:nth-child(2) { width: 34%; }
+.year-table th:nth-child(3) { width: 12%; }
+.year-table th:nth-child(4) { width: 11%; }
+.year-table th:nth-child(5),
+.year-table th:nth-child(6) { width: 9%; }
+.year-table th:nth-child(7) { width: 13%; }
+
+@media (max-width: 720px) {
+  .year-select { width: 100%; justify-content: space-between; }
+}

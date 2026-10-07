@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "../api/authApi";
 import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
+import TranscriptByYear from "./TranscriptByYear";
 import "./academicHistory.css";
 import {
   ATTEMPT_LABELS,
@@ -151,6 +152,8 @@ export default function AcademicHistoryPage() {
             </div>
             <p className="detail-note">{student.email}</p>
           </section>
+
+          <TranscriptByYear studentId={isStudent ? undefined : studentId} />
 
           <section className="admin-panel" aria-labelledby="completed-heading">
             <SectionHeader

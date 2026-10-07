@@ -1,7 +1,11 @@
 import api from "./axios";
 
-// Requirement 50.
-export const listAdvisingStudents = () => api.get("/api/advising-students");
+// Requirements 50-52. `params` carries the optional search and filters.
+export const listAdvisingStudents = (params = {}) => api.get("/api/advising-students", { params });
+
+// Requirement 53.
+export const getAdvisingStudent = (studentId) =>
+  api.get(`/api/advising-students/${encodeURIComponent(studentId)}`);
 
 // Requirement 54. Without a student ID the signed-in advising student's own
 // history is returned; the server rejects any other combination.
@@ -11,6 +15,16 @@ const historyPath = (studentId) =>
     : "/api/advising-students/me/academic-history";
 
 export const getAcademicHistory = (studentId) => api.get(historyPath(studentId));
+
+// Requirement 55: transcript of one attended academic year. Without a year the
+// server picks the most recent one; it also returns every attended year.
+export const getTranscript = (studentId, academicYear) =>
+  api.get(
+    studentId
+      ? `/api/advising-students/${encodeURIComponent(studentId)}/transcript`
+      : "/api/advising-students/me/transcript",
+    { params: academicYear ? { academicYear } : {} }
+  );
 
 // Requirement 56. Requested as a blob because the download needs the auth
 // header, which a plain link cannot send.

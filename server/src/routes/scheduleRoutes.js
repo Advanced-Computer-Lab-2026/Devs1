@@ -6,6 +6,7 @@ const {
   getRegisteredCourses,
   getCourseDetails,
   getEligibleSwapGroupsList,
+  downloadSchedulePdf,
 } = require("../controllers/scheduleController");
 
 const router = express.Router();
@@ -20,6 +21,9 @@ router.get(
   requireRole("STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
   getCurrentSchedule
 );
+
+// Requirement 49: Signed-in student downloads their own processed schedule as a PDF
+router.get("/me/current/pdf", requireRole("STUDENT"), downloadSchedulePdf);
 
 // Requirement 32: Signed-in student views their registered courses and credit hours
 router.get(

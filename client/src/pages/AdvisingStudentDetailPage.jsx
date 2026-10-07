@@ -1,0 +1,366 @@
+import { useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { getApiErrorMessage } from "../api/authApi";
+import { getAdvisingStudent } from "../api/advisingApi";
+import AppPageShell from "./AppPageShell";
+import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
+
+const PREFERENCE_LABELS = {
+  PREFERRED_DAY: "Preferred day",
+  AVOIDED_DAY: "Day to avoid",
+  PREFERRED_TIME_RANGE: "Preferred time",
+  AVOIDED_TIME_RANGE: "Time to avoid",
+  PREFERRED_GROUP: "Preferred group",
+  DESIRED_DAY_OFF: "Desired day off",
+};
+
+const REASON_LABELS = { FAILED: "Failed", UNATTENDED: "Unattended" };
+
+const titleCase = (text) =>
+  /^[A-Z_]+$/.test(text) ? text.charAt(0) + text.slice(1).toLowerCase().replace(/_/g, " ") : text;
+
+// Preference values are free-form (a day, a time range, a group), so they are
+// shown in the most readable form their shape allows.
+const formatPreferenceValue = (value) => {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "string" || typeof value === "number") return titleCase(String(value));
+  if (Array.isArray(value)) return value.map(formatPreferenceValue).join(", ");
+  if (value.start || value.end) {
+    const range = `${value.start || "?"} – ${value.end || "?"}`;
+    return value.day ? `${titleCase(value.day)} ${range}` : range;
+  }
+  if (value.courseCode || value.groupNumber) {
+    return [
+      value.courseCode,
+      value.componentType ? titleCase(value.componentType) : null,
+      value.groupNumber ? `group ${value.groupNumber}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  return Object.entries(value)
+    .map(([key, item]) => `${key}: ${formatPreferenceValue(item)}`)
+    .join(", ");
+};
+
+const WAITING_ON_LABELS = {
+  ADVISOR: "Advisor",
+  COORDINATOR: "Coordinator",
+  STUDENT: "Student",
+};
+
+// Requirement 53: the advising details of a student opened from the search or
+// filter results. Any Advisor may open any advising student.
+// Requirements 58 and 61: the scheduling preferences and mandatory-course
+// candidates the Advisor works from while creating or updating the draft.
+export default function AdvisingStudentDetailPage() {
+  const { studentId } = useParams();
+  const location = useLocation();
+  const [details, setDetails] = useState(null);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getAdvisingStudent(studentId)
+      .then((response) => {
+        if (!cancelled) setDetails(response.data);
+      })
+      .catch((error) => {
+        if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to load the student's advising details."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId]);
+
+  // Return to the list with the same search and filters it was opened from.
+  const backTo = `/advising/students${location.state?.from || ""}`;
+  const student = details?.student;
+  const labels = details?.labels;
+  const term = details?.academicTerm;
+
+  return (
+    <AppPageShell
+      eyebrow={`ADVISING DETAILS · ${studentId}`}
+      title={student ? `${student.fullName}.` : "Advising details."}
+      backTo={backTo}
+      backLabel="Advising students"
+      actions={
+        student ? (
+          <>
+            <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`}>
+              Academic history
+            </Link>
+            <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`}>
+              Schedule
+            </Link>
+          </>
+        ) : null
+      }
+    >
+      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+      {loading ? <p className="admin-hint loading-indicator">Loading advising details...</p> : null}
+
+      {student ? (
+        <>
+          <section className="admin-panel" aria-label="Student profile">
+            <div className="detail-header summary-grid">
+              <div>
+                <p className="detail-label">Student ID</p>
+                <p className="detail-value mono-value">{student.studentId}</p>
+                <p className="detail-sub">{student.email}</p>
+              </div>
+              <div>
+                <p className="detail-label">Major</p>
+                <p className="detail-value">{student.major}</p>
+                <p className="detail-sub">{student.faculty} · Semester {student.currentSemester}</p>
+              </div>
+              <div>
+                <p className="detail-label">GPA</p>
+                <p className="detail-value">{student.gpa.toFixed(2)}</p>
+                <p className="detail-sub">
+                  {student.academicStanding === "PROBATION" ? "On probation" : "Good standing"}
+                </p>
+              </div>
+              <div>
+                <p className="detail-label">Advisor</p>
+                <p className="detail-value">
+                  {student.advisor?.fullName || "Not assigned"}
+                  {student.isMyStudent ? <span className="mine-badge">You</span> : null}
+                </p>
+                {student.advisor ? <p className="detail-sub">{student.advisor.email}</p> : null}
+              </div>
+              <div>
+                <p className="detail-label">Last update</p>
+                <p className="detail-value">
+                  {student.lastUpdatedAt ? formatRelative(student.lastUpdatedAt) : "—"}
+                </p>
+                {student.lastUpdatedAt ? (
+                  <p className="detail-sub">{formatDateTime(student.lastUpdatedAt)}</p>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
+          <section className="admin-panel" aria-labelledby="advising-heading">
+            <h2 className="panel-title" id="advising-heading">
+              Advising{term ? ` · ${seasonLabel(term.season)} ${term.academicYear}` : ""}
+            </h2>
+            <div className="advising-overview">
+              <div>
+                <p className="detail-label">Advising reasons</p>
+                {student.advisingReasons.length > 0 ? (
+                  <ul className="reason-list">
+                    {student.advisingReasons.map((reason) => (
+                      <li key={reason} className="reason-chip">
+                        {labels.advisingReasons[reason] || reason}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="cell-muted">None recorded</p>
+                )}
+              </div>
+              <div>
+                <p className="detail-label">Schedule status</p>
+                <span className={`status-badge workflow-${student.workflow.status.toLowerCase()}`}>
+                  {student.workflow.label}
+                </span>
+              </div>
+              <div>
+                <p className="detail-label">Blocking step</p>
+                {student.workflow.blockingStep ? (
+                  <>
+                    <span className="waiting-on">
+                      Waiting on {WAITING_ON_LABELS[student.workflow.waitingOn] || "—"}
+                    </span>
+                    <span className="cell-secondary">{student.workflow.blockingStep}</span>
+                  </>
+                ) : (
+                  <p className="cell-muted">Nothing blocking</p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Requirement 58: the student's latest submitted scheduling preferences,
+              shown while the draft schedule for this term is created or updated. */}
+          <section className="admin-panel" aria-labelledby="preferences-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="preferences-heading">
+                Scheduling preferences{term ? ` · ${seasonLabel(term.season)} ${term.academicYear}` : ""}
+              </h2>
+              {details.preferences ? (
+                <span className="section-meta">
+                  Last updated {formatDateTime(details.preferences.updatedAt)}
+                  {details.preferences.submittedAt &&
+                  details.preferences.submittedAt !== details.preferences.updatedAt
+                    ? ` · submitted ${formatDateTime(details.preferences.submittedAt)}`
+                    : ""}
+                </span>
+              ) : null}
+            </div>
+            {details.preferences && details.preferences.items.length > 0 ? (
+              <>
+                <ol className="preference-list">
+                  {details.preferences.items.map((preference) => (
+                    <li key={`${preference.priority}-${preference.type}`}>
+                      <span className="preference-priority">{preference.priority}</span>
+                      <span className="preference-type">{PREFERENCE_LABELS[preference.type] || preference.type}</span>
+                      <span className="preference-value">{formatPreferenceValue(preference.value)}</span>
+                    </li>
+                  ))}
+                </ol>
+                {details.preferences.note ? (
+                  <p className="preference-note">“{details.preferences.note}”</p>
+                ) : null}
+              </>
+            ) : (
+              <p className="admin-hint">
+                No preferences submitted for this term. The draft schedule can still be created without them.
+              </p>
+            )}
+            <p className="detail-note">
+              Preferences are satisfied only when feasible. They never override mandatory courses,
+              prerequisites, published offerings, capacity, timetable clashes, credit-hour limits or
+              extra-hour approvals.
+            </p>
+          </section>
+
+          {/* Requirement 61: failed and unattended courses as mandatory-course
+              candidates; an approved removal takes a course off the list. */}
+          <section className="admin-panel" aria-labelledby="mandatory-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="mandatory-heading">Mandatory-course candidates</h2>
+              <span className="section-meta">
+                {details.mandatoryCourses.candidates.length} mandatory
+              </span>
+            </div>
+            <p className="detail-note mandatory-intro">
+              Failed and unattended courses must be included in the draft schedule before any other
+              course, unless a removal is approved. Courses not listed here are not mandatory.
+            </p>
+            {details.mandatoryCourses.candidates.length === 0 ? (
+              <p className="admin-hint">This student has no failed or unattended courses to repeat.</p>
+            ) : (
+              <table className="group-table mandatory-table">
+                <caption className="visually-hidden">Mandatory-course candidates</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Course</th>
+                    <th scope="col">Why mandatory</th>
+                    <th scope="col">Last attempt</th>
+                    <th scope="col" className="num">Hours</th>
+                    <th scope="col">This term</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {details.mandatoryCourses.candidates.map((course) => (
+                    <tr key={course.courseId}>
+                      <td>
+                        <span className="mandatory-badge">Mandatory</span>
+                        <span className="mono">{course.code}</span>
+                        <span className="cell-secondary">{course.name}</span>
+                      </td>
+                      <td>
+                        {course.reasons.map((reason) => (
+                          <span key={reason} className={`status-badge reason-${reason.toLowerCase()}`}>
+                            {REASON_LABELS[reason]}
+                          </span>
+                        ))}
+                        {course.removalPending ? (
+                          <span className="cell-secondary">Removal requested, awaiting Coordinator decision</span>
+                        ) : null}
+                      </td>
+                      <td className="cell-nowrap">
+                        {seasonLabel(course.lastAttempt.term.season)} {course.lastAttempt.term.academicYear}
+                        <span className="cell-secondary">Grade {course.lastAttempt.grade || "—"}</span>
+                      </td>
+                      <td className="num">{course.creditHours}</td>
+                      <td>
+                        {course.inCurrentRegistration
+                          ? "Already being retaken"
+                          : course.offeredThisTerm
+                            ? "Offered"
+                            : `Not offered in ${term ? seasonLabel(term.season) : "this term"}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {details.mandatoryCourses.removedByApproval.length > 0 ? (
+              <div className="removed-courses">
+                <p className="detail-label">No longer mandatory (removal approved)</p>
+                <ul className="detail-list">
+                  {details.mandatoryCourses.removedByApproval.map((course) => (
+                    <li key={course.courseId}>
+                      <span className="detail-list-name">
+                        {course.code} · {course.name}
+                      </span>
+                      <span className="detail-list-meta">
+                        {course.reasons.map((reason) => REASON_LABELS[reason]).join(" and ")}
+                        {course.removalDecidedAt ? ` · approved ${formatDateTime(course.removalDecidedAt)}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="admin-panel" aria-labelledby="requests-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="requests-heading">Pending requests</h2>
+              <span className="section-meta">
+                {student.pendingRequests.length} pending
+              </span>
+            </div>
+            {student.pendingRequests.length === 0 ? (
+              <p className="admin-hint">This student has no pending requests.</p>
+            ) : (
+              <table className="group-table requests-table">
+                <caption className="visually-hidden">Pending requests</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Type</th>
+                    <th scope="col">Course</th>
+                    <th scope="col">Details</th>
+                    <th scope="col">Submitted</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {student.pendingRequests.map((request, index) => (
+                    <tr key={`${request.type}-${index}`}>
+                      <td>{labels.pendingRequestTypes[request.type] || request.type}</td>
+                      <td>
+                        {request.course ? (
+                          <>
+                            <span className="mono">{request.course.code}</span>
+                            <span className="cell-secondary">{request.course.name}</span>
+                          </>
+                        ) : (
+                          <span className="cell-muted">—</span>
+                        )}
+                      </td>
+                      <td>{request.detail}</td>
+                      <td className="cell-nowrap">
+                        {request.submittedAt ? formatDateTime(request.submittedAt) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      ) : null}
+    </AppPageShell>
+  );
+}
