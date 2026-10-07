@@ -93,9 +93,89 @@ export default function CoordinatorStudentsPage() {
       setAssignmentAdvisorEmail("");
       setAssignmentFeedback(null);
       setAccountFeedback(null);
+      setAvailableTemplates([]);
+      setSelectedTemplateId(response.data.schedule?.templateId || "");
+      setTemplateFeedback(null);
       setMessage("");
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to load student details."));
+    }
+  };
+
+  useEffect(() => {
+    if (!isCoordinator || selected?.studentType !== "NORMAL") return undefined;
+
+    let cancelled = false;
+    const loadTemplates = async () => {
+      setTemplateLoading(true);
+      setTemplateFeedback(null);
+      try {
+        const response = await listStandardScheduleTemplates({
+          major: selected.major,
+          semester: selected.currentSemester,
+          publicationStatus: "PUBLISHED",
+        });
+        if (!cancelled) {
+          setAvailableTemplates(response.data.templates || []);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setAvailableTemplates([]);
+          setTemplateFeedback({
+            type: "error",
+            text: getApiErrorMessage(error, "Unable to load published schedule templates."),
+          });
+        }
+      } finally {
+        if (!cancelled) setTemplateLoading(false);
+      }
+    };
+
+    void loadTemplates();
+    return () => {
+      cancelled = true;
+    };
+  }, [isCoordinator, selected]);
+
+  const assignSelectedTemplate = async (event) => {
+    event.preventDefault();
+    if (!selected || !selectedTemplateId) return;
+
+    setTemplateAssigning(true);
+    setTemplateFeedback(null);
+    try {
+      const response = await assignStandardScheduleToStudent(
+        selected.studentId,
+        selectedTemplateId
+      );
+      const result = response.data.result;
+      setSelected((current) => ({
+        ...current,
+        studyGroup: result.studyGroup,
+        schedule: {
+          ...(current.schedule || {}),
+          templateId: result.templateId,
+          status: result.status,
+          registeredCreditHours: result.registeredCreditHours,
+        },
+        workflow: {
+          ...(current.workflow || {}),
+          label: "Schedule Assigned",
+          blockingStep: null,
+        },
+      }));
+      await loadStudents(true);
+      setTemplateFeedback({
+        type: "success",
+        text: `${result.templateName || "Standard schedule"} assigned successfully to ${selected.fullName}.`,
+      });
+    } catch (error) {
+      setTemplateFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to assign the standard schedule."),
+      });
+    } finally {
+      setTemplateAssigning(false);
     }
   };
 
@@ -213,6 +293,9 @@ export default function CoordinatorStudentsPage() {
     "Swap Withdrawn",
     "Swap Expired",
   ];
+  const selectedTemplate = availableTemplates.find(
+    (template) => String(template._id) === String(selectedTemplateId)
+  );
 
   return (
     <AppPageShell
@@ -407,6 +490,87 @@ export default function CoordinatorStudentsPage() {
                   : selected.advisor ? "Reassign advisor" : "Assign advisor"}
               </button>
             </form>
+          ) : null}
+          {isCoordinator && selected.studentType === "NORMAL" ? (
+            <form
+              className="advisor-lookup-form"
+              onSubmit={assignSelectedTemplate}
+              style={{ marginTop: 18, alignItems: "flex-end" }}
+            >
+              <label>
+                Standard schedule group
+                <select
+                  value={selectedTemplateId}
+                  onChange={(event) => {
+                    setSelectedTemplateId(event.target.value);
+                    setTemplateFeedback(null);
+                  }}
+                  disabled={templateLoading || templateAssigning}
+                  required
+                >
+                  <option value="">
+                    {templateLoading
+                      ? "Loading published templates..."
+                      : "Select a published schedule group"}
+                  </option>
+                  {availableTemplates.map((template) => (
+                    <option key={template._id} value={template._id}>
+                      Group {template.groupNumber || template.studyGroup} ·{" "}
+                      {template.name || `${template.major} Semester ${template.semester}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="secondary-button"
+                type="submit"
+                disabled={templateLoading || templateAssigning || !selectedTemplateId}
+              >
+                {templateAssigning
+                  ? "Assigning..."
+                  : selected.schedule?.templateId
+                    ? "Reassign schedule group"
+                    : "Assign schedule group"}
+              </button>
+            </form>
+          ) : null}
+          {isCoordinator &&
+          selected.studentType === "NORMAL" &&
+          selectedTemplateId ? (
+            <div className="admin-hint" style={{ marginTop: 12 }}>
+              {selectedTemplate ? (
+                <>
+                  <strong>
+                    Preview: Group{" "}
+                    {selectedTemplate.groupNumber || selectedTemplate.studyGroup} ·{" "}
+                    {selectedTemplate.registeredCreditHours || 0} registered credit hours
+                  </strong>
+                  {selectedTemplate.courses?.length ? (
+                    <ul>
+                      {selectedTemplate.courses.map((course, index) => (
+                        <li key={`${course.course || course.courseOffering || index}`}>
+                          {course.courseCode ||
+                            course.courseName ||
+                            course.course?.code ||
+                            "Course"}{" "}
+                          ({course.creditHours || 0} credit hours)
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span> No courses are configured in this template.</span>
+                  )}
+                </>
+              ) : null}
+            </div>
+          ) : null}
+          {templateFeedback ? (
+            <p
+              className={`feedback feedback-${templateFeedback.type}`}
+              role={templateFeedback.type === "error" ? "alert" : "status"}
+            >
+              {templateFeedback.text}
+            </p>
           ) : null}
           {assignmentFeedback ? (
             <p

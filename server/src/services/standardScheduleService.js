@@ -54,6 +54,31 @@ const updateTemplate = async (coordinatorUser, templateId, data) => {
   });
 
   if (assignedStudentCount > 0) {
+    const parseGroupNumber = (value) => {
+      const numericValue = Number(value);
+      if (Number.isFinite(numericValue) && numericValue > 0) {
+        return numericValue;
+      }
+      const match = String(value || "").match(/\d+/);
+      return match ? Number(match[0]) : NaN;
+    };
+    const incomingGroupNumber = parseGroupNumber(
+      data.groupNumber !== undefined ? data.groupNumber : data.studyGroup
+    );
+    const currentGroupNumber = parseGroupNumber(
+      template.groupNumber || template.studyGroup
+    );
+
+    if (
+      Number.isFinite(incomingGroupNumber) &&
+      incomingGroupNumber !== currentGroupNumber
+    ) {
+      throw httpError(
+        400,
+        `Cannot change this template's study group because ${assignedStudentCount} student(s) currently have processed schedules linked to Group ${currentGroupNumber}. Reassign those students before changing the group.`
+      );
+    }
+
     // Unpublishing protection
     if (data.publicationStatus && data.publicationStatus === "DRAFT" && template.publicationStatus === "PUBLISHED") {
       throw httpError(
@@ -331,4 +356,3 @@ module.exports = {
   deleteTemplate,
   assignNormalStudent,
 };
-

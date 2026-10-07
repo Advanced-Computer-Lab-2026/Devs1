@@ -5,6 +5,7 @@ const {
   getTemplateById,
   deleteTemplate,
 } = require("../services/standardScheduleService");
+const Schedule = require("../models/Schedule");
 
 // Requirement 28: Coordinator creates a standard schedule template
 const createStandardScheduleTemplate = async (req, res) => {
@@ -58,7 +59,10 @@ const listStandardScheduleTemplates = async (req, res) => {
 const getStandardScheduleTemplate = async (req, res) => {
   try {
     const template = await getTemplateById(req.params.templateId);
-    res.status(200).json(template);
+    const assignedStudentsCount = await Schedule.countDocuments({
+      standardScheduleTemplate: req.params.templateId,
+    });
+    res.status(200).json({ template, assignedStudentsCount });
   } catch (error) {
     if (!error.statusCode) console.error("Get template error:", error);
     res.status(error.statusCode || 500).json({
@@ -87,4 +91,3 @@ module.exports = {
   getStandardScheduleTemplate,
   deleteStandardScheduleTemplate,
 };
-

@@ -83,10 +83,10 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     academicTerm,
     major,
     semester: semNum,
-    $or: [{ studyGroup: groupString }, { groupNumber: parsedGroupNumber }],
+    groupNumber: parsedGroupNumber,
   };
-  if (excludeTemplateId) {
-    duplicateQuery._id = { $ne: excludeTemplateId };
+  if (excludeTemplateId && mongoose.Types.ObjectId.isValid(excludeTemplateId)) {
+    duplicateQuery._id = { $ne: new mongoose.Types.ObjectId(excludeTemplateId) };
   }
   const existingDuplicate = await StandardScheduleTemplate.findOne(duplicateQuery);
   if (existingDuplicate) {
@@ -236,4 +236,3 @@ module.exports = {
   validateStandardScheduleTemplateData,
   httpError,
 };
-

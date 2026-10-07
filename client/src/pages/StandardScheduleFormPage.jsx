@@ -14,6 +14,12 @@ import "./coordinator.css";
 
 const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
 
+const offeringId = (offering) => offering.id || offering._id;
+const offeringCourse = (offering) =>
+  typeof offering.course === "object"
+    ? offering.course
+    : offering.courseDetails || {};
+
 export default function StandardScheduleFormPage() {
   const { templateId } = useParams();
   const isEditing = Boolean(templateId);
@@ -166,14 +172,15 @@ export default function StandardScheduleFormPage() {
     setSelectedCourses((current) =>
       current.map((item) => {
         const offering = availableOfferings.find(
-          (o) => String(o._id) === String(item.courseOfferingId)
+          (o) => String(offeringId(o)) === String(item.courseOfferingId)
         );
-        if (offering && offering.course) {
+        if (offering) {
+          const course = offeringCourse(offering);
           return {
             ...item,
-            courseCode: offering.course.code,
-            courseName: offering.course.name,
-            creditHours: item.creditHours || offering.course.creditHours || 0,
+            courseCode: course.code || "",
+            courseName: course.name || "",
+            creditHours: item.creditHours || course.creditHours || 0,
           };
         }
         return item;
@@ -191,7 +198,7 @@ export default function StandardScheduleFormPage() {
     const slots = [];
     selectedCourses.forEach((sc) => {
       const offering = availableOfferings.find(
-        (o) => String(o._id) === String(sc.courseOfferingId)
+        (o) => String(offeringId(o)) === String(sc.courseOfferingId)
       );
       if (!offering || !offering.groups) return;
 
@@ -202,7 +209,7 @@ export default function StandardScheduleFormPage() {
         );
         if (group) {
           slots.push({
-            courseCode: sc.courseCode || offering.course?.code,
+            courseCode: sc.courseCode || offeringCourse(offering).code,
             type,
             groupNumber: group.groupNumber,
             day: group.day,
@@ -243,11 +250,12 @@ export default function StandardScheduleFormPage() {
   };
 
   const handleToggleCourse = (offering) => {
-    const courseId = offering.course?._id || offering.course;
-    const offeringId = offering._id;
+    const course = offeringCourse(offering);
+    const courseId = course._id || offering.course;
+    const selectedOfferingId = offeringId(offering);
 
     const existsIndex = selectedCourses.findIndex(
-      (c) => String(c.courseOfferingId) === String(offeringId)
+      (c) => String(c.courseOfferingId) === String(selectedOfferingId)
     );
 
     if (existsIndex >= 0) {
@@ -263,10 +271,10 @@ export default function StandardScheduleFormPage() {
         ...cur,
         {
           courseId,
-          courseOfferingId: offeringId,
-          courseCode: offering.course?.code || "",
-          courseName: offering.course?.name || "",
-          creditHours: offering.course?.creditHours || 0,
+          courseOfferingId: selectedOfferingId,
+          courseCode: course.code || "",
+          courseName: course.name || "",
+          creditHours: course.creditHours || 0,
           lectureGroupNumber: lectureGroup ? lectureGroup.groupNumber : "",
           tutorialGroupNumber: tutorialGroup ? tutorialGroup.groupNumber : "",
           labGroupNumber: labGroup ? labGroup.groupNumber : "",
@@ -405,8 +413,9 @@ export default function StandardScheduleFormPage() {
           </h3>
           <p className="admin-hint" style={{ margin: 0 }}>
             This published template is actively assigned to {assignedStudentsCount} student(s).
-            To protect existing student records and timetable stability, modifying courses or
-            unpublishing will require reassigning these students first.
+            To protect existing student records and timetable stability, modifying courses,
+            changing the group number, or unpublishing will require reassigning these students
+            first.
           </p>
         </div>
       ) : null}
@@ -483,6 +492,7 @@ export default function StandardScheduleFormPage() {
                 max="99"
                 value={formData.groupNumber}
                 onChange={handleInputChange}
+                disabled={isEditing && assignedStudentsCount > 0}
                 required
               />
             </label>
@@ -580,11 +590,12 @@ export default function StandardScheduleFormPage() {
             <div style={{ display: "grid", gap: 14 }}>
               {availableOfferings.map((offering) => {
                 const isSelected = selectedCourses.some(
-                  (c) => String(c.courseOfferingId) === String(offering._id)
+                  (c) => String(c.courseOfferingId) === String(offeringId(offering))
                 );
                 const currentSelection = selectedCourses.find(
-                  (c) => String(c.courseOfferingId) === String(offering._id)
+                  (c) => String(c.courseOfferingId) === String(offeringId(offering))
                 );
+                const course = offeringCourse(offering);
 
                 const lectureGroups = offering.groups?.filter((g) => g.type === "LECTURE") || [];
                 const tutorialGroups =
@@ -593,7 +604,7 @@ export default function StandardScheduleFormPage() {
 
                 return (
                   <div
-                    key={offering._id}
+                    key={offeringId(offering)}
                     style={{
                       border: isSelected
                         ? "2px solid var(--ui-accent)"
@@ -630,7 +641,8 @@ export default function StandardScheduleFormPage() {
                           style={{ width: 18, height: 18, cursor: "pointer" }}
                         />
                         <span>
-                          <strong>{offering.course?.code}</strong> · {offering.course?.name}
+                          <strong>{course.code || "Unknown course"}</strong> ·{" "}
+                          {course.name || "Course details unavailable"}
                         </span>
                       </label>
                       <span
@@ -642,7 +654,7 @@ export default function StandardScheduleFormPage() {
                           borderRadius: 4,
                         }}
                       >
-                        {offering.course?.creditHours} Credit Hours
+                        {course.creditHours || 0} Credit Hours
                       </span>
                     </div>
 
@@ -664,7 +676,7 @@ export default function StandardScheduleFormPage() {
                               value={currentSelection.lectureGroupNumber}
                               onChange={(e) =>
                                 handleUpdateCourseGroup(
-                                  offering._id,
+                                  offeringId(offering),
                                   "lectureGroupNumber",
                                   e.target.value
                                 )
@@ -672,7 +684,7 @@ export default function StandardScheduleFormPage() {
                             >
                               <option value="">None</option>
                               {lectureGroups.map((lg) => (
-                                <option key={lg._id} value={lg.groupNumber}>
+                                <option key={lg.id || lg._id} value={lg.groupNumber}>
                                   Group {lg.groupNumber} ({lg.day} {lg.startTime}–{lg.endTime} ·{" "}
                                   {lg.room})
                                 </option>
@@ -688,7 +700,7 @@ export default function StandardScheduleFormPage() {
                               value={currentSelection.tutorialGroupNumber}
                               onChange={(e) =>
                                 handleUpdateCourseGroup(
-                                  offering._id,
+                                  offeringId(offering),
                                   "tutorialGroupNumber",
                                   e.target.value
                                 )
@@ -696,7 +708,7 @@ export default function StandardScheduleFormPage() {
                             >
                               <option value="">None</option>
                               {tutorialGroups.map((tg) => (
-                                <option key={tg._id} value={tg.groupNumber}>
+                                <option key={tg.id || tg._id} value={tg.groupNumber}>
                                   Group {tg.groupNumber} ({tg.day} {tg.startTime}–{tg.endTime} ·{" "}
                                   {tg.room})
                                 </option>
@@ -712,7 +724,7 @@ export default function StandardScheduleFormPage() {
                               value={currentSelection.labGroupNumber}
                               onChange={(e) =>
                                 handleUpdateCourseGroup(
-                                  offering._id,
+                                  offeringId(offering),
                                   "labGroupNumber",
                                   e.target.value
                                 )
@@ -720,7 +732,7 @@ export default function StandardScheduleFormPage() {
                             >
                               <option value="">None</option>
                               {labGroups.map((lbg) => (
-                                <option key={lbg._id} value={lbg.groupNumber}>
+                                <option key={lbg.id || lbg._id} value={lbg.groupNumber}>
                                   Group {lbg.groupNumber} ({lbg.day} {lbg.startTime}–{lbg.endTime} ·{" "}
                                   {lbg.room})
                                 </option>
@@ -762,4 +774,3 @@ export default function StandardScheduleFormPage() {
     </AppPageShell>
   );
 }
-
