@@ -178,3 +178,57 @@
   .history-table { display: block; overflow-x: auto; table-layout: auto; }
   .cell-action { text-align: left; }
 }
+
+/* Search, filters and advising details (requirements 51-53). */
+.filter-clear { display: flex; align-items: flex-end; }
+.filter-clear .secondary-button { width: 100%; min-height: 42px; }
+.filter-clear .secondary-button:disabled { cursor: default; opacity: 0.5; }
+
+.advising-table.is-refreshing { opacity: 0.55; transition: opacity 120ms ease; }
+.student-link { color: var(--navy); text-decoration: none; }
+.student-link:hover { color: var(--blue); text-decoration: underline; }
+
+.page-heading-actions .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.mono-value { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 16px; }
+
+.advising-overview {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr;
+  gap: 20px;
+}
+
+.reason-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.reason-chip {
+  border-radius: 4px;
+  padding: 5px 9px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font: 700 11px "Avenir Next", "Trebuchet MS", sans-serif;
+}
+
+.requests-table { margin-top: 14px; }
+.requests-table td { vertical-align: top; }
+
+@media (max-width: 720px) {
+  .advising-overview { grid-template-columns: 1fr; }
+  .requests-table { display: block; overflow-x: auto; }
+}
+
+/* The shared .secondary-button keeps a light background in dark mode; these use
+   the theme tokens so they read correctly in both themes. */
+.filter-clear .secondary-button,
+.page-heading-actions .secondary-button {
+  border: 1px solid var(--line);
+  background: var(--ui-panel-raised, var(--surface));
+  color: var(--ink);
+}
+.filter-clear .secondary-button:not(:disabled):hover,
+.page-heading-actions .secondary-button:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}

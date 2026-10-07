@@ -1,5 +1,8 @@
 const Advisor = require("../models/Advisor");
-const { listAdvisingStudents } = require("../services/advisingStudentService");
+const {
+  listAdvisingStudents,
+  getAdvisingStudentDetails,
+} = require("../services/advisingStudentService");
 const { getAcademicHistory } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
 const { getStudentWallet } = require("../services/walletService");
@@ -7,14 +10,35 @@ const { getStudentWallet } = require("../services/walletService");
   
 
   
-// Requirement 50.
+const LIST_FILTERS = ["search", "advisor", "major", "advisingReason", "scheduleStatus", "pendingRequestType"];
+
+// Requirements 50-52: the list, narrowed by the optional search and filters.
 const getAdvisingStudents = async (req, res) => {
   try {
-    const result = await listAdvisingStudents({ currentAdvisorId: req.advisor?._id });
+    const filters = Object.fromEntries(
+      LIST_FILTERS.filter((key) => typeof req.query[key] === "string" && req.query[key].trim())
+        .map((key) => [key, req.query[key].trim()])
+    );
+    const result = await listAdvisingStudents({ currentAdvisorId: req.advisor?._id, filters });
     res.status(200).json({ count: result.students.length, ...result });
   } catch (error) {
     console.error("Failed to list advising students:", error);
     res.status(500).json({ message: "Unable to load advising students." });
+  }
+};
+
+// Requirement 53.
+const getAdvisingStudent = async (req, res) => {
+  try {
+    const details = await getAdvisingStudentDetails(req.params.studentId, {
+      currentAdvisorId: req.advisor?._id,
+    });
+    res.status(200).json(details);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load advising student:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the student's advising details.",
+    });
   }
 };
 
@@ -89,6 +113,7 @@ const requireActiveAdvisor = async (req, res, next) => {
 
 module.exports = {
   getAdvisingStudents,
+  getAdvisingStudent,
   getStudentAcademicHistory,
   downloadTranscriptPdf,
   getMyWallet,

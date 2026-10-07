@@ -1,7 +1,11 @@
 import api from "./axios";
 
-// Requirement 50.
-export const listAdvisingStudents = () => api.get("/api/advising-students");
+// Requirements 50-52. `params` carries the optional search and filters.
+export const listAdvisingStudents = (params = {}) => api.get("/api/advising-students", { params });
+
+// Requirement 53.
+export const getAdvisingStudent = (studentId) =>
+  api.get(`/api/advising-students/${encodeURIComponent(studentId)}`);
 
 // Requirement 54. Without a student ID the signed-in advising student's own
 // history is returned; the server rejects any other combination.
