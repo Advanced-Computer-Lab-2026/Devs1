@@ -148,6 +148,17 @@ const listStudents = async (filters = {}) => {
       id, userId: String(student.user._id), studentId: student.studentId, fullName: student.user.fullName, email: student.user.email,
       studentType: student.studentType, major: student.major, currentSemester: student.currentSemester,
       academicStanding: student.academicStanding, accountStatus: student.user.accountStatus,
+      studyGroup: student.studyGroup || (schedule?.studyGroup ? `Group ${schedule.studyGroup}` : null),
+      schedule: schedule
+        ? {
+            scheduleId: String(schedule._id),
+            scheduleType: schedule.scheduleType,
+            status: schedule.status,
+            studyGroup: schedule.studyGroup,
+            templateId: schedule.standardScheduleTemplate ? String(schedule.standardScheduleTemplate) : null,
+            registeredCreditHours: schedule.registeredCreditHours,
+          }
+        : null,
       advisor: advisorUser ? { id: String(assignment.advisor._id), fullName: advisorUser.fullName, email: advisorUser.email } : null,
       workflow,
       lastUpdatedAt: [student.createdAt, assignment?.updatedAt, schedule?.updatedAt, swap?.updatedAt,

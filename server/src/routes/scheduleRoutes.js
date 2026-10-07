@@ -1,7 +1,10 @@
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
-const { getCurrentSchedule } = require("../controllers/scheduleController");
+const {
+  getCurrentSchedule,
+  getRegisteredCourses,
+} = require("../controllers/scheduleController");
 
 const router = express.Router();
 
@@ -16,12 +19,27 @@ router.get(
   getCurrentSchedule
 );
 
+// Requirement 32: Signed-in student views their registered courses and credit hours
+router.get(
+  "/me/registered-courses",
+  requireRole("STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  getRegisteredCourses
+);
+
 // Requirement 31: Advisor, Coordinator, or Administrator views an advising
 // student's schedule by GUC student ID (XX-XXXXX)
 router.get(
   "/:studentId/current",
   requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
   getCurrentSchedule
+);
+
+// Requirement 32: Advisor, Coordinator, or Administrator views a
+// student's registered courses and credit hours
+router.get(
+  "/:studentId/registered-courses",
+  requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  getRegisteredCourses
 );
 
 module.exports = router;

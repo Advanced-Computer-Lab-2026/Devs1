@@ -90,11 +90,34 @@ const changeAdvisorMembership = async (req, res) => {
   }
 };
 
+const { assignNormalStudent } = require("../services/standardScheduleService");
+
+// Requirement 30: Coordinator assigns or reassigns a standard schedule template to a normal student.
+const assignStandardScheduleToStudent = async (req, res) => {
+  try {
+    const result = await assignNormalStudent(
+      req.user,
+      req.params.studentId,
+      req.body?.templateId
+    );
+    return res.status(200).json({
+      message: `Normal student assigned to standard schedule group ${result.studyGroup} successfully.`,
+      result,
+    });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to assign standard schedule:", error);
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to assign standard schedule.",
+    });
+  }
+};
+
 module.exports = {
   getStudents,
   getStudent,
   updateUserAccount,
   lookupAdvisor,
   assignAdvisorToStudent,
+  assignStandardScheduleToStudent,
   changeAdvisorMembership,
 };

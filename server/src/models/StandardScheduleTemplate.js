@@ -58,6 +58,18 @@ const standardScheduleTemplateSchema = new mongoose.Schema(
       default: [],
     },
 
+    name: {
+      type: String,
+      trim: true,
+    },
+
+    registeredCreditHours: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+    },
+
     publicationStatus: {
       type: String,
       enum: ["DRAFT", "PUBLISHED"],
@@ -80,6 +92,13 @@ standardScheduleTemplateSchema.index(
   },
   { unique: true }
 );
+
+standardScheduleTemplateSchema.index({
+  academicTerm: 1,
+  major: 1,
+  semester: 1,
+  publicationStatus: 1,
+});
 
 module.exports = mongoose.model(
   "StandardScheduleTemplate",

@@ -67,6 +67,10 @@ const studentSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    studyGroup: {
+      type: String,
+      trim: true,
+    },
     advisingReasons: [
       {
         type: String,

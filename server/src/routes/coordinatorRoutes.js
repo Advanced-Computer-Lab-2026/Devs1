@@ -7,6 +7,7 @@ const {
   updateUserAccount,
   lookupAdvisor,
   assignAdvisorToStudent,
+  assignStandardScheduleToStudent,
   changeAdvisorMembership,
 } = require("../controllers/coordinatorStudentController");
 
@@ -25,6 +26,13 @@ router.put(
   "/students/:studentId/advisor-assignment",
   requireRole("COORDINATOR"),
   assignAdvisorToStudent
+);
+
+// Requirement 30: coordinators assign or reassign a standard schedule template to a normal student.
+router.put(
+  "/students/:studentId/standard-schedule",
+  requireRole("COORDINATOR"),
+  assignStandardScheduleToStudent
 );
 
 // Requirement 10: administrator account control preserves student history.

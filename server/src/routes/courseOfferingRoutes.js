@@ -23,12 +23,13 @@ const router = express.Router();
 
 
 const administratorOnly = requireRole("ADMINISTRATOR");
+const adminOrCoordinator = requireRole("ADMINISTRATOR", "COORDINATOR");
 
-router.get("/", authMiddleware, administratorOnly, validateListOfferingsQuery, list);
+router.get("/", authMiddleware, adminOrCoordinator, validateListOfferingsQuery, list);
 router.get(
   "/:offeringId",
   authMiddleware,
-  administratorOnly,
+  adminOrCoordinator,
   validateOfferingParams,
   getById
 );

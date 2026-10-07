@@ -294,6 +294,91 @@ const getStudentSchedule = async (viewer, studentId) => {
   };
 };
 
+// Requirement 32: Student views registered courses and credit hours
+// Roles: NORMAL STUDENT and ADVISING STUDENT (plus authorized advisors/administrators)
+const getStudentRegisteredCourses = async (viewer, studentId) => {
+  const { student } = await resolveStudentAndValidateAccess(viewer, studentId);
+  const currentTerm = await getCurrentActiveAcademicTerm();
+
+  if (!currentTerm) {
+    throw httpError(503, "No active academic term is currently set. Please contact administration.");
+  }
+
+  const schedule = await Schedule.findOne({
+    student: student._id,
+    academicTerm: currentTerm._id,
+  });
+
+  if (!schedule) {
+    return {
+      scheduleId: null,
+      studentId: String(student._id),
+      studentGucId: student.studentId,
+      studentName: student.user?.fullName || "",
+      academicTerm: {
+        id: String(currentTerm._id),
+        academicYear: currentTerm.academicYear,
+        season: currentTerm.season,
+      },
+      status: "NOT_STARTED",
+      scheduleType: null,
+      courses: [],
+      totalRegisteredCreditHours: 0,
+      registeredCreditHours: 0,
+      message: "No registered schedule found for the current academic term.",
+    };
+  }
+
+  // Check access permissions using same visibility rules as Requirement 31
+  if (!canViewSchedule(viewer, student, schedule)) {
+    throw httpError(403, "You do not have permission to view this schedule.");
+  }
+
+  const courseIds = [...new Set(schedule.entries.map((e) => String(e.course)))];
+  const courses = await Course.find({ _id: { $in: courseIds } }).lean();
+  const courseMap = new Map(courses.map((c) => [String(c._id), c]));
+
+  const coursesData = [];
+  let calculatedTotalHours = 0;
+
+  for (const entry of schedule.entries) {
+    const course = courseMap.get(String(entry.course));
+    if (!course) continue;
+
+    const creditHours = Number(entry.creditHours ?? course.creditHours ?? 0);
+    calculatedTotalHours += creditHours;
+
+    coursesData.push({
+      courseId: String(entry.course),
+      code: course.code,
+      name: course.name,
+      creditHours,
+      lectureGroupNumber: entry.lectureGroupNumber || null,
+      tutorialGroupNumber: entry.tutorialGroupNumber || null,
+      labGroupNumber: entry.labGroupNumber || null,
+      isMandatory: Boolean(entry.isMandatory),
+    });
+  }
+
+  return {
+    scheduleId: String(schedule._id),
+    studentId: String(student._id),
+    studentGucId: student.studentId,
+    studentName: student.user?.fullName || "",
+    academicTerm: {
+      id: String(currentTerm._id),
+      academicYear: currentTerm.academicYear,
+      season: currentTerm.season,
+    },
+    status: schedule.status,
+    scheduleType: schedule.scheduleType,
+    courses: coursesData,
+    totalRegisteredCreditHours: calculatedTotalHours,
+    registeredCreditHours: calculatedTotalHours,
+  };
+};
+
 module.exports = {
   getStudentSchedule,
+  getStudentRegisteredCourses,
 };

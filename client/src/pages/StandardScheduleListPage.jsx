@@ -1,0 +1,274 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { getApiErrorMessage } from "../api/authApi";
+import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
+import { listStandardSchedules } from "../api/standardScheduleApi";
+import AppPageShell from "./AppPageShell";
+import { MAJORS, statusLabel } from "./courseOfferingConstants";
+import "./coordinator.css";
+
+const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
+
+export default function StandardScheduleListPage() {
+  const location = useLocation();
+  const [terms, setTerms] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [filters, setFilters] = useState({
+    academicTerm: "",
+    major: "",
+    semester: "",
+    publicationStatus: "",
+  });
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState(location.state?.message || "");
+
+  // Load available academic terms on mount
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTerms = async () => {
+      try {
+        const termsRes = await getAcademicTerms();
+        const availableTerms = termsRes.data.terms || [];
+        if (cancelled) return;
+        setTerms(availableTerms);
+
+        let defaultTermId = "";
+        try {
+          const activeRes = await getActiveAcademicTerm();
+          defaultTermId = activeRes.data.term?._id || "";
+        } catch {
+          if (availableTerms.length > 0) {
+            defaultTermId = availableTerms[0]._id;
+          }
+        }
+
+        if (defaultTermId) {
+          setFilters((cur) => ({ ...cur, academicTerm: defaultTermId }));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setMessage(getApiErrorMessage(err, "Unable to load academic terms."));
+        }
+      }
+    };
+
+    void loadTerms();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Fetch templates whenever filters change
+  const fetchTemplates = useCallback(async () => {
+    setLoading(true);
+    try {
+      const activeFilters = Object.fromEntries(
+        Object.entries(filters).filter(([, v]) => v !== "")
+      );
+      const res = await listStandardSchedules(activeFilters);
+      setTemplates(res.data.templates || []);
+      setMessage("");
+    } catch (err) {
+      setMessage(getApiErrorMessage(err, "Unable to load standard schedule templates."));
+    } finally {
+      setLoading(false);
+    }
+  }, [filters]);
+
+  useEffect(() => {
+    void fetchTemplates();
+  }, [fetchTemplates]);
+
+  const handleFilterChange = (e) => {
+    const { name, value } = e.target;
+    setFilters((cur) => ({ ...cur, [name]: value }));
+  };
+
+  return (
+    <AppPageShell
+      eyebrow="COORDINATOR · SCHEDULE TEMPLATES"
+      title="Standard schedule templates."
+      description="Create and manage published standard schedule templates for normal students by major, semester, and study group."
+      backTo="/home"
+      backLabel="Home"
+      actions={
+        <Link to="/coordinator/standard-schedules/new" className="primary-button">
+          Create Template <span aria-hidden="true">+</span>
+        </Link>
+      }
+      wide
+    >
+      {message ? (
+        <div className="feedback feedback-error" role="alert" style={{ marginBottom: 16 }}>
+          {message}
+        </div>
+      ) : null}
+
+      {/* Filter panel */}
+      <div className="coordinator-filters" style={{ marginBottom: 20 }}>
+        <label>
+          Academic term
+          <select
+            name="academicTerm"
+            value={filters.academicTerm}
+            onChange={handleFilterChange}
+          >
+            <option value="">All terms</option>
+            {terms.map((t) => (
+              <option key={t._id} value={t._id}>
+                {termLabel(t)} {t.status === "ACTIVE" ? "(Active)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Major
+          <select name="major" value={filters.major} onChange={handleFilterChange}>
+            <option value="">All majors</option>
+            {MAJORS.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Semester
+          <select name="semester" value={filters.semester} onChange={handleFilterChange}>
+            <option value="">All semesters</option>
+            {[...Array(10)].map((_, i) => (
+              <option key={i + 1} value={i + 1}>
+                Semester {i + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Status
+          <select
+            name="publicationStatus"
+            value={filters.publicationStatus}
+            onChange={handleFilterChange}
+          >
+            <option value="">All statuses</option>
+            <option value="DRAFT">Draft</option>
+            <option value="PUBLISHED">Published</option>
+          </select>
+        </label>
+      </div>
+
+      {/* Templates list panel */}
+      <section className="admin-panel coordinator-table-panel">
+        <div className="directory-summary">
+          <h2>Templates ({templates.length})</h2>
+          <span>{loading ? "Loading…" : `${templates.length} templates found`}</span>
+        </div>
+
+        {loading ? (
+          <p className="admin-hint loading-indicator">Loading standard templates…</p>
+        ) : templates.length === 0 ? (
+          <div style={{ padding: "24px 0", textAlign: "center" }}>
+            <p className="admin-hint">
+              No standard schedule templates found matching the current filters.
+            </p>
+            <Link
+              to="/coordinator/standard-schedules/new"
+              className="secondary-button"
+              style={{ marginTop: 12, display: "inline-block" }}
+            >
+              Create your first template
+            </Link>
+          </div>
+        ) : (
+          <div className="coordinator-table-scroll">
+            <table className="group-table advising-table coordinator-table">
+              <thead>
+                <tr>
+                  <th>Study Group</th>
+                  <th>Major & Semester</th>
+                  <th>Academic Term</th>
+                  <th>Courses</th>
+                  <th>Credit Hours</th>
+                  <th>Status</th>
+                  <th>Assigned Students</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {templates.map((tmpl) => (
+                  <tr key={tmpl._id}>
+                    <td>
+                      <strong>Group {tmpl.groupNumber || tmpl.studyGroup}</strong>
+                      {tmpl.name ? (
+                        <div style={{ fontSize: "0.82rem", color: "var(--ui-muted)" }}>
+                          {tmpl.name}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td>
+                      {tmpl.major} · Semester {tmpl.semester}
+                    </td>
+                    <td>
+                      {tmpl.academicTerm
+                        ? `${tmpl.academicTerm.academicYear} ${statusLabel(
+                            tmpl.academicTerm.season || ""
+                          )}`
+                        : "—"}
+                    </td>
+                    <td>
+                      {tmpl.courses?.length || 0} course
+                      {(tmpl.courses?.length || 0) === 1 ? "" : "s"}
+                    </td>
+                    <td>
+                      <strong>{tmpl.registeredCreditHours || 0}</strong> hrs
+                    </td>
+                    <td>
+                      <span
+                        className={`status-badge ${
+                          tmpl.publicationStatus === "PUBLISHED" ? "is-published" : "is-draft"
+                        }`}
+                        style={{
+                          padding: "3px 8px",
+                          borderRadius: "4px",
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          background:
+                            tmpl.publicationStatus === "PUBLISHED"
+                              ? "rgba(86, 199, 160, 0.16)"
+                              : "rgba(255, 193, 7, 0.16)",
+                          color:
+                            tmpl.publicationStatus === "PUBLISHED" ? "#56c7a0" : "#ffc107",
+                        }}
+                      >
+                        {tmpl.publicationStatus}
+                      </span>
+                    </td>
+                    <td>
+                      {tmpl.assignedStudentsCount || 0} student
+                      {(tmpl.assignedStudentsCount || 0) === 1 ? "" : "s"}
+                    </td>
+                    <td>
+                      <Link
+                        to={`/coordinator/standard-schedules/${tmpl._id}/edit`}
+                        className="secondary-button directory-detail-button"
+                        style={{ padding: "5px 12px", fontSize: "0.85rem" }}
+                      >
+                        Edit / View
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </AppPageShell>
+  );
+}
+

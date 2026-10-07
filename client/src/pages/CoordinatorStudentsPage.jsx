@@ -3,12 +3,14 @@ import { getApiErrorMessage } from "../api/authApi";
 import {
   addAdvisor,
   assignAdvisorToStudent,
+  assignStandardScheduleToStudent,
   getCoordinatorStudent,
   listCoordinatorStudents,
   lookupAdvisor,
   removeAdvisor,
   updateAccountStatus,
 } from "../api/coordinatorApi";
+import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import "./coordinator.css";
@@ -20,6 +22,7 @@ import "./coordinator.css";
 // Requirement 10: administrators activate or deactivate an account without removing records.
 // Requirements 11-12: coordinators add and remove advisors by GUC email.
 // Requirement 14: coordinators assign or reassign advisors for advising students.
+// Requirement 30: coordinators assign or reassign normal students to standard schedule groups.
 export default function CoordinatorStudentsPage() {
   const { user } = useAuth();
   const isAdministrator = user?.role === "ADMINISTRATOR";
@@ -46,6 +49,11 @@ export default function CoordinatorStudentsPage() {
   const [assignmentFeedback, setAssignmentFeedback] = useState(null);
   const [accountFeedback, setAccountFeedback] = useState(null);
   const [accountLoading, setAccountLoading] = useState(false);
+  const [availableTemplates, setAvailableTemplates] = useState([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [templateLoading, setTemplateLoading] = useState(false);
+  const [templateAssigning, setTemplateAssigning] = useState(false);
+  const [templateFeedback, setTemplateFeedback] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
 

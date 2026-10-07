@@ -11,6 +11,8 @@ import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import WalletPage from "./pages/WalletPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
+import StandardScheduleListPage from "./pages/StandardScheduleListPage";
+import StandardScheduleFormPage from "./pages/StandardScheduleFormPage";
 import SchedulePage from "./pages/SchedulePage";
 import AdminHomePage from "./pages/AdminHomePage";
 import "./App.css";
@@ -264,6 +266,17 @@ function HomePage() {
             </Link>
           </div>
         ) : null}
+        {(isAdministrator || isCoordinator) ? (
+          <div className="admin-action-card">
+            <div>
+              <h3>Standard Schedule Templates</h3>
+              <p>Configure standard weekly schedule templates, course offerings, and assign normal students.</p>
+            </div>
+            <Link to="/coordinator/standard-schedules" className="admin-nav-button">
+              Manage Templates <span>→</span>
+            </Link>
+          </div>
+        ) : null}
         <div className="identity-card">
           <div className="avatar">{user.fullName.charAt(0)}</div>
           <div>
@@ -469,6 +482,30 @@ function App() {
         element={
           <RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}>
             <CoordinatorStudentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/coordinator/standard-schedules"
+        element={
+          <RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}>
+            <StandardScheduleListPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/coordinator/standard-schedules/new"
+        element={
+          <RoleRoute roles={["COORDINATOR"]}>
+            <StandardScheduleFormPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/coordinator/standard-schedules/:templateId/edit"
+        element={
+          <RoleRoute roles={["COORDINATOR"]}>
+            <StandardScheduleFormPage />
           </RoleRoute>
         }
       />

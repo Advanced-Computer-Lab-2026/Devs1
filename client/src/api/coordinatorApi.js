@@ -15,3 +15,6 @@ export const removeAdvisor = (email) => api.delete("/api/coordinator/advisors", 
 // Requirement 14: assign or reassign an active advisor to an advising student.
 export const assignAdvisorToStudent = (studentId, email) =>
   api.put(`/api/coordinator/students/${encodeURIComponent(studentId)}/advisor-assignment`, { email });
+// Requirement 30: coordinators assign or reassign a standard schedule template to a normal student.
+export const assignStandardScheduleToStudent = (studentId, templateId) =>
+  api.put(`/api/coordinator/students/${encodeURIComponent(studentId)}/standard-schedule`, { templateId });
