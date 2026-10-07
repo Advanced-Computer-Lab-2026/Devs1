@@ -96,17 +96,47 @@ export default function AdvisingStudentsPage() {
   const options = result?.filterOptions;
   const me = options?.advisors.find((advisor) => advisor.isMe);
   const academicTerm = result?.academicTerm;
+  const summary = result?.summary;
 
   return (
     <AppPageShell
       eyebrow="ADVISING"
       title="Advising students."
-      description="All advising students, including those assigned to other Advisors. Search and filter the list, then open a student to see their advising details."
+      description="All advising students, including those assigned to other Advisors. Workflow status is calculated from each student's schedule and pending requests for the current term. Search and filter the list, then open a student to see their advising details."
       backTo="/home"
       backLabel="Home"
       wide
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+
+      {summary ? (
+        <div className="stat-row" aria-label="Summary">
+          <div className="stat-tile">
+            <p className="detail-label">Advising students</p>
+            <p className="detail-value">{result.total}</p>
+          </div>
+          {summary.assignedToMe > 0 ? (
+            <div className="stat-tile">
+              <p className="detail-label">Assigned to me</p>
+              <p className="detail-value">{summary.assignedToMe}</p>
+            </div>
+          ) : null}
+          <div className="stat-tile">
+            <p className="detail-label">Waiting on a step</p>
+            <p className="detail-value">{summary.waitingOnStep}</p>
+          </div>
+          <div className="stat-tile">
+            <p className="detail-label">Without an advisor</p>
+            <p className="detail-value">{summary.withoutAdvisor}</p>
+          </div>
+          <div className="stat-tile">
+            <p className="detail-label">Current term</p>
+            <p className="detail-value">
+              {academicTerm ? `${seasonLabel(academicTerm.season)} ${academicTerm.academicYear}` : "None"}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <section className="admin-panel coordinator-filters" aria-label="Search and filter advising students">
         <label className="coordinator-search">
@@ -227,7 +257,7 @@ export default function AdvisingStudentsPage() {
                   <th scope="col">Workflow status</th>
                   <th scope="col">Blocking step</th>
                   <th scope="col">Last update</th>
-                  <th scope="col"><span className="visually-hidden">Details</span></th>
+                  <th scope="col"><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -291,6 +321,18 @@ export default function AdvisingStudentsPage() {
                       <td className="cell-action">
                         <Link className="text-link" to={detailsLink} state={{ from: location.search }}>
                           Open details <span aria-hidden="true">→</span>
+                        </Link>
+                        <Link
+                          className="text-link"
+                          to={`/advising/students/${student.studentId}/academic-history`}
+                        >
+                          Academic history <span aria-hidden="true">→</span>
+                        </Link>
+                        <Link
+                          className="text-link"
+                          to={`/advising/students/${student.studentId}/schedule`}
+                        >
+                          Schedule <span aria-hidden="true">→</span>
                         </Link>
                       </td>
                     </tr>

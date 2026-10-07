@@ -464,6 +464,13 @@ const listAdvisingStudents = async ({ currentAdvisorId, filters = {} } = {}) => 
   return {
     academicTerm: termSummary(term),
     total: allRows.length,
+    // Requirement 50 summary counts, taken from every advising student so they
+    // stay the same whatever search or filters are applied.
+    summary: {
+      assignedToMe: allRows.filter((row) => row.isMyStudent).length,
+      waitingOnStep: allRows.filter((row) => row.workflow.blockingStep).length,
+      withoutAdvisor: allRows.filter((row) => !row.advisor).length,
+    },
     students: rows.map(({ pendingRequests, ...row }) => row),
     filterOptions: {
       advisors: [...advisorOptions.values()]
