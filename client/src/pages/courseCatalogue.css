@@ -549,6 +549,11 @@
   color: #ffd76e;
 }
 
+.course-catalogue-page .faculty-tag {
+  background: rgba(167, 139, 250, 0.14);
+  color: #c4b5fd;
+}
+
 .course-catalogue-page .contact-hours-bar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

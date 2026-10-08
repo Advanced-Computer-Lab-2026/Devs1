@@ -46,6 +46,21 @@ const isEligiblePrerequisite = (candidate, { courseSemester, majors }) =>
     return semester !== null && semester < courseSemester;
   });
 
+// Credit hours are lecture + tutorial + lab hours, and a course carries at most 8.
+const MAX_CREDIT_HOURS = 8;
+const CONTACT_HOUR_FIELDS = ["lectureHours", "tutorialHours", "labHours"];
+
+// The most a contact-hours field can take before the total passes MAX_CREDIT_HOURS.
+const maxContactHours = (form, field) =>
+  Math.max(
+    0,
+    MAX_CREDIT_HOURS -
+      CONTACT_HOUR_FIELDS.filter((other) => other !== field).reduce(
+        (sum, other) => sum + (Number(form[other]) || 0),
+        0,
+      ),
+  );
+
 const initialFormState = {
   code: "",
   name: "",
@@ -267,11 +282,15 @@ function CourseFormModal({
         [name]: parsedVal,
       };
 
-      if (name === "lectureHours" || name === "tutorialHours" || name === "labHours") {
-        const lec = Number(name === "lectureHours" ? parsedVal : nextState.lectureHours) || 0;
-        const tut = Number(name === "tutorialHours" ? parsedVal : nextState.tutorialHours) || 0;
-        const lab = Number(name === "labHours" ? parsedVal : nextState.labHours) || 0;
-        nextState.creditHours = lec + tut + lab;
+      if (CONTACT_HOUR_FIELDS.includes(name)) {
+        // Typed values are clamped so the total never passes MAX_CREDIT_HOURS.
+        if (parsedVal !== "") {
+          nextState[name] = Math.min(Math.max(parsedVal, 0), maxContactHours(prev, name));
+        }
+        nextState.creditHours = CONTACT_HOUR_FIELDS.reduce(
+          (sum, field) => sum + (Number(nextState[field]) || 0),
+          0,
+        );
       }
 
       // The semester is applied through requestSemesterChange instead, so an
@@ -506,6 +525,7 @@ function CourseFormModal({
               name="lectureHours"
               type="number"
               min="0"
+              max={maxContactHours(form, "lectureHours")}
               value={form.lectureHours}
               onChange={handleInputChange}
               required
@@ -521,6 +541,7 @@ function CourseFormModal({
               name="tutorialHours"
               type="number"
               min="0"
+              max={maxContactHours(form, "tutorialHours")}
               value={form.tutorialHours}
               onChange={handleInputChange}
               required
@@ -536,6 +557,7 @@ function CourseFormModal({
               name="labHours"
               type="number"
               min="0"
+              max={maxContactHours(form, "labHours")}
               value={form.labHours}
               onChange={handleInputChange}
               required
@@ -566,7 +588,7 @@ function CourseFormModal({
               title="Credit hours is automatically calculated as Lecture + Tutorial + Lab hours"
             />
             <span style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)", marginTop: "4px", display: "block" }}>
-              Auto-calculated (Lecture + Tutorial + Lab hours)
+              Auto-calculated (Lecture + Tutorial + Lab hours), maximum {MAX_CREDIT_HOURS}
             </span>
           </div>
 
@@ -810,6 +832,8 @@ export default function CourseCataloguePage() {
       }
     }
     if (payload.creditHours < 1) errors.push("Credit hours must be at least 1 (sum of lecture, tutorial, and lab hours).");
+    if (payload.creditHours > MAX_CREDIT_HOURS)
+      errors.push(`Credit hours cannot exceed ${MAX_CREDIT_HOURS} (sum of lecture, tutorial, and lab hours).`);
     if (
       payload.recommendedSemester !== null &&
       !semestersForSeasons(payload.offeringSeasons || []).includes(payload.recommendedSemester)
@@ -1066,6 +1090,11 @@ export default function CourseCataloguePage() {
                   </div>
 
                   <div className="course-meta-tags">
+                    {course.faculty && (
+                      <span className="meta-tag faculty-tag" title="Faculty">
+                        {course.faculty}
+                      </span>
+                    )}
                     {course.recommendedSemester && (
                       <span className="meta-tag sem-tag">
                         Sem {course.recommendedSemester}

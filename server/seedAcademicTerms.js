@@ -7,8 +7,10 @@ const AcademicTerm = require("./src/models/AcademicTerm");
 const termTemplates = [
   { academicYear: "2025/2026", season: "WINTER", start: "2026-01-12", end: "2026-03-19" },
   { academicYear: "2025/2026", season: "SPRING", start: "2026-03-23", end: "2026-06-18" },
+  { academicYear: "2025/2026", season: "SUMMER", start: "2026-07-06", end: "2026-08-27" },
   { academicYear: "2026/2027", season: "WINTER", start: "2027-01-11", end: "2027-03-18" },
   { academicYear: "2026/2027", season: "SPRING", start: "2027-03-22", end: "2027-06-17" },
+  { academicYear: "2026/2027", season: "SUMMER", start: "2027-07-05", end: "2027-08-26" },
 ];
 
 const toDate = (value) => new Date(`${value}T08:00:00.000Z`);

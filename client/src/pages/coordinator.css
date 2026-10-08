@@ -67,6 +67,14 @@
 .coordinator-table-scroll { overflow-x: auto; }
 .coordinator-table { min-width: 1160px; }
 .directory-detail-button { border: 0; padding: 0; background: none; }
+.modal-overlay .student-detail-modal {
+  width: min(100%, 860px);
+  max-height: calc(100vh - 40px);
+  margin: 0;
+  overflow-y: auto;
+  box-shadow: 0 25px 65px rgba(10, 22, 50, 0.28);
+  animation: modalPopIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 
 @media (max-width: 900px) {
   .coordinator-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

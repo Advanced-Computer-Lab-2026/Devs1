@@ -46,16 +46,7 @@ function AuthLayout({ children, title, description, descriptionAction }) {
         </div>
         <div className="visual-footer">Secure access for every GUC account</div>
       </section>
-      <div className="auth-schedule-backdrop" aria-hidden="true">
-        <div className="auth-backdrop-heading"><BrandMark /><span>UNIVERSITY SCHEDULE<br />MANAGEMENT SYSTEM</span></div>
-        <div className="auth-backdrop-grid">
-          <span className="auth-backdrop-time">08:00</span><i /><i /><i /><i />
-          <span className="auth-backdrop-time">10:00</span><b /><i /><i /><i />
-          <span className="auth-backdrop-time">12:00</span><i /><i /><b /><i />
-          <span className="auth-backdrop-time">14:00</span><i /><b /><i /><i />
-        </div>
-        <div className="auth-backdrop-footer">COURSES · TERMS · STUDENTS · CAMPUS ACCESS</div>
-      </div>
+      
       <section className="auth-area">
         <div className="auth-card">
           <div className="mobile-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div>
@@ -72,7 +63,9 @@ function AuthLayout({ children, title, description, descriptionAction }) {
 }
 
 function Feedback({ message, type = "error" }) {
-  return message ? <p className={`feedback feedback-${type}`} role="status">{message}</p> : null;
+  return message ? (
+    <p className={`feedback feedback-${type}`} role={type === "error" ? "alert" : "status"}>{message}</p>
+  ) : null;
 }
 
 function ThemeControl({ theme, onChange }) {
@@ -90,6 +83,8 @@ function LoginPage({ theme, setTheme }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: "", password: "" });
   const [message, setMessage] = useState(location.state?.message || "");
+  // A message handed over from another page (e.g. after a password reset) is a success.
+  const [messageType, setMessageType] = useState("success");
   const [loading, setLoading] = useState(false);
 
   if (isAuthenticated) return <Navigate to="/home" replace />;
@@ -103,6 +98,7 @@ function LoginPage({ theme, setTheme }) {
       await login(form.email, form.password);
       navigate("/home", { replace: true });
     } catch (error) {
+      setMessageType("error");
       setMessage(getApiErrorMessage(error, "Unable to log in. Please check your details."));
     } finally {
       setLoading(false);
@@ -122,7 +118,7 @@ function LoginPage({ theme, setTheme }) {
         <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={update} required />
         <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
       </form>
-      <Feedback message={message} />
+      <Feedback message={message} type={messageType} />
       <Link className="text-link centered-link" to="/forgot-password">Forgot password?</Link>
     </AuthLayout>
   );
@@ -266,7 +262,10 @@ function HomePage() {
               <h3>Student Directory</h3>
               <p>Search students, review their scheduling workflow, and manage advisor membership.</p>
             </div>
-            <Link to="/coordinator/students" className="admin-nav-button">
+            <Link
+              to={isAdministrator ? "/admin/students" : "/coordinator/students"}
+              className="admin-nav-button"
+            >
               View Students <span>→</span>
             </Link>
           </div>
@@ -530,6 +529,14 @@ function App() {
           <RoleRoute roles={["ADVISOR", "COORDINATOR"]}>
             <AdvisingStudentsPage />
           </RoleRoute>
+        }
+      />
+      <Route
+        path="/admin/students"
+        element={
+          <AdminRoute>
+            <CoordinatorStudentsPage />
+          </AdminRoute>
         }
       />
       <Route

@@ -1,5 +1,8 @@
 const Joi = require("joi");
 
+// A course's credit hours are its lecture + tutorial + lab hours, capped at 8.
+const MAX_CREDIT_HOURS = 8;
+
 const courseSchema = Joi.object({
   code: Joi.string().trim().uppercase().required().messages({
     "string.empty": "Course code is required.",
@@ -9,10 +12,11 @@ const courseSchema = Joi.object({
     "string.empty": "Course name is required.",
     "any.required": "Course name is required.",
   }),
-  creditHours: Joi.number().min(1).integer().required().messages({
+  creditHours: Joi.number().min(1).max(MAX_CREDIT_HOURS).integer().required().messages({
     "number.integer": "Credit hours must be a whole number",
     "number.base": "Credit hours must be a number.",
     "number.min": "Credit hours must be at least 1.",
+    "number.max": `Credit hours cannot exceed ${MAX_CREDIT_HOURS}.`,
     "any.required": "Credit hours are required.",
   }),
   courseType: Joi.string()
@@ -33,9 +37,9 @@ const courseSchema = Joi.object({
   offeringSeasons: Joi.array()
     .items(Joi.string().valid("WINTER", "SPRING", "SUMMER"))
     .default(["WINTER", "SPRING"]),
-  lectureHours: Joi.number().min(0).default(0),
-  tutorialHours: Joi.number().min(0).default(0),
-  labHours: Joi.number().min(0).default(0),
+  lectureHours: Joi.number().min(0).max(MAX_CREDIT_HOURS).default(0),
+  tutorialHours: Joi.number().min(0).max(MAX_CREDIT_HOURS).default(0),
+  labHours: Joi.number().min(0).max(MAX_CREDIT_HOURS).default(0),
   prerequisites: Joi.array().items(Joi.string().hex().length(24)).default([]),
 });
 
@@ -61,10 +65,11 @@ const importCoursesSchema = Joi.object({
 const updateCourseSchema = Joi.object({
   code: Joi.string().trim().uppercase(),
   name: Joi.string().trim(),
-  creditHours: Joi.number().min(1).integer().required().messages({
+  creditHours: Joi.number().min(1).max(MAX_CREDIT_HOURS).integer().required().messages({
     "number.integer": "Credit hours must be a whole number",
     "number.base": "Credit hours must be a number.",
     "number.min": "Credit hours must be at least 1.",
+    "number.max": `Credit hours cannot exceed ${MAX_CREDIT_HOURS}.`,
   }),
   courseType: Joi.string().valid("CORE", "ELECTIVE", "HUMA"),
   faculty: Joi.string().trim(),
@@ -73,9 +78,9 @@ const updateCourseSchema = Joi.object({
   offeringSeasons: Joi.array().items(
     Joi.string().valid("WINTER", "SPRING", "SUMMER"),
   ),
-  lectureHours: Joi.number().min(0),
-  tutorialHours: Joi.number().min(0),
-  labHours: Joi.number().min(0),
+  lectureHours: Joi.number().min(0).max(MAX_CREDIT_HOURS),
+  tutorialHours: Joi.number().min(0).max(MAX_CREDIT_HOURS),
+  labHours: Joi.number().min(0).max(MAX_CREDIT_HOURS),
   prerequisites: Joi.array().items(Joi.string().hex().length(24)),
 }).min(1);
 

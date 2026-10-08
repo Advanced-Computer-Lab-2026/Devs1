@@ -196,10 +196,15 @@ const assertPublishable = ({
 };
 
 
+// Every course can run in summer; winter and spring follow the curriculum sheet.
 const assertCourseIsOfferedInTerm = (course, academicTerm) => {
   const seasons = course.offeringSeasons || [];
 
-  if (seasons.length > 0 && !seasons.includes(academicTerm.season)) {
+  if (
+    academicTerm.season !== "SUMMER" &&
+    seasons.length > 0 &&
+    !seasons.includes(academicTerm.season)
+  ) {
     throw new OfferingError(
       `${course.code} is not offered in the ${academicTerm.season} season according to the MET and DMET curriculum sheet.`
     );

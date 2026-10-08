@@ -76,11 +76,6 @@ export default function ProfilePage() {
   }, []);
 
   const student = profile?.student;
-  const academicTerm = student
-    ? [student.academicTerm?.season, student.academicTerm?.academicYear]
-        .filter(Boolean)
-        .join(" ") || null
-    : null;
 
   return (
     <AppPageShell
@@ -125,7 +120,6 @@ export default function ProfilePage() {
                   label="Schedule status"
                   value={SCHEDULE_STATUS_LABELS[student.scheduleStatus] || student.scheduleStatus}
                 />
-                <ProfileField label="Academic term" value={academicTerm} />
               </dl>
             </section>
           ) : null}

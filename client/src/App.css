@@ -1416,6 +1416,11 @@ input {
   color: #92400e;
 }
 
+.faculty-tag {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
 .contact-hours-bar {
   display: flex;
   justify-content: space-around;

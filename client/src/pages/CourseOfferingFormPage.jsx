@@ -47,6 +47,34 @@ const buildCurriculumGroups = (course) => {
   );
 };
 
+const SEASON_ORDER = ["WINTER", "SPRING", "SUMMER"];
+
+// "2025/2026" -> 2026: the last calendar year an academic year runs into.
+const academicYearEnd = (academicYear) =>
+  Math.max(0, ...(String(academicYear).match(/\d{4}/g) || []).map(Number));
+
+// A course runs in the seasons the catalogue lists for it, and every course can
+// also run in summer. Terms from academic years that ended before the current
+// calendar year are hidden.
+const termsForCourse = (terms, course) => {
+  if (!course) return [];
+
+  const seasons = course.offeringSeasons || [];
+  const currentYear = new Date().getFullYear();
+
+  return terms
+    .filter(
+      (term) =>
+        (term.season === "SUMMER" || seasons.length === 0 || seasons.includes(term.season)) &&
+        academicYearEnd(term.academicYear) >= currentYear
+    )
+    .sort(
+      (a, b) =>
+        academicYearEnd(a.academicYear) - academicYearEnd(b.academicYear) ||
+        SEASON_ORDER.indexOf(a.season) - SEASON_ORDER.indexOf(b.season)
+    );
+};
+
 const fromOffering = (offering) => ({
   course: offering.course,
   academicTerm: offering.academicTerm,
@@ -133,6 +161,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   }, [isEdit, offeringId]);
 
   const selectedCourse = courses.find((course) => course.id === form.course);
+  const availableTerms = termsForCourse(terms, selectedCourse);
   const required = requiredGroupCounts(selectedCourse);
   const actual = form.groups.reduce((counts, group) => {
     if (group.type) counts[group.type] += 1;
@@ -149,9 +178,12 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
  
   const handleCourseChange = (courseId) => {
     const course = courses.find((item) => item.id === courseId);
+    const validTermIds = termsForCourse(terms, course).map((term) => term.id);
     setForm((current) => ({
       ...current,
       course: courseId,
+      // A term chosen for the previous course may not be valid for this one.
+      academicTerm: validTermIds.includes(current.academicTerm) ? current.academicTerm : "",
       groups: isEdit ? current.groups : buildCurriculumGroups(course),
     }));
   };
@@ -302,17 +334,38 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
               {isEdit ? (
                 <p className="static-value">{form.academicTermLabel}</p>
               ) : (
-                <select
-                  id="academicTerm"
-                  value={form.academicTerm}
-                  onChange={(event) => updateField("academicTerm", event.target.value)}
-                  required
-                >
-                  <option value="">Select an academic term</option>
-                  {terms.map((term) => (
-                    <option key={term.id} value={term.id}>{term.label}</option>
-                  ))}
-                </select>
+                <>
+                  <select
+                    id="academicTerm"
+                    value={form.academicTerm}
+                    onChange={(event) => updateField("academicTerm", event.target.value)}
+                    disabled={!selectedCourse}
+                    required
+                  >
+                    <option value="">
+                      {!selectedCourse
+                        ? "Select a course first"
+                        : availableTerms.length === 0
+                          ? "No valid academic term for this course"
+                          : "Select an academic term"}
+                    </option>
+                    {availableTerms.map((term) => (
+                      <option key={term.id} value={term.id}>
+                        {term.academicYear} · {statusLabel(term.season)}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedCourse ? (
+                    <p className="field-hint">
+                      {selectedCourse.code} runs in{" "}
+                      {[...new Set([...(selectedCourse.offeringSeasons || []), "SUMMER"])]
+                        .sort((a, b) => SEASON_ORDER.indexOf(a) - SEASON_ORDER.indexOf(b))
+                        .map(statusLabel)
+                        .join(", ")}
+                      .
+                    </p>
+                  ) : null}
+                </>
               )}
             </div>
 

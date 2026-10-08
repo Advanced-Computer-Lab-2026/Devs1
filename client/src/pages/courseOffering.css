@@ -393,6 +393,24 @@
   margin-top: 18px;
 }
 
+.offering-card-footer .danger-link {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #c93645;
+  cursor: pointer;
+}
+
+.offering-card-footer .danger-link:hover { color: #a12735; }
+
+.danger-confirm-button {
+  background: #c93645;
+  border-color: #c93645;
+}
+
+.danger-confirm-button:hover:not(:disabled) { background: #a12735; }
+
 .visually-hidden {
   position: absolute;
   width: 1px;

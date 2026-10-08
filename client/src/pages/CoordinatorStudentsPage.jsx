@@ -109,6 +109,24 @@ export default function CoordinatorStudentsPage() {
     }
   };
 
+  const closeStudentModal = useCallback(() => setSelected(null), []);
+
+  // Close the details modal with Escape and keep the page behind it from scrolling.
+  const modalOpen = Boolean(selected);
+  useEffect(() => {
+    if (!modalOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") closeStudentModal();
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [modalOpen, closeStudentModal]);
+
   useEffect(() => {
     if (!isCoordinator || selected?.studentType !== "NORMAL") return undefined;
 
@@ -306,14 +324,14 @@ export default function CoordinatorStudentsPage() {
 
   return (
     <AppPageShell
-      eyebrow="COORDINATOR WORKSPACE"
+      eyebrow={isAdministrator ? "ADMIN WORKSPACE" : "COORDINATOR WORKSPACE"}
       title="Student directory."
       description="Review each student's current scheduling workflow, search and filter the directory, and open student details."
       backTo="/home"
       backLabel="Home"
       wide
     >
-      {message ? <p className="feedback" role="status">{message}</p> : null}
+      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
 
       <section className="admin-panel coordinator-filters" aria-label="Student search and filters">
         {/* Requirement 7: search by student ID, full name, or GUC email. */}
@@ -448,14 +466,21 @@ export default function CoordinatorStudentsPage() {
       ) : null}
 
       {selected ? (
-        <section className="admin-panel student-detail-panel" aria-label="Selected student details">
+        <div className="modal-overlay" onClick={closeStudentModal}>
+        <section
+          className="admin-panel student-detail-panel student-detail-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="student-detail-title"
+          onClick={(event) => event.stopPropagation()}
+        >
           <div className="student-detail-heading">
             <div>
               <p className="detail-label">Selected student</p>
-              <h2>{selected.fullName}</h2>
+              <h2 id="student-detail-title">{selected.fullName}</h2>
               <p>{selected.email} · {selected.studentId}</p>
             </div>
-            <button className="secondary-button" type="button" onClick={() => setSelected(null)}>
+            <button className="secondary-button" type="button" onClick={closeStudentModal}>
               Close
             </button>
           </div>
@@ -605,6 +630,7 @@ export default function CoordinatorStudentsPage() {
             </>
           ) : null}
         </section>
+        </div>
       ) : null}
 
       <section className="admin-panel table-panel coordinator-table-panel">

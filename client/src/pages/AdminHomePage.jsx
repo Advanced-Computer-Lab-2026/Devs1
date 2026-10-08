@@ -131,7 +131,7 @@ const quickActions = [
   {
     label: "Student directory",
     desc: "Search & manage students",
-    to: "/coordinator/students",
+    to: "/admin/students",
     icon: "users",
   },
   {
@@ -292,7 +292,7 @@ export default function AdminHomePage() {
                           if (item === "Terms") navigate("/admin/terms");
                           if (item === "Offerings") navigate("/admin/course-offerings");
                           if (item === "Catalogue") navigate("/courses");
-                          if (item === "Accounts") navigate("/coordinator/students");
+                          if (item === "Accounts") navigate("/admin/students");
                         }}
                         key={item}
                       >
@@ -378,7 +378,7 @@ export default function AdminHomePage() {
             </button>
             <button
               className="assessment-row"
-              onClick={() => navigate("/coordinator/students")}
+              onClick={() => navigate("/admin/students")}
             >
               <span className="row-icon">
                 <Icon name="users" />

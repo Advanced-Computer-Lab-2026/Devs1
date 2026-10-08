@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getAcademicTermById } from "../api/academicTermApi";
-import { getCourseOffering } from "../api/courseOfferingApi";
+import { deleteCourseOffering, getCourseOffering } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
+import ConfirmDialog from "./ConfirmDialog";
 import { COMPONENT_TYPES, statusLabel } from "./courseOfferingConstants";
 
 const formatDate = (value) => {
@@ -48,6 +49,8 @@ export default function CourseOfferingDetailPage() {
   const [deadlines, setDeadlines] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,6 +91,21 @@ export default function CourseOfferingDetailPage() {
       cancelled = true;
     };
   }, [offering]);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      const response = await deleteCourseOffering(offeringId);
+      navigate("/admin/course-offerings", {
+        replace: true,
+        state: { message: response.data?.message || "Course offering deleted successfully." },
+      });
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to delete the course offering."));
+      setDeleting(false);
+      setConfirmingDelete(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -133,6 +151,13 @@ export default function CourseOfferingDetailPage() {
             Edit offering <span aria-hidden="true">→</span>
           </Link>
           <button
+            className="ghost-button action-button danger-button"
+            type="button"
+            onClick={() => setConfirmingDelete(true)}
+          >
+            Delete offering
+          </button>
+          <button
             className="ghost-button action-button"
             type="button"
             onClick={() => navigate("/admin/course-offerings")}
@@ -142,6 +167,16 @@ export default function CourseOfferingDetailPage() {
         </div>
       }
     >
+      <ConfirmDialog
+        isOpen={confirmingDelete}
+        title={`Delete ${offering.courseDetails?.code || "this offering"}?`}
+        description="This permanently removes the offering and all of its lecture, tutorial and lab slots. It cannot be undone."
+        confirmLabel="Delete offering"
+        busy={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmingDelete(false)}
+      />
+
       {message ? (
         <p className="feedback feedback-error" role="alert">{message}</p>
       ) : null}

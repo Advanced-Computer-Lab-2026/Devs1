@@ -3,8 +3,9 @@ import { Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
 import { listCatalogueCourses } from "../api/catalogueApi";
-import { listCourseOfferings } from "../api/courseOfferingApi";
+import { deleteCourseOffering, listCourseOfferings } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
+import ConfirmDialog from "./ConfirmDialog";
 import CourseOfferingFormPage from "./CourseOfferingFormPage";
 import { MAJORS, PUBLICATION_STATUSES, statusLabel } from "./courseOfferingConstants";
 
@@ -40,7 +41,11 @@ export default function CourseOfferingListPage() {
   const [selectedTermLabel, setSelectedTermLabel] = useState("");
   const [termResolved, setTermResolved] = useState(false);
   const [message, setMessage] = useState(location.state?.message || "");
+  // Messages handed over via navigation state are success confirmations.
+  const [messageType, setMessageType] = useState("success");
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   // Starts true because the first load runs on mount.
   const [loading, setLoading] = useState(true);
 
@@ -89,6 +94,7 @@ export default function CourseOfferingListPage() {
         setFilters((current) => ({ ...current, academicTerm: id }));
         setSelectedTermLabel(termLabel(defaultTerm));
       } else {
+        setMessageType("error");
         setMessage(
           "No academic term exists yet. Create one before viewing course offerings."
         );
@@ -130,6 +136,7 @@ export default function CourseOfferingListPage() {
       })
       .catch((error) => {
         if (requestSerial.current !== serial) return;
+        setMessageType("error");
         setMessage(getApiErrorMessage(error, "Unable to load course offerings."));
         setLoading(false);
       });
@@ -161,6 +168,25 @@ export default function CourseOfferingListPage() {
     setFilters((current) => ({ ...current, academicTerm: termId }));
   };
 
+  // The server refuses to delete an offering that still has students assigned,
+  // and its message explains what to move first.
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      const response = await deleteCourseOffering(pendingDelete.id);
+      setOfferings((current) => current.filter((offering) => offering.id !== pendingDelete.id));
+      setMessageType("success");
+      setMessage(response.data?.message || "Course offering deleted successfully.");
+    } catch (error) {
+      setMessageType("error");
+      setMessage(getApiErrorMessage(error, "Unable to delete the course offering."));
+    } finally {
+      setDeleting(false);
+      setPendingDelete(null);
+    }
+  };
+
   return (
     <AdminPageShell
       eyebrow="COURSE OFFERINGS"
@@ -185,6 +211,7 @@ export default function CourseOfferingListPage() {
               onCancel={() => setShowCreateModal(false)}
               onCreated={() => {
                 setShowCreateModal(false);
+                setMessageType("success");
                 setMessage("Course offering created successfully.");
                 setLoading(true);
                 requestSerial.current += 1;
@@ -198,6 +225,7 @@ export default function CourseOfferingListPage() {
                     setLoading(false);
                   })
                   .catch((error) => {
+                    setMessageType("error");
                     setMessage(getApiErrorMessage(error, "Unable to reload course offerings."));
                     setLoading(false);
                   });
@@ -207,8 +235,23 @@ export default function CourseOfferingListPage() {
         </div>
       ) : null}
 
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        title={`Delete ${pendingDelete?.label || "this offering"}?`}
+        description="This permanently removes the offering and all of its lecture, tutorial and lab slots. It cannot be undone."
+        confirmLabel="Delete offering"
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
+
       {message ? (
-        <p className="feedback feedback-success" role="status">{message}</p>
+        <p
+          className={`feedback feedback-${messageType}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          {message}
+        </p>
       ) : null}
 
       <section className="admin-panel">
@@ -418,6 +461,18 @@ export default function CourseOfferingListPage() {
               >
                 Edit offering
               </Link>
+              <button
+                className="text-link danger-link"
+                type="button"
+                onClick={() =>
+                  setPendingDelete({
+                    id: offering.id,
+                    label: offering.courseDetails?.code || "this offering",
+                  })
+                }
+              >
+                Delete offering
+              </button>
             </footer>
           </article>
         ))}
