@@ -1,4 +1,5 @@
 require("dotenv").config();
+console.log("MONGODB_URI =", process.env.MONGODB_URI);
 
 const dns = require("dns");
 dns.setServers(["8.8.8.8", "1.1.1.1"]); //bypasses any dns blocking to be able to connect to the mongo database
@@ -14,7 +15,9 @@ const advisingStudentRoutes = require("./routes/advisingStudentRoutes");
 const coordinatorRoutes = require("./routes/coordinatorRoutes");
 const scheduleRoutes = require("./routes/scheduleRoutes");
 const standardScheduleRoutes = require("./routes/standardScheduleRoutes");
+const profileRoutes = require("./routes/profileRoutes");
 const app = express();
+
 
 app.use(cors());
 // The limit is raised above the 100kb default so a full course catalogue CSV
@@ -30,7 +33,7 @@ app.use("/api/advising-students", advisingStudentRoutes);
 app.use("/api/coordinator", coordinatorRoutes);
 app.use("/api/schedules", scheduleRoutes);
 app.use("/api/standard-schedules", standardScheduleRoutes);
-
+app.use("/api/profile", profileRoutes);
 
 const PORT = process.env.PORT || 5000;
 

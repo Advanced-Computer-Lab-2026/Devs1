@@ -18,6 +18,7 @@ import SchedulePage from "./pages/SchedulePage";
 import EligibleSwapGroupsPage from "./pages/EligibleSwapGroupsPage";
 import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage";
 import AdminHomePage from "./pages/AdminHomePage";
+import ProfilePage from "./pages/ProfilePage";
 import "./App.css";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
@@ -287,6 +288,15 @@ function HomePage() {
             <p className="identity-email">{user.email}</p>
           </div>
         </div>
+        <div className="admin-action-card">
+          <div>
+            <h3>My Profile</h3>
+            <p>View your account information and role-specific details.</p>
+          </div>
+          <Link to="/my/profile" className="admin-nav-button">
+            View Profile <span>→</span>
+          </Link>
+        </div>
 
         {/* Academic Terms Quick Action Card */}
         {isAdministrator && (
@@ -434,6 +444,14 @@ function App() {
         element={
           <ProtectedRoute>
             <HomePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/my/profile"
+        element={
+          <ProtectedRoute>
+            <ProfilePage />
           </ProtectedRoute>
         }
       />

@@ -396,6 +396,9 @@ export default function AdminHomePage() {
                       <span>{user?.email}</span>
                     </div>
                     <div className="profile-dropdown-links">
+                      <Link className="profile-dropdown-link" to="/my/profile">
+                        My Profile <Icon name="chevron" size={14} />
+                      </Link>
                       <Link className="profile-dropdown-link" to="/admin/course-offerings">
                         Course Offerings <Icon name="chevron" size={14} />
                       </Link>
