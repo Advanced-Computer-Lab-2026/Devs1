@@ -16,6 +16,7 @@ const coordinatorRoutes = require("./routes/coordinatorRoutes");
 const scheduleRoutes = require("./routes/scheduleRoutes");
 const standardScheduleRoutes = require("./routes/standardScheduleRoutes");
 const profileRoutes = require("./routes/profileRoutes");
+const notificationRoutes = require("./routes/notificationRoutes");
 const app = express();
 
 
@@ -34,6 +35,7 @@ app.use("/api/coordinator", coordinatorRoutes);
 app.use("/api/schedules", scheduleRoutes);
 app.use("/api/standard-schedules", standardScheduleRoutes);
 app.use("/api/profile", profileRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 const PORT = process.env.PORT || 5000;
 

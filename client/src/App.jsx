@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, Link, useLocation, useNavigate } from "react-r
 import { getApiErrorMessage, requestPasswordReset, resetPassword } from "./api/authApi";
 import { useAuth } from "./context/useAuth";
 import CourseOfferingListPage from "./pages/CourseOfferingListPage";
+import NotificationsPage from "./pages/NotificationsPage";
 import CourseOfferingFormPage from "./pages/CourseOfferingFormPage";
 import CourseOfferingDetailPage from "./pages/CourseOfferingDetailPage";
 import AcademicTermsPage from "./pages/AcademicTermsPage";
@@ -297,6 +298,18 @@ function HomePage() {
             View Profile <span>→</span>
           </Link>
         </div>
+        <div className="admin-action-card">
+  <div>
+    <h3>My Notifications</h3>
+    <p>
+      View your in-app notifications and mark them as read.
+    </p>
+  </div>
+
+  <Link to="/notifications" className="admin-nav-button">
+    View Notifications <span>→</span>
+  </Link>
+</div>
 
         {/* Academic Terms Quick Action Card */}
         {isAdministrator && (
@@ -447,6 +460,14 @@ function App() {
           </ProtectedRoute>
         }
       />
+      <Route
+  path="/notifications"
+  element={
+    <ProtectedRoute>
+      <NotificationsPage />
+    </ProtectedRoute>
+  }
+/>
       <Route
         path="/my/profile"
         element={
