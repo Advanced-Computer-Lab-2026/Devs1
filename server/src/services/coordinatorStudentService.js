@@ -30,7 +30,7 @@ const deriveNormalWorkflow = (schedule, swapRequest) => {
   }
   return schedule
     ? { status: "Schedule Assigned", label: "Schedule Assigned", blockingStep: null, waitingOn: null }
-    : { status: "Schedule Assigned", label: "Schedule Assigned", blockingStep: "Coordinator to assign a schedule", waitingOn: "COORDINATOR" };
+    : { status: "NOT_STARTED", label: "Not Started", blockingStep: "Coordinator to assign a schedule", waitingOn: "COORDINATOR" };
 };
 
 const matches = (value, query) => String(value || "").toLowerCase().includes(query);
@@ -57,12 +57,12 @@ const filterStudentRows = (rows, filters = {}) => {
     );
   }
   if (filters.advisor) {
-    const advisorQuery = String(filters.advisor).toLowerCase();
-    filteredRows = filteredRows.filter(
-      (row) =>
-        row.advisor &&
-        [row.advisor.id, row.advisor.email.toLowerCase(), row.advisor.fullName.toLowerCase()].includes(advisorQuery)
-    );
+    const advisorQuery = String(filters.advisor).trim().toLowerCase();
+    filteredRows = filteredRows.filter((row) => {
+      if (advisorQuery === "unassigned") return !row.advisor;
+      return row.advisor && [row.advisor.id, row.advisor.email, row.advisor.fullName]
+        .some((value) => matches(value, advisorQuery));
+    });
   }
   if (filters.major) {
     filteredRows = filteredRows.filter(
@@ -80,9 +80,10 @@ const filterStudentRows = (rows, filters = {}) => {
     );
   }
   if (filters.workflowStatus) {
+    const workflowQuery = String(filters.workflowStatus).trim().toLowerCase();
     filteredRows = filteredRows.filter((row) =>
       [row.workflow.status, row.workflow.label].some(
-        (value) => String(value || "").toLowerCase() === filters.workflowStatus.toLowerCase()
+        (value) => String(value || "").trim().toLowerCase() === workflowQuery
       )
     );
   }
@@ -110,10 +111,16 @@ const listStudents = async (filters = {}) => {
     AdvisorAssignment.find({ student: { $in: ids }, status: "ACTIVE" })
       .populate({ path: "advisor", populate: { path: "user", select: "fullName email" } }).lean(),
     term ? Schedule.find({ student: { $in: ids }, academicTerm: term._id }).lean() : [],
-    term ? WholeScheduleSwapRequest.find({ requester: { $in: ids }, academicTerm: term._id }).sort({ updatedAt: -1 }).lean() : [],
-    SlotChangeRequest.find({ student: { $in: ids }, status: "PENDING" }).lean(),
-    MandatoryCourseRemovalRequest.find({ student: { $in: ids }, status: "PENDING" }).lean(),
-    term ? ExtraHoursRequest.find({ student: { $in: ids }, academicTerm: term._id, requestStatus: "OPEN" }).lean() : [],
+    term ? WholeScheduleSwapRequest.find({
+      academicTerm: term._id,
+      $or: [
+        { requester: { $in: ids } },
+        { completedByStudent: { $in: ids } },
+      ],
+    }).sort({ updatedAt: -1 }).lean() : [],
+    SlotChangeRequest.find({ student: { $in: ids } }).lean(),
+    MandatoryCourseRemovalRequest.find({ student: { $in: ids } }).lean(),
+    term ? ExtraHoursRequest.find({ student: { $in: ids }, academicTerm: term._id }).lean() : [],
   ]);
   const byStudent = (records, key = "student") => {
     const map = new Map();
@@ -126,8 +133,21 @@ const listStudents = async (filters = {}) => {
   };
   const assignmentMap = new Map(assignments.map((item) => [String(item.student), item]));
   const scheduleMap = new Map(schedules.map((item) => [String(item.student), item]));
-  const swapMap = byStudent(swaps, "requester");
-  const slotMap = byStudent(slotChanges);
+  const swapMap = new Map();
+  swaps.forEach((swap) => {
+    [swap.requester, swap.completedByStudent].filter(Boolean).forEach((studentId) => {
+      const id = String(studentId);
+      if (!swapMap.has(id)) swapMap.set(id, swap);
+    });
+  });
+
+  // Get all active schedule IDs first
+  const currentScheduleIds = new Set(schedules.map((schedule) => String(schedule._id)));
+
+  // Filter out slot changes that belong to old/discarded schedules
+  const slotMap = byStudent(slotChanges.filter((request) =>
+    currentScheduleIds.has(String(request.schedule))
+  ));
   const removalMap = byStudent(removals);
   const hoursMap = byStudent(extraHours);
   // Keep both normal and advising students in the directory and derive their
@@ -136,10 +156,15 @@ const listStudents = async (filters = {}) => {
     const id = String(student._id);
     const assignment = assignmentMap.get(id);
     const schedule = scheduleMap.get(id);
-    const swap = (swapMap.get(id) || [])[0];
+    const swap = swapMap.get(id);
     const advisorUser = assignment?.advisor?.user;
     const workflow = student.studentType === "ADVISING"
-      ? deriveWorkflow({ schedule, pendingSlotChanges: slotMap.get(id), pendingRemovals: removalMap.get(id), extraHoursRequests: hoursMap.get(id) })
+      ? deriveWorkflow({
+          schedule,
+          pendingSlotChanges: (slotMap.get(id) || []).filter((item) => item.status === "PENDING"),
+          pendingRemovals: (removalMap.get(id) || []).filter((item) => item.status === "PENDING"),
+          extraHoursRequests: (hoursMap.get(id) || []).filter((item) => item.requestStatus === "OPEN"),
+        })
       : deriveNormalWorkflow(schedule, swap);
     if (student.studentType === "ADVISING") {
       workflow.label = workflow.label.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
@@ -161,7 +186,7 @@ const listStudents = async (filters = {}) => {
         : null,
       advisor: advisorUser ? { id: String(assignment.advisor._id), fullName: advisorUser.fullName, email: advisorUser.email } : null,
       workflow,
-      lastUpdatedAt: [student.createdAt, assignment?.updatedAt, schedule?.updatedAt, swap?.updatedAt,
+      lastUpdatedAt: [student.updatedAt, assignment?.updatedAt, schedule?.updatedAt, swap?.updatedAt,
         ...(slotMap.get(id) || []).map((item) => item.updatedAt), ...(removalMap.get(id) || []).map((item) => item.updatedAt),
         ...(hoursMap.get(id) || []).map((item) => item.updatedAt)].filter(Boolean).sort((a, b) => b - a)[0] || null,
     };

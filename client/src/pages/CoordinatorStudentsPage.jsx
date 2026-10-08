@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import {
   addAdvisor,
@@ -56,31 +56,38 @@ export default function CoordinatorStudentsPage() {
   const [templateFeedback, setTemplateFeedback] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const studentListRequestId = useRef(0);
 
   const loadStudents = useCallback(async (showLoading = false) => {
+    const requestId = ++studentListRequestId.current;
     if (showLoading) setLoading(true);
     try {
       const params = Object.fromEntries(
         Object.entries(filters).filter(([, value]) => value !== "")
       );
       const response = await listCoordinatorStudents(params);
-      setStudents(response.data.students);
-      setMessage("");
+      if (requestId === studentListRequestId.current) {
+        setStudents(response.data.students);
+        setMessage("");
+      }
     } catch (error) {
-      setMessage(getApiErrorMessage(error, "Unable to load students."));
+      if (requestId === studentListRequestId.current) {
+        setMessage(getApiErrorMessage(error, "Unable to load students."));
+      }
     } finally {
-      setLoading(false);
+      if (requestId === studentListRequestId.current) setLoading(false);
     }
   }, [filters]);
 
   useEffect(() => {
     const loadTimer = window.setTimeout(() => {
       void loadStudents();
-    }, 0);
+    }, 250);
     return () => window.clearTimeout(loadTimer);
   }, [loadStudents]);
 
   const updateFilter = (event) => {
+    studentListRequestId.current += 1;
     setLoading(true);
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
