@@ -1,0 +1,59 @@
+.notifications-list {
+  display: grid;
+  gap: 16px;
+}
+
+.notification-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--border-color, #ddd);
+  background: var(--card-background, #fff);
+}
+
+.notification-unread {
+  border-left: 4px solid currentColor;
+}
+
+.notification-read {
+  opacity: 0.72;
+}
+
+.notification-content {
+  flex: 1;
+}
+
+.notification-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.notification-header h3 {
+  margin: 0;
+}
+
+.notification-content p {
+  margin: 8px 0;
+}
+
+.notification-content small {
+  opacity: 0.65;
+}
+
+.notification-unread-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: currentColor;
+  color: white;
+}
+
+.notifications-empty {
+  padding: 40px;
+  text-align: center;
+}

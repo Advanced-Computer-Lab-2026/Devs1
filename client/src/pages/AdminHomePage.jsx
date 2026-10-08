@@ -1,6 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { getApiErrorMessage } from "../api/authApi";
+import {
+  getMyNotifications,
+  markNotificationAsRead,
+} from "../api/notificationApi";
 import "./adminHome.css";
 
 /* ── SVG icon helper (matching the mockup's icon set) ────────────────────── */
@@ -96,6 +101,18 @@ function Icon({ name, size = 18 }) {
   );
 }
 
+const formatNotificationDate = (value) => {
+  if (!value) return "Date unavailable";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+};
+
 /* ── Quick action items (admin-specific) ─────────────────────────────────── */
 const quickActions = [
   {
@@ -130,13 +147,57 @@ const quickActions = [
 export default function AdminHomePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [notice, setNotice] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [notificationsError, setNotificationsError] = useState("");
+  const [markingNotificationId, setMarkingNotificationId] = useState(null);
   const [activeView, setActiveView] = useState("Dashboard");
 
-  const notify = (message) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 2600);
+  useEffect(() => {
+    let cancelled = false;
+
+    getMyNotifications()
+      .then(({ data }) => {
+        if (!cancelled) setNotifications(data.notifications);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setNotificationsError(
+            getApiErrorMessage(error, "Unable to load your notifications.")
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setNotificationsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleMarkNotificationAsRead = async (notificationId) => {
+    setMarkingNotificationId(notificationId);
+    setNotificationsError("");
+
+    try {
+      await markNotificationAsRead(notificationId);
+      setNotifications((current) =>
+        current.map((notification) =>
+          notification._id === notificationId
+            ? { ...notification, isRead: true }
+            : notification
+        )
+      );
+    } catch (error) {
+      setNotificationsError(
+        getApiErrorMessage(error, "Unable to mark the notification as read.")
+      );
+    } finally {
+      setMarkingNotificationId(null);
+    }
   };
 
   const handleLogout = async () => {
@@ -152,6 +213,9 @@ export default function AdminHomePage() {
       .join("")
       .slice(0, 2)
       .toUpperCase() || "AD";
+  const unreadNotificationCount = notifications.filter(
+    (notification) => !notification.isRead
+  ).length;
 
   // Current date helpers
   const now = new Date();
@@ -375,19 +439,90 @@ export default function AdminHomePage() {
                     <button
                       className="avatar-button-bell"
                       aria-label="Notifications"
-                      onClick={() => notify("No new notifications")}
+                      aria-expanded={notificationsOpen}
+                      aria-controls="admin-notifications-dropdown"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setNotificationsOpen((open) => !open);
+                      }}
                     >
                       <Icon name="bell" />
+                      {unreadNotificationCount > 0 ? (
+                        <span className="notification-count">
+                          {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                        </span>
+                      ) : null}
                     </button>
                     <button
                       className="avatar-button"
-                      onClick={() => setProfileOpen(!profileOpen)}
+                      onClick={() => {
+                        setNotificationsOpen(false);
+                        setProfileOpen(!profileOpen);
+                      }}
                       aria-label="Open profile"
                     >
                       {initials}
                     </button>
                   </div>
                 </div>
+                {notificationsOpen ? (
+                  <section
+                    className="notification-dropdown"
+                    id="admin-notifications-dropdown"
+                    aria-label="Your notifications"
+                  >
+                    <div className="notification-dropdown-header">
+                      <strong>Notifications</strong>
+                      <span>{unreadNotificationCount} unread</span>
+                    </div>
+                    {notificationsError ? (
+                      <p className="notification-dropdown-error" role="alert">
+                        {notificationsError}
+                      </p>
+                    ) : null}
+                    {notificationsLoading ? (
+                      <p className="notification-dropdown-empty" role="status">
+                        Loading notifications...
+                      </p>
+                    ) : notifications.length === 0 && !notificationsError ? (
+                      <p className="notification-dropdown-empty">
+                        You have no notifications.
+                      </p>
+                    ) : (
+                      <div className="notification-dropdown-list">
+                        {notifications.map((notification) => (
+                          <article
+                            className={`notification-dropdown-item${notification.isRead ? " is-read" : " is-unread"}`}
+                            key={notification._id}
+                          >
+                            <div className="notification-dropdown-item-heading">
+                              <strong>{notification.title}</strong>
+                              <span>{notification.isRead ? "Read" : "Unread"}</span>
+                            </div>
+                            <p>{notification.message}</p>
+                            <small>
+                              {notification.type} · {formatNotificationDate(notification.createdAt)}
+                            </small>
+                            {!notification.isRead ? (
+                              <button
+                                className="notification-mark-read"
+                                type="button"
+                                onClick={() =>
+                                  handleMarkNotificationAsRead(notification._id)
+                                }
+                                disabled={markingNotificationId === notification._id}
+                              >
+                                {markingNotificationId === notification._id
+                                  ? "Marking..."
+                                  : "Mark as read"}
+                              </button>
+                            ) : null}
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                ) : null}
                 {/* Profile dropdown */}
                 {profileOpen && (
                   <div className="profile-dropdown">
@@ -396,6 +531,12 @@ export default function AdminHomePage() {
                       <span>{user?.email}</span>
                     </div>
                     <div className="profile-dropdown-links">
+                      <Link className="profile-dropdown-link" to="/my/profile">
+                        My Profile <Icon name="chevron" size={14} />
+                      </Link>
+                      <Link className="profile-dropdown-link" to="/notifications">
+                        Notifications <Icon name="chevron" size={14} />
+                      </Link>
                       <Link className="profile-dropdown-link" to="/admin/course-offerings">
                         Course Offerings <Icon name="chevron" size={14} />
                       </Link>
@@ -525,13 +666,6 @@ export default function AdminHomePage() {
         </section>
       </main>
 
-      {/* ── Toast notification ──────────────────────────────────────────── */}
-      {notice && (
-        <div className="toast" role="status">
-          <Icon name="check" />
-          {notice}
-        </div>
-      )}
     </div>
   );
 }

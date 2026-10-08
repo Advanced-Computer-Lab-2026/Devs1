@@ -1,0 +1,30 @@
+.profile-panel {
+  margin-top: 28px;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0 24px;
+  margin: 0;
+}
+
+.profile-field {
+  min-width: 0;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+
+.profile-field dt {
+  color: var(--muted);
+  font: 600 11px/1.4 "Avenir Next", "Trebuchet MS", sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.profile-field dd {
+  margin: 5px 0 0;
+  color: var(--ink);
+  font: 500 15px/1.5 "Avenir Next", "Trebuchet MS", sans-serif;
+  overflow-wrap: anywhere;
+}
