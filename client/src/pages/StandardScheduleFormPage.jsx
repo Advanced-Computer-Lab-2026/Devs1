@@ -456,7 +456,7 @@ export default function StandardScheduleFormPage() {
                 value={formData.major}
                 onChange={handleInputChange}
                 required
-                disabled={isEditing}
+                disabled={isEditing && assignedStudentsCount > 0}
               >
                 {MAJORS.map((m) => (
                   <option key={m} value={m}>
@@ -473,7 +473,7 @@ export default function StandardScheduleFormPage() {
                 value={formData.semester}
                 onChange={handleInputChange}
                 required
-                disabled={isEditing}
+                disabled={isEditing && assignedStudentsCount > 0}
               >
                 {[...Array(10)].map((_, i) => (
                   <option key={i + 1} value={i + 1}>
