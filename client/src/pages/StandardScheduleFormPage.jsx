@@ -420,7 +420,7 @@ export default function StandardScheduleFormPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit}>
+      <form className="standard-schedule-form" onSubmit={handleSubmit}>
         {/* Template Metadata Panel */}
         <section className="admin-panel" style={{ marginBottom: 20 }}>
           <h2 style={{ fontSize: "1.1rem", margin: "0 0 16px 0" }}>Template Details</h2>

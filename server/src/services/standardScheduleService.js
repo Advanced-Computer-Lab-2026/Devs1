@@ -158,12 +158,35 @@ const listTemplates = async (filters = {}) => {
     query.studyGroup = String(filters.studyGroup).trim();
   }
 
-  return StandardScheduleTemplate.find(query)
+  const templates = await StandardScheduleTemplate.find(query)
     .populate("academicTerm")
     .populate("courses.course")
     .populate("courses.courseOffering")
     .sort({ semester: 1, groupNumber: 1, createdAt: -1 })
     .lean();
+
+  const templateIds = templates.map((template) => template._id);
+  const assignmentCounts = await Schedule.aggregate([
+    {
+      $match: {
+        standardScheduleTemplate: { $in: templateIds },
+      },
+    },
+    {
+      $group: {
+        _id: "$standardScheduleTemplate",
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+  const countByTemplateId = new Map(
+    assignmentCounts.map((entry) => [String(entry._id), entry.count])
+  );
+
+  return templates.map((template) => ({
+    ...template,
+    assignedStudentsCount: countByTemplateId.get(String(template._id)) || 0,
+  }));
 };
 
 /**
