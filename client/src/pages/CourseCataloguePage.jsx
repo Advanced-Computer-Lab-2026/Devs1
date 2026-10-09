@@ -7,6 +7,7 @@ import {
   deleteCourse,
 } from "../api/courseApi";
 import { useAuth } from "../context/useAuth";
+import CourseImportModal from "./CourseImportModal";
 import "./courseCatalogue.css";
 
 // Winter runs the odd semesters and Spring the even ones, so the recommended
@@ -685,6 +686,7 @@ export default function CourseCataloguePage() {
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [isCourseFormClosing, setIsCourseFormClosing] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editingCourseId, setEditingCourseId] = useState(null);
@@ -959,11 +961,28 @@ export default function CourseCataloguePage() {
           </p>
         </div>
         {isAdmin && !modalOpen && (
-          <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
-            + Add New Course
-          </button>
+          <div className="catalogue-header-actions">
+            <button
+              type="button"
+              className="secondary-button import-course-header-btn"
+              onClick={() => setImportModalOpen(true)}
+            >
+              📥 Import CSV
+            </button>
+            <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
+              + Add New Course
+            </button>
+          </div>
         )}
       </div>
+      <CourseImportModal
+        isOpen={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onImported={() => {
+          fetchCourses();
+          setMessage({ text: "Courses imported successfully.", type: "success" });
+        }}
+      />
       <CourseFormModal
         isOpen={modalOpen}
         isClosing={isCourseFormClosing}

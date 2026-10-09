@@ -47,6 +47,43 @@ const buildCurriculumGroups = (course) => {
   );
 };
 
+const buildCurriculumGroupsForStudyGroup = (course, groupNumber = "1") => {
+  if (!course) {
+    return [
+      {
+        ...emptyGroup,
+        type: "LECTURE",
+        groupNumber: String(groupNumber),
+      },
+    ];
+  }
+
+  const required = requiredGroupCounts(course);
+
+  return COMPONENT_TYPES.flatMap((type) =>
+    Array.from({ length: required[type] || (type === "LECTURE" ? 1 : 0) }, () => ({
+      ...emptyGroup,
+      type,
+      groupNumber: String(groupNumber),
+    }))
+  );
+};
+
+const getNextStudyGroupNumber = (eligibleGroups, groups) => {
+  const nums = [];
+  (eligibleGroups || []).forEach((g) => {
+    const val = String(g.studyGroup || "").trim();
+    const match = val.match(/\d+/);
+    if (match) nums.push(parseInt(match[0], 10));
+  });
+  (groups || []).forEach((g) => {
+    const val = String(g.groupNumber || "").trim();
+    const match = val.match(/\d+/);
+    if (match) nums.push(parseInt(match[0], 10));
+  });
+  return nums.length > 0 ? Math.max(...nums) + 1 : 1;
+};
+
 const SEASON_ORDER = ["WINTER", "SPRING", "SUMMER"];
 
 // "2025/2026" -> 2026: the last calendar year an academic year runs into.
@@ -207,6 +244,49 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       ...current,
       [collection]: current[collection].filter((_, rowIndex) => rowIndex !== index),
     }));
+
+  const handleAddStudyGroup = () => {
+    const nextStudyGroupNum = getNextStudyGroupNumber(form.eligibleGroups, form.groups);
+    const studyGroupStr = String(nextStudyGroupNum);
+
+    let updatedEligibleGroups = [...form.eligibleGroups];
+    if (
+      updatedEligibleGroups.length === 1 &&
+      !updatedEligibleGroups[0].studyGroup &&
+      !updatedEligibleGroups[0].semester
+    ) {
+      updatedEligibleGroups[0] = {
+        ...updatedEligibleGroups[0],
+        studyGroup: studyGroupStr,
+      };
+    } else {
+      const prevGroup = updatedEligibleGroups[updatedEligibleGroups.length - 1];
+      updatedEligibleGroups.push({
+        major: prevGroup?.major || "CS",
+        semester: prevGroup?.semester || "",
+        studyGroup: studyGroupStr,
+      });
+    }
+
+    const newSlots = buildCurriculumGroupsForStudyGroup(selectedCourse, studyGroupStr);
+
+    setForm((current) => ({
+      ...current,
+      eligibleGroups: updatedEligibleGroups,
+      groups: [...current.groups, ...newSlots],
+    }));
+  };
+
+  const handleRemoveStudyGroup = (sgKey) => {
+    setForm((current) => ({
+      ...current,
+      eligibleGroups:
+        current.eligibleGroups.length > 1
+          ? current.eligibleGroups.filter((g) => String(g.studyGroup) !== String(sgKey))
+          : current.eligibleGroups,
+      groups: current.groups.filter((g) => String(g.groupNumber || "1") !== String(sgKey)),
+    }));
+  };
 
   const buildPayload = () => ({
     course: form.course,
@@ -396,6 +476,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           eligibleGroups={form.eligibleGroups}
           onChange={(index, field, value) => updateRow("eligibleGroups", index, field, value)}
           onAdd={() => addRow("eligibleGroups", emptyEligibleGroup)}
+          onAddStudyGroup={handleAddStudyGroup}
           onRemove={(index) => removeRow("eligibleGroups", index)}
         />
 
@@ -405,7 +486,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
             <button
               className="ghost-button"
               type="button"
-              onClick={() => addRow("groups", { ...emptyGroup })}
+              onClick={() => {
+                const defaultSg = form.eligibleGroups[0]?.studyGroup || "1";
+                addRow("groups", { ...emptyGroup, groupNumber: String(defaultSg) });
+              }}
             >
               Add slot
             </button>
@@ -423,126 +507,311 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           {form.groups.length === 0 ? (
             <p className="admin-hint">
               {selectedCourse
-                ? "No slots yet. Add the lecture, tutorial and lab groups this offering runs."
+                ? "No slots yet. Click \"Add Study Group\" or \"Add slot\" to configure the slots this offering runs."
                 : "Select a course to pre-create the slots the curriculum sheet requires."}
             </p>
           ) : null}
 
-          {form.groups.map((group, index) => {
-            const maximumCapacity = Number(group.maximumCapacity) || 0;
-            const assignedStudentCount = Number(group.assignedStudentCount) || 0;
+          {(() => {
+            const studyGroupKeys = Array.from(
+              new Set([
+                ...form.eligibleGroups.map((eg) => eg.studyGroup?.trim()).filter(Boolean),
+                ...form.groups.map((g) => g.groupNumber?.trim()).filter(Boolean),
+              ])
+            );
+            if (studyGroupKeys.length === 0 && form.groups.length > 0) {
+              studyGroupKeys.push("1");
+            }
+
+            const indexedGroups = form.groups.map((group, index) => ({ group, index }));
+            const accountedIndices = new Set(
+              studyGroupKeys.flatMap((key) =>
+                indexedGroups
+                  .filter((item) => String(item.group.groupNumber || "1").trim() === String(key).trim())
+                  .map((item) => item.index)
+              )
+            );
+            const unassignedSlots = indexedGroups.filter((item) => !accountedIndices.has(item.index));
 
             return (
-              <fieldset className="slot-row" key={group.id || `new-${index}`}>
-                <legend>Slot {index + 1}</legend>
-                <div className="form-grid">
-                  <div>
-                    <label htmlFor={`group-type-${index}`}>Type</label>
-                    <select
-                      id={`group-type-${index}`}
-                      value={group.type}
-                      onChange={(event) => updateRow("groups", index, "type", event.target.value)}
-                    >
-                      {COMPONENT_TYPES.map((type) => (
-                        <option key={type} value={type}>{statusLabel(type)}</option>
-                      ))}
-                    </select>
-                  </div>
+              <>
+                {studyGroupKeys.map((sgKey) => {
+                  const sgSlots = indexedGroups.filter(
+                    (item) => String(item.group.groupNumber || "1").trim() === String(sgKey).trim()
+                  );
 
-                  <div>
-                    <label htmlFor={`group-number-${index}`}>Group number <span className="required-marker">*</span></label>
-                    <input
-                      id={`group-number-${index}`}
-                      type="number"
-                      min="1"
-                      value={group.groupNumber}
-                      onChange={(event) => updateRow("groups", index, "groupNumber", event.target.value)}
-                      required
-                    />
-                  </div>
+                  return (
+                    <div className="study-group-slot-block" key={`study-group-block-${sgKey}`}>
+                      <div className="study-group-slot-header">
+                        <h4 className="study-group-slot-title">Study Group {sgKey}</h4>
+                        <div className="study-group-slot-actions">
+                          <button
+                            className="ghost-button"
+                            type="button"
+                            onClick={() => addRow("groups", { ...emptyGroup, groupNumber: String(sgKey) })}
+                          >
+                            + Add slot
+                          </button>
+                          {studyGroupKeys.length > 1 && (
+                            <button
+                              className="ghost-button danger-button"
+                              type="button"
+                              onClick={() => handleRemoveStudyGroup(sgKey)}
+                            >
+                              Remove study group
+                            </button>
+                          )}
+                        </div>
+                      </div>
 
-                  <div>
-                    <label htmlFor={`group-day-${index}`}>Day <span className="required-marker">*</span></label>
-                    <select
-                      id={`group-day-${index}`}
-                      value={group.day}
-                      onChange={(event) => updateRow("groups", index, "day", event.target.value)}
-                    >
-                      {DAYS.map((day) => (
-                        <option key={day} value={day}>{statusLabel(day)}</option>
-                      ))}
-                    </select>
-                  </div>
+                      {sgSlots.length === 0 ? (
+                        <p className="admin-hint">No slots assigned to Study Group {sgKey} yet.</p>
+                      ) : (
+                        sgSlots.map(({ group, index }) => {
+                          const maximumCapacity = Number(group.maximumCapacity) || 0;
+                          const assignedStudentCount = Number(group.assignedStudentCount) || 0;
 
-                  <div>
-                    <label htmlFor={`group-start-${index}`}>Start time <span className="required-marker">*</span></label>
-                    <input
-                      id={`group-start-${index}`}
-                      type="time"
-                      value={group.startTime}
-                      onChange={(event) => updateRow("groups", index, "startTime", event.target.value)}
-                      required
-                    />
-                  </div>
+                          return (
+                            <fieldset className="slot-row" key={group.id || `slot-${index}`}>
+                              <legend>Slot {index + 1} ({statusLabel(group.type)})</legend>
+                              <div className="form-grid">
+                                <div>
+                                  <label htmlFor={`group-type-${index}`}>Type</label>
+                                  <select
+                                    id={`group-type-${index}`}
+                                    value={group.type}
+                                    onChange={(event) => updateRow("groups", index, "type", event.target.value)}
+                                  >
+                                    {COMPONENT_TYPES.map((type) => (
+                                      <option key={type} value={type}>{statusLabel(type)}</option>
+                                    ))}
+                                  </select>
+                                </div>
 
-                  <div>
-                    <label htmlFor={`group-end-${index}`}>End time <span className="required-marker">*</span></label>
-                    <input
-                      id={`group-end-${index}`}
-                      type="time"
-                      value={group.endTime}
-                      onChange={(event) => updateRow("groups", index, "endTime", event.target.value)}
-                      required
-                    />
-                  </div>
+                                <div>
+                                  <label htmlFor={`group-number-${index}`}>Group number <span className="required-marker">*</span></label>
+                                  <input
+                                    id={`group-number-${index}`}
+                                    type="number"
+                                    min="1"
+                                    value={group.groupNumber}
+                                    onChange={(event) => updateRow("groups", index, "groupNumber", event.target.value)}
+                                    required
+                                  />
+                                </div>
 
-                  <div>
-                    <label htmlFor={`group-room-${index}`}>Room <span className="required-marker">*</span></label>
-                    <input
-                      id={`group-room-${index}`}
-                      value={group.room}
-                      onChange={(event) => updateRow("groups", index, "room", event.target.value)}
-                      required
-                    />
-                  </div>
+                                <div>
+                                  <label htmlFor={`group-day-${index}`}>Day <span className="required-marker">*</span></label>
+                                  <select
+                                    id={`group-day-${index}`}
+                                    value={group.day}
+                                    onChange={(event) => updateRow("groups", index, "day", event.target.value)}
+                                  >
+                                    {DAYS.map((day) => (
+                                      <option key={day} value={day}>{statusLabel(day)}</option>
+                                    ))}
+                                  </select>
+                                </div>
 
-                  <div>
-                    <label htmlFor={`group-max-${index}`}>Maximum capacity <span className="required-marker">*</span></label>
-                    <input
-                      id={`group-max-${index}`}
-                      type="number"
-                      min="0"
-                      value={group.maximumCapacity}
-                      onChange={(event) => updateRow("groups", index, "maximumCapacity", event.target.value)}
-                      required
-                    />
-                  </div>
+                                <div>
+                                  <label htmlFor={`group-start-${index}`}>Start time <span className="required-marker">*</span></label>
+                                  <input
+                                    id={`group-start-${index}`}
+                                    type="time"
+                                    value={group.startTime}
+                                    onChange={(event) => updateRow("groups", index, "startTime", event.target.value)}
+                                    required
+                                  />
+                                </div>
 
-                  <div>
-                    <label htmlFor={`group-assigned-${index}`}>Assigned students</label>
-                    <input
-                      id={`group-assigned-${index}`}
-                      type="number"
-                      min="0"
-                      value={group.assignedStudentCount}
-                      onChange={(event) => updateRow("groups", index, "assignedStudentCount", event.target.value)}
-                    />
-                    <p className="field-hint">
-                      Remaining capacity: {Math.max(0, maximumCapacity - assignedStudentCount)}
-                    </p>
-                  </div>
-                </div>
+                                <div>
+                                  <label htmlFor={`group-end-${index}`}>End time <span className="required-marker">*</span></label>
+                                  <input
+                                    id={`group-end-${index}`}
+                                    type="time"
+                                    value={group.endTime}
+                                    onChange={(event) => updateRow("groups", index, "endTime", event.target.value)}
+                                    required
+                                  />
+                                </div>
 
-                <button
-                  className="ghost-button danger-button"
-                  type="button"
-                  onClick={() => removeRow("groups", index)}
-                >
-                  Remove slot
-                </button>
-              </fieldset>
+                                <div>
+                                  <label htmlFor={`group-room-${index}`}>Room <span className="required-marker">*</span></label>
+                                  <input
+                                    id={`group-room-${index}`}
+                                    value={group.room}
+                                    onChange={(event) => updateRow("groups", index, "room", event.target.value)}
+                                    required
+                                  />
+                                </div>
+
+                                <div>
+                                  <label htmlFor={`group-max-${index}`}>Maximum capacity <span className="required-marker">*</span></label>
+                                  <input
+                                    id={`group-max-${index}`}
+                                    type="number"
+                                    min="0"
+                                    value={group.maximumCapacity}
+                                    onChange={(event) => updateRow("groups", index, "maximumCapacity", event.target.value)}
+                                    required
+                                  />
+                                </div>
+
+                                <div>
+                                  <label htmlFor={`group-assigned-${index}`}>Assigned students</label>
+                                  <input
+                                    id={`group-assigned-${index}`}
+                                    type="number"
+                                    min="0"
+                                    value={group.assignedStudentCount}
+                                    onChange={(event) => updateRow("groups", index, "assignedStudentCount", event.target.value)}
+                                  />
+                                  <p className="field-hint">
+                                    Remaining capacity: {Math.max(0, maximumCapacity - assignedStudentCount)}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <button
+                                className="ghost-button danger-button"
+                                type="button"
+                                onClick={() => removeRow("groups", index)}
+                              >
+                                Remove slot
+                              </button>
+                            </fieldset>
+                          );
+                        })
+                      )}
+                    </div>
+                  );
+                })}
+
+                {unassignedSlots.length > 0 && (
+                  <div className="study-group-slot-block" key="study-group-block-unassigned">
+                    <div className="study-group-slot-header">
+                      <h4 className="study-group-slot-title">Additional Slots</h4>
+                    </div>
+                    {unassignedSlots.map(({ group, index }) => {
+                      const maximumCapacity = Number(group.maximumCapacity) || 0;
+                      const assignedStudentCount = Number(group.assignedStudentCount) || 0;
+
+                      return (
+                        <fieldset className="slot-row" key={group.id || `slot-${index}`}>
+                          <legend>Slot {index + 1} ({statusLabel(group.type)})</legend>
+                          <div className="form-grid">
+                            <div>
+                              <label htmlFor={`group-type-${index}`}>Type</label>
+                              <select
+                                id={`group-type-${index}`}
+                                value={group.type}
+                                onChange={(event) => updateRow("groups", index, "type", event.target.value)}
+                              >
+                                {COMPONENT_TYPES.map((type) => (
+                                  <option key={type} value={type}>{statusLabel(type)}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label htmlFor={`group-number-${index}`}>Group number <span className="required-marker">*</span></label>
+                              <input
+                                id={`group-number-${index}`}
+                                type="number"
+                                min="1"
+                                value={group.groupNumber}
+                                onChange={(event) => updateRow("groups", index, "groupNumber", event.target.value)}
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label htmlFor={`group-day-${index}`}>Day <span className="required-marker">*</span></label>
+                              <select
+                                id={`group-day-${index}`}
+                                value={group.day}
+                                onChange={(event) => updateRow("groups", index, "day", event.target.value)}
+                              >
+                                {DAYS.map((day) => (
+                                  <option key={day} value={day}>{statusLabel(day)}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label htmlFor={`group-start-${index}`}>Start time <span className="required-marker">*</span></label>
+                              <input
+                                id={`group-start-${index}`}
+                                type="time"
+                                value={group.startTime}
+                                onChange={(event) => updateRow("groups", index, "startTime", event.target.value)}
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label htmlFor={`group-end-${index}`}>End time <span className="required-marker">*</span></label>
+                              <input
+                                id={`group-end-${index}`}
+                                type="time"
+                                value={group.endTime}
+                                onChange={(event) => updateRow("groups", index, "endTime", event.target.value)}
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label htmlFor={`group-room-${index}`}>Room <span className="required-marker">*</span></label>
+                              <input
+                                id={`group-room-${index}`}
+                                value={group.room}
+                                onChange={(event) => updateRow("groups", index, "room", event.target.value)}
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label htmlFor={`group-max-${index}`}>Maximum capacity <span className="required-marker">*</span></label>
+                              <input
+                                id={`group-max-${index}`}
+                                type="number"
+                                min="0"
+                                value={group.maximumCapacity}
+                                onChange={(event) => updateRow("groups", index, "maximumCapacity", event.target.value)}
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label htmlFor={`group-assigned-${index}`}>Assigned students</label>
+                              <input
+                                id={`group-assigned-${index}`}
+                                type="number"
+                                min="0"
+                                value={group.assignedStudentCount}
+                                onChange={(event) => updateRow("groups", index, "assignedStudentCount", event.target.value)}
+                              />
+                              <p className="field-hint">
+                                Remaining capacity: {Math.max(0, maximumCapacity - assignedStudentCount)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            className="ghost-button danger-button"
+                            type="button"
+                            onClick={() => removeRow("groups", index)}
+                          >
+                            Remove slot
+                          </button>
+                        </fieldset>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             );
-          })}
+          })()}
         </section>
 
         <button className={`primary-button${saving ? " loading-button" : ""}`} type="submit" disabled={saving}>
@@ -602,12 +871,25 @@ function InstructorsSection({ instructors, onChange, onAdd, onRemove }) {
   );
 }
 
-function EligibleGroupsSection({ eligibleGroups, onChange, onAdd, onRemove }) {
+function EligibleGroupsSection({
+  eligibleGroups,
+  onChange,
+  onAdd,
+  onAddStudyGroup,
+  onRemove,
+}) {
   return (
     <section className="admin-panel">
       <div className="panel-header">
         <h3 className="panel-title">Eligible major and semester groups</h3>
-        <button className="ghost-button" type="button" onClick={onAdd}>Add group</button>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <button className="ghost-button" type="button" onClick={onAddStudyGroup}>
+            Add Study Group
+          </button>
+          <button className="ghost-button" type="button" onClick={onAdd}>
+            Add group
+          </button>
+        </div>
       </div>
 
       {eligibleGroups.map((group, index) => (

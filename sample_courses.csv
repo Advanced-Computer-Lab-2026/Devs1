@@ -1,0 +1,4 @@
+code,name,creditHours,courseType,faculty,majors,recommendedSemester,offeringSeason,prerequisites,lectureHours,tutorialHours,labHours
+TEST 101,Software Testing Fundamentals,4,ELECTIVE,MET,CS,5,WINTER;SPRING,CSEN 102,2,2,0
+TEST 102,Cloud Application Architecture,4,ELECTIVE,MET,CS;DMET,6,SPRING;SUMMER,CSEN 202,2,0,2
+HUMA 201,Engineering Ethics and Society,2,HUMA,MET,CS;DMET,4,WINTER;SPRING,,2,0,0
