@@ -52,7 +52,7 @@ const readOnlyFields = (...keys) =>
 const offeringGroupSchema = Joi.object({
   ...readOnlyFields("id", "_id", "remainingCapacity"),
   type: Joi.string().trim().uppercase().valid(...COMPONENT_TYPES).required(),
-  groupNumber: Joi.number().integer().min(1).max(99).required(),
+  groupNumber: Joi.number().integer().min(1).max(999).required(),
   day: Joi.string().trim().uppercase().valid(...DAYS).required(),
   startTime: Joi.string()
     .pattern(TIME_PATTERN)
@@ -88,8 +88,11 @@ const eligibleGroupSchema = Joi.object({
 
 // Joi 18 requires a comparator function for multi-key uniqueness, and the
 // custom text has to be attached with .messages() rather than passed inline.
-const sameTypeAndNumber = (first, second) =>
-  first.type === second.type && first.groupNumber === second.groupNumber;
+const sameSlotTime = (first, second) =>
+  first.type === second.type &&
+  first.groupNumber === second.groupNumber &&
+  first.day === second.day &&
+  first.startTime === second.startTime;
 
 const sameEmail = (first, second) => first.email === second.email;
 
@@ -98,14 +101,12 @@ const sameEligibleGroup = (first, second) =>
   first.semester === second.semester &&
   first.studyGroup === second.studyGroup;
 
-// A group number is only unique within its own type, so LECTURE 1 and LAB 1
-// coexist while a second LECTURE 1 is rejected.
 const groupsSchema = Joi.array()
   .items(offeringGroupSchema)
-  .max(60)
-  .unique(sameTypeAndNumber)
+  .max(200)
+  .unique(sameSlotTime)
   .messages({
-    "array.unique": "A group number can only be used once per group type.",
+    "array.unique": "Duplicate slot schedule for the same group number cannot be added.",
   });
 
 const instructorsSchema = Joi.array()

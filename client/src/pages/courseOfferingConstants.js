@@ -29,8 +29,11 @@ export const HOURS_PER_GROUP = 2;
 export const statusLabel = (value) =>
   value.charAt(0) + value.slice(1).toLowerCase();
 
-export const requiredGroupCounts = (course) => ({
-  LECTURE: Math.round((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
-  TUTORIAL: Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP),
-  LAB: Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP),
-});
+export const requiredGroupCounts = (course, numGroups = 1) => {
+  const multiplier = Math.max(1, numGroups);
+  return {
+    LECTURE: Math.round((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
+    TUTORIAL: multiplier * Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP),
+    LAB: multiplier * Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP),
+  };
+};
