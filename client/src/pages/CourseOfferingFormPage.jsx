@@ -11,6 +11,7 @@ import AdminPageShell from "./AdminPageShell";
 import {
   COMPONENT_TYPES,
   DAYS,
+  HOURS_PER_GROUP,
   MAJORS,
   PUBLICATION_STATUSES,
   requiredGroupCounts,
@@ -18,10 +19,10 @@ import {
 } from "./courseOfferingConstants";
 
 const emptyInstructor = { fullName: "", email: "" };
-const emptyEligibleGroup = { major: "CS", semester: "", studyGroup: "" };
+const emptyEligibleGroup = { major: "CS", semester: "", studyGroup: "1" };
 const emptyGroup = {
   type: "LECTURE",
-  groupNumber: "",
+  groupNumber: "1",
   day: "SUNDAY",
   startTime: "",
   endTime: "",
@@ -33,18 +34,119 @@ const emptyGroup = {
 const toNumber = (value) =>
   value === "" || value === null || value === undefined ? undefined : Number(value);
 
-const buildCurriculumGroups = (course) => {
-  if (!course) return [];
+const parseGroupNumber = (studyGroup, fallback = 1) => {
+  if (studyGroup === null || studyGroup === undefined || studyGroup === "") {
+    return fallback;
+  }
+  const match = String(studyGroup).match(/\d+/);
+  return match ? parseInt(match[0], 10) : fallback;
+};
 
-  const required = requiredGroupCounts(course);
+// Generates lecture, tutorial and lab slots for a given groupNumber
+const createGroupSlots = (course, groupNumber) => {
+  const gNum = String(groupNumber);
+  const slots = [];
 
-  return COMPONENT_TYPES.flatMap((type) =>
-    Array.from({ length: required[type] }, (_, index) => ({
+  const lectureSlotsCount = Math.round((course?.lectureHours ?? 0) / HOURS_PER_GROUP);
+  for (let i = 0; i < lectureSlotsCount; i += 1) {
+    slots.push({
       ...emptyGroup,
-      type,
-      groupNumber: String(index + 1),
-    }))
-  );
+      type: "LECTURE",
+      groupNumber: gNum,
+    });
+  }
+
+  const tutorialSlotsCount = Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP);
+  for (let i = 0; i < tutorialSlotsCount; i += 1) {
+    slots.push({
+      ...emptyGroup,
+      type: "TUTORIAL",
+      groupNumber: gNum,
+    });
+  }
+
+  const labSlotsCount = Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP);
+  for (let i = 0; i < labSlotsCount; i += 1) {
+    slots.push({
+      ...emptyGroup,
+      type: "LAB",
+      groupNumber: gNum,
+    });
+  }
+
+  // If the course has no contact hours, still create a placeholder lecture slot
+  if (slots.length === 0) {
+    slots.push({
+      ...emptyGroup,
+      type: "LECTURE",
+      groupNumber: gNum,
+    });
+  }
+
+  return slots;
+};
+
+// Existing helper for tutorial/lab only (used by "Create slot" button)
+const createTutorialAndLabSlots = (course, groupNumber) => {
+  const gNum = String(groupNumber);
+  const slots = [];
+
+  const tutorialSlotsCount = Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP);
+  const labSlotsCount = Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP);
+
+  for (let i = 0; i < tutorialSlotsCount; i += 1) {
+    slots.push({
+      ...emptyGroup,
+      type: "TUTORIAL",
+      groupNumber: gNum,
+    });
+  }
+
+  for (let i = 0; i < labSlotsCount; i += 1) {
+    slots.push({
+      ...emptyGroup,
+      type: "LAB",
+      groupNumber: gNum,
+    });
+  }
+
+  if (slots.length === 0) {
+    slots.push({
+      ...emptyGroup,
+      type: (course?.lectureHours ?? 0) > 0 ? "LECTURE" : "TUTORIAL",
+      groupNumber: gNum,
+    });
+  }
+
+  return slots;
+};
+
+
+
+const buildCurriculumGroups = (course, eligibleGroups = [{ studyGroup: "1" }]) => {
+  if (!course) return [];
+  const slots = [];
+  const lectureSlotsCount = Math.round((course.lectureHours ?? 0) / HOURS_PER_GROUP);
+
+  for (let i = 0; i < lectureSlotsCount; i += 1) {
+    slots.push({
+      ...emptyGroup,
+      type: "LECTURE",
+      groupNumber: "1",
+    });
+  }
+
+  const groupsToUse =
+    eligibleGroups && eligibleGroups.length > 0
+      ? eligibleGroups
+      : [{ studyGroup: "1" }];
+
+  groupsToUse.forEach((group, index) => {
+    const gNum = parseGroupNumber(group.studyGroup, index + 1);
+    slots.push(...createTutorialAndLabSlots(course, gNum));
+  });
+
+  return slots;
 };
 
 const SEASON_ORDER = ["WINTER", "SPRING", "SUMMER"];
@@ -162,12 +264,20 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
   const selectedCourse = courses.find((course) => course.id === form.course);
   const availableTerms = termsForCourse(terms, selectedCourse);
-  const required = requiredGroupCounts(selectedCourse);
+  const distinctGroupNumbers = new Set(
+    form.groups.map((g) => g.groupNumber).filter(Boolean)
+  );
+  const eligibleStudyGroupCount = form.eligibleGroups.filter(
+    (g) => g.studyGroup && String(g.studyGroup).trim()
+  ).length;
+  const numGroups = Math.max(1, distinctGroupNumbers.size, eligibleStudyGroupCount);
+  const required = requiredGroupCounts(selectedCourse, numGroups);
   const actual = form.groups.reduce((counts, group) => {
     if (group.type) counts[group.type] += 1;
     return counts;
   }, { LECTURE: 0, TUTORIAL: 0, LAB: 0 });
   const curriculumComplete =
+    Boolean(selectedCourse) &&
     required.LECTURE === actual.LECTURE &&
     required.TUTORIAL === actual.TUTORIAL &&
     required.LAB === actual.LAB;
@@ -184,7 +294,107 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       course: courseId,
       // A term chosen for the previous course may not be valid for this one.
       academicTerm: validTermIds.includes(current.academicTerm) ? current.academicTerm : "",
-      groups: isEdit ? current.groups : buildCurriculumGroups(course),
+      groups: isEdit ? current.groups : buildCurriculumGroups(course, current.eligibleGroups),
+    }));
+  };
+
+  const handleCreateSlot = () => {
+    const existingGroupNumbers = form.groups
+      .filter((g) => g.type === "TUTORIAL" || g.type === "LAB")
+      .map((g) => Number(g.groupNumber))
+      .filter((n) => !isNaN(n) && n > 0);
+    // Determine next group number based only on tutorial/lab slots
+    const nextGroupNumber = existingGroupNumbers.length > 0
+      ? Math.max(...existingGroupNumbers) + 1
+      : 1;
+
+    const newSlots = createTutorialAndLabSlots(selectedCourse, nextGroupNumber);
+
+    // Append only tutorial/lab slots; eligible groups unchanged
+    setForm((current) => ({
+      ...current,
+      groups: [...current.groups, ...newSlots],
+    }));
+  };
+
+  const handleAddEligibleGroup = () => {
+    // Determine next group number from all existing slots
+    const existingGroupNumbers = form.groups
+      .map((g) => Number(g.groupNumber))
+      .filter((n) => !isNaN(n) && n > 0);
+    const nextGroupNumber = existingGroupNumbers.length > 0
+      ? Math.max(...existingGroupNumbers) + 1
+      : 1;
+
+    const newSlots = createGroupSlots(selectedCourse, nextGroupNumber);
+    const newEligibleGroup = {
+      major: form.eligibleGroups[0]?.major || "CS",
+      semester: form.eligibleGroups[0]?.semester || "",
+      studyGroup: String(nextGroupNumber),
+    };
+
+    setForm((current) => ({
+      ...current,
+      eligibleGroups: [...current.eligibleGroups, newEligibleGroup],
+      groups: [...current.groups, ...newSlots],
+    }));
+  };
+
+  const handleUpdateEligibleGroup = (index, field, value) => {
+    if (field === "studyGroup") {
+      const oldGroup = form.eligibleGroups[index];
+      const oldNum = String(parseGroupNumber(oldGroup?.studyGroup, index + 1));
+      const newNum = String(parseGroupNumber(value, ""));
+
+      setForm((current) => {
+        let updatedGroups = [...current.groups];
+
+        if (newNum) {
+          const matchingOldSlots = updatedGroups.filter(
+            (g) => String(g.groupNumber) === oldNum
+          );
+
+          if (matchingOldSlots.length > 0) {
+            updatedGroups = updatedGroups.map((g) =>
+              String(g.groupNumber) === oldNum ? { ...g, groupNumber: newNum } : g
+            );
+          } else {
+            const hasNewSlots = updatedGroups.some(
+              (g) => String(g.groupNumber) === newNum
+            );
+            if (!hasNewSlots && selectedCourse) {
+              const newSlots = createTutorialAndLabSlots(selectedCourse, newNum);
+              updatedGroups = [...updatedGroups, ...newSlots];
+            }
+          }
+        }
+
+        return {
+          ...current,
+          eligibleGroups: current.eligibleGroups.map((row, rowIndex) =>
+            rowIndex === index ? { ...row, [field]: value } : row
+          ),
+          groups: updatedGroups,
+        };
+      });
+      return;
+    }
+
+    updateRow("eligibleGroups", index, field, value);
+  };
+
+  const handleRemoveEligibleGroup = (index) => {
+    const groupToRemove = form.eligibleGroups[index];
+    const groupNumberStr = String(
+      parseGroupNumber(groupToRemove?.studyGroup, index + 1)
+    );
+
+    setForm((current) => ({
+      ...current,
+      eligibleGroups: current.eligibleGroups.filter((_, rowIndex) => rowIndex !== index),
+      groups: current.groups.filter(
+        (g) => String(g.groupNumber) !== groupNumberStr
+      ),
     }));
   };
 
@@ -394,9 +604,9 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
         <EligibleGroupsSection
           eligibleGroups={form.eligibleGroups}
-          onChange={(index, field, value) => updateRow("eligibleGroups", index, field, value)}
-          onAdd={() => addRow("eligibleGroups", emptyEligibleGroup)}
-          onRemove={(index) => removeRow("eligibleGroups", index)}
+          onChange={handleUpdateEligibleGroup}
+          onAdd={handleAddEligibleGroup}
+          onRemove={handleRemoveEligibleGroup}
         />
 
         <section className="admin-panel">
@@ -405,9 +615,9 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
             <button
               className="ghost-button"
               type="button"
-              onClick={() => addRow("groups", { ...emptyGroup })}
+              onClick={handleCreateSlot}
             >
-              Add slot
+              Create slot
             </button>
           </div>
 
@@ -442,6 +652,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       id={`group-type-${index}`}
                       value={group.type}
                       onChange={(event) => updateRow("groups", index, "type", event.target.value)}
+                      disabled
                     >
                       {COMPONENT_TYPES.map((type) => (
                         <option key={type} value={type}>{statusLabel(type)}</option>
@@ -457,6 +668,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       min="1"
                       value={group.groupNumber}
                       onChange={(event) => updateRow("groups", index, "groupNumber", event.target.value)}
+                      disabled
                       required
                     />
                   </div>

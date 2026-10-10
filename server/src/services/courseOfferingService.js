@@ -36,11 +36,14 @@ const sameRoom = (first, second) =>
 
 const describeGroup = (group) => `${group.type} group ${group.groupNumber}`;
 
-const buildRequiredGroupCounts = (course) => ({
-  LECTURE: Math.round((course.lectureHours ?? 0) / HOURS_PER_GROUP),
-  TUTORIAL: Math.round((course.tutorialHours ?? 0) / HOURS_PER_GROUP),
-  LAB: Math.round((course.labHours ?? 0) / HOURS_PER_GROUP),
-});
+const buildRequiredGroupCounts = (course, numGroups = 1) => {
+  const multiplier = Math.max(1, numGroups);
+  return {
+    LECTURE: Math.round((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
+    TUTORIAL: multiplier * Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP),
+    LAB: multiplier * Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP),
+  };
+};
 
 const countGroupsByType = (groups) => {
   const counts = { LECTURE: 0, TUTORIAL: 0, LAB: 0 };
@@ -59,8 +62,18 @@ const GROUP_HOUR_FIELD = {
   LAB: "labHours",
 };
 
-const buildCurriculumWarnings = (course, groups) => {
-  const required = buildRequiredGroupCounts(course);
+const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
+  const groupNumbers = new Set((groups || []).map((g) => g.groupNumber).filter(Boolean));
+  const eligibleNumbers = new Set(
+    (eligibleGroups || [])
+      .map((g) => {
+        const match = String(g.studyGroup || "").match(/\d+/);
+        return match ? parseInt(match[0], 10) : null;
+      })
+      .filter(Boolean)
+  );
+  const numGroups = Math.max(1, groupNumbers.size, eligibleNumbers.size);
+  const required = buildRequiredGroupCounts(course, numGroups);
   const actual = countGroupsByType(groups);
 
   return COMPONENT_TYPES.filter((type) => actual[type] !== required[type]).map(
@@ -186,7 +199,7 @@ const assertPublishable = ({
     );
   }
 
-  const curriculumGaps = buildCurriculumWarnings(course, groups);
+  const curriculumGaps = buildCurriculumWarnings(course, groups, eligibleGroups);
 
   if (curriculumGaps.length > 0) {
     throw new OfferingError(
@@ -281,8 +294,18 @@ const mapOffering = (offering, course) => {
     (sum, group) => sum + group.assignedStudentCount,
     0
   );
+  const groupNumbers = new Set(groups.map((g) => g.groupNumber).filter(Boolean));
+  const eligibleNumbers = new Set(
+    (offering.eligibleGroups || [])
+      .map((g) => {
+        const match = String(g.studyGroup || "").match(/\d+/);
+        return match ? parseInt(match[0], 10) : null;
+      })
+      .filter(Boolean)
+  );
+  const numGroups = Math.max(1, groupNumbers.size, eligibleNumbers.size);
   const curriculumWarnings = course
-    ? buildCurriculumWarnings(course, groups)
+    ? buildCurriculumWarnings(course, groups, offering.eligibleGroups)
     : [];
 
   return {
@@ -318,7 +341,7 @@ const mapOffering = (offering, course) => {
     isSchedulable: offering.publicationStatus === SCHEDULABLE_STATUS,
     curriculum: course
       ? {
-          requiredGroupCounts: buildRequiredGroupCounts(course),
+          requiredGroupCounts: buildRequiredGroupCounts(course, numGroups),
           actualGroupCounts: countGroupsByType(groups),
           isComplete: curriculumWarnings.length === 0,
         }
