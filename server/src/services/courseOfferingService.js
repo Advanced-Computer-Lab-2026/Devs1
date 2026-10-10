@@ -36,6 +36,9 @@ const sameRoom = (first, second) =>
 
 const describeGroup = (group) => `${group.type} group ${group.groupNumber}`;
 
+const describeSlot = (group) =>
+  `${group.type} group ${group.groupNumber} (${group.day} ${group.startTime}-${group.endTime})`;
+
 const buildRequiredGroupCounts = (course, numGroups = 1) => {
   const multiplier = Math.max(1, numGroups);
   return {
@@ -145,6 +148,28 @@ const assertGroupsAreValid = (groups) => {
           `Room ${earlier.room} is already booked by ${describeGroup(
             later
           )} at that time.`
+        );
+      }
+
+      // Slots for the same study group share the same students, so a lecture
+      // clashing with that group's tutorial/lab (or a tutorial clashing with
+      // that group's lab) can never be attended, even in different rooms.
+      if (Number(earlier.groupNumber) === Number(later.groupNumber)) {
+        throw new OfferingError(
+          `${describeSlot(earlier)} clashes with ${describeSlot(
+            later
+          )}: a student in group ${earlier.groupNumber} cannot attend both at once.`
+        );
+      }
+
+      // A lecture is common to the offering, so it clashes with any
+      // overlapping tutorial/lab even when tutorial/lab groups are numbered
+      // per study group.
+      if (earlier.type === "LECTURE" || later.type === "LECTURE") {
+        throw new OfferingError(
+          `${describeSlot(earlier)} clashes with ${describeSlot(
+            later
+          )}: the lecture overlaps a tutorial/lab slot students must also attend.`
         );
       }
 
@@ -542,15 +567,20 @@ const upsertCourseOfferingGroup = async (offeringId, group) => {
   const offering = await getOfferingOrFail(offeringId);
   const course = await getCourseOrFail(offering.course);
 
-  const others = offering.groups.filter(
-    (existing) =>
-      !(
-        existing.type === group.type &&
-        existing.groupNumber === group.groupNumber
-      )
-  );
+  const others = offering.groups
+    .filter(
+      (existing) =>
+        !(
+          existing.type === group.type &&
+          Number(existing.groupNumber) === Number(group.groupNumber)
+        )
+    )
+    .map((existing) =>
+      typeof existing.toObject === "function" ? existing.toObject() : existing
+    );
 
-  const groups = prepareGroups([group], others);
+  const [prepared] = prepareGroups([group], offering.groups);
+  const groups = [...others, prepared];
 
   assertGroupsAreValid(groups);
   assertPublishable({

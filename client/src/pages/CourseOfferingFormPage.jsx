@@ -42,6 +42,84 @@ const parseGroupNumber = (studyGroup, fallback = 1) => {
   return match ? parseInt(match[0], 10) : fallback;
 };
 
+const toMinutes = (time) => {
+  if (!time || typeof time !== "string" || !time.includes(":")) return null;
+  const [hours, minutes] = time.split(":").map(Number);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  return hours * 60 + minutes;
+};
+
+const sameRoomName = (first, second) =>
+  String(first || "").trim().toLowerCase() ===
+  String(second || "").trim().toLowerCase();
+
+// Mirrors server/src/services/courseOfferingService.js assertGroupsAreValid:
+// same room double booking, same study-group clash, shared lecture clashing
+// with any tutorial/lab, and same type taught twice at once are all blocked.
+const findSlotClashes = (groups) => {
+  const clashes = [];
+  const timed = (groups || []).filter(
+    (group) =>
+      group &&
+      group.day &&
+      group.startTime &&
+      group.endTime &&
+      toMinutes(group.startTime) !== null &&
+      toMinutes(group.endTime) !== null
+  );
+
+  for (let first = 0; first < timed.length; first += 1) {
+    for (let second = first + 1; second < timed.length; second += 1) {
+      const earlier = timed[first];
+      const later = timed[second];
+      if (earlier.day !== later.day) continue;
+      const earlierStart = toMinutes(earlier.startTime);
+      const earlierEnd = toMinutes(earlier.endTime);
+      const laterStart = toMinutes(later.startTime);
+      const laterEnd = toMinutes(later.endTime);
+      if (!(earlierStart < laterEnd && laterStart < earlierEnd)) continue;
+
+      const earlierLabel = `${earlier.type} group ${earlier.groupNumber} (${earlier.day} ${earlier.startTime}-${earlier.endTime})`;
+      const laterLabel = `${later.type} group ${later.groupNumber} (${later.day} ${later.startTime}-${later.endTime})`;
+
+      if (
+        earlier.room &&
+        later.room &&
+        sameRoomName(earlier.room, later.room)
+      ) {
+        clashes.push(
+          `Room ${String(earlier.room).trim()} is double booked: ${earlierLabel} overlaps ${laterLabel}.`
+        );
+        continue;
+      }
+
+      if (String(earlier.groupNumber) === String(later.groupNumber)) {
+        clashes.push(
+          `${earlierLabel} clashes with ${laterLabel}: a student in group ${earlier.groupNumber} cannot attend both at once.`
+        );
+        continue;
+      }
+
+      if (earlier.type === "LECTURE" || later.type === "LECTURE") {
+        clashes.push(
+          `${earlierLabel} clashes with ${laterLabel}: the shared lecture overlaps a tutorial/lab slot.`
+        );
+        continue;
+      }
+
+      if (earlier.type === later.type) {
+        clashes.push(
+          `${earlierLabel} overlaps ${laterLabel}: the same ${String(
+            earlier.type
+          ).toLowerCase()} cannot run twice at once.`
+        );
+      }
+    }
+  }
+
+  return clashes;
+};
+
 // Generates lecture, tutorial and lab slots for a given groupNumber
 const createGroupSlots = (course, groupNumber) => {
   const gNum = String(groupNumber);
@@ -282,6 +360,16 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
     required.TUTORIAL === actual.TUTORIAL &&
     required.LAB === actual.LAB;
 
+  const slotClashes = findSlotClashes(form.groups);
+  const invalidTimeRanges = form.groups.filter(
+    (group) =>
+      group.startTime &&
+      group.endTime &&
+      toMinutes(group.startTime) !== null &&
+      toMinutes(group.endTime) !== null &&
+      toMinutes(group.endTime) <= toMinutes(group.startTime)
+  );
+
   const updateField = (field, value) =>
     setForm((current) => ({ ...current, [field]: value }));
 
@@ -451,6 +539,29 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    const liveClashes = findSlotClashes(form.groups);
+    const badRanges = form.groups.filter(
+      (group) =>
+        group.startTime &&
+        group.endTime &&
+        toMinutes(group.startTime) !== null &&
+        toMinutes(group.endTime) !== null &&
+        toMinutes(group.endTime) <= toMinutes(group.startTime)
+    );
+    if (badRanges.length > 0) {
+      setFeedbackType("error");
+      setMessage(
+        `Each slot must end after it starts. Please fix ${badRanges.length} slot(s) before saving.`
+      );
+      return;
+    }
+    if (liveClashes.length > 0) {
+      setFeedbackType("error");
+      setMessage(
+        `These timings clash and cannot be saved: ${liveClashes.join(" ")}`
+      );
+      return;
+    }
     setMessage("");
     setSaving(true);
     try {
@@ -630,6 +741,33 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
               : " — a published offering must match these counts."}
           </p>
 
+          {invalidTimeRanges.length > 0 ? (
+            <p className="feedback feedback-error" role="alert">
+              Each slot must end after it starts. Please fix {invalidTimeRanges.length}{" "}
+              slot(s):{" "}
+              {invalidTimeRanges
+                .map(
+                  (group) =>
+                    `${group.type} group ${group.groupNumber} (${group.day} ${group.startTime}-${group.endTime})`
+                )
+                .join("; ")}
+              .
+            </p>
+          ) : null}
+
+          {slotClashes.length > 0 ? (
+            <div className="feedback feedback-error" role="alert">
+              <strong>
+                These timings clash and cannot be saved ({slotClashes.length}):
+              </strong>
+              <ul>
+                {slotClashes.map((clash, clashIndex) => (
+                  <li key={clashIndex}>{clash}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {form.groups.length === 0 ? (
             <p className="admin-hint">
               {selectedCourse
@@ -757,7 +895,16 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           })}
         </section>
 
-        <button className={`primary-button${saving ? " loading-button" : ""}`} type="submit" disabled={saving}>
+        <button
+          className={`primary-button${saving ? " loading-button" : ""}`}
+          type="submit"
+          disabled={saving || slotClashes.length > 0 || invalidTimeRanges.length > 0}
+          title={
+            slotClashes.length > 0 || invalidTimeRanges.length > 0
+              ? "Fix the clashing timings above before saving."
+              : undefined
+          }
+        >
           {saving
             ? "Saving..."
             : isEdit
