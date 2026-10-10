@@ -144,13 +144,41 @@
 
 .course-item {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 12px;
-  align-items: start;
-  padding: 12px;
-  border-radius: 6px;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 8px;
   background: var(--canvas);
   border: 1px solid var(--line);
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+
+.course-item:hover {
+  background: var(--surface);
+  border-color: var(--ui-accent);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.course-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-accent);
+  background: transparent;
+  color: var(--ui-accent);
+  font: 600 12px "Avenir Next", "Trebuchet MS", sans-serif;
+  cursor: pointer;
+  transition: all 150ms ease;
+  white-space: nowrap;
+}
+
+.course-action-btn:hover {
+  background: var(--ui-accent);
+  color: #fff;
 }
 
 .course-code {
@@ -259,6 +287,17 @@
   display: flex;
   gap: 8px;
   align-items: flex-start;
+  transition: all 150ms ease;
+}
+
+.activity-slot.is-clickable {
+  cursor: pointer;
+}
+
+.activity-slot.is-clickable:hover {
+  border-color: var(--ui-accent);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
 }
 
 .activity-type-badge {
@@ -394,9 +433,11 @@
 }
 
 .modal-dialog {
-  width: min(100%, 600px);
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 620px);
   max-height: min(85svh, 85vh);
-  overflow: auto;
+  overflow: hidden;
   padding: 0;
   border: 1px solid var(--ui-line);
   border-radius: 12px;

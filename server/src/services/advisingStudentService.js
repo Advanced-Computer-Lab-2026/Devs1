@@ -268,6 +268,14 @@ const buildAdvisingRows = async (students, term, currentAdvisorId) => {
           pendingRemovals,
           extraHoursRequests,
         }),
+        schedule: schedule
+          ? {
+              scheduleId: String(schedule._id),
+              scheduleType: schedule.scheduleType,
+              status: schedule.status,
+              registeredCreditHours: schedule.registeredCreditHours,
+            }
+          : null,
         pendingRequestTypes: [...new Set(pendingRequests.map((request) => request.type))],
         pendingRequests,
         lastUpdatedAt: latestDate(

@@ -1,288 +1,620 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { useParams, Link } from "react-router-dom";
+import { getApiErrorMessage } from "../api/authApi";
 import {
   getSchedulingPreferences,
   submitSchedulingPreferences,
 } from "../api/advisingApi";
+import { useAuth } from "../context/useAuth";
+import AppPageShell from "./AppPageShell";
+import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./schedulingPreferences.css";
 
-const SchedulingPreferencesPage = () => {
+const PREFERENCE_TYPE_OPTIONS = [
+  { value: "PREFERRED_DAY", label: "Preferred day" },
+  { value: "AVOIDED_DAY", label: "Day to avoid" },
+  { value: "DESIRED_DAY_OFF", label: "Desired day off" },
+  { value: "PREFERRED_TIME_RANGE", label: "Preferred time range" },
+  { value: "AVOIDED_TIME_RANGE", label: "Time range to avoid" },
+  { value: "PREFERRED_GROUP", label: "Preferred group" },
+];
+
+const DAYS_OF_WEEK = [
+  { value: "SUNDAY", label: "Sunday" },
+  { value: "MONDAY", label: "Monday" },
+  { value: "TUESDAY", label: "Tuesday" },
+  { value: "WEDNESDAY", label: "Wednesday" },
+  { value: "THURSDAY", label: "Thursday" },
+  { value: "SATURDAY", label: "Saturday" },
+];
+
+const TIME_SLOT_PRESETS = [
+  { label: "Slot 1 (08:30 – 10:00)", start: "08:30", end: "10:00" },
+  { label: "Slot 2 (10:15 – 11:45)", start: "10:15", end: "11:45" },
+  { label: "Slot 3 (12:00 – 13:30)", start: "12:00", end: "13:30" },
+  { label: "Slot 4 (13:45 – 15:15)", start: "13:45", end: "15:15" },
+  { label: "Slot 5 (15:30 – 17:00)", start: "15:30", end: "17:00" },
+  { label: "Morning (08:30 – 12:00)", start: "08:30", end: "12:00" },
+  { label: "Afternoon (12:00 – 17:00)", start: "12:00", end: "17:00" },
+];
+
+const getInitialValueForType = (type) => {
+  if (type === "PREFERRED_DAY" || type === "AVOIDED_DAY" || type === "DESIRED_DAY_OFF") {
+    return "SUNDAY";
+  }
+  if (type === "PREFERRED_TIME_RANGE" || type === "AVOIDED_TIME_RANGE") {
+    return { start: "08:30", end: "13:30" };
+  }
+  if (type === "PREFERRED_GROUP") {
+    return { courseCode: "", componentType: "LECTURE", groupNumber: 1 };
+  }
+  return "";
+};
+
+export default function SchedulingPreferencesPage() {
+  const { studentId } = useParams();
+  const { user } = useAuth();
+  const isStudent = user?.role === "STUDENT";
+
   const [preferences, setPreferences] = useState([]);
   const [note, setNote] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [successMessage, setSuccessMessage] = useState(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [advisingDeadlineStatus, setAdvisingDeadlineStatus] = useState(null);
+  const [term, setTerm] = useState(null);
+  const [studentInfo, setStudentInfo] = useState(null);
+  const [advisingDeadline, setAdvisingDeadline] = useState(null);
+  const [isDeadlineOpen, setIsDeadlineOpen] = useState(true);
+  const [lastSubmittedAt, setLastSubmittedAt] = useState(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(null);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
+
+  const backTo = studentId
+    ? `/advising/students/${studentId}`
+    : "/home";
+  const backLabel = studentId ? "Advising details" : "Home";
 
   useEffect(() => {
-    const fetchPreferences = async () => {
-      try {
-        const response = await getSchedulingPreferences();
-        setPreferences(response.data.preferences || []);
-        setNote(response.data.note || "");
-        setAdvisingDeadlineStatus(response.data.advisingDeadlineStatus);
-        setIsLoading(false);
-      } catch (err) {
-        setError(
-          err.response?.data?.message ||
-            "Failed to load scheduling preferences. Please try again."
-        );
-        setIsLoading(false);
-      }
-    };
+    let cancelled = false;
 
-    fetchPreferences();
-  }, []);
+    getSchedulingPreferences(studentId)
+      .then((response) => {
+        if (cancelled) return;
+        const data = response.data;
+        setPreferences(
+          (data.preferences || []).map((p, idx) => ({
+            ...p,
+            priority: idx + 1,
+          }))
+        );
+        setNote(data.note || "");
+        setTerm(data.academicTerm || null);
+        setStudentInfo({
+          studentGucId: data.studentGucId,
+          studentName: data.studentName,
+        });
+        setAdvisingDeadline(data.advisingDeadline);
+        setIsDeadlineOpen(Boolean(data.isDeadlineOpen));
+        setLastSubmittedAt(data.lastSubmittedAt);
+        setLastUpdatedAt(data.lastUpdatedAt);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setMessage(getApiErrorMessage(error, "Unable to load scheduling preferences."));
+        setMessageType("error");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [studentId]);
 
   const handleAddPreference = () => {
-    const newPriority = preferences.length > 0 ? Math.max(...preferences.map(p => p.priority)) + 1 : 1;
+    const newPriority = preferences.length + 1;
     setPreferences([
       ...preferences,
-      { type: "PREFERRED_DAY", value: "", priority: newPriority },
+      {
+        type: "PREFERRED_DAY",
+        value: getInitialValueForType("PREFERRED_DAY"),
+        priority: newPriority,
+      },
     ]);
-    setSuccessMessage(null);
+    setMessage("");
   };
 
   const handleRemovePreference = (index) => {
-    const newPreferences = preferences.filter((_, i) => i !== index);
-    setPreferences(newPreferences);
+    const updated = preferences
+      .filter((_, i) => i !== index)
+      .map((p, idx) => ({ ...p, priority: idx + 1 }));
+    setPreferences(updated);
+    setMessage("");
   };
 
-  const handlePreferenceChange = (index, field, value) => {
-    const newPreferences = [...preferences];
-    newPreferences[index][field] = value;
+  const handleTypeChange = (index, newType) => {
+    const updated = [...preferences];
+    updated[index] = {
+      ...updated[index],
+      type: newType,
+      value: getInitialValueForType(newType),
+    };
+    setPreferences(updated);
+  };
 
-    // If priority changed, re-sort
-    if (field === "priority") {
-      newPreferences[index].priority = Math.max(1, parseInt(value) || 1);
-    }
-
-    setPreferences(newPreferences);
+  const handleValueChange = (index, newValue) => {
+    const updated = [...preferences];
+    updated[index] = {
+      ...updated[index],
+      value: newValue,
+    };
+    setPreferences(updated);
   };
 
   const handleMovePriority = (index, direction) => {
-    const newPreferences = [...preferences];
     if (direction === "up" && index > 0) {
-      [newPreferences[index], newPreferences[index - 1]] = [
-        newPreferences[index - 1],
-        newPreferences[index],
-      ];
-    } else if (direction === "down" && index < newPreferences.length - 1) {
-      [newPreferences[index], newPreferences[index + 1]] = [
-        newPreferences[index + 1],
-        newPreferences[index],
-      ];
+      const updated = [...preferences];
+      const temp = updated[index];
+      updated[index] = updated[index - 1];
+      updated[index - 1] = temp;
+      setPreferences(updated.map((p, idx) => ({ ...p, priority: idx + 1 })));
+    } else if (direction === "down" && index < preferences.length - 1) {
+      const updated = [...preferences];
+      const temp = updated[index];
+      updated[index] = updated[index + 1];
+      updated[index + 1] = temp;
+      setPreferences(updated.map((p, idx) => ({ ...p, priority: idx + 1 })));
     }
-    setPreferences(newPreferences);
   };
 
-  const handleSave = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(null);
-    setSuccessMessage(null);
+    setMessage("");
 
-    // Validation
-    if (preferences.length === 0) {
-      setError("Please add at least one scheduling preference.");
-      return;
-    }
-
-    const priorityValues = preferences.map((p) => parseInt(p.priority));
-    if (new Set(priorityValues).size !== priorityValues.length) {
-      setError("Each preference must have a unique priority.");
-      return;
-    }
-
-    for (const pref of preferences) {
-      if (!pref.value) {
-        setError("All preferences must have a value specified.");
+    // Validate that every preference has a valid value
+    for (let i = 0; i < preferences.length; i++) {
+      const pref = preferences[i];
+      if (pref.value === undefined || pref.value === null || pref.value === "") {
+        setMessage(`Please enter a value for preference #${i + 1}.`);
+        setMessageType("error");
         return;
+      }
+      if (typeof pref.value === "object" && pref.type === "PREFERRED_GROUP") {
+        if (!pref.value.courseCode || !pref.value.courseCode.trim()) {
+          setMessage(`Please specify a course code for preference #${i + 1}.`);
+          setMessageType("error");
+          return;
+        }
       }
     }
 
+    setSaving(true);
     try {
-      setIsSaving(true);
-      await submitSchedulingPreferences(preferences, note);
-      setSuccessMessage(" Scheduling preferences submitted successfully!");
-      setError(null);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Failed to save scheduling preferences. Please try again."
+      const response = await submitSchedulingPreferences(preferences, note, studentId);
+      setPreferences(
+        (response.data.preferences || []).map((p, idx) => ({
+          ...p,
+          priority: idx + 1,
+        }))
       );
+      setNote(response.data.note || "");
+      setLastSubmittedAt(response.data.lastSubmittedAt);
+      setLastUpdatedAt(response.data.lastUpdatedAt);
+      setMessage("Scheduling preferences saved successfully.");
+      setMessageType("success");
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to save scheduling preferences."));
+      setMessageType("error");
     } finally {
-      setIsSaving(false);
+      setSaving(false);
     }
   };
 
-  if (isLoading) {
-    return <div className="scheduling-preferences-page">Loading preferences...</div>;
-  }
+  const renderValueInput = (pref, index) => {
+    const isDayType =
+      pref.type === "PREFERRED_DAY" ||
+      pref.type === "AVOIDED_DAY" ||
+      pref.type === "DESIRED_DAY_OFF";
 
-  const isDeadlineOpen = advisingDeadlineStatus === "OPEN";
+    const isTimeRangeType =
+      pref.type === "PREFERRED_TIME_RANGE" ||
+      pref.type === "AVOIDED_TIME_RANGE";
+
+    const isGroupType = pref.type === "PREFERRED_GROUP";
+
+    if (isDayType) {
+      const selectedDay = typeof pref.value === "string" ? pref.value.toUpperCase() : "SUNDAY";
+      return (
+        <select
+          id={`pref-val-${index}`}
+          className="pref-input"
+          value={selectedDay}
+          onChange={(e) => handleValueChange(index, e.target.value)}
+          disabled={!isDeadlineOpen}
+        >
+          {DAYS_OF_WEEK.map((d) => (
+            <option key={d.value} value={d.value}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    if (isTimeRangeType) {
+      const start = typeof pref.value === "object" ? pref.value.start || "08:30" : "08:30";
+      const end = typeof pref.value === "object" ? pref.value.end || "13:30" : "13:30";
+
+      return (
+        <div className="time-range-fields">
+          <div className="time-input-wrap">
+            <span className="time-sub-label">From</span>
+            <input
+              type="time"
+              className="pref-input time-picker"
+              value={start}
+              onChange={(e) =>
+                handleValueChange(index, {
+                  ...(typeof pref.value === "object" ? pref.value : {}),
+                  start: e.target.value,
+                  end,
+                })
+              }
+              disabled={!isDeadlineOpen}
+            />
+          </div>
+          <div className="time-input-wrap">
+            <span className="time-sub-label">To</span>
+            <input
+              type="time"
+              className="pref-input time-picker"
+              value={end}
+              onChange={(e) =>
+                handleValueChange(index, {
+                  ...(typeof pref.value === "object" ? pref.value : {}),
+                  start,
+                  end: e.target.value,
+                })
+              }
+              disabled={!isDeadlineOpen}
+            />
+          </div>
+          <select
+            className="pref-input time-presets-select"
+            defaultValue=""
+            onChange={(e) => {
+              const preset = TIME_SLOT_PRESETS.find((p) => p.label === e.target.value);
+              if (preset) {
+                handleValueChange(index, { start: preset.start, end: preset.end });
+              }
+            }}
+            disabled={!isDeadlineOpen}
+            aria-label="Preset time slots"
+          >
+            <option value="" disabled>
+              Select preset slot...
+            </option>
+            {TIME_SLOT_PRESETS.map((slot) => (
+              <option key={slot.label} value={slot.label}>
+                {slot.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
+    if (isGroupType) {
+      const groupVal = typeof pref.value === "object" ? pref.value : {};
+      const courseCode = groupVal.courseCode || (typeof pref.value === "string" ? pref.value : "");
+      const componentType = groupVal.componentType || "LECTURE";
+      const groupNumber = groupVal.groupNumber || 1;
+
+      return (
+        <div className="group-fields-wrap">
+          <input
+            type="text"
+            className="pref-input group-code-input"
+            placeholder="Course (e.g. CSEN 701)"
+            value={courseCode}
+            onChange={(e) =>
+              handleValueChange(index, {
+                ...groupVal,
+                courseCode: e.target.value.toUpperCase(),
+                componentType,
+                groupNumber,
+              })
+            }
+            disabled={!isDeadlineOpen}
+          />
+          <select
+            className="pref-input group-type-select"
+            value={componentType}
+            onChange={(e) =>
+              handleValueChange(index, {
+                ...groupVal,
+                courseCode,
+                componentType: e.target.value,
+                groupNumber,
+              })
+            }
+            disabled={!isDeadlineOpen}
+          >
+            <option value="LECTURE">Lecture</option>
+            <option value="TUTORIAL">Tutorial</option>
+            <option value="LAB">Lab</option>
+          </select>
+          <div className="group-number-wrap">
+            <span className="time-sub-label">Group #</span>
+            <input
+              type="number"
+              min="1"
+              max="99"
+              className="pref-input group-num-input"
+              value={groupNumber}
+              onChange={(e) =>
+                handleValueChange(index, {
+                  ...groupVal,
+                  courseCode,
+                  componentType,
+                  groupNumber: Math.max(1, parseInt(e.target.value) || 1),
+                })
+              }
+              disabled={!isDeadlineOpen}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <input
+        id={`pref-val-${index}`}
+        type="text"
+        className="pref-input"
+        value={typeof pref.value === "string" ? pref.value : JSON.stringify(pref.value)}
+        onChange={(e) => handleValueChange(index, e.target.value)}
+        placeholder="Enter preference details..."
+        disabled={!isDeadlineOpen}
+      />
+    );
+  };
+
+  const studentHeading = studentInfo
+    ? `${studentInfo.studentName} (${studentInfo.studentGucId})`
+    : "";
 
   return (
-    <div className="scheduling-preferences-page">
-      <div className="preferences-container">
-        <h1>Scheduling Preferences</h1>
+    <AppPageShell
+      eyebrow={studentId ? `SCHEDULING PREFERENCES · ${studentId}` : "SCHEDULING PREFERENCES"}
+      title={studentId ? `${studentHeading}'s preferences.` : "My scheduling preferences."}
+      description="Submit and prioritize your scheduling preferences before the advising deadline for your advisor to review."
+      backTo={backTo}
+      backLabel={backLabel}
+    >
+      {message ? (
+        <p className={`feedback feedback-${messageType}`} role="alert">
+          {message}
+        </p>
+      ) : null}
 
-        {!isDeadlineOpen && (
-          <div className="deadline-warning">
-            <p>
-              The advising deadline has passed. You can view your submitted preferences
-              but cannot make changes.
+      {loading ? (
+        <div className="admin-panel">
+          <p className="admin-hint loading-indicator">Loading scheduling preferences...</p>
+        </div>
+      ) : (
+        <>
+          {/* Term and Deadline Overview Panel */}
+          <section className="admin-panel">
+            <div className="detail-header summary-grid">
+              <div>
+                <p className="detail-label">Academic Term</p>
+                <p className="detail-value">
+                  {term ? `${seasonLabel(term.season)} ${term.academicYear}` : "Current Term"}
+                </p>
+                <p className="detail-sub">Term being scheduled</p>
+              </div>
+
+              <div>
+                <p className="detail-label">Advising Deadline</p>
+                <p className="detail-value">
+                  {advisingDeadline ? formatDateTime(advisingDeadline) : "Not set"}
+                </p>
+                <p className="detail-sub">
+                  {isDeadlineOpen ? (
+                    <span className="deadline-open-tag">Open for submissions</span>
+                  ) : (
+                    <span className="deadline-passed-tag">Deadline passed</span>
+                  )}
+                </p>
+              </div>
+
+              <div>
+                <p className="detail-label">Preferences Count</p>
+                <p className="detail-value">{preferences.length} ranked</p>
+                <p className="detail-sub">Priority 1 = Highest</p>
+              </div>
+
+              <div>
+                <p className="detail-label">Submission Status</p>
+                <p className="detail-value">
+                  {lastSubmittedAt ? "Submitted" : "Not yet submitted"}
+                </p>
+                <p className="detail-sub">
+                  {lastSubmittedAt ? `Updated ${formatDateTime(lastUpdatedAt || lastSubmittedAt)}` : "Awaiting your input"}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Critical Advisory Notice Requirement Banner */}
+          <section className="admin-panel pref-advisory-panel" aria-label="Policy note">
+            <div className="pref-advisory-header">
+              <span className="pref-advisory-icon" aria-hidden="true">ℹ</span>
+              <h3>Advisory Policy & Guarantee Rules</h3>
+            </div>
+            <p className="pref-advisory-text">
+              Preferences are considered by your academic advisor when preparing draft timetables.{" "}
+              <strong>Preferences are not guaranteed</strong> and cannot override mandatory courses, prerequisites,
+              published offerings, group capacity, timetable-clash rules, credit-hour limits, or approved extra-hour rules.
             </p>
-          </div>
-        )}
+          </section>
 
-        {error && <div className="error-message">{error}</div>}
-        {successMessage && <div className="success-message">{successMessage}</div>}
+          {!isDeadlineOpen && (
+            <div className="admin-panel deadline-locked-panel">
+              <p className="deadline-locked-text">
+                <strong>Advising deadline has passed.</strong> Scheduling preferences for this term are locked
+                and cannot be modified. You may review your submitted preferences below.
+              </p>
+            </div>
+          )}
 
-        <form onSubmit={handleSave}>
-          <div className="preferences-section">
-            <h2>Scheduling Preferences</h2>
-            <p className="section-description">
-              Add your scheduling preferences in order of priority. The first preference
-              will be the highest priority.
-            </p>
+          {/* Preferences Form */}
+          <form onSubmit={handleSubmit} className="preferences-form">
+            <section className="admin-panel" aria-labelledby="prefs-heading">
+              <div className="panel-header">
+                <div>
+                  <h2 className="panel-title" id="prefs-heading">
+                    Ranked Preferences
+                  </h2>
+                  <p className="section-meta">
+                    Rank your preferences by priority. Your top priority (Rank 1) will be given highest precedence by your advisor.
+                  </p>
+                </div>
+                {isDeadlineOpen && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={handleAddPreference}
+                  >
+                    + Add preference
+                  </button>
+                )}
+              </div>
 
-            {preferences.length === 0 ? (
-              <p className="no-preferences">No preferences added yet.</p>
-            ) : (
-              <div className="preferences-list">
-                {preferences.map((pref, index) => (
-                  <div key={index} className="preference-item">
-                    <div className="preference-rank">
-                      <span className="rank-number">{index + 1}</span>
-                    </div>
-
-                    <div className="preference-fields">
-                      <div className="form-group">
-                        <label htmlFor={`type-${index}`}>Type</label>
-                        <select
-                          id={`type-${index}`}
-                          value={pref.type}
-                          onChange={(e) =>
-                            handlePreferenceChange(index, "type", e.target.value)
-                          }
-                          disabled={!isDeadlineOpen}
-                        >
-                          <option value="PREFERRED_DAY">Preferred Day</option>
-                          <option value="AVOIDED_DAY">Avoided Day</option>
-                          <option value="PREFERRED_TIME_RANGE">Preferred Time Range</option>
-                          <option value="AVOIDED_TIME_RANGE">Avoided Time Range</option>
-                          <option value="PREFERRED_GROUP">Preferred Group</option>
-                          <option value="DESIRED_DAY_OFF">Desired Day Off</option>
-                        </select>
+              {preferences.length === 0 ? (
+                <div className="empty-prefs-box">
+                  <p className="admin-hint">
+                    No scheduling preferences added yet. Click <strong>“+ Add preference”</strong> to add preferred days, times, or groups.
+                  </p>
+                </div>
+              ) : (
+                <div className="prefs-items-list">
+                  {preferences.map((pref, index) => (
+                    <div key={index} className="pref-card-row">
+                      <div className="pref-rank-badge">
+                        <span className="rank-num">#{pref.priority}</span>
+                        <span className="rank-label">{index === 0 ? "Top priority" : `Rank ${pref.priority}`}</span>
                       </div>
 
-                      <div className="form-group">
-                        <label htmlFor={`value-${index}`}>Value</label>
-                        <input
-                          id={`value-${index}`}
-                          type="text"
-                          value={pref.value}
-                          onChange={(e) =>
-                            handlePreferenceChange(index, "value", e.target.value)
-                          }
-                          placeholder="e.g., Monday, 9:00 AM - 12:00 PM, Group A"
-                          disabled={!isDeadlineOpen}
-                        />
+                      <div className="pref-card-body">
+                        <div className="pref-field-group">
+                          <label htmlFor={`pref-type-${index}`} className="pref-field-label">
+                            Preference Type
+                          </label>
+                          <select
+                            id={`pref-type-${index}`}
+                            className="pref-input pref-type-select"
+                            value={pref.type}
+                            onChange={(e) => handleTypeChange(index, e.target.value)}
+                            disabled={!isDeadlineOpen}
+                          >
+                            {PREFERENCE_TYPE_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="pref-field-group pref-value-field-group">
+                          <label htmlFor={`pref-val-${index}`} className="pref-field-label">
+                            Preference Details
+                          </label>
+                          {renderValueInput(pref, index)}
+                        </div>
                       </div>
 
-                      <div className="form-group">
-                        <label htmlFor={`priority-${index}`}>Priority</label>
-                        <input
-                          id={`priority-${index}`}
-                          type="number"
-                          min="1"
-                          value={pref.priority}
-                          onChange={(e) =>
-                            handlePreferenceChange(index, "priority", e.target.value)
-                          }
-                          disabled={!isDeadlineOpen}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="preference-actions">
                       {isDeadlineOpen && (
-                        <>
+                        <div className="pref-row-actions">
                           <button
                             type="button"
-                            className="move-btn up"
+                            className="reorder-btn"
                             onClick={() => handleMovePriority(index, "up")}
                             disabled={index === 0}
                             title="Move up in priority"
+                            aria-label={`Move preference ${index + 1} up`}
                           >
                             ↑
                           </button>
                           <button
                             type="button"
-                            className="move-btn down"
+                            className="reorder-btn"
                             onClick={() => handleMovePriority(index, "down")}
                             disabled={index === preferences.length - 1}
                             title="Move down in priority"
+                            aria-label={`Move preference ${index + 1} down`}
                           >
                             ↓
                           </button>
                           <button
                             type="button"
-                            className="delete-btn"
+                            className="remove-pref-btn"
                             onClick={() => handleRemovePreference(index)}
-                            title="Remove preference"
+                            title="Remove this preference"
+                            aria-label={`Remove preference ${index + 1}`}
                           >
                             ✕
                           </button>
-                        </>
+                        </div>
                       )}
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Optional Note Section */}
+            <section className="admin-panel" aria-labelledby="note-heading">
+              <div className="panel-header">
+                <div>
+                  <h2 className="panel-title" id="note-heading">
+                    Optional Note to Advisor
+                  </h2>
+                  <p className="section-meta">
+                    Provide any additional context or circumstances (e.g. work commitments, travel time) to help your advisor plan your timetable.
+                  </p>
+                </div>
+              </div>
+              <textarea
+                className="pref-note-textarea"
+                rows={4}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. I work part-time on Thursdays, so a day off then would help most..."
+                disabled={!isDeadlineOpen}
+                maxLength={1000}
+              />
+              <span className="char-count-meta">{note.length} / 1000 characters</span>
+            </section>
+
+            {/* Submit Action */}
+            {isDeadlineOpen && (
+              <div className="pref-form-bottom-actions">
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={saving}
+                >
+                  {saving ? "Saving preferences..." : "Save scheduling preferences"} <span aria-hidden="true">→</span>
+                </button>
               </div>
             )}
-
-            {isDeadlineOpen && (
-              <button
-                type="button"
-                className="add-preference-btn"
-                onClick={handleAddPreference}
-              >
-                + Add Preference
-              </button>
-            )}
-          </div>
-
-          <div className="note-section">
-            <h2>Additional Notes</h2>
-            <p className="section-description">
-              Add any additional notes or context for your advisor.
-            </p>
-            <textarea
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Enter any additional notes for your advisor..."
-              disabled={!isDeadlineOpen}
-              className="note-textarea"
-              rows="4"
-            />
-          </div>
-
-          {isDeadlineOpen && (
-            <div className="form-actions">
-              <button
-                type="submit"
-                className="save-btn"
-                disabled={isSaving || !isDeadlineOpen}
-              >
-                {isSaving ? "Saving..." : "Save Preferences"}
-              </button>
-            </div>
-          )}
-        </form>
-      </div>
-    </div>
+          </form>
+        </>
+      )}
+    </AppPageShell>
   );
-};
-
-export default SchedulingPreferencesPage;
+}

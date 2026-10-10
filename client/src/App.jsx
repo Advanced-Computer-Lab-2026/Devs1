@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, Link, useLocation, useNavigate } from "react-router-dom";
 import { getApiErrorMessage, requestPasswordReset, resetPassword } from "./api/authApi";
+import { getMyProfile } from "./api/profileApi";
 import { useAuth } from "./context/useAuth";
 import CourseOfferingListPage from "./pages/CourseOfferingListPage";
 import NotificationsPage from "./pages/NotificationsPage";
@@ -214,10 +215,28 @@ function HomePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [studentType, setStudentType] = useState(user?.studentType || null);
+
+  useEffect(() => {
+    if (user?.role === "STUDENT" && !user?.studentType) {
+      getMyProfile()
+        .then((res) => {
+          const type = res?.data?.student?.studentType;
+          if (type) {
+            setStudentType(type);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [user]);
+
+  const effectiveStudentType = user?.studentType || studentType;
+
   // Only administrators get a way in; the server still enforces this with 403.
   const isAdministrator = user.role === "ADMINISTRATOR";
   const isAdvisingStaff = user.role === "ADVISOR" || user.role === "COORDINATOR";
   const isCoordinator = user.role === "COORDINATOR";
+  const isAdvisor = user.role === "ADVISOR";
   const isStudent = user.role === "STUDENT";
 
   const handleLogout = async () => {
@@ -362,8 +381,8 @@ function HomePage() {
             </div>
           )}
           
-          {/* Student Scheduling Preferences Quick Action Card (requirement 57) */}
-          {isStudent && (
+          {/* Student Scheduling Preferences Quick Action Card (requirement 57) - Advising students only */}
+          {isStudent && effectiveStudentType === "ADVISING" && (
             <div className="admin-action-card">
               <div>
                 <h3>Scheduling Preferences</h3>
@@ -383,19 +402,6 @@ function HomePage() {
             </div>
             <Link to="/my/schedule" className="admin-nav-button">
               View Schedule <span>→</span>
-            </Link>
-          </div>
-        )}
-
-        {/* Schedule Access for Advising Staff (requirement 31) */}
-        {isAdvisingStaff && (
-          <div className="admin-action-card">
-            <div>
-              <h3>Student Schedules</h3>
-              <p>View weekly schedules for advising students to review their course times and locations.</p>
-            </div>
-            <Link to="/advising/students" className="admin-nav-button">
-              View Students <span>→</span>
             </Link>
           </div>
         )}
@@ -639,6 +645,14 @@ function App() {
         path="/admin/students/:studentId/schedule"
         element={
           <RoleRoute roles={["ADMINISTRATOR"]}>
+            <SchedulePage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/coordinator/students/:studentId/schedule"
+        element={
+          <RoleRoute roles={["COORDINATOR"]}>
             <SchedulePage />
           </RoleRoute>
         }

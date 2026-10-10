@@ -21,6 +21,9 @@ const getSchedulingPreferences = async (viewer, studentId) => {
     }
     student = await Student.findOne({ user: viewer.id }).populate("user", "fullName email");
     if (!student) throw httpError(404, "No student profile is linked to this account.");
+    if (student.studentType !== "ADVISING") {
+      throw httpError(403, "Scheduling preferences are only available for advising students.");
+    }
   } else if (viewer.role === "ADVISOR" || viewer.role === "COORDINATOR") {
     // Advisors/Coordinators viewing assigned advising student's preferences
     if (!studentId) throw httpError(400, "Student ID is required.");
@@ -42,34 +45,42 @@ const getSchedulingPreferences = async (viewer, studentId) => {
     throw httpError(503, "No active academic term is currently set. Please contact administration.");
   }
 
-  // Get advising deadline status
-  const deadlineStatus = await getDeadlineStatus(currentTerm);
+  const now = new Date();
+  const deadline = currentTerm.advisingDeadline ? new Date(currentTerm.advisingDeadline) : null;
+  const isDeadlinePassed = deadline ? now > deadline : false;
+  const isDeadlineOpen = !isDeadlinePassed;
 
   const preferences = await SchedulingPreference.findOne({
     student: student._id,
     academicTerm: currentTerm._id,
   }).lean();
 
+  const sortedPreferences = [...(preferences?.preferences || [])].sort(
+    (a, b) => (Number(a.priority) || 1) - (Number(b.priority) || 1)
+  );
+
   return {
     studentId: String(student._id),
     studentGucId: student.studentId,
-    studentName: student.user.fullName,
+    studentName: student.user?.fullName || "",
     academicTerm: {
       id: String(currentTerm._id),
       academicYear: currentTerm.academicYear,
       season: currentTerm.season,
     },
-    advisingDeadline: deadlineStatus?.advising?.deadline || null,
-    advisingDeadlineStatus: deadlineStatus?.advising?.state || "UNKNOWN",
-    preferences: preferences?.preferences || [],
+    advisingDeadline: currentTerm.advisingDeadline || null,
+    advisingDeadlineStatus: isDeadlineOpen ? "OPEN" : "PASSED",
+    isDeadlineOpen,
+    isDeadlinePassed,
+    preferences: sortedPreferences,
     note: preferences?.note || "",
     lastSubmittedAt: preferences?.lastSubmittedAt || null,
+    lastUpdatedAt: preferences?.lastUpdatedAt || null,
   };
 };
 
 // Requirement 57: Submit or update scheduling preferences for an advising student
 const submitSchedulingPreferences = async (viewer, preferences, note, studentId) => {
-  // Only students (viewing their own) or advisors/coordinators can submit
   let student;
 
   if (viewer.role === "STUDENT") {
@@ -78,6 +89,9 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
     }
     student = await Student.findOne({ user: viewer.id }).populate("user", "fullName email");
     if (!student) throw httpError(404, "No student profile is linked to this account.");
+    if (student.studentType !== "ADVISING") {
+      throw httpError(403, "Only advising students can submit scheduling preferences.");
+    }
   } else if (viewer.role === "ADVISOR" || viewer.role === "COORDINATOR") {
     if (!studentId) throw httpError(400, "Student ID is required.");
     const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
@@ -98,10 +112,14 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
     throw httpError(503, "No active academic term is currently set. Please contact administration.");
   }
 
-  // Check advising deadline
-  const deadlineStatus = await getDeadlineStatus(currentTerm);
-  if (!deadlineStatus?.advising?.isOpen) {
-    throw httpError(400, "The advising deadline has passed. You cannot submit scheduling preferences now.");
+  // Requirement 57: Before the advising deadline
+  const now = new Date();
+  if (currentTerm.advisingDeadline && now > new Date(currentTerm.advisingDeadline)) {
+    const formattedDeadline = new Date(currentTerm.advisingDeadline).toLocaleDateString();
+    throw httpError(
+      400,
+      `The advising deadline (${formattedDeadline}) has passed. You cannot submit or update scheduling preferences now.`
+    );
   }
 
   // Validate preferences
@@ -122,11 +140,8 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
     if (!pref.type || !validTypes.includes(pref.type)) {
       throw httpError(400, `Invalid preference type: ${pref.type}`);
     }
-    if (!pref.value) {
+    if (pref.value === undefined || pref.value === null || pref.value === "") {
       throw httpError(400, "Preference value is required.");
-    }
-    if (!pref.priority || pref.priority < 1) {
-      throw httpError(400, "Preference priority must be a positive integer.");
     }
   }
 
@@ -135,8 +150,14 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
     throw httpError(400, "Note must be a string.");
   }
 
-  // Sort preferences by priority
-  const sortedPreferences = [...preferences].sort((a, b) => a.priority - b.priority);
+  // Sort and re-index preferences strictly by priority: 1, 2, 3...
+  const sortedPreferences = [...preferences]
+    .sort((a, b) => (Number(a.priority) || 1) - (Number(b.priority) || 1))
+    .map((pref, idx) => ({
+      type: pref.type,
+      value: pref.value,
+      priority: idx + 1,
+    }));
 
   // Find or create preference record
   let prefRecord = await SchedulingPreference.findOne({
@@ -144,19 +165,23 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
     academicTerm: currentTerm._id,
   });
 
+  const nowTime = new Date();
   if (!prefRecord) {
     prefRecord = new SchedulingPreference({
       student: student._id,
       academicTerm: currentTerm._id,
       preferences: sortedPreferences,
-      note: note || "",
-      lastSubmittedAt: new Date(),
+      note: (note || "").trim(),
+      lastSubmittedAt: nowTime,
+      lastUpdatedAt: nowTime,
     });
   } else {
     prefRecord.preferences = sortedPreferences;
-    prefRecord.note = note || "";
-    prefRecord.lastSubmittedAt = new Date();
-    prefRecord.lastUpdatedAt = new Date();
+    prefRecord.note = (note || "").trim();
+    if (!prefRecord.lastSubmittedAt) {
+      prefRecord.lastSubmittedAt = nowTime;
+    }
+    prefRecord.lastUpdatedAt = nowTime;
   }
 
   await prefRecord.save();
@@ -164,7 +189,7 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
   return {
     studentId: String(student._id),
     studentGucId: student.studentId,
-    studentName: student.user.fullName,
+    studentName: student.user?.fullName || "",
     academicTerm: {
       id: String(currentTerm._id),
       academicYear: currentTerm.academicYear,
@@ -173,6 +198,7 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
     preferences: prefRecord.preferences,
     note: prefRecord.note,
     lastSubmittedAt: prefRecord.lastSubmittedAt,
+    lastUpdatedAt: prefRecord.lastUpdatedAt,
     message: "Scheduling preferences submitted successfully.",
   };
 };

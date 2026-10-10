@@ -3,6 +3,7 @@ const Schedule = require("../models/Schedule");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
+const Advisor = require("../models/Advisor");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const AcademicTerm = require("../models/AcademicTerm");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
@@ -46,7 +47,7 @@ const resolveStudentAndValidateAccess = async (viewer, studentId) => {
     return { student, canViewAllStatuses: viewer.role === "ADMINISTRATOR" };
   }
 
-  // ADVISOR or COORDINATOR viewing an advising student
+  // ADVISOR or COORDINATOR viewing a student's schedule
   if (!STUDENT_ID_PATTERN.test(studentId || "")) {
     throw httpError(400, "Student IDs use the XX-XXXXX format, for example 64-12345.");
   }
@@ -54,19 +55,19 @@ const resolveStudentAndValidateAccess = async (viewer, studentId) => {
   student = await Student.findOne({ studentId }).populate("user", "fullName email");
   if (!student) throw httpError(404, `No student with ID ${studentId} was found.`);
 
-  if (student.studentType !== "ADVISING") {
-    throw httpError(403, "Only advising students' schedules can be viewed.");
-  }
-
-  // Verify the advisor is assigned to this student
+  // Advisors can only view ADVISING students and must be active in the advising system.
+  // Coordinators can view any student.
   if (viewer.role === "ADVISOR") {
-    const assignment = await AdvisorAssignment.findOne({
-      advisor: viewer.id,
-      student: student._id,
-      status: "ACTIVE",
+    if (student.studentType !== "ADVISING") {
+      throw httpError(403, "Advisors can only view advising students' schedules.");
+    }
+
+    const advisor = await Advisor.findOne({
+      user: viewer.id,
+      advisingSystemStatus: "ACTIVE",
     });
-    if (!assignment) {
-      throw httpError(403, "You are not assigned to this student.");
+    if (!advisor) {
+      throw httpError(403, "You are not currently part of the advising system.");
     }
   }
 
@@ -75,8 +76,10 @@ const resolveStudentAndValidateAccess = async (viewer, studentId) => {
 
 // Requirement 31: Determines which schedules the viewer can access based on their role
 const canViewSchedule = (viewer, student, schedule) => {
-  // ADMINISTRATOR can view any schedule (read-only)
-  if (viewer.role === "ADMINISTRATOR") return true;
+  // ADMINISTRATOR has read-only access: can view draft, review-ready, or processed schedules
+  if (viewer.role === "ADMINISTRATOR") {
+    return ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(schedule.status);
+  }
 
   // For NORMAL STUDENT: can only view their own PROCESSED schedule
   if (viewer.role === "STUDENT" && student.studentType === "NORMAL") {
@@ -88,9 +91,9 @@ const canViewSchedule = (viewer, student, schedule) => {
     return ["READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(schedule.status);
   }
 
-  // ADVISOR and COORDINATOR can view any status of assigned advising students
+  // ADVISOR and COORDINATOR can view draft, review-ready, or processed schedules
   if (["ADVISOR", "COORDINATOR"].includes(viewer.role)) {
-    return true;
+    return ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(schedule.status);
   }
 
   return false;
@@ -170,6 +173,7 @@ const buildWeeklySchedule = async (schedule) => {
       const lectureGroup = groupsByType.LECTURE.find((g) => g.groupNumber === entry.lectureGroupNumber);
       if (lectureGroup) {
         activities.push({
+          courseId: String(entry.course),
           courseCode: course.code,
           courseName: course.name,
           type: "LECTURE",
@@ -189,6 +193,7 @@ const buildWeeklySchedule = async (schedule) => {
       const tutorialGroup = groupsByType.TUTORIAL.find((g) => g.groupNumber === entry.tutorialGroupNumber);
       if (tutorialGroup) {
         activities.push({
+          courseId: String(entry.course),
           courseCode: course.code,
           courseName: course.name,
           type: "TUTORIAL",
@@ -208,6 +213,7 @@ const buildWeeklySchedule = async (schedule) => {
       const labGroup = groupsByType.LAB.find((g) => g.groupNumber === entry.labGroupNumber);
       if (labGroup) {
         activities.push({
+          courseId: String(entry.course),
           courseCode: course.code,
           courseName: course.name,
           type: "LAB",
@@ -411,6 +417,11 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
 
   if (!schedule) {
     throw httpError(404, "No schedule found for this student in the current academic term.");
+  }
+
+  // Check access permissions using same visibility rules as Requirement 31
+  if (!canViewSchedule(viewer, student, schedule)) {
+    throw httpError(403, "You do not have permission to view this schedule.");
   }
 
   // Verify student is registered for this course
