@@ -590,16 +590,9 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     };
   }
 
-  // Extract course codes and IDs from current schedule
-  const courseIds = currentSchedule.entries.map((e) => String(e.course)).sort();
-  const courses = await Course.find({ _id: { $in: courseIds } }).lean();
-  const courseMap = new Map(courses.map((c) => [String(c._id), c]));
-
-  // Get sorted course codes for comparison
-  const currentCourseCodes = courseIds
-    .map((cid) => courseMap.get(cid)?.code || "")
-    .filter((code) => code)
-    .sort();
+  // Extract current course IDs. Candidate-template course IDs are added after
+  // loading the templates so code-set comparisons include different subjects.
+  const currentCourseIds = currentSchedule.entries.map((e) => String(e.course));
 
   // Determine current group number if schedule is standard
   let currentGroupNumber = null;
@@ -623,6 +616,18 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     semester: student.currentSemester,
     publicationStatus: "PUBLISHED",
   }).lean();
+
+  const templateCourseIds = allTemplates.flatMap((template) =>
+    template.courses.map((entry) => String(entry.course))
+  );
+  const courseIds = [...new Set([...currentCourseIds, ...templateCourseIds])];
+  const courses = await Course.find({ _id: { $in: courseIds } }).lean();
+  const courseMap = new Map(courses.map((c) => [String(c._id), c]));
+  const currentCourseCodes = currentCourseIds
+    .map((cid) => courseMap.get(cid)?.code || "")
+    .filter(Boolean)
+    .sort();
+  const currentCourseCodeSet = new Set(currentCourseCodes);
 
   if (allTemplates.length === 0) {
     return {
@@ -650,18 +655,18 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     }
 
     // Extract course codes from template
-    const templateCourseIds = template.courses
-      .map((c) => String(c.course))
-      .sort();
-    const templateCourseCodes = templateCourseIds
-      .map((cid) => courseMap.get(cid)?.code || "")
+    const templateCourseCodes = template.courses
+      .map((c) => courseMap.get(String(c.course))?.code || "")
       .filter((code) => code)
       .sort();
+    const templateCourseCodeSet = new Set(templateCourseCodes);
 
     // Check for exact match
     if (
       templateCourseCodes.length === currentCourseCodes.length &&
-      templateCourseCodes.every((code, idx) => code === currentCourseCodes[idx])
+      templateCourseCodeSet.size === templateCourseCodes.length &&
+      templateCourseCodeSet.size === currentCourseCodeSet.size &&
+      templateCourseCodes.every((code) => currentCourseCodeSet.has(code))
     ) {
       eligibleTemplates.push(template);
     }
@@ -678,6 +683,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
 
     // Build activities for this group
     const activities = [];
+    let complete = true;
     const dayOrder = { SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6 };
     const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -685,7 +691,10 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       const course = courseMap.get(String(entry.course));
       const offering = offeringMap.get(String(entry.courseOffering));
 
-      if (!course || !offering) continue;
+      if (!course || !offering || offering.publicationStatus !== "PUBLISHED") {
+        complete = false;
+        continue;
+      }
 
       // Build groups index
       const groupsByType = {};
@@ -693,6 +702,15 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
         if (!groupsByType[group.type]) groupsByType[group.type] = [];
         groupsByType[group.type].push(group);
       });
+
+      const selectedGroupExists = (type, groupNumber) =>
+        offering.groups.some(
+          (group) => group.type === type && Number(group.groupNumber) === Number(groupNumber)
+        );
+
+      if (course.lectureHours > 0 && !selectedGroupExists("LECTURE", entry.lectureGroupNumber)) complete = false;
+      if (course.tutorialHours > 0 && !selectedGroupExists("TUTORIAL", entry.tutorialGroupNumber)) complete = false;
+      if (course.labHours > 0 && !selectedGroupExists("LAB", entry.labGroupNumber)) complete = false;
 
       // Add lecture activities
       if (entry.lectureGroupNumber && groupsByType.LECTURE) {
@@ -757,6 +775,8 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       if (a.dayIndex !== b.dayIndex) return a.dayIndex - b.dayIndex;
       return a.startTime.localeCompare(b.startTime);
     });
+
+    if (!complete) continue;
 
     eligibleGroups.push({
       groupNumber: template.groupNumber,

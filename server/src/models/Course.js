@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { normalizeCourseCode } = require("../utils/courseCode");
 
 const courseSchema = new mongoose.Schema(
   {
@@ -97,6 +98,11 @@ const courseSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+courseSchema.pre("validate", function (next) {
+  if (this.code) this.code = normalizeCourseCode(this.code);
+  next();
+});
 
 courseSchema.index({
   courseType: 1,

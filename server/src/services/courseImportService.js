@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Course = require("../models/Course");
 const { courseSchema } = require("../validators/courseValidator");
 const { parseCsv } = require("./csvParser");
+const { normalizeCourseCode, courseCodeKey } = require("../utils/courseCode");
 
 // Requirement 128. Columns are matched loosely so "Course Code", "course_code"
 // and "code" all resolve to the same field.
@@ -111,7 +112,7 @@ const buildRowDraft = (values, columnMap) => {
 
 const readPrerequisiteCodes = (values, columnMap) =>
   splitMultiValue(cellValue(values, columnMap, "prerequisites")).map((code) =>
-    code.toUpperCase()
+    normalizeCourseCode(code)
   );
 
 // Parses and validates the whole file without touching the database.
@@ -181,9 +182,10 @@ const validateCourseCsv = (csvText) => {
     }
 
     if (value && value.code) {
-      const code = value.code.toUpperCase();
+      const code = normalizeCourseCode(value.code);
+      const key = courseCodeKey(code);
 
-      if (seenCodes.has(code)) {
+      if (seenCodes.has(key)) {
         rowErrors.push({
           row: row.lineNumber,
           field: "code",
@@ -192,7 +194,7 @@ const validateCourseCsv = (csvText) => {
           )}. A code may only appear once per file.`,
         });
       } else {
-        seenCodes.set(code, row.lineNumber);
+        seenCodes.set(key, row.lineNumber);
       }
 
       if (prerequisiteCodes.includes(code)) {
@@ -243,7 +245,7 @@ const IMPORTABLE_FIELDS = [
   "labHours",
 ];
 
-const normalizeCode = (code) => String(code).trim().toUpperCase();
+const normalizeCode = normalizeCourseCode;
 
 // A transaction is the only way to make the spec's "if any row is invalid, no
 // rows are imported" rule hold for the write phase as well, not just the
@@ -277,37 +279,34 @@ const toFields = (course, prerequisites) => {
 // database, or it may be a course that this very file is about to create, which
 // is why new courses get their id assigned up front.
 const resolvePrerequisites = async (validRows) => {
-  const rowCodes = new Set(
-    validRows.map((row) => normalizeCode(row.course.code))
+  const rowCodes = new Map(
+    validRows.map((row) => [courseCodeKey(row.course.code), normalizeCode(row.course.code)])
   );
 
-  const needed = new Set();
+  const needed = new Map();
   validRows.forEach((row) => {
-    row.prerequisiteCodes.forEach((code) => needed.add(code));
+    row.prerequisiteCodes.forEach((code) => needed.set(courseCodeKey(code), normalizeCode(code)));
   });
 
   // One lookup covering both the rows themselves and any prerequisite they
   // reference, so an existing course is recognised as an update even when
   // nothing in the file lists it as a prerequisite.
-  const lookupCodes = new Set([...rowCodes, ...needed]);
-  const existing = await Course.find({ code: { $in: [...lookupCodes] } })
-    .select("code")
-    .lean();
+  const existing = await Course.find({}).select("code").lean();
 
   const idsByCode = new Map();
   const existingCodes = new Set();
 
   existing.forEach((course) => {
-    const code = normalizeCode(course.code);
-    idsByCode.set(code, String(course._id));
-    existingCodes.add(code);
+    const key = courseCodeKey(course.code);
+    idsByCode.set(key, String(course._id));
+    existingCodes.add(key);
   });
 
   // Pre-allocating the id lets a course reference a course declared later in
   // the same file.
-  const newCodes = new Set([...rowCodes].filter((code) => !existingCodes.has(code)));
-  newCodes.forEach((code) => {
-    idsByCode.set(code, String(new mongoose.Types.ObjectId()));
+  const newCodes = new Set([...rowCodes.keys()].filter((key) => !existingCodes.has(key)));
+  newCodes.forEach((key) => {
+    idsByCode.set(key, String(new mongoose.Types.ObjectId()));
   });
 
   const unresolved = [];
@@ -317,13 +316,13 @@ const resolvePrerequisites = async (validRows) => {
     const missing = [];
 
     row.prerequisiteCodes.forEach((code) => {
-      const id = idsByCode.get(code);
+      const id = idsByCode.get(courseCodeKey(code));
       if (id) {
         ids.push(id);
         return;
       }
       // Not in the database and not a course being created here.
-      if (!rowCodes.has(code)) {
+      if (!rowCodes.has(courseCodeKey(code))) {
         missing.push(code);
       }
     });
@@ -390,12 +389,14 @@ const importCoursesFromCsv = async (csvText, options = {}) => {
 
   const planned = report.validRows.map((row) => {
     const code = normalizeCode(row.course.code);
+    const codeKey = courseCodeKey(code);
     return {
       lineNumber: row.lineNumber,
       code,
-      isNew: !existingCodes.has(code),
+      codeKey,
+      isNew: !existingCodes.has(codeKey),
       fields: toFields(row.course, row.prerequisiteIds || []),
-      preAssignedId: idsByCode.get(code),
+      preAssignedId: idsByCode.get(codeKey),
     };
   });
 
@@ -408,7 +409,7 @@ const importCoursesFromCsv = async (csvText, options = {}) => {
 
   const operations = planned.map((row) => ({
     updateOne: {
-      filter: { code: row.code },
+      filter: row.isNew ? { code: row.code } : { _id: row.preAssignedId },
       update: {
         $set: row.fields,
         // Only applied when the document is inserted, which is how a new course

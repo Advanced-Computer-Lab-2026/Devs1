@@ -1,7 +1,17 @@
 const Course = require("../models/Course");
+const { normalizeCourseCode, courseCodeKey } = require("../utils/courseCode");
+
+const findCourseWithCodeKey = async (code, excludeId = null) => {
+  const key = courseCodeKey(code);
+  const courses = await Course.find(excludeId ? { _id: { $ne: excludeId } } : {})
+    .select("code")
+    .lean();
+  return courses.find((course) => courseCodeKey(course.code) === key) || null;
+};
 
 const createCourse = async (courseData) => {
-  const existing = await Course.findOne({ code: courseData.code });
+  courseData = { ...courseData, code: normalizeCourseCode(courseData.code) };
+  const existing = await findCourseWithCodeKey(courseData.code);
   if (existing) {
     const error = new Error(`Course with code "${courseData.code}" already exists.`);
     error.statusCode = 409;
@@ -23,7 +33,17 @@ const createCourse = async (courseData) => {
   }
 
   const course = new Course(courseData);
-  await course.save();
+  try {
+    await course.save();
+  } catch (error) {
+    if (error?.code === 11000) {
+      const duplicate = error.keyValue?.code || courseData.code;
+      const conflict = new Error(`Course with code "${duplicate}" already exists.`);
+      conflict.statusCode = 409;
+      throw conflict;
+    }
+    throw error;
+  }
   return await Course.findById(course._id).populate("prerequisites", "code name creditHours");
 };
 
@@ -67,10 +87,8 @@ const getCourseById = async (courseId) => {
 
 const updateCourse = async (courseId, updateData) => {
   if (updateData.code) {
-    const existing = await Course.findOne({
-      _id: { $ne: courseId },
-      code: updateData.code,
-    });
+    updateData = { ...updateData, code: normalizeCourseCode(updateData.code) };
+    const existing = await findCourseWithCodeKey(updateData.code, courseId);
     if (existing) {
       const error = new Error(`Course with code "${updateData.code}" already exists.`);
       error.statusCode = 409;
@@ -101,11 +119,22 @@ const updateCourse = async (courseId, updateData) => {
     }
   }
 
-  const updated = await Course.findByIdAndUpdate(
-    courseId,
-    { $set: updateData },
-    { new: true, runValidators: true }
-  ).populate("prerequisites", "code name creditHours");
+  let updated;
+  try {
+    updated = await Course.findByIdAndUpdate(
+      courseId,
+      { $set: updateData },
+      { new: true, runValidators: true }
+    ).populate("prerequisites", "code name creditHours");
+  } catch (error) {
+    if (error?.code === 11000) {
+      const duplicate = error.keyValue?.code || updateData.code;
+      const conflict = new Error(`Course with code "${duplicate}" already exists.`);
+      conflict.statusCode = 409;
+      throw conflict;
+    }
+    throw error;
+  }
 
   if (!updated) {
     const error = new Error("Course not found.");
