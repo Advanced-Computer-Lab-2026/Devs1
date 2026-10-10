@@ -97,9 +97,12 @@ export default function AdvisingStudentDetailPage() {
             <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`}>
               Academic history
             </Link>
-            <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`}>
-              Schedule
-            </Link>
+            {student.schedule &&
+            ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
+              <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`}>
+                Schedule
+              </Link>
+            ) : null}
           </>
         ) : null
       }

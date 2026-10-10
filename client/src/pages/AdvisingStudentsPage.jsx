@@ -328,12 +328,15 @@ export default function AdvisingStudentsPage() {
                         >
                           Academic history <span aria-hidden="true">→</span>
                         </Link>
-                        <Link
-                          className="text-link"
-                          to={`/advising/students/${student.studentId}/schedule`}
-                        >
-                          Schedule <span aria-hidden="true">→</span>
-                        </Link>
+                        {student.schedule &&
+                        ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
+                          <Link
+                            className="text-link"
+                            to={`/advising/students/${student.studentId}/schedule`}
+                          >
+                            Schedule <span aria-hidden="true">→</span>
+                          </Link>
+                        ) : null}
                       </td>
                     </tr>
                   );

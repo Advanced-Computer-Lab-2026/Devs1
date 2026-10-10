@@ -135,6 +135,9 @@ export default function SchedulePage() {
   const { studentId } = useParams();
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
+  const isAdvisor = user?.role === "ADVISOR";
+  const isCoordinator = user?.role === "COORDINATOR";
+  const isAdministrator = user?.role === "ADMINISTRATOR";
 
   const [schedule, setSchedule] = useState(null);
   const [message, setMessage] = useState("");
@@ -142,6 +145,27 @@ export default function SchedulePage() {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+
+  // Determine the back-navigation destination based on the viewer's role.
+  const backTo = isStudent
+    ? "/home"
+    : isAdvisor
+      ? "/advising/students"
+      : isCoordinator
+        ? "/coordinator/students"
+        : isAdministrator
+          ? "/admin/students"
+          : "/home";
+
+  const backLabel = isStudent
+    ? "Home"
+    : isAdvisor
+      ? "Advising students"
+      : isCoordinator
+        ? "Student directory"
+        : isAdministrator
+          ? "Student directory"
+          : "Home";
 
   // Requirement 49: a student downloads their own processed schedule as a PDF.
   const handleDownload = async () => {
@@ -200,8 +224,8 @@ export default function SchedulePage() {
       <AppPageShell
         eyebrow="SCHEDULE"
         title="Your schedule"
-        backTo={isStudent ? "/home" : "/advising/students"}
-        backLabel={isStudent ? "Home" : "Advising students"}
+        backTo={backTo}
+        backLabel={backLabel}
       >
         <div className="admin-panel">
           <p className="admin-hint loading-indicator">Please wait while we fetch your schedule.</p>
@@ -215,8 +239,8 @@ export default function SchedulePage() {
       <AppPageShell
         eyebrow="SCHEDULE"
         title="Unable to load your schedule"
-        backTo={isStudent ? "/home" : "/advising/students"}
-        backLabel={isStudent ? "Home" : "Advising students"}
+        backTo={backTo}
+        backLabel={backLabel}
       >
         <div className="admin-panel error-panel">
           <p className="error-message">{message}</p>
@@ -230,8 +254,8 @@ export default function SchedulePage() {
       <AppPageShell
         eyebrow="SCHEDULE"
         title="Schedule not available"
-        backTo={isStudent ? "/home" : "/advising/students"}
-        backLabel={isStudent ? "Home" : "Advising students"}
+        backTo={backTo}
+        backLabel={backLabel}
       >
         <div className="admin-panel">
           <p className="admin-hint">{schedule?.message || "No schedule information available."}</p>
@@ -250,10 +274,14 @@ export default function SchedulePage() {
 
   return (
     <AppPageShell
-      eyebrow={`WEEKLY SCHEDULE · ${studentLabel}`}
+      eyebrow={
+        isAdministrator
+          ? `WEEKLY SCHEDULE (READ-ONLY) · ${studentLabel}`
+          : `WEEKLY SCHEDULE · ${studentLabel}`
+      }
       title={`${studentLabel}'s schedule.`}
-      backTo={isStudent ? "/home" : "/advising/students"}
-      backLabel={isStudent ? "Home" : "Advising students"}
+      backTo={backTo}
+      backLabel={backLabel}
       actions={
         canExport ? (
           <div className="schedule-export-actions">

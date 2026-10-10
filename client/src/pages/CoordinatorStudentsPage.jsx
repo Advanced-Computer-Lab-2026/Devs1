@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
   addAdvisor,
@@ -14,6 +15,7 @@ import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import "./coordinator.css";
+
 
 // Requirement 6: display every GUC student with a workflow status derived from recorded actions.
 // Requirement 7: search by student ID, full name, or GUC email.
@@ -629,6 +631,22 @@ export default function CoordinatorStudentsPage() {
               ) : null}
             </>
           ) : null}
+          {(isCoordinator || isAdministrator) && selected.schedule &&
+          ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(selected.schedule.status) ? (
+            <div style={{ marginTop: 18 }}>
+              <Link
+                className="secondary-button"
+                to={
+                  isAdministrator
+                    ? `/admin/students/${selected.studentId}/schedule`
+                    : `/coordinator/students/${selected.studentId}/schedule`
+                }
+                style={{ display: "inline-block", marginBottom: 10 }}
+              >
+                View schedule →
+              </Link>
+            </div>
+          ) : null}
         </section>
         </div>
       ) : null}
@@ -705,6 +723,21 @@ export default function CoordinatorStudentsPage() {
                       >
                         View details →
                       </button>
+                      {student.schedule &&
+                      ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
+                        <Link
+                          className="text-link"
+                          style={{ display: "block", marginTop: 4 }}
+                          to={
+                            isAdministrator
+                              ? `/admin/students/${student.studentId}/schedule`
+                              : `/coordinator/students/${student.studentId}/schedule`
+                          }
+                          aria-label={`View schedule for ${student.fullName}`}
+                        >
+                          View schedule →
+                        </Link>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
