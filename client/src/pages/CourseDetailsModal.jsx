@@ -9,6 +9,14 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
   const [message, setMessage] = useState("");
 
   useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
     let cancelled = false;
 
     getStudentCourseDetails(courseId, studentId)
@@ -30,16 +38,20 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
     };
   }, [courseId, studentId]);
 
-  const formatGroupDetails = (groups) => {
+  const formatGroupDetails = (groups, componentType, plannedHours) => {
     if (!groups || groups.length === 0) {
-      return <p className="admin-hint">No groups assigned</p>;
+      if (plannedHours === 0) {
+        return <p className="admin-hint">No {componentType.toLowerCase()} sessions for this course.</p>;
+      }
+      return <p className="admin-hint">No {componentType.toLowerCase()} group assigned yet.</p>;
     }
 
     return groups.map((group, idx) => (
       <div key={idx} className="group-detail">
         <div className="group-info-grid">
           <div className="group-info-item">
-            <span className="group-label">Group {group.groupNumber}</span>
+            <span className="group-label">Group</span>
+            <span className="group-value">Group {group.groupNumber}</span>
           </div>
           <div className="group-info-item">
             <span className="group-label">Day</span>
@@ -53,11 +65,13 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
           </div>
           <div className="group-info-item">
             <span className="group-label">Room</span>
-            <span className="group-value">{group.room}</span>
+            <span className="group-value">{group.room || "TBD"}</span>
           </div>
           <div className="group-info-item">
-            <span className="group-label">Capacity</span>
-            <span className="group-value">{group.maximumCapacity}</span>
+            <span className="group-label">Enrolled / Capacity</span>
+            <span className="group-value">
+              {group.assignedStudentCount ?? 0} / {group.maximumCapacity ?? "—"}
+            </span>
           </div>
         </div>
       </div>
@@ -65,11 +79,17 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <dialog className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="modal-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="course-modal-title"
+    >
+      <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-title-section">
-            <h2 className="modal-title">{courseCode}</h2>
+            <h2 className="modal-title" id="course-modal-title">{courseCode}</h2>
             <p className="modal-subtitle">{courseName}</p>
           </div>
           <button
@@ -122,20 +142,20 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
 
               {/* Lectures */}
               <section className="modal-section">
-                <h3 className="section-title">Lectures</h3>
-                {formatGroupDetails(courseDetails.lectures)}
+                <h3 className="section-title">Assigned Lecture</h3>
+                {formatGroupDetails(courseDetails.lectures, "Lecture", courseDetails.lectureHours)}
               </section>
 
               {/* Tutorials */}
               <section className="modal-section">
-                <h3 className="section-title">Tutorials</h3>
-                {formatGroupDetails(courseDetails.tutorials)}
+                <h3 className="section-title">Assigned Tutorial</h3>
+                {formatGroupDetails(courseDetails.tutorials, "Tutorial", courseDetails.tutorialHours)}
               </section>
 
               {/* Labs */}
               <section className="modal-section">
-                <h3 className="section-title">Labs</h3>
-                {formatGroupDetails(courseDetails.labs)}
+                <h3 className="section-title">Assigned Lab</h3>
+                {formatGroupDetails(courseDetails.labs, "Lab", courseDetails.labHours)}
               </section>
             </>
           ) : null}
@@ -146,7 +166,7 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
             Close
           </button>
         </div>
-      </dialog>
+      </div>
     </div>
   );
 }

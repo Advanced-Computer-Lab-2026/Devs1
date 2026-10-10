@@ -1,5 +1,6 @@
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
+const Student = require("../models/Student");
 const { sendPasswordResetOTP } = require("./emailService");
 
 const OTP_VALIDITY_MS = 10 * 60 * 1000;
@@ -27,12 +28,19 @@ const loginUser = async (email, password) => {
     throw new Error("Incorrect password.");
   }
 
+  let studentType;
+  if (user.role === "STUDENT") {
+    const student = await Student.findOne({ user: user._id }).select("studentType");
+    studentType = student?.studentType;
+  }
+
   return {
     id: user._id,
     username: user.username,
     fullName: user.fullName,
     email: user.email,
     role: user.role,
+    ...(studentType ? { studentType } : {}),
   };
 };
 

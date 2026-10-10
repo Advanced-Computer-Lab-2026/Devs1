@@ -173,6 +173,7 @@ const buildWeeklySchedule = async (schedule) => {
       const lectureGroup = groupsByType.LECTURE.find((g) => g.groupNumber === entry.lectureGroupNumber);
       if (lectureGroup) {
         activities.push({
+          courseId: String(entry.course),
           courseCode: course.code,
           courseName: course.name,
           type: "LECTURE",
@@ -192,6 +193,7 @@ const buildWeeklySchedule = async (schedule) => {
       const tutorialGroup = groupsByType.TUTORIAL.find((g) => g.groupNumber === entry.tutorialGroupNumber);
       if (tutorialGroup) {
         activities.push({
+          courseId: String(entry.course),
           courseCode: course.code,
           courseName: course.name,
           type: "TUTORIAL",
@@ -211,6 +213,7 @@ const buildWeeklySchedule = async (schedule) => {
       const labGroup = groupsByType.LAB.find((g) => g.groupNumber === entry.labGroupNumber);
       if (labGroup) {
         activities.push({
+          courseId: String(entry.course),
           courseCode: course.code,
           courseName: course.name,
           type: "LAB",

@@ -27,7 +27,7 @@ const SCHEDULE_TYPE_LABELS = {
   ADVISING: "Advising Schedule",
 };
 
-function WeeklyCalendar({ activities, daysOff }) {
+function WeeklyCalendar({ activities, daysOff, onActivityClick }) {
   const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   // Group activities by day
@@ -58,7 +58,24 @@ function WeeklyCalendar({ activities, daysOff }) {
           <div className="day-activities">
             {activitiesByDay[day] && activitiesByDay[day].length > 0 ? (
               activitiesByDay[day].map((activity, idx) => (
-                <div key={idx} className="activity-slot">
+                <div
+                  key={idx}
+                  className={`activity-slot${onActivityClick ? " is-clickable" : ""}`}
+                  onClick={() => onActivityClick && onActivityClick(activity)}
+                  role={onActivityClick ? "button" : undefined}
+                  tabIndex={onActivityClick ? 0 : undefined}
+                  onKeyDown={
+                    onActivityClick
+                      ? (e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onActivityClick(activity);
+                          }
+                        }
+                      : undefined
+                  }
+                  title={onActivityClick ? `View details for ${activity.courseCode}` : undefined}
+                >
                   <div className="activity-type-badge" data-type={activity.type.toLowerCase()}>
                     {activity.type}
                   </div>
@@ -93,7 +110,7 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
   return (
     <div className="admin-panel course-summary-panel">
       <div className="panel-header">
-        <h2 className="panel-title">Enrolled Courses</h2>
+        <h2 className="panel-title">Registered Courses</h2>
         <span className="section-meta">
           {courses.length} course{courses.length === 1 ? "" : "s"} · {registeredCreditHours} credit
           hours
@@ -123,6 +140,17 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
                 {course.isMandatory && <span className="mandatory-badge">Mandatory</span>}
               </div>
             </div>
+            <button
+              type="button"
+              className="course-action-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCourseClick(course);
+              }}
+              aria-label={`View lecture, tutorial, and lab details for ${course.code}`}
+            >
+              View details <span aria-hidden="true">→</span>
+            </button>
           </div>
         ))}
       </div>
@@ -213,6 +241,16 @@ export default function SchedulePage() {
 
   const handleCourseClick = (course) => {
     setSelectedCourse(course);
+  };
+
+  const handleActivityClick = (activity) => {
+    if (!schedule?.courses) return;
+    const course = schedule.courses.find(
+      (c) => c.courseId === activity.courseId || c.code === activity.courseCode
+    );
+    if (course) {
+      setSelectedCourse(course);
+    }
   };
 
   const handleCloseModal = () => {
@@ -357,6 +395,7 @@ export default function SchedulePage() {
           <WeeklyCalendar
             activities={schedule.weeklyActivities}
             daysOff={schedule.daysOff || []}
+            onActivityClick={handleActivityClick}
           />
         </div>
       )}
