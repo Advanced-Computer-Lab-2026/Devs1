@@ -240,40 +240,6 @@
   text-transform: uppercase;
 }
 
-.study-group-slot-block {
-  margin-top: 24px;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgba(35, 64, 125, 0.02);
-}
-
-.study-group-slot-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-.study-group-slot-title {
-  margin: 0;
-  color: var(--blue);
-  font: 700 13px/1.3 "Avenir Next", "Trebuchet MS", sans-serif;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-}
-
-.study-group-slot-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
 .slot-row .danger-button { justify-self: start; }
 
 .curriculum-note {
