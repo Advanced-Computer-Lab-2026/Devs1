@@ -7,6 +7,11 @@ const offeringGroupSchema = new mongoose.Schema(
       enum: ["LECTURE", "TUTORIAL", "LAB"],
       required: true,
     },
+    frequency: {
+      type: String,
+      enum: ["WEEKLY", "BIWEEKLY"],
+      default: "WEEKLY",
+    },
     groupNumber: { type: Number, required: true, min: 1 },
     day: { type: String, required: true, trim: true },
     startTime: {

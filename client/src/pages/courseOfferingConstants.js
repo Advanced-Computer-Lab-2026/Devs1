@@ -32,7 +32,7 @@ export const statusLabel = (value) =>
 export const requiredGroupCounts = (course, numGroups = 1) => {
   const multiplier = Math.max(1, numGroups);
   return {
-    LECTURE: Math.round((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
+    LECTURE: Math.ceil((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
     TUTORIAL: multiplier * Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP),
     LAB: multiplier * Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP),
   };

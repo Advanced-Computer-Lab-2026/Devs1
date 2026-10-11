@@ -22,6 +22,7 @@ const emptyInstructor = { fullName: "", email: "" };
 const emptyEligibleGroup = { major: "CS", semester: "", studyGroup: "1" };
 const emptyGroup = {
   type: "LECTURE",
+  frequency: "WEEKLY",
   groupNumber: "1",
   day: "SUNDAY",
   startTime: "",
@@ -125,11 +126,15 @@ const createGroupSlots = (course, groupNumber) => {
   const gNum = String(groupNumber);
   const slots = [];
 
-  const lectureSlotsCount = Math.round((course?.lectureHours ?? 0) / HOURS_PER_GROUP);
+  const lectureSlotsCount = Math.ceil((course?.lectureHours ?? 0) / HOURS_PER_GROUP);
   for (let i = 0; i < lectureSlotsCount; i += 1) {
     slots.push({
       ...emptyGroup,
       type: "LECTURE",
+      frequency:
+        course?.lectureHours % HOURS_PER_GROUP === 1 && i === lectureSlotsCount - 1
+          ? "BIWEEKLY"
+          : "WEEKLY",
       groupNumber: gNum,
     });
   }
@@ -204,12 +209,16 @@ const createTutorialAndLabSlots = (course, groupNumber) => {
 const buildCurriculumGroups = (course, eligibleGroups = [{ studyGroup: "1" }]) => {
   if (!course) return [];
   const slots = [];
-  const lectureSlotsCount = Math.round((course.lectureHours ?? 0) / HOURS_PER_GROUP);
+  const lectureSlotsCount = Math.ceil((course.lectureHours ?? 0) / HOURS_PER_GROUP);
 
   for (let i = 0; i < lectureSlotsCount; i += 1) {
     slots.push({
       ...emptyGroup,
       type: "LECTURE",
+      frequency:
+        course.lectureHours % HOURS_PER_GROUP === 1 && i === lectureSlotsCount - 1
+          ? "BIWEEKLY"
+          : "WEEKLY",
       groupNumber: "1",
     });
   }
@@ -274,6 +283,7 @@ const fromOffering = (offering) => ({
   groups: offering.groups.map((group) => ({
     id: group.id,
     type: group.type,
+    frequency: group.frequency || "WEEKLY",
     groupNumber: String(group.groupNumber),
     day: group.day,
     startTime: group.startTime,
@@ -527,6 +537,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       .filter((group) => group.type && group.room.trim())
       .map((group) => ({
         type: group.type,
+        frequency: group.frequency || "WEEKLY",
         groupNumber: toNumber(group.groupNumber),
         day: group.day,
         startTime: group.startTime,
@@ -810,6 +821,21 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       required
                     />
                   </div>
+
+                  {group.type === "LECTURE" ? (
+                    <div>
+                      <label htmlFor={`group-frequency-${index}`}>Frequency</label>
+                      <select
+                        id={`group-frequency-${index}`}
+                        value={group.frequency || "WEEKLY"}
+                        onChange={(event) => updateRow("groups", index, "frequency", event.target.value)}
+                      >
+                        <option value="WEEKLY">Weekly</option>
+                        <option value="BIWEEKLY">Biweekly</option>
+                      </select>
+                      <p className="field-hint">Biweekly lectures remain reserved and visible on the weekly schedule.</p>
+                    </div>
+                  ) : null}
 
                   <div>
                     <label htmlFor={`group-day-${index}`}>Day <span className="required-marker">*</span></label>

@@ -77,7 +77,7 @@ function WeeklyCalendar({ activities, daysOff, onActivityClick }) {
                   title={onActivityClick ? `View details for ${activity.courseCode}` : undefined}
                 >
                   <div className="activity-type-badge" data-type={activity.type.toLowerCase()}>
-                    {activity.type}
+                    {activity.type}{activity.frequency === "BIWEEKLY" ? " · BIWEEKLY" : ""}
                   </div>
                   <div className="activity-content">
                     <div className="activity-course">

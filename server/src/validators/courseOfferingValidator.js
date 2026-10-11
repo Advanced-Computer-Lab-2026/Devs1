@@ -52,6 +52,7 @@ const readOnlyFields = (...keys) =>
 const offeringGroupSchema = Joi.object({
   ...readOnlyFields("id", "_id", "remainingCapacity"),
   type: Joi.string().trim().uppercase().valid(...COMPONENT_TYPES).required(),
+  frequency: Joi.string().trim().uppercase().valid("WEEKLY", "BIWEEKLY").default("WEEKLY"),
   groupNumber: Joi.number().integer().min(1).max(999).required(),
   day: Joi.string().trim().uppercase().valid(...DAYS).required(),
   startTime: Joi.string()

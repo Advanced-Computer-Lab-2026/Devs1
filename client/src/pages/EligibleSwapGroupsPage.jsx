@@ -41,7 +41,7 @@ function WeeklyScheduleView({ activities, title }) {
                 activitiesByDay[day].map((activity, idx) => (
                   <div key={idx} className="activity-slot compact-activity">
                     <div className="activity-type-badge" data-type={activity.type.toLowerCase()}>
-                      {activity.type}
+                      {activity.type}{activity.frequency === "BIWEEKLY" ? " · BIWEEKLY" : ""}
                     </div>
                     <div className="activity-content">
                       <div className="activity-course">

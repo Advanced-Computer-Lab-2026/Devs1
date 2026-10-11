@@ -42,7 +42,9 @@ const describeSlot = (group) =>
 const buildRequiredGroupCounts = (course, numGroups = 1) => {
   const multiplier = Math.max(1, numGroups);
   return {
-    LECTURE: Math.round((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
+    // Odd lecture-hour courses reserve an additional lecture slot for the
+    // biweekly session (3 hours = one weekly + one biweekly lecture).
+    LECTURE: Math.ceil((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
     TUTORIAL: multiplier * Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP),
     LAB: multiplier * Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP),
   };
@@ -97,6 +99,7 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
 const toStoredGroup = (group, match) => ({
   _id: group._id ?? match?._id,
   type: group.type,
+  frequency: group.frequency || match?.frequency || "WEEKLY",
   groupNumber: group.groupNumber,
   day: group.day,
   startTime: group.startTime,
@@ -300,6 +303,7 @@ const mapGroup = (group) => {
   return {
     id: String(group._id),
     type: group.type,
+    frequency: group.frequency || "WEEKLY",
     groupNumber: group.groupNumber,
     day: group.day,
     startTime: group.startTime,
