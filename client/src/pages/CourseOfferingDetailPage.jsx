@@ -348,8 +348,8 @@ export default function CourseOfferingDetailPage() {
             <tr>
               <th>Type</th>
               <th>Frequency</th>
-              <th>Group</th>
-              <th>Lecture group</th>
+              <th>Slot number</th>
+              <th>Lecture number</th>
               <th>Day</th>
               <th>Start</th>
               <th>End</th>

@@ -779,7 +779,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           ) : null}
 
           <p className="field-hint">
-            Tutorial numbers are unique across this offering. Every tutorial group must select a lecture group, and the sum of its tutorial capacities cannot exceed that lecture group's capacity. Repeated rows use the same group number.
+            Tutorial numbers are unique across this offering. Every tutorial group must select a lecture group, and the sum of its tutorial capacities cannot exceed that lecture group's capacity. Repeated rows use the same corresponding number.
           </p>
 
           {structureErrors.length > 0 ? (
@@ -824,7 +824,9 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                   </div>
 
                   <div>
-                    <label htmlFor={`group-number-${index}`}>Group number <span className="required-marker">*</span></label>
+                    <label htmlFor={`group-number-${index}`}>
+                      {group.type === "LECTURE" ? "Lecture number" : group.type === "TUTORIAL" ? "Tutorial number" : "Lab number"} <span className="required-marker">*</span>
+                    </label>
                     <input
                       id={`group-number-${index}`}
                       type="number"
