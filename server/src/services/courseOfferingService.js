@@ -95,6 +95,19 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
     const logicalGroups = groupRowsByLogicalNumber(groups, type);
     const requiredSlotCount = requiredSlots[type];
 
+    if (type === "LECTURE") {
+      const eligibleGroupKeys = new Set(
+        (eligibleGroups || [])
+          .filter((group) => group.semester && String(group.studyGroup || "").trim())
+          .map((group) => `${group.major}|${group.semester}|${String(group.studyGroup).trim()}`)
+      );
+      if (logicalGroups.size > eligibleGroupKeys.size) {
+        warnings.push(
+          `${course.code} has ${logicalGroups.size} lecture group(s), but only ${eligibleGroupKeys.size} eligible group(s). It cannot contain more lecture groups than eligible groups.`
+        );
+      }
+    }
+
     if (requiredSlotCount === 0) {
       if (logicalGroups.size > 0) {
         warnings.push(`${course.code} has no ${field}, so this offering cannot contain ${type.toLowerCase()} groups.`);

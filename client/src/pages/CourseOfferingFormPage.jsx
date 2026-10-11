@@ -364,9 +364,26 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   const actualGroupCounts = Object.fromEntries(
     Object.entries(actualSets).map(([type, values]) => [type, values.size])
   );
+  const eligibleGroupCount = new Set(
+    form.eligibleGroups
+      .filter((group) => group.semester && String(group.studyGroup || "").trim())
+      .map((group) => `${group.major}|${group.semester}|${String(group.studyGroup).trim()}`)
+  ).size;
+  const lectureSlotsPerGroup = selectedCourse
+    ? Math.ceil((selectedCourse.lectureHours || 0) / HOURS_PER_GROUP)
+    : 0;
+  const maximumLectureSlots = eligibleGroupCount * lectureSlotsPerGroup;
+  const lectureSlotCount = form.groups.filter((group) => group.type === "LECTURE").length;
   const actual = actualGroupCounts;
   const required = actualGroupCounts;
-  const structureErrors = findGroupStructureErrors(form.groups, selectedCourse);
+  const lectureGroupLimitError =
+    selectedCourse && actualGroupCounts.LECTURE > eligibleGroupCount
+      ? `${selectedCourse.code} cannot have more lecture groups than eligible groups (${eligibleGroupCount}).`
+      : null;
+  const structureErrors = [
+    ...findGroupStructureErrors(form.groups, selectedCourse),
+    ...(lectureGroupLimitError ? [lectureGroupLimitError] : []),
+  ];
   const curriculumComplete =
     Boolean(selectedCourse) &&
     structureErrors.length === 0;
@@ -398,6 +415,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   };
 
   const handleAddSlot = (type) => {
+    if (type === "LECTURE") {
+      const lectureCount = form.groups.filter((group) => group.type === "LECTURE").length;
+      if (lectureCount >= maximumLectureSlots) return;
+    }
     const existingNumbers = form.groups
       .filter((group) => group.type === type)
       .map((group) => Number(group.groupNumber))
@@ -691,7 +712,13 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           <div className="panel-header">
             <h3 className="panel-title">Lecture, tutorial and lab slots</h3>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button className="ghost-button" type="button" onClick={() => handleAddSlot("LECTURE")}>
+              <button
+                className="ghost-button"
+                type="button"
+                onClick={() => handleAddSlot("LECTURE")}
+                disabled={!selectedCourse || maximumLectureSlots === 0 || lectureSlotCount >= maximumLectureSlots}
+                title={selectedCourse ? `Up to ${maximumLectureSlots} lecture slot(s) for ${eligibleGroupCount} eligible group(s).` : "Select a course and complete an eligible group first."}
+              >
                 Add lecture slot
               </button>
               <button className="ghost-button" type="button" onClick={() => handleAddSlot("TUTORIAL")}>
