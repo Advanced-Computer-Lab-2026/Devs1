@@ -721,11 +721,12 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     };
   }
 
-  // Filter templates with exact same course code set
+  // Filter templates with exact same course code set. A different template
+  // can intentionally use the same lecture/study group with another tutorial
+  // group, so exclude only the student's current template itself.
   const eligibleTemplates = [];
   for (const template of allTemplates) {
-    // Skip current group if student is in a standard schedule
-    if (currentGroupNumber && template.groupNumber === currentGroupNumber) {
+    if (currentTemplate && String(template._id) === String(currentTemplate._id)) {
       continue;
     }
 
@@ -893,16 +894,28 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     if (!complete) continue;
 
     eligibleGroups.push({
+      templateId: String(template._id),
       groupNumber: template.groupNumber,
       studyGroup: template.studyGroup,
       coursesCount: template.courses.length,
       registeredCreditHours: template.registeredCreditHours,
+      selectedGroups: template.courses.map((entry) => ({
+        courseCode: courseMap.get(String(entry.course))?.code || "",
+        lectureGroupNumber: entry.lectureGroupNumber ?? null,
+        tutorialGroupNumber: entry.tutorialGroupNumber ?? null,
+        labGroupNumber: entry.labGroupNumber ?? null,
+      })),
       weeklyActivities: activities,
     });
   }
 
-  // Sort eligible groups by group number
-  eligibleGroups.sort((a, b) => a.groupNumber - b.groupNumber);
+  // Sort by study group, then by selected component groups so same-numbered
+  // destinations remain visibly distinct.
+  eligibleGroups.sort((a, b) => {
+    const groupDifference = a.groupNumber - b.groupNumber;
+    if (groupDifference !== 0) return groupDifference;
+    return JSON.stringify(a.selectedGroups).localeCompare(JSON.stringify(b.selectedGroups));
+  });
 
   return {
     studentId: String(student._id),

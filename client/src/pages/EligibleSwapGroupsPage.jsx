@@ -94,12 +94,12 @@ export default function EligibleSwapGroupsPage() {
     };
   }, []);
 
-  const toggleGroupExpanded = (groupNumber) => {
+  const toggleGroupExpanded = (groupId) => {
     const newExpanded = new Set(expandedGroups);
-    if (newExpanded.has(groupNumber)) {
-      newExpanded.delete(groupNumber);
+    if (newExpanded.has(groupId)) {
+      newExpanded.delete(groupId);
     } else {
-      newExpanded.add(groupNumber);
+      newExpanded.add(groupId);
     }
     setExpandedGroups(newExpanded);
   };
@@ -192,11 +192,13 @@ export default function EligibleSwapGroupsPage() {
           </div>
 
           <div className="swap-groups-list">
-            {swapData.eligibleGroups.map((group) => (
-              <div key={group.groupNumber} className="swap-group-card">
+            {swapData.eligibleGroups.map((group) => {
+              const groupId = group.templateId || `${group.groupNumber}-${JSON.stringify(group.selectedGroups || [])}`;
+              return (
+              <div key={groupId} className="swap-group-card">
                 <button
                   className="group-card-header"
-                  onClick={() => toggleGroupExpanded(group.groupNumber)}
+                  onClick={() => toggleGroupExpanded(groupId)}
                   type="button"
                 >
                   <div className="group-header-content">
@@ -210,16 +212,23 @@ export default function EligibleSwapGroupsPage() {
                         {group.coursesCount} course{group.coursesCount === 1 ? "" : "s"}
                         {group.registeredCreditHours > 0 && ` · ${group.registeredCreditHours} credit hours`}
                       </p>
+                      {group.selectedGroups?.length > 0 && (
+                        <p className="group-meta">
+                          {group.selectedGroups.map((selection) =>
+                            `${selection.courseCode}: L${selection.lectureGroupNumber ?? "—"} T${selection.tutorialGroupNumber ?? "—"}`
+                          ).join(" · ")}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="group-toggle">
-                    <span className="toggle-icon" data-expanded={expandedGroups.has(group.groupNumber)}>
+                    <span className="toggle-icon" data-expanded={expandedGroups.has(groupId)}>
                       ⌄
                     </span>
                   </div>
                 </button>
 
-                {expandedGroups.has(group.groupNumber) && (
+                {expandedGroups.has(groupId) && (
                   <div className="group-card-content">
                     <WeeklyScheduleView
                       activities={group.weeklyActivities}
@@ -228,7 +237,8 @@ export default function EligibleSwapGroupsPage() {
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       ) : (
