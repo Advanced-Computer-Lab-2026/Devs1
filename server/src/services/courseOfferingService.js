@@ -67,15 +67,18 @@ const GROUP_HOUR_FIELD = {
 
 const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
   const groupNumbers = new Set((groups || []).map((g) => g.groupNumber).filter(Boolean));
-  const eligibleNumbers = new Set(
+  // A study-group number is not globally unique: MET and DMET can both have
+  // a group "5". Count the complete eligible major/semester/study-group key
+  // so tutorial/lab groups are required once for each eligible cohort while
+  // the common lecture remains shared by the offering.
+  const eligibleGroupKeys = new Set(
     (eligibleGroups || [])
-      .map((g) => {
-        const match = String(g.studyGroup || "").match(/\d+/);
-        return match ? parseInt(match[0], 10) : null;
-      })
-      .filter(Boolean)
+      .map((g) =>
+        [g.major, g.semester, String(g.studyGroup || "").trim().toUpperCase()].join("|")
+      )
+      .filter((key) => key !== "||")
   );
-  const numGroups = Math.max(1, groupNumbers.size, eligibleNumbers.size);
+  const numGroups = Math.max(1, groupNumbers.size, eligibleGroupKeys.size);
   const required = buildRequiredGroupCounts(course, numGroups);
   const actual = countGroupsByType(groups);
 
