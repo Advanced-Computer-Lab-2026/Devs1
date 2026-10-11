@@ -168,10 +168,13 @@ const buildWeeklySchedule = async (schedule) => {
       groupsByType[group.type].push(group);
     });
 
-    // Lecture
+    // Lecture. A 3-hour lecture course can have one weekly and one biweekly
+    // row with the same group number; render every selected lecture row.
     if (entry.lectureGroupNumber && groupsByType.LECTURE) {
-      const lectureGroup = groupsByType.LECTURE.find((g) => g.groupNumber === entry.lectureGroupNumber);
-      if (lectureGroup) {
+      const lectureGroups = groupsByType.LECTURE.filter(
+        (g) => Number(g.groupNumber) === Number(entry.lectureGroupNumber)
+      );
+      lectureGroups.forEach((lectureGroup) => {
         activities.push({
           courseId: String(entry.course),
           courseCode: course.code,
@@ -186,7 +189,7 @@ const buildWeeklySchedule = async (schedule) => {
           room: lectureGroup.room,
           groupNumber: lectureGroup.groupNumber,
         });
-      }
+      });
     }
 
     // Tutorial
@@ -468,14 +471,16 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     labs: [],
   };
 
-  // Add lecture details
+  // Add lecture details. Preserve every lecture row, including a reserved
+  // biweekly lecture with the same group number.
   if (scheduleEntry.lectureGroupNumber && groupsByType.LECTURE) {
-    const lectureGroup = groupsByType.LECTURE.find(
-      (g) => g.groupNumber === scheduleEntry.lectureGroupNumber
+    const lectureGroups = groupsByType.LECTURE.filter(
+      (g) => Number(g.groupNumber) === Number(scheduleEntry.lectureGroupNumber)
     );
-    if (lectureGroup) {
+    lectureGroups.forEach((lectureGroup) => {
       courseDetails.lectures.push({
         groupNumber: lectureGroup.groupNumber,
+        frequency: lectureGroup.frequency || "WEEKLY",
         day: lectureGroup.day,
         startTime: lectureGroup.startTime,
         endTime: lectureGroup.endTime,
@@ -483,7 +488,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
         maximumCapacity: lectureGroup.maximumCapacity,
         assignedStudentCount: lectureGroup.assignedStudentCount,
       });
-    }
+    });
   }
 
   // Add tutorial details
@@ -713,10 +718,12 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       if (course.tutorialHours > 0 && !selectedGroupExists("TUTORIAL", entry.tutorialGroupNumber)) complete = false;
       if (course.labHours > 0 && !selectedGroupExists("LAB", entry.labGroupNumber)) complete = false;
 
-      // Add lecture activities
+      // Add every lecture activity, including a weekly + biweekly pair.
       if (entry.lectureGroupNumber && groupsByType.LECTURE) {
-        const lectureGroup = groupsByType.LECTURE.find((g) => g.groupNumber === entry.lectureGroupNumber);
-        if (lectureGroup) {
+        const lectureGroups = groupsByType.LECTURE.filter(
+          (g) => Number(g.groupNumber) === Number(entry.lectureGroupNumber)
+        );
+        lectureGroups.forEach((lectureGroup) => {
           activities.push({
             courseCode: course.code,
             courseName: course.name,
@@ -730,7 +737,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
             room: lectureGroup.room,
             groupNumber: lectureGroup.groupNumber,
           });
-        }
+        });
       }
 
       // Add tutorial activities

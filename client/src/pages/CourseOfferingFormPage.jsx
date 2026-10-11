@@ -121,54 +121,6 @@ const findSlotClashes = (groups) => {
   return clashes;
 };
 
-// Generates lecture, tutorial and lab slots for a given groupNumber
-const createGroupSlots = (course, groupNumber) => {
-  const gNum = String(groupNumber);
-  const slots = [];
-
-  const lectureSlotsCount = Math.ceil((course?.lectureHours ?? 0) / HOURS_PER_GROUP);
-  for (let i = 0; i < lectureSlotsCount; i += 1) {
-    slots.push({
-      ...emptyGroup,
-      type: "LECTURE",
-      frequency:
-        course?.lectureHours % HOURS_PER_GROUP === 1 && i === lectureSlotsCount - 1
-          ? "BIWEEKLY"
-          : "WEEKLY",
-      groupNumber: gNum,
-    });
-  }
-
-  const tutorialSlotsCount = Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP);
-  for (let i = 0; i < tutorialSlotsCount; i += 1) {
-    slots.push({
-      ...emptyGroup,
-      type: "TUTORIAL",
-      groupNumber: gNum,
-    });
-  }
-
-  const labSlotsCount = Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP);
-  for (let i = 0; i < labSlotsCount; i += 1) {
-    slots.push({
-      ...emptyGroup,
-      type: "LAB",
-      groupNumber: gNum,
-    });
-  }
-
-  // If the course has no contact hours, still create a placeholder lecture slot
-  if (slots.length === 0) {
-    slots.push({
-      ...emptyGroup,
-      type: "LECTURE",
-      groupNumber: gNum,
-    });
-  }
-
-  return slots;
-};
-
 // Existing helper for tutorial/lab only (used by "Create slot" button)
 const createTutorialAndLabSlots = (course, groupNumber) => {
   const gNum = String(groupNumber);
@@ -189,14 +141,6 @@ const createTutorialAndLabSlots = (course, groupNumber) => {
     slots.push({
       ...emptyGroup,
       type: "LAB",
-      groupNumber: gNum,
-    });
-  }
-
-  if (slots.length === 0) {
-    slots.push({
-      ...emptyGroup,
-      type: (course?.lectureHours ?? 0) > 0 ? "LECTURE" : "TUTORIAL",
       groupNumber: gNum,
     });
   }
@@ -352,23 +296,29 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
   const selectedCourse = courses.find((course) => course.id === form.course);
   const availableTerms = termsForCourse(terms, selectedCourse);
-  const distinctGroupNumbers = new Set(
-    form.groups.map((g) => g.groupNumber).filter(Boolean)
-  );
   const eligibleStudyGroupCount = form.eligibleGroups.filter(
     (g) => g.studyGroup && String(g.studyGroup).trim()
   ).length;
-  const numGroups = Math.max(1, distinctGroupNumbers.size, eligibleStudyGroupCount);
+  const numGroups = Math.max(1, eligibleStudyGroupCount);
   const required = requiredGroupCounts(selectedCourse, numGroups);
   const actual = form.groups.reduce((counts, group) => {
     if (group.type) counts[group.type] += 1;
     return counts;
   }, { LECTURE: 0, TUTORIAL: 0, LAB: 0 });
+  const lectureGroups = form.groups.filter((group) => group.type === "LECTURE");
+  const expectedBiweeklyLectures = selectedCourse && selectedCourse.lectureHours % HOURS_PER_GROUP === 1 ? 1 : 0;
+  const actualBiweeklyLectures = lectureGroups.filter((group) => group.frequency === "BIWEEKLY").length;
+  const nonLectureBiweekly = form.groups.some(
+    (group) => group.type !== "LECTURE" && group.frequency === "BIWEEKLY"
+  );
+  const lectureFrequencyComplete =
+    actualBiweeklyLectures === expectedBiweeklyLectures && !nonLectureBiweekly;
   const curriculumComplete =
     Boolean(selectedCourse) &&
     required.LECTURE === actual.LECTURE &&
     required.TUTORIAL === actual.TUTORIAL &&
-    required.LAB === actual.LAB;
+    required.LAB === actual.LAB &&
+    lectureFrequencyComplete;
 
   const slotClashes = findSlotClashes(form.groups);
   const invalidTimeRanges = form.groups.filter(
@@ -424,7 +374,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       ? Math.max(...existingGroupNumbers) + 1
       : 1;
 
-    const newSlots = createGroupSlots(selectedCourse, nextGroupNumber);
+    // Lectures are shared by the offering. Adding another eligible cohort
+    // creates only that cohort's tutorial/lab rows; the shared lecture rows
+    // remain unchanged.
+    const newSlots = createTutorialAndLabSlots(selectedCourse, nextGroupNumber);
     const newEligibleGroup = {
       major: form.eligibleGroups[0]?.major || "CS",
       semester: form.eligibleGroups[0]?.semester || "",
@@ -449,12 +402,17 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
         if (newNum) {
           const matchingOldSlots = updatedGroups.filter(
-            (g) => String(g.groupNumber) === oldNum
+            (g) =>
+              (g.type === "TUTORIAL" || g.type === "LAB") &&
+              String(g.groupNumber) === oldNum
           );
 
           if (matchingOldSlots.length > 0) {
             updatedGroups = updatedGroups.map((g) =>
-              String(g.groupNumber) === oldNum ? { ...g, groupNumber: newNum } : g
+              (g.type === "TUTORIAL" || g.type === "LAB") &&
+              String(g.groupNumber) === oldNum
+                ? { ...g, groupNumber: newNum }
+                : g
             );
           } else {
             const hasNewSlots = updatedGroups.some(
@@ -491,7 +449,8 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       ...current,
       eligibleGroups: current.eligibleGroups.filter((_, rowIndex) => rowIndex !== index),
       groups: current.groups.filter(
-        (g) => String(g.groupNumber) !== groupNumberStr
+        (g) =>
+          g.type === "LECTURE" || String(g.groupNumber) !== groupNumberStr
       ),
     }));
   };

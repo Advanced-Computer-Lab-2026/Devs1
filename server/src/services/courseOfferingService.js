@@ -3,6 +3,7 @@ const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
 const Schedule = require("../models/Schedule");
+const { semesterForMajor } = require("./curriculumService");
 
 const COMPONENT_TYPES = ["LECTURE", "TUTORIAL", "LAB"];
 
@@ -68,7 +69,6 @@ const GROUP_HOUR_FIELD = {
 };
 
 const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
-  const groupNumbers = new Set((groups || []).map((g) => g.groupNumber).filter(Boolean));
   // A study-group number is not globally unique: MET and DMET can both have
   // a group "5". Count the complete eligible major/semester/study-group key
   // so tutorial/lab groups are required once for each eligible cohort while
@@ -80,11 +80,11 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
       )
       .filter((key) => key !== "||")
   );
-  const numGroups = Math.max(1, groupNumbers.size, eligibleGroupKeys.size);
+  const numGroups = Math.max(1, eligibleGroupKeys.size);
   const required = buildRequiredGroupCounts(course, numGroups);
   const actual = countGroupsByType(groups);
 
-  return COMPONENT_TYPES.filter((type) => actual[type] !== required[type]).map(
+  const warnings = COMPONENT_TYPES.filter((type) => actual[type] !== required[type]).map(
     (type) => {
       const field = GROUP_HOUR_FIELD[type];
       return (
@@ -94,6 +94,44 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
       );
     }
   );
+
+  const lectureGroups = (groups || []).filter((group) => group.type === "LECTURE");
+  const biweeklyLectures = lectureGroups.filter((group) => group.frequency === "BIWEEKLY").length;
+  const requiredBiweeklyLectures = (course?.lectureHours ?? 0) % HOURS_PER_GROUP === 1 ? 1 : 0;
+  if (biweeklyLectures !== requiredBiweeklyLectures) {
+    warnings.push(
+      `${course.code} requires ${requiredBiweeklyLectures} biweekly lecture group(s), ` +
+      `but this offering has ${biweeklyLectures}.`
+    );
+  }
+
+  const nonLectureBiweekly = (groups || []).filter(
+    (group) => group.type !== "LECTURE" && group.frequency === "BIWEEKLY"
+  );
+  if (nonLectureBiweekly.length > 0) {
+    warnings.push("Only lecture groups can be marked biweekly; tutorials and labs must be weekly.");
+  }
+
+  return warnings;
+};
+
+const assertEligibleGroupsMatchCourse = (course, eligibleGroups) => {
+  if (!course?.majors?.length) return;
+
+  for (const group of eligibleGroups || []) {
+    if (!course.majors.includes(group.major)) {
+      throw new OfferingError(
+        `${course.code} is not offered to the ${group.major} major according to the MET and DMET curriculum sheet.`
+      );
+    }
+
+    const expectedSemester = semesterForMajor(course, group.major);
+    if (expectedSemester && Number(group.semester) !== Number(expectedSemester)) {
+      throw new OfferingError(
+        `${course.code} belongs to Semester ${expectedSemester} for ${group.major}, not Semester ${group.semester}.`
+      );
+    }
+  }
 };
 
 const toStoredGroup = (group, match) => ({
@@ -115,13 +153,19 @@ const prepareGroups = (incomingGroups, existingGroups) => {
   const existing = (existingGroups || []).map((group) =>
     typeof group.toObject === "function" ? group.toObject() : group
   );
+  const usedMatches = new Set();
 
   return incomingGroups.map((group) => {
-    const match = existing.find(
-      (candidate) =>
-        candidate.type === group.type &&
-        candidate.groupNumber === group.groupNumber
-    );
+    const incomingId = group._id || group.id;
+    const match = incomingId
+      ? existing.find((candidate) => String(candidate._id) === String(incomingId))
+      : existing.find(
+          (candidate) =>
+            !usedMatches.has(String(candidate._id)) &&
+            candidate.type === group.type &&
+            candidate.groupNumber === group.groupNumber
+        );
+    if (match?._id) usedMatches.add(String(match._id));
     return toStoredGroup(group, match);
   });
 };
@@ -242,6 +286,10 @@ const assertPublishable = ({
 
 // Every course can run in summer; winter and spring follow the curriculum sheet.
 const assertCourseIsOfferedInTerm = (course, academicTerm) => {
+  if (!academicTerm) {
+    throw new OfferingError("Academic term not found.", 404);
+  }
+
   const seasons = course.offeringSeasons || [];
 
   if (
@@ -326,16 +374,14 @@ const mapOffering = (offering, course) => {
     (sum, group) => sum + group.assignedStudentCount,
     0
   );
-  const groupNumbers = new Set(groups.map((g) => g.groupNumber).filter(Boolean));
-  const eligibleNumbers = new Set(
+  const eligibleGroupKeys = new Set(
     (offering.eligibleGroups || [])
-      .map((g) => {
-        const match = String(g.studyGroup || "").match(/\d+/);
-        return match ? parseInt(match[0], 10) : null;
-      })
-      .filter(Boolean)
+      .map((g) =>
+        [g.major, g.semester, String(g.studyGroup || "").trim().toUpperCase()].join("|")
+      )
+      .filter((key) => key !== "||")
   );
-  const numGroups = Math.max(1, groupNumbers.size, eligibleNumbers.size);
+  const numGroups = Math.max(1, eligibleGroupKeys.size);
   const curriculumWarnings = course
     ? buildCurriculumWarnings(course, groups, offering.eligibleGroups)
     : [];
@@ -450,6 +496,7 @@ const createCourseOffering = async (payload) => {
   const eligibleGroups = prepareEligibleGroups(payload.eligibleGroups);
   const groups = prepareGroups(payload.groups, []);
 
+  assertEligibleGroupsMatchCourse(course, eligibleGroups);
   assertGroupsAreValid(groups);
   assertPublishable({
     course,
@@ -549,6 +596,9 @@ const updateCourseOffering = async (offeringId, payload) => {
     ? prepareGroups(payload.groups, offering.groups)
     : offering.groups.map((group) => group.toObject());
 
+  const offeringTerm = await AcademicTerm.findById(offering.academicTerm);
+  assertCourseIsOfferedInTerm(course, offeringTerm);
+  assertEligibleGroupsMatchCourse(course, eligibleGroups);
   assertGroupsAreValid(groups);
   assertPublishable({
     course,
@@ -569,25 +619,35 @@ const updateCourseOffering = async (offeringId, payload) => {
   return mapOffering(offering, course);
 };
 
-// Adds a slot, or replaces the slot already using the same type + group number.
+// Adds a slot, or replaces the slot identified by its persisted id. A type and
+// group number are not enough to identify a lecture anymore: a 3-hour lecture
+// course legitimately has both a weekly and a biweekly lecture row.
 const upsertCourseOfferingGroup = async (offeringId, group) => {
   const offering = await getOfferingOrFail(offeringId);
   const course = await getCourseOrFail(offering.course);
 
-  const others = offering.groups
-    .filter(
-      (existing) =>
-        !(
-          existing.type === group.type &&
-          Number(existing.groupNumber) === Number(group.groupNumber)
-        )
-    )
-    .map((existing) =>
-      typeof existing.toObject === "function" ? existing.toObject() : existing
-    );
+  const incomingId = group._id || group.id;
+  const existingGroups = offering.groups.map((existing) =>
+    typeof existing.toObject === "function" ? existing.toObject() : existing
+  );
 
-  const [prepared] = prepareGroups([group], offering.groups);
-  const groups = [...others, prepared];
+  let groups;
+  if (incomingId) {
+    const targetIndex = existingGroups.findIndex(
+      (existing) => String(existing._id) === String(incomingId)
+    );
+    if (targetIndex < 0) {
+      throw new OfferingError("Slot not found on this course offering.", 404);
+    }
+
+    const [prepared] = prepareGroups([group], [existingGroups[targetIndex]]);
+    groups = existingGroups.map((existing, index) =>
+      index === targetIndex ? prepared : existing
+    );
+  } else {
+    const [prepared] = prepareGroups([group], []);
+    groups = [...existingGroups, prepared];
+  }
 
   assertGroupsAreValid(groups);
   assertPublishable({

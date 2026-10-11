@@ -421,6 +421,7 @@ export default function CourseOfferingListPage() {
               <thead>
                 <tr>
                   <th>Type</th>
+                  <th>Frequency</th>
                   <th>Group</th>
                   <th>Day</th>
                   <th>Time</th>
@@ -434,6 +435,7 @@ export default function CourseOfferingListPage() {
                 {offering.groups.map((group) => (
                   <tr key={group.id}>
                     <td>{statusLabel(group.type)}</td>
+                    <td>{group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}</td>
                     <td>{group.groupNumber}</td>
                     <td>{statusLabel(group.day)}</td>
                     <td>{group.startTime} – {group.endTime}</td>
@@ -445,7 +447,7 @@ export default function CourseOfferingListPage() {
                 ))}
                 {offering.groups.length === 0 ? (
                   <tr>
-                    <td colSpan="8" className="group-empty">No slots recorded yet.</td>
+                    <td colSpan="9" className="group-empty">No slots recorded yet.</td>
                   </tr>
                 ) : null}
               </tbody>

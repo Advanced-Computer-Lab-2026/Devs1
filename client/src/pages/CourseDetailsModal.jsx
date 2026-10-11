@@ -57,6 +57,14 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
             <span className="group-label">Day</span>
             <span className="group-value">{group.day}</span>
           </div>
+          {componentType === "Lecture" ? (
+            <div className="group-info-item">
+              <span className="group-label">Frequency</span>
+              <span className="group-value">
+                {group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}
+              </span>
+            </div>
+          ) : null}
           <div className="group-info-item">
             <span className="group-label">Time</span>
             <span className="group-value">

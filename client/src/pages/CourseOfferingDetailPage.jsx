@@ -347,6 +347,7 @@ export default function CourseOfferingDetailPage() {
           <thead>
             <tr>
               <th>Type</th>
+              <th>Frequency</th>
               <th>Group</th>
               <th>Day</th>
               <th>Start</th>
@@ -361,6 +362,7 @@ export default function CourseOfferingDetailPage() {
             {offering.groups.map((group) => (
               <tr key={group.id}>
                 <td>{statusLabel(group.type)}</td>
+                <td>{group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}</td>
                 <td>{group.groupNumber}</td>
                 <td>{statusLabel(group.day)}</td>
                 <td>{group.startTime}</td>
@@ -373,7 +375,7 @@ export default function CourseOfferingDetailPage() {
             ))}
             {offering.groups.length === 0 ? (
               <tr>
-                <td colSpan="9" className="group-empty">
+                <td colSpan="10" className="group-empty">
                   No slots recorded for this offering yet.
                 </td>
               </tr>

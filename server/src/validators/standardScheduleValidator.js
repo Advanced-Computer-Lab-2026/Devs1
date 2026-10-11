@@ -133,6 +133,13 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
       throw httpError(404, `Item ${i + 1}: Course offering with ID ${offeringId} was not found.`);
     }
 
+    if (offeringDoc.publicationStatus !== "PUBLISHED") {
+      throw httpError(
+        400,
+        `Item ${i + 1}: ${courseDoc.code} cannot be scheduled because its offering is not published.`
+      );
+    }
+
     if (String(offeringDoc.academicTerm) !== String(academicTerm)) {
       throw httpError(
         400,
@@ -144,6 +151,20 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
       throw httpError(
         400,
         `Item ${i + 1}: Course offering does not match course ${courseDoc.code}.`
+      );
+    }
+
+    const normalizedStudyGroup = String(groupString).trim().toUpperCase();
+    const isEligibleForTemplate = (offeringDoc.eligibleGroups || []).some(
+      (eligible) =>
+        eligible.major === major &&
+        Number(eligible.semester) === semNum &&
+        String(eligible.studyGroup).trim().toUpperCase() === normalizedStudyGroup
+    );
+    if (!isEligibleForTemplate) {
+      throw httpError(
+        400,
+        `Item ${i + 1}: ${courseDoc.code} is not eligible for ${major} Semester ${semNum} Group ${groupString}.`
       );
     }
 
@@ -160,6 +181,28 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
         throw httpError(
           400,
           `Course ${courseDoc.code} has no ${type} group numbered ${num}.`
+        );
+      }
+
+      const requiredSlots =
+        type === "LECTURE"
+          ? Math.ceil(Number(courseDoc.lectureHours || 0) / 2)
+          : Math.round(
+              Number(
+                courseDoc[type === "TUTORIAL" ? "tutorialHours" : "labHours"] || 0
+              ) / 2
+            );
+      if (requiredSlots > 0 && matching.length < requiredSlots) {
+        throw httpError(
+          400,
+          `Course ${courseDoc.code} requires ${requiredSlots} ${type.toLowerCase()} slot(s) for group ${num}, but its offering has only ${matching.length}.`
+        );
+      }
+
+      if (type !== "LECTURE" && matching.some((group) => Number(group.groupNumber) !== parsedGroupNumber)) {
+        throw httpError(
+          400,
+          `Course ${courseDoc.code} ${type.toLowerCase()} group must match template Group ${parsedGroupNumber}.`
         );
       }
       return matching;
