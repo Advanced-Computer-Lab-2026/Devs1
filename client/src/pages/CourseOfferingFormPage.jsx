@@ -14,6 +14,7 @@ import {
   HOURS_PER_GROUP,
   MAJORS,
   PUBLICATION_STATUSES,
+  requiredSlotCounts,
   statusLabel,
 } from "./courseOfferingConstants";
 
@@ -174,7 +175,7 @@ const findGroupStructureErrors = (groups, course) => {
       return;
     }
 
-    if (rowsByGroup.size === 0 && type === "LECTURE") {
+    if (rowsByGroup.size === 0) {
       errors.push(`${course.code} needs at least one ${type.toLowerCase()} group.`);
       return;
     }
@@ -372,6 +373,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   const lectureSlotsPerGroup = selectedCourse
     ? Math.ceil((selectedCourse.lectureHours || 0) / HOURS_PER_GROUP)
     : 0;
+  const slotRequirements = requiredSlotCounts(selectedCourse);
   const maximumLectureSlots = eligibleGroupCount * lectureSlotsPerGroup;
   const lectureSlotCount = form.groups.filter((group) => group.type === "LECTURE").length;
   const actual = actualGroupCounts;
@@ -384,6 +386,20 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
     ...findGroupStructureErrors(form.groups, selectedCourse),
     ...(lectureGroupLimitError ? [lectureGroupLimitError] : []),
   ];
+  if (slotRequirements.TUTORIAL > 0 && slotRequirements.LAB > 0) {
+    const tutorialNumbers = new Set(
+      form.groups.filter((group) => group.type === "TUTORIAL").map((group) => String(group.groupNumber))
+    );
+    const labNumbers = new Set(
+      form.groups.filter((group) => group.type === "LAB").map((group) => String(group.groupNumber))
+    );
+    tutorialNumbers.forEach((number) => {
+      if (!labNumbers.has(number)) structureErrors.push(`Tutorial group ${number} is missing its matching lab group ${number}.`);
+    });
+    labNumbers.forEach((number) => {
+      if (!tutorialNumbers.has(number)) structureErrors.push(`Lab group ${number} is missing its matching tutorial group ${number}.`);
+    });
+  }
   const curriculumComplete =
     Boolean(selectedCourse) &&
     structureErrors.length === 0;
@@ -709,6 +725,20 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         />
 
         <section className="admin-panel">
+          {selectedCourse ? (
+            <div className="curriculum-note">
+              <strong>Catalogue slot requirements:</strong>{" "}
+              {slotRequirements.LECTURE} lecture slot(s) per lecture group
+              {slotRequirements.TUTORIAL > 0 ? ` / ${slotRequirements.TUTORIAL} tutorial slot(s) per tutorial group` : ""}
+              {slotRequirements.LAB > 0 ? ` / ${slotRequirements.LAB} lab slot(s) per lab group` : ""}.
+              {selectedCourse.lectureHours % HOURS_PER_GROUP === 1
+                ? " One lecture slot must be biweekly; the remaining lecture slot(s) are weekly."
+                : " Lecture slots are weekly unless the catalogue requirement indicates otherwise."}
+              {slotRequirements.TUTORIAL > 0 && slotRequirements.LAB > 0
+                ? " Every tutorial number must have the same lab number."
+                : ""}
+            </div>
+          ) : null}
           <div className="panel-header">
             <h3 className="panel-title">Lecture, tutorial and lab slots</h3>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

@@ -115,7 +115,7 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
       return;
     }
 
-    if (logicalGroups.size === 0 && type === "LECTURE") {
+    if (logicalGroups.size === 0) {
       warnings.push(
         `${type}: ${course.code} requires at least one ${type.toLowerCase()} group with ${requiredSlotCount} slot(s) per group.`
       );
@@ -149,7 +149,29 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
     }
   });
 
+  if (requiredSlots.TUTORIAL > 0 && requiredSlots.LAB > 0) {
+    const tutorialNumbers = new Set(
+      (groups || []).filter((group) => group.type === "TUTORIAL").map((group) => String(group.groupNumber))
+    );
+    const labNumbers = new Set(
+      (groups || []).filter((group) => group.type === "LAB").map((group) => String(group.groupNumber))
+    );
+    tutorialNumbers.forEach((number) => {
+      if (!labNumbers.has(number)) warnings.push(`Tutorial group ${number} is missing its matching lab group ${number}.`);
+    });
+    labNumbers.forEach((number) => {
+      if (!tutorialNumbers.has(number)) warnings.push(`Lab group ${number} is missing its matching tutorial group ${number}.`);
+    });
+  }
+
   return warnings;
+};
+
+const assertCurriculumComplete = (course, groups, eligibleGroups) => {
+  const warnings = buildCurriculumWarnings(course, groups, eligibleGroups);
+  if (warnings.length > 0) {
+    throw new OfferingError(`The offering is inconsistent: ${warnings.join(" ")}`);
+  }
 };
 
 const assertEligibleGroupsMatchCourse = (course, eligibleGroups) => {
@@ -637,6 +659,7 @@ const createCourseOffering = async (payload) => {
 
   assertEligibleGroupsMatchCourse(course, eligibleGroups);
   assertGroupsAreValid(groups);
+  assertCurriculumComplete(course, groups, eligibleGroups);
   assertPublishable({
     course,
     publicationStatus,
@@ -739,6 +762,7 @@ const updateCourseOffering = async (offeringId, payload) => {
   assertCourseIsOfferedInTerm(course, offeringTerm);
   assertEligibleGroupsMatchCourse(course, eligibleGroups);
   assertGroupsAreValid(groups);
+  assertCurriculumComplete(course, groups, eligibleGroups);
   assertPublishable({
     course,
     publicationStatus,
@@ -789,6 +813,7 @@ const upsertCourseOfferingGroup = async (offeringId, group) => {
   }
 
   assertGroupsAreValid(groups);
+  assertCurriculumComplete(course, groups, offering.eligibleGroups);
   assertPublishable({
     course,
     publicationStatus: offering.publicationStatus,
@@ -851,6 +876,7 @@ const deleteCourseOfferingGroup = async (offeringId, groupId) => {
     .map((existing) => existing.toObject());
 
   assertGroupsAreValid(groups);
+  assertCurriculumComplete(course, groups, offering.eligibleGroups);
   assertPublishable({
     course,
     publicationStatus: offering.publicationStatus,
