@@ -28,6 +28,25 @@ const overlaps = (first, second) =>
 
 const requiredSlotCount = (hours) => Math.ceil(Number(hours || 0) / 2);
 
+const templateIdentityKey = (data) => {
+  const courses = (data.courses || [])
+    .map((entry) => ({
+      courseOffering: String(entry.courseOffering),
+      lecture: entry.lectureGroupNumber == null || entry.lectureGroupNumber === "" ? null : Number(entry.lectureGroupNumber),
+      tutorial: entry.tutorialGroupNumber == null || entry.tutorialGroupNumber === "" ? null : Number(entry.tutorialGroupNumber),
+      lab: entry.labGroupNumber == null || entry.labGroupNumber === "" ? null : Number(entry.labGroupNumber),
+    }))
+    .sort((left, right) => left.courseOffering.localeCompare(right.courseOffering));
+
+  return JSON.stringify({
+    academicTerm: String(data.academicTerm),
+    major: String(data.major).toUpperCase(),
+    semester: Number(data.semester),
+    groupNumber: Number(data.groupNumber),
+    courses,
+  });
+};
+
 const validateStandardScheduleTemplateData = async (data, excludeTemplateId = null) => {
   const academicTermId = data.academicTerm;
   const major = String(data.major || "").trim().toUpperCase();
@@ -59,22 +78,12 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
   const term = await AcademicTerm.findById(academicTermId);
   if (!term) throw httpError(404, "Academic term not found.");
 
-  const identityQuery = {
+  const scopeQuery = {
     academicTerm: academicTermId,
     major,
     semester,
     groupNumber,
   };
-  if (excludeTemplateId && mongoose.Types.ObjectId.isValid(excludeTemplateId)) {
-    identityQuery._id = { $ne: new mongoose.Types.ObjectId(excludeTemplateId) };
-  }
-  const duplicate = await StandardScheduleTemplate.findOne(identityQuery);
-  if (duplicate) {
-    throw httpError(
-      409,
-      `A template already exists for ${major} Semester ${semester} Study Group ${studyGroup} in this academic term.`
-    );
-  }
 
   const seenOfferingIds = new Set();
   const validatedCourses = [];
@@ -253,7 +262,7 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     }
   }
 
-  return {
+  const validated = {
     academicTerm: term._id,
     major,
     semester,
@@ -264,9 +273,33 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     registeredCreditHours,
     publicationStatus,
   };
+
+  validated.templateIdentityKey = templateIdentityKey(validated);
+
+  // Compare the complete selection after validating the offerings. The
+  // fallback supports templates created before templateIdentityKey existed.
+  const candidates = await StandardScheduleTemplate.find({
+    ...scopeQuery,
+    ...(excludeTemplateId && mongoose.Types.ObjectId.isValid(excludeTemplateId)
+      ? { _id: { $ne: new mongoose.Types.ObjectId(excludeTemplateId) } }
+      : {}),
+  }).select("+templateIdentityKey academicTerm major semester groupNumber courses").lean();
+  const duplicate = candidates.find((candidate) =>
+    candidate.templateIdentityKey === validated.templateIdentityKey ||
+    templateIdentityKey(candidate) === validated.templateIdentityKey
+  );
+  if (duplicate) {
+    throw httpError(
+      409,
+      `A template already exists for ${major} Semester ${semester} Study Group ${studyGroup} with the selected lecture/tutorial/lab groups in this academic term.`
+    );
+  }
+
+  return validated;
 };
 
 module.exports = {
   validateStandardScheduleTemplateData,
+  templateIdentityKey,
   httpError,
 };

@@ -77,21 +77,20 @@ const standardScheduleTemplateSchema = new mongoose.Schema(
       required: true,
       default: "DRAFT",
     },
+
+    // A template is unique for its cohort *and* its selected component groups.
+    // This permits Lecture 1 / Tutorial 1 and Lecture 1 / Tutorial 2 to
+    // coexist for the same course offering.
+    templateIdentityKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+      select: false,
+    },
   },
   {
     timestamps: true,
   }
-);
-
-standardScheduleTemplateSchema.index(
-  {
-    academicTerm: 1,
-    major: 1,
-    semester: 1,
-    studyGroup: 1,
-    groupNumber: 1,
-  },
-  { unique: true }
 );
 
 standardScheduleTemplateSchema.index({

@@ -22,7 +22,7 @@ const saveTemplateOrReportDuplicate = async (template, details) => {
     if (error?.code === 11000) {
       throw httpError(
         409,
-        `A template already exists for ${details.major} Semester ${details.semester} Study Group ${details.studyGroup} in this academic term.`
+        `A template already exists for ${details.major} Semester ${details.semester} Study Group ${details.studyGroup} with the selected lecture/tutorial/lab groups in this academic term.`
       );
     }
     throw error;
@@ -241,6 +241,7 @@ const updateTemplate = async (coordinatorUser, templateId, data) => {
   template.publicationStatus = validated.publicationStatus;
   template.courses = validated.courses;
   template.registeredCreditHours = validated.registeredCreditHours;
+  template.templateIdentityKey = validated.templateIdentityKey;
 
   await saveTemplateOrReportDuplicate(template, validated);
 
