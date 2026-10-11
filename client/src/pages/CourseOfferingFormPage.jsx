@@ -712,21 +712,27 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           <div className="panel-header">
             <h3 className="panel-title">Lecture, tutorial and lab slots</h3>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button
-                className="ghost-button"
-                type="button"
-                onClick={() => handleAddSlot("LECTURE")}
-                disabled={!selectedCourse || maximumLectureSlots === 0 || lectureSlotCount >= maximumLectureSlots}
-                title={selectedCourse ? `Up to ${maximumLectureSlots} lecture slot(s) for ${eligibleGroupCount} eligible group(s).` : "Select a course and complete an eligible group first."}
-              >
-                Add lecture slot
-              </button>
-              <button className="ghost-button" type="button" onClick={() => handleAddSlot("TUTORIAL")}>
-                Add tutorial slot
-              </button>
-              <button className="ghost-button" type="button" onClick={() => handleAddSlot("LAB")}>
-                Add lab slot
-              </button>
+              {selectedCourse && selectedCourse.lectureHours > 0 ? (
+                <button
+                  className="ghost-button"
+                  type="button"
+                  onClick={() => handleAddSlot("LECTURE")}
+                  disabled={maximumLectureSlots === 0 || lectureSlotCount >= maximumLectureSlots}
+                  title={`Up to ${maximumLectureSlots} lecture slot(s) for ${eligibleGroupCount} eligible group(s).`}
+                >
+                  Add lecture slot
+                </button>
+              ) : null}
+              {selectedCourse && selectedCourse.tutorialHours > 0 ? (
+                <button className="ghost-button" type="button" onClick={() => handleAddSlot("TUTORIAL")}>
+                  Add tutorial slot
+                </button>
+              ) : null}
+              {selectedCourse && selectedCourse.labHours > 0 ? (
+                <button className="ghost-button" type="button" onClick={() => handleAddSlot("LAB")}>
+                  Add lab slot
+                </button>
+              ) : null}
             </div>
           </div>
 
