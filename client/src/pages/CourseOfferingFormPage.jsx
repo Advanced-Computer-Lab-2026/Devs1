@@ -431,15 +431,21 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   };
 
   const handleAddSlot = (type) => {
+    const requiredSlotsForGroup = slotRequirements[type] || 0;
+    if (requiredSlotsForGroup === 0) return;
     if (type === "LECTURE") {
       const lectureCount = form.groups.filter((group) => group.type === "LECTURE").length;
       if (lectureCount >= maximumLectureSlots) return;
     }
-    const existingNumbers = form.groups
-      .filter((group) => group.type === type)
+    const typedGroups = form.groups.filter((group) => group.type === type);
+    const existingNumbers = typedGroups
       .map((group) => Number(group.groupNumber))
       .filter((number) => Number.isFinite(number) && number > 0);
-    const nextNumber = existingNumbers.length > 0 ? Math.max(...existingNumbers) + 1 : 1;
+    const logicalNumbers = [...new Set(existingNumbers)].sort((a, b) => a - b);
+    const incompleteNumber = logicalNumbers.find(
+      (number) => typedGroups.filter((group) => Number(group.groupNumber) === number).length < requiredSlotsForGroup
+    );
+    const nextNumber = incompleteNumber || (logicalNumbers.length > 0 ? Math.max(...logicalNumbers) + 1 : 1);
     const firstLecture = form.groups.find((group) => group.type === "LECTURE");
     setForm((current) => ({
       ...current,
