@@ -50,13 +50,16 @@ const readOnlyFields = (...keys) =>
 
 
 const offeringGroupSchema = Joi.object({
-  ...readOnlyFields("id", "_id", "remainingCapacity"),
+  ...readOnlyFields("id", "_id", "remainingCapacity", "assignedStudentCount"),
   type: Joi.string().trim().uppercase().valid(...COMPONENT_TYPES).required(),
   frequency: Joi.when("type", {
     is: "LECTURE",
     then: Joi.string().trim().uppercase().valid("WEEKLY", "BIWEEKLY").default("WEEKLY"),
     otherwise: Joi.string().trim().uppercase().valid("WEEKLY").default("WEEKLY"),
   }),
+  // Keep optional for legacy clients/records. The service infers this when
+  // there is a single eligible major and rejects ambiguous new groups.
+  major: Joi.string().trim().uppercase().valid(...MAJORS),
   groupNumber: Joi.number().integer().min(1).max(999).required(),
   lectureGroupNumber: Joi.when("type", {
     is: "TUTORIAL",
@@ -78,9 +81,6 @@ const offeringGroupSchema = Joi.object({
     }),
   room: Joi.string().trim().min(1).max(60).required(),
   maximumCapacity: Joi.number().integer().min(0).max(5000).required(),
-  // Optional on purpose: omitting it keeps the already stored enrolment count
-  // instead of silently resetting it to zero.
-  assignedStudentCount: Joi.number().integer().min(0).max(5000),
 }).required();
 
 const instructorSchema = Joi.object({
@@ -101,6 +101,7 @@ const eligibleGroupSchema = Joi.object({
 // custom text has to be attached with .messages() rather than passed inline.
 const sameSlotTime = (first, second) =>
   first.type === second.type &&
+  first.major === second.major &&
   first.groupNumber === second.groupNumber &&
   first.lectureGroupNumber === second.lectureGroupNumber &&
   first.day === second.day &&
@@ -108,10 +109,17 @@ const sameSlotTime = (first, second) =>
 
 const sameEmail = (first, second) => first.email === second.email;
 
+const studyGroupKey = (value) => {
+  const normalized = String(value ?? "").trim();
+  const number = Number(normalized);
+  return Number.isInteger(number) && number > 0
+    ? String(number)
+    : normalized.toUpperCase();
+};
+
 const sameEligibleGroup = (first, second) =>
   first.major === second.major &&
-  first.semester === second.semester &&
-  first.studyGroup === second.studyGroup;
+  studyGroupKey(first.studyGroup) === studyGroupKey(second.studyGroup);
 
 const groupsSchema = Joi.array()
   .items(offeringGroupSchema)
@@ -135,7 +143,7 @@ const eligibleGroupsSchema = Joi.array()
   .unique(sameEligibleGroup)
   .messages({
     "array.unique":
-      "Each major / semester / study group combination can only be listed once.",
+      "Each major can list a study group number only once, regardless of semester.",
   });
 
 const schemas = {

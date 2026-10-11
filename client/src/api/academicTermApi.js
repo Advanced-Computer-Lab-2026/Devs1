@@ -1,6 +1,7 @@
 import api from "./axios";
 
-export const getAcademicTerms = () => api.get("/api/academic-terms");
+export const getAcademicTerms = (config = {}) =>
+  api.get("/api/academic-terms", config);
 
 export const getActiveAcademicTerm = () => api.get("/api/academic-terms/active");
 

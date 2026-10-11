@@ -22,6 +22,9 @@ const offeringGroupSchema = new mongoose.Schema(
       enum: ["WEEKLY", "BIWEEKLY"],
       default: "WEEKLY",
     },
+    // Group numbers are scoped to a major. Optional for older offerings;
+    // current offering forms always provide it.
+    major: { type: String, enum: ["CS", "DMET"] },
     groupNumber: { type: Number, required: true, min: 1 },
     // Tutorial groups attend the lecture group identified here. Repeated
     // tutorial rows keep the same groupNumber and parent number.

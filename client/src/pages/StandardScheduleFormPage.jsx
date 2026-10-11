@@ -10,49 +10,47 @@ import {
 } from "../api/standardScheduleApi";
 import AppPageShell from "./AppPageShell";
 import { MAJORS, statusLabel } from "./courseOfferingConstants";
+import {
+  buildTemplatePayload,
+  componentRequired,
+  findTemplateClashes,
+  getOfferingCourse,
+  getOfferingId,
+  groupNumberFrom,
+  isOfferingEligible,
+  mapTemplateEntries,
+  templateGroupOptions,
+  validateTemplateForm,
+} from "./standardScheduleTemplateFormLogic";
 import "./coordinator.css";
 
-const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
-
-const offeringId = (offering) => offering.id || offering._id;
-const offeringCourse = (offering) =>
-  typeof offering.course === "object"
-    ? offering.course
-    : offering.courseDetails || {};
-
-// A selected group number represents the complete component group. A
-// 3-hour course can therefore have two lecture rows with group number 1
-// (weekly + biweekly), and a 4-hour tutorial can have two tutorial rows with
-// the same number. The template stores the number once and includes all rows.
-const groupOptions = (groups = []) => {
-  const grouped = new Map();
-  groups.forEach((group) => {
-    const number = Number(group.groupNumber);
-    if (!grouped.has(number)) grouped.set(number, []);
-    grouped.get(number).push(group);
-  });
-
-  return [...grouped.entries()]
-    .sort(([first], [second]) => first - second)
-    .map(([groupNumber, rows]) => ({ groupNumber, rows }));
+const initialForm = {
+  name: "",
+  academicTerm: "",
+  major: "CS",
+  semester: 1,
+  groupNumber: 1,
+  publicationStatus: "PUBLISHED",
 };
 
-const selectorGroups = (groups = []) => {
-  return groupOptions(groups).map(({ groupNumber, rows }) => ({
-    id: rows[0].id || rows[0]._id,
-    groupNumber,
-    lectureGroupNumber: rows[0].lectureGroupNumber,
-    day: rows.map((row) => row.day).join(" / "),
-    startTime: rows.map((row) => row.startTime).join(" / "),
-    endTime: rows.map((row) => row.endTime).join(" / "),
-    room: rows
-      .map(
-        (row) =>
-          `${row.room}${row.frequency === "BIWEEKLY" ? " (Biweekly)" : ""}`
-      )
-      .join(" / "),
-  }));
+const errorText = (error, fallback) => {
+  const response = error.response?.data;
+  const details = Array.isArray(response?.errors)
+    ? response.errors
+        .map(({ field, message }) => [field, message].filter(Boolean).join(": "))
+        .filter(Boolean)
+    : [];
+  if (details.length) {
+    return (response.message && response.message !== "Invalid request."
+      ? response.message + " "
+      : "Validation failed: ") + details.join("; ");
+  }
+  return getApiErrorMessage(error, fallback);
 };
+
+const termName = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
+const scopeKey = (form) =>
+  [form.academicTerm, form.major, form.semester, form.groupNumber].join("|");
 
 export default function StandardScheduleFormPage() {
   const { templateId } = useParams();
@@ -60,139 +58,115 @@ export default function StandardScheduleFormPage() {
   const navigate = useNavigate();
 
   const [terms, setTerms] = useState([]);
+  const [form, setForm] = useState(initialForm);
+  const [selectedCourses, setSelectedCourses] = useState([]);
+  const [assignedStudentsCount, setAssignedStudentsCount] = useState(0);
+  const [availableOfferings, setAvailableOfferings] = useState([]);
+  const [offeringsScopeKey, setOfferingsScopeKey] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingOfferings, setLoadingOfferings] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [offeringError, setOfferingError] = useState("");
 
-  // Template Form State
-  const [formData, setFormData] = useState({
-    name: "",
-    academicTerm: "",
-    major: "CS",
-    semester: 7,
-    groupNumber: 1,
-    publicationStatus: "PUBLISHED",
-  });
-
-  const [assignedStudentsCount, setAssignedStudentsCount] = useState(0);
-
-  // Course Offerings available for the selected term + major + semester
-  const [availableOfferings, setAvailableOfferings] = useState([]);
-  const [loadingOfferings, setLoadingOfferings] = useState(false);
-
-  // Selected courses in the template: Array of {
-  //   courseId,
-  //   courseOfferingId,
-  //   courseCode,
-  //   courseName,
-  //   creditHours,
-  //   lectureGroupNumber,
-  //   tutorialGroupNumber,
-  //   labGroupNumber
-  // }
-  const [selectedCourses, setSelectedCourses] = useState([]);
-
-  // Load initial reference data (terms, and existing template if editing)
   useEffect(() => {
     let cancelled = false;
-
-    const initialize = async () => {
+    const loadPage = async () => {
       setLoading(true);
+      setFeedback(null);
       try {
-        const termsRes = await getAcademicTerms();
-        const termList = termsRes.data.terms || [];
+        const termsResponse = await getAcademicTerms();
+        const termList = termsResponse.data.terms || [];
         if (cancelled) return;
         setTerms(termList);
 
         if (isEditing) {
-          const tmplRes = await getStandardSchedule(templateId);
+          const templateResponse = await getStandardSchedule(templateId);
           if (cancelled) return;
-          const tmpl = tmplRes.data.template;
-
-          setFormData({
-            name: tmpl.name || "",
-            academicTerm: tmpl.academicTerm?._id || tmpl.academicTerm,
-            major: tmpl.major,
-            semester: tmpl.semester,
-            groupNumber: tmpl.groupNumber || tmpl.studyGroup || 1,
-            publicationStatus: tmpl.publicationStatus || "PUBLISHED",
+          const template = templateResponse.data.template;
+          const storedGroup = groupNumberFrom(template.groupNumber ?? template.studyGroup);
+          setForm({
+            name: template.name || "",
+            academicTerm: template.academicTerm?._id || template.academicTerm || "",
+            major: template.major || "CS",
+            semester: Number(template.semester) || 1,
+            groupNumber: storedGroup || 1,
+            publicationStatus: template.publicationStatus || "DRAFT",
           });
-
-          setAssignedStudentsCount(tmplRes.data.assignedStudentsCount || 0);
-
-          // Populate existing courses
-          const mappedCourses = (tmpl.courses || []).map((c) => ({
-            courseId: c.course?._id || c.course,
-            courseOfferingId: c.courseOffering?._id || c.courseOffering,
-            courseCode: c.course?.code || "",
-            courseName: c.course?.name || "",
-            creditHours: c.creditHours || c.course?.creditHours || 0,
-            lectureGroupNumber: c.lectureGroupNumber ? Number(c.lectureGroupNumber) : "",
-            tutorialGroupNumber: c.tutorialGroupNumber ? Number(c.tutorialGroupNumber) : "",
-            labGroupNumber: c.labGroupNumber ? Number(c.labGroupNumber) : "",
-          }));
-          setSelectedCourses(mappedCourses);
+          setAssignedStudentsCount(templateResponse.data.assignedStudentsCount || 0);
+          setSelectedCourses(mapTemplateEntries(template.courses || []));
         } else {
-          // Default to active term
-          let defaultTermId = "";
+          let activeTermId = "";
           try {
-            const activeRes = await getActiveAcademicTerm();
-            defaultTermId = activeRes.data.term?._id || "";
+            const activeResponse = await getActiveAcademicTerm();
+            activeTermId = activeResponse.data.term?._id || "";
           } catch {
-            if (termList.length > 0) defaultTermId = termList[0]._id;
+            activeTermId = "";
           }
-          if (defaultTermId) {
-            setFormData((cur) => ({ ...cur, academicTerm: defaultTermId }));
+          if (!activeTermId) {
+            activeTermId = termList.find((term) => term.status === "ACTIVE")?._id || termList[0]?._id || "";
           }
+          if (!cancelled) setForm((current) => ({ ...current, academicTerm: activeTermId }));
         }
-      } catch (err) {
+      } catch (error) {
         if (!cancelled) {
-          setFeedback({
-            type: "error",
-            text: getApiErrorMessage(err, "Failed to load template data."),
-          });
+          setFeedback({ type: "error", text: errorText(error, "Failed to load template data.") });
         }
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
 
-    void initialize();
-
+    void loadPage();
     return () => {
       cancelled = true;
     };
-  }, [templateId, isEditing]);
+  }, [isEditing, templateId]);
 
-  // Load course offerings whenever academicTerm, major, or semester changes
+  const currentScopeKey = scopeKey(form);
+  const termId = form.academicTerm;
+  const selectedMajor = form.major;
+  const selectedSemester = form.semester;
+  const selectedStudyGroup = form.groupNumber;
+
   useEffect(() => {
     let cancelled = false;
-    if (!formData.academicTerm || !formData.major || !formData.semester) {
-      // Clear options when the filter is reset; this effect synchronizes the
-      // async offering list with the selected term/cohort.
+    if (!termId || !selectedMajor || !selectedSemester || !groupNumberFrom(selectedStudyGroup)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setAvailableOfferings([]);
-      return;
+      setLoadingOfferings(false);
+      setOfferingsScopeKey("");
+      setOfferingError("");
+      return () => {
+        cancelled = true;
+      };
     }
 
     const loadOfferings = async () => {
       setLoadingOfferings(true);
+      setOfferingError("");
       try {
-        const res = await listCourseOfferings({
-          academicTerm: formData.academicTerm,
-          major: formData.major,
-          semester: formData.semester,
+        const response = await listCourseOfferings({
+          academicTerm: termId,
+          major: selectedMajor,
+          semester: Number(selectedSemester),
           schedulableOnly: true,
         });
         if (cancelled) return;
-        setAvailableOfferings(
-          (res.data.offerings || []).filter(
-            (offering) => offering.isSchedulable !== false
-          )
+        const offerings = (response.data.offerings || []).filter(
+          (offering) => offering.isSchedulable !== false && isOfferingEligible(offering, {
+            major: selectedMajor,
+            semester: selectedSemester,
+            groupNumber: selectedStudyGroup,
+          })
         );
-      } catch {
+        setAvailableOfferings(offerings);
+        setOfferingsScopeKey(currentScopeKey);
+      } catch (error) {
         if (!cancelled) {
           setAvailableOfferings([]);
+          setOfferingsScopeKey(currentScopeKey);
+          setOfferingError(errorText(error, "Unable to load eligible course offerings."));
         }
       } finally {
         if (!cancelled) setLoadingOfferings(false);
@@ -200,210 +174,143 @@ export default function StandardScheduleFormPage() {
     };
 
     void loadOfferings();
-
     return () => {
       cancelled = true;
     };
-  }, [formData.academicTerm, formData.major, formData.semester]);
+  }, [currentScopeKey, selectedMajor, selectedSemester, selectedStudyGroup, termId]);
 
-  // Sync course codes/names from available offerings if they were loaded later
-  useEffect(() => {
-    if (availableOfferings.length === 0 || selectedCourses.length === 0) return;
-
-    // Hydrate existing template rows after their referenced offerings load.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedCourses((current) =>
-      current.map((item) => {
-        const offering = availableOfferings.find(
-          (o) => String(offeringId(o)) === String(item.courseOfferingId)
-        );
-        if (offering) {
-          const course = offeringCourse(offering);
-          return {
-            ...item,
-            courseCode: course.code || "",
-            courseName: course.name || "",
-            creditHours: item.creditHours || course.creditHours || 0,
-          };
-        }
-        return item;
-      })
-    );
-  }, [availableOfferings, selectedCourses.length]);
-
-  // Calculate total credit hours
-  const totalCreditHours = useMemo(() => {
-    return selectedCourses.reduce((sum, c) => sum + (Number(c.creditHours) || 0), 0);
-  }, [selectedCourses]);
-
-  // Calculate live timetable clash warnings
-  const clashes = useMemo(() => {
-    const slots = [];
-    selectedCourses.forEach((sc) => {
-      const offering = availableOfferings.find(
-        (o) => String(offeringId(o)) === String(sc.courseOfferingId)
+  const offeringsReady = offeringsScopeKey === currentScopeKey;
+  const visibleOfferings = useMemo(
+    () => offeringsReady ? availableOfferings : [],
+    [availableOfferings, offeringsReady]
+  );
+  const resolvedSelectedCourses = useMemo(
+    () => selectedCourses.map((entry) => {
+      const currentOffering = visibleOfferings.find(
+        (offering) => String(getOfferingId(offering)) === entry.courseOfferingId
       );
-      if (!offering || !offering.groups) return;
-
-      const checkAndAddSlot = (type, groupNum) => {
-        if (!groupNum) return;
-        const groups = offering.groups.filter(
-          (g) => g.type === type && Number(g.groupNumber) === Number(groupNum)
-        );
-        groups.forEach((group) => {
-          slots.push({
-            courseCode: sc.courseCode || offeringCourse(offering).code,
-            type,
-            groupNumber: group.groupNumber,
-            day: group.day,
-            startTime: group.startTime,
-            endTime: group.endTime,
-          });
-        });
+      if (!currentOffering) return entry;
+      const course = getOfferingCourse(currentOffering);
+      return {
+        ...entry,
+        offering: currentOffering,
+        courseCode: course.code || entry.courseCode,
+        courseName: course.name || entry.courseName,
+        creditHours: Number(course.creditHours ?? entry.creditHours ?? 0),
       };
+    }),
+    [selectedCourses, visibleOfferings]
+  );
+  const totalCreditHours = useMemo(
+    () => resolvedSelectedCourses.reduce((sum, entry) => sum + (Number(entry.creditHours) || 0), 0),
+    [resolvedSelectedCourses]
+  );
+  const clashes = useMemo(
+    () => findTemplateClashes(resolvedSelectedCourses, form.major),
+    [resolvedSelectedCourses, form.major]
+  );
+  const formError = useMemo(
+    () => validateTemplateForm(form, resolvedSelectedCourses),
+    [form, resolvedSelectedCourses]
+  );
 
-      checkAndAddSlot("LECTURE", sc.lectureGroupNumber);
-      checkAndAddSlot("TUTORIAL", sc.tutorialGroupNumber);
-      checkAndAddSlot("LAB", sc.labGroupNumber);
-    });
-
-    const detectedClashes = [];
-    for (let i = 0; i < slots.length; i++) {
-      for (let j = i + 1; j < slots.length; j++) {
-        const s1 = slots[i];
-        const s2 = slots[j];
-        if (s1.day === s2.day) {
-          if (s1.startTime < s2.endTime && s2.startTime < s1.endTime) {
-            detectedClashes.push(
-              `${s1.courseCode} (${s1.type} G${s1.groupNumber}) overlaps with ${s2.courseCode} (${s2.type} G${s2.groupNumber}) on ${s1.day} (${s1.startTime}–${s1.endTime} vs ${s2.startTime}–${s2.endTime})`
-            );
-          }
-        }
-      }
-    }
-    return detectedClashes;
-  }, [selectedCourses, availableOfferings]);
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((cur) => ({
-      ...cur,
-      [name]: name === "semester" || name === "groupNumber" ? Number(value) : value,
-    }));
-  };
-
-  const handleToggleCourse = (offering) => {
-    const course = offeringCourse(offering);
-    const courseId = course._id || offering.course;
-    const selectedOfferingId = offeringId(offering);
-
-    const existsIndex = selectedCourses.findIndex(
-      (c) => String(c.courseOfferingId) === String(selectedOfferingId)
-    );
-
-    if (existsIndex >= 0) {
-      // Remove course
-      setSelectedCourses((cur) => cur.filter((_, idx) => idx !== existsIndex));
-    } else {
-      // Add course with first available groups as defaults
-      const lectureGroup = offering.groups?.find((g) => g.type === "LECTURE");
-      const tutorialGroup = offering.groups?.find(
-        (g) => g.type === "TUTORIAL" && (!lectureGroup || Number(g.lectureGroupNumber) === Number(lectureGroup.groupNumber))
-      );
-      const labGroup = offering.groups?.find((g) => g.type === "LAB");
-
-      setSelectedCourses((cur) => [
-        ...cur,
-        {
-          courseId,
-          courseOfferingId: selectedOfferingId,
-          courseCode: course.code || "",
-          courseName: course.name || "",
-          creditHours: course.creditHours || 0,
-          lectureGroupNumber: lectureGroup ? lectureGroup.groupNumber : "",
-          tutorialGroupNumber: tutorialGroup ? tutorialGroup.groupNumber : "",
-          labGroupNumber: labGroup ? labGroup.groupNumber : "",
-        },
-      ]);
-    }
-  };
-
-  const handleUpdateCourseGroup = (offeringId, groupField, value) => {
-    setSelectedCourses((cur) =>
-      cur.map((c) => {
-        if (String(c.courseOfferingId) === String(offeringId)) {
-          return {
-            ...c,
-            [groupField]: value === "" ? "" : Number(value),
-            ...(groupField === "lectureGroupNumber"
-              ? { tutorialGroupNumber: "" }
-              : {}),
-          };
-        }
-        return c;
-      })
-    );
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
+  const changeField = (event) => {
+    const { name, value } = event.target;
+    const nextValue = name === "semester" || name === "groupNumber" ? Number(value) : value;
+    setForm((current) => ({ ...current, [name]: nextValue }));
     setFeedback(null);
 
-    if (selectedCourses.length === 0) {
-      setFeedback({
-        type: "error",
-        text: "Please select at least one course for this standard schedule template.",
-      });
-      setSubmitting(false);
+    if (name === "groupNumber") {
+      setSelectedCourses((current) => current.map((entry) => {
+        const needsLecture = componentRequired(entry.offering, "LECTURE");
+        return {
+          ...entry,
+          lectureGroupNumber: needsLecture ? nextValue : "",
+          tutorialGroupNumber: "",
+          labGroupNumber: "",
+        };
+      }));
+    }
+  };
+
+  const toggleOffering = (offering) => {
+    const id = String(getOfferingId(offering));
+    const selected = selectedCourses.find((entry) => entry.courseOfferingId === id);
+    if (selected) {
+      setSelectedCourses((current) => current.filter((entry) => entry.courseOfferingId !== id));
       return;
     }
 
-    if (clashes.length > 0) {
-      setFeedback({
-        type: "error",
-        text: `Cannot save template due to timetable clash: ${clashes[0]}`,
-      });
-      setSubmitting(false);
+    const course = getOfferingCourse(offering);
+    const hasLecture = componentRequired(offering, "LECTURE");
+    const lectureGroupNumber = hasLecture ? groupNumberFrom(form.groupNumber) : "";
+    const firstTutorial = templateGroupOptions(offering, "TUTORIAL", form.major, form.groupNumber, { lectureGroupNumber })[0];
+    const tutorialGroupNumber = firstTutorial?.groupNumber || "";
+    const firstLab = templateGroupOptions(offering, "LAB", form.major, form.groupNumber, { lectureGroupNumber, tutorialGroupNumber })[0];
+
+    setSelectedCourses((current) => [
+      ...current,
+      {
+        courseOfferingId: id,
+        offering,
+        courseCode: course.code || "",
+        courseName: course.name || "",
+        creditHours: Number(course.creditHours || 0),
+        lectureGroupNumber,
+        tutorialGroupNumber,
+        labGroupNumber: firstLab?.groupNumber || "",
+      },
+    ]);
+    setFeedback(null);
+  };
+
+  const updateSelectedGroup = (offeringId, field, value) => {
+    const normalizedValue = value === "" ? "" : Number(value);
+    setSelectedCourses((current) => current.map((entry) => {
+      if (entry.courseOfferingId !== offeringId) return entry;
+      return {
+        ...entry,
+        [field]: normalizedValue,
+        ...(field === "tutorialGroupNumber" ? { labGroupNumber: "" } : {}),
+      };
+    }));
+    setFeedback(null);
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (loadingOfferings || !offeringsReady) {
+      setFeedback({ type: "error", text: "Wait for the eligible course offerings to finish loading, then save again." });
+      return;
+    }
+    if (formError) {
+      setFeedback({ type: "error", text: formError });
+      return;
+    }
+    if (clashes.length) {
+      setFeedback({ type: "error", text: "Cannot save because the selected groups overlap: " + clashes[0] });
       return;
     }
 
-    const payload = {
-      name: formData.name.trim() || undefined,
-      academicTerm: formData.academicTerm,
-      major: formData.major,
-      semester: Number(formData.semester),
-      groupNumber: Number(formData.groupNumber),
-      publicationStatus: formData.publicationStatus,
-      courses: selectedCourses.map((c) => ({
-        courseOffering: c.courseOfferingId,
-        course: c.courseId,
-        creditHours: Number(c.creditHours),
-        lectureGroupNumber: c.lectureGroupNumber ? Number(c.lectureGroupNumber) : undefined,
-        tutorialGroupNumber: c.tutorialGroupNumber ? Number(c.tutorialGroupNumber) : undefined,
-        labGroupNumber: c.labGroupNumber ? Number(c.labGroupNumber) : undefined,
-      })),
-    };
-
+    setSubmitting(true);
+    setFeedback(null);
     try {
+      const payload = buildTemplatePayload(form, resolvedSelectedCourses);
       if (isEditing) {
         await updateStandardSchedule(templateId, payload);
-        navigate("/coordinator/standard-schedules", {
-          state: { message: `Standard schedule template updated successfully.` },
-        });
       } else {
         await createStandardSchedule(payload);
-        navigate("/coordinator/standard-schedules", {
-          state: {
-            message: `Standard schedule template created successfully for Group ${formData.groupNumber}.`,
-          },
-        });
       }
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        text: getApiErrorMessage(err, "Unable to save standard schedule template."),
+      navigate("/coordinator/standard-schedules", {
+        state: {
+          message: isEditing
+            ? "Standard schedule template updated successfully."
+            : "Standard schedule template created successfully for " + form.major +
+              " Semester " + form.semester + " Group " + form.groupNumber + ".",
+        },
       });
+    } catch (error) {
+      setFeedback({ type: "error", text: errorText(error, "Unable to save standard schedule template.") });
     } finally {
       setSubmitting(false);
     }
@@ -417,9 +324,7 @@ export default function StandardScheduleFormPage() {
         backTo="/coordinator/standard-schedules"
         backLabel="Templates"
       >
-        <div className="admin-panel">
-          <p className="admin-hint loading-indicator">Loading template configuration…</p>
-        </div>
+        <div className="admin-panel"><p className="admin-hint loading-indicator">Loading template configuration…</p></div>
       </AppPageShell>
     );
   }
@@ -427,415 +332,172 @@ export default function StandardScheduleFormPage() {
   return (
     <AppPageShell
       eyebrow="COORDINATOR · SCHEDULE TEMPLATES"
-      title={
-        isEditing
-          ? `Edit Group ${formData.groupNumber} template.`
-          : "Create standard schedule template."
-      }
-      description="Configure standard schedule templates for normal students, including course groups and credit hours."
+      title={isEditing ? "Edit standard schedule template" : "Create standard schedule template"}
+      description="Build the normal student schedule for one academic term, major, semester, and study group."
       backTo="/coordinator/standard-schedules"
       backLabel="Templates"
       wide
     >
-      {feedback ? (
-        <div
-          className={`feedback feedback-${feedback.type}`}
-          role="alert"
-          style={{ marginBottom: 18 }}
-        >
-          {feedback.text}
-        </div>
-      ) : null}
+      {feedback ? <div className={`feedback feedback-${feedback.type}`} role="alert" style={{ marginBottom: 18 }}>{feedback.text}</div> : null}
 
       {isEditing && assignedStudentsCount > 0 ? (
-        <div
-          className="admin-panel"
-          style={{
-            borderLeft: "4px solid #ffc107",
-            marginBottom: 20,
-            background: "rgba(255, 193, 7, 0.08)",
-          }}
-        >
-          <h3 style={{ margin: "0 0 6px 0", color: "#ffc107" }}>
-            Active Student Assignments ({assignedStudentsCount})
-          </h3>
-          <p className="admin-hint" style={{ margin: 0 }}>
-            This published template is actively assigned to {assignedStudentsCount} student(s).
-            To protect existing student records and timetable stability, modifying courses,
-            changing the group number, or unpublishing will require reassigning these students
-            first.
+        <div className="admin-panel" style={{ marginBottom: 18, borderLeft: "4px solid #ffc107" }}>
+          <strong>Assigned to {assignedStudentsCount} student(s).</strong>
+          <p className="admin-hint" style={{ marginBottom: 0 }}>
+            The academic term, cohort, publication status, selected offerings, and group numbers are locked while these schedules exist. The title may still be changed.
           </p>
         </div>
       ) : null}
 
-      <form className="standard-schedule-form" onSubmit={handleSubmit}>
-        {/* Template Metadata Panel */}
+      <form className="standard-schedule-form" onSubmit={submit}>
         <section className="admin-panel" style={{ marginBottom: 20 }}>
-          <h2 style={{ fontSize: "1.1rem", margin: "0 0 16px 0" }}>Template Details</h2>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: 16,
-            }}
-          >
-            <label style={{ display: "grid", gap: 6, fontWeight: 650, fontSize: "0.85rem" }}>
-              Academic term *
-              <select
-                name="academicTerm"
-                value={formData.academicTerm}
-                onChange={handleInputChange}
-                required
-                disabled={isEditing}
-              >
-                {terms.map((t) => (
-                  <option key={t._id} value={t._id}>
-                    {termLabel(t)} {t.status === "ACTIVE" ? "(Active)" : ""}
-                  </option>
-                ))}
+          <h2 style={{ fontSize: "1.1rem", margin: "0 0 16px" }}>Template scope</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 16 }}>
+            <label className="admin-field" style={{ display: "grid", gap: 6 }}>Academic term *
+              <select name="academicTerm" value={form.academicTerm} onChange={changeField} required disabled={assignedStudentsCount > 0}>
+                <option value="">Select a term</option>
+                {terms.map((term) => <option key={term._id} value={term._id}>{termName(term)}{term.status === "ACTIVE" ? " (Active)" : ""}</option>)}
               </select>
             </label>
-
-            <label style={{ display: "grid", gap: 6, fontWeight: 650, fontSize: "0.85rem" }}>
-              Major *
-              <select
-                name="major"
-                value={formData.major}
-                onChange={handleInputChange}
-                required
-                disabled={isEditing && assignedStudentsCount > 0}
-              >
-                {MAJORS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
+            <label className="admin-field" style={{ display: "grid", gap: 6 }}>Major *
+              <select name="major" value={form.major} onChange={changeField} required disabled={assignedStudentsCount > 0}>
+                {MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}
               </select>
             </label>
-
-            <label style={{ display: "grid", gap: 6, fontWeight: 650, fontSize: "0.85rem" }}>
-              Semester *
-              <select
-                name="semester"
-                value={formData.semester}
-                onChange={handleInputChange}
-                required
-                disabled={isEditing && assignedStudentsCount > 0}
-              >
-                {[...Array(10)].map((_, i) => (
-                  <option key={i + 1} value={i + 1}>
-                    Semester {i + 1}
-                  </option>
-                ))}
+            <label className="admin-field" style={{ display: "grid", gap: 6 }}>Semester *
+              <select name="semester" value={form.semester} onChange={changeField} required disabled={assignedStudentsCount > 0}>
+                {Array.from({ length: 10 }, (_, index) => index + 1).map((semester) => <option key={semester} value={semester}>Semester {semester}</option>)}
               </select>
             </label>
-
-            <label style={{ display: "grid", gap: 6, fontWeight: 650, fontSize: "0.85rem" }}>
-              Study group number *
-              <input
-                type="number"
-                name="groupNumber"
-                min="1"
-                max="99"
-                value={formData.groupNumber}
-                onChange={handleInputChange}
-                disabled={isEditing && assignedStudentsCount > 0}
-                required
-              />
-              <span className="admin-hint" style={{ fontWeight: 400 }}>
-                This identifies the complete weekly schedule. Use a different
-                number for a second template, even when only the tutorial or
-                lab choice changes; tutorial numbers are selected below.
-              </span>
+            <label className="admin-field" style={{ display: "grid", gap: 6 }}>Study group *
+              <input type="number" name="groupNumber" min="1" max="999" value={form.groupNumber} onChange={changeField} required disabled={assignedStudentsCount > 0} />
+              <span className="admin-hint">Lecture group numbers are fixed to this study group.</span>
             </label>
-
-            <label style={{ display: "grid", gap: 6, fontWeight: 650, fontSize: "0.85rem" }}>
-              Publication status *
-              <select
-                name="publicationStatus"
-                value={formData.publicationStatus}
-                onChange={handleInputChange}
-                required
-              >
+            <label className="admin-field" style={{ display: "grid", gap: 6 }}>Publication status *
+              <select name="publicationStatus" value={form.publicationStatus} onChange={changeField} required disabled={assignedStudentsCount > 0}>
                 <option value="DRAFT">Draft</option>
                 <option value="PUBLISHED">Published</option>
               </select>
             </label>
-
-            <label style={{ display: "grid", gap: 6, fontWeight: 650, fontSize: "0.85rem" }}>
-              Template title (optional)
-              <input
-                type="text"
-                name="name"
-                value={formData.name}
-                onChange={handleInputChange}
-                placeholder="e.g. Regular Fall Cohort"
-              />
+            <label className="admin-field" style={{ display: "grid", gap: 6 }}>Template title (optional)
+              <input type="text" name="name" maxLength="120" value={form.name} onChange={changeField} placeholder="e.g. Fall 2026 CS Group 1" />
             </label>
           </div>
         </section>
 
-        {/* Selected Summary and Warnings */}
         <section className="admin-panel" style={{ marginBottom: 20 }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 12,
-            }}
-          >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
             <div>
-              <h2 style={{ fontSize: "1.1rem", margin: 0 }}>Courses in Template</h2>
+              <h2 style={{ fontSize: "1.1rem", margin: 0 }}>Selected course offerings</h2>
               <p className="admin-hint" style={{ margin: "4px 0 0" }}>
-                Select offerings and assign lecture, tutorial, and lab groups.
+                {resolvedSelectedCourses.length} selected · {totalCreditHours} credit hours. Each course is identified by its course offering ID.
               </p>
-              <p className="admin-hint" style={{ margin: "4px 0 0" }}>
-                A group number identifies the complete component group. Selecting one number includes every matching row, including weekly and biweekly rows.
-              </p>
-            </div>
-            <div
-              style={{
-                background: "var(--ui-panel-raised)",
-                padding: "8px 16px",
-                borderRadius: 8,
-                border: "1px solid var(--ui-line)",
-              }}
-            >
-              <span style={{ fontSize: "0.9rem", color: "var(--ui-muted)" }}>
-                Selected Courses:{" "}
-                <strong style={{ color: "var(--ui-text)" }}>{selectedCourses.length}</strong> ·
-                Total Registered Hours:{" "}
-                <strong style={{ color: "#56c7a0" }}>{totalCreditHours} hrs</strong>
-              </span>
             </div>
           </div>
-
           {clashes.length > 0 ? (
-            <div
-              className="feedback feedback-error"
-              style={{ marginTop: 16 }}
-              role="alert"
-            >
-              <strong>Timetable Clash Detected:</strong>
-              <ul style={{ margin: "6px 0 0 16px", padding: 0 }}>
-                {clashes.map((clash, idx) => (
-                  <li key={idx}>{clash}</li>
-                ))}
-              </ul>
+            <div className="feedback feedback-error" role="alert" style={{ marginTop: 14 }}>
+              <strong>Timetable clash</strong>
+              <ul>{clashes.map((clash) => <li key={clash}>{clash}</li>)}</ul>
             </div>
           ) : null}
-        </section>
 
-        {/* Offerings Selector List */}
-        <section className="admin-panel" style={{ marginBottom: 24 }}>
-          <h3 style={{ margin: "0 0 14px 0", fontSize: "1rem" }}>
-            Available Offerings ({formData.major} · Semester {formData.semester})
-          </h3>
+          {resolvedSelectedCourses.length === 0 ? <p className="admin-hint">No course offerings selected yet.</p> : null}
+          <div style={{ display: "grid", gap: 14, marginTop: 14 }}>
+            {resolvedSelectedCourses.map((entry) => {
+              const offering = visibleOfferings.find((item) => String(getOfferingId(item)) === entry.courseOfferingId) || entry.offering;
+              const course = getOfferingCourse(offering);
+              const courseName = entry.courseCode || course.code || "Course offering";
+              const lectureRequired = componentRequired(offering, "LECTURE");
+              const tutorialRequired = componentRequired(offering, "TUTORIAL");
+              const labRequired = componentRequired(offering, "LAB");
+              const tutorialOptions = templateGroupOptions(offering, "TUTORIAL", form.major, form.groupNumber, entry);
+              const labOptions = templateGroupOptions(offering, "LAB", form.major, form.groupNumber, entry);
+              const missingOffering = !offering;
 
-          {loadingOfferings ? (
-            <p className="admin-hint loading-indicator">Loading published course offerings…</p>
-          ) : availableOfferings.length === 0 ? (
-            <p className="admin-hint">
-              No published course offerings found for {formData.major} Semester {formData.semester}{" "}
-              in this academic term. Please verify that offerings have been published first.
-            </p>
-          ) : (
-            <div style={{ display: "grid", gap: 14 }}>
-              {availableOfferings.map((offering) => {
-                const isSelected = selectedCourses.some(
-                  (c) => String(c.courseOfferingId) === String(offeringId(offering))
-                );
-                const currentSelection = selectedCourses.find(
-                  (c) => String(c.courseOfferingId) === String(offeringId(offering))
-                );
-                const course = offeringCourse(offering);
-
-                const lectureGroups = selectorGroups(
-                  offering.groups?.filter((g) => g.type === "LECTURE") || []
-                );
-                const tutorialGroups = selectorGroups(
-                  offering.groups?.filter(
-                    (g) =>
-                      g.type === "TUTORIAL" &&
-                      (!currentSelection?.lectureGroupNumber ||
-                        g.lectureGroupNumber === undefined ||
-                        Number(g.lectureGroupNumber) === Number(currentSelection.lectureGroupNumber))
-                  ) || []
-                );
-                const labGroups = selectorGroups(
-                  offering.groups?.filter((g) => g.type === "LAB") || []
-                );
-
-                return (
-                  <div
-                    key={offeringId(offering)}
-                    style={{
-                      border: isSelected
-                        ? "2px solid var(--ui-accent)"
-                        : "1px solid var(--ui-line)",
-                      borderRadius: 8,
-                      padding: 16,
-                      background: isSelected
-                        ? "rgba(40, 189, 210, 0.04)"
-                        : "var(--ui-panel-raised)",
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 12,
-                      }}
-                    >
-                      <label
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 12,
-                          cursor: "pointer",
-                          fontWeight: 650,
-                          fontSize: "1rem",
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => handleToggleCourse(offering)}
-                          style={{ width: 18, height: 18, cursor: "pointer" }}
-                        />
-                        <span>
-                          <strong>{course.code || "Unknown course"}</strong> ·{" "}
-                          {course.name || "Course details unavailable"}
-                        </span>
-                      </label>
-                      <span
-                        style={{
-                          fontSize: "0.85rem",
-                          color: "var(--ui-muted)",
-                          background: "var(--ui-bg)",
-                          padding: "4px 10px",
-                          borderRadius: 4,
-                        }}
-                      >
-                        {course.creditHours || 0} Credit Hours
-                      </span>
+              return (
+                <article key={entry.courseOfferingId} className="admin-panel" style={{ padding: 16 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                    <div>
+                      <strong>{courseName}</strong>{course.name ? " · " + course.name : ""}
+                      <div className="admin-hint">Course offering ID: {entry.courseOfferingId} · {entry.creditHours} credit hours</div>
                     </div>
-
-                    {isSelected && currentSelection ? (
-                      <div
-                        style={{
-                          marginTop: 14,
-                          paddingTop: 12,
-                          borderTop: "1px solid var(--ui-line)",
-                          display: "grid",
-                          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                          gap: 12,
-                        }}
-                      >
-                        {lectureGroups.length > 0 ? (
-                          <label style={{ display: "grid", gap: 5, fontSize: "0.82rem" }}>
-                            Lecture Group Set
-                            <select
-                              value={currentSelection.lectureGroupNumber}
-                              onChange={(e) =>
-                                handleUpdateCourseGroup(
-                                  offeringId(offering),
-                                  "lectureGroupNumber",
-                                  e.target.value
-                                )
-                              }
-                            >
-                              <option value="">None</option>
-                              {lectureGroups.map((lg) => (
-                                <option key={lg.id || lg._id} value={lg.groupNumber}>
-                                  Group {lg.groupNumber} ({lg.day} {lg.startTime}–{lg.endTime} ·{" "}
-                                  {lg.room})
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ) : null}
-
-                        {tutorialGroups.length > 0 ? (
-                          <label style={{ display: "grid", gap: 5, fontSize: "0.82rem" }}>
-                            Tutorial Group Set
-                            <select
-                              value={currentSelection.tutorialGroupNumber}
-                              onChange={(e) =>
-                                handleUpdateCourseGroup(
-                                  offeringId(offering),
-                                  "tutorialGroupNumber",
-                                  e.target.value
-                                )
-                              }
-                            >
-                              <option value="">None</option>
-                              {tutorialGroups.map((tg) => (
-                                <option key={tg.id || tg._id} value={tg.groupNumber}>
-                                  Group {tg.groupNumber} ({tg.day} {tg.startTime}–{tg.endTime} ·{" "}
-                                  {tg.room})
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ) : null}
-
-                        {labGroups.length > 0 ? (
-                          <label style={{ display: "grid", gap: 5, fontSize: "0.82rem" }}>
-                            Lab Group Set
-                            <select
-                              value={currentSelection.labGroupNumber}
-                              onChange={(e) =>
-                                handleUpdateCourseGroup(
-                                  offeringId(offering),
-                                  "labGroupNumber",
-                                  e.target.value
-                                )
-                              }
-                            >
-                              <option value="">None</option>
-                              {labGroups.map((lbg) => (
-                                <option key={lbg.id || lbg._id} value={lbg.groupNumber}>
-                                  Group {lbg.groupNumber} ({lbg.day} {lbg.startTime}–{lbg.endTime} ·{" "}
-                                  {lbg.room})
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ) : null}
-                      </div>
-                    ) : null}
+                    <button type="button" className="secondary-button" onClick={() => setSelectedCourses((current) => current.filter((item) => item.courseOfferingId !== entry.courseOfferingId))}>Remove</button>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  {missingOffering ? <p className="feedback feedback-error" role="alert">This offering is no longer available. Remove it and select a currently published offering.</p> : null}
+                  {!missingOffering ? (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14, marginTop: 14 }}>
+                      {lectureRequired ? (
+                        <div className="admin-field">
+                          Lecture group *
+                          <div style={{ padding: "9px 12px", border: "1px solid var(--ui-line)", borderRadius: 6, background: "var(--ui-bg)" }}>Group {form.groupNumber} (locked to study group)</div>
+                        </div>
+                      ) : null}
+                      {tutorialRequired ? (
+                        <label className="admin-field" style={{ display: "grid", gap: 6 }}>Tutorial group *
+                          <select value={entry.tutorialGroupNumber} onChange={(event) => updateSelectedGroup(entry.courseOfferingId, "tutorialGroupNumber", event.target.value)}>
+                            <option value="">Select a tutorial group</option>
+                            {tutorialOptions.map((option) => <option key={option.groupNumber} value={option.groupNumber}>Group {option.groupNumber} · {option.label}</option>)}
+                          </select>
+                          {!entry.lectureGroupNumber ? <span className="admin-hint">The course must have lecture group {form.groupNumber} before its tutorials can be selected.</span> : null}
+                        </label>
+                      ) : null}
+                      {labRequired ? (
+                        <label className="admin-field" style={{ display: "grid", gap: 6 }}>Lab group * (matches the tutorial group)
+                          <select value={entry.labGroupNumber} onChange={(event) => updateSelectedGroup(entry.courseOfferingId, "labGroupNumber", event.target.value)} disabled={tutorialRequired && !entry.tutorialGroupNumber}>
+                            <option value="">Select a lab group</option>
+                            {labOptions.map((option) => <option key={option.groupNumber} value={option.groupNumber}>Group {option.groupNumber} · {option.label}</option>)}
+                          </select>
+                        </label>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
         </section>
 
-        {/* Submit Actions */}
+        <section className="admin-panel" style={{ marginBottom: 24 }}>
+          <h2 style={{ fontSize: "1.1rem", margin: "0 0 4px" }}>Eligible published course offerings</h2>
+          <p className="admin-hint" style={{ marginTop: 0 }}>
+            {form.major} · Semester {form.semester} · Study group {form.groupNumber} · {terms.find((term) => String(term._id) === String(form.academicTerm)) ? termName(terms.find((term) => String(term._id) === String(form.academicTerm))) : "Select an academic term"}
+          </p>
+          {loadingOfferings || !offeringsReady ? <p className="admin-hint loading-indicator">Loading eligible offerings…</p> : null}
+          {offeringError ? <div className="feedback feedback-error" role="alert">{offeringError}</div> : null}
+          {!loadingOfferings && offeringsReady && !offeringError && visibleOfferings.length === 0 ? (
+            <p className="admin-hint">No published, schedulable course offerings are eligible for this exact study group.</p>
+          ) : null}
+          <div style={{ display: "grid", gap: 10 }}>
+            {visibleOfferings.map((offering) => {
+              const id = String(getOfferingId(offering));
+              const course = getOfferingCourse(offering);
+              const selected = selectedCourses.some((entry) => entry.courseOfferingId === id);
+              const lectureOptions = templateGroupOptions(offering, "LECTURE", form.major, form.groupNumber);
+              const needsLecture = componentRequired(offering, "LECTURE");
+              const lectureExists = lectureOptions.some((option) => option.groupNumber === groupNumberFrom(form.groupNumber));
+              return (
+                <label key={id} className="admin-panel" style={{ padding: 14, display: "flex", alignItems: "center", gap: 12, opacity: needsLecture && !lectureExists ? 0.65 : 1 }}>
+                  <input type="checkbox" checked={selected} onChange={() => toggleOffering(offering)} disabled={!selected && needsLecture && !lectureExists} />
+                  <span style={{ flex: 1 }}>
+                    <strong>{course.code || "Unknown course"}</strong>{course.name ? " · " + course.name : ""}
+                    <span className="admin-hint" style={{ display: "block" }}>
+                      Offering ID {id} · {course.creditHours || 0} credit hours
+                      {needsLecture && !lectureExists ? " · No lecture group matching study group " + form.groupNumber : ""}
+                    </span>
+                  </span>
+                  {selected ? <span>Selected</span> : <span>Add</span>}
+                </label>
+              );
+            })}
+          </div>
+        </section>
+
+        {formError ? <div className="admin-hint" style={{ marginBottom: 16 }}>Before saving: {formError}</div> : null}
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={submitting || selectedCourses.length === 0}
-          >
-            {submitting
-              ? "Saving Template..."
-              : isEditing
-              ? "Save Changes"
-              : "Create Standard Template"}
+          <button type="submit" className="primary-button" disabled={submitting || loadingOfferings || !offeringsReady || clashes.length > 0 || Boolean(formError)}>
+            {submitting ? "Saving template…" : isEditing ? "Save changes" : "Create standard template"}
           </button>
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => navigate("/coordinator/standard-schedules")}
-          >
-            Cancel
-          </button>
+          <button type="button" className="secondary-button" onClick={() => navigate("/coordinator/standard-schedules")}>Cancel</button>
         </div>
       </form>
     </AppPageShell>

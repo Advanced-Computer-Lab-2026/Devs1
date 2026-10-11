@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test:req22": "node testSuiteCourseOfferingGroups.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

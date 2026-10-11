@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { getApiErrorMessage } from "../api/authApi";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { listCatalogueCourses } from "../api/catalogueApi";
-import { deleteCourseOffering, listCourseOfferings } from "../api/courseOfferingApi";
+import {
+  COURSE_OFFERING_REQUEST_TIMEOUT_MS,
+  deleteCourseOffering,
+  getCourseOfferingErrorMessage,
+  listCourseOfferings,
+} from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
 import ConfirmDialog from "./ConfirmDialog";
-import CourseOfferingFormPage from "./CourseOfferingFormPage";
 import { MAJORS, PUBLICATION_STATUSES, statusLabel } from "./courseOfferingConstants";
 
 const EMPTY_FILTERS = {
@@ -43,7 +46,6 @@ export default function CourseOfferingListPage() {
   const [message, setMessage] = useState(location.state?.message || "");
   // Messages handed over via navigation state are success confirmations.
   const [messageType, setMessageType] = useState("success");
-  const [showCreateModal, setShowCreateModal] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   // Starts true because the first load runs on mount.
@@ -64,12 +66,20 @@ export default function CourseOfferingListPage() {
 
     const resolveTerm = async () => {
       let availableTerms;
+      let termLoadFailed = false;
 
       try {
-        const response = await getAcademicTerms();
+        const response = await getAcademicTerms({
+          timeout: COURSE_OFFERING_REQUEST_TIMEOUT_MS,
+        });
         availableTerms = response.data.terms || [];
-      } catch {
+      } catch (error) {
         availableTerms = [];
+        termLoadFailed = true;
+        setMessageType("error");
+        setMessage(
+          getCourseOfferingErrorMessage(error, "Unable to load academic terms.")
+        );
       }
 
       if (cancelled) return;
@@ -90,7 +100,7 @@ export default function CourseOfferingListPage() {
         const id = String(defaultTerm._id);
         setFilters((current) => ({ ...current, academicTerm: id }));
         setSelectedTermLabel(termLabel(defaultTerm));
-      } else if (availableTerms.length === 0) {
+      } else if (availableTerms.length === 0 && !termLoadFailed) {
         setMessageType("error");
         setMessage(
           "No academic term exists yet. Create one before viewing course offerings."
@@ -134,7 +144,7 @@ export default function CourseOfferingListPage() {
       .catch((error) => {
         if (requestSerial.current !== serial) return;
         setMessageType("error");
-        setMessage(getApiErrorMessage(error, "Unable to load course offerings."));
+        setMessage(getCourseOfferingErrorMessage(error, "Unable to load course offerings."));
         setLoading(false);
       });
 
@@ -177,7 +187,7 @@ export default function CourseOfferingListPage() {
       setMessage(response.data?.message || "Course offering deleted successfully.");
     } catch (error) {
       setMessageType("error");
-      setMessage(getApiErrorMessage(error, "Unable to delete the course offering."));
+      setMessage(getCourseOfferingErrorMessage(error, "Unable to delete the course offering."));
     } finally {
       setDeleting(false);
       setPendingDelete(null);
@@ -191,53 +201,13 @@ export default function CourseOfferingListPage() {
       description="Every catalogue course delivered in the selected academic term, with its instructors, eligible groups and lecture, tutorial and lab slots."
     >
       <div className="offering-hero-action">
-        <button
+        <Link
           className="primary-button offering-new-button"
-          type="button"
-          onClick={() => setShowCreateModal(true)}
+          to="/admin/course-offerings/new"
         >
           New offering <span aria-hidden="true">+</span>
-        </button>
+        </Link>
       </div>
-
-      {showCreateModal ? (
-        <div className="offering-modal-overlay" role="dialog" aria-modal="true" aria-label="Create new course offering">
-          <div className="offering-modal">
-            <CourseOfferingFormPage
-              modal
-              onCancel={() => setShowCreateModal(false)}
-              onCreated={(createdOffering) => {
-                setShowCreateModal(false);
-                setMessageType("success");
-                setMessage("Course offering created successfully.");
-                setLoading(true);
-                requestSerial.current += 1;
-                const createdTermId = createdOffering?.academicTerm;
-                const createdTerm = terms.find((term) => String(term._id) === String(createdTermId));
-                if (createdTermId && String(filters.academicTerm) !== String(createdTermId)) {
-                  setSelectedTermLabel(createdTerm ? termLabel(createdTerm) : "");
-                  setFilters((current) => ({ ...current, academicTerm: String(createdTermId) }));
-                  return;
-                }
-                listCourseOfferings(
-                  Object.fromEntries(
-                    Object.entries(filters).filter(([, value]) => value !== "" && value !== false),
-                  ),
-                )
-                  .then((response) => {
-                    setOfferings(response.data.offerings);
-                    setLoading(false);
-                  })
-                  .catch((error) => {
-                    setMessageType("error");
-                    setMessage(getApiErrorMessage(error, "Unable to reload course offerings."));
-                    setLoading(false);
-                  });
-              }}
-            />
-          </div>
-        </div>
-      ) : null}
 
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
@@ -425,6 +395,7 @@ export default function CourseOfferingListPage() {
                 <tr>
                   <th>Type</th>
                   <th>Frequency</th>
+                  <th>Major</th>
                   <th>Group</th>
                   <th>Day</th>
                   <th>Time</th>
@@ -439,6 +410,7 @@ export default function CourseOfferingListPage() {
                   <tr key={group.id}>
                     <td>{statusLabel(group.type)}</td>
                     <td>{group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}</td>
+                    <td>{group.major || "—"}</td>
                     <td>{group.groupNumber}</td>
                     <td>{statusLabel(group.day)}</td>
                     <td>{group.startTime} – {group.endTime}</td>
@@ -450,7 +422,7 @@ export default function CourseOfferingListPage() {
                 ))}
                 {offering.groups.length === 0 ? (
                   <tr>
-                    <td colSpan="9" className="group-empty">No slots recorded yet.</td>
+                    <td colSpan="10" className="group-empty">No slots recorded yet.</td>
                   </tr>
                 ) : null}
               </tbody>

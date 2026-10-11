@@ -51,6 +51,7 @@ const standardScheduleTemplateSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 1,
+      max: 999,
     },
 
     courses: {
@@ -101,14 +102,19 @@ standardScheduleTemplateSchema.index({
 });
 
 standardScheduleTemplateSchema.pre("validate", function () {
-  const seenCourses = new Set();
+  const canonicalGroupNumber = Number(this.groupNumber);
+  if (Number.isInteger(canonicalGroupNumber) && canonicalGroupNumber >= 1 && canonicalGroupNumber <= 999) {
+    this.studyGroup = String(canonicalGroupNumber);
+  }
+
+  const seenCourseOfferings = new Set();
   let totalCreditHours = 0;
   for (const entry of this.courses || []) {
-    const courseId = String(entry.course);
-    if (seenCourses.has(courseId)) {
-      this.invalidate("courses", "A standard schedule template cannot contain the same course more than once.");
+    const courseOfferingId = String(entry.courseOffering);
+    if (seenCourseOfferings.has(courseOfferingId)) {
+      this.invalidate("courses", "A standard schedule template cannot contain the same course offering more than once.");
     }
-    seenCourses.add(courseId);
+    seenCourseOfferings.add(courseOfferingId);
     totalCreditHours += Number(entry.creditHours || 0);
   }
   if (Number(this.registeredCreditHours || 0) !== totalCreditHours) {

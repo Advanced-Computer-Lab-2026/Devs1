@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const Schedule = require("../models/Schedule");
 const Student = require("../models/Student");
+const CourseOffering = require("../models/CourseOffering");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const {
   validateStandardScheduleTemplateData,
@@ -14,6 +15,146 @@ const checkCoordinatorRole = (user) => {
   }
 };
 
+const saveTemplateOrReportDuplicate = async (template, details) => {
+  try {
+    await template.save();
+  } catch (error) {
+    if (error?.code === 11000) {
+      throw httpError(
+        409,
+        `A template already exists for ${details.major} Semester ${details.semester} Study Group ${details.studyGroup} in this academic term.`
+      );
+    }
+    throw error;
+  }
+};
+
+const assignedCountKey = (offeringId, type, major, groupNumber) =>
+  `${offeringId}|${type}|${major || ""}|${Number(groupNumber)}`;
+
+const legacyAssignedCountKey = (offeringId, type, groupNumber) =>
+  `${offeringId}|${type}|${Number(groupNumber)}`;
+
+// Rebuild the stored count from processed student schedules. A replacement is
+// supplied while assigning/reassigning one student, so the capacity check uses
+// the proposed schedule before any of the transaction's writes are committed.
+const synchronizeOfferingAssignedCounts = async ({
+  academicTermId,
+  offeringIds,
+  session,
+  replacement,
+}) => {
+  const uniqueOfferingIds = [...new Set((offeringIds || []).map(String).filter(Boolean))];
+  if (uniqueOfferingIds.length === 0) return;
+
+  let offeringQuery = CourseOffering.find({ _id: { $in: uniqueOfferingIds } });
+  if (session) offeringQuery = offeringQuery.session(session);
+  const offerings = await offeringQuery;
+  if (offerings.length === 0) return;
+
+  let scheduleQuery = Schedule.find({
+    academicTerm: academicTermId,
+    status: "PROCESSED",
+    "entries.courseOffering": { $in: uniqueOfferingIds },
+  }).select(
+    "student entries.courseOffering entries.lectureGroupNumber entries.tutorialGroupNumber entries.labGroupNumber"
+  );
+  if (session) scheduleQuery = scheduleQuery.session(session);
+  const schedules = await scheduleQuery.lean();
+
+  const replacementStudentId = replacement
+    ? String(replacement.studentId)
+    : null;
+  const studentIds = [
+    ...new Set([
+      ...schedules.map((schedule) => String(schedule.student)),
+      ...(replacementStudentId ? [replacementStudentId] : []),
+    ]),
+  ];
+  let students = [];
+  if (studentIds.length > 0) {
+    let studentQuery = Student.find({ _id: { $in: studentIds } }).select("_id major");
+    if (session) studentQuery = studentQuery.session(session);
+    students = await studentQuery.lean();
+  }
+  const majorByStudent = new Map(
+    students.map((student) => [String(student._id), student.major])
+  );
+  if (replacementStudentId) {
+    majorByStudent.set(replacementStudentId, replacement.major);
+  }
+
+  const schedulesToCount = schedules.filter(
+    (schedule) => String(schedule.student) !== replacementStudentId
+  );
+  if (replacement) {
+    schedulesToCount.push({
+      student: replacementStudentId,
+      entries: replacement.entries,
+    });
+  }
+
+  const majorCounts = new Map();
+  const legacyCounts = new Map();
+  const countedSeats = new Set();
+  schedulesToCount.forEach((schedule) => {
+    const studentId = String(schedule.student);
+    const major = majorByStudent.get(studentId);
+    (schedule.entries || []).forEach((entry) => {
+      const offeringId = String(entry.courseOffering);
+      if (!uniqueOfferingIds.includes(offeringId)) return;
+
+      [
+        ["LECTURE", entry.lectureGroupNumber],
+        ["TUTORIAL", entry.tutorialGroupNumber],
+        ["LAB", entry.labGroupNumber],
+      ].forEach(([type, groupNumber]) => {
+        const number = Number(groupNumber);
+        if (!Number.isInteger(number) || number < 1) return;
+
+        const seatKey = `${offeringId}|${studentId}|${major || ""}|${type}|${number}`;
+        if (countedSeats.has(seatKey)) return;
+        countedSeats.add(seatKey);
+
+        const majorKey = assignedCountKey(offeringId, type, major, number);
+        majorCounts.set(majorKey, (majorCounts.get(majorKey) || 0) + 1);
+        const legacyKey = legacyAssignedCountKey(offeringId, type, number);
+        legacyCounts.set(legacyKey, (legacyCounts.get(legacyKey) || 0) + 1);
+      });
+    });
+  });
+
+  for (const offering of offerings) {
+    for (const group of offering.groups || []) {
+      const count = group.major
+        ? majorCounts.get(
+            assignedCountKey(
+              String(offering._id),
+              group.type,
+              group.major,
+              group.groupNumber
+            )
+          ) || 0
+        : legacyCounts.get(
+            legacyAssignedCountKey(
+              String(offering._id),
+              group.type,
+              group.groupNumber
+            )
+          ) || 0;
+
+      if (replacement && count > Number(group.maximumCapacity || 0)) {
+        throw httpError(
+          409,
+          `${group.major ? `${group.major} ` : ""}${group.type.toLowerCase()} group ${group.groupNumber} is full (${count}/${group.maximumCapacity} students).`
+        );
+      }
+      group.assignedStudentCount = count;
+    }
+    await offering.save(session ? { session } : undefined);
+  }
+};
+
 /**
  * Requirement 28: Coordinator creates a standard schedule template for NORMAL students.
  */
@@ -23,7 +164,7 @@ const createTemplate = async (coordinatorUser, data) => {
   const validated = await validateStandardScheduleTemplateData(data);
 
   const template = new StandardScheduleTemplate(validated);
-  await template.save();
+  await saveTemplateOrReportDuplicate(template, validated);
 
   return StandardScheduleTemplate.findById(template._id)
     .populate("academicTerm")
@@ -53,72 +194,45 @@ const updateTemplate = async (coordinatorUser, templateId, data) => {
     standardScheduleTemplate: templateId,
   });
 
+  const validated = await validateStandardScheduleTemplateData(data, templateId);
+
   if (assignedStudentCount > 0) {
-    const parseGroupNumber = (value) => {
-      const numericValue = Number(value);
-      if (Number.isFinite(numericValue) && numericValue > 0) {
-        return numericValue;
-      }
-      const match = String(value || "").match(/\d+/);
-      return match ? Number(match[0]) : NaN;
+    const currentScope = {
+      academicTerm: String(template.academicTerm),
+      major: String(template.major).toUpperCase(),
+      semester: Number(template.semester),
+      groupNumber: Number(template.groupNumber || template.studyGroup),
+      publicationStatus: String(template.publicationStatus).toUpperCase(),
     };
-    const incomingGroupNumber = parseGroupNumber(
-      data.groupNumber !== undefined ? data.groupNumber : data.studyGroup
+    const incomingScope = {
+      academicTerm: String(validated.academicTerm),
+      major: validated.major,
+      semester: validated.semester,
+      groupNumber: validated.groupNumber,
+      publicationStatus: validated.publicationStatus,
+    };
+    const sameScope = Object.keys(currentScope).every(
+      (field) => currentScope[field] === incomingScope[field]
     );
-    const currentGroupNumber = parseGroupNumber(
-      template.groupNumber || template.studyGroup
-    );
+    const entryKey = (entry) => JSON.stringify({
+      offering: String(entry.courseOffering),
+      lecture: entry.lectureGroupNumber == null || entry.lectureGroupNumber === "" ? null : Number(entry.lectureGroupNumber),
+      tutorial: entry.tutorialGroupNumber == null || entry.tutorialGroupNumber === "" ? null : Number(entry.tutorialGroupNumber),
+      lab: entry.labGroupNumber == null || entry.labGroupNumber === "" ? null : Number(entry.labGroupNumber),
+    });
+    const currentEntries = (template.courses || []).map(entryKey).sort();
+    const incomingEntries = validated.courses.map(entryKey).sort();
+    const sameEntries = JSON.stringify(currentEntries) === JSON.stringify(incomingEntries);
 
-    if (
-      Number.isFinite(incomingGroupNumber) &&
-      incomingGroupNumber !== currentGroupNumber
-    ) {
+    if (!sameScope || !sameEntries) {
       throw httpError(
-        400,
-        `Cannot change this template's study group because ${assignedStudentCount} student(s) currently have processed schedules linked to Group ${currentGroupNumber}. Reassign those students before changing the group.`
+        409,
+        `This template has ${assignedStudentCount} assigned student(s). Its term, major, semester, study group, publication status, selected course offerings, and group numbers cannot change until those schedules are reassigned.`
       );
-    }
-
-    // Unpublishing protection
-    if (data.publicationStatus && data.publicationStatus === "DRAFT" && template.publicationStatus === "PUBLISHED") {
-      throw httpError(
-        400,
-        `Cannot unpublish this template because ${assignedStudentCount} student(s) currently have processed schedules linked to it.`
-      );
-    }
-
-    // Courses / group mutation protection
-    if (data.courses) {
-      const existingEntriesJson = JSON.stringify(
-        template.courses.map((e) => ({
-          course: String(e.course),
-          offering: String(e.courseOffering),
-          lec: e.lectureGroupNumber,
-          tut: e.tutorialGroupNumber,
-          lab: e.labGroupNumber,
-        }))
-      );
-      const incomingEntriesJson = JSON.stringify(
-        data.courses.map((e) => ({
-          course: String(e.course),
-          offering: String(e.courseOffering),
-          lec: e.lectureGroupNumber !== undefined ? Number(e.lectureGroupNumber) : undefined,
-          tut: e.tutorialGroupNumber !== undefined ? Number(e.tutorialGroupNumber) : undefined,
-          lab: e.labGroupNumber !== undefined ? Number(e.labGroupNumber) : undefined,
-        }))
-      );
-
-      if (existingEntriesJson !== incomingEntriesJson) {
-        throw httpError(
-          400,
-          `Cannot modify courses or group assignments on this template because ${assignedStudentCount} student(s) already have processed schedules from it. Historical student schedules must remain intact.`
-        );
-      }
     }
   }
 
-  const validated = await validateStandardScheduleTemplateData(data, templateId);
-
+  template.academicTerm = validated.academicTerm;
   template.major = validated.major;
   template.semester = validated.semester;
   template.studyGroup = validated.studyGroup;
@@ -128,7 +242,7 @@ const updateTemplate = async (coordinatorUser, templateId, data) => {
   template.courses = validated.courses;
   template.registeredCreditHours = validated.registeredCreditHours;
 
-  await template.save();
+  await saveTemplateOrReportDuplicate(template, validated);
 
   return StandardScheduleTemplate.findById(template._id)
     .populate("academicTerm")
@@ -238,7 +352,7 @@ const deleteTemplate = async (coordinatorUser, templateId) => {
       const assignedSchedules = await Schedule.find({
         standardScheduleTemplate: template._id,
       })
-        .select("_id student")
+        .select("_id student entries.courseOffering")
         .session(session)
         .lean();
 
@@ -269,6 +383,19 @@ const deleteTemplate = async (coordinatorUser, templateId) => {
           _id: { $in: scheduleIds },
         }).session(session);
         deletedSchedules = deletion.deletedCount || 0;
+
+        const offeringIds = [
+          ...new Set(
+            assignedSchedules.flatMap((schedule) =>
+              (schedule.entries || []).map((entry) => String(entry.courseOffering))
+            )
+          ),
+        ];
+        await synchronizeOfferingAssignedCounts({
+          academicTermId: template.academicTerm,
+          offeringIds,
+          session,
+        });
 
         // Remove the stale profile-level group assignment only when the
         // student has no other standard schedule left. This keeps a newer or
@@ -370,7 +497,7 @@ const assignNormalStudent = async (coordinatorUser, studentId, templateId) => {
   // Revalidate legacy templates at assignment time as well as at creation and
   // edit time. This prevents an old template from bypassing current catalogue
   // season and published-offering rules.
-  await validateStandardScheduleTemplateData(
+  const validatedTemplate = await validateStandardScheduleTemplateData(
     {
       academicTerm: template.academicTerm,
       major: template.major,
@@ -404,13 +531,9 @@ const assignNormalStudent = async (coordinatorUser, studentId, templateId) => {
     );
   }
 
-  // 7. Find or initialize Schedule for this student in the current term
-  let schedule = await Schedule.findOne({
-    student: student._id,
-    academicTerm: currentTerm._id,
-  });
-
-  const scheduleEntries = template.courses.map((entry) => ({
+  // 7. Prepare the student's course entries. Group counts, capacity checks,
+  // schedule assignment, and the student's study group update commit together.
+  const scheduleEntries = validatedTemplate.courses.map((entry) => ({
     course: entry.course,
     courseOffering: entry.courseOffering,
     lectureGroupNumber: entry.lectureGroupNumber,
@@ -420,48 +543,84 @@ const assignNormalStudent = async (coordinatorUser, studentId, templateId) => {
     isMandatory: true,
     addedThroughExtraHours: false,
   }));
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      let scheduleQuery = Schedule.findOne({
+        student: student._id,
+        academicTerm: currentTerm._id,
+      });
+      if (typeof scheduleQuery.session === "function") {
+        scheduleQuery = scheduleQuery.session(session);
+      }
+      const schedule = await scheduleQuery;
+      const offeringIds = [
+        ...new Set([
+          ...(schedule?.entries || []).map((entry) => String(entry.courseOffering)),
+          ...scheduleEntries.map((entry) => String(entry.courseOffering)),
+        ]),
+      ];
 
-  if (!schedule) {
-    schedule = new Schedule({
-      student: student._id,
-      academicTerm: currentTerm._id,
-      scheduleType: "STANDARD",
-      status: "PROCESSED",
-      standardScheduleTemplate: template._id,
-      entries: scheduleEntries,
-      registeredCreditHours: template.registeredCreditHours,
-      processedAt: new Date(),
-      lastUpdatedBy: coordinatorUser.id,
-      version: 1,
+      await synchronizeOfferingAssignedCounts({
+        academicTermId: currentTerm._id,
+        offeringIds,
+        session,
+        replacement: {
+          studentId: student._id,
+          major: student.major,
+          entries: scheduleEntries,
+        },
+      });
+
+      let assignedSchedule = schedule;
+      if (!assignedSchedule) {
+        assignedSchedule = new Schedule({
+          student: student._id,
+          academicTerm: currentTerm._id,
+          scheduleType: "STANDARD",
+          status: "PROCESSED",
+          standardScheduleTemplate: template._id,
+          entries: scheduleEntries,
+          registeredCreditHours: template.registeredCreditHours,
+          processedAt: new Date(),
+          lastUpdatedBy: coordinatorUser.id,
+          version: 1,
+        });
+      } else {
+        // Reassignment replaces the student's old course groups in the same
+        // transaction that moves their assigned seats.
+        assignedSchedule.scheduleType = "STANDARD";
+        assignedSchedule.status = "PROCESSED";
+        assignedSchedule.standardScheduleTemplate = template._id;
+        assignedSchedule.entries = scheduleEntries;
+        assignedSchedule.registeredCreditHours = template.registeredCreditHours;
+        assignedSchedule.processedAt = new Date();
+        assignedSchedule.lastUpdatedBy = coordinatorUser.id;
+        assignedSchedule.version = (assignedSchedule.version || 1) + 1;
+      }
+
+      await assignedSchedule.save({ session });
+
+      student.studyGroup = template.studyGroup;
+      await student.save({ session });
+
+      result = {
+        studentId: student.studentId,
+        studentName: student.user?.fullName || "",
+        studyGroup: student.studyGroup,
+        scheduleId: String(assignedSchedule._id),
+        status: assignedSchedule.status,
+        registeredCreditHours: assignedSchedule.registeredCreditHours,
+        templateId: String(template._id),
+        templateName: template.name,
+      };
     });
-  } else {
-    // Reassignment: updates active assignment cleanly without corrupting history
-    schedule.scheduleType = "STANDARD";
-    schedule.status = "PROCESSED";
-    schedule.standardScheduleTemplate = template._id;
-    schedule.entries = scheduleEntries;
-    schedule.registeredCreditHours = template.registeredCreditHours;
-    schedule.processedAt = new Date();
-    schedule.lastUpdatedBy = coordinatorUser.id;
-    schedule.version = (schedule.version || 1) + 1;
+  } finally {
+    await session.endSession();
   }
 
-  await schedule.save();
-
-  // 8. Update student's studyGroup
-  student.studyGroup = template.studyGroup;
-  await student.save();
-
-  return {
-    studentId: student.studentId,
-    studentName: student.user?.fullName || "",
-    studyGroup: student.studyGroup,
-    scheduleId: String(schedule._id),
-    status: schedule.status,
-    registeredCreditHours: schedule.registeredCreditHours,
-    templateId: String(template._id),
-    templateName: template.name,
-  };
+  return result;
 };
 
 module.exports = {
@@ -471,4 +630,5 @@ module.exports = {
   getTemplateById,
   deleteTemplate,
   assignNormalStudent,
+  synchronizeOfferingAssignedCounts,
 };

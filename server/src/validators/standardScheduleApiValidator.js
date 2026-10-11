@@ -1,27 +1,26 @@
 const Joi = require("joi");
 const { objectId, runValidation } = require("./commonValidator");
 
+// A template selects one term-specific course offering. Catalogue course IDs
+// and client-supplied credit hours are intentionally not part of this API.
 const courseEntry = Joi.object({
-  course: objectId.required(),
   courseOffering: objectId.required(),
   lectureGroupNumber: Joi.number().integer().min(1).max(999),
   tutorialGroupNumber: Joi.number().integer().min(1).max(999),
   labGroupNumber: Joi.number().integer().min(1).max(999),
-  creditHours: Joi.number().integer().min(0).max(8),
 }).required();
 
 const templateBody = Joi.object({
   academicTerm: objectId.required(),
-  major: Joi.string().uppercase().valid("CS", "DMET").required(),
+  major: Joi.string().trim().uppercase().valid("CS", "DMET").required(),
   semester: Joi.number().integer().min(1).max(10).required(),
-  studyGroup: Joi.string().trim().min(1).max(40),
-  groupNumber: Joi.number().integer().min(1).max(999),
+  // groupNumber is the single canonical study-group value. The service stores
+  // its string form in the legacy studyGroup field.
+  groupNumber: Joi.number().integer().min(1).max(999).required(),
   name: Joi.string().trim().max(120).allow("", null),
-  publicationStatus: Joi.string().uppercase().valid("DRAFT", "PUBLISHED").default("DRAFT"),
-  courses: Joi.array().items(courseEntry).max(100).default([]),
-})
-  .or("studyGroup", "groupNumber")
-  .required();
+  publicationStatus: Joi.string().trim().uppercase().valid("DRAFT", "PUBLISHED").required(),
+  courses: Joi.array().items(courseEntry).max(100).required(),
+}).required();
 
 const templateListQuery = Joi.object({
   academicTerm: objectId,

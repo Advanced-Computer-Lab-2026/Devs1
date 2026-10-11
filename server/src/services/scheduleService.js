@@ -17,6 +17,7 @@ const httpError = (statusCode, message) => {
 };
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const groupBelongsToMajor = (group, major) => !group.major || group.major === major;
 
 // Requirement 31: Access rules vary by role and schedule status.
 // - Normal Students see only their own PROCESSED schedule
@@ -133,6 +134,12 @@ const buildWeeklySchedule = async (schedule) => {
   const offeringById = new Map(
     courseOfferings.map((offering) => [String(offering._id), offering])
   );
+  const scheduleStudent = await Student.findById(
+    schedule.student?._id || schedule.student
+  )
+    .select("major")
+    .lean();
+  const scheduleMajor = scheduleStudent?.major;
 
   const dayOrder = { SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6 };
   const dayNames = DAY_NAMES;
@@ -179,7 +186,9 @@ const buildWeeklySchedule = async (schedule) => {
     // row with the same group number; render every selected lecture row.
     if (entry.lectureGroupNumber && groupsByType.LECTURE) {
       const lectureGroups = groupsByType.LECTURE.filter(
-        (g) => Number(g.groupNumber) === Number(entry.lectureGroupNumber)
+        (g) =>
+          groupBelongsToMajor(g, scheduleMajor) &&
+          Number(g.groupNumber) === Number(entry.lectureGroupNumber)
       );
       lectureGroups.forEach((lectureGroup) => {
         activities.push({
@@ -203,6 +212,7 @@ const buildWeeklySchedule = async (schedule) => {
     if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
       const tutorialGroups = groupsByType.TUTORIAL.filter(
         (g) =>
+          groupBelongsToMajor(g, scheduleMajor) &&
           Number(g.groupNumber) === Number(entry.tutorialGroupNumber) &&
           (g.lectureGroupNumber === undefined ||
             Number(g.lectureGroupNumber) === Number(entry.lectureGroupNumber))
@@ -228,7 +238,9 @@ const buildWeeklySchedule = async (schedule) => {
     // Lab
     if (entry.labGroupNumber && groupsByType.LAB) {
       const labGroups = groupsByType.LAB.filter(
-        (g) => Number(g.groupNumber) === Number(entry.labGroupNumber)
+        (g) =>
+          groupBelongsToMajor(g, scheduleMajor) &&
+          Number(g.groupNumber) === Number(entry.labGroupNumber)
       );
       labGroups.forEach((labGroup) => {
         activities.push({
@@ -501,7 +513,9 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
   // biweekly lecture with the same group number.
   if (scheduleEntry.lectureGroupNumber && groupsByType.LECTURE) {
     const lectureGroups = groupsByType.LECTURE.filter(
-      (g) => Number(g.groupNumber) === Number(scheduleEntry.lectureGroupNumber)
+      (g) =>
+        groupBelongsToMajor(g, student.major) &&
+        Number(g.groupNumber) === Number(scheduleEntry.lectureGroupNumber)
     );
     lectureGroups.forEach((lectureGroup) => {
       courseDetails.lectures.push({
@@ -521,6 +535,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
   if (scheduleEntry.tutorialGroupNumber && groupsByType.TUTORIAL) {
     const tutorialGroups = groupsByType.TUTORIAL.filter(
       (g) =>
+        groupBelongsToMajor(g, student.major) &&
         Number(g.groupNumber) === Number(scheduleEntry.tutorialGroupNumber) &&
         (g.lectureGroupNumber === undefined ||
           Number(g.lectureGroupNumber) === Number(scheduleEntry.lectureGroupNumber))
@@ -542,7 +557,9 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
   // Add lab details
   if (scheduleEntry.labGroupNumber && groupsByType.LAB) {
     const labGroups = groupsByType.LAB.filter(
-      (g) => Number(g.groupNumber) === Number(scheduleEntry.labGroupNumber)
+      (g) =>
+        groupBelongsToMajor(g, student.major) &&
+        Number(g.groupNumber) === Number(scheduleEntry.labGroupNumber)
     );
     labGroups.forEach((labGroup) => {
       courseDetails.labs.push({
@@ -773,11 +790,15 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
 
       const selectedGroupExists = (type, groupNumber) =>
         offering.groups.some(
-          (group) => group.type === type && Number(group.groupNumber) === Number(groupNumber)
+          (group) =>
+            group.type === type &&
+            groupBelongsToMajor(group, template.major) &&
+            Number(group.groupNumber) === Number(groupNumber)
         );
       const selectedTutorialMatchesLecture = offering.groups.some(
         (group) =>
           group.type === "TUTORIAL" &&
+          groupBelongsToMajor(group, template.major) &&
           Number(group.groupNumber) === Number(entry.tutorialGroupNumber) &&
           (group.lectureGroupNumber === undefined ||
             Number(group.lectureGroupNumber) === Number(entry.lectureGroupNumber))
@@ -791,7 +812,9 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       // Add every lecture activity, including a weekly + biweekly pair.
       if (entry.lectureGroupNumber && groupsByType.LECTURE) {
         const lectureGroups = groupsByType.LECTURE.filter(
-          (g) => Number(g.groupNumber) === Number(entry.lectureGroupNumber)
+          (g) =>
+            groupBelongsToMajor(g, template.major) &&
+            Number(g.groupNumber) === Number(entry.lectureGroupNumber)
         );
         lectureGroups.forEach((lectureGroup) => {
           activities.push({
@@ -814,6 +837,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
         const tutorialGroups = groupsByType.TUTORIAL.filter(
           (g) =>
+            groupBelongsToMajor(g, template.major) &&
             Number(g.groupNumber) === Number(entry.tutorialGroupNumber) &&
             (g.lectureGroupNumber === undefined ||
               Number(g.lectureGroupNumber) === Number(entry.lectureGroupNumber))
@@ -838,7 +862,9 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       // Add lab activities
       if (entry.labGroupNumber && groupsByType.LAB) {
         const labGroups = groupsByType.LAB.filter(
-          (g) => Number(g.groupNumber) === Number(entry.labGroupNumber)
+          (g) =>
+            groupBelongsToMajor(g, template.major) &&
+            Number(g.groupNumber) === Number(entry.labGroupNumber)
         );
         labGroups.forEach((labGroup) => {
           activities.push({

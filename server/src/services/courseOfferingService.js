@@ -3,6 +3,7 @@ const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
 const Schedule = require("../models/Schedule");
+const Student = require("../models/Student");
 const { semesterForMajor } = require("./curriculumService");
 
 const COMPONENT_TYPES = ["LECTURE", "TUTORIAL", "LAB"];
@@ -35,10 +36,27 @@ const sameRoom = (first, second) =>
   String(first.room).trim().toLowerCase() ===
   String(second.room).trim().toLowerCase();
 
-const describeGroup = (group) => `${group.type} group ${group.groupNumber}`;
+const describeGroup = (group) => `${group.major ? `${group.major} ` : ""}${group.type} group ${group.groupNumber}`;
 
 const describeSlot = (group) =>
-  `${group.type} group ${group.groupNumber} (${group.day} ${group.startTime}-${group.endTime})`;
+  `${group.major ? `${group.major} ` : ""}${group.type} group ${group.groupNumber} (${group.day} ${group.startTime}-${group.endTime})`;
+
+const logicalGroupKey = (group) =>
+  `${group.major || "LEGACY"}:${Number(group.groupNumber)}`;
+
+const majorGroupKey = (major, number) => `${major || "LEGACY"}:${Number(number)}`;
+
+const describeLogicalGroup = (rows) => {
+  const group = rows?.[0] || {};
+  return `${group.major ? `${group.major} ` : ""}${group.type || ""} group ${group.groupNumber}`.trim();
+};
+
+const normalizedStudyGroupNumber = (value) => {
+  const number = Number(String(value ?? "").trim());
+  return Number.isInteger(number) && number >= 1 && number <= 999
+    ? number
+    : null;
+};
 
 const buildRequiredGroupCounts = (course) => {
   // These are logical group counts, not timetable rows. A course may have
@@ -62,9 +80,9 @@ const groupRowsByLogicalNumber = (groups, type) => {
   (groups || [])
     .filter((group) => group.type === type)
     .forEach((group) => {
-      const number = Number(group.groupNumber);
-      if (!grouped.has(number)) grouped.set(number, []);
-      grouped.get(number).push(group);
+      const key = logicalGroupKey(group);
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(group);
     });
   return grouped;
 };
@@ -87,6 +105,16 @@ const GROUP_HOUR_FIELD = {
 };
 
 const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
+  // CourseOffering.findById returns embedded Mongoose subdocuments, while the
+  // offering list API passes lean/plain objects. Convert both forms to the
+  // same plain data before spreading fields such as type and groupNumber.
+  const sourceGroups = (groups || []).map((group) =>
+    typeof group?.toObject === "function" ? group.toObject() : group
+  );
+  groups = sourceGroups.map((group) => ({
+    ...group,
+    major: group.major || inferGroupMajor(group, sourceGroups, eligibleGroups),
+  }));
   const requiredSlots = buildRequiredSlotCounts(course);
   const warnings = [];
 
@@ -95,15 +123,46 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
     const logicalGroups = groupRowsByLogicalNumber(groups, type);
     const requiredSlotCount = requiredSlots[type];
 
-    if (type === "LECTURE") {
-      const eligibleGroupKeys = new Set(
-        (eligibleGroups || [])
-          .filter((group) => group.semester && String(group.studyGroup || "").trim())
-          .map((group) => `${group.major}|${group.semester}|${String(group.studyGroup).trim()}`)
-      );
-      if (logicalGroups.size > eligibleGroupKeys.size) {
+    if (type === "LECTURE" && requiredSlotCount > 0) {
+      const eligibleLectureKeys = new Map();
+      (eligibleGroups || []).forEach((group) => {
+        const number = normalizedStudyGroupNumber(group.studyGroup);
+        if (number === null) {
+          warnings.push(
+            `${group.major} study group ${group.studyGroup} must be a number from 1 to 999 so its lecture group number can be fixed.`
+          );
+          return;
+        }
+        eligibleLectureKeys.set(majorGroupKey(group.major, number), {
+          major: group.major,
+          number,
+        });
+      });
+
+      eligibleLectureKeys.forEach(({ major, number }, key) => {
+        const hasLegacyNumber = [...logicalGroups.values()].some(
+          (rows) => !rows[0]?.major && Number(rows[0]?.groupNumber) === number
+        );
+        if (!logicalGroups.has(key) && !hasLegacyNumber) {
+          warnings.push(`${major} study group ${number} needs Lecture group ${number}.`);
+        }
+      });
+      logicalGroups.forEach((rows, key) => {
+        const isLegacyEligible =
+          !rows[0]?.major &&
+          [...eligibleLectureKeys.values()].some(
+            (eligible) => eligible.number === Number(rows[0]?.groupNumber)
+          );
+        if (!eligibleLectureKeys.has(key) && !isLegacyEligible) {
+          warnings.push(
+            `${describeLogicalGroup(rows)} must match an eligible major and study group.`
+          );
+        }
+      });
+
+      if (logicalGroups.size > eligibleLectureKeys.size) {
         warnings.push(
-          `${course.code} has ${logicalGroups.size} lecture group(s), but only ${eligibleGroupKeys.size} eligible group(s). It cannot contain more lecture groups than eligible groups.`
+          `${course.code} has ${logicalGroups.size} lecture group(s), but only ${eligibleLectureKeys.size} eligible major / study group combination(s).`
         );
       }
     }
@@ -122,17 +181,18 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
       return;
     }
 
-    for (const [groupNumber, rows] of logicalGroups.entries()) {
+    for (const rows of logicalGroups.values()) {
+      const groupLabel = describeLogicalGroup(rows);
       if (rows.length !== requiredSlotCount) {
         warnings.push(
-          `${type}: ${course.code} Group ${groupNumber} requires ${requiredSlotCount} slot(s), but this offering has ${rows.length}.`
+          `${type}: ${course.code} ${groupLabel} requires ${requiredSlotCount} slot(s), but this offering has ${rows.length}.`
         );
       }
 
       const biweeklyCount = rows.filter((row) => row.frequency === "BIWEEKLY").length;
       if (biweeklyCount > 1) {
         warnings.push(
-          `${type}: ${course.code} Group ${groupNumber} may have at most one biweekly slot.`
+          `${type}: ${course.code} ${groupLabel} may have at most one biweekly slot.`
         );
       }
       if (type !== "LECTURE" && biweeklyCount > 0) {
@@ -142,7 +202,7 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
         const requiredBiweekly = course.lectureHours % HOURS_PER_GROUP === 1 ? 1 : 0;
         if (biweeklyCount !== requiredBiweekly) {
           warnings.push(
-            `${course.code} Lecture Group ${groupNumber} requires ${requiredBiweekly} biweekly slot(s), but has ${biweeklyCount}.`
+            `${course.code} ${groupLabel} requires ${requiredBiweekly} biweekly slot(s), but has ${biweeklyCount}.`
           );
         }
       }
@@ -150,17 +210,62 @@ const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
   });
 
   if (requiredSlots.TUTORIAL > 0 && requiredSlots.LAB > 0) {
-    const tutorialNumbers = new Set(
-      (groups || []).filter((group) => group.type === "TUTORIAL").map((group) => String(group.groupNumber))
-    );
-    const labNumbers = new Set(
-      (groups || []).filter((group) => group.type === "LAB").map((group) => String(group.groupNumber))
-    );
-    tutorialNumbers.forEach((number) => {
-      if (!labNumbers.has(number)) warnings.push(`Tutorial group ${number} is missing its matching lab group ${number}.`);
+    const tutorialGroups = groupRowsByLogicalNumber(groups, "TUTORIAL");
+    const labGroups = groupRowsByLogicalNumber(groups, "LAB");
+
+    tutorialGroups.forEach((tutorialRows, key) => {
+      const tutorial = tutorialRows[0];
+      const labRows = labGroups.get(key);
+      if (!labRows) {
+        warnings.push(
+          `${describeLogicalGroup(tutorialRows)} is missing its matching lab group.`
+        );
+        return;
+      }
+
+      const tutorialCapacity = Number(tutorial.maximumCapacity || 0);
+      const labCapacity = Number(labRows[0].maximumCapacity || 0);
+      if (tutorialCapacity !== labCapacity) {
+        warnings.push(
+          `${describeLogicalGroup(tutorialRows)} capacity ${tutorialCapacity} must equal its matching lab group capacity ${labCapacity}.`
+        );
+      }
     });
-    labNumbers.forEach((number) => {
-      if (!tutorialNumbers.has(number)) warnings.push(`Lab group ${number} is missing its matching tutorial group ${number}.`);
+    labGroups.forEach((labRows, key) => {
+      if (!tutorialGroups.has(key)) {
+        warnings.push(
+          `${describeLogicalGroup(labRows)} is missing its matching tutorial group.`
+        );
+      }
+    });
+  }
+
+  if (Number(course?.tutorialHours || 0) > 0) {
+    groupRowsByLogicalNumber(groups, "LECTURE").forEach((lectureRows) => {
+      const lecture = lectureRows[0];
+      const tutorialGroups = new Map();
+      (groups || [])
+        .filter(
+          (group) =>
+            group.type === "TUTORIAL" &&
+            (group.major || "LEGACY") === (lecture.major || "LEGACY") &&
+            Number(group.lectureGroupNumber) === Number(lecture.groupNumber)
+        )
+        .forEach((group) => {
+          const key = logicalGroupKey(group);
+          if (!tutorialGroups.has(key)) tutorialGroups.set(key, group);
+        });
+
+      const tutorialCapacity = [...tutorialGroups.values()].reduce(
+        (sum, group) => sum + Number(group.maximumCapacity || 0),
+        0
+      );
+      const lectureCapacity = Number(lecture.maximumCapacity || 0);
+      if (tutorialCapacity !== lectureCapacity) {
+        warnings.push(
+          `${describeLogicalGroup(lectureRows)} capacity ${lectureCapacity} must equal its distinct tutorial group capacity ${tutorialCapacity}.`
+        );
+      }
     });
   }
 
@@ -196,6 +301,7 @@ const assertEligibleGroupsMatchCourse = (course, eligibleGroups) => {
 const toStoredGroup = (group, match) => ({
   _id: group._id ?? match?._id,
   type: group.type,
+  major: group.major || match?.major,
   frequency: group.frequency || match?.frequency || "WEEKLY",
   groupNumber: group.groupNumber,
   lectureGroupNumber:
@@ -207,18 +313,65 @@ const toStoredGroup = (group, match) => ({
   endTime: group.endTime,
   room: String(group.room).trim(),
   maximumCapacity: group.maximumCapacity,
-  assignedStudentCount:
-    group.assignedStudentCount ?? match?.assignedStudentCount ?? 0,
+  // Enrollment counts are system-managed. Preserve the stored value when an
+  // offering is edited and start new groups at zero.
+  assignedStudentCount: match?.assignedStudentCount ?? 0,
 });
 
 
-const prepareGroups = (incomingGroups, existingGroups) => {
+const inferGroupMajor = (group, allGroups, eligibleGroups) => {
+  if (group.major) return group.major;
+
+  let candidates = [];
+  if (group.type === "LECTURE") {
+    candidates = (eligibleGroups || [])
+      .filter(
+        (eligible) =>
+          normalizedStudyGroupNumber(eligible.studyGroup) === Number(group.groupNumber)
+      )
+      .map((eligible) => eligible.major);
+  } else if (group.type === "TUTORIAL") {
+    candidates = (allGroups || [])
+      .filter(
+        (candidate) =>
+          candidate.type === "LECTURE" &&
+          Number(candidate.groupNumber) === Number(group.lectureGroupNumber) &&
+          candidate.major
+      )
+      .map((candidate) => candidate.major);
+  } else {
+    candidates = (allGroups || [])
+      .filter(
+        (candidate) =>
+          candidate.type === "TUTORIAL" &&
+          Number(candidate.groupNumber) === Number(group.groupNumber) &&
+          candidate.major
+      )
+      .map((candidate) => candidate.major);
+    if (candidates.length === 0) {
+      candidates = (eligibleGroups || [])
+        .filter(
+          (eligible) =>
+            normalizedStudyGroupNumber(eligible.studyGroup) === Number(group.groupNumber)
+        )
+        .map((eligible) => eligible.major);
+    }
+  }
+
+  const uniqueCandidates = [...new Set(candidates)];
+  if (uniqueCandidates.length === 1) return uniqueCandidates[0];
+
+  const eligibleMajors = [...new Set((eligibleGroups || []).map((eligible) => eligible.major))];
+  return eligibleMajors.length === 1 ? eligibleMajors[0] : undefined;
+};
+
+const prepareGroups = (incomingGroups, existingGroups, eligibleGroups = []) => {
   const existing = (existingGroups || []).map((group) =>
     typeof group.toObject === "function" ? group.toObject() : group
   );
   const usedMatches = new Set();
 
-  return incomingGroups.map((group) => {
+  const prepared = incomingGroups.map((group) => {
     const incomingId = group._id || group.id;
     const match = incomingId
       ? existing.find((candidate) => String(candidate._id) === String(incomingId))
@@ -226,41 +379,63 @@ const prepareGroups = (incomingGroups, existingGroups) => {
           (candidate) =>
             !usedMatches.has(String(candidate._id)) &&
             candidate.type === group.type &&
-            candidate.groupNumber === group.groupNumber
+            Number(candidate.groupNumber) === Number(group.groupNumber) &&
+            (!group.major || !candidate.major || candidate.major === group.major) &&
+            (group.type !== "TUTORIAL" ||
+              Number(candidate.lectureGroupNumber) === Number(group.lectureGroupNumber))
         );
     if (match?._id) usedMatches.add(String(match._id));
     return toStoredGroup(group, match);
   });
+
+  return prepared.map((group) => ({
+    ...group,
+    major: inferGroupMajor(group, prepared, eligibleGroups),
+  }));
 };
 
 const assertGroupsAreValid = (groups) => {
   const lectureNumbers = new Set(
     groups
       .filter((group) => group.type === "LECTURE")
-      .map((group) => Number(group.groupNumber))
+      .map((group) => logicalGroupKey(group))
   );
   const tutorialParents = new Map();
+  const tutorialNumbersByMajor = new Map();
 
   groups.forEach((group) => {
+    if (!group.major) {
+      throw new OfferingError(
+        `${describeGroup(group)} must include its major because group numbers can be reused across majors.`
+      );
+    }
+
     if (group.type === "TUTORIAL") {
       const tutorialNumber = Number(group.groupNumber);
       const parentLectureNumber = Number(group.lectureGroupNumber);
-      if (!Number.isInteger(parentLectureNumber) || !lectureNumbers.has(parentLectureNumber)) {
+      const parentKey = majorGroupKey(group.major, parentLectureNumber);
+      if (!Number.isInteger(parentLectureNumber) || !lectureNumbers.has(parentKey)) {
         throw new OfferingError(
-          `Tutorial group ${tutorialNumber} must belong to an existing lecture group.`
+          `${group.major} Tutorial group ${tutorialNumber} must belong to an existing ${group.major} lecture group.`
         );
       }
 
-      const previousParent = tutorialParents.get(tutorialNumber);
+      const tutorialKey = majorGroupKey(group.major, tutorialNumber);
+      const previousParent = tutorialParents.get(tutorialKey);
       if (
         previousParent !== undefined &&
-        previousParent !== parentLectureNumber
+        previousParent !== parentKey
       ) {
         throw new OfferingError(
-          `Tutorial group ${tutorialNumber} cannot belong to lecture groups ${previousParent} and ${parentLectureNumber}. Tutorial numbers must be unique across the offering.`
+          `${group.major} Tutorial group ${tutorialNumber} cannot belong to more than one lecture group. Tutorial numbers must be unique within each major.`
         );
       }
-      tutorialParents.set(tutorialNumber, parentLectureNumber);
+      tutorialParents.set(tutorialKey, parentKey);
+
+      if (!tutorialNumbersByMajor.has(group.major)) {
+        tutorialNumbersByMajor.set(group.major, new Set());
+      }
+      tutorialNumbersByMajor.get(group.major).add(tutorialNumber);
     }
 
     if (group.type !== "LECTURE" && group.frequency === "BIWEEKLY") {
@@ -282,53 +457,34 @@ const assertGroupsAreValid = (groups) => {
 
   for (const type of ["LECTURE", "TUTORIAL", "LAB"]) {
     const grouped = groupRowsByLogicalNumber(groups, type);
-    for (const [groupNumber, rows] of grouped.entries()) {
+    for (const rows of grouped.values()) {
+      const groupLabel = describeLogicalGroup(rows);
       const capacities = new Set(rows.map((row) => Number(row.maximumCapacity)));
       if (capacities.size > 1) {
         throw new OfferingError(
-          `${type} group ${groupNumber} must use the same maximum capacity for every repeated slot.`
+          `${groupLabel} must use the same maximum capacity for every repeated slot.`
         );
       }
 
       const biweeklyRows = rows.filter((row) => row.frequency === "BIWEEKLY");
       if (biweeklyRows.length > 1) {
         throw new OfferingError(
-          `${type} group ${groupNumber} may have at most one biweekly slot.`
+          `${groupLabel} may have at most one biweekly slot.`
         );
       }
     }
   }
 
-  // A tutorial group represents one student cohort even when it has two
-  // weekly rows, so count each tutorial number only once for its lecture.
-  const tutorialCapacityByLecture = new Map();
-  for (const group of groups.filter((candidate) => candidate.type === "TUTORIAL")) {
-    const lectureNumber = Number(group.lectureGroupNumber);
-    if (!tutorialCapacityByLecture.has(lectureNumber)) {
-      tutorialCapacityByLecture.set(lectureNumber, new Map());
-    }
-    const tutorialGroups = tutorialCapacityByLecture.get(lectureNumber);
-    if (!tutorialGroups.has(Number(group.groupNumber))) {
-      tutorialGroups.set(Number(group.groupNumber), Number(group.maximumCapacity));
-    }
-  }
-
-  for (const [lectureNumber, tutorialGroups] of tutorialCapacityByLecture.entries()) {
-    const lectureRows = groups.filter(
-      (group) =>
-        group.type === "LECTURE" && Number(group.groupNumber) === lectureNumber
-    );
-    const lectureCapacity = Number(lectureRows[0]?.maximumCapacity || 0);
-    const tutorialCapacity = [...tutorialGroups.values()].reduce(
-      (sum, capacity) => sum + capacity,
-      0
-    );
-    if (tutorialCapacity > lectureCapacity) {
-      throw new OfferingError(
-        `Lecture group ${lectureNumber} has capacity ${lectureCapacity}, but its tutorial groups require capacity ${tutorialCapacity}.`
-      );
-    }
-  }
+  tutorialNumbersByMajor.forEach((numbers, major) => {
+    const ordered = [...numbers].sort((first, second) => first - second);
+    ordered.forEach((number, index) => {
+      if (number !== index + 1) {
+        throw new OfferingError(
+          `${major} tutorial group numbers must be used sequentially from 1. The next available number is ${index + 1}.`
+        );
+      }
+    });
+  });
 
   for (let first = 0; first < groups.length; first += 1) {
     for (let second = first + 1; second < groups.length; second += 1) {
@@ -350,7 +506,7 @@ const assertGroupsAreValid = (groups) => {
       // student section and cannot overlap.
       if (
         earlier.type === later.type &&
-        Number(earlier.groupNumber) === Number(later.groupNumber)
+        logicalGroupKey(earlier) === logicalGroupKey(later)
       ) {
         throw new OfferingError(
           `${describeSlot(earlier)} clashes with ${describeSlot(
@@ -371,6 +527,7 @@ const assertGroupsAreValid = (groups) => {
       // lecture sections may run in parallel when they use different rooms.
       if (
         lecture &&
+        lecture.major === other.major &&
         (other.type === "TUTORIAL"
           ? Number(other.lectureGroupNumber) === Number(lecture.groupNumber)
           : Number(other.groupNumber) === Number(lecture.groupNumber))
@@ -494,13 +651,14 @@ const detectConflicts = async (offering) => {
   return [...flags];
 };
 
-const mapGroup = (group) => {
+const mapGroup = (group, allGroups = [], eligibleGroups = []) => {
   const maximumCapacity = group.maximumCapacity ?? 0;
   const assignedStudentCount = group.assignedStudentCount ?? 0;
 
   return {
     id: String(group._id),
     type: group.type,
+    major: group.major || inferGroupMajor(group, allGroups, eligibleGroups),
     frequency: group.frequency || "WEEKLY",
     groupNumber: group.groupNumber,
     lectureGroupNumber:
@@ -517,10 +675,20 @@ const mapGroup = (group) => {
 
 
 const mapOffering = (offering, course) => {
-  const groups = (offering.groups || []).map(mapGroup);
-  const logicalGroupRows = [...new Map(
-    groups.map((group) => [`${group.type}:${group.groupNumber}`, group])
-  ).values()];
+  const storedGroups = offering.groups || [];
+  const eligibleGroups = offering.eligibleGroups || [];
+  const groups = storedGroups.map((group) =>
+    mapGroup(group, storedGroups, eligibleGroups)
+  );
+  const cohortType = ["LECTURE", "TUTORIAL", "LAB"].find((type) =>
+    groups.some((group) => group.type === type)
+  );
+  // A cohort attends every component. Capacity totals therefore count the
+  // lecture section once (or the first available component if no lecture
+  // exists), rather than adding lecture, tutorial, and lab capacities.
+  const logicalGroupRows = cohortType
+    ? [...groupRowsByLogicalNumber(groups, cohortType).values()].map((rows) => rows[0])
+    : [];
   const totalCapacity = logicalGroupRows.reduce(
     (sum, group) => sum + group.maximumCapacity,
     0
@@ -530,7 +698,7 @@ const mapOffering = (offering, course) => {
     0
   );
   const curriculumWarnings = course
-    ? buildCurriculumWarnings(course, groups, offering.eligibleGroups)
+    ? buildCurriculumWarnings(course, groups, eligibleGroups)
     : [];
   const seasonAllowed =
     !course?.offeringSeasons?.length ||
@@ -565,7 +733,7 @@ const mapOffering = (offering, course) => {
       email: instructor.email,
       role: instructor.role || "DOCTOR",
     })),
-    eligibleGroups: (offering.eligibleGroups || []).map((group) => ({
+    eligibleGroups: eligibleGroups.map((group) => ({
       major: group.major,
       semester: group.semester,
       studyGroup: group.studyGroup,
@@ -664,7 +832,7 @@ const createCourseOffering = async (payload) => {
   const publicationStatus = payload.publicationStatus || "DRAFT";
   const instructors = prepareInstructors(payload.instructors);
   const eligibleGroups = prepareEligibleGroups(payload.eligibleGroups);
-  const groups = prepareGroups(payload.groups, []);
+  const groups = prepareGroups(payload.groups, [], eligibleGroups);
 
   assertEligibleGroupsMatchCourse(course, eligibleGroups);
   assertGroupsAreValid(groups);
@@ -770,7 +938,7 @@ const updateCourseOffering = async (offeringId, payload) => {
     ? prepareEligibleGroups(payload.eligibleGroups)
     : offering.eligibleGroups;
   const groups = payload.groups
-    ? prepareGroups(payload.groups, offering.groups)
+    ? prepareGroups(payload.groups, offering.groups, eligibleGroups)
     : offering.groups.map((group) => group.toObject());
 
   const offeringTerm = await AcademicTerm.findById(offering.academicTerm);
@@ -818,12 +986,16 @@ const upsertCourseOfferingGroup = async (offeringId, group) => {
       throw new OfferingError("Slot not found on this course offering.", 404);
     }
 
-    const [prepared] = prepareGroups([group], [existingGroups[targetIndex]]);
+    const [prepared] = prepareGroups(
+      [group],
+      [existingGroups[targetIndex]],
+      offering.eligibleGroups
+    );
     groups = existingGroups.map((existing, index) =>
       index === targetIndex ? prepared : existing
     );
   } else {
-    const [prepared] = prepareGroups([group], []);
+    const [prepared] = prepareGroups([group], [], offering.eligibleGroups);
     groups = [...existingGroups, prepared];
   }
 
@@ -872,10 +1044,15 @@ const deleteCourseOfferingGroup = async (offeringId, groupId) => {
       ? "entries.tutorialGroupNumber"
       : "entries.labGroupNumber";
 
-  const assignedSchedules = await Schedule.countDocuments({
+  const scheduleQuery = {
     "entries.courseOffering": offering._id,
     [groupField]: targetGroup.groupNumber,
-  });
+  };
+  if (targetGroup.major) {
+    const studentIds = await Student.find({ major: targetGroup.major }).distinct("_id");
+    scheduleQuery.student = { $in: studentIds };
+  }
+  const assignedSchedules = await Schedule.countDocuments(scheduleQuery);
 
   if (assignedSchedules > 0) {
     throw new OfferingError(
@@ -987,6 +1164,7 @@ module.exports = {
   HOURS_PER_GROUP,
   buildRequiredGroupCounts,
   buildCurriculumWarnings,
+  assertGroupsAreValid,
   createCourseOffering,
   listCourseOfferings,
   getCourseOfferingById,
