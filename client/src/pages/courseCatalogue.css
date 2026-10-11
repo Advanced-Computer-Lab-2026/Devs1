@@ -1114,3 +1114,126 @@
     padding: 22px 18px 18px;
   }
 }
+
+:root[data-theme="light"] .course-catalogue-page {
+  --catalogue-bg: #a6c9ce;
+  --catalogue-panel: #f9fbfb;
+  --catalogue-panel-raised: #ffffff;
+  --catalogue-line: rgba(16, 44, 47, 0.1);
+  --catalogue-text: #142426;
+  --catalogue-muted: #6f7d7e;
+  --catalogue-soft: #445557;
+  --catalogue-accent: #16758b;
+  --catalogue-accent-soft: rgba(40, 189, 210, 0.12);
+  --catalogue-danger: #b42332;
+  --catalogue-danger-soft: rgba(180, 35, 50, 0.1);
+  --catalogue-success: #167345;
+  --catalogue-success-soft: rgba(22, 115, 69, 0.1);
+  border-color: var(--catalogue-line);
+  background:
+    radial-gradient(circle at 78% 10%, rgba(40, 189, 210, 0.15), transparent 33%),
+    radial-gradient(circle at 9% 92%, rgba(40, 189, 210, 0.12), transparent 30%),
+    var(--catalogue-bg);
+  box-shadow: 0 30px 80px rgba(16, 44, 47, 0.18);
+}
+
+:root[data-theme="light"] .course-catalogue-page .catalogue-header-row {
+  border-color: rgba(22, 117, 139, 0.2);
+  background:
+    radial-gradient(circle at 88% 18%, rgba(40, 189, 210, 0.18), transparent 34%),
+    linear-gradient(145deg, #d8eff1, #f9fbfb 65%);
+}
+
+:root[data-theme="light"] .course-catalogue-page .back-link {
+  border-color: var(--catalogue-line);
+  background: rgba(255, 255, 255, 0.65);
+}
+
+:root[data-theme="light"] .course-catalogue-page .catalogue-subtitle,
+:root[data-theme="light"] .course-catalogue-page .search-input::placeholder,
+:root[data-theme="light"] .course-catalogue-page .form-group input::placeholder,
+:root[data-theme="light"] .course-catalogue-page .prereq-search-input::placeholder {
+  color: var(--catalogue-soft);
+}
+
+:root[data-theme="light"] .course-catalogue-page .create-course-card {
+  background: var(--catalogue-panel);
+}
+
+:root[data-theme="light"] .course-catalogue-page .feedback-success {
+  color: #145c37;
+}
+
+:root[data-theme="light"] .course-catalogue-page .feedback-error,
+:root[data-theme="light"] .course-catalogue-page .modal-error-list {
+  color: #8f1e2a;
+}
+
+:root[data-theme="light"] .course-catalogue-page .search-input,
+:root[data-theme="light"] .course-catalogue-page .filter-select,
+:root[data-theme="light"] .course-catalogue-page .form-group input,
+:root[data-theme="light"] .course-catalogue-page .form-group select,
+:root[data-theme="light"] .course-catalogue-page .select-input,
+:root[data-theme="light"] .course-catalogue-page .prereq-search-input {
+  color-scheme: light;
+}
+
+:root[data-theme="light"] .course-catalogue-page .clear-search-btn,
+:root[data-theme="light"] .course-catalogue-page .prereq-chip,
+:root[data-theme="light"] .course-catalogue-page .selected-prereq-chip,
+:root[data-theme="light"] .course-catalogue-page .edit-course-btn,
+:root[data-theme="light"] .course-catalogue-page .prereq-check,
+:root[data-theme="light"] .course-catalogue-page .remove-chip-btn {
+  background: rgba(16, 44, 47, 0.055);
+}
+
+:root[data-theme="light"] .course-catalogue-page .type-elective,
+:root[data-theme="light"] .course-catalogue-page .season-tag {
+  color: #765300;
+}
+
+:root[data-theme="light"] .course-catalogue-page .sem-tag {
+  color: var(--catalogue-accent);
+}
+
+:root[data-theme="light"] .course-catalogue-page .faculty-tag {
+  color: #6550a3;
+}
+
+:root[data-theme="light"] .course-catalogue-page .contact-hours-bar,
+:root[data-theme="light"] .course-catalogue-page .major-tag {
+  background: rgba(16, 44, 47, 0.045);
+}
+
+:root[data-theme="light"] .course-catalogue-page .delete-course-btn,
+:root[data-theme="light"] .course-catalogue-page .modal-icon-badge {
+  color: #9a2430;
+}
+
+:root[data-theme="light"] .course-catalogue-page .delete-course-btn:hover {
+  color: #7c1c26;
+}
+
+:root[data-theme="light"] .course-catalogue-page .clear-search-btn:hover,
+:root[data-theme="light"] .course-catalogue-page .close-icon-btn:hover {
+  color: #7c1c26;
+}
+
+:root[data-theme="light"] .course-catalogue-page .modal-content {
+  border-color: var(--catalogue-line);
+  box-shadow: 0 25px 65px rgba(16, 44, 47, 0.2);
+}
+
+:root[data-theme="light"] .course-catalogue-page .modal-overlay,
+:root[data-theme="light"] .course-catalogue-page .course-form-overlay {
+  background: rgba(16, 44, 47, 0.42);
+}
+
+:root[data-theme="light"] .course-catalogue-page .checkbox-pill {
+  background: transparent;
+}
+
+:root[data-theme="light"],
+:root[data-theme="light"] body {
+  background: #a6c9ce;
+}
