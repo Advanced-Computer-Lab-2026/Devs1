@@ -52,8 +52,17 @@ const readOnlyFields = (...keys) =>
 const offeringGroupSchema = Joi.object({
   ...readOnlyFields("id", "_id", "remainingCapacity"),
   type: Joi.string().trim().uppercase().valid(...COMPONENT_TYPES).required(),
-  frequency: Joi.string().trim().uppercase().valid("WEEKLY", "BIWEEKLY").default("WEEKLY"),
+  frequency: Joi.when("type", {
+    is: "LECTURE",
+    then: Joi.string().trim().uppercase().valid("WEEKLY", "BIWEEKLY").default("WEEKLY"),
+    otherwise: Joi.string().trim().uppercase().valid("WEEKLY").default("WEEKLY"),
+  }),
   groupNumber: Joi.number().integer().min(1).max(999).required(),
+  lectureGroupNumber: Joi.when("type", {
+    is: "TUTORIAL",
+    then: Joi.number().integer().min(1).max(999).required(),
+    otherwise: Joi.forbidden(),
+  }),
   day: Joi.string().trim().uppercase().valid(...DAYS).required(),
   startTime: Joi.string()
     .pattern(TIME_PATTERN)
@@ -78,6 +87,7 @@ const instructorSchema = Joi.object({
   ...readOnlyFields("id"),
   fullName: Joi.string().trim().min(2).max(120).required(),
   email: staffEmailSchema.required(),
+  role: Joi.string().trim().uppercase().valid("DOCTOR", "TA").default("DOCTOR"),
 }).required();
 
 const eligibleGroupSchema = Joi.object({
@@ -92,6 +102,7 @@ const eligibleGroupSchema = Joi.object({
 const sameSlotTime = (first, second) =>
   first.type === second.type &&
   first.groupNumber === second.groupNumber &&
+  first.lectureGroupNumber === second.lectureGroupNumber &&
   first.day === second.day &&
   first.startTime === second.startTime;
 

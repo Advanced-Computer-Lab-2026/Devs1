@@ -14,16 +14,16 @@ import {
   HOURS_PER_GROUP,
   MAJORS,
   PUBLICATION_STATUSES,
-  requiredGroupCounts,
   statusLabel,
 } from "./courseOfferingConstants";
 
-const emptyInstructor = { fullName: "", email: "" };
+const emptyInstructor = { fullName: "", email: "", role: "DOCTOR" };
 const emptyEligibleGroup = { major: "CS", semester: "", studyGroup: "1" };
 const emptyGroup = {
   type: "LECTURE",
   frequency: "WEEKLY",
   groupNumber: "1",
+  lectureGroupNumber: "",
   day: "SUNDAY",
   startTime: "",
   endTime: "",
@@ -34,14 +34,6 @@ const emptyGroup = {
 
 const toNumber = (value) =>
   value === "" || value === null || value === undefined ? undefined : Number(value);
-
-const parseGroupNumber = (studyGroup, fallback = 1) => {
-  if (studyGroup === null || studyGroup === undefined || studyGroup === "") {
-    return fallback;
-  }
-  const match = String(studyGroup).match(/\d+/);
-  return match ? parseInt(match[0], 10) : fallback;
-};
 
 const toMinutes = (time) => {
   if (!time || typeof time !== "string" || !time.includes(":")) return null;
@@ -54,9 +46,8 @@ const sameRoomName = (first, second) =>
   String(first || "").trim().toLowerCase() ===
   String(second || "").trim().toLowerCase();
 
-// Mirrors server/src/services/courseOfferingService.js assertGroupsAreValid:
-// same room double booking, same study-group clash, shared lecture clashing
-// with any tutorial/lab, and same type taught twice at once are all blocked.
+// Mirrors the server's structural and timetable rules closely enough to give
+// immediate feedback before the request is submitted.
 const findSlotClashes = (groups) => {
   const clashes = [];
   const timed = (groups || []).filter(
@@ -94,90 +85,153 @@ const findSlotClashes = (groups) => {
         continue;
       }
 
-      if (String(earlier.groupNumber) === String(later.groupNumber)) {
+      if (
+        earlier.type === later.type &&
+        String(earlier.groupNumber) === String(later.groupNumber)
+      ) {
         clashes.push(
           `${earlierLabel} clashes with ${laterLabel}: a student in group ${earlier.groupNumber} cannot attend both at once.`
         );
         continue;
       }
 
-      if (earlier.type === "LECTURE" || later.type === "LECTURE") {
+      const lecture =
+        earlier.type === "LECTURE"
+          ? earlier
+          : later.type === "LECTURE"
+            ? later
+            : null;
+      const other = lecture === earlier ? later : earlier;
+      const lectureConflict =
+        lecture &&
+        (other.type === "TUTORIAL"
+          ? String(other.lectureGroupNumber) === String(lecture.groupNumber)
+          : String(other.groupNumber) === String(lecture.groupNumber));
+
+      if (lectureConflict) {
         clashes.push(
           `${earlierLabel} clashes with ${laterLabel}: the shared lecture overlaps a tutorial/lab slot.`
         );
         continue;
       }
 
-      if (earlier.type === later.type) {
-        clashes.push(
-          `${earlierLabel} overlaps ${laterLabel}: the same ${String(
-            earlier.type
-          ).toLowerCase()} cannot run twice at once.`
-        );
-      }
+      // Different logical sections may run in parallel; room clashes are
+      // still rejected above.
     }
   }
 
   return clashes;
 };
 
-// Existing helper for tutorial/lab only (used by "Create slot" button)
-const createTutorialAndLabSlots = (course, groupNumber) => {
-  const gNum = String(groupNumber);
-  const slots = [];
-
-  const tutorialSlotsCount = Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP);
-  const labSlotsCount = Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP);
-
-  for (let i = 0; i < tutorialSlotsCount; i += 1) {
-    slots.push({
-      ...emptyGroup,
-      type: "TUTORIAL",
-      groupNumber: gNum,
+const logicalGroups = (groups, type) => {
+  const grouped = new Map();
+  (groups || [])
+    .filter((group) => group.type === type)
+    .forEach((group) => {
+      const number = Number(group.groupNumber);
+      if (!grouped.has(number)) grouped.set(number, []);
+      grouped.get(number).push(group);
     });
-  }
-
-  for (let i = 0; i < labSlotsCount; i += 1) {
-    slots.push({
-      ...emptyGroup,
-      type: "LAB",
-      groupNumber: gNum,
-    });
-  }
-
-  return slots;
+  return grouped;
 };
 
-
-
-const buildCurriculumGroups = (course, eligibleGroups = [{ studyGroup: "1" }]) => {
+const findGroupStructureErrors = (groups, course) => {
   if (!course) return [];
-  const slots = [];
-  const lectureSlotsCount = Math.ceil((course.lectureHours ?? 0) / HOURS_PER_GROUP);
 
-  for (let i = 0; i < lectureSlotsCount; i += 1) {
-    slots.push({
-      ...emptyGroup,
-      type: "LECTURE",
-      frequency:
-        course.lectureHours % HOURS_PER_GROUP === 1 && i === lectureSlotsCount - 1
-          ? "BIWEEKLY"
-          : "WEEKLY",
-      groupNumber: "1",
+  const errors = [];
+  const lectures = logicalGroups(groups, "LECTURE");
+  const tutorialParents = new Map();
+
+  groups
+    .filter((group) => group.type === "TUTORIAL")
+    .forEach((group) => {
+      const tutorialNumber = Number(group.groupNumber);
+      const parent = Number(group.lectureGroupNumber);
+      if (!lectures.has(parent)) {
+        errors.push(`Tutorial group ${tutorialNumber} must belong to an existing lecture group.`);
+      }
+      const previousParent = tutorialParents.get(tutorialNumber);
+      if (previousParent !== undefined && previousParent !== parent) {
+        errors.push(
+          `Tutorial group ${tutorialNumber} cannot belong to lecture groups ${previousParent} and ${parent}.`
+        );
+      }
+      tutorialParents.set(tutorialNumber, parent);
     });
-  }
 
-  const groupsToUse =
-    eligibleGroups && eligibleGroups.length > 0
-      ? eligibleGroups
-      : [{ studyGroup: "1" }];
+  ["LECTURE", "TUTORIAL", "LAB"].forEach((type) => {
+    const rowsByGroup = logicalGroups(groups, type);
+    const hours = course[`${type.toLowerCase()}Hours`] || 0;
+    const requiredSlots =
+      type === "LECTURE"
+        ? Math.ceil(hours / HOURS_PER_GROUP)
+        : Math.round(hours / HOURS_PER_GROUP);
 
-  groupsToUse.forEach((group, index) => {
-    const gNum = parseGroupNumber(group.studyGroup, index + 1);
-    slots.push(...createTutorialAndLabSlots(course, gNum));
+    if (requiredSlots === 0) {
+      if (rowsByGroup.size > 0) {
+        errors.push(`${course.code} has no ${type.toLowerCase()} hours, so it cannot contain ${type.toLowerCase()} groups.`);
+      }
+      return;
+    }
+
+    if (rowsByGroup.size === 0 && type === "LECTURE") {
+      errors.push(`${course.code} needs at least one ${type.toLowerCase()} group.`);
+      return;
+    }
+
+    rowsByGroup.forEach((rows, number) => {
+      if (rows.length !== requiredSlots) {
+        errors.push(`${type} group ${number} needs ${requiredSlots} slot(s), but has ${rows.length}.`);
+      }
+      if (rows.filter((row) => row.frequency === "BIWEEKLY").length > 1) {
+        errors.push(`${type} group ${number} may have at most one biweekly slot.`);
+      }
+      if (type !== "LECTURE" && rows.some((row) => row.frequency === "BIWEEKLY")) {
+        errors.push(`${type === "LAB" ? "Labs" : "Tutorials"} must be weekly; a ${type.toLowerCase()} slot cannot be biweekly.`);
+      }
+      if (type === "LECTURE") {
+        const expectedBiweekly = hours % HOURS_PER_GROUP === 1 ? 1 : 0;
+        const actualBiweekly = rows.filter((row) => row.frequency === "BIWEEKLY").length;
+        if (actualBiweekly !== expectedBiweekly) {
+          errors.push(
+            `${course.code} Lecture Group ${number} needs ${expectedBiweekly} biweekly slot(s), but has ${actualBiweekly}.`
+          );
+        }
+      }
+
+      const capacities = new Set(rows.map((row) => Number(row.maximumCapacity)));
+      if (capacities.size > 1) {
+        errors.push(`${type} group ${number} must keep the same maximum capacity for every repeated slot.`);
+      }
+    });
   });
 
-  return slots;
+  const tutorialCapacityByLecture = new Map();
+  groups
+    .filter((group) => group.type === "TUTORIAL")
+    .forEach((group) => {
+      const lectureNumber = Number(group.lectureGroupNumber);
+      if (!tutorialCapacityByLecture.has(lectureNumber)) {
+        tutorialCapacityByLecture.set(lectureNumber, new Map());
+      }
+      const tutorialGroups = tutorialCapacityByLecture.get(lectureNumber);
+      if (!tutorialGroups.has(Number(group.groupNumber))) {
+        tutorialGroups.set(Number(group.groupNumber), Number(group.maximumCapacity) || 0);
+      }
+    });
+
+  tutorialCapacityByLecture.forEach((tutorialGroups, lectureNumber) => {
+    const lectureRows = lectures.get(lectureNumber) || [];
+    const lectureCapacity = Number(lectureRows[0]?.maximumCapacity) || 0;
+    const tutorialCapacity = [...tutorialGroups.values()].reduce((sum, value) => sum + value, 0);
+    if (tutorialCapacity > lectureCapacity) {
+      errors.push(
+        `Lecture group ${lectureNumber} capacity ${lectureCapacity} is smaller than its tutorial capacity ${tutorialCapacity}.`
+      );
+    }
+  });
+
+  return [...new Set(errors)];
 };
 
 const SEASON_ORDER = ["WINTER", "SPRING", "SUMMER"];
@@ -229,6 +283,10 @@ const fromOffering = (offering) => ({
     type: group.type,
     frequency: group.frequency || "WEEKLY",
     groupNumber: String(group.groupNumber),
+    lectureGroupNumber:
+      group.type === "TUTORIAL" && group.lectureGroupNumber !== null
+        ? String(group.lectureGroupNumber || "")
+        : "",
     day: group.day,
     startTime: group.startTime,
     endTime: group.endTime,
@@ -296,29 +354,22 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
   const selectedCourse = courses.find((course) => course.id === form.course);
   const availableTerms = termsForCourse(terms, selectedCourse);
-  const eligibleStudyGroupCount = form.eligibleGroups.filter(
-    (g) => g.studyGroup && String(g.studyGroup).trim()
-  ).length;
-  const numGroups = Math.max(1, eligibleStudyGroupCount);
-  const required = requiredGroupCounts(selectedCourse, numGroups);
-  const actual = form.groups.reduce((counts, group) => {
-    if (group.type) counts[group.type] += 1;
+  const actualSets = form.groups.reduce((counts, group) => {
+    if (group.type) {
+      const groupKey = `${group.type}:${group.groupNumber}`;
+      if (!counts[group.type].has(groupKey)) counts[group.type].add(groupKey);
+    }
     return counts;
-  }, { LECTURE: 0, TUTORIAL: 0, LAB: 0 });
-  const lectureGroups = form.groups.filter((group) => group.type === "LECTURE");
-  const expectedBiweeklyLectures = selectedCourse && selectedCourse.lectureHours % HOURS_PER_GROUP === 1 ? 1 : 0;
-  const actualBiweeklyLectures = lectureGroups.filter((group) => group.frequency === "BIWEEKLY").length;
-  const nonLectureBiweekly = form.groups.some(
-    (group) => group.type !== "LECTURE" && group.frequency === "BIWEEKLY"
+  }, { LECTURE: new Set(), TUTORIAL: new Set(), LAB: new Set() });
+  const actualGroupCounts = Object.fromEntries(
+    Object.entries(actualSets).map(([type, values]) => [type, values.size])
   );
-  const lectureFrequencyComplete =
-    actualBiweeklyLectures === expectedBiweeklyLectures && !nonLectureBiweekly;
+  const actual = actualGroupCounts;
+  const required = actualGroupCounts;
+  const structureErrors = findGroupStructureErrors(form.groups, selectedCourse);
   const curriculumComplete =
     Boolean(selectedCourse) &&
-    required.LECTURE === actual.LECTURE &&
-    required.TUTORIAL === actual.TUTORIAL &&
-    required.LAB === actual.LAB &&
-    lectureFrequencyComplete;
+    structureErrors.length === 0;
 
   const slotClashes = findSlotClashes(form.groups);
   const invalidTimeRanges = form.groups.filter(
@@ -342,116 +393,53 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       course: courseId,
       // A term chosen for the previous course may not be valid for this one.
       academicTerm: validTermIds.includes(current.academicTerm) ? current.academicTerm : "",
-      groups: isEdit ? current.groups : buildCurriculumGroups(course, current.eligibleGroups),
+      groups: isEdit ? current.groups : [],
     }));
   };
 
-  const handleCreateSlot = () => {
-    const existingGroupNumbers = form.groups
-      .filter((g) => g.type === "TUTORIAL" || g.type === "LAB")
-      .map((g) => Number(g.groupNumber))
-      .filter((n) => !isNaN(n) && n > 0);
-    // Determine next group number based only on tutorial/lab slots
-    const nextGroupNumber = existingGroupNumbers.length > 0
-      ? Math.max(...existingGroupNumbers) + 1
-      : 1;
-
-    const newSlots = createTutorialAndLabSlots(selectedCourse, nextGroupNumber);
-
-    // Append only tutorial/lab slots; eligible groups unchanged
+  const handleAddSlot = (type) => {
+    const existingNumbers = form.groups
+      .filter((group) => group.type === type)
+      .map((group) => Number(group.groupNumber))
+      .filter((number) => Number.isFinite(number) && number > 0);
+    const nextNumber = existingNumbers.length > 0 ? Math.max(...existingNumbers) + 1 : 1;
+    const firstLecture = form.groups.find((group) => group.type === "LECTURE");
     setForm((current) => ({
       ...current,
-      groups: [...current.groups, ...newSlots],
+      groups: [
+        ...current.groups,
+        {
+          ...emptyGroup,
+          type,
+          groupNumber: String(nextNumber),
+          lectureGroupNumber: type === "TUTORIAL" ? String(firstLecture?.groupNumber || "") : "",
+          frequency: type === "LAB" ? "WEEKLY" : "WEEKLY",
+        },
+      ],
     }));
   };
 
   const handleAddEligibleGroup = () => {
-    // Determine next group number from all existing slots
-    const existingGroupNumbers = form.groups
-      .map((g) => Number(g.groupNumber))
-      .filter((n) => !isNaN(n) && n > 0);
-    const nextGroupNumber = existingGroupNumbers.length > 0
-      ? Math.max(...existingGroupNumbers) + 1
-      : 1;
-
-    // Lectures are shared by the offering. Adding another eligible cohort
-    // creates only that cohort's tutorial/lab rows; the shared lecture rows
-    // remain unchanged.
-    const newSlots = createTutorialAndLabSlots(selectedCourse, nextGroupNumber);
     const newEligibleGroup = {
       major: form.eligibleGroups[0]?.major || "CS",
       semester: form.eligibleGroups[0]?.semester || "",
-      studyGroup: String(nextGroupNumber),
+      studyGroup: String(form.eligibleGroups.length + 1),
     };
 
     setForm((current) => ({
       ...current,
       eligibleGroups: [...current.eligibleGroups, newEligibleGroup],
-      groups: [...current.groups, ...newSlots],
     }));
   };
 
   const handleUpdateEligibleGroup = (index, field, value) => {
-    if (field === "studyGroup") {
-      const oldGroup = form.eligibleGroups[index];
-      const oldNum = String(parseGroupNumber(oldGroup?.studyGroup, index + 1));
-      const newNum = String(parseGroupNumber(value, ""));
-
-      setForm((current) => {
-        let updatedGroups = [...current.groups];
-
-        if (newNum) {
-          const matchingOldSlots = updatedGroups.filter(
-            (g) =>
-              (g.type === "TUTORIAL" || g.type === "LAB") &&
-              String(g.groupNumber) === oldNum
-          );
-
-          if (matchingOldSlots.length > 0) {
-            updatedGroups = updatedGroups.map((g) =>
-              (g.type === "TUTORIAL" || g.type === "LAB") &&
-              String(g.groupNumber) === oldNum
-                ? { ...g, groupNumber: newNum }
-                : g
-            );
-          } else {
-            const hasNewSlots = updatedGroups.some(
-              (g) => String(g.groupNumber) === newNum
-            );
-            if (!hasNewSlots && selectedCourse) {
-              const newSlots = createTutorialAndLabSlots(selectedCourse, newNum);
-              updatedGroups = [...updatedGroups, ...newSlots];
-            }
-          }
-        }
-
-        return {
-          ...current,
-          eligibleGroups: current.eligibleGroups.map((row, rowIndex) =>
-            rowIndex === index ? { ...row, [field]: value } : row
-          ),
-          groups: updatedGroups,
-        };
-      });
-      return;
-    }
-
     updateRow("eligibleGroups", index, field, value);
   };
 
   const handleRemoveEligibleGroup = (index) => {
-    const groupToRemove = form.eligibleGroups[index];
-    const groupNumberStr = String(
-      parseGroupNumber(groupToRemove?.studyGroup, index + 1)
-    );
-
     setForm((current) => ({
       ...current,
       eligibleGroups: current.eligibleGroups.filter((_, rowIndex) => rowIndex !== index),
-      groups: current.groups.filter(
-        (g) =>
-          g.type === "LECTURE" || String(g.groupNumber) !== groupNumberStr
-      ),
     }));
   };
 
@@ -484,6 +472,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       .map((instructor) => ({
         fullName: instructor.fullName.trim(),
         email: instructor.email.trim(),
+        role: instructor.role || "DOCTOR",
       })),
     eligibleGroups: form.eligibleGroups
       .filter((group) => group.semester || group.studyGroup.trim())
@@ -498,6 +487,9 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         type: group.type,
         frequency: group.frequency || "WEEKLY",
         groupNumber: toNumber(group.groupNumber),
+        ...(group.type === "TUTORIAL"
+          ? { lectureGroupNumber: toNumber(group.lectureGroupNumber) }
+          : {}),
         day: group.day,
         startTime: group.startTime,
         endTime: group.endTime,
@@ -530,6 +522,11 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       setMessage(
         `These timings clash and cannot be saved: ${liveClashes.join(" ")}`
       );
+      return;
+    }
+    if (structureErrors.length > 0) {
+      setFeedbackType("error");
+      setMessage(`Please fix the offering structure before saving: ${structureErrors.join(" ")}`);
       return;
     }
     setMessage("");
@@ -693,22 +690,32 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         <section className="admin-panel">
           <div className="panel-header">
             <h3 className="panel-title">Lecture, tutorial and lab slots</h3>
-            <button
-              className="ghost-button"
-              type="button"
-              onClick={handleCreateSlot}
-            >
-              Create slot
-            </button>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button className="ghost-button" type="button" onClick={() => handleAddSlot("LECTURE")}>
+                Add lecture slot
+              </button>
+              <button className="ghost-button" type="button" onClick={() => handleAddSlot("TUTORIAL")}>
+                Add tutorial slot
+              </button>
+              <button className="ghost-button" type="button" onClick={() => handleAddSlot("LAB")}>
+                Add lab slot
+              </button>
+            </div>
           </div>
 
           <p className={`curriculum-note${curriculumComplete ? "" : " is-incomplete"}`}>
-            <strong>Curriculum sheet</strong>
+            <strong>Group structure</strong>
+            {actualGroupCounts.LECTURE} lecture group(s) / {actualGroupCounts.TUTORIAL} tutorial group(s) / {actualGroupCounts.LAB} lab group(s).
+            {curriculumComplete
+              ? " The added groups are valid."
+              : " Fix the listed structure issues before publishing."}
+            <span style={{ display: "none" }}>
             {actual.LECTURE}/{required.LECTURE} lecture · {actual.TUTORIAL}/
             {required.TUTORIAL} tutorial · {actual.LAB}/{required.LAB} lab
             {curriculumComplete
               ? " — complete."
               : " — a published offering must match these counts."}
+            </span>
           </p>
 
           {invalidTimeRanges.length > 0 ? (
@@ -738,11 +745,26 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
             </div>
           ) : null}
 
+          <p className="field-hint">
+            Tutorial numbers are unique across this offering. Every tutorial group must select a lecture group, and the sum of its tutorial capacities cannot exceed that lecture group's capacity. Repeated rows use the same group number.
+          </p>
+
+          {structureErrors.length > 0 ? (
+            <div className="feedback feedback-error" role="alert">
+              <strong>Offering structure:</strong>
+              <ul>
+                {structureErrors.map((error, errorIndex) => (
+                  <li key={errorIndex}>{error}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
           {form.groups.length === 0 ? (
             <p className="admin-hint">
               {selectedCourse
                 ? "No slots yet. Add the lecture, tutorial and lab groups this offering runs."
-                : "Select a course to pre-create the slots the curriculum sheet requires."}
+                : "Select a course, then explicitly add the lecture, tutorial and lab slots."}
             </p>
           ) : null}
 
@@ -776,10 +798,28 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       min="1"
                       value={group.groupNumber}
                       onChange={(event) => updateRow("groups", index, "groupNumber", event.target.value)}
-                      disabled
                       required
                     />
                   </div>
+
+                  {group.type === "TUTORIAL" ? (
+                    <div>
+                      <label htmlFor={`lecture-parent-${index}`}>Lecture group <span className="required-marker">*</span></label>
+                      <select
+                        id={`lecture-parent-${index}`}
+                        value={group.lectureGroupNumber}
+                        onChange={(event) => updateRow("groups", index, "lectureGroupNumber", event.target.value)}
+                        required
+                      >
+                        <option value="">Select lecture group</option>
+                        {[...logicalGroups(form.groups, "LECTURE").keys()]
+                          .sort((a, b) => a - b)
+                          .map((number) => (
+                            <option key={number} value={number}>Lecture Group {number}</option>
+                          ))}
+                      </select>
+                    </div>
+                  ) : null}
 
                   {group.type === "LECTURE" ? (
                     <div>
@@ -792,7 +832,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                         <option value="WEEKLY">Weekly</option>
                         <option value="BIWEEKLY">Biweekly</option>
                       </select>
-                      <p className="field-hint">Biweekly lectures remain reserved and visible on the weekly schedule.</p>
+                      <p className="field-hint">A lecture group may have weekly slots or one biweekly slot.</p>
                     </div>
                   ) : null}
 
@@ -883,10 +923,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         <button
           className={`primary-button${saving ? " loading-button" : ""}`}
           type="submit"
-          disabled={saving || slotClashes.length > 0 || invalidTimeRanges.length > 0}
+          disabled={saving || slotClashes.length > 0 || invalidTimeRanges.length > 0 || structureErrors.length > 0}
           title={
-            slotClashes.length > 0 || invalidTimeRanges.length > 0
-              ? "Fix the clashing timings above before saving."
+            slotClashes.length > 0 || invalidTimeRanges.length > 0 || structureErrors.length > 0
+              ? "Fix the offering structure and timings above before saving."
               : undefined
           }
         >
@@ -931,6 +971,17 @@ function InstructorsSection({ instructors, onChange, onAdd, onRemove }) {
               placeholder="name@guc.edu.eg"
               required
             />
+          </div>
+          <div>
+            <label htmlFor={`instructor-role-${index}`}>Instructor type <span className="required-marker">*</span></label>
+            <select
+              id={`instructor-role-${index}`}
+              value={instructor.role || "DOCTOR"}
+              onChange={(event) => onChange(index, "role", event.target.value)}
+            >
+              <option value="DOCTOR">Doctor</option>
+              <option value="TA">TA</option>
+            </select>
           </div>
           <button
             className="ghost-button danger-button"

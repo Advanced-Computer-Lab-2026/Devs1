@@ -195,7 +195,10 @@ const buildWeeklySchedule = async (schedule) => {
     // Tutorial
     if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
       const tutorialGroups = groupsByType.TUTORIAL.filter(
-        (g) => Number(g.groupNumber) === Number(entry.tutorialGroupNumber)
+        (g) =>
+          Number(g.groupNumber) === Number(entry.tutorialGroupNumber) &&
+          (g.lectureGroupNumber === undefined ||
+            Number(g.lectureGroupNumber) === Number(entry.lectureGroupNumber))
       );
       tutorialGroups.forEach((tutorialGroup) => {
         activities.push({
@@ -498,7 +501,10 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
   // Add tutorial details
   if (scheduleEntry.tutorialGroupNumber && groupsByType.TUTORIAL) {
     const tutorialGroups = groupsByType.TUTORIAL.filter(
-      (g) => Number(g.groupNumber) === Number(scheduleEntry.tutorialGroupNumber)
+      (g) =>
+        Number(g.groupNumber) === Number(scheduleEntry.tutorialGroupNumber) &&
+        (g.lectureGroupNumber === undefined ||
+          Number(g.lectureGroupNumber) === Number(scheduleEntry.lectureGroupNumber))
     );
     tutorialGroups.forEach((tutorialGroup) => {
       courseDetails.tutorials.push({
@@ -721,9 +727,17 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
         offering.groups.some(
           (group) => group.type === type && Number(group.groupNumber) === Number(groupNumber)
         );
+      const selectedTutorialMatchesLecture = offering.groups.some(
+        (group) =>
+          group.type === "TUTORIAL" &&
+          Number(group.groupNumber) === Number(entry.tutorialGroupNumber) &&
+          (group.lectureGroupNumber === undefined ||
+            Number(group.lectureGroupNumber) === Number(entry.lectureGroupNumber))
+      );
 
       if (course.lectureHours > 0 && !selectedGroupExists("LECTURE", entry.lectureGroupNumber)) complete = false;
       if (course.tutorialHours > 0 && !selectedGroupExists("TUTORIAL", entry.tutorialGroupNumber)) complete = false;
+      if (course.tutorialHours > 0 && !selectedTutorialMatchesLecture) complete = false;
       if (course.labHours > 0 && !selectedGroupExists("LAB", entry.labGroupNumber)) complete = false;
 
       // Add every lecture activity, including a weekly + biweekly pair.
@@ -751,7 +765,10 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       // Add tutorial activities
       if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
         const tutorialGroups = groupsByType.TUTORIAL.filter(
-          (g) => Number(g.groupNumber) === Number(entry.tutorialGroupNumber)
+          (g) =>
+            Number(g.groupNumber) === Number(entry.tutorialGroupNumber) &&
+            (g.lectureGroupNumber === undefined ||
+              Number(g.lectureGroupNumber) === Number(entry.lectureGroupNumber))
         );
         tutorialGroups.forEach((tutorialGroup) => {
           activities.push({

@@ -41,6 +41,7 @@ const selectorGroups = (groups = []) => {
   return groupOptions(groups).map(({ groupNumber, rows }) => ({
     id: rows[0].id || rows[0]._id,
     groupNumber,
+    lectureGroupNumber: rows[0].lectureGroupNumber,
     day: rows.map((row) => row.day).join(" / "),
     startTime: rows.map((row) => row.startTime).join(" / "),
     endTime: rows.map((row) => row.endTime).join(" / "),
@@ -297,7 +298,9 @@ export default function StandardScheduleFormPage() {
     } else {
       // Add course with first available groups as defaults
       const lectureGroup = offering.groups?.find((g) => g.type === "LECTURE");
-      const tutorialGroup = offering.groups?.find((g) => g.type === "TUTORIAL");
+      const tutorialGroup = offering.groups?.find(
+        (g) => g.type === "TUTORIAL" && (!lectureGroup || Number(g.lectureGroupNumber) === Number(lectureGroup.groupNumber))
+      );
       const labGroup = offering.groups?.find((g) => g.type === "LAB");
 
       setSelectedCourses((cur) => [
@@ -323,6 +326,9 @@ export default function StandardScheduleFormPage() {
           return {
             ...c,
             [groupField]: value === "" ? "" : Number(value),
+            ...(groupField === "lectureGroupNumber"
+              ? { tutorialGroupNumber: "" }
+              : {}),
           };
         }
         return c;
@@ -637,7 +643,13 @@ export default function StandardScheduleFormPage() {
                   offering.groups?.filter((g) => g.type === "LECTURE") || []
                 );
                 const tutorialGroups = selectorGroups(
-                  offering.groups?.filter((g) => g.type === "TUTORIAL") || []
+                  offering.groups?.filter(
+                    (g) =>
+                      g.type === "TUTORIAL" &&
+                      (!currentSelection?.lectureGroupNumber ||
+                        g.lectureGroupNumber === undefined ||
+                        Number(g.lectureGroupNumber) === Number(currentSelection.lectureGroupNumber))
+                  ) || []
                 );
                 const labGroups = selectorGroups(
                   offering.groups?.filter((g) => g.type === "LAB") || []

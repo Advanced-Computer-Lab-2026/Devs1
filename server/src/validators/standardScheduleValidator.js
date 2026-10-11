@@ -171,7 +171,7 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     const offeringGroups = offeringDoc.groups || [];
 
     // Verify groups exist and collect slots for conflict detection
-    const verifyGroup = (type, groupNum) => {
+    const verifyGroup = (type, groupNum, selectedLectureGroupNumber = null) => {
       if (groupNum === undefined || groupNum === null) return null;
       const num = Number(groupNum);
       const matching = offeringGroups.filter(
@@ -199,17 +199,37 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
         );
       }
 
-      if (type !== "LECTURE" && matching.some((group) => Number(group.groupNumber) !== parsedGroupNumber)) {
+      if (type === "LAB" && matching.some((group) => Number(group.groupNumber) !== parsedGroupNumber)) {
         throw httpError(
           400,
           `Course ${courseDoc.code} ${type.toLowerCase()} group must match template Group ${parsedGroupNumber}.`
         );
       }
+
+      if (type === "TUTORIAL") {
+        if (selectedLectureGroupNumber === undefined || selectedLectureGroupNumber === null) {
+          throw httpError(
+            400,
+            `Course ${courseDoc.code} tutorial group ${num} requires a lecture group selection.`
+          );
+        }
+        const mismatchedParent = matching.find(
+          (group) =>
+            group.lectureGroupNumber !== undefined &&
+            Number(group.lectureGroupNumber) !== Number(selectedLectureGroupNumber)
+        );
+        if (mismatchedParent) {
+          throw httpError(
+            400,
+            `Course ${courseDoc.code} tutorial group ${num} belongs to Lecture Group ${mismatchedParent.lectureGroupNumber}, not Lecture Group ${selectedLectureGroupNumber}.`
+          );
+        }
+      }
       return matching;
     };
 
     const lecGroups = verifyGroup("LECTURE", lectureGroupNumber);
-    const tutGroups = verifyGroup("TUTORIAL", tutorialGroupNumber);
+    const tutGroups = verifyGroup("TUTORIAL", tutorialGroupNumber, lectureGroupNumber);
     const labGroups = verifyGroup("LAB", labGroupNumber);
 
     const creditHours = Number(courseDoc.creditHours || 0);

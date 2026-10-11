@@ -13,6 +13,9 @@ const offeringGroupSchema = new mongoose.Schema(
       default: "WEEKLY",
     },
     groupNumber: { type: Number, required: true, min: 1 },
+    // Tutorial groups attend the lecture group identified here. Repeated
+    // tutorial rows keep the same groupNumber and parent number.
+    lectureGroupNumber: { type: Number, min: 1 },
     day: { type: String, required: true, trim: true },
     startTime: {
       type: String,
@@ -63,6 +66,7 @@ const courseOfferingSchema = new mongoose.Schema(
           trim: true,
           lowercase: true,
         },
+        role: { type: String, enum: ["DOCTOR", "TA"], default: "DOCTOR" },
       },
     ],
 

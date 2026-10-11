@@ -53,7 +53,7 @@ const sendAdvisorMembershipNotification = async (email, action) => {
       pass: process.env.EMAIL_APP_PASSWORD,
     },
   });
-
+  
   try {
     await transporter.sendMail({
       from: process.env.EMAIL_USER,

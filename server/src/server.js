@@ -1,5 +1,5 @@
 require("dotenv").config();
-console.log("MONGODB_URI =", process.env.MONGODB_URI);
+//console.log("MONGODB_URI =", process.env.MONGODB_URI);
 
 const dns = require("dns");
 dns.setServers(["8.8.8.8", "1.1.1.1"]); //bypasses any dns blocking to be able to connect to the mongo database

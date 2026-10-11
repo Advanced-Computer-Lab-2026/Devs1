@@ -40,15 +40,33 @@ const describeGroup = (group) => `${group.type} group ${group.groupNumber}`;
 const describeSlot = (group) =>
   `${group.type} group ${group.groupNumber} (${group.day} ${group.startTime}-${group.endTime})`;
 
-const buildRequiredGroupCounts = (course, numGroups = 1) => {
-  const multiplier = Math.max(1, numGroups);
+const buildRequiredGroupCounts = (course) => {
+  // These are logical group counts, not timetable rows. A course may have
+  // several parallel lecture groups and every logical group may have more
+  // than one weekly/biweekly row.
   return {
-    // Odd lecture-hour courses reserve an additional lecture slot for the
-    // biweekly session (3 hours = one weekly + one biweekly lecture).
-    LECTURE: Math.ceil((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
-    TUTORIAL: multiplier * Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP),
-    LAB: multiplier * Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP),
+    LECTURE: (course?.lectureHours ?? 0) > 0 ? 1 : 0,
+    TUTORIAL: 0,
+    LAB: 0,
   };
+};
+
+const buildRequiredSlotCounts = (course) => ({
+  LECTURE: Math.ceil((course?.lectureHours ?? 0) / HOURS_PER_GROUP),
+  TUTORIAL: Math.round((course?.tutorialHours ?? 0) / HOURS_PER_GROUP),
+  LAB: Math.round((course?.labHours ?? 0) / HOURS_PER_GROUP),
+});
+
+const groupRowsByLogicalNumber = (groups, type) => {
+  const grouped = new Map();
+  (groups || [])
+    .filter((group) => group.type === type)
+    .forEach((group) => {
+      const number = Number(group.groupNumber);
+      if (!grouped.has(number)) grouped.set(number, []);
+      grouped.get(number).push(group);
+    });
+  return grouped;
 };
 
 const countGroupsByType = (groups) => {
@@ -69,48 +87,54 @@ const GROUP_HOUR_FIELD = {
 };
 
 const buildCurriculumWarnings = (course, groups, eligibleGroups = []) => {
-  // A study-group number is not globally unique: MET and DMET can both have
-  // a group "5". Count the complete eligible major/semester/study-group key
-  // so tutorial/lab groups are required once for each eligible cohort while
-  // the common lecture remains shared by the offering.
-  const eligibleGroupKeys = new Set(
-    (eligibleGroups || [])
-      .map((g) =>
-        [g.major, g.semester, String(g.studyGroup || "").trim().toUpperCase()].join("|")
-      )
-      .filter((key) => key !== "||")
-  );
-  const numGroups = Math.max(1, eligibleGroupKeys.size);
-  const required = buildRequiredGroupCounts(course, numGroups);
-  const actual = countGroupsByType(groups);
+  const requiredSlots = buildRequiredSlotCounts(course);
+  const warnings = [];
 
-  const warnings = COMPONENT_TYPES.filter((type) => actual[type] !== required[type]).map(
-    (type) => {
-      const field = GROUP_HOUR_FIELD[type];
-      return (
-        `${type}: ${course.code} has ${course[field]} of ${field} ` +
-        `(${course[field]}/${HOURS_PER_GROUP}), so it needs ${required[type]} ` +
-        `${type.toLowerCase()} group(s) but this offering has ${actual[type]}.`
-      );
+  COMPONENT_TYPES.forEach((type) => {
+    const field = GROUP_HOUR_FIELD[type];
+    const logicalGroups = groupRowsByLogicalNumber(groups, type);
+    const requiredSlotCount = requiredSlots[type];
+
+    if (requiredSlotCount === 0) {
+      if (logicalGroups.size > 0) {
+        warnings.push(`${course.code} has no ${field}, so this offering cannot contain ${type.toLowerCase()} groups.`);
+      }
+      return;
     }
-  );
 
-  const lectureGroups = (groups || []).filter((group) => group.type === "LECTURE");
-  const biweeklyLectures = lectureGroups.filter((group) => group.frequency === "BIWEEKLY").length;
-  const requiredBiweeklyLectures = (course?.lectureHours ?? 0) % HOURS_PER_GROUP === 1 ? 1 : 0;
-  if (biweeklyLectures !== requiredBiweeklyLectures) {
-    warnings.push(
-      `${course.code} requires ${requiredBiweeklyLectures} biweekly lecture group(s), ` +
-      `but this offering has ${biweeklyLectures}.`
-    );
-  }
+    if (logicalGroups.size === 0 && type === "LECTURE") {
+      warnings.push(
+        `${type}: ${course.code} requires at least one ${type.toLowerCase()} group with ${requiredSlotCount} slot(s) per group.`
+      );
+      return;
+    }
 
-  const nonLectureBiweekly = (groups || []).filter(
-    (group) => group.type !== "LECTURE" && group.frequency === "BIWEEKLY"
-  );
-  if (nonLectureBiweekly.length > 0) {
-    warnings.push("Only lecture groups can be marked biweekly; tutorials and labs must be weekly.");
-  }
+    for (const [groupNumber, rows] of logicalGroups.entries()) {
+      if (rows.length !== requiredSlotCount) {
+        warnings.push(
+          `${type}: ${course.code} Group ${groupNumber} requires ${requiredSlotCount} slot(s), but this offering has ${rows.length}.`
+        );
+      }
+
+      const biweeklyCount = rows.filter((row) => row.frequency === "BIWEEKLY").length;
+      if (biweeklyCount > 1) {
+        warnings.push(
+          `${type}: ${course.code} Group ${groupNumber} may have at most one biweekly slot.`
+        );
+      }
+      if (type !== "LECTURE" && biweeklyCount > 0) {
+        warnings.push(`${type === "LAB" ? "Labs" : "Tutorials"} must be weekly; a ${type.toLowerCase()} slot cannot be biweekly.`);
+      }
+      if (type === "LECTURE") {
+        const requiredBiweekly = course.lectureHours % HOURS_PER_GROUP === 1 ? 1 : 0;
+        if (biweeklyCount !== requiredBiweekly) {
+          warnings.push(
+            `${course.code} Lecture Group ${groupNumber} requires ${requiredBiweekly} biweekly slot(s), but has ${biweeklyCount}.`
+          );
+        }
+      }
+    }
+  });
 
   return warnings;
 };
@@ -139,6 +163,10 @@ const toStoredGroup = (group, match) => ({
   type: group.type,
   frequency: group.frequency || match?.frequency || "WEEKLY",
   groupNumber: group.groupNumber,
+  lectureGroupNumber:
+    group.type === "TUTORIAL"
+      ? group.lectureGroupNumber ?? match?.lectureGroupNumber
+      : undefined,
   day: group.day,
   startTime: group.startTime,
   endTime: group.endTime,
@@ -171,7 +199,39 @@ const prepareGroups = (incomingGroups, existingGroups) => {
 };
 
 const assertGroupsAreValid = (groups) => {
+  const lectureNumbers = new Set(
+    groups
+      .filter((group) => group.type === "LECTURE")
+      .map((group) => Number(group.groupNumber))
+  );
+  const tutorialParents = new Map();
+
   groups.forEach((group) => {
+    if (group.type === "TUTORIAL") {
+      const tutorialNumber = Number(group.groupNumber);
+      const parentLectureNumber = Number(group.lectureGroupNumber);
+      if (!Number.isInteger(parentLectureNumber) || !lectureNumbers.has(parentLectureNumber)) {
+        throw new OfferingError(
+          `Tutorial group ${tutorialNumber} must belong to an existing lecture group.`
+        );
+      }
+
+      const previousParent = tutorialParents.get(tutorialNumber);
+      if (
+        previousParent !== undefined &&
+        previousParent !== parentLectureNumber
+      ) {
+        throw new OfferingError(
+          `Tutorial group ${tutorialNumber} cannot belong to lecture groups ${previousParent} and ${parentLectureNumber}. Tutorial numbers must be unique across the offering.`
+        );
+      }
+      tutorialParents.set(tutorialNumber, parentLectureNumber);
+    }
+
+    if (group.type !== "LECTURE" && group.frequency === "BIWEEKLY") {
+      throw new OfferingError("Only lecture slots can be biweekly; tutorials and labs must be weekly.");
+    }
+
     if (timeToMinutes(group.endTime) <= timeToMinutes(group.startTime)) {
       throw new OfferingError(
         `${describeGroup(group)} must end after it starts.`
@@ -184,6 +244,56 @@ const assertGroupsAreValid = (groups) => {
       );
     }
   });
+
+  for (const type of ["LECTURE", "TUTORIAL", "LAB"]) {
+    const grouped = groupRowsByLogicalNumber(groups, type);
+    for (const [groupNumber, rows] of grouped.entries()) {
+      const capacities = new Set(rows.map((row) => Number(row.maximumCapacity)));
+      if (capacities.size > 1) {
+        throw new OfferingError(
+          `${type} group ${groupNumber} must use the same maximum capacity for every repeated slot.`
+        );
+      }
+
+      const biweeklyRows = rows.filter((row) => row.frequency === "BIWEEKLY");
+      if (biweeklyRows.length > 1) {
+        throw new OfferingError(
+          `${type} group ${groupNumber} may have at most one biweekly slot.`
+        );
+      }
+    }
+  }
+
+  // A tutorial group represents one student cohort even when it has two
+  // weekly rows, so count each tutorial number only once for its lecture.
+  const tutorialCapacityByLecture = new Map();
+  for (const group of groups.filter((candidate) => candidate.type === "TUTORIAL")) {
+    const lectureNumber = Number(group.lectureGroupNumber);
+    if (!tutorialCapacityByLecture.has(lectureNumber)) {
+      tutorialCapacityByLecture.set(lectureNumber, new Map());
+    }
+    const tutorialGroups = tutorialCapacityByLecture.get(lectureNumber);
+    if (!tutorialGroups.has(Number(group.groupNumber))) {
+      tutorialGroups.set(Number(group.groupNumber), Number(group.maximumCapacity));
+    }
+  }
+
+  for (const [lectureNumber, tutorialGroups] of tutorialCapacityByLecture.entries()) {
+    const lectureRows = groups.filter(
+      (group) =>
+        group.type === "LECTURE" && Number(group.groupNumber) === lectureNumber
+    );
+    const lectureCapacity = Number(lectureRows[0]?.maximumCapacity || 0);
+    const tutorialCapacity = [...tutorialGroups.values()].reduce(
+      (sum, capacity) => sum + capacity,
+      0
+    );
+    if (tutorialCapacity > lectureCapacity) {
+      throw new OfferingError(
+        `Lecture group ${lectureNumber} has capacity ${lectureCapacity}, but its tutorial groups require capacity ${tutorialCapacity}.`
+      );
+    }
+  }
 
   for (let first = 0; first < groups.length; first += 1) {
     for (let second = first + 1; second < groups.length; second += 1) {
@@ -201,10 +311,12 @@ const assertGroupsAreValid = (groups) => {
         );
       }
 
-      // Slots for the same study group share the same students, so a lecture
-      // clashing with that group's tutorial/lab (or a tutorial clashing with
-      // that group's lab) can never be attended, even in different rooms.
-      if (Number(earlier.groupNumber) === Number(later.groupNumber)) {
+      // Repeated rows with the same logical group number describe the same
+      // student section and cannot overlap.
+      if (
+        earlier.type === later.type &&
+        Number(earlier.groupNumber) === Number(later.groupNumber)
+      ) {
         throw new OfferingError(
           `${describeSlot(earlier)} clashes with ${describeSlot(
             later
@@ -212,10 +324,22 @@ const assertGroupsAreValid = (groups) => {
         );
       }
 
-      // A lecture is common to the offering, so it clashes with any
-      // overlapping tutorial/lab even when tutorial/lab groups are numbered
-      // per study group.
-      if (earlier.type === "LECTURE" || later.type === "LECTURE") {
+      const lecture =
+        earlier.type === "LECTURE"
+          ? earlier
+          : later.type === "LECTURE"
+            ? later
+            : null;
+      const other = lecture === earlier ? later : earlier;
+
+      // A tutorial clashes with the lecture group it belongs to. Different
+      // lecture sections may run in parallel when they use different rooms.
+      if (
+        lecture &&
+        (other.type === "TUTORIAL"
+          ? Number(other.lectureGroupNumber) === Number(lecture.groupNumber)
+          : Number(other.groupNumber) === Number(lecture.groupNumber))
+      ) {
         throw new OfferingError(
           `${describeSlot(earlier)} clashes with ${describeSlot(
             later
@@ -223,13 +347,8 @@ const assertGroupsAreValid = (groups) => {
         );
       }
 
-      // The same component type cannot teach two groups at the same time
-      // because the offering's instructors cover all of its groups.
-      if (earlier.type === later.type) {
-        throw new OfferingError(
-          `${describeGroup(earlier)} overlaps with ${describeGroup(later)}.`
-        );
-      }
+      // Different logical sections can run in parallel. The room check above
+      // still prevents a physical room from being double-booked.
     }
   }
 };
@@ -238,6 +357,7 @@ const prepareInstructors = (instructors) =>
   instructors.map((instructor) => ({
     fullName: instructor.fullName.trim(),
     email: instructor.email,
+    role: String(instructor.role || "DOCTOR").trim().toUpperCase(),
   }));
 
 const prepareEligibleGroups = (eligibleGroups) =>
@@ -353,6 +473,8 @@ const mapGroup = (group) => {
     type: group.type,
     frequency: group.frequency || "WEEKLY",
     groupNumber: group.groupNumber,
+    lectureGroupNumber:
+      group.type === "TUTORIAL" ? group.lectureGroupNumber ?? null : null,
     day: group.day,
     startTime: group.startTime,
     endTime: group.endTime,
@@ -366,22 +488,17 @@ const mapGroup = (group) => {
 
 const mapOffering = (offering, course) => {
   const groups = (offering.groups || []).map(mapGroup);
-  const totalCapacity = groups.reduce(
+  const logicalGroupRows = [...new Map(
+    groups.map((group) => [`${group.type}:${group.groupNumber}`, group])
+  ).values()];
+  const totalCapacity = logicalGroupRows.reduce(
     (sum, group) => sum + group.maximumCapacity,
     0
   );
-  const totalAssignedStudents = groups.reduce(
+  const totalAssignedStudents = logicalGroupRows.reduce(
     (sum, group) => sum + group.assignedStudentCount,
     0
   );
-  const eligibleGroupKeys = new Set(
-    (offering.eligibleGroups || [])
-      .map((g) =>
-        [g.major, g.semester, String(g.studyGroup || "").trim().toUpperCase()].join("|")
-      )
-      .filter((key) => key !== "||")
-  );
-  const numGroups = Math.max(1, eligibleGroupKeys.size);
   const curriculumWarnings = course
     ? buildCurriculumWarnings(course, groups, offering.eligibleGroups)
     : [];
@@ -416,11 +533,20 @@ const mapOffering = (offering, course) => {
     groups,
     conflictFlags: offering.conflictFlags || [],
     // Only a published offering can be scheduled into a student timetable.
-    isSchedulable: offering.publicationStatus === SCHEDULABLE_STATUS,
+    isSchedulable:
+      offering.publicationStatus === SCHEDULABLE_STATUS &&
+      curriculumWarnings.length === 0,
     curriculum: course
       ? {
-          requiredGroupCounts: buildRequiredGroupCounts(course, numGroups),
-          actualGroupCounts: countGroupsByType(groups),
+          requiredGroupCounts: buildRequiredGroupCounts(course),
+          actualGroupCounts: Object.fromEntries(
+            COMPONENT_TYPES.map((type) => [
+              type,
+              groupRowsByLogicalNumber(groups, type).size,
+            ])
+          ),
+          requiredSlotCounts: buildRequiredSlotCounts(course),
+          actualSlotCounts: countGroupsByType(groups),
           isComplete: curriculumWarnings.length === 0,
         }
       : undefined,
@@ -769,11 +895,23 @@ const assertCourseIsSchedulable = async (courseId, academicTermId) => {
     course: courseId,
     academicTerm: academicTermId,
     publicationStatus: SCHEDULABLE_STATUS,
-  });
+  }).populate("course", COURSE_POPULATE);
 
   if (!offering) {
     throw new OfferingError(
       "This course has no published offering in the selected academic term and cannot be scheduled.",
+      409
+    );
+  }
+
+  const curriculumWarnings = buildCurriculumWarnings(
+    offering.course,
+    offering.groups,
+    offering.eligibleGroups
+  );
+  if (curriculumWarnings.length > 0) {
+    throw new OfferingError(
+      "This published course offering is incomplete and cannot be scheduled until its lecture, tutorial, and lab groups are corrected.",
       409
     );
   }

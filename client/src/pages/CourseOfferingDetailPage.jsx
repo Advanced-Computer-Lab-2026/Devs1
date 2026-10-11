@@ -278,7 +278,7 @@ export default function CourseOfferingDetailPage() {
             {offering.instructors.map((instructor) => (
               <li key={instructor.email}>
                 <span className="detail-list-name">{instructor.fullName}</span>
-                <span className="detail-list-meta">{instructor.email}</span>
+                <span className="detail-list-meta">{instructor.email} · {instructor.role === "TA" ? "TA" : "Doctor"}</span>
               </li>
             ))}
           </ul>
@@ -349,6 +349,7 @@ export default function CourseOfferingDetailPage() {
               <th>Type</th>
               <th>Frequency</th>
               <th>Group</th>
+              <th>Lecture group</th>
               <th>Day</th>
               <th>Start</th>
               <th>End</th>
@@ -364,6 +365,7 @@ export default function CourseOfferingDetailPage() {
                 <td>{statusLabel(group.type)}</td>
                 <td>{group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}</td>
                 <td>{group.groupNumber}</td>
+                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "—"}</td>
                 <td>{statusLabel(group.day)}</td>
                 <td>{group.startTime}</td>
                 <td>{group.endTime}</td>
@@ -375,7 +377,7 @@ export default function CourseOfferingDetailPage() {
             ))}
             {offering.groups.length === 0 ? (
               <tr>
-                <td colSpan="10" className="group-empty">
+                <td colSpan="11" className="group-empty">
                   No slots recorded for this offering yet.
                 </td>
               </tr>
