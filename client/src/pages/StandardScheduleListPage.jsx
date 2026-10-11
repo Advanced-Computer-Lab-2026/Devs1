@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
-import { listStandardSchedules } from "../api/standardScheduleApi";
+import {
+  deleteStandardScheduleTemplate,
+  listStandardSchedules,
+} from "../api/standardScheduleApi";
 import AppPageShell from "./AppPageShell";
 import { MAJORS, statusLabel } from "./courseOfferingConstants";
 import "./coordinator.css";
@@ -21,6 +24,7 @@ export default function StandardScheduleListPage() {
   });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(location.state?.message || "");
+  const [deletingTemplateId, setDeletingTemplateId] = useState("");
 
   // Load available academic terms on mount
   useEffect(() => {
@@ -84,6 +88,32 @@ export default function StandardScheduleListPage() {
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
     setFilters((cur) => ({ ...cur, [name]: value }));
+  };
+
+  const handleDelete = async (template) => {
+    const assignedCount = template.assignedStudentsCount || 0;
+    const assignmentMessage = assignedCount
+      ? ` This will also delete ${assignedCount} linked NORMAL-student schedule${assignedCount === 1 ? "" : "s"}.`
+      : "";
+    const confirmed = window.confirm(
+      `Delete the standard schedule template for ${template.major} Semester ${template.semester} Group ${template.groupNumber || template.studyGroup}?${assignmentMessage}`
+    );
+    if (!confirmed) return;
+
+    setDeletingTemplateId(template._id);
+    setMessage("");
+    try {
+      const response = await deleteStandardScheduleTemplate(template._id);
+      const deletedSchedules = response.data?.deletedSchedules || 0;
+      setTemplates((current) => current.filter((item) => item._id !== template._id));
+      setMessage(
+        `Template deleted. ${deletedSchedules} linked NORMAL-student schedule${deletedSchedules === 1 ? " was" : "s were"} also deleted.`
+      );
+    } catch (err) {
+      setMessage(getApiErrorMessage(err, "Unable to delete standard schedule template."));
+    } finally {
+      setDeletingTemplateId("");
+    }
   };
 
   return (
@@ -253,13 +283,25 @@ export default function StandardScheduleListPage() {
                       {(tmpl.assignedStudentsCount || 0) === 1 ? "" : "s"}
                     </td>
                     <td>
-                      <Link
-                        to={`/coordinator/standard-schedules/${tmpl._id}/edit`}
-                        className="secondary-button directory-detail-button"
-                        style={{ padding: "5px 12px", fontSize: "0.85rem" }}
-                      >
-                        Edit / View
-                      </Link>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <Link
+                          to={`/coordinator/standard-schedules/${tmpl._id}/edit`}
+                          className="secondary-button directory-detail-button"
+                          style={{ padding: "5px 12px", fontSize: "0.85rem" }}
+                        >
+                          Edit / View
+                        </Link>
+                        <button
+                          type="button"
+                          className="ghost-button danger-button"
+                          style={{ padding: "5px 12px", fontSize: "0.85rem" }}
+                          onClick={() => handleDelete(tmpl)}
+                          disabled={deletingTemplateId === tmpl._id}
+                          aria-label={`Delete standard schedule template for ${tmpl.major} Semester ${tmpl.semester} Group ${tmpl.groupNumber || tmpl.studyGroup}`}
+                        >
+                          {deletingTemplateId === tmpl._id ? "Deleting..." : "Delete"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

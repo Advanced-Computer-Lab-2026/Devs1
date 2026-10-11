@@ -20,6 +20,39 @@ const offeringCourse = (offering) =>
     ? offering.course
     : offering.courseDetails || {};
 
+// A selected group number represents the complete component group. A
+// 3-hour course can therefore have two lecture rows with group number 1
+// (weekly + biweekly), and a 4-hour tutorial can have two tutorial rows with
+// the same number. The template stores the number once and includes all rows.
+const groupOptions = (groups = []) => {
+  const grouped = new Map();
+  groups.forEach((group) => {
+    const number = Number(group.groupNumber);
+    if (!grouped.has(number)) grouped.set(number, []);
+    grouped.get(number).push(group);
+  });
+
+  return [...grouped.entries()]
+    .sort(([first], [second]) => first - second)
+    .map(([groupNumber, rows]) => ({ groupNumber, rows }));
+};
+
+const selectorGroups = (groups = []) => {
+  return groupOptions(groups).map(({ groupNumber, rows }) => ({
+    id: rows[0].id || rows[0]._id,
+    groupNumber,
+    day: rows.map((row) => row.day).join(" / "),
+    startTime: rows.map((row) => row.startTime).join(" / "),
+    endTime: rows.map((row) => row.endTime).join(" / "),
+    room: rows
+      .map(
+        (row) =>
+          `${row.room}${row.frequency === "BIWEEKLY" ? " (Biweekly)" : ""}`
+      )
+      .join(" / "),
+  }));
+};
+
 export default function StandardScheduleFormPage() {
   const { templateId } = useParams();
   const isEditing = Boolean(templateId);
@@ -204,10 +237,10 @@ export default function StandardScheduleFormPage() {
 
       const checkAndAddSlot = (type, groupNum) => {
         if (!groupNum) return;
-        const group = offering.groups.find(
+        const groups = offering.groups.filter(
           (g) => g.type === type && Number(g.groupNumber) === Number(groupNum)
         );
-        if (group) {
+        groups.forEach((group) => {
           slots.push({
             courseCode: sc.courseCode || offeringCourse(offering).code,
             type,
@@ -216,7 +249,7 @@ export default function StandardScheduleFormPage() {
             startTime: group.startTime,
             endTime: group.endTime,
           });
-        }
+        });
       };
 
       checkAndAddSlot("LECTURE", sc.lectureGroupNumber);
@@ -539,6 +572,9 @@ export default function StandardScheduleFormPage() {
               <p className="admin-hint" style={{ margin: "4px 0 0" }}>
                 Select offerings and assign lecture, tutorial, and lab groups.
               </p>
+              <p className="admin-hint" style={{ margin: "4px 0 0" }}>
+                A group number identifies the complete component group. Selecting one number includes every matching row, including weekly and biweekly rows.
+              </p>
             </div>
             <div
               style={{
@@ -597,10 +633,15 @@ export default function StandardScheduleFormPage() {
                 );
                 const course = offeringCourse(offering);
 
-                const lectureGroups = offering.groups?.filter((g) => g.type === "LECTURE") || [];
-                const tutorialGroups =
-                  offering.groups?.filter((g) => g.type === "TUTORIAL") || [];
-                const labGroups = offering.groups?.filter((g) => g.type === "LAB") || [];
+                const lectureGroups = selectorGroups(
+                  offering.groups?.filter((g) => g.type === "LECTURE") || []
+                );
+                const tutorialGroups = selectorGroups(
+                  offering.groups?.filter((g) => g.type === "TUTORIAL") || []
+                );
+                const labGroups = selectorGroups(
+                  offering.groups?.filter((g) => g.type === "LAB") || []
+                );
 
                 return (
                   <div
@@ -671,7 +712,7 @@ export default function StandardScheduleFormPage() {
                       >
                         {lectureGroups.length > 0 ? (
                           <label style={{ display: "grid", gap: 5, fontSize: "0.82rem" }}>
-                            Lecture Group
+                            Lecture Group Set
                             <select
                               value={currentSelection.lectureGroupNumber}
                               onChange={(e) =>
@@ -695,7 +736,7 @@ export default function StandardScheduleFormPage() {
 
                         {tutorialGroups.length > 0 ? (
                           <label style={{ display: "grid", gap: 5, fontSize: "0.82rem" }}>
-                            Tutorial Group
+                            Tutorial Group Set
                             <select
                               value={currentSelection.tutorialGroupNumber}
                               onChange={(e) =>
@@ -719,7 +760,7 @@ export default function StandardScheduleFormPage() {
 
                         {labGroups.length > 0 ? (
                           <label style={{ display: "grid", gap: 5, fontSize: "0.82rem" }}>
-                            Lab Group
+                            Lab Group Set
                             <select
                               value={currentSelection.labGroupNumber}
                               onChange={(e) =>

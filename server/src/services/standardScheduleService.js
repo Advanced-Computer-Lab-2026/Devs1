@@ -211,7 +211,10 @@ const getTemplateById = async (templateId) => {
 };
 
 /**
- * Delete a template if no students are assigned to it.
+ * Delete a standard template and the NORMAL-student schedules assigned from it.
+ * Templates are only created for NORMAL students. If an unexpected advising
+ * or other schedule is linked to one, refuse the delete instead of orphaning
+ * that schedule or deleting the wrong student's data.
  */
 const deleteTemplate = async (coordinatorUser, templateId) => {
   checkCoordinatorRole(coordinatorUser);
@@ -220,23 +223,96 @@ const deleteTemplate = async (coordinatorUser, templateId) => {
     throw httpError(400, "Invalid template ID.");
   }
 
-  const template = await StandardScheduleTemplate.findById(templateId);
-  if (!template) {
-    throw httpError(404, "Standard schedule template not found.");
+  const session = await mongoose.startSession();
+  let deletedSchedules = 0;
+
+  try {
+    await session.withTransaction(async () => {
+      const template = await StandardScheduleTemplate.findById(templateId)
+        .session(session)
+        .lean();
+      if (!template) {
+        throw httpError(404, "Standard schedule template not found.");
+      }
+
+      const assignedSchedules = await Schedule.find({
+        standardScheduleTemplate: template._id,
+      })
+        .select("_id student")
+        .session(session)
+        .lean();
+
+      if (assignedSchedules.length > 0) {
+        const studentIds = assignedSchedules.map((schedule) => schedule.student);
+        const students = await Student.find({ _id: { $in: studentIds } })
+          .select("studentType")
+          .session(session)
+          .lean();
+        const studentTypeById = new Map(
+          students.map((student) => [String(student._id), student.studentType])
+        );
+        const nonNormalSchedules = assignedSchedules.filter(
+          (schedule) => studentTypeById.get(String(schedule.student)) !== "NORMAL"
+        );
+
+        if (nonNormalSchedules.length > 0) {
+          throw httpError(
+            409,
+            "This template has a schedule linked to a non-NORMAL student. The template was not deleted."
+          );
+        }
+      }
+
+      const scheduleIds = assignedSchedules.map((schedule) => schedule._id);
+      if (scheduleIds.length > 0) {
+        const deletion = await Schedule.deleteMany({
+          _id: { $in: scheduleIds },
+        }).session(session);
+        deletedSchedules = deletion.deletedCount || 0;
+
+        // Remove the stale profile-level group assignment only when the
+        // student has no other standard schedule left. This keeps a newer or
+        // separately assigned standard schedule authoritative.
+        const remainingStandardSchedules = await Schedule.find({
+          student: { $in: assignedSchedules.map((schedule) => schedule.student) },
+          scheduleType: "STANDARD",
+        })
+          .select("student")
+          .session(session)
+          .lean();
+        const studentsWithAnotherStandardSchedule = new Set(
+          remainingStandardSchedules.map((schedule) => String(schedule.student))
+        );
+        const studentsToUnlink = assignedSchedules
+          .map((schedule) => schedule.student)
+          .filter(
+            (studentId, index, ids) =>
+              ids.findIndex((id) => String(id) === String(studentId)) === index &&
+              !studentsWithAnotherStandardSchedule.has(String(studentId))
+          );
+
+        if (studentsToUnlink.length > 0) {
+          await Student.updateMany(
+            {
+              _id: { $in: studentsToUnlink },
+              studentType: "NORMAL",
+              studyGroup: template.studyGroup,
+            },
+            { $unset: { studyGroup: 1 } }
+          ).session(session);
+        }
+      }
+
+      await StandardScheduleTemplate.deleteOne({ _id: template._id }).session(session);
+    });
+  } finally {
+    await session.endSession();
   }
 
-  const assignedCount = await Schedule.countDocuments({
-    standardScheduleTemplate: templateId,
-  });
-  if (assignedCount > 0) {
-    throw httpError(
-      400,
-      `Cannot delete template because ${assignedCount} student(s) currently have schedules linked to it.`
-    );
-  }
-
-  await StandardScheduleTemplate.findByIdAndDelete(templateId);
-  return { message: "Template deleted successfully." };
+  return {
+    message: "Template and linked NORMAL-student schedules deleted successfully.",
+    deletedSchedules,
+  };
 };
 
 /**

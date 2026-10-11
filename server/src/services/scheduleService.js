@@ -194,8 +194,10 @@ const buildWeeklySchedule = async (schedule) => {
 
     // Tutorial
     if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
-      const tutorialGroup = groupsByType.TUTORIAL.find((g) => g.groupNumber === entry.tutorialGroupNumber);
-      if (tutorialGroup) {
+      const tutorialGroups = groupsByType.TUTORIAL.filter(
+        (g) => Number(g.groupNumber) === Number(entry.tutorialGroupNumber)
+      );
+      tutorialGroups.forEach((tutorialGroup) => {
         activities.push({
           courseId: String(entry.course),
           courseCode: course.code,
@@ -209,13 +211,15 @@ const buildWeeklySchedule = async (schedule) => {
           room: tutorialGroup.room,
           groupNumber: tutorialGroup.groupNumber,
         });
-      }
+      });
     }
 
     // Lab
     if (entry.labGroupNumber && groupsByType.LAB) {
-      const labGroup = groupsByType.LAB.find((g) => g.groupNumber === entry.labGroupNumber);
-      if (labGroup) {
+      const labGroups = groupsByType.LAB.filter(
+        (g) => Number(g.groupNumber) === Number(entry.labGroupNumber)
+      );
+      labGroups.forEach((labGroup) => {
         activities.push({
           courseId: String(entry.course),
           courseCode: course.code,
@@ -229,7 +233,7 @@ const buildWeeklySchedule = async (schedule) => {
           room: labGroup.room,
           groupNumber: labGroup.groupNumber,
         });
-      }
+      });
     }
   }
 
@@ -493,12 +497,13 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
 
   // Add tutorial details
   if (scheduleEntry.tutorialGroupNumber && groupsByType.TUTORIAL) {
-    const tutorialGroup = groupsByType.TUTORIAL.find(
-      (g) => g.groupNumber === scheduleEntry.tutorialGroupNumber
+    const tutorialGroups = groupsByType.TUTORIAL.filter(
+      (g) => Number(g.groupNumber) === Number(scheduleEntry.tutorialGroupNumber)
     );
-    if (tutorialGroup) {
+    tutorialGroups.forEach((tutorialGroup) => {
       courseDetails.tutorials.push({
         groupNumber: tutorialGroup.groupNumber,
+        frequency: tutorialGroup.frequency || "WEEKLY",
         day: tutorialGroup.day,
         startTime: tutorialGroup.startTime,
         endTime: tutorialGroup.endTime,
@@ -506,15 +511,18 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
         maximumCapacity: tutorialGroup.maximumCapacity,
         assignedStudentCount: tutorialGroup.assignedStudentCount,
       });
-    }
+    });
   }
 
   // Add lab details
   if (scheduleEntry.labGroupNumber && groupsByType.LAB) {
-    const labGroup = groupsByType.LAB.find((g) => g.groupNumber === scheduleEntry.labGroupNumber);
-    if (labGroup) {
+    const labGroups = groupsByType.LAB.filter(
+      (g) => Number(g.groupNumber) === Number(scheduleEntry.labGroupNumber)
+    );
+    labGroups.forEach((labGroup) => {
       courseDetails.labs.push({
         groupNumber: labGroup.groupNumber,
+        frequency: labGroup.frequency || "WEEKLY",
         day: labGroup.day,
         startTime: labGroup.startTime,
         endTime: labGroup.endTime,
@@ -522,7 +530,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
         maximumCapacity: labGroup.maximumCapacity,
         assignedStudentCount: labGroup.assignedStudentCount,
       });
-    }
+    });
   }
 
   return courseDetails;
@@ -742,12 +750,15 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
 
       // Add tutorial activities
       if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
-        const tutorialGroup = groupsByType.TUTORIAL.find((g) => g.groupNumber === entry.tutorialGroupNumber);
-        if (tutorialGroup) {
+        const tutorialGroups = groupsByType.TUTORIAL.filter(
+          (g) => Number(g.groupNumber) === Number(entry.tutorialGroupNumber)
+        );
+        tutorialGroups.forEach((tutorialGroup) => {
           activities.push({
             courseCode: course.code,
             courseName: course.name,
             type: "TUTORIAL",
+            frequency: tutorialGroup.frequency || "WEEKLY",
             day: tutorialGroup.day,
             dayIndex: dayOrder[tutorialGroup.day] || 0,
             dayName: dayNames[dayOrder[tutorialGroup.day] || 0],
@@ -756,17 +767,20 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
             room: tutorialGroup.room,
             groupNumber: tutorialGroup.groupNumber,
           });
-        }
+        });
       }
 
       // Add lab activities
       if (entry.labGroupNumber && groupsByType.LAB) {
-        const labGroup = groupsByType.LAB.find((g) => g.groupNumber === entry.labGroupNumber);
-        if (labGroup) {
+        const labGroups = groupsByType.LAB.filter(
+          (g) => Number(g.groupNumber) === Number(entry.labGroupNumber)
+        );
+        labGroups.forEach((labGroup) => {
           activities.push({
             courseCode: course.code,
             courseName: course.name,
             type: "LAB",
+            frequency: labGroup.frequency || "WEEKLY",
             day: labGroup.day,
             dayIndex: dayOrder[labGroup.day] || 0,
             dayName: dayNames[dayOrder[labGroup.day] || 0],
@@ -775,7 +789,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
             room: labGroup.room,
             groupNumber: labGroup.groupNumber,
           });
-        }
+        });
       }
     }
 
