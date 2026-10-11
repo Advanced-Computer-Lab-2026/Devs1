@@ -168,6 +168,9 @@ export default function StandardScheduleFormPage() {
   useEffect(() => {
     let cancelled = false;
     if (!formData.academicTerm || !formData.major || !formData.semester) {
+      // Clear options when the filter is reset; this effect synchronizes the
+      // async offering list with the selected term/cohort.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setAvailableOfferings([]);
       return;
     }
@@ -179,11 +182,15 @@ export default function StandardScheduleFormPage() {
           academicTerm: formData.academicTerm,
           major: formData.major,
           semester: formData.semester,
-          publicationStatus: "PUBLISHED",
+          schedulableOnly: true,
         });
         if (cancelled) return;
-        setAvailableOfferings(res.data.offerings || []);
-      } catch (err) {
+        setAvailableOfferings(
+          (res.data.offerings || []).filter(
+            (offering) => offering.isSchedulable !== false
+          )
+        );
+      } catch {
         if (!cancelled) {
           setAvailableOfferings([]);
         }
@@ -203,6 +210,8 @@ export default function StandardScheduleFormPage() {
   useEffect(() => {
     if (availableOfferings.length === 0 || selectedCourses.length === 0) return;
 
+    // Hydrate existing template rows after their referenced offerings load.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedCourses((current) =>
       current.map((item) => {
         const offering = availableOfferings.find(
@@ -220,7 +229,7 @@ export default function StandardScheduleFormPage() {
         return item;
       })
     );
-  }, [availableOfferings]);
+  }, [availableOfferings, selectedCourses.length]);
 
   // Calculate total credit hours
   const totalCreditHours = useMemo(() => {
@@ -534,6 +543,11 @@ export default function StandardScheduleFormPage() {
                 disabled={isEditing && assignedStudentsCount > 0}
                 required
               />
+              <span className="admin-hint" style={{ fontWeight: 400 }}>
+                This identifies the complete weekly schedule. Use a different
+                number for a second template, even when only the tutorial or
+                lab choice changes; tutorial numbers are selected below.
+              </span>
             </label>
 
             <label style={{ display: "grid", gap: 6, fontWeight: 650, fontSize: "0.85rem" }}>

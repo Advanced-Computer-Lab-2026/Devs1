@@ -4,6 +4,7 @@ const { requireRole } = require("../middleware/roleMiddleware");
 const {
   validateCreateAcademicTerm,
   validateUpdateAcademicTerm,
+  validateAcademicTermParams,
 } = require("../validators/academicTermValidator");
 const {
   createTerm,
@@ -21,7 +22,7 @@ router.use(authMiddleware);
 // Publicly readable for authenticated users (students, advisors, admins)
 router.get("/active", getActiveTerm);
 router.get("/", getTerms);
-router.get("/:id", getTermById);
+router.get("/:id", validateAcademicTermParams, getTermById);
 
 // Administrator only
 router.post(
@@ -34,6 +35,7 @@ router.post(
 router.put(
   "/:id",
   requireRole("ADMINISTRATOR"),
+  validateAcademicTermParams,
   validateUpdateAcademicTerm,
   updateTerm
 );
@@ -41,6 +43,7 @@ router.put(
 router.delete(
   "/:id",
   requireRole("ADMINISTRATOR"),
+  validateAcademicTermParams,
   deleteTerm
 );
 

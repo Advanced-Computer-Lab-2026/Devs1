@@ -82,6 +82,8 @@ export default function StandardScheduleListPage() {
   }, [filters]);
 
   useEffect(() => {
+    // This effect intentionally drives the async list's loading/result state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchTemplates();
   }, [fetchTemplates]);
 

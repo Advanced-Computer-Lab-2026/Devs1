@@ -6,6 +6,7 @@ const academicTermSchema = new mongoose.Schema(
 			type: String,
 			required: true,
 			trim: true,
+			match: /^\d{4}\/\d{4}$/,
 		},
 
 		season: {
@@ -62,6 +63,46 @@ const academicTermSchema = new mongoose.Schema(
 		timestamps: true,
 	}
 );
+
+academicTermSchema.pre("validate", function () {
+	const dates = [
+		["termStartDate", "termEndDate", "Term end date must be after term start date."],
+		[
+			"teachingStartDate",
+			"teachingEndDate",
+			"Teaching end date must be after teaching start date.",
+		],
+		[
+			"registrationStartDate",
+			"registrationEndDate",
+			"Registration end date must be after registration start date.",
+		],
+	];
+	for (const [start, end, message] of dates) {
+		if (this[start] && this[end] && this[start] >= this[end]) {
+			this.invalidate(end, message);
+		}
+	}
+
+	if (this.teachingStartDate && this.termStartDate && this.teachingStartDate < this.termStartDate) {
+		this.invalidate("teachingStartDate", "Teaching start date cannot be before term start date.");
+	}
+	if (this.teachingEndDate && this.termEndDate && this.teachingEndDate > this.termEndDate) {
+		this.invalidate("teachingEndDate", "Teaching end date cannot be after term end date.");
+	}
+	if (this.advisingStartDate && this.advisingDeadline && this.advisingStartDate >= this.advisingDeadline) {
+		this.invalidate("advisingDeadline", "Advising deadline must be after advising start date.");
+	}
+	if (this.advisingDeadline && this.termEndDate && this.advisingDeadline > this.termEndDate) {
+		this.invalidate("advisingDeadline", "Advising deadline cannot be after term end date.");
+	}
+	if (this.wholeScheduleSwapDeadline && this.termEndDate && this.wholeScheduleSwapDeadline > this.termEndDate) {
+		this.invalidate(
+			"wholeScheduleSwapDeadline",
+			"Whole-schedule swap deadline cannot be after term end date."
+		);
+	}
+});
 
 academicTermSchema.index(
 	{ academicYear: 1, season: 1 },

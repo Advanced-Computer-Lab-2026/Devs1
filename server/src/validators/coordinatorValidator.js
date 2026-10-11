@@ -1,0 +1,60 @@
+const Joi = require("joi");
+const { objectId, studentId, runValidation } = require("./commonValidator");
+
+const gucEmail = Joi.string()
+  .trim()
+  .lowercase()
+  .email({ tlds: false })
+  .custom((value, helpers) => {
+    if (!value.endsWith("@guc.edu.eg")) return helpers.error("string.gucEmail");
+    return value;
+  })
+  .messages({ "string.gucEmail": "A valid GUC email address is required." });
+
+const studentListQuery = Joi.object({
+  search: Joi.string().trim().max(100),
+  studentType: Joi.string().trim().uppercase().valid("NORMAL", "ADVISING"),
+  advisor: Joi.string().trim().min(1).max(120),
+  major: Joi.string().trim().uppercase().valid("CS", "DMET"),
+  currentSemester: Joi.number().integer().min(1).max(10),
+  academicStanding: Joi.string().trim().uppercase().valid("PROBATION", "GOOD_ACADEMIC_STANDING"),
+  workflowStatus: Joi.string().trim().max(80),
+  blockingStep: Joi.string().trim().max(160),
+  accountStatus: Joi.string().trim().uppercase().valid("ACTIVE", "INACTIVE"),
+}).required();
+
+const studentParams = Joi.object({ studentId: studentId.required() }).required();
+
+const validateStudentListQuery = runValidation(studentListQuery, "query");
+const validateStudentParams = runValidation(studentParams, "params", "Invalid student identifier.");
+const validateUserParams = runValidation(
+  Joi.object({ userId: objectId.required() }).required(),
+  "params",
+  "Invalid user identifier."
+);
+const validateAdvisorLookupQuery = runValidation(
+  Joi.object({ email: gucEmail.required() }).required(),
+  "query"
+);
+const validateAdvisorEmailBody = runValidation(
+  Joi.object({ email: gucEmail.required() }).required(),
+  "body"
+);
+const validateAccountStatusBody = runValidation(
+  Joi.object({ accountStatus: Joi.string().valid("ACTIVE", "INACTIVE").required() }).required(),
+  "body"
+);
+const validateTemplateAssignmentBody = runValidation(
+  Joi.object({ templateId: objectId.required() }).required(),
+  "body"
+);
+
+module.exports = {
+  validateStudentListQuery,
+  validateStudentParams,
+  validateUserParams,
+  validateAdvisorLookupQuery,
+  validateAdvisorEmailBody,
+  validateAccountStatusBody,
+  validateTemplateAssignmentBody,
+};

@@ -10,21 +10,42 @@ const {
   assignStandardScheduleToStudent,
   changeAdvisorMembership,
 } = require("../controllers/coordinatorStudentController");
+const {
+  validateStudentListQuery,
+  validateStudentParams,
+  validateUserParams,
+  validateAdvisorLookupQuery,
+  validateAdvisorEmailBody,
+  validateAccountStatusBody,
+  validateTemplateAssignmentBody,
+} = require("../validators/coordinatorValidator");
 
 const router = express.Router();
 
 router.use(authMiddleware);
 
 // Requirements 6-8: coordinator/admin student workflow list, search, and filters.
-router.get("/students", requireRole("COORDINATOR", "ADMINISTRATOR"), getStudents);
+router.get(
+  "/students",
+  requireRole("COORDINATOR", "ADMINISTRATOR"),
+  validateStudentListQuery,
+  getStudents
+);
 
 // Requirement 9: select a student from the searched or filtered directory.
-router.get("/students/:studentId", requireRole("COORDINATOR", "ADMINISTRATOR"), getStudent);
+router.get(
+  "/students/:studentId",
+  requireRole("COORDINATOR", "ADMINISTRATOR"),
+  validateStudentParams,
+  getStudent
+);
 
 // Requirement 14: coordinators assign or reassign an Advisor to an advising student.
 router.put(
   "/students/:studentId/advisor-assignment",
   requireRole("COORDINATOR"),
+  validateStudentParams,
+  validateAdvisorEmailBody,
   assignAdvisorToStudent
 );
 
@@ -32,19 +53,32 @@ router.put(
 router.put(
   "/students/:studentId/standard-schedule",
   requireRole("COORDINATOR"),
+  validateStudentParams,
+  validateTemplateAssignmentBody,
   assignStandardScheduleToStudent
 );
 
 // Requirement 10: administrator account control preserves student history.
-router.patch("/users/:userId/account-status", requireRole("ADMINISTRATOR"), updateUserAccount);
+router.patch(
+  "/users/:userId/account-status",
+  requireRole("ADMINISTRATOR"),
+  validateUserParams,
+  validateAccountStatusBody,
+  updateUserAccount
+);
 
 // Requirements 11-12: only coordinators manage advisor membership.
-router.get("/advisors/lookup", requireRole("COORDINATOR"), lookupAdvisor);
-router.post("/advisors", requireRole("COORDINATOR"), (req, res, next) => {
+router.get(
+  "/advisors/lookup",
+  requireRole("COORDINATOR"),
+  validateAdvisorLookupQuery,
+  lookupAdvisor
+);
+router.post("/advisors", requireRole("COORDINATOR"), validateAdvisorEmailBody, (req, res, next) => {
   req.params.action = "add";
   next();
 }, changeAdvisorMembership);
-router.delete("/advisors", requireRole("COORDINATOR"), (req, res, next) => {
+router.delete("/advisors", requireRole("COORDINATOR"), validateAdvisorEmailBody, (req, res, next) => {
   req.params.action = "remove";
   next();
 }, changeAdvisorMembership);

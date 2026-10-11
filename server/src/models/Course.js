@@ -99,9 +99,18 @@ const courseSchema = new mongoose.Schema(
   }
 );
 
-courseSchema.pre("validate", function (next) {
+courseSchema.pre("validate", function () {
   if (this.code) this.code = normalizeCourseCode(this.code);
-  next();
+  const totalHours =
+    Number(this.lectureHours || 0) +
+    Number(this.tutorialHours || 0) +
+    Number(this.labHours || 0);
+  if (this.creditHours !== undefined && Number(this.creditHours) !== totalHours) {
+    this.invalidate(
+      "creditHours",
+      "Credit hours must equal lecture hours plus tutorial hours plus lab hours."
+    );
+  }
 });
 
 courseSchema.index({

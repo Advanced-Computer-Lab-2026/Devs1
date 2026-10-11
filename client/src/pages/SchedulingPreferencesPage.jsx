@@ -1,11 +1,10 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
   getSchedulingPreferences,
   submitSchedulingPreferences,
 } from "../api/advisingApi";
-import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./schedulingPreferences.css";
@@ -25,6 +24,7 @@ const DAYS_OF_WEEK = [
   { value: "TUESDAY", label: "Tuesday" },
   { value: "WEDNESDAY", label: "Wednesday" },
   { value: "THURSDAY", label: "Thursday" },
+  { value: "FRIDAY", label: "Friday" },
   { value: "SATURDAY", label: "Saturday" },
 ];
 
@@ -53,8 +53,6 @@ const getInitialValueForType = (type) => {
 
 export default function SchedulingPreferencesPage() {
   const { studentId } = useParams();
-  const { user } = useAuth();
-  const isStudent = user?.role === "STUDENT";
 
   const [preferences, setPreferences] = useState([]);
   const [note, setNote] = useState("");

@@ -257,9 +257,7 @@ export default function CourseOfferingDetailPage() {
               <strong>MET / DMET curriculum</strong>
               {COMPONENT_TYPES.map(
                 (type) =>
-                  ` ${offering.curriculum.actualGroupCounts[type]}/${
-                    offering.curriculum.requiredGroupCounts[type]
-                  } ${type.toLowerCase()}`
+                  ` ${offering.curriculum.actualGroupCounts[type]} ${type.toLowerCase()} group(s), ${offering.curriculum.requiredSlotCounts[type]} slot(s)/group`
               ).join(" ·")}
             </p>
             {offering.curriculumWarnings.map((warning) => (

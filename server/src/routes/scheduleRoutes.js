@@ -8,6 +8,11 @@ const {
   getEligibleSwapGroupsList,
   downloadSchedulePdf,
 } = require("../controllers/scheduleController");
+const {
+  validateScheduleStudentParams,
+  validateScheduleCourseParams,
+  validateScheduleStudentCourseParams,
+} = require("../validators/scheduleValidator");
 
 const router = express.Router();
 
@@ -37,6 +42,7 @@ router.get(
 router.get(
   "/:studentId/current",
   requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  validateScheduleStudentParams,
   getCurrentSchedule
 );
 
@@ -45,6 +51,7 @@ router.get(
 router.get(
   "/:studentId/registered-courses",
   requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  validateScheduleStudentParams,
   getRegisteredCourses
 );
 
@@ -52,6 +59,7 @@ router.get(
 router.get(
   "/me/courses/:courseId",
   requireRole("STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  validateScheduleCourseParams,
   getCourseDetails
 );
 
@@ -59,6 +67,7 @@ router.get(
 router.get(
   "/:studentId/courses/:courseId",
   requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  validateScheduleStudentCourseParams,
   getCourseDetails
 );
 

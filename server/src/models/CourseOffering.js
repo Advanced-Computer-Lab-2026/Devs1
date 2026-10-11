@@ -1,5 +1,15 @@
 const mongoose = require("mongoose");
 
+const DAYS = [
+  "SUNDAY",
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
+];
+
 const offeringGroupSchema = new mongoose.Schema(
   {
     type: {
@@ -16,7 +26,7 @@ const offeringGroupSchema = new mongoose.Schema(
     // Tutorial groups attend the lecture group identified here. Repeated
     // tutorial rows keep the same groupNumber and parent number.
     lectureGroupNumber: { type: Number, min: 1 },
-    day: { type: String, required: true, trim: true },
+    day: { type: String, required: true, enum: DAYS, trim: true },
     startTime: {
       type: String,
       required: true,
@@ -43,6 +53,25 @@ offeringGroupSchema.virtual("remainingCapacity").get(function () {
   return Math.max(0, this.maximumCapacity - this.assignedStudentCount);
 });
 
+offeringGroupSchema.pre("validate", function () {
+  if (this.type === "TUTORIAL" && !Number.isInteger(Number(this.lectureGroupNumber))) {
+    this.invalidate("lectureGroupNumber", "Tutorial slots must belong to a lecture group.");
+  }
+  if (this.type !== "LECTURE" && this.frequency !== "WEEKLY") {
+    this.invalidate("frequency", "Only lecture slots can be biweekly.");
+  }
+  if (
+    this.assignedStudentCount !== undefined &&
+    this.maximumCapacity !== undefined &&
+    this.assignedStudentCount > this.maximumCapacity
+  ) {
+    this.invalidate("assignedStudentCount", "Assigned students cannot exceed maximum capacity.");
+  }
+  if (this.startTime && this.endTime && this.endTime <= this.startTime) {
+    this.invalidate("endTime", "End time must be after start time.");
+  }
+});
+
 const courseOfferingSchema = new mongoose.Schema(
   {
     course: {
@@ -65,6 +94,7 @@ const courseOfferingSchema = new mongoose.Schema(
           required: true,
           trim: true,
           lowercase: true,
+          match: /^[^\s@]+@guc\.edu\.eg$/i,
         },
         role: { type: String, enum: ["DOCTOR", "TA"], default: "DOCTOR" },
       },

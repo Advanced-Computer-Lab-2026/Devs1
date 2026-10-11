@@ -4,11 +4,16 @@ const {
   getMyNotificationsController,
   markNotificationAsReadController,
 } = require("../controllers/notificationController");
+const { validateNotificationParams } = require("../validators/notificationValidator");
 
 const router = express.Router();
 
 router.use(authMiddleware);
 router.get("/", getMyNotificationsController);
-router.patch("/:notificationId/read", markNotificationAsReadController);
+router.patch(
+  "/:notificationId/read",
+  validateNotificationParams,
+  markNotificationAsReadController
+);
 
 module.exports = router;

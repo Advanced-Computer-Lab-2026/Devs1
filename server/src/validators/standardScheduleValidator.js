@@ -3,6 +3,7 @@ const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const AcademicTerm = require("../models/AcademicTerm");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
+const { buildCurriculumWarnings } = require("../services/courseOfferingService");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -140,10 +141,30 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
       );
     }
 
+    const offeringWarnings = buildCurriculumWarnings(
+      courseDoc,
+      offeringDoc.groups,
+      offeringDoc.eligibleGroups
+    );
+    if (offeringWarnings.length > 0) {
+      throw httpError(
+        400,
+        `Item ${i + 1}: ${courseDoc.code} cannot be scheduled because its offering is inconsistent. ${offeringWarnings.join(" ")}`
+      );
+    }
+
     if (String(offeringDoc.academicTerm) !== String(academicTerm)) {
       throw httpError(
         400,
         `Item ${i + 1}: Course offering for ${courseDoc.code} does not belong to the selected academic term.`
+      );
+    }
+
+    const allowedSeasons = courseDoc.offeringSeasons || [];
+    if (allowedSeasons.length > 0 && !allowedSeasons.includes(termDoc.season)) {
+      throw httpError(
+        400,
+        `Item ${i + 1}: ${courseDoc.code} is not offered in the ${termDoc.season} season according to the course catalogue.`
       );
     }
 
@@ -171,8 +192,28 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     const offeringGroups = offeringDoc.groups || [];
 
     // Verify groups exist and collect slots for conflict detection
+    const requiredHours = {
+      LECTURE: Number(courseDoc.lectureHours || 0),
+      TUTORIAL: Number(courseDoc.tutorialHours || 0),
+      LAB: Number(courseDoc.labHours || 0),
+    }[type];
+
     const verifyGroup = (type, groupNum, selectedLectureGroupNumber = null) => {
-      if (groupNum === undefined || groupNum === null) return null;
+      if (groupNum === undefined || groupNum === null) {
+        if (requiredHours > 0) {
+          throw httpError(
+            400,
+            `Course ${courseDoc.code} requires a ${type.toLowerCase()} group because it has ${requiredHours} ${type.toLowerCase()} hour(s).`
+          );
+        }
+        return null;
+      }
+      if (requiredHours === 0) {
+        throw httpError(
+          400,
+          `Course ${courseDoc.code} has no ${type.toLowerCase()} hours, so a ${type.toLowerCase()} group cannot be assigned.`
+        );
+      }
       const num = Number(groupNum);
       const matching = offeringGroups.filter(
         (g) => g.type === type && Number(g.groupNumber) === num

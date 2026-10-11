@@ -439,7 +439,6 @@ const assertPublishable = ({
 };
 
 
-// Every course can run in summer; winter and spring follow the curriculum sheet.
 const assertCourseIsOfferedInTerm = (course, academicTerm) => {
   if (!academicTerm) {
     throw new OfferingError("Academic term not found.", 404);
@@ -447,11 +446,7 @@ const assertCourseIsOfferedInTerm = (course, academicTerm) => {
 
   const seasons = course.offeringSeasons || [];
 
-  if (
-    academicTerm.season !== "SUMMER" &&
-    seasons.length > 0 &&
-    !seasons.includes(academicTerm.season)
-  ) {
+  if (seasons.length > 0 && !seasons.includes(academicTerm.season)) {
     throw new OfferingError(
       `${course.code} is not offered in the ${academicTerm.season} season according to the MET and DMET curriculum sheet.`
     );
@@ -537,6 +532,16 @@ const mapOffering = (offering, course) => {
   const curriculumWarnings = course
     ? buildCurriculumWarnings(course, groups, offering.eligibleGroups)
     : [];
+  const seasonAllowed =
+    !course?.offeringSeasons?.length ||
+    !offering.academicTerm?.season ||
+    course.offeringSeasons.includes(offering.academicTerm.season);
+  const validationWarnings = [...curriculumWarnings];
+  if (!seasonAllowed && offering.academicTerm?.season) {
+    validationWarnings.push(
+      `${course.code} is not offered in the ${offering.academicTerm.season} season according to the MET and DMET curriculum sheet.`
+    );
+  }
 
   return {
     id: String(offering._id),
@@ -558,6 +563,7 @@ const mapOffering = (offering, course) => {
     instructors: (offering.instructors || []).map((instructor) => ({
       fullName: instructor.fullName,
       email: instructor.email,
+      role: instructor.role || "DOCTOR",
     })),
     eligibleGroups: (offering.eligibleGroups || []).map((group) => ({
       major: group.major,
@@ -568,9 +574,11 @@ const mapOffering = (offering, course) => {
     groups,
     conflictFlags: offering.conflictFlags || [],
     // Only a published offering can be scheduled into a student timetable.
+    courseSeasonAllowed:
+      seasonAllowed,
     isSchedulable:
       offering.publicationStatus === SCHEDULABLE_STATUS &&
-      curriculumWarnings.length === 0,
+      validationWarnings.length === 0,
     curriculum: course
       ? {
           requiredGroupCounts: buildRequiredGroupCounts(course),
@@ -582,10 +590,10 @@ const mapOffering = (offering, course) => {
           ),
           requiredSlotCounts: buildRequiredSlotCounts(course),
           actualSlotCounts: countGroupsByType(groups),
-          isComplete: curriculumWarnings.length === 0,
+          isComplete: validationWarnings.length === 0,
         }
       : undefined,
-    curriculumWarnings,
+    curriculumWarnings: validationWarnings,
     totalCapacity,
     totalAssignedStudents,
     totalRemainingCapacity: Math.max(
@@ -597,7 +605,8 @@ const mapOffering = (offering, course) => {
   };
 };
 
-const COURSE_POPULATE = "code name creditHours lectureHours tutorialHours labHours";
+const COURSE_POPULATE =
+  "code name creditHours lectureHours tutorialHours labHours offeringSeasons";
 const TERM_POPULATE = "academicYear season";
 
 const getOfferingOrFail = async (offeringId) => {
@@ -723,7 +732,13 @@ const listCourseOfferings = async (filters = {}) => {
     .sort({ academicTerm: -1, course: 1 })
     .lean();
 
-  return offerings.map((offering) => mapOffering(offering, offering.course));
+  const mappedOfferings = offerings.map((offering) =>
+    mapOffering(offering, offering.course)
+  );
+
+  return filters.schedulableOnly
+    ? mappedOfferings.filter((offering) => offering.isSchedulable)
+    : mappedOfferings;
 };
 
 const getCourseOfferingById = async (offeringId) => {
@@ -939,6 +954,15 @@ const assertCourseIsSchedulable = async (courseId, academicTermId) => {
   if (!offering) {
     throw new OfferingError(
       "This course has no published offering in the selected academic term and cannot be scheduled.",
+      409
+    );
+  }
+
+  const term = await AcademicTerm.findById(academicTermId).select("season").lean();
+  const allowedSeasons = offering.course?.offeringSeasons || [];
+  if (term && allowedSeasons.length > 0 && !allowedSeasons.includes(term.season)) {
+    throw new OfferingError(
+      `${offering.course.code} is not offered in the ${term.season} season according to the MET and DMET curriculum sheet.`,
       409
     );
   }

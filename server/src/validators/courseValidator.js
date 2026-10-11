@@ -1,4 +1,5 @@
 const Joi = require("joi");
+const { objectId, runValidation } = require("./commonValidator");
 
 // A course's credit hours are its lecture + tutorial + lab hours, capped at 8.
 const MAX_CREDIT_HOURS = 8;
@@ -41,6 +42,15 @@ const courseSchema = Joi.object({
   tutorialHours: Joi.number().min(0).max(MAX_CREDIT_HOURS).default(0),
   labHours: Joi.number().min(0).max(MAX_CREDIT_HOURS).default(0),
   prerequisites: Joi.array().items(Joi.string().hex().length(24)).default([]),
+}).custom((values, helpers) => {
+  const totalHours =
+    Number(values.lectureHours || 0) +
+    Number(values.tutorialHours || 0) +
+    Number(values.labHours || 0);
+  if (Number(values.creditHours) !== totalHours) {
+    return helpers.message("Credit hours must equal lecture hours plus tutorial hours plus lab hours.");
+  }
+  return values;
 });
 
 // The CSV arrives as a JSON string rather than a multipart upload so that no
@@ -84,6 +94,17 @@ const updateCourseSchema = Joi.object({
   prerequisites: Joi.array().items(Joi.string().hex().length(24)),
 }).min(1);
 
+const courseListQuerySchema = Joi.object({
+  search: Joi.string().trim().min(1).max(80),
+  major: Joi.string().trim().uppercase().valid("CS", "DMET"),
+  recommendedSemester: Joi.number().integer().min(1).max(10),
+  courseType: Joi.string().trim().uppercase().valid("CORE", "ELECTIVE", "HUMA"),
+}).required();
+
+const importQuerySchema = Joi.object({
+  dryRun: Joi.boolean().default(false),
+}).required();
+
 const validate = (schema) => (req, res, next) => {
   const { error, value } = schema.validate(req.body, {
     abortEarly: false,
@@ -113,4 +134,11 @@ module.exports = {
   validateCreateCourse: validate(courseSchema),
   validateUpdateCourse: validate(updateCourseSchema),
   validateImportCourses: validate(importCoursesSchema),
+  validateCourseParams: runValidation(
+    Joi.object({ id: objectId.required() }).required(),
+    "params",
+    "Invalid course identifier."
+  ),
+  validateCourseListQuery: runValidation(courseListQuerySchema, "query"),
+  validateImportQuery: runValidation(importQuerySchema, "query"),
 };

@@ -12,9 +12,9 @@ const scheduleEntrySchema = new mongoose.Schema(
       ref: "CourseOffering",
       required: true,
     },
-    lectureGroupNumber: { type: Number },
-    tutorialGroupNumber: { type: Number },
-    labGroupNumber: { type: Number },
+    lectureGroupNumber: { type: Number, min: 1 },
+    tutorialGroupNumber: { type: Number, min: 1 },
+    labGroupNumber: { type: Number, min: 1 },
     creditHours: { type: Number, required: true, min: 0 },
     isMandatory: { type: Boolean, default: false },
     addedThroughExtraHours: { type: Boolean, default: false },
@@ -91,6 +91,21 @@ const scheduleSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+scheduleSchema.pre("validate", function () {
+  if (this.scheduleType === "STANDARD" && !this.standardScheduleTemplate) {
+    this.invalidate(
+      "standardScheduleTemplate",
+      "A standard schedule must reference its standard schedule template."
+    );
+  }
+  if (this.scheduleType === "ADVISING" && this.standardScheduleTemplate) {
+    this.invalidate(
+      "standardScheduleTemplate",
+      "An advising schedule cannot reference a standard schedule template."
+    );
+  }
+});
 
 scheduleSchema.index(
   { student: 1, academicTerm: 1 },

@@ -236,7 +236,6 @@ function HomePage() {
   const isAdministrator = user.role === "ADMINISTRATOR";
   const isAdvisingStaff = user.role === "ADVISOR" || user.role === "COORDINATOR";
   const isCoordinator = user.role === "COORDINATOR";
-  const isAdvisor = user.role === "ADVISOR";
   const isStudent = user.role === "STUDENT";
 
   const handleLogout = async () => {

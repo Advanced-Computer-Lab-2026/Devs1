@@ -1,5 +1,11 @@
 const Course = require("../models/Course");
+const CourseOffering = require("../models/CourseOffering");
+const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
+const Schedule = require("../models/Schedule");
+const AcademicRecord = require("../models/AcademicRecord");
 const { normalizeCourseCode, courseCodeKey } = require("../utils/courseCode");
+
+const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const findCourseWithCodeKey = async (code, excludeId = null) => {
   const key = courseCodeKey(code);
@@ -63,7 +69,7 @@ const getAllCourses = async (filters = {}) => {
   }
 
   if (filters.search) {
-    const searchRegex = new RegExp(filters.search.trim(), "i");
+    const searchRegex = new RegExp(escapeRegExp(filters.search.trim()), "i");
     query.$or = [{ code: searchRegex }, { name: searchRegex }];
   }
 
@@ -103,21 +109,35 @@ const updateCourse = async (courseId, updateData) => {
     throw error;
   }
 
-  // Recalculate creditHours if contact hours were changed without explicit creditHours
-  if (
-    updateData.creditHours === undefined &&
-    (updateData.lectureHours !== undefined ||
-      updateData.tutorialHours !== undefined ||
-      updateData.labHours !== undefined)
-  ) {
-    const current = await Course.findById(courseId);
-    if (current) {
-      const lec = updateData.lectureHours !== undefined ? Number(updateData.lectureHours) : current.lectureHours;
-      const tut = updateData.tutorialHours !== undefined ? Number(updateData.tutorialHours) : current.tutorialHours;
-      const lab = updateData.labHours !== undefined ? Number(updateData.labHours) : current.labHours;
-      updateData.creditHours = (Number(lec) || 0) + (Number(tut) || 0) + (Number(lab) || 0);
-    }
+  const current = await Course.findById(courseId).lean();
+  if (!current) {
+    const error = new Error("Course not found.");
+    error.statusCode = 404;
+    throw error;
   }
+
+  // Validate against the complete post-update document. A partial update must
+  // not be able to leave credit hours inconsistent with the contact hours.
+  const mergedHours = {
+    lectureHours: updateData.lectureHours !== undefined ? updateData.lectureHours : current.lectureHours,
+    tutorialHours: updateData.tutorialHours !== undefined ? updateData.tutorialHours : current.tutorialHours,
+    labHours: updateData.labHours !== undefined ? updateData.labHours : current.labHours,
+  };
+  const calculatedCreditHours =
+    Number(mergedHours.lectureHours || 0) +
+    Number(mergedHours.tutorialHours || 0) +
+    Number(mergedHours.labHours || 0);
+  if (updateData.creditHours !== undefined && Number(updateData.creditHours) !== calculatedCreditHours) {
+    const error = new Error("Credit hours must equal lecture hours plus tutorial hours plus lab hours.");
+    error.statusCode = 400;
+    throw error;
+  }
+  updateData = {
+    ...updateData,
+    ...("lectureHours" in updateData || "tutorialHours" in updateData || "labHours" in updateData
+      ? { creditHours: calculatedCreditHours }
+      : {}),
+  };
 
   let updated;
   try {
@@ -146,6 +166,23 @@ const updateCourse = async (courseId, updateData) => {
 };
 
 const deleteCourse = async (courseId) => {
+  const [offeringCount, templateCount, scheduleCount, recordCount, prerequisiteCount] = await Promise.all([
+    CourseOffering.countDocuments({ course: courseId }),
+    StandardScheduleTemplate.countDocuments({ "courses.course": courseId }),
+    Schedule.countDocuments({ "entries.course": courseId }),
+    AcademicRecord.countDocuments({ course: courseId }),
+    Course.countDocuments({ prerequisites: courseId }),
+  ]);
+
+  const references = offeringCount + templateCount + scheduleCount + recordCount;
+  if (references > 0) {
+    const error = new Error(
+      `Cannot delete this course because it is referenced by ${references} offering, schedule, template or academic record document(s).`
+    );
+    error.statusCode = 409;
+    throw error;
+  }
+
   const deleted = await Course.findByIdAndDelete(courseId);
   if (!deleted) {
     const error = new Error("Course not found.");

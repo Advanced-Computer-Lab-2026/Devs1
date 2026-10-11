@@ -12,9 +12,9 @@ const templateEntrySchema = new mongoose.Schema(
       ref: "CourseOffering",
       required: true,
     },
-    lectureGroupNumber: { type: Number },
-    tutorialGroupNumber: { type: Number },
-    labGroupNumber: { type: Number },
+    lectureGroupNumber: { type: Number, min: 1 },
+    tutorialGroupNumber: { type: Number, min: 1 },
+    labGroupNumber: { type: Number, min: 1 },
     creditHours: { type: Number, required: true, min: 0 },
   },
   { _id: false }
@@ -98,6 +98,25 @@ standardScheduleTemplateSchema.index({
   major: 1,
   semester: 1,
   publicationStatus: 1,
+});
+
+standardScheduleTemplateSchema.pre("validate", function () {
+  const seenCourses = new Set();
+  let totalCreditHours = 0;
+  for (const entry of this.courses || []) {
+    const courseId = String(entry.course);
+    if (seenCourses.has(courseId)) {
+      this.invalidate("courses", "A standard schedule template cannot contain the same course more than once.");
+    }
+    seenCourses.add(courseId);
+    totalCreditHours += Number(entry.creditHours || 0);
+  }
+  if (Number(this.registeredCreditHours || 0) !== totalCreditHours) {
+    this.invalidate(
+      "registeredCreditHours",
+      "Registered credit hours must equal the sum of the template courses."
+    );
+  }
 });
 
 module.exports = mongoose.model(

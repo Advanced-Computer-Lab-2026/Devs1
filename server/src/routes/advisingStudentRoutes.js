@@ -12,6 +12,12 @@ const {
   updateStudentSchedulingPreferences,
   requireActiveAdvisor,
 } = require("../controllers/advisingStudentController");
+const {
+  validateAdvisingListQuery,
+  validateAdvisingStudentParams,
+  validateTranscriptQuery,
+  validateSchedulingPreferencesBody,
+} = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
 
@@ -25,6 +31,7 @@ router.get(
   "/",
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
+  validateAdvisingListQuery,
   getAdvisingStudents
 );
 
@@ -34,7 +41,12 @@ router.get("/me/academic-history", requireRole("STUDENT"), getStudentAcademicHis
 router.get("/me/academic-history/pdf", requireRole("STUDENT"), downloadTranscriptPdf);
 
 // Requirement 55: transcript of one attended academic year (?academicYear=2024/2025).
-router.get("/me/transcript", requireRole("STUDENT"), getStudentTranscript);
+router.get(
+  "/me/transcript",
+  requireRole("STUDENT"),
+  validateTranscriptQuery,
+  getStudentTranscript
+);
 
 // Requirement 89: signed-in advising student views their wallet balance and transaction history.
 router.get("/me/wallet", requireRole("STUDENT"), getMyWallet);
@@ -48,11 +60,13 @@ router.get(
 router.post(
   "/me/scheduling-preferences",
   requireRole("STUDENT"),
+  validateSchedulingPreferencesBody,
   updateStudentSchedulingPreferences
 );
 router.put(
   "/me/scheduling-preferences",
   requireRole("STUDENT"),
+  validateSchedulingPreferencesBody,
   updateStudentSchedulingPreferences
 );
 
@@ -61,6 +75,7 @@ router.get(
   "/:studentId",
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
+  validateAdvisingStudentParams,
   getAdvisingStudent
 );
 
@@ -69,18 +84,22 @@ router.get(
   "/:studentId/academic-history",
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
+  validateAdvisingStudentParams,
   getStudentAcademicHistory
 );
 router.get(
   "/:studentId/transcript",
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateTranscriptQuery,
   getStudentTranscript
 );
 router.get(
   "/:studentId/academic-history/pdf",
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
+  validateAdvisingStudentParams,
   downloadTranscriptPdf
 );
 
@@ -89,18 +108,23 @@ router.get(
   "/:studentId/scheduling-preferences",
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
+  validateAdvisingStudentParams,
   getStudentSchedulingPreferences
 );
 router.post(
   "/:studentId/scheduling-preferences",
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateSchedulingPreferencesBody,
   updateStudentSchedulingPreferences
 );
 router.put(
   "/:studentId/scheduling-preferences",
   requireRole("ADVISOR", "COORDINATOR"),
   requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateSchedulingPreferencesBody,
   updateStudentSchedulingPreferences
 );
 

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getEligibleSwapGroups } from "../api/scheduleApi";
-import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import "./schedule.css";
 
@@ -69,9 +67,6 @@ function WeeklyScheduleView({ activities, title }) {
 
 // Requirement 34: Display eligible destination groups for whole-schedule swap
 export default function EligibleSwapGroupsPage() {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-
   const [swapData, setSwapData] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);

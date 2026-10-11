@@ -16,6 +16,8 @@ const httpError = (statusCode, message) => {
   return error;
 };
 
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 // Requirement 31: Access rules vary by role and schedule status.
 // - Normal Students see only their own PROCESSED schedule
 // - Advising Students see their own READY_FOR_STUDENT_REVIEW or PROCESSED schedules
@@ -112,7 +114,7 @@ const buildWeeklySchedule = async (schedule) => {
       registeredCreditHours: schedule.registeredCreditHours,
       courses: [],
       weeklyActivities: [],
-      daysOff: [],
+      daysOff: [...DAY_NAMES],
     };
   }
 
@@ -121,33 +123,38 @@ const buildWeeklySchedule = async (schedule) => {
   const courses = await Course.find({ _id: { $in: courseIds } }).lean();
   const courseMap = new Map(courses.map((c) => [String(c._id), c]));
 
-  // Fetch all course offerings for these courses in this term
-  const courseOfferings = await CourseOffering.find({
-    course: { $in: courseIds },
-    academicTerm: schedule.academicTerm,
-  }).lean();
-
-  // Index offerings by course for quick lookup
-  const offeringsByCourseCached = new Map();
-  courseOfferings.forEach((offering) => {
-    const courseId = String(offering.course);
-    if (!offeringsByCourseCached.has(courseId)) {
-      offeringsByCourseCached.set(courseId, offering);
-    }
-  });
+  // Resolve the exact offering stored on each schedule entry. Looking up the
+  // first offering by course could display a different legacy offering when a
+  // database contains historical data for the same course and term.
+  const offeringIds = [
+    ...new Set(schedule.entries.map((entry) => String(entry.courseOffering)).filter(Boolean)),
+  ];
+  const courseOfferings = await CourseOffering.find({ _id: { $in: offeringIds } }).lean();
+  const offeringById = new Map(
+    courseOfferings.map((offering) => [String(offering._id), offering])
+  );
 
   const dayOrder = { SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6 };
-  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const dayNames = DAY_NAMES;
 
   // Build courses summary and activities
   const coursesData = [];
   const activities = [];
+  const invalidReferences = [];
 
   for (const entry of schedule.entries) {
     const course = courseMap.get(String(entry.course));
-    const offering = offeringsByCourseCached.get(String(entry.course));
+    const offering = offeringById.get(String(entry.courseOffering));
 
-    if (!course || !offering) continue;
+    if (
+      !course ||
+      !offering ||
+      String(offering.course) !== String(entry.course) ||
+      String(offering.academicTerm) !== String(schedule.academicTerm)
+    ) {
+      invalidReferences.push(String(entry.course));
+      continue;
+    }
 
     // Add course summary
     coursesData.push({
@@ -206,6 +213,7 @@ const buildWeeklySchedule = async (schedule) => {
           courseCode: course.code,
           courseName: course.name,
           type: "TUTORIAL",
+          frequency: tutorialGroup.frequency || "WEEKLY",
           day: tutorialGroup.day,
           dayIndex: dayOrder[tutorialGroup.day] || 0,
           dayName: dayNames[dayOrder[tutorialGroup.day] || 0],
@@ -228,6 +236,7 @@ const buildWeeklySchedule = async (schedule) => {
           courseCode: course.code,
           courseName: course.name,
           type: "LAB",
+          frequency: labGroup.frequency || "WEEKLY",
           day: labGroup.day,
           dayIndex: dayOrder[labGroup.day] || 0,
           dayName: dayNames[dayOrder[labGroup.day] || 0],
@@ -238,6 +247,13 @@ const buildWeeklySchedule = async (schedule) => {
         });
       });
     }
+  }
+
+  if (invalidReferences.length > 0) {
+    throw httpError(
+      409,
+      "This schedule contains a course or offering reference that no longer matches the selected academic term. It must be repaired before it can be displayed."
+    );
   }
 
   // Sort activities by day and then by start time
@@ -293,7 +309,7 @@ const getStudentSchedule = async (viewer, studentId) => {
       registeredCreditHours: 0,
       courses: [],
       weeklyActivities: [],
-      daysOff: [],
+      daysOff: [...DAY_NAMES],
       message: "No schedule assigned for the current academic term.",
     };
   }
@@ -447,13 +463,16 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     throw httpError(404, "Course not found.");
   }
 
-  // Fetch course offering for this term
-  const courseOffering = await CourseOffering.findOne({
-    course: courseId,
-    academicTerm: currentTerm._id,
-  }).lean();
+  // Resolve the exact offering stored on the student's schedule entry. This
+  // preserves historical schedules if another offering for the same course is
+  // ever present in the database.
+  const courseOffering = await CourseOffering.findById(scheduleEntry.courseOffering).lean();
 
-  if (!courseOffering) {
+  if (
+    !courseOffering ||
+    String(courseOffering.course) !== String(courseId) ||
+    String(courseOffering.academicTerm) !== String(currentTerm._id)
+  ) {
     throw httpError(404, "No offering found for this course in the current academic term.");
   }
 
@@ -616,17 +635,36 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
 
   // Determine current group number if schedule is standard
   let currentGroupNumber = null;
+  let currentTemplate = null;
   if (currentSchedule.scheduleType === "STANDARD") {
-    // Try to find the template for this student's current schedule
-    const currentTemplate = await StandardScheduleTemplate.findOne({
-      academicTerm: currentTerm._id,
-      major: student.major,
-      semester: student.currentSemester,
-      publicationStatus: "PUBLISHED",
-    });
+    // The schedule stores the exact template used for this student. Looking
+    // up an arbitrary template for the same cohort can report the wrong group.
+    currentTemplate = currentSchedule.standardScheduleTemplate
+      ? await StandardScheduleTemplate.findById(
+          currentSchedule.standardScheduleTemplate
+        ).lean()
+      : null;
     if (currentTemplate) {
       currentGroupNumber = currentTemplate.groupNumber;
     }
+  }
+
+  if (currentSchedule.scheduleType !== "STANDARD" || !currentTemplate) {
+    return {
+      studentId: String(student._id),
+      studentGucId: student.studentId,
+      academicTerm: {
+        id: String(currentTerm._id),
+        academicYear: currentTerm.academicYear,
+        season: currentTerm.season,
+      },
+      currentScheduleType: currentSchedule.scheduleType,
+      currentGroupNumber,
+      studentCourseCodeSet: [],
+      eligibleGroups: [],
+      message:
+        "Only a processed standard schedule with an assigned published template can be used for whole-schedule swaps.",
+    };
   }
 
   // Find all published standard schedule templates for same term/major/semester
@@ -711,7 +749,17 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       const course = courseMap.get(String(entry.course));
       const offering = offeringMap.get(String(entry.courseOffering));
 
-      if (!course || !offering || offering.publicationStatus !== "PUBLISHED") {
+      const seasonAllowed =
+        !course?.offeringSeasons?.length ||
+        course.offeringSeasons.includes(currentTerm.season);
+
+      if (
+        !course ||
+        !offering ||
+        offering.publicationStatus !== "PUBLISHED" ||
+        String(offering.academicTerm) !== String(currentTerm._id) ||
+        !seasonAllowed
+      ) {
         complete = false;
         continue;
       }

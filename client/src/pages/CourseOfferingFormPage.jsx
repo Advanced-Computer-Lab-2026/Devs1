@@ -585,14 +585,17 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         setFeedbackType("success");
         setMessage("Course offering updated successfully.");
       } else {
-        await createCourseOffering(buildPayload());
+        const response = await createCourseOffering(buildPayload());
         if (modal) {
-          onCreated?.();
+          onCreated?.(response.data.offering);
           return;
         }
         navigate("/admin/course-offerings", {
           replace: true,
-          state: { message: "Course offering created successfully." },
+          state: {
+            message: "Course offering created successfully.",
+            academicTerm: response.data.offering.academicTerm,
+          },
         });
         return;
       }

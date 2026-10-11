@@ -5,6 +5,9 @@ const {
   validateCreateCourse,
   validateUpdateCourse,
   validateImportCourses,
+  validateCourseParams,
+  validateCourseListQuery,
+  validateImportQuery,
 } = require("../validators/courseValidator");
 const {
   importCourses,
@@ -20,8 +23,8 @@ const router = express.Router();
 router.use(authMiddleware);
 
 // Catalogue viewing (students, advisors, admins)
-router.get("/", getCourses);
-router.get("/:id", getCourseById);
+router.get("/", validateCourseListQuery, getCourses);
+router.get("/:id", validateCourseParams, getCourseById);
 
 // Requirement 128: bulk import from a CSV file. Registered as a literal path
 // so it is never captured by the "/:id" route above. Add ?dryRun=true to
@@ -29,6 +32,7 @@ router.get("/:id", getCourseById);
 router.post(
   "/import",
   requireRole("ADMINISTRATOR"),
+  validateImportQuery,
   validateImportCourses,
   importCourses
 );
@@ -44,6 +48,7 @@ router.post(
 router.put(
   "/:id",
   requireRole("ADMINISTRATOR"),
+  validateCourseParams,
   validateUpdateCourse,
   updateCourse
 );
@@ -51,6 +56,7 @@ router.put(
 router.delete(
   "/:id",
   requireRole("ADMINISTRATOR"),
+  validateCourseParams,
   deleteCourse
 );
 

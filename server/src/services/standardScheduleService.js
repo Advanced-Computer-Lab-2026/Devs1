@@ -367,6 +367,23 @@ const assignNormalStudent = async (coordinatorUser, studentId, templateId) => {
     );
   }
 
+  // Revalidate legacy templates at assignment time as well as at creation and
+  // edit time. This prevents an old template from bypassing current catalogue
+  // season and published-offering rules.
+  await validateStandardScheduleTemplateData(
+    {
+      academicTerm: template.academicTerm,
+      major: template.major,
+      semester: template.semester,
+      studyGroup: template.studyGroup,
+      groupNumber: template.groupNumber,
+      courses: template.courses,
+      publicationStatus: template.publicationStatus,
+      name: template.name,
+    },
+    template._id
+  );
+
   // 5. Must match student's major and current semester
   if (student.major !== template.major || Number(student.currentSemester) !== Number(template.semester)) {
     throw httpError(

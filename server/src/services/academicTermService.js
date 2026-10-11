@@ -1,4 +1,8 @@
 const AcademicTerm = require("../models/AcademicTerm");
+const CourseOffering = require("../models/CourseOffering");
+const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
+const Schedule = require("../models/Schedule");
+const AcademicRecord = require("../models/AcademicRecord");
 
 const createAcademicTerm = async (termData) => {
   const existingTerm = await AcademicTerm.findOne({
@@ -54,37 +58,50 @@ const getCurrentActiveAcademicTerm = async (referenceDate = new Date()) => {
 };
 
 const updateAcademicTerm = async (termId, updateData) => {
+  const current = await AcademicTerm.findById(termId);
+  if (!current) {
+    const error = new Error("Academic term not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const merged = { ...current.toObject(), ...updateData };
   if (updateData.academicYear || updateData.season) {
     const existing = await AcademicTerm.findOne({
       _id: { $ne: termId },
-      academicYear: updateData.academicYear,
-      season: updateData.season,
+      academicYear: merged.academicYear,
+      season: merged.season,
     });
     if (existing) {
       const error = new Error(
-        `Another academic term for ${updateData.season} ${updateData.academicYear} already exists.`
+        `Another academic term for ${merged.season} ${merged.academicYear} already exists.`
       );
       error.statusCode = 409;
       throw error;
     }
   }
 
-  const updated = await AcademicTerm.findByIdAndUpdate(
-    termId,
-    { $set: updateData },
-    { new: true, runValidators: true }
-  );
-
-  if (!updated) {
-    const error = new Error("Academic term not found.");
-    error.statusCode = 404;
-    throw error;
-  }
-
-  return updated;
+  Object.assign(current, updateData);
+  await current.save();
+  return current;
 };
 
 const deleteAcademicTerm = async (termId) => {
+  const [offeringCount, templateCount, scheduleCount, recordCount] = await Promise.all([
+    CourseOffering.countDocuments({ academicTerm: termId }),
+    StandardScheduleTemplate.countDocuments({ academicTerm: termId }),
+    Schedule.countDocuments({ academicTerm: termId }),
+    AcademicRecord.countDocuments({ academicTerm: termId }),
+  ]);
+  const references = offeringCount + templateCount + scheduleCount + recordCount;
+  if (references > 0) {
+    const error = new Error(
+      `Cannot delete this academic term because it is referenced by ${references} offering, schedule, template or academic record document(s).`
+    );
+    error.statusCode = 409;
+    throw error;
+  }
+
   const deleted = await AcademicTerm.findByIdAndDelete(termId);
   if (!deleted) {
     const error = new Error("Academic term not found.");

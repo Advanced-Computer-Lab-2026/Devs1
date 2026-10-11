@@ -1,8 +1,10 @@
 const Joi = require("joi");
+const { objectId, runValidation } = require("./commonValidator");
 
 const academicTermSchema = Joi.object({
-  academicYear: Joi.string().trim().required().messages({
+  academicYear: Joi.string().trim().pattern(/^\d{4}\/\d{4}$/).required().messages({
     "string.empty": "Academic year is required.",
+    "string.pattern.base": "Academic year must use the YYYY/YYYY format.",
     "any.required": "Academic year is required.",
   }),
   season: Joi.string()
@@ -82,7 +84,7 @@ const academicTermSchema = Joi.object({
 });
 
 const updateAcademicTermSchema = Joi.object({
-  academicYear: Joi.string().trim(),
+  academicYear: Joi.string().trim().pattern(/^\d{4}\/\d{4}$/),
   season: Joi.string().valid("WINTER", "SPRING", "SUMMER"),
   termStartDate: Joi.date().iso(),
   termEndDate: Joi.date().iso(),
@@ -152,8 +154,14 @@ const validate = (schema) => (req, res, next) => {
 
 const validateCreateAcademicTerm = validate(academicTermSchema);
 const validateUpdateAcademicTerm = validate(updateAcademicTermSchema);
+const validateAcademicTermParams = runValidation(
+  Joi.object({ id: objectId.required() }).required(),
+  "params",
+  "Invalid academic term identifier."
+);
 
 module.exports = {
   validateCreateAcademicTerm,
   validateUpdateAcademicTerm,
+  validateAcademicTermParams,
 };

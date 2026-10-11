@@ -1,0 +1,67 @@
+const Joi = require("joi");
+const { objectId, studentId, academicYear, runValidation } = require("./commonValidator");
+
+const WORKFLOW_STATUSES = [
+  "NOT_STARTED",
+  "DRAFT",
+  "REOPENED",
+  "READY_FOR_STUDENT_REVIEW",
+  "CHANGE_REQUEST_PENDING",
+  "PENDING_APPROVAL",
+  "AWAITING_PAYMENT_CHOICE",
+  "DEFERRED_TO_NEXT_INSTALLMENT",
+  "READY_TO_PROCESS",
+  "PROCESSED",
+];
+
+const PENDING_REQUEST_TYPES = ["SLOT_CHANGE", "MANDATORY_REMOVAL", "EXTRA_HOURS"];
+const ADVISING_REASONS = [
+  "PROBATION",
+  "MORE_THAN_TWO_FAILED_COURSES",
+  "UNATTENDED_COURSES",
+  "UNDECLARED_MAJOR",
+  "TRANSFER_STUDENT",
+];
+
+const listQuery = Joi.object({
+  search: Joi.string().trim().max(100),
+  advisor: Joi.alternatives().try(Joi.string().valid("me", "unassigned"), objectId),
+  major: Joi.string().trim().uppercase().valid("CS", "DMET"),
+  advisingReason: Joi.string().valid(...ADVISING_REASONS),
+  scheduleStatus: Joi.string().valid(...WORKFLOW_STATUSES),
+  pendingRequestType: Joi.string().valid("NONE", ...PENDING_REQUEST_TYPES),
+}).required();
+
+const preferenceSchema = Joi.object({
+  type: Joi.string()
+    .valid(
+      "PREFERRED_DAY",
+      "AVOIDED_DAY",
+      "PREFERRED_TIME_RANGE",
+      "AVOIDED_TIME_RANGE",
+      "PREFERRED_GROUP",
+      "DESIRED_DAY_OFF"
+    )
+    .required(),
+  value: Joi.any().required(),
+  priority: Joi.number().integer().min(1).max(100),
+}).required();
+
+const preferencesBody = Joi.object({
+  preferences: Joi.array().items(preferenceSchema).max(50).required(),
+  note: Joi.string().trim().max(2000).allow("", null).default(""),
+}).required();
+
+module.exports = {
+  validateAdvisingListQuery: runValidation(listQuery, "query"),
+  validateAdvisingStudentParams: runValidation(
+    Joi.object({ studentId: studentId.required() }).required(),
+    "params",
+    "Invalid advising student identifier."
+  ),
+  validateTranscriptQuery: runValidation(
+    Joi.object({ academicYear }).required(),
+    "query"
+  ),
+  validateSchedulingPreferencesBody: runValidation(preferencesBody, "body"),
+};
