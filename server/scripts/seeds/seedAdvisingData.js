@@ -8,6 +8,8 @@ const Student = require("../../src/models/Student");
 const Advisor = require("../../src/models/Advisor");
 const AdvisorAssignment = require("../../src/models/AdvisorAssignment");
 const AcademicRecord = require("../../src/models/AcademicRecord");
+const Course = require("../../src/models/Course");
+const CourseOffering = require("../../src/models/CourseOffering");
 const Schedule = require("../../src/models/Schedule");
 const WalletTransaction = require("../../src/models/WalletTransaction");
 const MandatoryCourseRemovalRequest = require("../../src/models/MandatoryCourseRemovalRequest");
@@ -30,6 +32,17 @@ const SCHEDULE_STATUS_BY_STUDENT = {
   "61-10006": "READY_TO_PROCESS",
   "61-10007": "AWAITING_PAYMENT_CHOICE",
   "61-10009": "REOPENED",
+};
+
+// Keep representative registered courses on the review-ready and processed
+// fixtures so schedule, course-summary, detail, and download flows have real
+// offering-backed data after a fresh seed.
+const SCHEDULE_COURSE_BY_STUDENT = {
+  "61-10001": "CSEN 701",
+  "61-10005": "CSEN 701",
+  "61-10003": "CSEN 701",
+  "61-10004": "MATH 501",
+  "61-10006": "MATH 501",
 };
 
 // Left without an advisor so the list shows an unassigned student.
@@ -139,6 +152,39 @@ const findOutstandingFailure = async (studentId) => {
   );
 };
 
+const buildSampleSchedule = async (student, academicTerm) => {
+  const code = SCHEDULE_COURSE_BY_STUDENT[student.studentId];
+  if (!code) return null;
+
+  const course = await Course.findOne({ code }).lean();
+  const offering = course
+    ? await CourseOffering.findOne({
+        course: course._id,
+        academicTerm: academicTerm._id,
+        publicationStatus: "PUBLISHED",
+      }).lean()
+    : null;
+  if (!course || !offering) return null;
+
+  const lecture = offering.groups.find(
+    (group) => group.type === "LECTURE" && (!group.major || group.major === student.major)
+  );
+  const tutorial = offering.groups.find(
+    (group) => group.type === "TUTORIAL" && (!group.major || group.major === student.major)
+  );
+  if (!lecture || (course.tutorialHours > 0 && !tutorial)) return null;
+
+  const entry = {
+    course: course._id,
+    courseOffering: offering._id,
+    lectureGroupNumber: lecture.groupNumber,
+    ...(tutorial ? { tutorialGroupNumber: tutorial.groupNumber } : {}),
+    creditHours: course.creditHours,
+    isMandatory: true,
+  };
+  return { entries: [entry], registeredCreditHours: course.creditHours };
+};
+
 const seedAdvisingData = async () => {
   await mongoose.connect(process.env.MONGODB_URI);
 
@@ -178,11 +224,15 @@ const seedAdvisingData = async () => {
 
     const scheduleStatus = SCHEDULE_STATUS_BY_STUDENT[student.studentId];
     if (scheduleStatus) {
+      const sampleSchedule = await buildSampleSchedule(student, currentTerm);
       await Schedule.findOneAndUpdate(
         { student: student._id, academicTerm: currentTerm._id },
         {
-          $set: { status: scheduleStatus },
-          $setOnInsert: { scheduleType: "ADVISING", entries: [], registeredCreditHours: 0 },
+          $set: {
+            status: scheduleStatus,
+            ...(sampleSchedule || {}),
+          },
+          $setOnInsert: { scheduleType: "ADVISING" },
         },
         { upsert: true, returnDocument: "after", runValidators: true }
       );
