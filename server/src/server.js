@@ -6,17 +6,7 @@ dns.setServers(["8.8.8.8", "1.1.1.1"]); //bypasses any dns blocking to be able t
 const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/database");
-const authRoutes = require("./routes/authRoutes");
-const catalogueRoutes = require("./routes/catalogueRoutes");
-const courseOfferingRoutes = require("./routes/courseOfferingRoutes");
-const academicTermRoutes = require("./routes/academicTermRoutes");
-const courseRoutes = require("./routes/courseRoutes");
-const advisingStudentRoutes = require("./routes/advisingStudentRoutes");
-const coordinatorRoutes = require("./routes/coordinatorRoutes");
-const scheduleRoutes = require("./routes/scheduleRoutes");
-const standardScheduleRoutes = require("./routes/standardScheduleRoutes");
-const profileRoutes = require("./routes/profileRoutes");
-const notificationRoutes = require("./routes/notificationRoutes");
+const mountApiRoutes = require("./routes");
 const app = express();
 
 
@@ -25,17 +15,7 @@ app.use(cors());
 // (requirement 128) can be uploaded. CSV is sent as a JSON string, so the body
 // is slightly larger than the file itself.
 app.use(express.json({ limit: "5mb" }));
-app.use("/api/auth", authRoutes);
-app.use("/api/catalogue", catalogueRoutes);
-app.use("/api/course-offerings", courseOfferingRoutes);
-app.use("/api/academic-terms", academicTermRoutes);
-app.use("/api/courses", courseRoutes);
-app.use("/api/advising-students", advisingStudentRoutes);
-app.use("/api/coordinator", coordinatorRoutes);
-app.use("/api/schedules", scheduleRoutes);
-app.use("/api/standard-schedules", standardScheduleRoutes);
-app.use("/api/profile", profileRoutes);
-app.use("/api/notifications", notificationRoutes);
+mountApiRoutes(app);
 
 const PORT = process.env.PORT || 5000;
 

@@ -3,8 +3,8 @@
 // Every course each student took, semester by semester, with its grades. Edit
 // this file by hand, then check it and load it into the database:
 //
-//   node seedTranscripts.js --check   validate only, writes nothing
-//   node seedTranscripts.js           replace these students' academic records
+//   node scripts/seeds/seedTranscripts.js --check   validate only, writes nothing
+//   node scripts/seeds/seedTranscripts.js           replace these students' academic records
 //
 // Semester 1 is taken in firstTerm, which must be a Winter term, and every later
 // semester in the next regular term: odd semesters are in Winter and even ones

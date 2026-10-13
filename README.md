@@ -217,11 +217,16 @@ Examples include:
 
 ```powershell
 cd server
-node seedDatabase.js
-node seedAcademicTerms.js
-node seedCourses.js
-node seedAdvisingData.js
+node scripts/seeds/seedDatabase.js
+node scripts/seeds/seedAcademicTerms.js
+node scripts/seeds/seedCourses.js
+node scripts/seeds/seedAdvisingData.js
 ```
+
+Development scripts are grouped under `server/scripts`: seeders are in
+`scripts/seeds`, data migrations and reconciliation tools are in
+`scripts/migrations`, and requirement-focused test suites are in
+`scripts/tests`.
 
 ### Run the application
 

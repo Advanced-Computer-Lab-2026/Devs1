@@ -1,0 +1,190 @@
+import { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import {
+  getApiErrorMessage,
+  requestPasswordReset,
+  resetPassword,
+} from "../../api/authApi";
+import { useAuth } from "../../context/useAuth";
+import BrandMark from "../../components/BrandMark";
+
+function AuthLayout({ children, title, description, descriptionAction }) {
+  return (
+    <main className="auth-shell">
+      <section className="auth-visual" aria-label="University Schedule Management System">
+        <div className="visual-topline"><BrandMark /><span>University Schedule<br />Management System</span></div>
+        <div className="visual-copy">
+          <p className="kicker">GUC · ONE CAMPUS VIEW</p>
+          <h1>Make room for<br /><em>what matters.</em></h1>
+          <p>Schedules, courses, and campus access gathered in one calm place.</p>
+        </div>
+        <div className="schedule-preview" aria-hidden="true">
+          <div className="preview-bar"><span>My schedule</span><span>Week 04</span></div>
+          <div className="preview-grid">
+            <span>08:00</span><i /><i /><i /><span>10:00</span><b /><i /><i /><span>12:00</span><i /><b /><i />
+          </div>
+        </div>
+        <div className="visual-footer">Secure access for every GUC account</div>
+      </section>
+
+      <section className="auth-area">
+        <div className="auth-card">
+          <div className="mobile-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div>
+          <h2>{title}</h2>
+          <div className="form-description-row">
+            <p className="form-description">{description}</p>
+            {descriptionAction}
+          </div>
+          {children}
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function Feedback({ message, type = "error" }) {
+  return message ? (
+    <p className={`feedback feedback-${type}`} role={type === "error" ? "alert" : "status"}>{message}</p>
+  ) : null;
+}
+
+function ThemeControl({ theme, onChange }) {
+  return (
+    <div className="theme-control auth-theme-control" aria-label="Choose interface theme">
+      <button type="button" className={theme === "light" ? "active" : ""} onClick={() => onChange("light")} aria-label="Use light theme">☼</button>
+      <button type="button" className={theme === "dark" ? "active" : ""} onClick={() => onChange("dark")} aria-label="Use dark theme">☾</button>
+    </div>
+  );
+}
+
+export function LoginPage({ theme, setTheme }) {
+  const { login, isAuthenticated } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [message, setMessage] = useState(location.state?.message || "");
+  const [messageType, setMessageType] = useState("success");
+  const [loading, setLoading] = useState(false);
+
+  if (isAuthenticated) return <Navigate to="/home" replace />;
+
+  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setMessage("");
+    setLoading(true);
+    try {
+      await login(form.email, form.password);
+      navigate("/home", { replace: true });
+    } catch (error) {
+      setMessageType("error");
+      setMessage(getApiErrorMessage(error, "Unable to log in. Please check your details."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthLayout
+      title="Welcome back."
+      description="Sign in with your GUC credentials to continue."
+      descriptionAction={<ThemeControl theme={theme} onChange={setTheme} />}
+    >
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label htmlFor="email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
+        <input id="email" name="email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={form.email} onChange={update} required />
+        <label htmlFor="password">Password <span className="required-marker" aria-hidden="true">*</span></label>
+        <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={update} required />
+        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
+      </form>
+      <Feedback message={message} type={messageType} />
+      <Link className="text-link centered-link" to="/forgot-password">Forgot password?</Link>
+    </AuthLayout>
+  );
+}
+
+export function ForgotPasswordPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setMessage("");
+    setLoading(true);
+    try {
+      await requestPasswordReset(email);
+      navigate("/reset-password", { state: { email } });
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to request a password reset."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <AuthLayout title="Reset access." description="We will send a one-time code to your GUC email.">
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label htmlFor="reset-email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
+        <input id="reset-email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
+      </form>
+      <Feedback message={message} />
+      <Link className="text-link centered-link" to="/login">Back to login</Link>
+    </AuthLayout>
+  );
+}
+
+export function ResetPasswordPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ email: location.state?.email || "", otp: "", newPassword: "", confirmPassword: "" });
+  const [message, setMessage] = useState("");
+  const [success, setSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (form.newPassword !== form.confirmPassword) {
+      setMessage("Passwords do not match.");
+      return;
+    }
+    setMessage("");
+    setLoading(true);
+    try {
+      await resetPassword(form.email, form.otp, form.newPassword);
+      setSuccess(true);
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to reset your password."));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (success) {
+    return (
+      <AuthLayout title="You are all set." description="Your password has been updated successfully.">
+        <div className="success-panel"><span className="success-icon">✓</span><p>You can now sign in with your new password.</p></div>
+        <button className="primary-button" type="button" onClick={() => navigate("/login", { replace: true, state: { message: "Password reset successful. You can now log in." } })}>Return to login <span aria-hidden="true">→</span></button>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password.">
+      <form className="auth-form" onSubmit={handleSubmit}>
+        <label htmlFor="otp">One-time password <span className="required-marker" aria-hidden="true">*</span></label>
+        <input id="otp" name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" placeholder="000000" value={form.otp} onChange={update} required />
+        <label htmlFor="new-password">New password <span className="required-marker" aria-hidden="true">*</span></label>
+        <input id="new-password" name="newPassword" type="password" autoComplete="new-password" placeholder="Choose a new password" value={form.newPassword} onChange={update} required />
+        <label htmlFor="confirm-password">Confirm password <span className="required-marker" aria-hidden="true">*</span></label>
+        <input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Repeat your new password" value={form.confirmPassword} onChange={update} required />
+        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
+      </form>
+      <Feedback message={message} />
+      <Link className="text-link centered-link" to="/login">Back to login</Link>
+    </AuthLayout>
+  );
+}
