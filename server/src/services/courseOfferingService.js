@@ -5,6 +5,7 @@ const CourseOffering = require("../models/CourseOffering");
 const Schedule = require("../models/Schedule");
 const Student = require("../models/Student");
 const { semesterForMajor } = require("./curriculumService");
+const { isAllowedSlotTimePair } = require("../constants/slotTimes");
 
 const COMPONENT_TYPES = ["LECTURE", "TUTORIAL", "LAB"];
 
@@ -440,6 +441,12 @@ const assertGroupsAreValid = (groups) => {
 
     if (group.type !== "LECTURE" && group.frequency === "BIWEEKLY") {
       throw new OfferingError("Only lecture slots can be biweekly; tutorials and labs must be weekly.");
+    }
+
+    if (!isAllowedSlotTimePair(group.startTime, group.endTime)) {
+      throw new OfferingError(
+        `${describeGroup(group)} must use one of the approved timetable pairs: 08:15–09:45, 10:00–11:30, 11:45–13:15, 13:45–15:15, or 15:45–17:15.`
+      );
     }
 
     if (timeToMinutes(group.endTime) <= timeToMinutes(group.startTime)) {

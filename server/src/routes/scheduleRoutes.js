@@ -6,12 +6,19 @@ const {
   getRegisteredCourses,
   getCourseDetails,
   getEligibleSwapGroupsList,
+  getOpenEligibleSwapRequestsList,
+  getMySwapRequestsList,
+  createWholeScheduleSwapRequest,
+  completeWholeScheduleSwapRequest,
+  withdrawWholeScheduleSwapRequest,
   downloadSchedulePdf,
 } = require("../controllers/scheduleController");
 const {
   validateScheduleStudentParams,
   validateScheduleCourseParams,
   validateScheduleStudentCourseParams,
+  validateSwapRequestBody,
+  validateSwapRequestParams,
 } = require("../validators/scheduleValidator");
 
 const router = express.Router();
@@ -25,6 +32,27 @@ router.get(
   "/me/current",
   requireRole("STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
   getCurrentSchedule
+);
+
+router.post(
+  "/me/swap-requests",
+  requireRole("STUDENT"),
+  validateSwapRequestBody,
+  createWholeScheduleSwapRequest
+);
+
+router.post(
+  "/me/swap-requests/:requestId/complete",
+  requireRole("STUDENT"),
+  validateSwapRequestParams,
+  completeWholeScheduleSwapRequest
+);
+
+router.delete(
+  "/me/swap-requests/:requestId",
+  requireRole("STUDENT"),
+  validateSwapRequestParams,
+  withdrawWholeScheduleSwapRequest
 );
 
 // Requirement 49: Signed-in student downloads their own processed schedule as a PDF
@@ -76,6 +104,20 @@ router.get(
   "/me/swap-groups",
   requireRole("STUDENT"),
   getEligibleSwapGroupsList
+);
+
+// Requirement 37: view open requests eligible for the signed-in normal student.
+router.get(
+  "/me/swap-requests/open",
+  requireRole("STUDENT"),
+  getOpenEligibleSwapRequestsList
+);
+
+// Requirement 39: view the signed-in normal student's submitted/completed requests.
+router.get(
+  "/me/swap-requests",
+  requireRole("STUDENT"),
+  getMySwapRequestsList
 );
 
 module.exports = router;

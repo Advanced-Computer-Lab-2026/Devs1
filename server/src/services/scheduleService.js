@@ -1,8 +1,10 @@
+const mongoose = require("mongoose");
 const Student = require("../models/Student");
 const Schedule = require("../models/Schedule");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
+const WholeScheduleSwapRequest = require("../models/WholeScheduleSwapRequest");
 const Advisor = require("../models/Advisor");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const AcademicTerm = require("../models/AcademicTerm");
@@ -15,6 +17,8 @@ const httpError = (statusCode, message) => {
   error.statusCode = statusCode;
   return error;
 };
+
+const withSession = (query, session) => (session ? query.session(session) : query);
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const groupBelongsToMajor = (group, major) => !group.major || group.major === major;
@@ -729,6 +733,9 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     if (currentTemplate && String(template._id) === String(currentTemplate._id)) {
       continue;
     }
+    if (currentGroupNumber !== null && Number(template.groupNumber) === Number(currentGroupNumber)) {
+      continue;
+    }
 
     // Extract course codes from template
     const templateCourseCodes = template.courses
@@ -933,10 +940,404 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
   };
 };
 
+// Requirement 37: show open swap requests that the signed-in normal student
+// can complete. The requester is deliberately represented only by schedule
+// data; identity fields are never returned.
+const requireNormalStudent = async (viewer, session) => {
+  if (viewer?.role !== "STUDENT") throw httpError(403, "Only normal students can use whole-schedule swaps.");
+  const student = await withSession(Student.findOne({ user: viewer.id }), session);
+  if (!student || student.studentType !== "NORMAL") {
+    throw httpError(403, "Only normal students can use whole-schedule swaps.");
+  }
+  return student;
+};
+
+const ensureSwapDeadlineOpen = (term, now = new Date()) => {
+  if (now > new Date(term.wholeScheduleSwapDeadline)) {
+    throw httpError(403, "The whole-schedule swap deadline has passed.");
+  }
+};
+
+const getProcessedStandardSwapContext = async (student, term, session) => {
+  const schedule = await withSession(
+    Schedule.findOne({ student: student._id, academicTerm: term._id }).lean(),
+    session
+  );
+  if (
+    !schedule || schedule.status !== "PROCESSED" || schedule.scheduleType !== "STANDARD" ||
+    !schedule.standardScheduleTemplate || !schedule.entries?.length
+  ) return null;
+
+  const template = await withSession(
+    StandardScheduleTemplate.findById(schedule.standardScheduleTemplate).lean(),
+    session
+  );
+  if (
+    !template || template.publicationStatus !== "PUBLISHED" ||
+    String(template.academicTerm) !== String(term._id) ||
+    template.major !== student.major || Number(template.semester) !== Number(student.currentSemester)
+  ) return null;
+
+  const scheduleCourseIds = schedule.entries.map((entry) => String(entry.course));
+  const templateCourseIds = template.courses.map((entry) => String(entry.course));
+  const uniqueScheduleIds = [...new Set(scheduleCourseIds)];
+  const uniqueTemplateIds = [...new Set(templateCourseIds)];
+  if (
+    scheduleCourseIds.length !== uniqueScheduleIds.length ||
+    templateCourseIds.length !== uniqueTemplateIds.length ||
+    uniqueScheduleIds.length !== uniqueTemplateIds.length ||
+    uniqueScheduleIds.some((id) => !uniqueTemplateIds.includes(id))
+  ) return null;
+
+  const courses = await withSession(
+    Course.find({ _id: { $in: uniqueScheduleIds } }).select("code").lean(),
+    session
+  );
+  if (courses.length !== uniqueScheduleIds.length) return null;
+  const courseCodes = courses.map((course) => String(course.code).trim().toUpperCase()).sort();
+  return { student, schedule, template, groupNumber: Number(template.groupNumber), courseCodes };
+};
+
+const buildSwapScheduleView = async (context) => {
+  if (!context) return null;
+  return buildWeeklySchedule(context.schedule);
+};
+
+const snapshotScheduleEntries = async (schedule) => {
+  const ids = [...new Set(schedule.entries.map((entry) => String(entry.course)))];
+  const courses = await Course.find({ _id: { $in: ids } }).select("code name").lean();
+  const courseMap = new Map(courses.map((course) => [String(course._id), course]));
+  if (courses.length !== ids.length) throw httpError(409, "A scheduled course is no longer available.");
+  return schedule.entries.map((entry) => {
+    const course = courseMap.get(String(entry.course));
+    return {
+      course: entry.course,
+      courseCode: course.code,
+      courseName: course.name,
+      courseOffering: entry.courseOffering,
+      lectureGroupNumber: entry.lectureGroupNumber,
+      tutorialGroupNumber: entry.tutorialGroupNumber,
+      labGroupNumber: entry.labGroupNumber,
+      creditHours: entry.creditHours,
+      isMandatory: Boolean(entry.isMandatory),
+      addedThroughExtraHours: Boolean(entry.addedThroughExtraHours),
+    };
+  });
+};
+
+const scheduleEntriesMatchSnapshot = (snapshot, entries) => {
+  const signature = (entry) => [
+    String(entry.course),
+    String(entry.courseOffering),
+    entry.lectureGroupNumber ?? null,
+    entry.tutorialGroupNumber ?? null,
+    entry.labGroupNumber ?? null,
+    Number(entry.creditHours || 0),
+  ].join("|");
+  const snapshotSignatures = (snapshot || []).map(signature).sort();
+  const currentSignatures = (entries || []).map(signature).sort();
+  return snapshotSignatures.length > 0 &&
+    snapshotSignatures.length === currentSignatures.length &&
+    snapshotSignatures.every((value, index) => value === currentSignatures[index]);
+};
+
+const createSwapRequest = async (viewer, data) => {
+  const student = await requireNormalStudent(viewer);
+  const currentTerm = await getCurrentActiveAcademicTerm();
+  if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
+  ensureSwapDeadlineOpen(currentTerm);
+
+  const desiredGroupNumbers = [...new Set(data.desiredGroupNumbers.map(Number))].sort((a, b) => a - b);
+  if (!desiredGroupNumbers.length) throw httpError(400, "Select at least one desired group.");
+
+  const existingOpenRequest = await WholeScheduleSwapRequest.findOne({ requester: student._id, status: "OPEN" }).lean();
+  if (existingOpenRequest) throw httpError(409, "You already have an active whole-schedule swap request.");
+
+  const context = await getProcessedStandardSwapContext(student, currentTerm);
+  if (!context) throw httpError(409, "A processed standard schedule is required to submit a swap request.");
+
+  const eligible = await getEligibleSwapGroups(viewer);
+  const eligibleGroupNumbers = new Set(
+    eligible.eligibleGroups.map((group) => Number(group.groupNumber)).filter((group) => group !== context.groupNumber)
+  );
+  const invalidGroups = desiredGroupNumbers.filter((group) => !eligibleGroupNumbers.has(group));
+  if (invalidGroups.length) {
+    throw httpError(400, `These destination groups are not eligible for your schedule: ${invalidGroups.join(", ")}.`);
+  }
+
+  const currentScheduleSnapshot = await snapshotScheduleEntries(context.schedule);
+  try {
+    const request = await WholeScheduleSwapRequest.create({
+      requester: student._id,
+      academicTerm: currentTerm._id,
+      currentTemplate: context.template._id,
+      currentGroupNumber: context.groupNumber,
+      desiredGroupNumbers,
+      currentScheduleSnapshot,
+      status: "OPEN",
+      submittedAt: new Date(),
+    });
+    return {
+      requestId: String(request._id),
+      status: request.status,
+      currentGroupNumber: request.currentGroupNumber,
+      desiredGroupNumbers: request.desiredGroupNumbers,
+      submittedAt: request.submittedAt,
+      academicTerm: { id: String(currentTerm._id), academicYear: currentTerm.academicYear, season: currentTerm.season },
+    };
+  } catch (error) {
+    if (error?.code === 11000) throw httpError(409, "You already have an active whole-schedule swap request.");
+    throw error;
+  }
+};
+
+const completeSwapRequest = async (viewer, requestId) => {
+  const student = await requireNormalStudent(viewer);
+  const session = await mongoose.startSession();
+  let result;
+  let deadlineFailure = null;
+  try {
+    await session.withTransaction(async () => {
+      const term = await getCurrentActiveAcademicTerm();
+      if (!term) throw httpError(503, "No active academic term is currently set. Please contact administration.");
+      const now = new Date();
+      const request = await WholeScheduleSwapRequest.findById(requestId).session(session);
+      if (!request) throw httpError(404, "Whole-schedule swap request not found.");
+      if (request.status !== "OPEN") throw httpError(409, `This swap request is ${request.status.toLowerCase()} and cannot be completed.`);
+      if (now > new Date(term.wholeScheduleSwapDeadline)) {
+        request.status = "EXPIRED";
+        request.expiredAt = now;
+        await request.save({ session });
+        deadlineFailure = httpError(403, "The whole-schedule swap deadline has passed; the request has expired.");
+        return;
+      }
+      if (String(request.academicTerm) !== String(term._id)) throw httpError(409, "This request does not belong to the active academic term.");
+      if (String(request.requester) === String(student._id)) throw httpError(400, "You cannot complete your own swap request.");
+
+      const completingStudent = await Student.findById(student._id).session(session);
+      if (!completingStudent || completingStudent.studentType !== "NORMAL") throw httpError(403, "Only normal students can complete a swap request.");
+      const requester = await Student.findById(request.requester).session(session);
+      if (!requester || requester.studentType !== "NORMAL") throw httpError(409, "The requester is no longer eligible for a normal-student swap.");
+      const requesterContext = await getProcessedStandardSwapContext(requester, term, session);
+      const completingContext = await getProcessedStandardSwapContext(completingStudent, term, session);
+      if (!requesterContext || !completingContext) throw httpError(409, "Both students must still have processed standard schedules in this term.");
+      if (
+        String(request.currentTemplate) !== String(requesterContext.template._id) ||
+        Number(request.currentGroupNumber) !== requesterContext.groupNumber
+      ) throw httpError(409, "The requester's current schedule changed after the request was submitted.");
+      if (!scheduleEntriesMatchSnapshot(request.currentScheduleSnapshot, requesterContext.schedule.entries)) {
+        throw httpError(409, "The requester's course or component assignments changed after the request was submitted.");
+      }
+      if (!request.desiredGroupNumbers.includes(completingContext.groupNumber)) {
+        throw httpError(403, "Your current group is not one of this requester's desired groups.");
+      }
+      if (!sameCourseCodeSet(requesterContext.courseCodes, completingContext.courseCodes)) {
+        throw httpError(409, "The students' registered course-code sets no longer match exactly.");
+      }
+
+      const requesterSchedule = await Schedule.findById(requesterContext.schedule._id).session(session);
+      const completingSchedule = await Schedule.findById(completingContext.schedule._id).session(session);
+      const cloneEntry = (entry) => (typeof entry.toObject === "function" ? entry.toObject() : { ...entry });
+      const requesterEntries = requesterSchedule.entries.map(cloneEntry);
+      const completingEntries = completingSchedule.entries.map(cloneEntry);
+      requesterSchedule.entries = completingEntries;
+      requesterSchedule.standardScheduleTemplate = completingContext.template._id;
+      requesterSchedule.registeredCreditHours = completingSchedule.registeredCreditHours;
+      requesterSchedule.version = Number(requesterSchedule.version || 1) + 1;
+      requesterSchedule.lastUpdatedBy = viewer.id;
+      completingSchedule.entries = requesterEntries;
+      completingSchedule.standardScheduleTemplate = requesterContext.template._id;
+      completingSchedule.registeredCreditHours = requesterContext.schedule.registeredCreditHours;
+      completingSchedule.version = Number(completingSchedule.version || 1) + 1;
+      completingSchedule.lastUpdatedBy = viewer.id;
+      await requesterSchedule.save({ session, validateBeforeSave: true });
+      await completingSchedule.save({ session, validateBeforeSave: true });
+
+      const requesterStudyGroup = requester.studyGroup;
+      requester.studyGroup = completingStudent.studyGroup;
+      completingStudent.studyGroup = requesterStudyGroup;
+      await requester.save({ session, validateBeforeSave: true });
+      await completingStudent.save({ session, validateBeforeSave: true });
+
+      const completed = await WholeScheduleSwapRequest.findOneAndUpdate(
+        { _id: request._id, status: "OPEN" },
+        {
+          $set: {
+            status: "COMPLETED",
+            completedByStudent: student._id,
+            completedAt: now,
+            resultingGroupNumber: completingContext.groupNumber,
+          },
+        },
+        { new: true, runValidators: true, session }
+      );
+      if (!completed) throw httpError(409, "This request was completed or changed by another student.");
+
+      result = {
+        requestId: String(completed._id),
+        status: completed.status,
+        yourPreviousGroupNumber: completingContext.groupNumber,
+        yourNewGroupNumber: requesterContext.groupNumber,
+        requesterNewGroupNumber: completingContext.groupNumber,
+        completedAt: completed.completedAt,
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+  if (deadlineFailure) throw deadlineFailure;
+  return result;
+};
+
+const withdrawSwapRequest = async (viewer, requestId) => {
+  const student = await requireNormalStudent(viewer);
+  const term = await getCurrentActiveAcademicTerm();
+  if (!term) throw httpError(503, "No active academic term is currently set. Please contact administration.");
+  await expireOpenSwapRequests(term);
+  const request = await WholeScheduleSwapRequest.findOneAndUpdate(
+    { _id: requestId, requester: student._id, academicTerm: term._id, status: "OPEN" },
+    { $set: { status: "WITHDRAWN", withdrawnAt: new Date() } },
+    { new: true, runValidators: true }
+  );
+  if (!request) throw httpError(404, "No open swap request belonging to you was found for the active term.");
+  return { requestId: String(request._id), status: request.status, withdrawnAt: request.withdrawnAt };
+};
+
+const getOpenEligibleSwapRequests = async (viewer) => {
+  const viewerStudent = await requireNormalStudent(viewer);
+
+  const currentTerm = await getCurrentActiveAcademicTerm();
+  if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
+
+  await expireOpenSwapRequests(currentTerm);
+  const viewerContext = await getProcessedStandardSwapContext(viewerStudent, currentTerm);
+  if (!viewerContext) return { requests: [], message: "Only processed standard schedules can complete swaps." };
+
+  const requests = await WholeScheduleSwapRequest.find({
+    academicTerm: currentTerm._id,
+    status: "OPEN",
+    requester: { $ne: viewerStudent._id },
+    desiredGroupNumbers: viewerContext.groupNumber,
+  }).lean();
+
+  const visible = [];
+  for (const request of requests) {
+    const requester = await Student.findById(request.requester).lean();
+    if (!requester || requester.studentType !== "NORMAL") continue;
+    const requesterContext = await getProcessedStandardSwapContext(requester, currentTerm);
+    if (
+      !requesterContext ||
+      !scheduleEntriesMatchSnapshot(request.currentScheduleSnapshot, requesterContext.schedule.entries) ||
+      !sameCourseCodeSet(viewerContext.courseCodes, requesterContext.courseCodes)
+    ) continue;
+
+    visible.push({
+      requestId: String(request._id),
+      currentGroupNumber: requesterContext.groupNumber,
+      desiredGroupNumbers: request.desiredGroupNumbers,
+      submittedAt: request.submittedAt,
+      academicTerm: {
+        id: String(currentTerm._id),
+        academicYear: currentTerm.academicYear,
+        season: currentTerm.season,
+      },
+      schedule: stripStudentIdentity(await buildSwapScheduleView(requesterContext)),
+    });
+  }
+
+  return {
+    currentGroupNumber: viewerContext.groupNumber,
+    academicTerm: { id: String(currentTerm._id), academicYear: currentTerm.academicYear, season: currentTerm.season },
+    requests: visible,
+  };
+};
+
+// Requirement 39: show only the signed-in student's own submitted requests.
+const getMySwapRequests = async (viewer) => {
+  const student = await requireNormalStudent(viewer);
+  const currentTerm = await getCurrentActiveAcademicTerm();
+  if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
+
+  const requests = await WholeScheduleSwapRequest.find({
+    $or: [{ requester: student._id }, { completedByStudent: student._id }],
+  })
+    .sort({ submittedAt: -1 })
+    .lean();
+  const requestedTerms = await AcademicTerm.find({ _id: { $in: requests.map((request) => request.academicTerm) } }).lean();
+  const termMap = new Map(requestedTerms.map((term) => [String(term._id), term]));
+  const termIdsToExpire = requestedTerms.filter((term) => new Date() > new Date(term.wholeScheduleSwapDeadline)).map((term) => term._id);
+  if (termIdsToExpire.length) {
+    await WholeScheduleSwapRequest.updateMany(
+      { requester: student._id, academicTerm: { $in: termIdsToExpire }, status: "OPEN" },
+      { $set: { status: "EXPIRED", expiredAt: new Date() } }
+    );
+    requests.forEach((request) => {
+      if (request.status === "OPEN" && termIdsToExpire.some((id) => String(id) === String(request.academicTerm))) request.status = "EXPIRED";
+    });
+  }
+
+  return {
+    academicTerm: { id: String(currentTerm._id), academicYear: currentTerm.academicYear, season: currentTerm.season },
+    requests: await Promise.all(requests.map(async (request) => {
+      const term = termMap.get(String(request.academicTerm));
+      const snapshotSchedule = {
+        _id: request._id,
+        student: student._id,
+        academicTerm: request.academicTerm,
+        scheduleType: "STANDARD",
+        status: "PROCESSED",
+        registeredCreditHours: request.currentScheduleSnapshot.reduce((total, entry) => total + Number(entry.creditHours || 0), 0),
+        entries: request.currentScheduleSnapshot,
+      };
+      return {
+        requestId: String(request._id),
+        status: request.status,
+        submittedByMe: String(request.requester) === String(student._id),
+        completedByMe: String(request.completedByStudent || "") === String(student._id),
+        currentGroupNumber: request.currentGroupNumber,
+        desiredGroupNumbers: request.desiredGroupNumbers,
+        resultingGroupNumber: request.resultingGroupNumber || null,
+        myResultingGroupNumber:
+          String(request.completedByStudent || "") === String(student._id)
+            ? request.currentGroupNumber
+            : request.resultingGroupNumber || null,
+        submittedAt: request.submittedAt,
+        completedAt: request.completedAt || null,
+        withdrawnAt: request.withdrawnAt || null,
+        expiredAt: request.expiredAt || null,
+        academicTerm: term ? { id: String(term._id), academicYear: term.academicYear, season: term.season } : null,
+        schedule: stripStudentIdentity(await buildWeeklySchedule(snapshotSchedule)),
+      };
+    })),
+  };
+};
+
+const expireOpenSwapRequests = async (term) => {
+  if (new Date() <= new Date(term.wholeScheduleSwapDeadline)) return;
+  await WholeScheduleSwapRequest.updateMany(
+    { academicTerm: term._id, status: "OPEN" },
+    { $set: { status: "EXPIRED", expiredAt: new Date() } }
+  );
+};
+
+const sameCourseCodeSet = (left, right) =>
+  left.length === right.length && left.every((code, index) => code === right[index]);
+
+const stripStudentIdentity = (schedule) => {
+  if (!schedule) return null;
+  const { studentName, studentGucId, studentId, scheduleId, ...safeSchedule } = schedule;
+  return safeSchedule;
+};
+
 module.exports = {
   getStudentSchedule,
   getStudentRegisteredCourses,
   getStudentCourseDetails,
   getEligibleSwapGroups,
+  getOpenEligibleSwapRequests,
+  getMySwapRequests,
+  createSwapRequest,
+  completeSwapRequest,
+  withdrawSwapRequest,
   getProcessedScheduleForDownload,
 };

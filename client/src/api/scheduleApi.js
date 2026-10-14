@@ -34,3 +34,18 @@ export const getStudentCourseDetails = (courseId, studentId) =>
 
 // Requirement 34: Get eligible destination groups for whole-schedule swap
 export const getEligibleSwapGroups = () => api.get("/api/schedules/me/swap-groups");
+
+// Requirement 37: open requests that the current normal student can complete.
+export const getEligibleSwapRequests = () => api.get("/api/schedules/me/swap-requests/open");
+
+// Requirement 39: requests submitted by the current normal student.
+export const getMySwapRequests = () => api.get("/api/schedules/me/swap-requests");
+
+export const createSwapRequest = (desiredGroupNumbers) =>
+  api.post("/api/schedules/me/swap-requests", { desiredGroupNumbers });
+
+export const completeSwapRequest = (requestId) =>
+  api.post(`/api/schedules/me/swap-requests/${encodeURIComponent(requestId)}/complete`);
+
+export const withdrawSwapRequest = (requestId) =>
+  api.delete(`/api/schedules/me/swap-requests/${encodeURIComponent(requestId)}`);

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
+import { getMyProfile } from "../api/profileApi";
 import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
@@ -163,6 +164,7 @@ export default function SchedulePage() {
   const { studentId } = useParams();
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
+  const [studentType, setStudentType] = useState(user?.studentType || null);
   const isAdvisor = user?.role === "ADVISOR";
   const isCoordinator = user?.role === "COORDINATOR";
   const isAdministrator = user?.role === "ADMINISTRATOR";
@@ -173,6 +175,22 @@ export default function SchedulePage() {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+
+  useEffect(() => {
+    if (!isStudent || user?.studentType) return undefined;
+    let cancelled = false;
+    getMyProfile()
+      .then((response) => {
+        if (!cancelled) setStudentType(response.data?.student?.studentType || null);
+      })
+      .catch(() => {
+        // The schedule remains viewable; the swap-only action stays hidden if
+        // the student's type cannot be confirmed.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isStudent, user?.studentType]);
 
   // Determine the back-navigation destination based on the viewer's role.
   const backTo = isStudent
@@ -360,7 +378,7 @@ export default function SchedulePage() {
       </div>
 
       {/* Requirement 34: Schedule Swap Options for Normal Students */}
-      {isStudent && schedule.status === "PROCESSED" && (
+      {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" && (
         <div className="admin-panel swap-options-panel">
           <h3 className="panel-title">Schedule Options</h3>
           <p className="panel-description">
@@ -368,6 +386,9 @@ export default function SchedulePage() {
           </p>
           <Link className="primary-button" to="/schedule/swap-groups">
             View swap options <span aria-hidden="true">→</span>
+          </Link>
+          <Link className="secondary-button" to="/schedule/swap-requests">
+            View swap requests
           </Link>
         </div>
       )}

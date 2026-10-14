@@ -15,6 +15,7 @@ import {
   HOURS_PER_GROUP,
   MAJORS,
   PUBLICATION_STATUSES,
+  SLOT_TIME_PAIRS,
   requiredSlotCounts,
   statusLabel,
 } from "./courseOfferingConstants";
@@ -909,6 +910,18 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         };
       }
 
+      if (field === "startTime") {
+        const approvedPair = SLOT_TIME_PAIRS.find((slot) => slot.start === value);
+        return {
+          ...current,
+          groups: current.groups.map((group, rowIndex) =>
+            rowIndex === index
+              ? { ...group, startTime: value, endTime: approvedPair?.end || "" }
+              : group
+          ),
+        };
+      }
+
       if (field === "major" && target.type === "LAB") {
         const key = logicalGroupKey(target);
         return {
@@ -1459,24 +1472,34 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
                   <div>
                     <label htmlFor={`group-start-${index}`}>Start time <span className="required-marker">*</span></label>
-                    <input
+                    <select
                       id={`group-start-${index}`}
-                      type="time"
                       value={group.startTime}
                       onChange={(event) => handleGroupFieldChange(index, "startTime", event.target.value)}
                       required
-                    />
+                    >
+                      <option value="">Select start time</option>
+                      {SLOT_TIME_PAIRS.map((slot) => (
+                        <option key={slot.start} value={slot.start}>{slot.start}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
                     <label htmlFor={`group-end-${index}`}>End time <span className="required-marker">*</span></label>
-                    <input
+                    <select
                       id={`group-end-${index}`}
-                      type="time"
                       value={group.endTime}
                       onChange={(event) => handleGroupFieldChange(index, "endTime", event.target.value)}
                       required
-                    />
+                    >
+                      <option value="">Select end time</option>
+                      {SLOT_TIME_PAIRS
+                        .filter((slot) => !group.startTime || slot.start === group.startTime)
+                        .map((slot) => (
+                          <option key={slot.end} value={slot.end}>{slot.end}</option>
+                        ))}
+                    </select>
                   </div>
 
                   <div>

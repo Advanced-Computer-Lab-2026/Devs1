@@ -7,6 +7,16 @@ const studentCourseParamsSchema = Joi.object({
   studentId: studentId.required(),
   courseId: objectId.required(),
 }).required();
+const swapRequestBodySchema = Joi.object({
+  desiredGroupNumbers: Joi.array()
+    .items(Joi.number().integer().min(1).max(999).required())
+    .min(1)
+    .unique()
+    .required(),
+}).required();
+const swapRequestParamsSchema = Joi.object({
+  requestId: objectId.required(),
+}).required();
 
 module.exports = {
   validateScheduleStudentParams: runValidation(
@@ -23,5 +33,15 @@ module.exports = {
     studentCourseParamsSchema,
     "params",
     "Invalid schedule or course identifier."
+  ),
+  validateSwapRequestBody: runValidation(
+    swapRequestBodySchema,
+    "body",
+    "Select one or more valid destination group numbers."
+  ),
+  validateSwapRequestParams: runValidation(
+    swapRequestParamsSchema,
+    "params",
+    "Invalid whole-schedule swap request identifier."
   ),
 };

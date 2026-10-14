@@ -1,4 +1,9 @@
 const mongoose = require("mongoose");
+const {
+  SLOT_START_TIMES,
+  SLOT_END_TIMES,
+  isAllowedSlotTimePair,
+} = require("../constants/slotTimes");
 
 const DAYS = [
   "SUNDAY",
@@ -33,12 +38,12 @@ const offeringGroupSchema = new mongoose.Schema(
     startTime: {
       type: String,
       required: true,
-      match: /^([01]\d|2[0-3]):[0-5]\d$/,
+      enum: SLOT_START_TIMES,
     },
     endTime: {
       type: String,
       required: true,
-      match: /^([01]\d|2[0-3]):[0-5]\d$/,
+      enum: SLOT_END_TIMES,
     },
     room: { type: String, required: true, trim: true },
     maximumCapacity: { type: Number, required: true, min: 0 },
@@ -72,6 +77,16 @@ offeringGroupSchema.pre("validate", function () {
   }
   if (this.startTime && this.endTime && this.endTime <= this.startTime) {
     this.invalidate("endTime", "End time must be after start time.");
+  }
+  if (
+    this.startTime &&
+    this.endTime &&
+    !isAllowedSlotTimePair(this.startTime, this.endTime)
+  ) {
+    this.invalidate(
+      "endTime",
+      "Slot times must use one of the approved timetable pairs."
+    );
   }
 });
 

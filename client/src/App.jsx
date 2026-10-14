@@ -18,6 +18,7 @@ import StandardScheduleListPage from "./pages/StandardScheduleListPage";
 import StandardScheduleFormPage from "./pages/StandardScheduleFormPage";
 import SchedulePage from "./pages/SchedulePage";
 import EligibleSwapGroupsPage from "./pages/EligibleSwapGroupsPage";
+import SwapRequestsPage from "./pages/SwapRequestsPage";
 import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage";
 import ProfilePage from "./pages/ProfilePage";
 import "./App.css";
@@ -64,6 +65,7 @@ function App() {
         <Route path="/admin/students/:studentId/schedule" element={<RoleRoute roles={["ADMINISTRATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/coordinator/students/:studentId/schedule" element={<RoleRoute roles={["COORDINATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/schedule/swap-groups" element={<RoleRoute roles={["STUDENT"]}><EligibleSwapGroupsPage /></RoleRoute>} />
+        <Route path="/schedule/swap-requests" element={<RoleRoute roles={["STUDENT"]}><SwapRequestsPage /></RoleRoute>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </div>

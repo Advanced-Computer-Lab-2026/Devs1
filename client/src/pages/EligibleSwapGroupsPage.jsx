@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
-import { getEligibleSwapGroups } from "../api/scheduleApi";
+import {
+  createSwapRequest,
+  getEligibleSwapGroups,
+  getMySwapRequests,
+  getStudentSchedule,
+} from "../api/scheduleApi";
 import AppPageShell from "./AppPageShell";
 import "./schedule.css";
 
@@ -43,7 +49,7 @@ function WeeklyScheduleView({ activities, title }) {
                     </div>
                     <div className="activity-content">
                       <div className="activity-course">
-                        <strong>{activity.courseCode}</strong>
+                        <strong>{activity.courseCode}</strong>{activity.courseName ? ` · ${activity.courseName}` : ""}
                       </div>
                       <div className="activity-time">
                         {activity.startTime} – {activity.endTime}
@@ -71,22 +77,27 @@ export default function EligibleSwapGroupsPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [expandedGroups, setExpandedGroups] = useState(new Set());
+  const [currentSchedule, setCurrentSchedule] = useState(null);
+  const [activeRequest, setActiveRequest] = useState(null);
+  const [selectedGroups, setSelectedGroups] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState({ text: "", type: "" });
 
   useEffect(() => {
     let cancelled = false;
 
-    getEligibleSwapGroups()
-      .then((response) => {
-        if (!cancelled) {
-          setSwapData(response.data);
-          setLoading(false);
-        }
+    Promise.all([getEligibleSwapGroups(), getStudentSchedule(), getMySwapRequests()])
+      .then(([groupsResponse, scheduleResponse, requestsResponse]) => {
+        if (cancelled) return;
+        setSwapData(groupsResponse.data);
+        setCurrentSchedule(scheduleResponse.data);
+        setActiveRequest(requestsResponse.data.requests?.find((request) => request.status === "OPEN") || null);
       })
       .catch((error) => {
-        if (!cancelled) {
-          setMessage(getApiErrorMessage(error, "Unable to load eligible swap groups."));
-          setLoading(false);
-        }
+        if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to load eligible swap groups."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
 
     return () => {
@@ -102,6 +113,27 @@ export default function EligibleSwapGroupsPage() {
       newExpanded.add(groupId);
     }
     setExpandedGroups(newExpanded);
+  };
+
+  const toggleDesiredGroup = (groupNumber) => {
+    setSelectedGroups((current) => current.includes(groupNumber)
+      ? current.filter((number) => number !== groupNumber)
+      : [...current, groupNumber].sort((a, b) => a - b));
+  };
+
+  const submitRequest = async () => {
+    setSubmitting(true);
+    setSubmitMessage({ text: "", type: "" });
+    try {
+      const response = await createSwapRequest(selectedGroups);
+      setSubmitMessage({ text: `Swap request submitted for destination group${selectedGroups.length === 1 ? "" : "s"} ${selectedGroups.join(", ")}.`, type: "success" });
+      setSelectedGroups([]);
+      setActiveRequest(response.data);
+    } catch (error) {
+      setSubmitMessage({ text: getApiErrorMessage(error, "Unable to submit the swap request."), type: "error" });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -157,6 +189,7 @@ export default function EligibleSwapGroupsPage() {
       title="Eligible destination groups"
       backTo="/home"
       backLabel="Home"
+      actions={<Link className="secondary-button" to="/schedule/swap-requests">View swap requests</Link>}
     >
       {/* Current Schedule Info */}
       {swapData.currentGroupNumber && (
@@ -178,6 +211,43 @@ export default function EligibleSwapGroupsPage() {
               <span className="info-value">{swapData.studentCourseCodeSet.join(", ") || "—"}</span>
             </div>
           </div>
+          {currentSchedule?.weeklyActivities?.length > 0 && (
+            <WeeklyScheduleView activities={currentSchedule.weeklyActivities} title="Complete current schedule (used for the request)" />
+          )}
+        </div>
+      )}
+
+      {hasEligibleGroups && (
+        <div className="admin-panel">
+          <div className="panel-header">
+            <h2 className="panel-title">Submit a whole-schedule swap request</h2>
+            <span className="section-meta">Select one or more destination groups</span>
+          </div>
+          {activeRequest ? (
+            <p className="admin-hint" role="status">
+              You already have an open request for group{activeRequest.desiredGroupNumbers?.length === 1 ? "" : "s"} {activeRequest.desiredGroupNumbers?.join(", ")}. <Link to="/schedule/swap-requests">View or withdraw it</Link>.
+            </p>
+          ) : (
+            <>
+              <div className="swap-destination-options">
+                {[...new Set(swapData.eligibleGroups.map((group) => Number(group.groupNumber)))].sort((a, b) => a - b).map((groupNumber) => (
+                  <label className="swap-destination-option" key={groupNumber}>
+                    <input
+                      type="checkbox"
+                      checked={selectedGroups.includes(groupNumber)}
+                      onChange={() => toggleDesiredGroup(groupNumber)}
+                    />
+                    <span>Group {groupNumber}</span>
+                  </label>
+                ))}
+              </div>
+              <button className="primary-button" type="button" onClick={submitRequest} disabled={submitting || selectedGroups.length === 0}>
+                {submitting ? "Submitting..." : "Submit swap request"}
+              </button>
+            </>
+          )}
+          {submitMessage.text && <p className={`feedback feedback-${submitMessage.type}`} role={submitMessage.type === "error" ? "alert" : "status"}>{submitMessage.text}</p>}
+          <p className="admin-hint">Your current group and schedule are taken from your processed record and cannot be edited. Requests close at the academic term’s swap deadline.</p>
         </div>
       )}
 

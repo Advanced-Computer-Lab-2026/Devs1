@@ -269,5 +269,10 @@ test.describe('Sprint 1 student flows', () => {
     await page.goto('/schedule/swap-groups');
     await expect(page.getByRole('heading', { name: /eligible destination groups|swap options/i })).toBeVisible();
     await expect(page.getByText(/current schedule|available groups|no eligible groups/i).first()).toBeVisible();
+
+    await page.goto('/schedule/swap-requests');
+    await expect(page.getByRole('heading', { name: 'Swap requests', exact: true })).toBeVisible();
+    await expect(page.getByText(/open requests you can complete/i)).toBeVisible();
+    await expect(page.getByText(/my submitted requests/i)).toBeVisible();
   });
 });

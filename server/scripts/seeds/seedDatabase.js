@@ -148,7 +148,7 @@ const users = [
   {
     username: "student10009",
     fullName: "Ziad Mostafa",
-    email: "ziad.mostafa@student.guc.edu.eg",
+    email: "mostafa@student.guc.edu.eg",
     role: "STUDENT",
     accountStatus: "ACTIVE",
     student: {

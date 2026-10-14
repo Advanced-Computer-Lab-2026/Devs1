@@ -1,4 +1,9 @@
 const Joi = require("joi");
+const {
+  SLOT_START_TIMES,
+  SLOT_END_TIMES,
+  isAllowedSlotTimePair,
+} = require("../constants/slotTimes");
 
 const DAYS = [
   "SUNDAY",
@@ -69,12 +74,14 @@ const offeringGroupSchema = Joi.object({
   day: Joi.string().trim().uppercase().valid(...DAYS).required(),
   startTime: Joi.string()
     .pattern(TIME_PATTERN)
+    .valid(...SLOT_START_TIMES)
     .required()
     .messages({
       "string.pattern.base": "Start time must use the 24 hour HH:mm format.",
     }),
   endTime: Joi.string()
     .pattern(TIME_PATTERN)
+    .valid(...SLOT_END_TIMES)
     .required()
     .messages({
       "string.pattern.base": "End time must use the 24 hour HH:mm format.",
@@ -125,8 +132,22 @@ const groupsSchema = Joi.array()
   .items(offeringGroupSchema)
   .max(200)
   .unique(sameSlotTime)
+  .custom((groups, helpers) => {
+    const invalid = groups.find(
+      (group) => !isAllowedSlotTimePair(group.startTime, group.endTime)
+    );
+    if (invalid) {
+      return helpers.error("array.slotTimePair", {
+        startTime: invalid.startTime,
+        endTime: invalid.endTime,
+      });
+    }
+    return groups;
+  })
   .messages({
     "array.unique": "Duplicate slot schedule for the same group number cannot be added.",
+    "array.slotTimePair":
+      "Each slot must use one of the approved timetable pairs: 08:15–09:45, 10:00–11:30, 11:45–13:15, 13:45–15:15, or 15:45–17:15.",
   });
 
 const instructorsSchema = Joi.array()

@@ -3,6 +3,11 @@ const {
   getStudentRegisteredCourses,
   getStudentCourseDetails,
   getEligibleSwapGroups,
+  getOpenEligibleSwapRequests,
+  getMySwapRequests,
+  createSwapRequest,
+  completeSwapRequest,
+  withdrawSwapRequest,
   getProcessedScheduleForDownload,
 } = require("../services/scheduleService");
 const { renderSchedulePdf } = require("../services/schedulePdfService");
@@ -67,6 +72,52 @@ const getEligibleSwapGroupsList = async (req, res) => {
   }
 };
 
+const getOpenEligibleSwapRequestsList = async (req, res) => {
+  try {
+    res.status(200).json(await getOpenEligibleSwapRequests(req.user));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load eligible swap requests:", error);
+    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to load eligible swap requests." });
+  }
+};
+
+const getMySwapRequestsList = async (req, res) => {
+  try {
+    res.status(200).json(await getMySwapRequests(req.user));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load submitted swap requests:", error);
+    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to load submitted swap requests." });
+  }
+};
+
+const createWholeScheduleSwapRequest = async (req, res) => {
+  try {
+    const result = await createSwapRequest(req.user, req.validated?.body || req.body);
+    res.status(201).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to create whole-schedule swap request:", error);
+    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to submit the swap request." });
+  }
+};
+
+const completeWholeScheduleSwapRequest = async (req, res) => {
+  try {
+    res.status(200).json(await completeSwapRequest(req.user, req.params.requestId));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to complete whole-schedule swap request:", error);
+    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to complete the swap request." });
+  }
+};
+
+const withdrawWholeScheduleSwapRequest = async (req, res) => {
+  try {
+    res.status(200).json(await withdrawSwapRequest(req.user, req.params.requestId));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to withdraw whole-schedule swap request:", error);
+    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to withdraw the swap request." });
+  }
+};
+
 // Requirement 49: the signed-in student downloads their own processed schedule.
 const downloadSchedulePdf = async (req, res) => {
   try {
@@ -89,5 +140,10 @@ module.exports = {
   getRegisteredCourses,
   getCourseDetails,
   getEligibleSwapGroupsList,
+  getOpenEligibleSwapRequestsList,
+  getMySwapRequestsList,
+  createWholeScheduleSwapRequest,
+  completeWholeScheduleSwapRequest,
+  withdrawWholeScheduleSwapRequest,
   downloadSchedulePdf,
 };
