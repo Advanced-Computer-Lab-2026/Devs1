@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { completeSwapRequest, getEligibleSwapRequests, getMySwapRequests, withdrawSwapRequest } from "../api/scheduleApi";
 import AppPageShell from "./AppPageShell";
+import ActivityGroupLabels from "./ActivityGroupLabels";
 import "./schedule.css";
 
 const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -25,6 +26,7 @@ function CompactSchedule({ schedule }) {
                 <div className="activity-type-badge" data-type={activity.type.toLowerCase()}>{activity.type}</div>
                 <div className="activity-content">
                   <div className="activity-course"><strong>{activity.courseCode}</strong> · {activity.courseName}</div>
+                  <ActivityGroupLabels activity={activity} />
                   <div className="activity-time">{activity.startTime} – {activity.endTime}</div>
                   <div className="activity-room">📍 {activity.room}</div>
                 </div>
@@ -149,7 +151,7 @@ export default function SwapRequestsPage() {
                   <h3 className="panel-title">Group {request.currentGroupNumber} → {request.desiredGroupNumbers.join(", ")}</h3>
                   <span className="status-badge" data-status={request.status.toLowerCase()}>{request.status}</span>
                 </div>
-                <p className="admin-hint">{request.completedByMe ? "You completed this request." : "You submitted this request."}</p>
+                <p className="admin-hint">{request.completedByMe ? "You accepted this request." : "You submitted this request."}</p>
                 {request.myResultingGroupNumber && <p className="admin-hint">Your group after completion: {request.myResultingGroupNumber}</p>}
                 <p className="admin-hint">Term: {request.academicTerm ? `${request.academicTerm.academicYear} · ${request.academicTerm.season}` : "Term unavailable"}</p>
                 <p className="admin-hint">Submitted {new Date(request.submittedAt).toLocaleString()}</p>

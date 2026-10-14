@@ -220,6 +220,8 @@ test.describe('Whole-schedule swap lifecycle', () => {
     await loginAs(page, requester);
     await page.goto('/schedule/swap-groups');
     await expect(page.getByText('Complete current schedule (used for the request)')).toBeVisible();
+    await expect(page.getByText(/Lecture group \d+/).first()).toBeVisible();
+    await expect(page.getByText(/Tutorial group \d+/).first()).toBeVisible();
     await page.getByLabel(`Group ${groupTwo}`).check();
     const submitResponsePromise = page.waitForResponse((response) =>
       response.url().endsWith('/api/schedules/me/swap-requests') && response.request().method() === 'POST'

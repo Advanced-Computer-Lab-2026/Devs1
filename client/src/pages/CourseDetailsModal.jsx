@@ -50,8 +50,8 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
       <div key={idx} className="group-detail">
         <div className="group-info-grid">
           <div className="group-info-item">
-            <span className="group-label">Group</span>
-            <span className="group-value">Group {group.groupNumber}</span>
+            <span className="group-label">{componentType} group</span>
+            <span className="group-value">{group.groupNumber}</span>
           </div>
           <div className="group-info-item">
             <span className="group-label">Day</span>

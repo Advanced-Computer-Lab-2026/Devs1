@@ -72,7 +72,7 @@
 }
 
 .status-hours::before {
-  content: "·";
+  content: "|";
   margin: 0 4px;
 }
 
@@ -288,6 +288,23 @@
   gap: 8px;
   align-items: flex-start;
   transition: all 150ms ease;
+}
+
+.activity-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  margin-top: 3px;
+  color: #2f647b;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.activity-groups span + span::before {
+  content: "·";
+  margin-right: 8px;
+  color: #7b9aa7;
 }
 
 .activity-slot.is-clickable {

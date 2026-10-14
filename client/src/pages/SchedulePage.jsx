@@ -7,6 +7,7 @@ import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import CourseDetailsModal from "./CourseDetailsModal";
+import ActivityGroupLabels from "./ActivityGroupLabels";
 import "./schedule.css";
 
 // Status display labels for different schedule states
@@ -84,6 +85,7 @@ function WeeklyCalendar({ activities, daysOff, onActivityClick }) {
                     <div className="activity-course">
                       <strong>{activity.courseCode}</strong> · {activity.courseName}
                     </div>
+                    <ActivityGroupLabels activity={activity} />
                     <div className="activity-time">
                       {activity.startTime} – {activity.endTime}
                     </div>

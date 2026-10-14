@@ -295,14 +295,14 @@ const seedDatabase = async () => {
           },
           $setOnInsert: { passwordHash },
         },
-        { new: true, upsert: true, runValidators: true }
+        { returnDocument: "after", upsert: true, runValidators: true }
       );
 
       if (data.student) {
         await Student.findOneAndUpdate(
           { user: user._id },
           { $set: data.student },
-          { upsert: true, new: true, runValidators: true }
+          { upsert: true, returnDocument: "after", runValidators: true }
         );
       }
 
@@ -310,7 +310,7 @@ const seedDatabase = async () => {
         await Advisor.findOneAndUpdate(
           { user: user._id },
           { $set: { advisingSystemStatus: "ACTIVE" } },
-          { upsert: true, new: true, runValidators: true }
+          { upsert: true, returnDocument: "after", runValidators: true }
         );
       }
 

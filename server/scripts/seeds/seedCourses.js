@@ -129,7 +129,7 @@ const seedCourses = async () => {
     const saved = await Course.findOneAndUpdate(
       { code: course.code },
       { $set: { ...course, prerequisites: [] } },
-      { upsert: true, new: true, runValidators: true }
+      { upsert: true, returnDocument: "after", runValidators: true }
     );
     idsByCode.set(course.code, saved._id);
   }

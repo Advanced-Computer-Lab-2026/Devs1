@@ -144,7 +144,7 @@ const updateCourse = async (courseId, updateData) => {
     updated = await Course.findByIdAndUpdate(
       courseId,
       { $set: updateData },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     ).populate("prerequisites", "code name creditHours");
   } catch (error) {
     if (error?.code === 11000) {

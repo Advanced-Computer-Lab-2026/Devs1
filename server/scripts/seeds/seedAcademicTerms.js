@@ -52,7 +52,7 @@ const seedAcademicTerms = async () => {
     await AcademicTerm.findOneAndUpdate(
       { academicYear: term.academicYear, season: term.season },
       { $set: term },
-      { upsert: true, new: true, runValidators: true }
+      { upsert: true, returnDocument: "after", runValidators: true }
     );
   }
 
@@ -65,4 +65,3 @@ seedAcademicTerms().catch(async (error) => {
   await mongoose.connection.close();
   process.exitCode = 1;
 });
-

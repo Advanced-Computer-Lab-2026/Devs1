@@ -23,6 +23,32 @@ const withSession = (query, session) => (session ? query.session(session) : quer
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const groupBelongsToMajor = (group, major) => !group.major || group.major === major;
 
+const activityGroupNumbers = (entry, group, type, groups) => {
+  const pairedTutorial = (groups || []).find(
+    (candidate) =>
+      candidate.type === "TUTORIAL" &&
+      Number(candidate.groupNumber) === Number(
+        type === "LAB" ? group.groupNumber : entry.tutorialGroupNumber
+      ) &&
+      (candidate.lectureGroupNumber === undefined ||
+        Number(candidate.lectureGroupNumber) === Number(entry.lectureGroupNumber))
+  );
+
+  return {
+    lectureGroupNumber:
+      type === "LECTURE"
+        ? group.groupNumber
+        : type === "TUTORIAL"
+          ? group.lectureGroupNumber ?? entry.lectureGroupNumber ?? null
+          : pairedTutorial?.lectureGroupNumber ?? entry.lectureGroupNumber ?? group.groupNumber,
+    tutorialGroupNumber:
+      type === "TUTORIAL"
+        ? group.groupNumber
+        : entry.tutorialGroupNumber ?? (type === "LAB" ? group.groupNumber : null),
+    labGroupNumber: entry.labGroupNumber ?? (type === "LAB" ? group.groupNumber : null),
+  };
+};
+
 // Requirement 31: Access rules vary by role and schedule status.
 // - Normal Students see only their own PROCESSED schedule
 // - Advising Students see their own READY_FOR_STUDENT_REVIEW or PROCESSED schedules
@@ -208,6 +234,7 @@ const buildWeeklySchedule = async (schedule) => {
           endTime: lectureGroup.endTime,
           room: lectureGroup.room,
           groupNumber: lectureGroup.groupNumber,
+          ...activityGroupNumbers(entry, lectureGroup, "LECTURE", offering.groups),
         });
       });
     }
@@ -235,6 +262,7 @@ const buildWeeklySchedule = async (schedule) => {
           endTime: tutorialGroup.endTime,
           room: tutorialGroup.room,
           groupNumber: tutorialGroup.groupNumber,
+          ...activityGroupNumbers(entry, tutorialGroup, "TUTORIAL", offering.groups),
         });
       });
     }
@@ -260,6 +288,7 @@ const buildWeeklySchedule = async (schedule) => {
           endTime: labGroup.endTime,
           room: labGroup.room,
           groupNumber: labGroup.groupNumber,
+          ...activityGroupNumbers(entry, labGroup, "LAB", offering.groups),
         });
       });
     }
@@ -524,6 +553,9 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     lectureGroups.forEach((lectureGroup) => {
       courseDetails.lectures.push({
         groupNumber: lectureGroup.groupNumber,
+        lectureGroupNumber: lectureGroup.groupNumber,
+        tutorialGroupNumber: scheduleEntry.tutorialGroupNumber || null,
+        labGroupNumber: scheduleEntry.labGroupNumber || null,
         frequency: lectureGroup.frequency || "WEEKLY",
         day: lectureGroup.day,
         startTime: lectureGroup.startTime,
@@ -547,6 +579,9 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     tutorialGroups.forEach((tutorialGroup) => {
       courseDetails.tutorials.push({
         groupNumber: tutorialGroup.groupNumber,
+        lectureGroupNumber: tutorialGroup.lectureGroupNumber || scheduleEntry.lectureGroupNumber || null,
+        tutorialGroupNumber: tutorialGroup.groupNumber,
+        labGroupNumber: scheduleEntry.labGroupNumber || null,
         frequency: tutorialGroup.frequency || "WEEKLY",
         day: tutorialGroup.day,
         startTime: tutorialGroup.startTime,
@@ -568,6 +603,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     labGroups.forEach((labGroup) => {
       courseDetails.labs.push({
         groupNumber: labGroup.groupNumber,
+        ...activityGroupNumbers(scheduleEntry, labGroup, "LAB", courseOffering.groups),
         frequency: labGroup.frequency || "WEEKLY",
         day: labGroup.day,
         startTime: labGroup.startTime,
@@ -837,6 +873,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
             endTime: lectureGroup.endTime,
             room: lectureGroup.room,
             groupNumber: lectureGroup.groupNumber,
+            ...activityGroupNumbers(entry, lectureGroup, "LECTURE", offering.groups),
           });
         });
       }
@@ -863,6 +900,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
             endTime: tutorialGroup.endTime,
             room: tutorialGroup.room,
             groupNumber: tutorialGroup.groupNumber,
+            ...activityGroupNumbers(entry, tutorialGroup, "TUTORIAL", offering.groups),
           });
         });
       }
@@ -887,6 +925,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
             endTime: labGroup.endTime,
             room: labGroup.room,
             groupNumber: labGroup.groupNumber,
+            ...activityGroupNumbers(entry, labGroup, "LAB", offering.groups),
           });
         });
       }
@@ -1169,7 +1208,7 @@ const completeSwapRequest = async (viewer, requestId) => {
             resultingGroupNumber: completingContext.groupNumber,
           },
         },
-        { new: true, runValidators: true, session }
+        { returnDocument: "after", runValidators: true, session }
       );
       if (!completed) throw httpError(409, "This request was completed or changed by another student.");
 
@@ -1197,7 +1236,7 @@ const withdrawSwapRequest = async (viewer, requestId) => {
   const request = await WholeScheduleSwapRequest.findOneAndUpdate(
     { _id: requestId, requester: student._id, academicTerm: term._id, status: "OPEN" },
     { $set: { status: "WITHDRAWN", withdrawnAt: new Date() } },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   );
   if (!request) throw httpError(404, "No open swap request belonging to you was found for the active term.");
   return { requestId: String(request._id), status: request.status, withdrawnAt: request.withdrawnAt };

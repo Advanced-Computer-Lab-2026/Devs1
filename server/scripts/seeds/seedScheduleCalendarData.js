@@ -69,7 +69,7 @@ const seedScheduleCalendarData = async () => {
       },
       $setOnInsert: { version: 1 },
     },
-    { upsert: true, new: true, runValidators: true }
+    { upsert: true, returnDocument: "after", runValidators: true }
   );
 
   const draftOffering = getOffering("CSEN701");
@@ -88,7 +88,7 @@ const seedScheduleCalendarData = async () => {
       },
       $setOnInsert: { version: 1 },
     },
-    { upsert: true, new: true, runValidators: true }
+    { upsert: true, returnDocument: "after", runValidators: true }
   );
 
   console.log(`Schedule calendar data seeded for ${term.season} ${term.academicYear}.`);

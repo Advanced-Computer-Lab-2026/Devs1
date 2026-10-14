@@ -214,7 +214,7 @@ const getStudentDetails = async (studentId) => {
 const updateUserAccountStatus = async (userId, accountStatus) => User.findByIdAndUpdate(
   userId,
   { $set: { accountStatus } },
-  { new: true, runValidators: true, select: "fullName email role accountStatus" }
+  { returnDocument: "after", runValidators: true, select: "fullName email role accountStatus" }
 );
 
 const normalizeAdvisorEmail = (email) => {

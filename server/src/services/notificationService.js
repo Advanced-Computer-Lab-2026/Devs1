@@ -26,7 +26,7 @@ const markNotificationAsRead = async (userId, notificationId) => {
       },
     },
     {
-      new: true,
+      returnDocument: "after",
     }
   );
 

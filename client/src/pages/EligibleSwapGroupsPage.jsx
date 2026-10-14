@@ -8,9 +8,34 @@ import {
   getStudentSchedule,
 } from "../api/scheduleApi";
 import AppPageShell from "./AppPageShell";
+import ActivityGroupLabels from "./ActivityGroupLabels";
 import "./schedule.css";
 
 // Requirement 34: Display weekly schedule for a specific group
+function formatGroupSummary(group) {
+  const groupNumber = Number(group?.groupNumber);
+  const tutorialNumbers = [...new Set((group?.selectedGroups || [])
+    .map((selection) => Number(selection?.tutorialGroupNumber))
+    .filter((value) => Number.isFinite(value)))];
+  const lectureNumbers = [...new Set((group?.selectedGroups || [])
+    .map((selection) => Number(selection?.lectureGroupNumber))
+    .filter((value) => Number.isFinite(value)))];
+
+  const parts = [];
+  if (Number.isFinite(groupNumber)) {
+    parts.push(`Group ${groupNumber}`);
+  }
+  if (tutorialNumbers.length === 1) {
+    parts.push(`Tutorial ${tutorialNumbers[0]}`);
+  } else if (tutorialNumbers.length > 1) {
+    parts.push(`Tutorials ${tutorialNumbers.join(", ")}`);
+  } else if (lectureNumbers.length === 1) {
+    parts.push(`Lecture ${lectureNumbers[0]}`);
+  }
+
+  return parts.length ? parts.join(", ") : "Group —";
+}
+
 function WeeklyScheduleView({ activities, title }) {
   const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -51,6 +76,7 @@ function WeeklyScheduleView({ activities, title }) {
                       <div className="activity-course">
                         <strong>{activity.courseCode}</strong>{activity.courseName ? ` · ${activity.courseName}` : ""}
                       </div>
+                      <ActivityGroupLabels activity={activity} />
                       <div className="activity-time">
                         {activity.startTime} – {activity.endTime}
                       </div>
@@ -181,7 +207,8 @@ export default function EligibleSwapGroupsPage() {
     );
   }
 
-  const hasEligibleGroups = swapData.eligibleGroups && swapData.eligibleGroups.length > 0;
+  const hasEligibleGroups = Array.isArray(swapData.eligibleGroups) && swapData.eligibleGroups.length > 0;
+  const showDestinationSelection = hasEligibleGroups;
 
   return (
     <AppPageShell
@@ -217,7 +244,7 @@ export default function EligibleSwapGroupsPage() {
         </div>
       )}
 
-      {hasEligibleGroups && (
+      {showDestinationSelection && (
         <div className="admin-panel">
           <div className="panel-header">
             <h2 className="panel-title">Submit a whole-schedule swap request</h2>
@@ -230,16 +257,22 @@ export default function EligibleSwapGroupsPage() {
           ) : (
             <>
               <div className="swap-destination-options">
-                {[...new Set(swapData.eligibleGroups.map((group) => Number(group.groupNumber)))].sort((a, b) => a - b).map((groupNumber) => (
-                  <label className="swap-destination-option" key={groupNumber}>
-                    <input
-                      type="checkbox"
-                      checked={selectedGroups.includes(groupNumber)}
-                      onChange={() => toggleDesiredGroup(groupNumber)}
-                    />
-                    <span>Group {groupNumber}</span>
-                  </label>
-                ))}
+                {swapData.eligibleGroups
+                  .slice()
+                  .sort((a, b) => Number(a.groupNumber) - Number(b.groupNumber))
+                  .map((group) => {
+                    const groupNumber = Number(group.groupNumber);
+                    return (
+                      <label className="swap-destination-option" key={groupNumber}>
+                        <input
+                          type="checkbox"
+                          checked={selectedGroups.includes(groupNumber)}
+                          onChange={() => toggleDesiredGroup(groupNumber)}
+                        />
+                        <span>{formatGroupSummary(group)}</span>
+                      </label>
+                    );
+                  })}
               </div>
               <button className="primary-button" type="button" onClick={submitRequest} disabled={submitting || selectedGroups.length === 0}>
                 {submitting ? "Submitting..." : "Submit swap request"}
@@ -277,7 +310,7 @@ export default function EligibleSwapGroupsPage() {
                       <span className="badge-value">{group.groupNumber}</span>
                     </div>
                     <div className="group-info">
-                      <h4 className="group-name">Study Group {group.studyGroup}</h4>
+                      <h4 className="group-name">{formatGroupSummary(group)}</h4>
                       <p className="group-meta">
                         {group.coursesCount} course{group.coursesCount === 1 ? "" : "s"}
                         {group.registeredCreditHours > 0 && ` · ${group.registeredCreditHours} credit hours`}
@@ -319,7 +352,7 @@ export default function EligibleSwapGroupsPage() {
               {swapData.message || "No standard schedule groups match your current course set."}
             </p>
             <p className="empty-state-hint">
-              Eligible groups must have the exact same courses as your current schedule.
+              No eligible swap destinations are available for your current schedule. Eligible groups must have the exact same courses as your current schedule.
             </p>
           </div>
         </div>
