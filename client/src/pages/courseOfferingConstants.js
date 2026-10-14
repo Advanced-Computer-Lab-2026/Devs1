@@ -34,6 +34,17 @@ export const SLOT_TIME_PAIRS = [
   { start: "15:45", end: "17:15" },
 ];
 
+export const LECTURE_ROOM_PATTERN = /^H(?:[1-9]|1\d|20)$/;
+export const TEACHING_ROOM_PATTERN = /^(?:c[2-7]|[bd][1-4])\.[1-3](?:0[1-9]|10)$/;
+
+export const roomPatternForType = (type) =>
+  type === "LECTURE" ? LECTURE_ROOM_PATTERN : TEACHING_ROOM_PATTERN;
+
+export const roomHintForType = (type) =>
+  type === "LECTURE"
+    ? "Hall room: H1–H20."
+    : "Teaching room: c2–c7, b1–b4, or d1–d4; floor 1–3; room 01–10 (for example, c5.101).";
+
 export const statusLabel = (value) =>
   value.charAt(0) + value.slice(1).toLowerCase();
 

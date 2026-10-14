@@ -29,7 +29,11 @@ const choosePair = (group, assigned) => {
 
   const selected = candidates.find((candidate) =>
     !assigned.some((other) => overlaps(
-      { ...group, startTime: candidate.start, endTime: candidate.end },
+      {
+        day: group.day,
+        startTime: candidate.start,
+        endTime: candidate.end,
+      },
       other
     ))
   );

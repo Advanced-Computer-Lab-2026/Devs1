@@ -4,6 +4,10 @@ const {
   SLOT_END_TIMES,
   isAllowedSlotTimePair,
 } = require("../constants/slotTimes");
+const {
+  LECTURE_ROOM_PATTERN,
+  TEACHING_ROOM_PATTERN,
+} = require("../constants/roomRules");
 
 const DAYS = [
   "SUNDAY",
@@ -86,7 +90,19 @@ const offeringGroupSchema = Joi.object({
     .messages({
       "string.pattern.base": "End time must use the 24 hour HH:mm format.",
     }),
-  room: Joi.string().trim().min(1).max(60).required(),
+  room: Joi.string()
+    .trim()
+    .required()
+    .when("type", {
+      is: "LECTURE",
+      then: Joi.string().pattern(LECTURE_ROOM_PATTERN).messages({
+        "string.pattern.base": "Lecture rooms must use H1 through H20 (for example, H15).",
+      }),
+      otherwise: Joi.string().pattern(TEACHING_ROOM_PATTERN).messages({
+        "string.pattern.base":
+          "Tutorial and lab rooms must use c2–c7, b1–b4, or d1–d4 followed by .101–.310 (for example, c5.101).",
+      }),
+    }),
   maximumCapacity: Joi.number().integer().min(0).max(5000).required(),
 }).required();
 

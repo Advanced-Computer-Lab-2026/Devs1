@@ -16,6 +16,8 @@ import {
   MAJORS,
   PUBLICATION_STATUSES,
   SLOT_TIME_PAIRS,
+  roomHintForType,
+  roomPatternForType,
   requiredSlotCounts,
   statusLabel,
 } from "./courseOfferingConstants";
@@ -64,6 +66,7 @@ const getInvalidFieldErrors = (formElement) =>
       if (validity.valueMissing) return `${label} is required.`;
       if (validity.typeMismatch) return `${label} has an invalid value.`;
       if (validity.badInput) return `${label} has an invalid value.`;
+      if (validity.patternMismatch) return `${label} has an invalid format.`;
       if (validity.rangeUnderflow) return `${label} must be at least ${field.min}.`;
       if (validity.rangeOverflow) return `${label} must be at most ${field.max}.`;
       if (validity.tooShort) {
@@ -256,23 +259,40 @@ const findSlotClashes = (groups) => {
         continue;
       }
 
-      const lecture =
-        earlier.type === "LECTURE"
-          ? earlier
-          : later.type === "LECTURE"
-            ? later
-            : null;
-      const other = lecture === earlier ? later : earlier;
-      const lectureConflict =
-        lecture &&
-        (other.major === lecture.major || !other.major || !lecture.major) &&
-        (other.type === "TUTORIAL"
-          ? String(other.lectureGroupNumber) === String(lecture.groupNumber)
-          : String(other.groupNumber) === String(lecture.groupNumber));
-
-      if (lectureConflict) {
+      if (
+        ((earlier.type === "TUTORIAL" && later.type === "LAB") ||
+          (earlier.type === "LAB" && later.type === "TUTORIAL")) &&
+        (earlier.major === later.major || !earlier.major || !later.major) &&
+        String(earlier.groupNumber) === String(later.groupNumber)
+      ) {
         clashes.push(
-          `${earlierLabel} clashes with ${laterLabel}: the shared lecture overlaps a tutorial/lab slot.`
+          `${earlierLabel} clashes with ${laterLabel}: tutorial and lab group ${earlier.groupNumber} are attended by the same students.`
+        );
+        continue;
+      }
+
+      const lectureGroupNumberFor = (group) => {
+        if (group.type === "LECTURE") return String(group.groupNumber);
+        if (group.type === "TUTORIAL") return String(group.lectureGroupNumber);
+        const pairedTutorial = groups.find(
+          (candidate) =>
+            candidate.type === "TUTORIAL" &&
+            (candidate.major === group.major || !candidate.major || !group.major) &&
+            String(candidate.groupNumber) === String(group.groupNumber)
+        );
+        return String(pairedTutorial?.lectureGroupNumber || group.groupNumber);
+      };
+      const earlierLectureGroup = lectureGroupNumberFor(earlier);
+      const laterLectureGroup = lectureGroupNumberFor(later);
+      if (
+        (earlier.type === "LECTURE" || later.type === "LECTURE") &&
+        earlier.type !== later.type &&
+        (earlier.major === later.major || !earlier.major || !later.major) &&
+        ((earlier.type === "LECTURE" && earlierLectureGroup === laterLectureGroup) ||
+          (later.type === "LECTURE" && laterLectureGroup === earlierLectureGroup))
+      ) {
+        clashes.push(
+          `${earlierLabel} clashes with ${laterLabel}: the lecture overlaps a tutorial/lab slot for the same lecture group.`
         );
         continue;
       }
@@ -1508,8 +1528,12 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       id={`group-room-${index}`}
                       value={group.room}
                       onChange={(event) => handleGroupFieldChange(index, "room", event.target.value)}
+                      pattern={roomPatternForType(group.type).source}
+                      title={roomHintForType(group.type)}
+                      placeholder={group.type === "LECTURE" ? "H15" : "c5.101"}
                       required
                     />
+                    <p className="field-hint">{roomHintForType(group.type)}</p>
                   </div>
 
                   <div>

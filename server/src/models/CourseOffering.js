@@ -4,6 +4,7 @@ const {
   SLOT_END_TIMES,
   isAllowedSlotTimePair,
 } = require("../constants/slotTimes");
+const { isLectureRoom, isTeachingRoom } = require("../constants/roomRules");
 
 const DAYS = [
   "SUNDAY",
@@ -45,7 +46,20 @@ const offeringGroupSchema = new mongoose.Schema(
       required: true,
       enum: SLOT_END_TIMES,
     },
-    room: { type: String, required: true, trim: true },
+    room: {
+      type: String,
+      required: true,
+      trim: true,
+      validate: {
+        validator(value) {
+          return this.type === "LECTURE"
+            ? isLectureRoom(value)
+            : isTeachingRoom(value);
+        },
+        message:
+          "Room must match its component: lecture rooms use H1–H20; tutorial and lab rooms use c2–c7, b1–b4, or d1–d4 with floor 1–3 and room 01–10.",
+      },
+    },
     maximumCapacity: { type: Number, required: true, min: 0 },
     assignedStudentCount: {
       type: Number,
@@ -87,6 +101,18 @@ offeringGroupSchema.pre("validate", function () {
       "endTime",
       "Slot times must use one of the approved timetable pairs."
     );
+  }
+  if (this.room) {
+    const validRoom =
+      this.type === "LECTURE" ? isLectureRoom(this.room) : isTeachingRoom(this.room);
+    if (!validRoom) {
+      this.invalidate(
+        "room",
+        this.type === "LECTURE"
+          ? "Lecture rooms must use H1 through H20."
+          : "Tutorial and lab rooms must use c2–c7, b1–b4, or d1–d4 followed by a valid floor and room number."
+      );
+    }
   }
 });
 

@@ -6,6 +6,7 @@ const Schedule = require("../models/Schedule");
 const Student = require("../models/Student");
 const { semesterForMajor } = require("./curriculumService");
 const { isAllowedSlotTimePair } = require("../constants/slotTimes");
+const { isLectureRoom, isTeachingRoom } = require("../constants/roomRules");
 
 const COMPONENT_TYPES = ["LECTURE", "TUTORIAL", "LAB"];
 
@@ -41,6 +42,20 @@ const describeGroup = (group) => `${group.major ? `${group.major} ` : ""}${group
 
 const describeSlot = (group) =>
   `${group.major ? `${group.major} ` : ""}${group.type} group ${group.groupNumber} (${group.day} ${group.startTime}-${group.endTime})`;
+
+const lectureGroupNumberFor = (group, groups) => {
+  if (group.type === "LECTURE") return Number(group.groupNumber);
+  if (group.type === "TUTORIAL") return Number(group.lectureGroupNumber);
+  const pairedTutorial = (groups || []).find(
+    (candidate) =>
+      candidate.type === "TUTORIAL" &&
+      candidate.major === group.major &&
+      Number(candidate.groupNumber) === Number(group.groupNumber)
+  );
+  return pairedTutorial
+    ? Number(pairedTutorial.lectureGroupNumber)
+    : Number(group.groupNumber);
+};
 
 const logicalGroupKey = (group) =>
   `${group.major || "LEGACY"}:${Number(group.groupNumber)}`;
@@ -449,6 +464,16 @@ const assertGroupsAreValid = (groups) => {
       );
     }
 
+    const validRoom =
+      group.type === "LECTURE" ? isLectureRoom(group.room) : isTeachingRoom(group.room);
+    if (!validRoom) {
+      throw new OfferingError(
+        group.type === "LECTURE"
+          ? `${describeGroup(group)} must use a hall room from H1 through H20.`
+          : `${describeGroup(group)} must use a teaching room such as c5.101: c2–c7, b1–b4, or d1–d4, with floor 1–3 and room 01–10.`
+      );
+    }
+
     if (timeToMinutes(group.endTime) <= timeToMinutes(group.startTime)) {
       throw new OfferingError(
         `${describeGroup(group)} must end after it starts.`
@@ -522,27 +547,28 @@ const assertGroupsAreValid = (groups) => {
         );
       }
 
-      const lecture =
-        earlier.type === "LECTURE"
-          ? earlier
-          : later.type === "LECTURE"
-            ? later
-            : null;
-      const other = lecture === earlier ? later : earlier;
-
-      // A tutorial clashes with the lecture group it belongs to. Different
-      // lecture sections may run in parallel when they use different rooms.
       if (
-        lecture &&
-        lecture.major === other.major &&
-        (other.type === "TUTORIAL"
-          ? Number(other.lectureGroupNumber) === Number(lecture.groupNumber)
-          : Number(other.groupNumber) === Number(lecture.groupNumber))
+        ((earlier.type === "TUTORIAL" && later.type === "LAB") ||
+          (earlier.type === "LAB" && later.type === "TUTORIAL")) &&
+        earlier.major === later.major &&
+        Number(earlier.groupNumber) === Number(later.groupNumber)
       ) {
         throw new OfferingError(
-          `${describeSlot(earlier)} clashes with ${describeSlot(
-            later
-          )}: the lecture overlaps a tutorial/lab slot students must also attend.`
+          `${describeSlot(earlier)} clashes with ${describeSlot(later)}: tutorial and lab group ${earlier.groupNumber} are attended by the same students.`
+        );
+      }
+
+      const earlierLectureGroup = lectureGroupNumberFor(earlier, groups);
+      const laterLectureGroup = lectureGroupNumberFor(later, groups);
+      if (
+        (earlier.type === "LECTURE" || later.type === "LECTURE") &&
+        earlier.type !== later.type &&
+        earlier.major === later.major &&
+        ((earlier.type === "LECTURE" && earlierLectureGroup === laterLectureGroup) ||
+          (later.type === "LECTURE" && laterLectureGroup === earlierLectureGroup))
+      ) {
+        throw new OfferingError(
+          `${describeSlot(earlier)} clashes with ${describeSlot(later)}: the lecture overlaps a tutorial/lab slot for the same lecture group.`
         );
       }
 
