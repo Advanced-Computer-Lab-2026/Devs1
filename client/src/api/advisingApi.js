@@ -15,6 +15,12 @@ export const createAdvisingDraft = (studentId, academicTerm) =>
 export const getEligibleAdvisingCourses = (studentId, academicTerm) =>
   api.get(`/api/advising-students/${encodeURIComponent(studentId)}/eligible-courses`, { params: { academicTerm } });
 
+// Requirement 71: the draft version protects against concurrent course edits.
+export const addAdvisingDraftCourse = (studentId, academicTerm, courseOffering, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/courses`, {
+    academicTerm, courseOffering, version,
+  });
+
 // Requirement 54. Without a student ID the signed-in advising student's own
 // history is returned; the server rejects any other combination.
 const historyPath = (studentId) =>

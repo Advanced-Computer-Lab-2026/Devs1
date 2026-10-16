@@ -4,6 +4,7 @@ const {
   getAdvisingStudentDetails,
   createAdvisingDraft,
   getEligibleAdvisingCourses,
+  addEligibleAdvisingCourse,
 } = require("../services/advisingStudentService");
 const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
@@ -89,6 +90,20 @@ const getStudentEligibleCourses = async (req, res) => {
     if (!error.statusCode) console.error("Failed to load eligible advising courses:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to load the student's eligible courses.",
+    });
+  }
+};
+
+// Requirement 71: acknowledge the saved course directly. A later details
+// refresh is independent and cannot turn a committed addition into a failure.
+const addStudentDraftCourse = async (req, res) => {
+  try {
+    const result = await addEligibleAdvisingCourse(req.user, req.params.studentId, req.body);
+    res.status(201).json({ message: "Course added to the draft schedule.", ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to add advising draft course:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to add the course to the draft schedule.",
     });
   }
 };
@@ -215,6 +230,7 @@ module.exports = {
   getAdvisingStudent,
   createStudentDraft,
   getStudentEligibleCourses,
+  addStudentDraftCourse,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,

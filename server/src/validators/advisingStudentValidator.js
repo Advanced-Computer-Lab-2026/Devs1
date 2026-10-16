@@ -75,4 +75,13 @@ module.exports = {
     Joi.object({ academicTerm: objectId.required() }).required(),
     "query"
   ),
+  // Requirement 71: course identity and hours are derived from the offering.
+  validateAddAdvisingCourseBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      courseOffering: objectId.required(),
+      version: Joi.number().integer().min(1).strict().required(),
+    }).required(),
+    "body"
+  ),
 };

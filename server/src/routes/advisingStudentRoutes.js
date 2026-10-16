@@ -6,6 +6,7 @@ const {
   getAdvisingStudent,
   createStudentDraft,
   getStudentEligibleCourses,
+  addStudentDraftCourse,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
@@ -21,6 +22,7 @@ const {
   validateSchedulingPreferencesBody,
   validateCreateAdvisingDraftBody,
   validateEligibleAdvisingCoursesQuery,
+  validateAddAdvisingCourseBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -92,6 +94,16 @@ router.post(
   validateAdvisingStudentParams,
   validateCreateAdvisingDraftBody,
   createStudentDraft
+);
+
+// Requirement 71: add a course without assigning or reserving activity slots.
+router.post(
+  "/:studentId/draft-schedule/courses",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateAddAdvisingCourseBody,
+  addStudentDraftCourse
 );
 
 // Requirement 70: view the selected term's eligible non-mandatory courses.

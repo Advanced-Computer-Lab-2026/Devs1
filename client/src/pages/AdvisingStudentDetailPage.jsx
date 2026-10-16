@@ -151,6 +151,13 @@ export default function AdvisingStudentDetailPage() {
     }
   };
 
+  // Requirement 71: the add response confirms persistence; refresh the shared
+  // student details independently to update the draft summary.
+  const handleCourseAdded = async () => {
+    const response = await getAdvisingStudent(studentId);
+    setDetails((current) => current?.student?.studentId === studentId ? response.data : current);
+  };
+
   return (
     <AppPageShell
       eyebrow={`ADVISING DETAILS · ${studentId}`}
@@ -427,7 +434,8 @@ export default function AdvisingStudentDetailPage() {
           </section>
 
           {/* Requirement 70: refresh eligibility when the student's details change. */}
-          <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details} />
+          <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
+            onCourseAdded={handleCourseAdded} />
 
           <section className="admin-panel" aria-labelledby="requests-heading">
             <div className="panel-header">

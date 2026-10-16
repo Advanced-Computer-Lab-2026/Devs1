@@ -8,10 +8,11 @@ const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalR
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const AcademicRecord = require("../models/AcademicRecord");
 const SchedulingPreference = require("../models/SchedulingPreference");
+const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const { getCurrentActiveAcademicTerm, getAcademicTermById } = require("./academicTermService");
 const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
-const { verifyAdvisingDeadline } = require("./deadlineService");
+const { verifyAdvisingDeadline, getDeadlineStatus } = require("./deadlineService");
 const { semesterForMajor } = require("./curriculumService");
 const { buildCurriculumWarnings } = require("./courseOfferingService");
 
@@ -633,7 +634,9 @@ const createAdvisingDraft = async (viewer, studentId, academicTermId) => {
 // Requirement 70: list academically eligible non-mandatory courses from the
 // selected term's published offerings. This view never changes a schedule or
 // reserves capacity; course selection applies its own scheduling constraints.
-const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => {
+// Requirement 71: share the exact eligibility inputs with the add operation,
+// so selecting a displayed course still rechecks current server-side data.
+const loadAdvisingCourseContext = async (viewer, studentId, academicTermId) => {
   if (!["ADVISOR", "COORDINATOR"].includes(viewer?.role)) {
     throw httpError(403, "Only Advisors and Coordinators can view eligible advising courses.");
   }
@@ -656,12 +659,12 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
   // Reuse the advising directory's access scope: active staff may view any
   // advising student, including one assigned to another Advisor.
   const student = await Student.findOne({ studentId, studentType: "ADVISING" })
-    .populate("user", "role").lean();
+    .populate("user", "role accountStatus").lean();
   if (!student || student.user?.role !== "STUDENT") {
     throw httpError(404, `No advising student with ID ${studentId} was found.`);
   }
   const term = await getAcademicTermById(academicTermId);
-  const [records, removals, offerings] = await Promise.all([
+  const [records, removals, offerings, schedule] = await Promise.all([
     AcademicRecord.find({ student: student._id })
       .populate("academicTerm", "academicYear season")
       .populate("course", "code name courseType creditHours offeringSeasons")
@@ -670,8 +673,12 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
       .sort({ decidedAt: 1, submittedAt: 1 }).lean(),
     CourseOffering.find({ academicTerm: term._id, publicationStatus: "PUBLISHED" })
       .populate("course").lean(),
+    Schedule.findOne({ student: student._id, academicTerm: term._id }).lean(),
   ]);
+  return { staff, student, term, records, removals, offerings, schedule };
+};
 
+const buildEligibleAdvisingCourses = ({ student, term, records, removals, offerings }) => {
   const passedRecords = records.filter((record) => record.course && record.status !== "CURRENT" &&
     (record.status === "COMPLETED" || isPassingGrade(record.grade)));
   const completed = new Set(passedRecords.map((record) => String(record.course._id)));
@@ -731,10 +738,202 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
   };
 };
 
+// Requirement 71: expose only the selected draft's identity and selected course
+// IDs alongside eligibility. The course list and its eligibility stay unchanged.
+const courseSelectionSummary = ({ student, term, schedule }) => {
+  let message = "";
+  if (!schedule) message = "Create a draft schedule for the selected term before adding courses.";
+  else if (schedule.scheduleType !== "ADVISING" || schedule.status !== "DRAFT") {
+    message = "Courses can only be added to an open advising draft.";
+  } else if (student.enrollmentStatus !== "ACTIVE" || student.user.accountStatus !== "ACTIVE") {
+    message = "Courses cannot be added for an inactive student.";
+  } else if (student.currentSemester < 3) {
+    message = "Advising courses can only be added from semester 3 onward.";
+  } else if (!getDeadlineStatus(term).advising.isOpen) {
+    message = "Courses can only be added during the advising period for the selected term.";
+  }
+  return {
+    canAddCourses: !message,
+    message,
+    draft: schedule ? {
+      scheduleId: String(schedule._id),
+      status: schedule.status,
+      version: schedule.version,
+      courseIds: schedule.entries.map((entry) => String(entry.course)),
+    } : null,
+  };
+};
+
+const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => {
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTermId);
+  return { ...buildEligibleAdvisingCourses(context), selection: courseSelectionSummary(context) };
+};
+
+// Requirement 71: apply the documented standard allowance using the same
+// transcript GPA as advising details. Advising course selection starts at
+// semester 3; the student schema and other student workflows remain unchanged.
+const standardAllowanceForCourseAddition = (student, records) => {
+  const semester = student.currentSemester;
+  const normalHours = semester >= 8 ? 24 : semester === 7 ? 28 : semester >= 5 ? 30 : semester >= 3 ? 34 : null;
+  if (normalHours === null) throw httpError(409, "Advising courses can only be added from semester 3 onward.");
+  const gpa = calculateGpa(records.filter((record) => record.status !== "CURRENT" && record.academicTerm)
+    .map((record) => ({
+      courseKey: String(record.course?._id || record.course),
+      grade: record.grade,
+      creditHours: record.creditHours,
+      academicYear: record.academicTerm.academicYear,
+      season: record.academicTerm.season,
+      attemptType: record.attemptType,
+    })));
+  const probation = gpa === null
+    ? student.academicStanding === "PROBATION" || standingForGpa(student.gpa) === "PROBATION"
+    : standingForGpa(gpa) === "PROBATION";
+  return { hours: probation ? Math.ceil(normalHours * 0.75) : normalHours, probation };
+};
+
+// Settled approvals authorize only their itemized courses. Pending decisions,
+// unpaid approvals, withdrawals and reversals never increase usable hours.
+const activatedExtraHoursByCourse = (requests, allowance) => {
+  const hours = new Map();
+  if (allowance.probation) return hours;
+  for (const request of requests) {
+    if (request.requestStatus !== "OPEN" || request.decisionStatus !== "APPROVED" ||
+        !["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"].includes(request.settlementStatus) ||
+        !request.eligibilitySnapshot?.eligible || request.eligibilitySnapshot.probationStudent ||
+        request.standardCreditHourAllowance !== allowance.hours ||
+        request.totalAllowedCreditHours > 34 ||
+        (!request.eligibilitySnapshot.graduatingWithinOneYear && request.totalAllowedCreditHours > allowance.hours + 3) ||
+        request.totalAllowedCreditHours < allowance.hours + request.totalRequestedHours) continue;
+    if (request.settlementStatus === "DEFERRED_TO_NEXT_INSTALLMENT" &&
+        (!request.deferredCharge?.confirmedAt || !["OUTSTANDING", "SETTLED"].includes(request.deferredCharge.status))) continue;
+    const itemHours = request.requestedItems.reduce((total, item) => total + item.requestedHours, 0);
+    if (itemHours !== request.totalRequestedHours) continue;
+    for (const item of request.requestedItems) {
+      const key = String(item.course);
+      if (!hours.has(key)) hours.set(key, []);
+      hours.get(key).push({ hours: item.requestedHours, totalAllowed: request.totalAllowedCreditHours });
+    }
+  }
+  return hours;
+};
+
+// Requirement 71: persist one non-mandatory selection after rechecking its
+// eligibility, mandatory ordering, allowance and the draft's current version.
+const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
+  const { academicTerm, courseOffering, version } = input || {};
+  if (typeof courseOffering !== "string" || !/^[0-9a-fA-F]{24}$/.test(courseOffering) ||
+      !Number.isInteger(version) || version < 1) {
+    throw httpError(400, "A valid course offering and draft version are required.");
+  }
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
+  const { student, term, records, removals, schedule, staff } = context;
+  const selection = courseSelectionSummary(context);
+  if (!selection.canAddCourses) throw httpError(409, selection.message);
+  await verifyAdvisingDeadline(term._id);
+  if (records.some((record) => !record.course || !record.academicTerm)) {
+    throw httpError(409, "The academic history contains an invalid course or term reference and must be corrected before adding courses.");
+  }
+  if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
+  const course = buildEligibleAdvisingCourses(context).courses
+    .find((candidate) => candidate.courseOfferingId === courseOffering.toLowerCase());
+  if (!course) throw httpError(409, "This course is no longer eligible for the selected student and term.");
+  if (schedule.entries.some((entry) => String(entry.course) === course.courseId)) {
+    throw httpError(409, "This course is already in the draft schedule.");
+  }
+  const selected = new Set(schedule.entries.filter((entry) => entry.isMandatory).map((entry) => String(entry.course)));
+  const missingMandatory = getMandatoryCourseCandidates(records, removals, term).candidates
+    .filter((candidate) => !selected.has(candidate.courseId));
+  if (missingMandatory.length) {
+    throw httpError(409, "Select all mandatory courses before adding non-mandatory courses.");
+  }
+
+  if (schedule.entries.length) {
+    const [storedCourses, storedOfferings] = await Promise.all([
+      Course.find({ _id: { $in: schedule.entries.map((entry) => entry.course) } }).select("creditHours").lean(),
+      CourseOffering.find({ _id: { $in: schedule.entries.map((entry) => entry.courseOffering) } })
+        .select("course academicTerm").lean(),
+    ]);
+    const courseById = new Map(storedCourses.map((entry) => [String(entry._id), entry]));
+    const offeringById = new Map(storedOfferings.map((entry) => [String(entry._id), entry]));
+    const seen = new Set();
+    for (const entry of schedule.entries) {
+      const offering = offeringById.get(String(entry.courseOffering));
+      const storedCourse = courseById.get(String(entry.course));
+      if (seen.has(String(entry.course)) || !storedCourse || entry.creditHours !== storedCourse.creditHours || !offering ||
+          String(offering.course) !== String(entry.course) || String(offering.academicTerm) !== String(term._id) ||
+          !Number.isFinite(entry.creditHours) || entry.creditHours < 0) {
+        throw httpError(409, "The draft contains an invalid course entry and must be corrected before adding courses.");
+      }
+      seen.add(String(entry.course));
+    }
+  }
+
+  const allowance = standardAllowanceForCourseAddition(student, records);
+  let approvals = [];
+  const resultingHours = schedule.entries.reduce((total, entry) => total + entry.creditHours, course.creditHours);
+  if (!allowance.probation && resultingHours > allowance.hours) {
+    approvals = await ExtraHoursRequest.find({ student: student._id, academicTerm: term._id,
+      requestStatus: "OPEN", decisionStatus: "APPROVED" }).lean();
+    if (approvals.length) {
+      const [coordinators, advisors, courses] = await Promise.all([
+        User.find({ _id: { $in: approvals.map((request) => request.decidedBy).filter(Boolean) }, role: "COORDINATOR" })
+          .select("_id").lean(),
+        Advisor.find({ _id: { $in: approvals.map((request) => request.requestingAdvisor) } })
+          .populate("user", "role").lean(),
+        Course.find({ _id: { $in: approvals.flatMap((request) => request.requestedItems.map((item) => item.course)) } })
+          .select("_id").lean(),
+      ]);
+      const coordinatorIds = new Set(coordinators.map((user) => String(user._id)));
+      const advisorIds = new Set(advisors.filter((advisor) => advisor.user?.role === "ADVISOR").map((advisor) => String(advisor._id)));
+      const courseIds = new Set(courses.map((course) => String(course._id)));
+      approvals = approvals.filter((request) => request.decidedAt && coordinatorIds.has(String(request.decidedBy)) &&
+        advisorIds.has(String(request.requestingAdvisor)) && request.requestedItems.every((item) => courseIds.has(String(item.course))));
+    }
+  }
+  const extraHours = activatedExtraHoursByCourse(approvals, allowance);
+  let total = 0;
+  // Recheck the allocation of existing entries as well as the new course;
+  // another course's approval cannot be spent on this addition.
+  for (const entry of [...schedule.entries, { course: course.courseId, creditHours: course.creditHours }]) {
+    const before = Math.max(0, total - allowance.hours);
+    total += entry.creditHours;
+    const needed = Math.max(0, total - allowance.hours) - before;
+    const approved = (extraHours.get(String(entry.course)) || [])
+      .some((grant) => grant.hours >= needed && grant.totalAllowed >= total);
+    if ((needed > 0 && !approved) || total > 34) {
+      throw httpError(409, "This addition exceeds the student's allowed credit hours or requires an activated extra-hours approval for the course.");
+    }
+  }
+  const addedThroughExtraHours = total > allowance.hours;
+  const entries = [...schedule.entries, {
+    course: course.courseId,
+    courseOffering: course.courseOfferingId,
+    creditHours: course.creditHours,
+    isMandatory: false,
+    addedThroughExtraHours,
+  }];
+  // Validate the full proposed document, then use its version as an atomic
+  // write condition. Concurrent additions cannot overwrite entries or exceed
+  // the allowance based on the same earlier draft.
+  await new Schedule({ ...schedule, entries, registeredCreditHours: total, version: version + 1,
+    lastUpdatedBy: staff._id }).validate();
+  const updated = await Schedule.findOneAndUpdate({
+    _id: schedule._id, student: student._id, academicTerm: term._id,
+    scheduleType: "ADVISING", status: "DRAFT", version,
+  }, { $set: { entries, registeredCreditHours: total, lastUpdatedBy: staff._id }, $inc: { version: 1 } },
+  { new: true, runValidators: true });
+  if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
+  return {
+    course: { courseId: course.courseId, code: course.code, name: course.name },
+    draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
+  };
+};
+
 module.exports = {
   listAdvisingStudents,
   getAdvisingStudentDetails,
   deriveWorkflow,
   createAdvisingDraft,
   getEligibleAdvisingCourses,
+  addEligibleAdvisingCourse,
 };
