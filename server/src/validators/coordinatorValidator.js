@@ -49,6 +49,20 @@ const validateTemplateAssignmentBody = runValidation(
   "body"
 );
 
+// Requirement 69: the server owns the student, course, decision time and actor.
+const validateRemovalRequestParams = runValidation(
+  Joi.object({ requestId: objectId.required() }).required(),
+  "params",
+  "Invalid removal request identifier."
+);
+const validateRemovalDecisionBody = runValidation(
+  Joi.object({
+    status: Joi.string().valid("APPROVED", "REJECTED").required(),
+    responseNote: Joi.string().trim().min(1).max(2000).required(),
+  }).required(),
+  "body"
+);
+
 module.exports = {
   validateStudentListQuery,
   validateStudentParams,
@@ -57,4 +71,6 @@ module.exports = {
   validateAdvisorEmailBody,
   validateAccountStatusBody,
   validateTemplateAssignmentBody,
+  validateRemovalRequestParams,
+  validateRemovalDecisionBody,
 };

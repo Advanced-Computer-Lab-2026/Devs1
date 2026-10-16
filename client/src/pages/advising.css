@@ -299,6 +299,21 @@
   font: inherit;
 }
 .transcript-year-summary { display: block; margin-top: 10px; }
+
+/* Requirement 69: decision controls use the existing advising form theme. */
+.removal-decision-form { display: grid; gap: 10px; min-width: 210px; }
+.removal-decision-form label { display: block; color: var(--muted); font-size: 12px; }
+.removal-decision-form select,
+.removal-decision-form textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ui-panel-raised, var(--surface));
+  color: var(--ink);
+  font: inherit;
+}
+.removal-decision-form textarea { resize: vertical; }
 .transcript-year.is-refreshing { opacity: 0.55; transition: opacity 120ms ease; }
 .year-table th:nth-child(1) { width: 12%; }
 .year-table th:nth-child(2) { width: 34%; }

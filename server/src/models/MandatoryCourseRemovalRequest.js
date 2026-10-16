@@ -68,6 +68,18 @@ const mandatoryCourseRemovalRequestSchema = new mongoose.Schema(
   }
 );
 
+// Requirement 69: a newly recorded decision requires its response and audit
+// fields. Existing legacy decisions are not revalidated as new decisions when
+// an unrelated field is saved; pending requests retain their current schema.
+mandatoryCourseRemovalRequestSchema.pre("validate", function () {
+  if (!this.isModified("status") || !["APPROVED", "REJECTED"].includes(this.status)) return;
+  if (!this.responseNote || !this.responseNote.trim() || this.responseNote.length > 2000) {
+    this.invalidate("responseNote", "A response note of 1 to 2000 characters is required.");
+  }
+  if (!this.decidedBy) this.invalidate("decidedBy", "The deciding Coordinator is required.");
+  if (!this.decidedAt) this.invalidate("decidedAt", "The decision date is required.");
+});
+
 mandatoryCourseRemovalRequestSchema.index({
   student: 1,
   status: 1,

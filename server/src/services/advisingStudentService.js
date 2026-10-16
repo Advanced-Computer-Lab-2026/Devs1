@@ -235,6 +235,8 @@ const buildAdvisingRows = async (students, term, currentAdvisorId) => {
         })),
         ...pendingRemovals.map((request) => ({
           type: "MANDATORY_REMOVAL",
+          // Requirement 69: identify the existing request for a Coordinator decision.
+          requestId: String(request._id),
           course: courseSummary(request.course),
           detail: request.reason,
           submittedAt: request.submittedAt || request.createdAt,

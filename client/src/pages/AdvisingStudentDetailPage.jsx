@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { createAdvisingDraft, getAdvisingStudent } from "../api/advisingApi";
+import { decideMandatoryCourseRemoval } from "../api/coordinatorApi";
+import { useAuth } from "../context/useAuth";
+import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 
@@ -56,12 +59,17 @@ const WAITING_ON_LABELS = {
 export default function AdvisingStudentDetailPage() {
   const { studentId } = useParams();
   const location = useLocation();
+  const { user } = useAuth();
+  const isCoordinator = user?.role === "COORDINATOR";
   const [details, setDetails] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   // Requirement 62: keep creation feedback separate from the existing read flow.
   const [creatingDraft, setCreatingDraft] = useState(false);
   const [draftFeedback, setDraftFeedback] = useState({ text: "", type: "" });
+  // Requirement 69: show the committed decision even after its pending row disappears.
+  const [savingDecision, setSavingDecision] = useState(false);
+  const [decisionFeedback, setDecisionFeedback] = useState({ text: "", type: "" });
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +113,31 @@ export default function AdvisingStudentDetailPage() {
       });
     } finally {
       setCreatingDraft(false);
+    }
+  };
+
+  // Requirement 69: refresh the existing mandatory list, draft and derived
+  // workflow after a decision; a refresh failure does not imply a failed save.
+  const handleRemovalDecision = async (requestId, status, responseNote) => {
+    if (savingDecision || !isCoordinator) return;
+    setSavingDecision(true);
+    setDecisionFeedback({ text: "", type: "" });
+    try {
+      const response = await decideMandatoryCourseRemoval(requestId, status, responseNote);
+      setDecisionFeedback({ text: response.data.message, type: "success" });
+      try {
+        const refreshed = await getAdvisingStudent(studentId);
+        setDetails(refreshed.data);
+      } catch {
+        setDecisionFeedback({
+          text: `${response.data.message} Reload the student's details to see the latest state.`,
+          type: "success",
+        });
+      }
+    } catch (error) {
+      setDecisionFeedback({ text: getApiErrorMessage(error, "Unable to save the removal decision."), type: "error" });
+    } finally {
+      setSavingDecision(false);
     }
   };
 
@@ -390,6 +423,11 @@ export default function AdvisingStudentDetailPage() {
                 {student.pendingRequests.length} pending
               </span>
             </div>
+            {decisionFeedback.text ? (
+              <p className={`feedback feedback-${decisionFeedback.type}`} role={decisionFeedback.type === "error" ? "alert" : "status"}>
+                {decisionFeedback.text}
+              </p>
+            ) : null}
             {student.pendingRequests.length === 0 ? (
               <p className="admin-hint">This student has no pending requests.</p>
             ) : (
@@ -401,11 +439,12 @@ export default function AdvisingStudentDetailPage() {
                     <th scope="col">Course</th>
                     <th scope="col">Details</th>
                     <th scope="col">Submitted</th>
+                    {isCoordinator ? <th scope="col">Decision</th> : null}
                   </tr>
                 </thead>
                 <tbody>
                   {student.pendingRequests.map((request, index) => (
-                    <tr key={`${request.type}-${index}`}>
+                    <tr key={request.requestId || `${request.type}-${index}`}>
                       <td>{labels.pendingRequestTypes[request.type] || request.type}</td>
                       <td>
                         {request.course ? (
@@ -421,6 +460,13 @@ export default function AdvisingStudentDetailPage() {
                       <td className="cell-nowrap">
                         {request.submittedAt ? formatDateTime(request.submittedAt) : "—"}
                       </td>
+                      {isCoordinator ? (
+                        <td>
+                          {request.type === "MANDATORY_REMOVAL" && request.requestId ? (
+                            <MandatoryCourseRemovalDecision request={request} busy={savingDecision} onDecision={handleRemovalDecision} />
+                          ) : <span className="cell-muted">—</span>}
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

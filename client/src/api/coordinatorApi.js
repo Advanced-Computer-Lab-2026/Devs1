@@ -1,5 +1,12 @@
 import api from "./axios";
 
+// Requirement 69: decide the selected request; ownership and audit fields stay server-controlled.
+export const decideMandatoryCourseRemoval = (requestId, status, responseNote) =>
+  api.patch(`/api/coordinator/mandatory-course-removal-requests/${encodeURIComponent(requestId)}/decision`, {
+    status,
+    responseNote,
+  });
+
 // Requirement 6 returns workflow summaries; requirements 7-8 pass search and
 // directory filter values through to the coordinator student index.
 export const listCoordinatorStudents = (filters) => api.get("/api/coordinator/students", { params: filters });

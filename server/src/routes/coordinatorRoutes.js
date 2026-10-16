@@ -1,6 +1,7 @@
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
+const { decideRemovalRequest } = require("../controllers/mandatoryCourseRemovalController");
 const {
   getStudents,
   getStudent,
@@ -18,11 +19,22 @@ const {
   validateAdvisorEmailBody,
   validateAccountStatusBody,
   validateTemplateAssignmentBody,
+  validateRemovalRequestParams,
+  validateRemovalDecisionBody,
 } = require("../validators/coordinatorValidator");
 
 const router = express.Router();
 
 router.use(authMiddleware);
+
+// Requirement 69: Coordinators decide existing mandatory-course removals.
+router.patch(
+  "/mandatory-course-removal-requests/:requestId/decision",
+  requireRole("COORDINATOR"),
+  validateRemovalRequestParams,
+  validateRemovalDecisionBody,
+  decideRemovalRequest
+);
 
 // Requirements 6-8: coordinator/admin student workflow list, search, and filters.
 router.get(
