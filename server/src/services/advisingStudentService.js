@@ -8,9 +8,12 @@ const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalR
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const AcademicRecord = require("../models/AcademicRecord");
 const SchedulingPreference = require("../models/SchedulingPreference");
-const { getCurrentActiveAcademicTerm } = require("./academicTermService");
+const CourseOffering = require("../models/CourseOffering");
+const { getCurrentActiveAcademicTerm, getAcademicTermById } = require("./academicTermService");
 const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
 const { verifyAdvisingDeadline } = require("./deadlineService");
+const { semesterForMajor } = require("./curriculumService");
+const { buildCurriculumWarnings } = require("./courseOfferingService");
 
 // Requirement 50. The workflow status is never chosen by an Advisor; it is
 // derived from the student's schedule for the current term and from any
@@ -627,9 +630,111 @@ const createAdvisingDraft = async (viewer, studentId, academicTermId) => {
   return draft;
 };
 
+// Requirement 70: list academically eligible non-mandatory courses from the
+// selected term's published offerings. This view never changes a schedule or
+// reserves capacity; course selection applies its own scheduling constraints.
+const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => {
+  if (!["ADVISOR", "COORDINATOR"].includes(viewer?.role)) {
+    throw httpError(403, "Only Advisors and Coordinators can view eligible advising courses.");
+  }
+  if (!STUDENT_ID_PATTERN.test(studentId || "")) {
+    throw httpError(400, "Student IDs use the XX-XXXXX format, for example 64-12345.");
+  }
+  if (typeof academicTermId !== "string" || !/^[0-9a-fA-F]{24}$/.test(academicTermId)) {
+    throw httpError(400, "A valid academic term identifier is required.");
+  }
+
+  const staff = await User.findById(viewer.id).select("role accountStatus").lean();
+  if (!staff || staff.accountStatus !== "ACTIVE" || staff.role !== viewer.role) {
+    throw httpError(403, "An active Advisor or Coordinator account is required.");
+  }
+  if (viewer.role === "ADVISOR") {
+    const advisor = await Advisor.exists({ user: staff._id, advisingSystemStatus: "ACTIVE" });
+    if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
+  }
+
+  // Reuse the advising directory's access scope: active staff may view any
+  // advising student, including one assigned to another Advisor.
+  const student = await Student.findOne({ studentId, studentType: "ADVISING" })
+    .populate("user", "role").lean();
+  if (!student || student.user?.role !== "STUDENT") {
+    throw httpError(404, `No advising student with ID ${studentId} was found.`);
+  }
+  const term = await getAcademicTermById(academicTermId);
+  const [records, removals, offerings] = await Promise.all([
+    AcademicRecord.find({ student: student._id })
+      .populate("academicTerm", "academicYear season")
+      .populate("course", "code name courseType creditHours offeringSeasons")
+      .lean(),
+    MandatoryCourseRemovalRequest.find({ student: student._id, status: { $in: ["APPROVED", "PENDING"] } })
+      .sort({ decidedAt: 1, submittedAt: 1 }).lean(),
+    CourseOffering.find({ academicTerm: term._id, publicationStatus: "PUBLISHED" })
+      .populate("course").lean(),
+  ]);
+
+  const passedRecords = records.filter((record) => record.course && record.status !== "CURRENT" &&
+    (record.status === "COMPLETED" || isPassingGrade(record.grade)));
+  const completed = new Set(passedRecords.map((record) => String(record.course._id)));
+  // A current course or a pass from this term cannot satisfy a prerequisite
+  // for the same term. Missing course/term references never count as passes.
+  const prerequisitesPassed = new Set(passedRecords.filter((record) => record.academicTerm &&
+    compareAttempts({
+      academicYear: record.academicTerm.academicYear,
+      season: record.academicTerm.season,
+      attemptType: record.attemptType || "REGULAR",
+    }, { academicYear: term.academicYear, season: term.season, attemptType: "REGULAR" }) < 0)
+    .map((record) => String(record.course._id)));
+  const mandatory = new Set(getMandatoryCourseCandidates(records, removals, term)
+    .candidates.map((course) => course.courseId));
+  const courses = [];
+
+  for (const offering of offerings) {
+    const course = offering.course;
+    if (!course || course.faculty !== student.faculty || completed.has(String(course._id)) ||
+        mandatory.has(String(course._id))) continue;
+    if (course.majors?.length && !course.majors.includes(student.major)) continue;
+    if (course.offeringSeasons?.length && !course.offeringSeasons.includes(term.season)) continue;
+    if (!(course.prerequisites || []).every((prerequisite) => prerequisitesPassed.has(String(prerequisite)))) continue;
+
+    // Published cohorts describe the course's curriculum semester, rather
+    // than requiring a repeat student to still be in that exact semester.
+    // Use the recorded progression; selecting another term does not assume
+    // that the student's semester has advanced automatically.
+    const curriculumSemester = semesterForMajor(course, student.major);
+    const cohorts = (offering.eligibleGroups || []).filter((group) =>
+      group.major === student.major && group.semester <= student.currentSemester &&
+      (!curriculumSemester || group.semester === curriculumSemester));
+    if (!cohorts.length || curriculumSemester > student.currentSemester) continue;
+    // Preserve the offering publication requirements for legacy records that
+    // may have been saved without passing the publishing service.
+    if (!offering.instructors?.length || !offering.groups?.length) continue;
+    if (buildCurriculumWarnings(course, offering.groups, offering.eligibleGroups).length) continue;
+
+    courses.push({
+      courseId: String(course._id),
+      courseOfferingId: String(offering._id),
+      code: course.code,
+      name: course.name,
+      courseType: course.courseType,
+      creditHours: course.creditHours,
+      semester: curriculumSemester || Math.min(...cohorts.map((group) => group.semester)),
+    });
+  }
+
+  courses.sort((a, b) => a.code.localeCompare(b.code));
+  return {
+    studentId: student.studentId,
+    currentSemester: student.currentSemester,
+    academicTerm: termSummary(term),
+    count: courses.length,
+    courses,
+  };
+};
+
 module.exports = {
   listAdvisingStudents,
   getAdvisingStudentDetails,
   deriveWorkflow,
   createAdvisingDraft,
+  getEligibleAdvisingCourses,
 };

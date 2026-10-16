@@ -5,6 +5,7 @@ const {
   getAdvisingStudents,
   getAdvisingStudent,
   createStudentDraft,
+  getStudentEligibleCourses,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
@@ -19,6 +20,7 @@ const {
   validateTranscriptQuery,
   validateSchedulingPreferencesBody,
   validateCreateAdvisingDraftBody,
+  validateEligibleAdvisingCoursesQuery,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -90,6 +92,16 @@ router.post(
   validateAdvisingStudentParams,
   validateCreateAdvisingDraftBody,
   createStudentDraft
+);
+
+// Requirement 70: view the selected term's eligible non-mandatory courses.
+router.get(
+  "/:studentId/eligible-courses",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateEligibleAdvisingCoursesQuery,
+  getStudentEligibleCourses
 );
 
 // Requirements 54 and 56 for Advisors and Coordinators, by GUC student ID.

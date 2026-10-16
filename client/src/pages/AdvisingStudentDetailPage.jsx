@@ -5,6 +5,7 @@ import { createAdvisingDraft, getAdvisingStudent } from "../api/advisingApi";
 import { decideMandatoryCourseRemoval } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
 import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
+import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 
@@ -424,6 +425,9 @@ export default function AdvisingStudentDetailPage() {
               </div>
             ) : null}
           </section>
+
+          {/* Requirement 70: refresh eligibility when the student's details change. */}
+          <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details} />
 
           <section className="admin-panel" aria-labelledby="requests-heading">
             <div className="panel-header">

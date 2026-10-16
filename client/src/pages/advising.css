@@ -314,6 +314,27 @@
   font: inherit;
 }
 .removal-decision-form textarea { resize: vertical; }
+
+/* Requirement 70: keep the eligibility list consistent with advising tables. */
+.eligible-courses-intro { margin-top: 10px; }
+.eligible-courses-summary { display: block; margin-top: 14px; }
+/* Eligibility errors stay beside Retry until resolved, independently of the
+   theme's temporary operation-result notifications. */
+.eligible-courses-error {
+  margin: 14px 0;
+  padding: 11px 13px;
+  border: 1px solid rgba(190, 45, 57, .35);
+  border-radius: 12px;
+  background: #fff0f1;
+  color: #a12735;
+  font: 13px/1.4 "Avenir Next", "Trebuchet MS", sans-serif;
+}
+.eligible-courses-table { margin-top: 12px; }
+.eligible-courses-table td { vertical-align: top; }
+.eligible-courses-table .num { text-align: right; }
+@media (max-width: 720px) {
+  .eligible-courses-table { display: block; overflow-x: auto; }
+}
 .transcript-year.is-refreshing { opacity: 0.55; transition: opacity 120ms ease; }
 .year-table th:nth-child(1) { width: 12%; }
 .year-table th:nth-child(2) { width: 34%; }

@@ -316,6 +316,9 @@ export async function runAdvisingDraftUi({
       }
     });
   } finally {
+    // Requirement 70 adds independent reads; finish their API forwarding before
+    // closing contexts so teardown cannot dispose an in-flight response.
+    await Promise.all(contexts.map(context => context.unrouteAll({ behavior: "wait" })));
     await Promise.all(contexts.map(context => context.close()));
     if (browser) await browser.close();
     await vite.close();

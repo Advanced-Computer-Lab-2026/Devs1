@@ -70,4 +70,9 @@ module.exports = {
     Joi.object({ academicTerm: objectId.required() }).required(),
     "body"
   ),
+  // Requirement 70: the selected academic term is the only supported filter.
+  validateEligibleAdvisingCoursesQuery: runValidation(
+    Joi.object({ academicTerm: objectId.required() }).required(),
+    "query"
+  ),
 };

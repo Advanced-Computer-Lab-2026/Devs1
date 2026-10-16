@@ -3,6 +3,7 @@ const {
   listAdvisingStudents,
   getAdvisingStudentDetails,
   createAdvisingDraft,
+  getEligibleAdvisingCourses,
 } = require("../services/advisingStudentService");
 const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
@@ -74,6 +75,20 @@ const createStudentDraft = async (req, res) => {
     if (!error.statusCode) console.error("Failed to create advising draft:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to create the student's draft schedule.",
+    });
+  }
+};
+
+// Requirement 70: a separate read keeps eligible-course errors independent of
+// the existing student details, preferences and draft-creation response.
+const getStudentEligibleCourses = async (req, res) => {
+  try {
+    const result = await getEligibleAdvisingCourses(req.user, req.params.studentId, req.query.academicTerm);
+    res.status(200).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load eligible advising courses:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the student's eligible courses.",
     });
   }
 };
@@ -199,6 +214,7 @@ module.exports = {
   getAdvisingStudents,
   getAdvisingStudent,
   createStudentDraft,
+  getStudentEligibleCourses,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,

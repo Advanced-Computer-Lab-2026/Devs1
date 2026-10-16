@@ -11,6 +11,10 @@ export const getAdvisingStudent = (studentId) =>
 export const createAdvisingDraft = (studentId, academicTerm) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule`, { academicTerm });
 
+// Requirement 70: view non-mandatory course eligibility for the selected term.
+export const getEligibleAdvisingCourses = (studentId, academicTerm) =>
+  api.get(`/api/advising-students/${encodeURIComponent(studentId)}/eligible-courses`, { params: { academicTerm } });
+
 // Requirement 54. Without a student ID the signed-in advising student's own
 // history is returned; the server rejects any other combination.
 const historyPath = (studentId) =>
