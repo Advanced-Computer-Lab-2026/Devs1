@@ -4,6 +4,7 @@ const { requireRole } = require("../middleware/roleMiddleware");
 const {
   getAdvisingStudents,
   getAdvisingStudent,
+  createStudentDraft,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
@@ -17,6 +18,7 @@ const {
   validateAdvisingStudentParams,
   validateTranscriptQuery,
   validateSchedulingPreferencesBody,
+  validateCreateAdvisingDraftBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -77,6 +79,17 @@ router.get(
   requireActiveAdvisor,
   validateAdvisingStudentParams,
   getAdvisingStudent
+);
+
+// Requirement 62: create one open draft using the existing advising access
+// rules. Incomplete drafts remain hidden by the student schedule endpoints.
+router.post(
+  "/:studentId/draft-schedule",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateCreateAdvisingDraftBody,
+  createStudentDraft
 );
 
 // Requirements 54 and 56 for Advisors and Coordinators, by GUC student ID.

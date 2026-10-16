@@ -1,4 +1,5 @@
 const Student = require("../models/Student");
+const User = require("../models/User");
 const Advisor = require("../models/Advisor");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const Schedule = require("../models/Schedule");
@@ -9,6 +10,7 @@ const AcademicRecord = require("../models/AcademicRecord");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
+const { verifyAdvisingDeadline } = require("./deadlineService");
 
 // Requirement 50. The workflow status is never chosen by an Advisor; it is
 // derived from the student's schedule for the current term and from any
@@ -558,8 +560,74 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
   };
 };
 
+// Requirement 62: start an empty, open advising draft without requiring
+// preferences or changing any existing schedule, course selection or capacity.
+const createAdvisingDraft = async (viewer, studentId, academicTermId) => {
+  if (!["ADVISOR", "COORDINATOR"].includes(viewer?.role)) {
+    throw httpError(403, "Only Advisors and Coordinators can create advising drafts.");
+  }
+  if (!STUDENT_ID_PATTERN.test(studentId || "")) {
+    throw httpError(400, "Student IDs use the XX-XXXXX format, for example 64-12345.");
+  }
+  if (typeof academicTermId !== "string" || !/^[0-9a-fA-F]{24}$/.test(academicTermId)) {
+    throw httpError(400, "A valid academic term identifier is required.");
+  }
+
+  const staff = await User.findById(viewer.id).select("role accountStatus").lean();
+  if (!staff || staff.accountStatus !== "ACTIVE" || staff.role !== viewer.role) {
+    throw httpError(403, "An active Advisor or Coordinator account is required.");
+  }
+  if (viewer.role === "ADVISOR") {
+    const advisor = await Advisor.exists({ user: staff._id, advisingSystemStatus: "ACTIVE" });
+    if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
+  }
+
+  // As with the advising directory, active Advisors may work with any advising
+  // student, including students assigned to another Advisor or not yet assigned.
+  const student = await Student.findOne({ studentId, studentType: "ADVISING" })
+    .populate("user", "accountStatus role")
+    .lean();
+  if (!student || !student.user || student.user.role !== "STUDENT") {
+    throw httpError(404, `No advising student with ID ${studentId} was found.`);
+  }
+  if (student.enrollmentStatus !== "ACTIVE" || student.user.accountStatus !== "ACTIVE") {
+    throw httpError(400, "Cannot create a draft for an inactive student.");
+  }
+
+  const term = await getCurrentActiveAcademicTerm();
+  if (!term) throw httpError(503, "No active academic term is currently set.");
+  if (String(term._id) !== academicTermId.toLowerCase()) {
+    throw httpError(409, "The academic term has changed. Reload the student's details before creating a draft.");
+  }
+  await verifyAdvisingDeadline(term._id);
+
+  const draft = new Schedule({
+    student: student._id,
+    academicTerm: term._id,
+    scheduleType: "ADVISING",
+    status: "DRAFT",
+    entries: [],
+    registeredCreditHours: 0,
+    version: 1,
+    lastUpdatedBy: staff._id,
+  });
+  try {
+    // save() runs the existing schema validators. The unique student/term index
+    // also protects against simultaneous requests from different staff members.
+    await draft.save();
+  } catch (error) {
+    if (error.code === 11000) {
+      throw httpError(409, "A schedule already exists for this student and academic term. Open the existing schedule instead.");
+    }
+    throw error;
+  }
+
+  return draft;
+};
+
 module.exports = {
   listAdvisingStudents,
   getAdvisingStudentDetails,
   deriveWorkflow,
+  createAdvisingDraft,
 };

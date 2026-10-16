@@ -2,6 +2,7 @@ const Advisor = require("../models/Advisor");
 const {
   listAdvisingStudents,
   getAdvisingStudentDetails,
+  createAdvisingDraft,
 } = require("../services/advisingStudentService");
 const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
@@ -42,6 +43,23 @@ const getAdvisingStudent = async (req, res) => {
     if (!error.statusCode) console.error("Failed to load advising student:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to load the student's advising details.",
+    });
+  }
+};
+
+// Requirement 62: return the existing advising-details representation so the
+// new draft, derived workflow and latest optional preferences appear together.
+const createStudentDraft = async (req, res) => {
+  try {
+    await createAdvisingDraft(req.user, req.params.studentId, req.body.academicTerm);
+    const details = await getAdvisingStudentDetails(req.params.studentId, {
+      currentAdvisorId: req.advisor?._id,
+    });
+    res.status(201).json({ message: "Draft schedule created successfully.", ...details });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to create advising draft:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to create the student's draft schedule.",
     });
   }
 };
@@ -166,6 +184,7 @@ const requireActiveAdvisor = async (req, res, next) => {
 module.exports = {
   getAdvisingStudents,
   getAdvisingStudent,
+  createStudentDraft,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,

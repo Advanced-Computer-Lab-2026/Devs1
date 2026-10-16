@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
-import { getAdvisingStudent } from "../api/advisingApi";
+import { createAdvisingDraft, getAdvisingStudent } from "../api/advisingApi";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 
@@ -59,6 +59,9 @@ export default function AdvisingStudentDetailPage() {
   const [details, setDetails] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  // Requirement 62: keep creation feedback separate from the existing read flow.
+  const [creatingDraft, setCreatingDraft] = useState(false);
+  const [draftFeedback, setDraftFeedback] = useState({ text: "", type: "" });
 
   useEffect(() => {
     let cancelled = false;
@@ -84,6 +87,26 @@ export default function AdvisingStudentDetailPage() {
   const student = details?.student;
   const labels = details?.labels;
   const term = details?.academicTerm;
+
+  // Requirement 62: preferences remain visible throughout creation and are
+  // refreshed from the server with the persisted draft and derived workflow.
+  const handleCreateDraft = async () => {
+    if (creatingDraft || !term || student.schedule) return;
+    setCreatingDraft(true);
+    setDraftFeedback({ text: "", type: "" });
+    try {
+      const response = await createAdvisingDraft(studentId, term.id);
+      setDetails(response.data);
+      setDraftFeedback({ text: response.data.message, type: "success" });
+    } catch (error) {
+      setDraftFeedback({
+        text: getApiErrorMessage(error, "Unable to create the student's draft schedule."),
+        type: "error",
+      });
+    } finally {
+      setCreatingDraft(false);
+    }
+  };
 
   return (
     <AppPageShell
@@ -192,6 +215,45 @@ export default function AdvisingStudentDetailPage() {
             </div>
           </section>
 
+          {/* Requirement 62: start a draft alongside the existing preferences.
+              Optional preferences never determine whether creation is enabled. */}
+          <section className="admin-panel" aria-labelledby="draft-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="draft-heading">Draft schedule</h2>
+              {!student.schedule ? (
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={handleCreateDraft}
+                  disabled={creatingDraft || !term || student.enrollmentStatus !== "ACTIVE"}
+                >
+                  {creatingDraft ? "Creating draft..." : "Create draft schedule"}
+                </button>
+              ) : null}
+            </div>
+            {draftFeedback.text ? (
+              <p className={`feedback feedback-${draftFeedback.type}`} role={draftFeedback.type === "error" ? "alert" : "status"}>
+                {draftFeedback.text}
+              </p>
+            ) : null}
+            {student.schedule ? (
+              <p className="admin-hint">
+                A schedule already exists for this term.
+                {["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
+                  <> <Link to={`/advising/students/${studentId}/schedule`}>Open schedule</Link>.</>
+                ) : null}
+              </p>
+            ) : (
+              <p className="admin-hint">
+                {!term
+                  ? "An academic term must be configured before a draft can be created."
+                  : student.enrollmentStatus !== "ACTIVE"
+                    ? "A draft cannot be created for an inactive student."
+                    : "Create an empty draft for this term. Submitted preferences are shown below, and a draft can be created without them."}
+              </p>
+            )}
+          </section>
+
           {/* Requirement 58: the student's latest submitted scheduling preferences,
               shown while the draft schedule for this term is created or updated. */}
           <section className="admin-panel" aria-labelledby="preferences-heading">
@@ -220,15 +282,18 @@ export default function AdvisingStudentDetailPage() {
                     </li>
                   ))}
                 </ol>
-                {details.preferences.note ? (
-                  <p className="preference-note">“{details.preferences.note}”</p>
-                ) : null}
               </>
             ) : (
               <p className="admin-hint">
-                No preferences submitted for this term. The draft schedule can still be created without them.
+                {details.preferences?.note
+                  ? "No ranked preferences submitted for this term. The draft schedule can still be created."
+                  : "No preferences submitted for this term. The draft schedule can still be created without them."}
               </p>
             )}
+            {/* Requirement 62: a submitted note is visible even without ranked preferences. */}
+            {details.preferences?.note ? (
+              <p className="preference-note">“{details.preferences.note}”</p>
+            ) : null}
             <p className="detail-note">
               Preferences are satisfied only when feasible. They never override mandatory courses,
               prerequisites, published offerings, capacity, timetable clashes, credit-hour limits or

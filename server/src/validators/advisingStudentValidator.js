@@ -64,4 +64,10 @@ module.exports = {
     "query"
   ),
   validateSchedulingPreferencesBody: runValidation(preferencesBody, "body"),
+  // Requirement 62: only the displayed term is accepted from the client.
+  // Draft ownership, status, entries and credit hours are set by the server.
+  validateCreateAdvisingDraftBody: runValidation(
+    Joi.object({ academicTerm: objectId.required() }).required(),
+    "body"
+  ),
 };

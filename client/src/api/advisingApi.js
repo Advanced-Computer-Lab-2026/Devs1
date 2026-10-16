@@ -7,6 +7,10 @@ export const listAdvisingStudents = (params = {}) => api.get("/api/advising-stud
 export const getAdvisingStudent = (studentId) =>
   api.get(`/api/advising-students/${encodeURIComponent(studentId)}`);
 
+// Requirement 62: create a draft for the term displayed in the student's details.
+export const createAdvisingDraft = (studentId, academicTerm) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule`, { academicTerm });
+
 // Requirement 54. Without a student ID the signed-in advising student's own
 // history is returned; the server rejects any other combination.
 const historyPath = (studentId) =>
