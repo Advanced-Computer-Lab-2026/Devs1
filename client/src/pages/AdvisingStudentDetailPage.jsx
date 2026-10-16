@@ -104,7 +104,16 @@ export default function AdvisingStudentDetailPage() {
     setDraftFeedback({ text: "", type: "" });
     try {
       const response = await createAdvisingDraft(studentId, term.id);
-      setDetails(response.data);
+      // Requirement 62: retain the displayed preferences if only the saved
+      // schedule can be returned after a details-refresh failure.
+      if (response.data.student) {
+        setDetails(response.data);
+      } else {
+        setDetails((current) => current?.student?.studentId === studentId ? {
+          ...current,
+          student: { ...current.student, schedule: response.data.schedule },
+        } : current);
+      }
       setDraftFeedback({ text: response.data.message, type: "success" });
     } catch (error) {
       setDraftFeedback({

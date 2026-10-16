@@ -198,6 +198,7 @@ async function offlineApiChecks() {
   });
   let termConfigured = true;
   let failSave = false;
+  let failDetails = false;
   try {
     await term.validate();
     for (const model of Object.values(mongoose.models)) {
@@ -215,7 +216,10 @@ async function offlineApiChecks() {
     patch(AcademicTerm, "findById", termId => query(termConfigured && String(term._id) === String(termId) ? term : null));
     patch(Schedule, "find", filter => query(schedules.filter(schedule => matches(schedule, filter))));
     patch(Schedule, "findOne", filter => query(schedules.find(schedule => matches(schedule, filter)) || null));
-    patch(SchedulingPreference, "find", filter => query(preferences.filter(record => matches(record, filter))));
+    patch(SchedulingPreference, "find", filter => {
+      if (failDetails) throw new Error("Simulated details refresh failure");
+      return query(preferences.filter(record => matches(record, filter)));
+    });
     patch(Schedule.prototype, "save", async function () {
       if (failSave) throw new Error("Simulated database failure");
       await this.validate();
@@ -436,6 +440,34 @@ async function offlineApiChecks() {
         console.error = originalError;
       }
       assert.equal((await request(other.student, coordinator)).status, 201);
+    });
+    await check("controlled-model API acknowledges a saved draft when the details refresh fails", async () => {
+      const other = await studentFixture();
+      const before = schedules.length;
+      const originalError = console.error;
+      const logged = [];
+      try {
+        console.error = (...args) => { logged.push(args); };
+        failDetails = true;
+        const response = await request(other.student, coordinator);
+        assert.equal(response.status, 201);
+        assert.match(response.data.message, /created successfully.*Reload/);
+        const saved = schedules.find(schedule => String(schedule.student) === String(other.student._id));
+        assert.deepEqual(response.data.schedule, {
+          scheduleId: String(saved._id),
+          scheduleType: "ADVISING",
+          status: "DRAFT",
+          registeredCreditHours: 0,
+        });
+        assert.equal(schedules.length, before + 1);
+        assert.equal(JSON.stringify(response.data).includes("Simulated details refresh failure"), false);
+        assert.equal(logged.length, 1);
+      } finally {
+        failDetails = false;
+        console.error = originalError;
+      }
+      assert.equal((await request(other.student, coordinator)).status, 409);
+      assert.equal(schedules.length, before + 1);
     });
     await check("controlled-model API preserves draft visibility and existing directory filters", async () => {
       const get = async (endpoint, user) => {

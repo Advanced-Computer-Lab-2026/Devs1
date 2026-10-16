@@ -47,14 +47,28 @@ const getAdvisingStudent = async (req, res) => {
   }
 };
 
-// Requirement 62: return the existing advising-details representation so the
-// new draft, derived workflow and latest optional preferences appear together.
+// Requirement 62: return the existing advising-details representation. A read
+// failure after creation must still acknowledge the successfully saved draft.
 const createStudentDraft = async (req, res) => {
   try {
-    await createAdvisingDraft(req.user, req.params.studentId, req.body.academicTerm);
-    const details = await getAdvisingStudentDetails(req.params.studentId, {
-      currentAdvisorId: req.advisor?._id,
-    });
+    const draft = await createAdvisingDraft(req.user, req.params.studentId, req.body.academicTerm);
+    let details;
+    try {
+      details = await getAdvisingStudentDetails(req.params.studentId, {
+        currentAdvisorId: req.advisor?._id,
+      });
+    } catch (error) {
+      console.error("Failed to refresh advising details after draft creation:", error);
+      return res.status(201).json({
+        message: "Draft schedule created successfully. Reload the student's details to see the latest state.",
+        schedule: {
+          scheduleId: String(draft._id),
+          scheduleType: draft.scheduleType,
+          status: draft.status,
+          registeredCreditHours: draft.registeredCreditHours,
+        },
+      });
+    }
     res.status(201).json({ message: "Draft schedule created successfully.", ...details });
   } catch (error) {
     if (!error.statusCode) console.error("Failed to create advising draft:", error);

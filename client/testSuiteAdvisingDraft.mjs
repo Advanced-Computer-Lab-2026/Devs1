@@ -240,6 +240,42 @@ export async function runAdvisingDraftUi({
       }).waitFor();
       assert.deepEqual(errors, []);
     });
+    await check("UI preserves preferences and prevents duplicate creation after a saved-draft refresh failure", async () => {
+      const fixture = await studentFixture();
+      await savePreferences(fixture.student, {
+        preferences: [],
+        note: "Keep the submitted preferences visible."
+      });
+      let submissions = 0;
+      const { page, errors } = await openPage(advisorUser, async route => {
+        if (route.request().method() !== "POST" || !route.request().url().endsWith("/draft-schedule")) return false;
+        submissions += 1;
+        const response = await route.fetch({ url: `${baseUrl}${new URL(route.request().url()).pathname}` });
+        assert.equal(response.status(), 201);
+        const saved = await response.json();
+        // Exercise the controller's fallback contract after the real save.
+        await route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({
+            message: "Draft schedule created successfully. Reload the student's details to see the latest state.",
+            schedule: saved.student.schedule
+          })
+        });
+        return true;
+      });
+      await page.goto(`${webUrl}${detailsPath(fixture.student)}`);
+      await page.getByRole("button", { name: "Create draft schedule", exact: true }).click();
+      await page.getByRole("status").filter({ hasText: /created successfully.*Reload/ }).waitFor();
+      await page.getByRole("link", { name: "Open schedule", exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Create draft schedule", exact: true }).count(), 0);
+      assert.match(await page.locator(".preference-note").textContent(), /Keep the submitted preferences visible/);
+      assert.equal(submissions, 1);
+      await page.reload();
+      await page.getByRole("link", { name: "Open schedule", exact: true }).waitFor();
+      assert.equal(submissions, 1);
+      assert.deepEqual(errors, []);
+    });
     await check("UI blocks inactive-student creation and hides creation for existing schedules", async () => {
       const fixture = await studentFixture({
         enrollmentStatus: "INACTIVE"
