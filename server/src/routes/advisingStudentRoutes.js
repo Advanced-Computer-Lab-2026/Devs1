@@ -8,6 +8,7 @@ const {
   getStudentEligibleCourses,
   addStudentDraftCourse,
   removeStudentDraftCourse,
+  createExtraHoursRequest,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
@@ -26,6 +27,7 @@ const {
   validateAddAdvisingCourseBody,
   validateRemoveAdvisingCourseBody,
   validateAdvisingCourseParams,
+  validateExtraHoursRequestBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -117,6 +119,17 @@ router.delete(
   validateAdvisingCourseParams,
   validateRemoveAdvisingCourseBody,
   removeStudentDraftCourse
+);
+
+// Requirement 83: an active Advisor may request extra hours for an advising
+// student's current draft; the Coordinator decision and settlement are separate steps.
+router.post(
+  "/:studentId/extra-hours-requests",
+  requireRole("ADVISOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateExtraHoursRequestBody,
+  createExtraHoursRequest
 );
 
 // Requirement 70: view the selected term's eligible non-mandatory courses.

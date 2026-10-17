@@ -92,6 +92,18 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 83: course identity and price category are resolved by the server.
+  validateExtraHoursRequestBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).strict().required(),
+      items: Joi.array().items(Joi.object({
+        course: objectId.required(),
+        requestedHours: Joi.number().integer().min(1).max(8).strict().required(),
+      }).required()).min(1).max(20).required(),
+    }).required(),
+    "body"
+  ),
   validateAdvisingCourseParams: runValidation(
     Joi.object({
       studentId: studentId.required(),

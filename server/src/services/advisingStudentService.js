@@ -6,6 +6,7 @@ const Schedule = require("../models/Schedule");
 const SlotChangeRequest = require("../models/SlotChangeRequest");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const GraduationPlan = require("../models/GraduationPlan");
 const AcademicRecord = require("../models/AcademicRecord");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const Course = require("../models/Course");
@@ -790,6 +791,7 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
       }] : [];
     }),
     selection: courseSelectionSummary(context),
+    extraHours: await getExtraHoursEligibility(context),
   };
 };
 
@@ -813,6 +815,231 @@ const standardAllowanceForCourseAddition = (student, records) => {
     ? student.academicStanding === "PROBATION" || standingForGpa(student.gpa) === "PROBATION"
     : standingForGpa(gpa) === "PROBATION";
   return { hours: probation ? Math.ceil(normalHours * 0.75) : normalHours, probation };
+};
+
+const graduatingWithinOneYear = async (studentId, referenceDate = new Date()) => {
+  const cutoff = new Date(referenceDate);
+  cutoff.setFullYear(cutoff.getFullYear() + 1);
+  const plans = await GraduationPlan.find({ student: studentId, status: "ACCEPTED" })
+    .populate("terms.academicTerm", "termEndDate")
+    .lean();
+
+  return plans.some((plan) => {
+    if (!plan.terms?.length || plan.terms.some((term) => !term.academicTerm?.termEndDate)) return false;
+    const finalTermEnd = plan.terms.reduce((latest, term) =>
+      term.academicTerm.termEndDate > latest ? term.academicTerm.termEndDate : latest,
+    plan.terms[0].academicTerm.termEndDate);
+    return finalTermEnd >= referenceDate && finalTermEnd <= cutoff;
+  });
+};
+
+const extraHoursChoices = (context) => {
+  const selectedIds = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
+  const currentRecordIds = new Set(context.records
+    .filter((record) => record.status === "CURRENT" && record.course)
+    .map((record) => String(record.course._id || record.course)));
+  const mandatoryCourses = getMandatoryCourseCandidates(context.records, context.removals, context.term);
+  const repeatedIds = new Set([
+    ...mandatoryCourses.candidates,
+    ...mandatoryCourses.removedByApproval,
+  ].map((course) => course.courseId));
+  const choices = new Map();
+  for (const course of buildEligibleAdvisingCourses(context).courses) {
+    if (selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) ||
+        !Number.isInteger(course.creditHours) ||
+        course.creditHours < 1 || course.creditHours > 8) continue;
+    choices.set(course.courseId, {
+      courseId: course.courseId,
+      code: course.code,
+      name: course.name,
+      creditHours: course.creditHours,
+      pricingCategory: repeatedIds.has(course.courseId) ? "REPEATED_COURSE" : "NEW_COURSE",
+    });
+  }
+
+  const publishedOfferings = new Map((context.offerings || [])
+    .filter((offering) => offering.course && offering.instructors?.length && offering.groups?.length)
+    .map((offering) => [String(offering.course._id), offering]));
+  for (const course of mandatoryCourses.candidates) {
+    const offering = publishedOfferings.get(course.courseId);
+    if (!offering || selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId)) continue;
+    if (offering.course.faculty !== context.student.faculty ||
+        (offering.course.majors?.length && !offering.course.majors.includes(context.student.major)) ||
+        !(offering.eligibleGroups || []).some((group) =>
+          group.major === context.student.major && group.semester <= context.student.currentSemester) ||
+        !Number.isInteger(offering.course.creditHours) || offering.course.creditHours < 1 ||
+        offering.course.creditHours > 8) continue;
+    choices.set(course.courseId, {
+      courseId: course.courseId,
+      code: offering.course.code,
+      name: offering.course.name,
+      creditHours: offering.course.creditHours,
+      pricingCategory: "REPEATED_COURSE",
+    });
+  }
+  return [...choices.values()].sort((a, b) => a.code.localeCompare(b.code));
+};
+
+const getExtraHoursEligibility = async (context) => {
+  const selection = courseSelectionSummary(context);
+  if (context.student.currentSemester < 3) {
+    return { canRequest: false, message: "Extra hours are available from semester 3 onward.", options: [] };
+  }
+  const allowance = standardAllowanceForCourseAddition(context.student, context.records);
+  if (allowance.probation) {
+    return { canRequest: false, message: "Probation students cannot receive extra hours.", options: [] };
+  }
+  if (!selection.canAddCourses) {
+    return { canRequest: false, message: selection.message, options: [] };
+  }
+  const graduatingSoon = await graduatingWithinOneYear(context.student._id);
+  const maximumCreditHours = graduatingSoon ? 34 : Math.min(34, allowance.hours + 3);
+  return {
+    canRequest: true,
+    standardCreditHourAllowance: allowance.hours,
+    currentCreditHours: context.schedule.registeredCreditHours,
+    maximumCreditHours,
+    graduatingWithinOneYear: graduatingSoon,
+    options: extraHoursChoices(context),
+  };
+};
+
+// Requirement 83: persist an itemized extra-hours request for the active term.
+const submitExtraHoursRequest = async (viewer, studentId, input) => {
+  const { academicTerm, version, items } = input || {};
+  if (viewer?.role !== "ADVISOR") throw httpError(403, "Only Advisors can request extra hours.");
+  if (!Array.isArray(items) || items.length === 0 || items.length > 20 || !Number.isInteger(version) || version < 1) {
+    throw httpError(400, "Select at least one course and provide the current draft version.");
+  }
+
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
+  const { student, term, records, schedule, staff } = context;
+  const selection = courseSelectionSummary(context);
+  if (!selection.canAddCourses) throw httpError(409, selection.message);
+  await verifyAdvisingDeadline(term._id);
+  if (schedule.version !== version) {
+    throw httpError(409, "The draft has changed. Reload the eligible courses before requesting extra hours.");
+  }
+  if (records.some((record) => !record.course || !record.academicTerm)) {
+    throw httpError(409, "The academic history has an invalid course or term reference and must be corrected before requesting extra hours.");
+  }
+
+  const allowance = standardAllowanceForCourseAddition(student, records);
+  if (allowance.probation) throw httpError(409, "Probation students cannot receive extra hours.");
+  const graduationWithinOneYear = await graduatingWithinOneYear(student._id);
+  const maximumCreditHours = graduationWithinOneYear ? 34 : Math.min(34, allowance.hours + 3);
+  const allowedCourses = new Map(extraHoursChoices(context).map((course) => [course.courseId, course]));
+  const seen = new Set();
+  const requestItems = [];
+  let projectedHours = schedule.registeredCreditHours;
+  let previouslyExtra = Math.max(0, projectedHours - allowance.hours);
+
+  // Validate draft totals before using them to calculate the extra-hour allocation.
+  const draftCourses = schedule.entries.length
+    ? await Course.find({ _id: { $in: schedule.entries.map((entry) => entry.course) } }).select("creditHours").lean()
+    : [];
+  const draftCoursesById = new Map(draftCourses.map((course) => [String(course._id), course]));
+  const draftIds = new Set();
+  let draftHours = 0;
+  for (const entry of schedule.entries) {
+    const key = String(entry.course);
+    const storedCourse = draftCoursesById.get(key);
+    if (draftIds.has(key) || !storedCourse || entry.creditHours !== storedCourse.creditHours) {
+      throw httpError(409, "The draft contains an invalid course entry and must be corrected before requesting extra hours.");
+    }
+    draftIds.add(key);
+    draftHours += entry.creditHours;
+  }
+  if (draftHours !== schedule.registeredCreditHours) {
+    throw httpError(409, "The draft credit-hour total is inconsistent and must be corrected before requesting extra hours.");
+  }
+
+  for (const item of items) {
+    if (!item || typeof item.course !== "string" || !/^[0-9a-fA-F]{24}$/.test(item.course) ||
+        !Number.isInteger(item.requestedHours) || item.requestedHours < 1 || item.requestedHours > 8) {
+      throw httpError(400, "Each requested course must have a valid identifier and requested hours.");
+    }
+    const key = item.course.toLowerCase();
+    const course = allowedCourses.get(key);
+    if (seen.has(key) || !course || draftIds.has(key)) {
+      throw httpError(409, "A selected course is duplicated, already in the draft, or no longer eligible for this term.");
+    }
+    seen.add(key);
+
+    projectedHours += course.creditHours;
+    const extraForCourse = Math.max(0, projectedHours - allowance.hours) - previouslyExtra;
+    if (extraForCourse < 1 || item.requestedHours !== extraForCourse) {
+      throw httpError(409, "Requested hours do not match the extra credit hours needed for the current draft. Reload and review the course selections.");
+    }
+    previouslyExtra += extraForCourse;
+    const pricePerHour = course.pricingCategory === "REPEATED_COURSE" ? 1000 : 800;
+    requestItems.push({
+      course: key,
+      requestedHours: extraForCourse,
+      pricingCategory: course.pricingCategory,
+      pricePerHour,
+      subtotal: extraForCourse * pricePerHour,
+    });
+  }
+
+  const totalRequestedHours = requestItems.reduce((total, item) => total + item.requestedHours, 0);
+  const resultingCreditHours = projectedHours;
+  const totalAllowedCreditHours = Math.max(allowance.hours + totalRequestedHours, resultingCreditHours);
+  if (resultingCreditHours <= allowance.hours || totalAllowedCreditHours > maximumCreditHours || resultingCreditHours > 34) {
+    throw httpError(409, graduationWithinOneYear
+      ? "The request would exceed the 34-credit-hour maximum."
+      : `The request may add at most three hours above the ${allowance.hours}-hour standard allowance.`);
+  }
+
+  const existingPending = await ExtraHoursRequest.exists({
+    student: student._id,
+    academicTerm: term._id,
+    requestStatus: "OPEN",
+    decisionStatus: "PENDING",
+  });
+  if (existingPending) throw httpError(409, "An extra-hours request is already awaiting a Coordinator decision for this term.");
+
+  const totalCost = requestItems.reduce((total, item) => total + item.subtotal, 0);
+  const request = new ExtraHoursRequest({
+    student: student._id,
+    requestingAdvisor: await Advisor.findOne({ user: staff._id, advisingSystemStatus: "ACTIVE" }).then((advisor) => advisor?._id),
+    academicTerm: term._id,
+    requestedItems: requestItems,
+    totalRequestedHours,
+    standardCreditHourAllowance: allowance.hours,
+    totalAllowedCreditHours,
+    totalCost,
+    eligibilitySnapshot: {
+      academicStanding: "GOOD_ACADEMIC_STANDING",
+      probationStudent: false,
+      graduatingWithinOneYear: graduationWithinOneYear,
+      currentCreditHours: schedule.registeredCreditHours,
+      resultingCreditHours,
+      maximumCreditHours,
+      eligible: true,
+      reasons: [],
+    },
+    requestStatus: "OPEN",
+    decisionStatus: "PENDING",
+    settlementStatus: "NONE",
+    submittedAt: new Date(),
+  });
+  if (!request.requestingAdvisor) throw httpError(403, "You are not currently part of the advising system.");
+  await request.save();
+
+  return {
+    request: {
+      requestId: String(request._id),
+      totalRequestedHours,
+      totalAllowedCreditHours,
+      totalCost,
+      decisionStatus: request.decisionStatus,
+      requestedItems: requestItems.map((item) => {
+        const course = allowedCourses.get(item.course);
+        return { ...item, code: course.code, name: course.name };
+      }),
+    },
+  };
 };
 
 // Settled approvals authorize only their itemized courses. Pending decisions,
@@ -1045,4 +1272,5 @@ module.exports = {
   getEligibleAdvisingCourses,
   addEligibleAdvisingCourse,
   removeAdvisingDraftCourse,
+  submitExtraHoursRequest,
 };

@@ -435,7 +435,7 @@ export default function AdvisingStudentDetailPage() {
 
           {/* Requirement 70: refresh eligibility when the student's details change. */}
           <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
-            onCourseAdded={handleCourseAdded} />
+            onCourseAdded={handleCourseAdded} canRequestExtraHours={user?.role === "ADVISOR"} />
 
           <section className="admin-panel" aria-labelledby="requests-heading">
             <div className="panel-header">

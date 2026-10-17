@@ -2,6 +2,7 @@ const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
 const { decideRemovalRequest } = require("../controllers/mandatoryCourseRemovalController");
+const { listExtraHoursRequests } = require("../controllers/coordinatorExtraHoursController");
 const {
   getStudents,
   getStudent,
@@ -21,11 +22,20 @@ const {
   validateTemplateAssignmentBody,
   validateRemovalRequestParams,
   validateRemovalDecisionBody,
+  validateExtraHoursRequestListQuery,
 } = require("../validators/coordinatorValidator");
 
 const router = express.Router();
 
 router.use(authMiddleware);
+
+// Requirement 86: Coordinators filter extra-hours requests created under Requirement 83.
+router.get(
+  "/extra-hours-requests",
+  requireRole("COORDINATOR"),
+  validateExtraHoursRequestListQuery,
+  listExtraHoursRequests
+);
 
 // Requirement 69: Coordinators decide existing mandatory-course removals.
 router.patch(

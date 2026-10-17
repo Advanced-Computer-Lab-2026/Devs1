@@ -3,6 +3,7 @@ import {
   addAdvisingDraftCourse,
   getEligibleAdvisingCourses,
   removeAdvisingDraftCourse,
+  requestAdvisingExtraHours,
 } from "../api/advisingApi";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -10,7 +11,7 @@ import { COURSE_TYPE_LABELS, formatHours, termLabel } from "./advisingFormat";
 
 // Requirement 70: keep course eligibility separate from the existing details
 // flow, and discard responses for a previous student, term or details snapshot.
-export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, onCourseAdded }) {
+export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, onCourseAdded, canRequestExtraHours }) {
   const [termsState, setTermsState] = useState(null);
   const [termsRetry, setTermsRetry] = useState(0);
   const [selectedTerm, setSelectedTerm] = useState("");
@@ -21,6 +22,9 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const [addingCourse, setAddingCourse] = useState("");
   const [removingCourse, setRemovingCourse] = useState("");
   const [additionFeedback, setAdditionFeedback] = useState(null);
+  const [selectedExtraCourseIds, setSelectedExtraCourseIds] = useState([]);
+  const [requestingExtraHours, setRequestingExtraHours] = useState(false);
+  const [extraHoursFeedback, setExtraHoursFeedback] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,6 +85,36 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       displayedCourses.push({ ...selectedCourse, semester: null });
     }
   }
+
+  useEffect(() => {
+    setSelectedExtraCourseIds([]);
+  }, [studentId, selectedTermId, refreshKey, coursesRetry]);
+
+  useEffect(() => {
+    setExtraHoursFeedback(null);
+  }, [studentId, selectedTermId, coursesRetry]);
+
+  const extraHours = data?.extraHours;
+  const extraOptions = extraHours?.options || [];
+  const selectedExtraCourses = selectedExtraCourseIds
+    .map((id) => extraOptions.find((course) => course.courseId === id))
+    .filter(Boolean);
+  let projectedExtraHours = extraHours?.currentCreditHours || 0;
+  let previouslyOverAllowance = Math.max(0, projectedExtraHours - (extraHours?.standardCreditHourAllowance || 0));
+  const requestedItems = selectedExtraCourses.map((course) => {
+    projectedExtraHours += course.creditHours;
+    const cumulativeOverAllowance = Math.max(0, projectedExtraHours - (extraHours?.standardCreditHourAllowance || 0));
+    const requestedHours = cumulativeOverAllowance - previouslyOverAllowance;
+    previouslyOverAllowance = cumulativeOverAllowance;
+    return { course, requestedHours };
+  });
+  const estimatedRequestedHours = requestedItems.reduce((total, item) => total + item.requestedHours, 0);
+  const estimatedAllowedHours = Math.max(
+    (extraHours?.standardCreditHourAllowance || 0) + estimatedRequestedHours,
+    projectedExtraHours
+  );
+  const estimatedCost = requestedItems.reduce((total, item) => total + item.requestedHours *
+    (item.course.pricingCategory === "REPEATED_COURSE" ? 1000 : 800), 0);
 
   const handleAddCourse = async (course) => {
     if (addingCourse || removingCourse || !selection?.canAddCourses) return;
@@ -165,6 +199,61 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       if (error.response?.status === 409) setCoursesRetry((retry) => retry + 1);
     } finally {
       setRemovingCourse("");
+    }
+  };
+
+  const handleExtraCourseSelection = (courseId, checked) => {
+    setExtraHoursFeedback(null);
+    const next = checked
+      ? [...selectedExtraCourseIds.filter((id) => id !== courseId), courseId]
+      : selectedExtraCourseIds.filter((id) => id !== courseId);
+    let projected = extraHours?.currentCreditHours || 0;
+    let overage = Math.max(0, projected - (extraHours?.standardCreditHourAllowance || 0));
+    for (const id of next) {
+      const item = extraOptions.find((option) => option.courseId === id);
+      if (!item) continue;
+      projected += item.creditHours;
+      const nextOverage = Math.max(0, projected - (extraHours?.standardCreditHourAllowance || 0));
+      const allocated = nextOverage - overage;
+      overage = nextOverage;
+      if (id === courseId && checked && allocated < 1) {
+        setExtraHoursFeedback({
+          type: "error",
+          text: "This course fits within the standard allowance. Add it to the draft first, then request hours for a course that exceeds the allowance.",
+        });
+        return;
+      }
+    }
+    setSelectedExtraCourseIds(next);
+  };
+
+  const handleRequestExtraHours = async () => {
+    if (!canRequestExtraHours || requestingExtraHours || !extraHours?.canRequest || !selection?.draft ||
+        requestedItems.length === 0 || requestedItems.some((item) => item.requestedHours < 1) ||
+        estimatedAllowedHours > extraHours.maximumCreditHours) return;
+    setRequestingExtraHours(true);
+    setExtraHoursFeedback(null);
+    try {
+      const items = requestedItems.map(({ course, requestedHours }) => ({
+        course: course.courseId,
+        requestedHours,
+      }));
+      const response = await requestAdvisingExtraHours(studentId, selectedTermId, selection.draft.version, items);
+      setSelectedExtraCourseIds([]);
+      setExtraHoursFeedback({ type: "success", text: response.data.message });
+      if (onCourseAdded) {
+        try { await onCourseAdded(); } catch {
+          setExtraHoursFeedback({ type: "success", text: `${response.data.message} Reload the student's details to see the latest state.` });
+        }
+      }
+    } catch (error) {
+      setExtraHoursFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to submit the extra-hours request."),
+      });
+      if (error.response?.status === 409) setCoursesRetry((retry) => retry + 1);
+    } finally {
+      setRequestingExtraHours(false);
     }
   };
 
@@ -278,6 +367,64 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             </table>
           )}
         </>
+      ) : null}
+      {canRequestExtraHours && data && extraHours ? (
+        <div className="extra-hours-request" aria-labelledby="extra-hours-request-heading">
+          <div className="panel-header">
+            <h3 className="panel-title" id="extra-hours-request-heading">Request extra credit hours</h3>
+            {extraHours.canRequest ? <span className="section-meta">Maximum {extraHours.maximumCreditHours} hours</span> : null}
+          </div>
+          {extraHoursFeedback ? (
+            <p className={extraHoursFeedback.type === "error" ? "eligible-courses-error" : "admin-hint"}
+              role={extraHoursFeedback.type === "error" ? "alert" : "status"}>{extraHoursFeedback.text}</p>
+          ) : null}
+          {!extraHours.canRequest ? <p className="admin-hint">{extraHours.message}</p> : (
+            <>
+              <p className="detail-note">
+                Choose courses to add beyond the {extraHours.standardCreditHourAllowance}-hour standard allowance.
+                Repeated-course hours cost EGP 1,000 each; new-course hours cost EGP 800 each.
+                {extraHours.graduatingWithinOneYear ? " An accepted graduation plan ends within the next 12 months." : " The non-graduating limit is three hours above the standard allowance."}
+              </p>
+              {extraOptions.length === 0 ? <p className="admin-hint">No eligible courses are available for an extra-hours request.</p> : (
+                <>
+                  <div className="extra-hours-course-list">
+                    {extraOptions.map((course) => (
+                      <label className="extra-hours-course" key={course.courseId}>
+                        <input type="checkbox" checked={selectedExtraCourseIds.includes(course.courseId)}
+                          disabled={requestingExtraHours}
+                          onChange={(event) => handleExtraCourseSelection(course.courseId, event.target.checked)} />
+                        <span><strong>{course.code}</strong> · {course.name}</span>
+                        <span>{course.pricingCategory === "REPEATED_COURSE" ? "Repeated" : "New"}</span>
+                        <span>{course.creditHours} course hours</span>
+                      </label>
+                    ))}
+                  </div>
+                  {requestedItems.length > 0 ? (
+                    <div className="extra-hours-estimate">
+                      <p>{estimatedRequestedHours} extra hours · estimated cost EGP {estimatedCost.toLocaleString()}</p>
+                      <p>Resulting load: {projectedExtraHours} / {estimatedAllowedHours} allowed hours</p>
+                      <p>Add the requested courses in the order listed below so each course keeps its approved extra-hour allocation.</p>
+                      <ul>
+                        {requestedItems.map(({ course, requestedHours }) => (
+                          <li key={course.courseId}>{course.code}: request {requestedHours} extra hour{requestedHours === 1 ? "" : "s"}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  {estimatedAllowedHours > (extraHours.maximumCreditHours || 0) ? (
+                    <p className="eligible-courses-error" role="alert">This selection exceeds the allowed credit-hour limit.</p>
+                  ) : null}
+                  <button className="primary-button" type="button" onClick={handleRequestExtraHours}
+                    disabled={requestingExtraHours || selectedExtraCourses.length === 0 ||
+                      requestedItems.some((item) => item.requestedHours < 1) ||
+                      estimatedAllowedHours > extraHours.maximumCreditHours}>
+                    {requestingExtraHours ? "Submitting request..." : "Submit extra-hours request"}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </div>
       ) : null}
     </section>
   );

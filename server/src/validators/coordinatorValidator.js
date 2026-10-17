@@ -63,6 +63,25 @@ const validateRemovalDecisionBody = runValidation(
   "body"
 );
 
+// Requirement 86: filter the extra-hours request queue using stored request state.
+const validateExtraHoursRequestListQuery = runValidation(
+  Joi.object({
+    requestingAdvisor: Joi.string().trim().min(1).max(120),
+    decisionStatus: Joi.string().trim().uppercase().valid("PENDING", "APPROVED", "REJECTED"),
+    settlementOption: Joi.string().trim().uppercase().valid("NOT_SELECTED", "WALLET", "GATEWAY", "DEFERRED"),
+    settlementStatus: Joi.string().trim().uppercase().valid(
+      "NONE",
+      "AWAITING_PAYMENT_CHOICE",
+      "PAID",
+      "DEFERRED_TO_NEXT_INSTALLMENT",
+      "FAILED",
+      "CANCELLED",
+      "REFUNDED"
+    ),
+  }).required(),
+  "query"
+);
+
 module.exports = {
   validateStudentListQuery,
   validateStudentParams,
@@ -73,4 +92,5 @@ module.exports = {
   validateTemplateAssignmentBody,
   validateRemovalRequestParams,
   validateRemovalDecisionBody,
+  validateExtraHoursRequestListQuery,
 };

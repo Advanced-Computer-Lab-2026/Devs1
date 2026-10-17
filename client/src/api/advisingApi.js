@@ -28,6 +28,12 @@ export const removeAdvisingDraftCourse = (studentId, academicTerm, courseId, ver
     { data: { academicTerm, version } }
   );
 
+// Requirement 83: submit an itemized extra-hours request for Coordinator review.
+export const requestAdvisingExtraHours = (studentId, academicTerm, version, items) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/extra-hours-requests`, {
+    academicTerm, version, items,
+  });
+
 // Requirement 54. Without a student ID the signed-in advising student's own
 // history is returned; the server rejects any other combination.
 const historyPath = (studentId) =>

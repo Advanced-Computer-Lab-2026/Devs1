@@ -6,6 +6,7 @@ const {
   getEligibleAdvisingCourses,
   addEligibleAdvisingCourse,
   removeAdvisingDraftCourse,
+  submitExtraHoursRequest,
 } = require("../services/advisingStudentService");
 const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
@@ -121,6 +122,19 @@ const removeStudentDraftCourse = async (req, res) => {
     if (!error.statusCode) console.error("Failed to remove course from advising draft:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to remove the course from the draft schedule.",
+    });
+  }
+};
+
+// Requirement 83.
+const createExtraHoursRequest = async (req, res) => {
+  try {
+    const result = await submitExtraHoursRequest(req.user, req.params.studentId, req.body);
+    res.status(201).json({ message: "Extra-hours request submitted for Coordinator review.", ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to submit extra-hours request:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to submit the extra-hours request.",
     });
   }
 };
@@ -249,6 +263,7 @@ module.exports = {
   getStudentEligibleCourses,
   addStudentDraftCourse,
   removeStudentDraftCourse,
+  createExtraHoursRequest,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,

@@ -12,6 +12,7 @@ const extraHoursItemSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 1,
+      max: 8,
     },
 
     pricingCategory: {
@@ -262,6 +263,37 @@ extraHoursRequestSchema.index({
 extraHoursRequestSchema.index({
   settlementOption: 1,
   settlementStatus: 1,
+});
+
+extraHoursRequestSchema.pre("validate", function () {
+  const items = this.requestedItems || [];
+  const itemHours = items.reduce((total, item) => total + Number(item.requestedHours || 0), 0);
+  const itemCost = items.reduce((total, item) => total + Number(item.subtotal || 0), 0);
+  for (const item of items) {
+    const expectedPrice = item.pricingCategory === "REPEATED_COURSE" ? 1000 : 800;
+    if (item.pricePerHour !== expectedPrice) {
+      this.invalidate("requestedItems", "Extra-hours prices must match the course category.");
+      break;
+    }
+    if (item.subtotal !== item.requestedHours * item.pricePerHour) {
+      this.invalidate("requestedItems", "Each extra-hours subtotal must equal requested hours multiplied by its price.");
+      break;
+    }
+  }
+  if (this.totalRequestedHours !== itemHours) {
+    this.invalidate("totalRequestedHours", "Total requested hours must equal the sum of the requested items.");
+  }
+  if (this.totalCost !== itemCost) {
+    this.invalidate("totalCost", "Total cost must equal the sum of the itemized costs.");
+  }
+  if (this.eligibilitySnapshot?.eligible) {
+    if (this.eligibilitySnapshot.probationStudent ||
+        this.totalAllowedCreditHours > this.eligibilitySnapshot.maximumCreditHours ||
+        this.totalAllowedCreditHours > 34 ||
+        this.totalAllowedCreditHours < this.eligibilitySnapshot.resultingCreditHours) {
+      this.invalidate("eligibilitySnapshot", "An eligible extra-hours request must satisfy the stored credit-hour limits.");
+    }
+  }
 });
 
 module.exports = mongoose.model(
