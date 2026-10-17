@@ -60,11 +60,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["MATH 301", "A-"], ["PHYSP 301", "B"], ["PHYST 301", "B"], ["ELCT 301", "F", "C+"],
-        ["CSEN 301", "A+"], ["DE 303", "B+"],
+        ["CSEN 301", "A+"], ["DE 303", "B+"], ["CPS 402", "B"],
       ] },
       { semester: 4, courses: [
         ["MATH 401", "F", "F", "D+"], ["CSEN 403", "FA"], ["CSIS 402", "B"], ["CSEN 401", "B+"],
-        ["ELCT 401", "A+"], ["COMM 401", "B"], ["CPS 402", "B"], ["RPW 401", "A+"], ["DE 404", "A-"],
+        ["ELCT 401", "A+"], ["COMM 401", "B"], ["RPW 401", "A+"], ["DE 404", "A-"],
       ] },
       { semester: 5, courses: [
         ["MATH 501", "A"], ["CSEN 501", "C"], ["CSEN 503", "B"], ["CSEN 605", "C+"],
@@ -94,11 +94,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["MATH 301", "D+"], ["PHYSP 301", "D"], ["PHYST 301", "D"], ["ELCT 301", "C-"],
-        ["CSEN 301", "D+"], ["DE 303", "D+"],
+        ["CSEN 301", "D+"], ["DE 303", "D+"], ["CPS 402", "F", "F", "D"],
       ] },
       { semester: 4, courses: [
         ["MATH 401", "F", "F"], ["CSEN 403", "D"], ["CSIS 402", "C-"], ["CSEN 401", "D+"],
-        ["ELCT 401", "F"], ["COMM 401", "D+"], ["CPS 402", "F", "F"], ["RPW 401", "D+"],
+        ["ELCT 401", "F"], ["COMM 401", "D+"], ["RPW 401", "D+"],
         ["DE 404", "D"],
       ] },
       { semester: 5, current: true, courses: [
@@ -121,11 +121,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["MATH 301", "B+"], ["PHYSP 301", "B+"], ["PHYST 301", "A-"], ["ELCT 301", "C+"],
-        ["CSEN 301", "F", "B-"], ["DE 303", "A-"],
+        ["CSEN 301", "F", "B-"], ["DE 303", "A-"], ["CPS 402", "A"],
       ] },
       { semester: 4, courses: [
         ["MATH 401", "C"], ["CSEN 403", "B+"], ["CSIS 402", "C+"], ["CSEN 401", "B-"],
-        ["ELCT 401", "A-"], ["COMM 401", "C"], ["CPS 402", "A"], ["RPW 401", "B+"], ["DE 404", "A"],
+        ["ELCT 401", "A-"], ["COMM 401", "C"], ["RPW 401", "B+"], ["DE 404", "A"],
       ] },
       { semester: 5, courses: [
         ["MATH 501", "B+"], ["CSEN 501", "A-"], ["CSEN 503", "C"], ["CSEN 605", "A"],
@@ -156,11 +156,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["MATH 301", "A"], ["PHYSP 301", "B-"], ["ELCT 301", "B+"], ["CSEN 301", "C"],
-        ["DE 303", "A-"],
+        ["DE 303", "A-"], ["CPS 402", "B"],
       ] },
       { semester: 4, courses: [
         ["PHYS 202", "B+"], ["MATH 401", "B"], ["CSEN 403", "A"], ["CSIS 402", "B+"],
-        ["CSEN 401", "B+"], ["ELCT 401", "C"], ["COMM 401", "B"], ["CPS 402", "B"],
+        ["CSEN 401", "B+"], ["ELCT 401", "C"], ["COMM 401", "B"],
         ["RPW 401", "A+"], ["DE 404", "A+"],
       ] },
       { semester: 5, current: true, courses: [
@@ -182,7 +182,7 @@ module.exports = [
         ["SM 101", "D"], ["DE 202", "D+"],
       ] },
       { semester: 3, current: true, courses: [
-        "MATH 103", "PHYSP 301", "PHYST 301", "ELCT 301", "CSEN 301", "DE 303",
+        "MATH 103", "PHYSP 301", "PHYST 301", "ELCT 301", "CSEN 301", "DE 303", "CPS 402",
       ] },
     ],
   },
@@ -202,11 +202,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["MATH 301", "B+"], ["PHYSP 301", "C+"], ["PHYST 301", "B-"], ["ELCT 301", "B-"],
-        ["CSEN 301", "A-"], ["DE 303", "A+"],
+        ["CSEN 301", "A-"], ["DE 303", "A+"], ["CPS 402", "A"],
       ] },
       { semester: 4, courses: [
         ["MATH 401", "C+"], ["CSEN 403", "B+"], ["CSIS 402", "B-"], ["CSEN 401", "B"],
-        ["ELCT 401", "A-"], ["COMM 401", "C+"], ["CPS 402", "A"], ["RPW 401", "B+"],
+        ["ELCT 401", "A-"], ["COMM 401", "C+"], ["RPW 401", "B+"],
         ["DE 404", "C+"],
       ] },
       { semester: 5, courses: [
@@ -243,11 +243,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["MATH 301", "A+"], ["PHYSP 301", "A-"], ["PHYST 301", "A"], ["ELCT 301", "B+"],
-        ["CSEN 301", "B+"], ["DE 303", "C"],
+        ["CSEN 301", "B+"], ["DE 303", "C"], ["CPS 402", "B"],
       ] },
       { semester: 4, courses: [
         ["MATH 401", "B+"], ["CSEN 403", "B"], ["CSIS 402", "B+"], ["CSEN 401", "FA"],
-        ["ELCT 401", "C+"], ["COMM 401", "B+"], ["CPS 402", "B"], ["RPW 401", "B+"],
+        ["ELCT 401", "C+"], ["COMM 401", "B+"], ["RPW 401", "B+"],
         ["DE 404", "B-"],
       ] },
       { semester: 5, current: true, courses: [
@@ -270,11 +270,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["MATH 301", "D"], ["PHYSP 301", "D+"], ["PHYST 301", "D+"], ["ELCT 301", "C-"],
-        ["CSEN 301", "F", "F"], ["DE 303", "D+"],
+        ["CSEN 301", "F", "F"], ["DE 303", "D+"], ["CPS 402", "D+"],
       ] },
       { semester: 4, courses: [
         ["MATH 401", "D"], ["CSEN 403", "C-"], ["CSIS 402", "C-"], ["ELCT 401", "D+"],
-        ["COMM 401", "D+"], ["CPS 402", "D+"], ["RPW 401", "D"], ["DE 404", "FA"],
+        ["COMM 401", "D+"], ["RPW 401", "D"], ["DE 404", "FA"],
       ] },
       { semester: 5, courses: [
         ["CSEN 301", "D"], ["MATH 501", "C-"], ["DMET 501", "C-"], ["CSEN 501", "D"],
@@ -305,11 +305,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["MATH 301", "C"], ["PHYSP 301", "C"], ["PHYST 301", "C+"], ["ELCT 301", "B"],
-        ["CSEN 301", "B-"], ["DE 303", "B-"],
+        ["CSEN 301", "B-"], ["DE 303", "B-"], ["CPS 402", "A"],
       ] },
       { semester: 4, courses: [
         ["MATH 401", "B+"], ["CSEN 403", "C"], ["CSIS 402", "B"], ["CSEN 401", "A-"],
-        ["ELCT 401", "A"], ["COMM 401", "B-"], ["CPS 402", "A"], ["RPW 401", "C+"], ["DE 404", "B"],
+        ["ELCT 401", "A"], ["COMM 401", "B-"], ["RPW 401", "C+"], ["DE 404", "B"],
       ] },
       { semester: 5, courses: [
         ["MATH 501", "C+"], ["CSEN 501", "B"], ["CSEN 503", "B+"], ["CSEN 605", "B"],
@@ -344,11 +344,11 @@ module.exports = [
       ] },
       { semester: 3, courses: [
         ["PHYSP 301", "D+"], ["PHYST 301", "D+"], ["ELCT 301", "D"], ["CSEN 301", "C-"],
-        ["DE 303", "D"],
+        ["DE 303", "D"], ["CPS 402", "D"],
       ] },
       { semester: 4, courses: [
         ["MATH 203", "D+"], ["CSEN 403", "D"], ["CSIS 402", "D"], ["CSEN 401", "D+"],
-        ["ELCT 401", "C-"], ["COMM 401", "C-"], ["CPS 402", "D"], ["RPW 401", "D"], ["DE 404", "C-"],
+        ["ELCT 401", "C-"], ["COMM 401", "C-"], ["RPW 401", "D"], ["DE 404", "C-"],
       ] },
       { semester: 5, current: true, courses: [
         "MATH 301", "MATH 501", "DMET 501", "CSEN 501", "CSEN 503", "CSEN 605", "DMET 502",
@@ -370,7 +370,7 @@ module.exports = [
         ["ELCT 201", "C"], ["SM 101", "B-"], ["DE 202", "A-"],
       ] },
       { semester: 3, current: true, courses: [
-        "MATH 301", "PHYSP 301", "PHYST 301", "ELCT 301", "CSEN 301", "DE 303",
+        "MATH 301", "PHYSP 301", "PHYST 301", "ELCT 301", "CSEN 301", "DE 303", "CPS 402",
       ] },
     ],
   },

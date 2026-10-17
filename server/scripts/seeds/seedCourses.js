@@ -70,9 +70,10 @@ const curriculumCourses = [
   ["DMET 1002", "Advanced Media Lab", 4, 0, 0, 4, 10, undefined, ["DMET"]],
   ["DMET 1003", "Audio and Acoustics", 4, 2, 2, 0, 10, ["DMET 603", "COMM 401"], ["DMET"]],
   ["AS 102", "English for Academic Purposes", 2, 2, 0, 0, 1, undefined, ["CS", "DMET"], "HUMA"],
-  ["SM 101", "Scientific Methods", 2, 2, 0, 0, 2, undefined, ["CS", "DMET"], "HUMA"],
-  ["CPS 402", "Communication and Presentation Skills", 2, 2, 0, 0, 4, undefined, ["CS", "DMET"], "HUMA"],
-  ["RPW 401", "Research Paper Writing", 2, 2, 0, 0, 4, undefined, ["CS", "DMET"], "HUMA"],
+  // English courses are taken in order: AS 102, SM 101, CPS 402, then RPW 401.
+  ["SM 101", "Scientific Methods", 2, 2, 0, 0, 2, ["AS 102"], ["CS", "DMET"], "HUMA"],
+  ["CPS 402", "Communication and Presentation Skills", 2, 2, 0, 0, 3, ["SM 101"], ["CS", "DMET"], "HUMA"],
+  ["RPW 401", "Research Paper Writing", 2, 2, 0, 0, 4, ["CPS 402"], ["CS", "DMET"], "HUMA"],
   ["DE 101", "German 1", 4, 4, 0, 0, 1, undefined, ["CS", "DMET"], "HUMA"],
   ["DE 202", "German 2", 4, 4, 0, 0, 2, ["DE 101"], ["CS", "DMET"], "HUMA"],
   ["DE 303", "German 3", 4, 4, 0, 0, 3, ["DE 202"], ["CS", "DMET"], "HUMA"],
@@ -101,6 +102,11 @@ const MAJOR_SEMESTERS = {
   "DMET 502": [{ major: "CS", semester: 7 }],
 };
 
+// Courses offered in more seasons than their semester's own season.
+const OFFERING_SEASONS = {
+  "CPS 402": ["WINTER", "SPRING"],
+};
+
 const toCourse = (entry) => {
   const [code, name, creditHours, lectureHours, tutorialHours, labHours, recommendedSemester, prerequisites = [], majors = ["CS", "DMET"], courseType = "CORE"] = entry;
   return {
@@ -115,7 +121,7 @@ const toCourse = (entry) => {
     majors,
     recommendedSemester,
     majorSemesters: MAJOR_SEMESTERS[code] || [],
-    offeringSeasons: seasonForSemester(recommendedSemester),
+    offeringSeasons: OFFERING_SEASONS[code] || seasonForSemester(recommendedSemester),
     prerequisiteCodes: prerequisites,
   };
 };

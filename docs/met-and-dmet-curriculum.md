@@ -165,11 +165,11 @@
 |DMET|1003|Audio and Acoustics|2|2|0|=SUM(D113:F113)|DMET 603|COMM 401|X|
 |DMET/ CSEN|xxxx|Elective I|2|2|0|=SUM(D114:F114)|X|X|X|
 |DMET/ CSEN|xxxx|Elective II|2|2|0|=SUM(D115:F115)|X|X|X|
-|English courses (usually assigned from semesters 1-4)||||||||||
+|English courses (usually assigned from semesters 1-4; CPS 402 is semester 3 and offered in Winter and Spring)||||||||||
 |AS|102|English for Academic Pruposes|2 Hours|||||||
-|SM|101|Scientific Methods|2 Hours|||||||
-|CPS|402|Communication and Presentation Skills|2 Hours|||||||
-|RPW|401|Research Paper Writing|2 Hours|||||||
+|SM|101|Scientific Methods|2 Hours||||AS 102|||
+|CPS|402|Communication and Presentation Skills|2 Hours||||SM 101|||
+|RPW|401|Research Paper Writing|2 Hours||||CPS 402|||
 |German courses (usually assigned from semesters 1-4)||||||||||
 |DE|101|German 1|4 Hours|||||||
 |DE|202|German 2|4 Hours|||||||
