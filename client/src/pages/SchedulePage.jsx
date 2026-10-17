@@ -121,7 +121,20 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
       </div>
 
       <div className="courses-list">
-        {courses.map((course) => (
+        {courses.map((course) => course.kind === "BACHELOR_PROJECT" ? (
+          // Requirement 60: the bachelor project is listed like a course, with
+          // weekly supervisor meetings instead of lecture, tutorial and lab groups.
+          <div key={course.courseId} className="course-item bachelor-course-item">
+            <div className="course-code">{course.code}</div>
+            <div className="course-details">
+              <div className="course-name">{course.name}</div>
+              <div className="course-meta">
+                Bachelor project · supervised by {course.supervisor} · {course.meetingsPerWeek} meeting
+                {course.meetingsPerWeek === 1 ? "" : "s"} per week
+              </div>
+            </div>
+          </div>
+        ) : (
           <div
             key={course.courseId}
             className="course-item"
@@ -259,7 +272,10 @@ export default function SchedulePage() {
     };
   }, [isStudent, studentId]);
 
+  // Course details come from the course catalogue; the bachelor project has
+  // its details in the summary row instead.
   const handleCourseClick = (course) => {
+    if (course.kind === "BACHELOR_PROJECT") return;
     setSelectedCourse(course);
   };
 
@@ -268,7 +284,7 @@ export default function SchedulePage() {
     const course = schedule.courses.find(
       (c) => c.courseId === activity.courseId || c.code === activity.courseCode
     );
-    if (course) {
+    if (course && course.kind !== "BACHELOR_PROJECT") {
       setSelectedCourse(course);
     }
   };

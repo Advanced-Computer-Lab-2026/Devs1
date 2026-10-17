@@ -6,6 +6,7 @@ import { decideMandatoryCourseRemoval } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
 import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
+import BachelorProjectPanel from "./BachelorProjectPanel";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
@@ -320,6 +321,11 @@ export default function AdvisingStudentDetailPage() {
 
           {/* Requirement 58: the student's latest submitted scheduling preferences,
               shown while the draft schedule for this term is created or updated. */}
+          {/* Requirement 60: a draft-level choice made before courses are selected,
+              so it sits with the draft rather than inside the course list. */}
+          <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId}
+            bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} />
+
           <section className="admin-panel" aria-labelledby="preferences-heading">
             <div className="panel-header">
               <h2 className="panel-title" id="preferences-heading">

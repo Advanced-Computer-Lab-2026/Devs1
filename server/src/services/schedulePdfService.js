@@ -106,7 +106,10 @@ const renderSchedulePdf = (schedule) =>
         [
           { header: "Code", width: 0.14, value: (c) => c.code },
           { header: "Course", width: 0.44, value: (c) => c.name },
-          { header: "Groups", width: 0.3, value: (c) => [
+          // Requirement 60: the bachelor project has supervisor meetings, not groups.
+          { header: "Groups", width: 0.3, value: (c) => c.kind === "BACHELOR_PROJECT"
+            ? `${c.supervisor || "Supervisor"} · ${c.meetingsPerWeek} meeting${c.meetingsPerWeek === 1 ? "" : "s"}/week`
+            : [
             c.lectureGroupNumber ? `Lecture ${c.lectureGroupNumber}` : null,
             c.tutorialGroupNumber ? `Tutorial ${c.tutorialGroupNumber}` : null,
             c.labGroupNumber ? `Lab ${c.labGroupNumber}` : null,

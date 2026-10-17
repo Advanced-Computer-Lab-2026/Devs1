@@ -44,6 +44,17 @@ export const removeAdvisingBachelorProject = (studentId, academicTerm, version) 
     data: { academicTerm, version },
   });
 
+// Requirement 60: add or remove the bachelor offering in the draft like a course.
+export const addAdvisingBachelorOffering = (studentId, academicTerm, bachelorOffering, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/bachelor-offering`, {
+    academicTerm, bachelorOffering, version,
+  });
+
+export const removeAdvisingBachelorOffering = (studentId, academicTerm, version) =>
+  api.delete(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/bachelor-offering`, {
+    data: { academicTerm, version },
+  });
+
 // Requirement 83: submit an itemized extra-hours request for Coordinator review.
 export const requestAdvisingExtraHours = (studentId, academicTerm, version, items) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/extra-hours-requests`, {

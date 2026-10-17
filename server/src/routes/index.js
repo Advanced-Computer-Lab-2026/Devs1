@@ -10,6 +10,8 @@ const standardScheduleRoutes = require("./standardScheduleRoutes");
 const profileRoutes = require("./profileRoutes");
 const notificationRoutes = require("./notificationRoutes");
 const financialRecordRoutes = require("./financialRecordRoutes");
+const bachelorProjectRoutes = require("./bachelorProjectRoutes");
+const bachelorOfferingRoutes = require("./bachelorOfferingRoutes");
 
 const apiRoutes = [
   ["/api/financial-records", financialRecordRoutes],
@@ -24,6 +26,8 @@ const apiRoutes = [
   ["/api/standard-schedules", standardScheduleRoutes],
   ["/api/profile", profileRoutes],
   ["/api/notifications", notificationRoutes],
+  ["/api/bachelor-projects", bachelorProjectRoutes],
+  ["/api/bachelor-offerings", bachelorOfferingRoutes],
 ];
 
 const mountApiRoutes = (app) => {

@@ -21,6 +21,8 @@ const AcademicTerm = require("../../src/models/AcademicTerm");
 const AcademicRecord = require("../../src/models/AcademicRecord");
 const Schedule = require("../../src/models/Schedule");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
+const BachelorProject = require("../../src/models/BachelorProject");
+const BachelorOffering = require("../../src/models/BachelorOffering");
 const {
   bachelorCompanionCategory,
   evaluateBachelorEligibility,
@@ -189,6 +191,9 @@ async function run() {
         [{ overrides: { c6: [] } }, false],
         [{ overrides: { c6: [{ status: "CURRENT" }] } }, false],
         [{ overrides: { mngt: [] } }, false],
+        // The bachelor project starts from semester 7, even with a complete transcript.
+        [{ student: { currentSemester: 6 } }, false],
+        [{ student: { currentSemester: 7 } }, true],
       ];
       for (const [input, expected] of cases) {
         const fixture = await scenario(input);
@@ -270,24 +275,46 @@ async function run() {
       }
     });
 
-    await check("ineligible students, wrong seasons and Summer terms are rejected without changes", async () => {
-      const ineligible = await scenario({ overrides: { c1: failed(), c3: failed(), c6: failed() } });
-      const response = await addProject(ineligible);
-      assert.equal(response.status, 409);
-      assert.match(response.data.message, /not eligible/);
-      assert.equal((await read(ineligible)).version, 2);
+    await check("ineligible students are rejected; the other season or a Summer draft plans the project", async () => {
+      for (const input of [{ overrides: { c1: failed(), c3: failed(), c6: failed() } }, { student: { currentSemester: 6 } }]) {
+        const ineligible = await scenario(input);
+        const response = await addProject(ineligible);
+        assert.equal(response.status, 409);
+        assert.match(response.data.message, /not eligible/);
+        assert.equal((await read(ineligible)).version, 2);
+      }
 
-      const wrongSeason = await scenario();
-      const mismatch = await addProject(wrongSeason, coordinator, addBody(wrongSeason, { season: "SPRING" }));
-      assert.equal(mismatch.status, 409);
-      assert.match(mismatch.data.message, /Winter/);
-      assert.equal((await read(wrongSeason)).bachelorProject, undefined);
+      // Spring on a Winter draft is planned for the next Spring term, even with courses selected.
+      const planned = await scenario({ entries: [entryFor(core3)] });
+      const options = (await eligibleCourses(planned)).data.bachelorProject.seasonOptions;
+      assert.deepEqual(options.map(({ season, takenThisTerm, available }) => ({ season, takenThisTerm, available })), [
+        { season: "WINTER", takenThisTerm: true, available: false },
+        { season: "SPRING", takenThisTerm: false, available: true },
+      ]);
+      const response = await addProject(planned, coordinator, addBody(planned, { season: "SPRING" }));
+      assert.equal(response.status, 201, JSON.stringify(response.data));
+      assert.deepEqual({ season: response.data.bachelorProject.season, takenThisTerm: response.data.bachelorProject.takenThisTerm },
+        { season: "SPRING", takenThisTerm: false });
+      const saved = await read(planned);
+      assert.equal(saved.bachelorProject.season, "SPRING");
+      assert.equal(saved.entries.length, 1);
+      // The Winter draft keeps its normal allowance, course list and limits.
+      const view = (await eligibleCourses(planned, advisorUser)).data;
+      assert.equal(view.extraHours.bachelorProject, false);
+      assert.equal(view.extraHours.standardCreditHourAllowance, 24);
+      assert.ok(view.courses.some((item) => item.code === "ELEC 903"));
+      assert.equal(view.bachelorProject.selected.takenThisTerm, false);
+      // Planning does not change the draft version, so course selection continues from version 2.
+      assert.equal(saved.version, 2);
+      assert.equal((await addCourse(planned, elective, 2)).status, 201);
+      // A planned project has no dependent courses, so it can be removed with courses in the draft.
+      assert.equal((await removeProject(planned, 3)).status, 200);
+      assert.equal((await read(planned)).entries.length, 2);
 
       const summer = await scenario({ draftTerm: summerTerm });
       const summerResponse = await addProject(summer, coordinator, addBody(summer, { season: "WINTER" }));
-      assert.equal(summerResponse.status, 409);
-      assert.match(summerResponse.data.message, /Winter or Spring/);
-      assert.equal((await Schedule.findById(summer.schedule._id).lean()).bachelorProject, undefined);
+      assert.equal(summerResponse.status, 201, JSON.stringify(summerResponse.data));
+      assert.equal(summerResponse.data.bachelorProject.takenThisTerm, false);
     });
 
     await check("duplicate, stale, concurrent and non-draft additions cannot change the draft twice", async () => {
@@ -314,7 +341,7 @@ async function run() {
       assert.equal((await addProject(inactiveStudent)).status, 409);
     });
 
-    await check("drafts with courses or open extra-hours requests cannot take the project", async () => {
+    await check("drafts with courses or open extra-hours requests cannot take the project this term", async () => {
       const withCourse = await scenario({ entries: [entryFor(core3)] });
       const response = await addProject(withCourse);
       assert.equal(response.status, 409);
@@ -330,6 +357,8 @@ async function run() {
           resultingCreditHours: 26, maximumCreditHours: 27, eligible: true } });
       assert.equal((await addProject(withRequest)).status, 409);
       assert.equal((await read(withRequest)).bachelorProject, undefined);
+      // Planning it for Spring does not depend on this term's request.
+      assert.equal((await addProject(withRequest, coordinator, addBody(withRequest, { season: "SPRING" }))).status, 201);
     });
 
     await check("with the project, only core and humanities courses are offered and all of them are extra hours", async () => {
@@ -436,7 +465,8 @@ async function run() {
       const normal = await eligibleCourses(plain, advisorUser);
       assert.equal(normal.data.extraHours.bachelorProject, false);
       assert.equal(normal.data.extraHours.maximumCreditHours, 27);
-      assert.equal(normal.data.bachelorProject.canAdd, false);
+      // With courses selected it can only be planned for Spring, not taken this Winter.
+      assert.deepEqual(normal.data.bachelorProject.seasonOptions.map((option) => option.available), [false, true]);
     });
 
     await check("probation students may take the project but receive no extra hours", async () => {
@@ -463,6 +493,276 @@ async function run() {
       assert.equal((await addProject(fixture, coordinator, addBody(fixture, { version: 4 }))).status, 201);
     });
 
+    await check("Advisors plan and unplan the project on any advising schedule, even outside advising", async () => {
+      const spring = (fixture, input = {}) => addBody(fixture, { season: "SPRING", ...input });
+      for (const status of ["PROCESSED", "READY_FOR_STUDENT_REVIEW", "REOPENED", "DRAFT"]) {
+        const fixture = await scenario({ status, entries: [entryFor(core3)] });
+        // Taking it this term still needs an open, empty draft.
+        assert.equal((await addProject(fixture)).status, 409, status);
+        const planned = await addProject(fixture, advisorUser, spring(fixture));
+        assert.equal(planned.status, 201, `${status}: ${JSON.stringify(planned.data)}`);
+        let saved = await read(fixture);
+        assert.equal(saved.bachelorProject.season, "SPRING");
+        assert.equal(saved.status, status);
+        assert.equal(saved.version, 2, "planning does not change the schedule version");
+        assert.equal(saved.entries.length, 1);
+        assert.equal((await addProject(fixture, advisorUser, spring(fixture))).status, 409, "already planned");
+        const unplanned = await removeProject(fixture, 2, advisorUser);
+        assert.equal(unplanned.status, 200, `${status}: ${JSON.stringify(unplanned.data)}`);
+        saved = await read(fixture);
+        assert.equal(saved.bachelorProject, undefined);
+        assert.equal(saved.version, 2);
+        assert.equal((await removeProject(fixture, 2)).status, 409, "nothing left to unplan");
+      }
+
+      // Outside the advising period only planning stays available.
+      const start = term.advisingStartDate;
+      try {
+        term.advisingStartDate = new Date(Date.now() + 5 * day);
+        await term.save();
+        const closed = await scenario();
+        const options = (await request(`/api/advising-students/${closed.student.studentId}`, advisorUser)).data.bachelorProject.seasonOptions;
+        assert.deepEqual(options.map((option) => [option.season, option.available]), [["WINTER", false], ["SPRING", true]]);
+        assert.match(options[0].message, /advising period/);
+        assert.equal((await addProject(closed)).status, 409);
+        assert.equal((await addProject(closed, advisorUser, spring(closed))).status, 201);
+        const summary = (await request(`/api/advising-students/${closed.student.studentId}`, advisorUser)).data.bachelorProject;
+        assert.equal(summary.canRemove, true);
+        assert.equal((await removeProject(closed, 2)).status, 200);
+      } finally {
+        term.advisingStartDate = start;
+        await term.save();
+      }
+
+      // Planning still needs an eligible, active student with a schedule; staff rules are unchanged.
+      assert.equal((await addProject(await scenario({ overrides: { rpw: failed() } }), coordinator,
+        { academicTerm: String(term._id), season: "SPRING", version: 2 })).status, 409);
+      const noSchedule = await scenario({ draft: false });
+      assert.equal((await addProject(noSchedule, coordinator, { academicTerm: String(term._id), season: "SPRING", version: 1 })).status, 409);
+      const inactiveStudent = await scenario({ student: { enrollmentStatus: "INACTIVE" } });
+      assert.equal((await addProject(inactiveStudent, coordinator, spring(inactiveStudent))).status, 409);
+      const guarded = await scenario({ status: "PROCESSED" });
+      for (const [actor, status] of [[guarded.user, 403], [administrator, 403], [removedUser, 403]]) {
+        assert.equal((await addProject(guarded, actor, spring(guarded))).status, status);
+      }
+      const results = await Promise.all([addProject(guarded, advisorUser, spring(guarded)), addProject(guarded, coordinator, spring(guarded))]);
+      assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+    });
+
+    await check("advising details carry the project state for the current term's draft", async () => {
+      const details = async (fixture) => (await request(`/api/advising-students/${fixture.student.studentId}`, advisorUser)).data;
+      const fixture = await scenario();
+      let project = (await details(fixture)).bachelorProject;
+      assert.equal(project.academicTerm.id, String(term._id));
+      assert.equal(project.eligible, true);
+      assert.equal(project.canAdd, true);
+      assert.deepEqual(project.draft, { version: 2, status: "DRAFT" });
+      assert.equal((await addProject(fixture, advisorUser, addBody(fixture, { version: project.draft.version }))).status, 201);
+      project = (await details(fixture)).bachelorProject;
+      assert.equal(project.selected.season, "WINTER");
+      assert.equal(project.canRemove, true);
+      assert.equal(project.draft.version, 3);
+
+      const noDraft = (await details(await scenario({ draft: false }))).bachelorProject;
+      assert.equal(noDraft.draft, null);
+      assert.equal(noDraft.canAdd, false);
+      assert.match(noDraft.message, /Create a draft schedule/);
+      const ineligible = (await details(await scenario({ overrides: { rpw: failed() } }))).bachelorProject;
+      assert.equal(ineligible.eligible, false);
+      assert.equal(ineligible.canAdd, false);
+    });
+
+    // Requirement 60: bachelor catalogue (Administrators), offerings with weekly
+    // supervisor meetings, and adding an offering to a draft like a course.
+    const projectBody = (input = {}) => ({ code: "BP-001", title: "Adaptive timetabling",
+      description: "Scheduling with constraint solvers.", supervisor: { fullName: "Dr. Mona Salem", email: "mona.salem@guc.edu.eg" },
+      majors: ["CS"], ...input });
+    const meetingsBody = [{ day: "SUNDAY", startTime: "10:00", endTime: "11:30", location: "C7.201" },
+      { day: "WEDNESDAY", startTime: "13:45", endTime: "15:15", location: "" }];
+    const createProject = async (input) => (await request("/api/bachelor-projects", administrator, projectBody(input))).data.project;
+    const createOffering = async (project, input = {}, publish = true) => {
+      const created = await request("/api/bachelor-offerings", administrator,
+        { bachelorProject: project.id, academicTerm: String(term._id), meetings: meetingsBody, ...input });
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      if (publish) {
+        const published = await request(`/api/bachelor-offerings/${created.data.offering.id}/publication`, administrator,
+          { publicationStatus: "PUBLISHED" }, "PATCH");
+        assert.equal(published.status, 200, JSON.stringify(published.data));
+      }
+      return created.data.offering;
+    };
+    const offeringUrl = (fixture) => `/api/advising-students/${fixture.student.studentId}/draft-schedule/bachelor-offering`;
+    const addOffering = (fixture, offering, version, actor = advisorUser) =>
+      request(offeringUrl(fixture), actor, { academicTerm: String(term._id), bachelorOffering: offering.id, version });
+    const removeOffering = (fixture, version, actor = advisorUser) =>
+      request(offeringUrl(fixture), actor, { academicTerm: String(term._id), version }, "DELETE");
+
+    await check("Administrators manage the bachelor catalogue; staff browse it", async () => {
+      for (const invalid of [projectBody({ code: "PROJECT-1" }), projectBody({ title: "" }), projectBody({ description: "short" }),
+        projectBody({ majors: [] }), projectBody({ majors: ["CS", "CS"] }), projectBody({ majors: ["MECH"] }),
+        projectBody({ supervisor: undefined }), projectBody({ supervisor: { fullName: "" } }),
+        projectBody({ supervisor: { fullName: "Dr. X Y", email: "x@gmail.com" } }), projectBody({ id: "x" })]) {
+        assert.equal((await request("/api/bachelor-projects", administrator, invalid)).status, 400, JSON.stringify(invalid));
+      }
+      for (const actor of [coordinator, advisorUser]) {
+        assert.equal((await request("/api/bachelor-projects", actor, projectBody())).status, 403);
+      }
+      const created = await request("/api/bachelor-projects", administrator, projectBody({ code: "bp-001" }));
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      assert.deepEqual(created.data.project.supervisor, { fullName: "Dr. Mona Salem", email: "mona.salem@guc.edu.eg" });
+      assert.equal(created.data.project.code, "BP-001");
+      assert.equal((await request("/api/bachelor-projects", administrator, projectBody())).status, 409);
+      const noEmail = await createProject({ code: "BP-002", title: "Video annotation tool", majors: ["DMET", "CS"],
+        supervisor: { fullName: "Dr. Omar Nabil", email: "" } });
+      assert.equal(noEmail.supervisor.email, "");
+      await createProject({ code: "BP-003", title: "Image restoration", majors: ["DMET"], supervisor: { fullName: "Dr. Sara Adel" } });
+
+      const list = await request("/api/bachelor-projects", coordinator);
+      assert.deepEqual(list.data.projects.map((project) => project.code), ["BP-001", "BP-002", "BP-003"]);
+      assert.deepEqual((await request("/api/bachelor-projects?major=cs", advisorUser)).data.projects.map((p) => p.code), ["BP-001", "BP-002"]);
+      assert.deepEqual((await request("/api/bachelor-projects?search=omar", advisorUser)).data.projects.map((p) => p.code), ["BP-002"]);
+      for (const [actor, status] of [[null, 401], [removedUser, 403], [(await scenario({ draft: false })).user, 403]]) {
+        assert.equal((await request("/api/bachelor-projects", actor)).status, status);
+      }
+      assert.equal((await request("/api/bachelor-projects?major=MECH", coordinator)).status, 400);
+
+      const updated = await request(`/api/bachelor-projects/${noEmail.id}`, administrator,
+        projectBody({ code: "BP-002", title: "Lecture video annotation", majors: ["DMET"] }), "PUT");
+      assert.equal(updated.status, 200, JSON.stringify(updated.data));
+      assert.equal(updated.data.project.title, "Lecture video annotation");
+      assert.equal((await request(`/api/bachelor-projects/${noEmail.id}`, administrator, projectBody({ code: "BP-001" }), "PUT")).status, 409);
+      assert.equal((await request(`/api/bachelor-projects/${String(new mongoose.Types.ObjectId())}`, administrator, projectBody({ code: "BP-009" }), "PUT")).status, 404);
+      assert.equal((await request(`/api/bachelor-projects/${noEmail.id}`, administrator, undefined, "DELETE")).status, 200);
+      assert.equal((await request("/api/bachelor-projects", coordinator)).data.count, 2);
+    });
+
+    await check("Administrators offer projects per Winter or Spring term with 1-5 weekly meetings", async () => {
+      const project = (await request("/api/bachelor-projects?search=BP-001", administrator)).data.projects[0];
+      const body = (input = {}) => ({ bachelorProject: project.id, academicTerm: String(term._id), meetings: meetingsBody, ...input });
+      for (const invalid of [body({ meetings: [] }), body({ meetings: Array(6).fill(meetingsBody[0]) }),
+        body({ meetings: [{ ...meetingsBody[0], day: "FUNDAY" }] }), body({ meetings: [{ ...meetingsBody[0], startTime: "09:00" }] }),
+        body({ bachelorProject: "bad" }), body({ assignedStudent: String(new mongoose.Types.ObjectId()) })]) {
+        assert.equal((await request("/api/bachelor-offerings", administrator, invalid)).status, 400, JSON.stringify(invalid));
+      }
+      // Approved pair and distinct slots are enforced by the model.
+      assert.equal((await request("/api/bachelor-offerings", administrator,
+        body({ meetings: [{ day: "SUNDAY", startTime: "08:15", endTime: "11:30" }] }))).status, 400);
+      assert.equal((await request("/api/bachelor-offerings", administrator,
+        body({ meetings: [meetingsBody[0], meetingsBody[0]] }))).status, 400);
+      assert.equal((await request("/api/bachelor-offerings", administrator, body({ academicTerm: String(summerTerm._id) }))).status, 409);
+      assert.equal((await request("/api/bachelor-offerings", coordinator, body())).status, 403);
+
+      const created = await request("/api/bachelor-offerings", administrator, body());
+      assert.equal(created.status, 201, JSON.stringify(created.data));
+      assert.equal(created.data.offering.meetingsPerWeek, 2);
+      assert.equal(created.data.offering.publicationStatus, "DRAFT");
+      assert.equal((await request("/api/bachelor-offerings", administrator, body())).status, 409, "one offering per project and term");
+      const id = created.data.offering.id;
+      const edited = await request(`/api/bachelor-offerings/${id}`, administrator, { meetings: [meetingsBody[1]] }, "PUT");
+      assert.equal(edited.data.offering.meetingsPerWeek, 1);
+      assert.equal((await request(`/api/bachelor-offerings/${id}`, administrator, { meetings: meetingsBody, bachelorProject: project.id }, "PUT")).status, 400);
+      assert.equal((await request(`/api/bachelor-offerings/${id}/publication`, administrator, { publicationStatus: "PUBLISHED" }, "PATCH")).data.offering.publicationStatus, "PUBLISHED");
+      const list = await request(`/api/bachelor-offerings?academicTerm=${term._id}`, coordinator);
+      assert.equal(list.status, 200);
+      assert.equal(list.data.offerings[0].project.code, "BP-001");
+      assert.equal((await request(`/api/bachelor-offerings?academicTerm=${term._id}`, advisorUser)).status, 403);
+      // The project cannot be deleted while it has an offering.
+      assert.equal((await request(`/api/bachelor-projects/${project.id}`, administrator, undefined, "DELETE")).status, 409);
+      assert.equal((await request(`/api/bachelor-offerings/${id}`, administrator, undefined, "DELETE")).status, 200);
+      assert.equal(await BachelorOffering.countDocuments({ _id: id }), 0);
+    });
+
+    await check("an offering is added to the draft like a course, for one student only", async () => {
+      const csProject = (await request("/api/bachelor-projects?search=BP-001", administrator)).data.projects[0];
+      const dmetProject = await createProject({ code: "BP-004", title: "Audio scene detection", majors: ["DMET"], supervisor: { fullName: "Dr. Hany Fawzy" } });
+      const draftProject = await createProject({ code: "BP-005", title: "Unpublished draft project", majors: ["CS"], supervisor: { fullName: "Dr. Lina Samir" } });
+      const offering = await createOffering(csProject);
+      await createOffering(dmetProject);
+      const unpublished = await createOffering(draftProject, {}, false);
+
+      const fixture = await scenario();
+      // Offerings appear only once the project is taken this term.
+      assert.deepEqual((await eligibleCourses(fixture)).data.bachelorOfferings, []);
+      assert.equal((await addOffering(fixture, offering, 2)).status, 409);
+      const planned = await scenario();
+      assert.equal((await addProject(planned, coordinator, addBody(planned, { season: "SPRING" }))).status, 201);
+      assert.equal((await addOffering(planned, offering, 2)).status, 409, "a project planned for Spring has no offering this Winter");
+
+      assert.equal((await addProject(fixture)).status, 201);
+      const listed = (await eligibleCourses(fixture)).data.bachelorOfferings;
+      assert.deepEqual(listed.map((item) => item.code), ["BP-001"], "only published, CS-matching, free offerings");
+      assert.deepEqual(listed[0].supervisor, { fullName: "Dr. Mona Salem", email: "mona.salem@guc.edu.eg" });
+      assert.equal(listed[0].meetingsPerWeek, 2);
+      assert.equal(listed[0].inDraft, false);
+      for (const body of [{ academicTerm: String(term._id), bachelorOffering: "bad", version: 3 },
+        { academicTerm: String(term._id), bachelorOffering: offering.id, version: "3" },
+        { academicTerm: String(term._id), bachelorOffering: offering.id, version: 3, assignedStudent: "x" }]) {
+        assert.equal((await request(offeringUrl(fixture), advisorUser, body)).status, 400);
+      }
+      assert.equal((await addOffering(fixture, unpublished, 3)).status, 409);
+      assert.equal((await addOffering(fixture, { id: (await BachelorOffering.findOne({ bachelorProject: dmetProject.id })).id }, 3)).status, 409);
+      assert.equal((await addOffering(fixture, offering, 2)).status, 409, "stale version");
+      assert.equal((await addOffering(fixture, offering, 3, administrator)).status, 403);
+
+      const added = await addOffering(fixture, offering, 3);
+      assert.equal(added.status, 201, JSON.stringify(added.data));
+      assert.equal(added.data.offering.inDraft, true);
+      const saved = await read(fixture);
+      assert.equal(String(saved.bachelorProject.offering), offering.id);
+      assert.equal(String(saved.bachelorProject.offeringAddedBy), String(advisorUser._id));
+      assert.equal(saved.version, 4);
+      assert.equal(saved.registeredCreditHours, 0, "the project fills the allowance but adds no registered hours");
+      assert.equal(saved.entries.length, 0);
+      const seat = await BachelorOffering.findById(offering.id).lean();
+      assert.equal(String(seat.assignedStudent), String(fixture.student._id));
+      assert.equal((await eligibleCourses(fixture)).data.bachelorOfferings[0].inDraft, true);
+      const details = (await request(`/api/advising-students/${fixture.student.studentId}`, advisorUser)).data.bachelorProject;
+      assert.equal(details.selected.offering.code, "BP-001");
+      assert.equal(details.canRemove, false);
+      assert.equal((await addOffering(fixture, offering, 4)).status, 409, "one offering per draft");
+
+      // Weekly schedule: the project appears as a course with supervisor meetings.
+      const view = await request(`/api/schedules/${fixture.student.studentId}/current`, advisorUser);
+      assert.equal(view.status, 200, JSON.stringify(view.data));
+      const course = view.data.courses.find((item) => item.kind === "BACHELOR_PROJECT");
+      assert.deepEqual({ code: course.code, creditHours: course.creditHours, supervisor: course.supervisor, meetingsPerWeek: course.meetingsPerWeek },
+        { code: "BP-001", creditHours: 0, supervisor: "Dr. Mona Salem", meetingsPerWeek: 2 });
+      const meetings = view.data.weeklyActivities.filter((activity) => activity.type === "MEETING");
+      assert.deepEqual(meetings.map((m) => [m.dayName, m.startTime, m.room]), [["Sunday", "10:00", "C7.201"], ["Wednesday", "13:45", "To be arranged"]]);
+      assert.ok(!view.data.daysOff.includes("Sunday"));
+
+      // Another student cannot take the same project; the offering cannot be unpublished or deleted.
+      const other = await scenario();
+      assert.equal((await addProject(other)).status, 201);
+      assert.deepEqual((await eligibleCourses(other)).data.bachelorOfferings, []);
+      assert.equal((await addOffering(other, offering, 3)).status, 409);
+      assert.equal((await request(`/api/bachelor-offerings/${offering.id}/publication`, administrator, { publicationStatus: "DRAFT" }, "PATCH")).status, 409);
+      assert.equal((await request(`/api/bachelor-offerings/${offering.id}`, administrator, undefined, "DELETE")).status, 409);
+      // The project cannot be removed while its offering is in the draft.
+      const blocked = await removeProject(fixture, 4);
+      assert.equal(blocked.status, 409);
+      assert.match(blocked.data.message, /offering/);
+
+      // Removing the offering frees its seat for another student.
+      assert.equal((await removeOffering(fixture, 3)).status, 409, "stale version");
+      const removed = await removeOffering(fixture, 4);
+      assert.equal(removed.status, 200, JSON.stringify(removed.data));
+      assert.equal((await read(fixture)).bachelorProject.offering, undefined);
+      assert.equal((await BachelorOffering.findById(offering.id).lean()).assignedStudent, null);
+      assert.equal((await removeOffering(fixture, 5)).status, 404);
+      assert.equal((await removeProject(fixture, 5)).status, 200);
+
+      // Two students racing for the same free project: exactly one gets it.
+      const second = await scenario();
+      assert.equal((await addProject(second)).status, 201);
+      const results = await Promise.all([addOffering(other, offering, 3), addOffering(second, offering, 3, coordinator)]);
+      assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
+      const winner = results[0].status === 201 ? other : second;
+      assert.equal(String((await BachelorOffering.findById(offering.id).lean()).assignedStudent), String(winner.student._id));
+      const loser = winner === other ? second : other;
+      assert.equal((await read(loser)).bachelorProject.offering, undefined);
+    });
+
     await check("Mongoose rejects invalid bachelor-project data", async () => {
       const base = { student: new mongoose.Types.ObjectId(), academicTerm: term._id, status: "DRAFT", version: 1 };
       const project = { season: "WINTER", addedBy: coordinator._id, addedAt: new Date() };
@@ -472,10 +772,10 @@ async function run() {
         bachelorProject: { ...project, season: "SUMMER" } }).validate(), /bachelorProject/);
       await assert.rejects(new Schedule({ ...base, scheduleType: "ADVISING",
         bachelorProject: { season: "WINTER" } }).validate(), /addedBy/);
+      // A planned project leaves the draft's course count unrestricted; the
+      // four-course limit for a project taken this term is enforced by the service.
       const five = [core1, core2, core3, huma1, huma2].map((target) => entryFor(target));
-      await assert.rejects(new Schedule({ ...base, scheduleType: "ADVISING", entries: five,
-        bachelorProject: project }).validate(), /four courses/);
-      await new Schedule({ ...base, scheduleType: "ADVISING", entries: five }).validate();
+      await new Schedule({ ...base, scheduleType: "ADVISING", entries: five, bachelorProject: { ...project, season: "SPRING" } }).validate();
       const requestBase = { student: new mongoose.Types.ObjectId(), requestingAdvisor: advisor._id, academicTerm: term._id,
         requestedItems: [{ course: core3.course._id, requestedHours: 2, pricingCategory: "NEW_COURSE", pricePerHour: 800, subtotal: 1600 }],
         totalRequestedHours: 2, totalAllowedCreditHours: 26, totalCost: 1600,
@@ -503,7 +803,8 @@ async function run() {
 }
 
 // The cluster user cannot drop databases, so every document is deleted and
-// the deletion verified. Only a suite-named database is ever touched.
+// verified, then each collection is dropped (empty collections still count
+// toward the cluster's collection limit). Only a suite-named database is touched.
 async function cleanIsolatedDatabase(databaseName) {
   if (mongoose.connection.readyState !== 1 || mongoose.connection.name !== databaseName ||
       !/^devs1_r60_test_[a-f0-9]{20}$/.test(databaseName)) return;
@@ -512,7 +813,9 @@ async function cleanIsolatedDatabase(databaseName) {
     .reduce((total, count) => total + count, 0);
   if (remaining) throw new Error(`${remaining} documents remain in ${databaseName}.`);
   const deleted = results.reduce((total, result) => total + result.deletedCount, 0);
-  console.log(`Cleaned ${deleted} documents and verified none remain in ${databaseName}.`);
+  const collections = await mongoose.connection.db.listCollections({}, { nameOnly: true }).toArray();
+  for (const { name } of collections) await mongoose.connection.db.dropCollection(name);
+  console.log(`Cleaned ${deleted} documents and dropped ${collections.length} collections in ${databaseName}.`);
 }
 
 // Cleans a database left behind by an interrupted run:
