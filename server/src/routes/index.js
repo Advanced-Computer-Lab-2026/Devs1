@@ -9,8 +9,10 @@ const scheduleRoutes = require("./scheduleRoutes");
 const standardScheduleRoutes = require("./standardScheduleRoutes");
 const profileRoutes = require("./profileRoutes");
 const notificationRoutes = require("./notificationRoutes");
+const financialRecordRoutes = require("./financialRecordRoutes");
 
 const apiRoutes = [
+  ["/api/financial-records", financialRecordRoutes],
   ["/api/auth", authRoutes],
   ["/api/catalogue", catalogueRoutes],
   ["/api/course-offerings", courseOfferingRoutes],

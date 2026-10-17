@@ -18,6 +18,7 @@ const scheduleEntrySchema = new mongoose.Schema(
     creditHours: { type: Number, required: true, min: 0 },
     isMandatory: { type: Boolean, default: false },
     addedThroughExtraHours: { type: Boolean, default: false },
+    extraHoursRequest: { type: mongoose.Schema.Types.ObjectId, ref: "ExtraHoursRequest" },
   },
   { _id: false }
 );

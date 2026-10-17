@@ -93,6 +93,8 @@ export const readBlobErrorMessage = async (error, fallback) => {
 // Requirement 89.
 export const getMyWallet = () => api.get("/api/advising-students/me/wallet");
 
+export const getMyPaymentHistory = () => api.get("/api/advising-students/me/payment-history");
+
 // Requirement 90: list and record only the student's intended settlement path.
 export const getMyExtraHoursRequestsAwaitingChoice = () =>
   api.get("/api/advising-students/me/extra-hours-requests");

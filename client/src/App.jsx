@@ -24,6 +24,8 @@ import SwapRequestsPage from "./pages/SwapRequestsPage";
 import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage";
 import ProfilePage from "./pages/ProfilePage";
 import "./App.css";
+import PaymentHistoryPage from "./pages/PaymentHistoryPage";
+import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
 
@@ -61,6 +63,9 @@ function App() {
         <Route path="/advising/students/:studentId/academic-history" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AcademicHistoryPage /></RoleRoute>} />
         <Route path="/my/academic-history" element={<RoleRoute roles={["STUDENT"]}><AcademicHistoryPage /></RoleRoute>} />
         <Route path="/my/wallet" element={<RoleRoute roles={["STUDENT"]}><WalletPage /></RoleRoute>} />
+        <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />
+        <Route path="/financial-records" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
+        <Route path="/financial-records/:recordId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursSettlementChoicePage /></RoleRoute>} />
         <Route path="/my/scheduling-preferences" element={<RoleRoute roles={["STUDENT"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/scheduling-preferences" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulingPreferencesPage /></RoleRoute>} />

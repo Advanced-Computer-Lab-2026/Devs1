@@ -1281,7 +1281,7 @@ const activatedExtraHoursByCourse = (requests, allowance) => {
     for (const item of request.requestedItems) {
       const key = String(item.course);
       if (!hours.has(key)) hours.set(key, []);
-      hours.get(key).push({ hours: item.requestedHours, totalAllowed: request.totalAllowedCreditHours });
+      hours.get(key).push({ hours: item.requestedHours, totalAllowed: request.totalAllowedCreditHours, requestId: String(request._id) });
     }
   }
   return hours;
@@ -1369,6 +1369,7 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
   }
   const extraHours = activatedExtraHoursByCourse(approvals, allowance);
   let total = 0;
+  let sourceRequestId = null;
   // Recheck the allocation of existing entries as well as the new course;
   // another course's approval cannot be spent on this addition.
   for (const entry of [...schedule.entries, { course: course.courseId, creditHours: course.creditHours }]) {
@@ -1376,10 +1377,11 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
     total += entry.creditHours;
     const needed = Math.max(0, total - allowance.hours) - before;
     const approved = (extraHours.get(String(entry.course)) || [])
-      .some((grant) => grant.hours >= needed && grant.totalAllowed >= total);
+      .find((grant) => grant.hours >= needed && grant.totalAllowed >= total);
     if ((needed > 0 && !approved) || total > 34) {
       throw httpError(409, "This addition exceeds the student's allowed credit hours or requires an activated extra-hours approval for the course.");
     }
+    if (needed > 0 && String(entry.course) === course.courseId) sourceRequestId = approved.requestId;
   }
   const addedThroughExtraHours = total > allowance.hours;
   const entries = [...schedule.entries, {
@@ -1388,17 +1390,34 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
     creditHours: course.creditHours,
     isMandatory: false,
     addedThroughExtraHours,
+    ...(sourceRequestId ? { extraHoursRequest: sourceRequestId } : {}),
   }];
   // Validate the full proposed document, then use its version as an atomic
   // write condition. Concurrent additions cannot overwrite entries or exceed
   // the allowance based on the same earlier draft.
   await new Schedule({ ...schedule, entries, registeredCreditHours: total, version: version + 1,
     lastUpdatedBy: staff._id }).validate();
-  const updated = await Schedule.findOneAndUpdate({
+  const saveSelection = (session) => Schedule.findOneAndUpdate({
     _id: schedule._id, student: student._id, academicTerm: term._id,
     scheduleType: "ADVISING", status: "DRAFT", version,
   }, { $set: { entries, registeredCreditHours: total, lastUpdatedBy: staff._id }, $inc: { version: 1 } },
-  { new: true, runValidators: true });
+  { new: true, runValidators: true, ...(session ? { session } : {}) });
+  let updated;
+  if (sourceRequestId) {
+    const session = await Schedule.startSession();
+    try {
+      await session.withTransaction(async () => {
+        // Share a write lock with refunds/cancellations so an approval cannot be
+        // revoked between this final check and committing its course addition.
+        const approval = await ExtraHoursRequest.findOneAndUpdate({ _id: sourceRequestId,
+          requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: { $in: ["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"] },
+        }, { $inc: { __v: 1 } }, { session, new: true, runValidators: true });
+        if (!approval) throw httpError(409, "The extra-hours approval was revoked. Reload the eligible courses.");
+        updated = await saveSelection(session);
+        if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
+      });
+    } finally { await session.endSession(); }
+  } else updated = await saveSelection();
   if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
   return {
     course: { courseId: course.courseId, code: course.code, name: course.name },
@@ -1554,6 +1573,7 @@ const removeBachelorProject = (viewer, studentId, input) =>
   changeBachelorProject(viewer, studentId, input, { removing: true });
 
 module.exports = {
+  activatedExtraHoursByCourse,
   listAdvisingStudents,
   getAdvisingStudentDetails,
   getAdvisingStudentSummary,
