@@ -23,13 +23,19 @@ const scheduleEntrySchema = new mongoose.Schema(
 );
 
 // Requirement 60: the bachelor project has no lecture, tutorial or lab slots, so
-// it is recorded on the advising schedule rather than as a course entry. While
-// present it uses the term's whole standard allowance.
+// it is recorded on the advising schedule rather than as a course entry. When
+// its season matches the schedule's term it uses that term's whole standard
+// allowance; otherwise it is planned for the next term of that season.
 const bachelorProjectSchema = new mongoose.Schema(
   {
     season: { type: String, enum: ["WINTER", "SPRING"], required: true },
     addedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     addedAt: { type: Date, required: true },
+    // The bachelor offering (project and weekly meetings) added to the draft,
+    // like a course. Only possible when the project is taken in this term.
+    offering: { type: mongoose.Schema.Types.ObjectId, ref: "BachelorOffering" },
+    offeringAddedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    offeringAddedAt: { type: Date },
   },
   { _id: false }
 );
@@ -121,9 +127,6 @@ scheduleSchema.pre("validate", function () {
   }
   if (this.bachelorProject && this.scheduleType !== "ADVISING") {
     this.invalidate("bachelorProject", "Only an advising schedule can include the bachelor project.");
-  }
-  if (this.bachelorProject && this.entries.length > 4) {
-    this.invalidate("bachelorProject", "At most four courses can be taken with the bachelor project.");
   }
 });
 

@@ -12,6 +12,8 @@ const {
   createExtraHoursRequest,
   addStudentBachelorProject,
   removeStudentBachelorProject,
+  addStudentBachelorOffering,
+  removeStudentBachelorOffering,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
@@ -37,6 +39,7 @@ const {
   validateExtraHoursRequestBody,
   validateAddBachelorProjectBody,
   validateRemoveBachelorProjectBody,
+  validateAddBachelorOfferingBody,
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
 } = require("../validators/advisingStudentValidator");
@@ -176,6 +179,25 @@ router.delete(
   validateAdvisingStudentParams,
   validateRemoveBachelorProjectBody,
   removeStudentBachelorProject
+);
+
+// Requirement 60: once the project is taken this term, add or remove the chosen
+// bachelor offering (project with weekly meetings) like a course.
+router.post(
+  "/:studentId/draft-schedule/bachelor-offering",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateAddBachelorOfferingBody,
+  addStudentBachelorOffering
+);
+router.delete(
+  "/:studentId/draft-schedule/bachelor-offering",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateRemoveBachelorProjectBody,
+  removeStudentBachelorOffering
 );
 
 // Requirement 83: an active Advisor may request extra hours for an advising

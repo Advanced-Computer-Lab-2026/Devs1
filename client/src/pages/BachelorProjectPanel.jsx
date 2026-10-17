@@ -1,41 +1,42 @@
 import { useState } from "react";
 import { addAdvisingBachelorProject, removeAdvisingBachelorProject } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
-import { formatDateTime, seasonLabel } from "./advisingFormat";
+import { formatDateTime, seasonLabel, termLabel } from "./advisingFormat";
 
-const BACHELOR_SEASONS = ["WINTER", "SPRING"];
-
-// Requirement 60: add the bachelor project to an eligible student's open draft
-// and choose Winter or Spring. The server rechecks eligibility, the draft term's
-// season and the draft version; this panel only reflects its answer. Feedback
-// is reported to the parent because the panel reloads with the draft.
-export default function BachelorProjectPanel({
-  studentId, academicTermId, bachelorProject, draft, disabled, saving, setSaving, onFeedback, onChanged,
-}) {
+// Requirement 60: for an eligible student, an Advisor chooses Winter or Spring.
+// The draft term's season adds the project to this term (open, empty draft
+// during advising only); the other season plans it for the next term of that
+// season and can be planned or unplanned on any advising schedule. The server
+// rechecks every rule; this section only reflects its answer and reloads.
+export default function BachelorProjectPanel({ studentId, bachelorProject, onChanged }) {
   const [season, setSeason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState(null);
 
   if (!bachelorProject) return null;
   const {
-    eligible, reasons, failedCourses, selected, termSeason, canAdd, canRemove, message,
+    academicTerm, eligible, reasons, failedCourses, selected, seasonOptions = [], draft, canAdd, canRemove, message,
     companionLimits, companions,
   } = bachelorProject;
-  const seasonAllowed = BACHELOR_SEASONS.includes(termSeason);
-  const chosenSeason = season || (seasonAllowed ? termSeason : "");
+  const available = seasonOptions.filter((option) => option.available);
+  const chosenSeason = available.some((option) => option.season === season) ? season
+    : (available.find((option) => option.takenThisTerm) || available[0])?.season || "";
+  const chosenOption = seasonOptions.find((option) => option.season === chosenSeason);
 
   const runChange = async (change) => {
-    if (saving || disabled || !draft) return;
+    if (saving || !draft) return;
     setSaving(true);
-    onFeedback(null);
+    setFeedback(null);
     try {
       const response = await change();
       try {
         await onChanged();
-        onFeedback({ type: "success", text: response.data.message });
+        setFeedback({ type: "success", text: response.data.message });
       } catch {
-        onFeedback({ type: "success", text: `${response.data.message} Reload the student's details to see the latest state.` });
+        setFeedback({ type: "success", text: `${response.data.message} Reload the student's details to see the latest state.` });
       }
     } catch (error) {
-      onFeedback({ type: "error", text: getApiErrorMessage(error, "Unable to update the bachelor project.") });
+      setFeedback({ type: "error", text: getApiErrorMessage(error, "Unable to update the bachelor project.") });
       // A 409 means the draft or eligibility changed; reload the current state.
       if (error.response?.status === 409) await onChanged().catch(() => {});
     } finally {
@@ -44,34 +45,61 @@ export default function BachelorProjectPanel({
   };
 
   const handleAdd = () => runChange(() =>
-    addAdvisingBachelorProject(studentId, academicTermId, chosenSeason, draft.version));
+    addAdvisingBachelorProject(studentId, academicTerm.id, chosenSeason, draft.version));
   const handleRemove = () => runChange(() =>
-    removeAdvisingBachelorProject(studentId, academicTermId, draft.version));
+    removeAdvisingBachelorProject(studentId, academicTerm.id, draft.version));
 
   return (
-    <div className="bachelor-project" aria-labelledby="bachelor-project-heading">
+    <section className="admin-panel bachelor-project" aria-labelledby="bachelor-project-heading">
       <div className="panel-header">
-        <h3 className="panel-title" id="bachelor-project-heading">Bachelor project</h3>
+        <h2 className="panel-title" id="bachelor-project-heading">Bachelor project · {termLabel(academicTerm)}</h2>
         <span className={`status-badge ${selected ? "bachelor-included" : eligible ? "bachelor-eligible" : "bachelor-ineligible"}`}>
-          {selected ? `In draft · ${seasonLabel(selected.season)}` : eligible ? "Eligible" : "Not eligible"}
+          {selected
+            ? `${selected.takenThisTerm ? "In draft" : "Planned"} · ${seasonLabel(selected.season)}`
+            : eligible ? "Eligible" : "Not eligible"}
         </span>
       </div>
+      {feedback ? (
+        <p className={feedback.type === "error" ? "eligible-courses-error" : "admin-hint"}
+          role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p>
+      ) : null}
 
       {selected ? (
         <>
-          <p className="detail-note">
-            Added {formatDateTime(selected.addedAt)} for the {seasonLabel(selected.season)} term. The project uses the
-            whole standard allowance, so every course taken with it needs an approved and settled extra-hours request.
-          </p>
-          <p className="section-meta bachelor-companions">
-            Courses with the project: {companions.total} / {companionLimits.maxCourses}
-            {" · "}core {companions.core} / {companionLimits.maxCore}
-            {" · "}humanities {companions.humanities} / {companionLimits.maxHumanities}
-          </p>
+          {selected.takenThisTerm ? (
+            <>
+              <p className="detail-note">
+                Added {formatDateTime(selected.addedAt)} and taken this {seasonLabel(selected.season)} term. The project
+                uses the whole standard allowance, so every course taken with it needs an approved and settled
+                extra-hours request.
+              </p>
+              {selected.offering ? (
+                <p className="bachelor-offering-line">
+                  <strong>{selected.offering.code}</strong> · {selected.offering.title} · supervised by{" "}
+                  {selected.offering.supervisor.fullName} · {selected.offering.meetingsPerWeek} meeting
+                  {selected.offering.meetingsPerWeek === 1 ? "" : "s"} per week
+                </p>
+              ) : (
+                <p className="admin-hint">
+                  Choose the project offering under Other eligible courses below and add it to the draft.
+                </p>
+              )}
+              <p className="section-meta bachelor-companions">
+                Courses with the project: {companions.total} / {companionLimits.maxCourses}
+                {" · "}core {companions.core} / {companionLimits.maxCore}
+                {" · "}humanities {companions.humanities} / {companionLimits.maxHumanities}
+              </p>
+            </>
+          ) : (
+            <p className="detail-note">
+              Added {formatDateTime(selected.addedAt)} and planned for the next {seasonLabel(selected.season)} term.
+              This {seasonLabel(academicTerm.season)} draft keeps its normal credit-hour allowance.
+            </p>
+          )}
           {message ? <p className="admin-hint">{message}</p> : null}
           {canRemove ? (
-            <button className="secondary-button" type="button" disabled={saving || disabled} onClick={handleRemove}>
-              {saving ? "Removing project..." : "Remove bachelor project"}
+            <button className="secondary-button" type="button" disabled={saving} onClick={handleRemove}>
+              {saving ? "Saving..." : selected.takenThisTerm ? "Remove bachelor project" : "Unplan bachelor project"}
             </button>
           ) : null}
         </>
@@ -95,28 +123,38 @@ export default function BachelorProjectPanel({
           ) : null}
           {eligible ? (
             <>
-              <fieldset className="bachelor-season" disabled={saving || disabled || !canAdd}>
+              <fieldset className="bachelor-season" disabled={saving || !canAdd}>
                 <legend>Take the project in</legend>
-                {BACHELOR_SEASONS.map((option) => (
-                  <label key={option}>
-                    <input type="radio" name={`bachelor-season-${studentId}`} value={option}
-                      checked={chosenSeason === option}
-                      disabled={option !== termSeason}
-                      onChange={() => setSeason(option)} />
-                    {seasonLabel(option)}
-                    {option !== termSeason ? <span className="cell-secondary"> (draft is for {seasonLabel(termSeason)})</span> : null}
+                {seasonOptions.map((option) => (
+                  <label key={option.season}>
+                    <input type="radio" name={`bachelor-season-${studentId}`} value={option.season}
+                      checked={chosenSeason === option.season}
+                      disabled={!option.available}
+                      onChange={() => setSeason(option.season)} />
+                    {seasonLabel(option.season)}
+                    <span className="cell-secondary">
+                      {option.takenThisTerm ? " (this term)" : ` (planned for the next ${seasonLabel(option.season)} term)`}
+                    </span>
                   </label>
                 ))}
               </fieldset>
               {message ? <p className="admin-hint">{message}</p> : null}
+              {chosenOption?.takenThisTerm ? (
+                <p className="admin-hint">Taking it this term uses the whole allowance; other courses need approved extra hours.</p>
+              ) : null}
+              {seasonOptions.filter((option) => !option.available && option.message).map((option) => (
+                <p className="admin-hint" key={option.season}>{seasonLabel(option.season)}: {option.message}</p>
+              ))}
               <button className="primary-button" type="button" onClick={handleAdd}
-                disabled={saving || disabled || !canAdd || !chosenSeason}>
-                {saving ? "Adding project..." : "Add bachelor project"}
+                disabled={saving || !canAdd || !chosenSeason}>
+                {saving ? "Saving..." : chosenOption?.takenThisTerm
+                  ? "Add bachelor project to this term"
+                  : `Plan bachelor project for ${seasonLabel(chosenSeason || "SPRING")}`}
               </button>
             </>
           ) : null}
         </>
       )}
-    </div>
+    </section>
   );
 }

@@ -15,6 +15,15 @@ const COMPANION_LIMITS = { maxCourses: 4, maxCore: 2, maxHumanities: 2 };
 
 const BACHELOR_SEASONS = ["WINTER", "SPRING"];
 
+// The bachelor project is only for students in semester 7 or later.
+const MINIMUM_BACHELOR_SEMESTER = 7;
+
+// Requirement 60: a project whose season matches the draft's term is taken in
+// that term and uses its whole allowance. A project for the other season is
+// only planned for the next term of that season, so this draft stays normal.
+const bachelorProjectTakenInTerm = (schedule, term) =>
+  Boolean(schedule?.bachelorProject && term && schedule.bachelorProject.season === term.season);
+
 const bachelorCompanionCategory = (course) => {
   if (!course) return null;
   // Eligible-course and extra-hours options already carry their category.
@@ -87,6 +96,9 @@ const evaluateBachelorEligibility = ({ student, records, catalogue }) => {
     });
 
   const reasons = [];
+  if (!(student.currentSemester >= MINIMUM_BACHELOR_SEMESTER)) {
+    reasons.push(`The bachelor project starts from semester ${MINIMUM_BACHELOR_SEMESTER}; the student is in semester ${student.currentSemester ?? "unknown"}.`);
+  }
   if (missingEnglishCourses.length) {
     reasons.push(`English courses not completed: ${missingEnglishCourses.map((course) => course.code).join(", ")}.`);
   }
@@ -110,6 +122,8 @@ const evaluateBachelorEligibility = ({ student, records, catalogue }) => {
 module.exports = {
   BACHELOR_SEASONS,
   COMPANION_LIMITS,
+  MINIMUM_BACHELOR_SEMESTER,
+  bachelorProjectTakenInTerm,
   ENGLISH_COURSE_CODES,
   bachelorCompanionCategory,
   countCompanions,

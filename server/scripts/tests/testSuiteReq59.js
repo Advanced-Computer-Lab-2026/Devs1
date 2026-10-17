@@ -253,7 +253,11 @@ async function run() {
         const remaining = (await Promise.all(Object.values(mongoose.models).map((model) => model.countDocuments({}))))
           .reduce((total, count) => total + count, 0);
         if (remaining) throw new Error(`${remaining} documents remain in ${databaseName}.`);
-        console.log(`Cleaned and verified empty: ${databaseName}`);
+        // The cluster user cannot drop databases, and empty collections still
+        // count toward the cluster's collection limit, so drop each one.
+        const collections = await mongoose.connection.db.listCollections({}, { nameOnly: true }).toArray();
+        for (const { name } of collections) await mongoose.connection.db.dropCollection(name);
+        console.log(`Cleaned and dropped ${collections.length} collections: ${databaseName}`);
       }
     } finally {
       await mongoose.disconnect();

@@ -8,6 +8,7 @@ const WholeScheduleSwapRequest = require("../models/WholeScheduleSwapRequest");
 const Advisor = require("../models/Advisor");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const AcademicTerm = require("../models/AcademicTerm");
+const BachelorOffering = require("../models/BachelorOffering");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 
 const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
@@ -134,8 +135,59 @@ const canViewSchedule = (viewer, student, schedule) => {
 
 // Requirement 31: Transforms schedule entries and course offerings into a weekly calendar format
 // Groups activities by day of week and time
+const DAY_ORDER = { SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6 };
+
+// Requirement 60: the bachelor offering in a schedule is shown like a course,
+// with weekly meetings with its supervisor instead of lectures, tutorials and
+// labs. It uses the whole allowance, so it adds no registered hours itself.
+const bachelorScheduleParts = async (schedule) => {
+  const offeringId = schedule.bachelorProject?.offering;
+  if (!offeringId) return null;
+  const offering = await BachelorOffering.findById(offeringId).populate("bachelorProject").lean();
+  if (!offering?.bachelorProject || String(offering.academicTerm) !== String(schedule.academicTerm)) {
+    throw httpError(409, "This schedule's bachelor project offering no longer matches its academic term and must be repaired.");
+  }
+  const project = offering.bachelorProject;
+  const supervisor = project.supervisor?.fullName || "";
+  return {
+    course: {
+      courseId: String(offering._id),
+      kind: "BACHELOR_PROJECT",
+      code: project.code,
+      name: project.title,
+      creditHours: 0,
+      isMandatory: false,
+      supervisor,
+      meetingsPerWeek: offering.meetings.length,
+      lectureGroupNumber: null,
+      tutorialGroupNumber: null,
+      labGroupNumber: null,
+    },
+    activities: offering.meetings.map((meeting) => ({
+      courseId: String(offering._id),
+      kind: "BACHELOR_PROJECT",
+      courseCode: project.code,
+      courseName: project.title,
+      type: "MEETING",
+      frequency: "WEEKLY",
+      day: meeting.day,
+      dayIndex: DAY_ORDER[meeting.day] || 0,
+      dayName: DAY_NAMES[DAY_ORDER[meeting.day] || 0],
+      startTime: meeting.startTime,
+      endTime: meeting.endTime,
+      room: meeting.location || "To be arranged",
+      supervisor,
+      groupNumber: null,
+    })),
+  };
+};
+
 const buildWeeklySchedule = async (schedule) => {
+  const bachelor = await bachelorScheduleParts(schedule);
   if (!schedule.entries || schedule.entries.length === 0) {
+    const activities = bachelor ? [...bachelor.activities].sort((a, b) =>
+      a.dayIndex - b.dayIndex || a.startTime.localeCompare(b.startTime)) : [];
+    const busyDays = new Set(activities.map((activity) => activity.dayIndex));
     return {
       scheduleId: String(schedule._id),
       studentId: String(schedule.student),
@@ -143,9 +195,9 @@ const buildWeeklySchedule = async (schedule) => {
       type: schedule.scheduleType,
       academicTermId: String(schedule.academicTerm),
       registeredCreditHours: schedule.registeredCreditHours,
-      courses: [],
-      weeklyActivities: [],
-      daysOff: [...DAY_NAMES],
+      courses: bachelor ? [bachelor.course] : [],
+      weeklyActivities: activities,
+      daysOff: DAY_NAMES.filter((_, index) => !busyDays.has(index)),
     };
   }
 
@@ -299,6 +351,11 @@ const buildWeeklySchedule = async (schedule) => {
       409,
       "This schedule contains a course or offering reference that no longer matches the selected academic term. It must be repaired before it can be displayed."
     );
+  }
+
+  if (bachelor) {
+    coursesData.unshift(bachelor.course);
+    activities.push(...bachelor.activities);
   }
 
   // Sort activities by day and then by start time

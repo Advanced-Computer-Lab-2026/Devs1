@@ -10,6 +10,9 @@ export const ATTEMPT_LABELS = {
   SECOND_MAKEUP: "Second makeup",
 };
 
+// Requirement 60: majors as staff know them (the CS major is CSEN).
+export const MAJOR_LABELS = { CS: "CSEN", DMET: "DMET" };
+
 export const COURSE_TYPE_LABELS = {
   CORE: "Core",
   ELECTIVE: "Elective",

@@ -102,6 +102,15 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 60: the bachelor offering is chosen like a course offering.
+  validateAddBachelorOfferingBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      bachelorOffering: objectId.required(),
+      version: Joi.number().integer().min(1).strict().required(),
+    }).required(),
+    "body"
+  ),
   validateRemoveBachelorProjectBody: runValidation(
     Joi.object({
       academicTerm: objectId.required(),

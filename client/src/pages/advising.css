@@ -231,13 +231,15 @@
 /* The shared .secondary-button keeps a light background in dark mode; these use
    the theme tokens so they read correctly in both themes. */
 .filter-clear .secondary-button,
-.page-heading-actions .secondary-button {
+.page-heading-actions .secondary-button,
+.bachelor-project .secondary-button {
   border: 1px solid var(--line);
   background: var(--ui-panel-raised, var(--surface));
   color: var(--ink);
 }
 .filter-clear .secondary-button:not(:disabled):hover,
-.page-heading-actions .secondary-button:hover {
+.page-heading-actions .secondary-button:hover,
+.bachelor-project .secondary-button:not(:disabled):hover {
   border-color: var(--blue);
   color: var(--blue);
 }
@@ -360,13 +362,16 @@
 .extra-hours-estimate p { margin: 4px 0; }
 .extra-hours-estimate ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
 /* Requirement 60: bachelor project inside the draft's course panel. */
-.bachelor-project { margin-top: 18px; padding: 16px 0 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .bachelor-project .detail-note { margin: 8px 0; }
 .bachelor-included,
 .bachelor-eligible { background: #e6f6ef; color: #287e5e; }
 .bachelor-ineligible { background: #eef1f7; color: #5c6a86; }
 .bachelor-reasons { margin: 8px 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
 .bachelor-companions { display: block; margin: 8px 0 12px; }
+.bachelor-offering-line { margin: 8px 0; color: var(--ink); font-size: 13px; }
+.bachelor-choices { margin: 16px 0 6px; }
+.bachelor-choices .cell-secondary { display: block; }
+.bachelor-meeting-list { margin: 0; padding-left: 16px; }
 .bachelor-season { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; padding: 0; border: 0; }
 .bachelor-season legend { margin-bottom: 6px; padding: 0; color: var(--muted); font-size: 12px; }
 .bachelor-season label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; }

@@ -711,6 +711,15 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
+                        <label>Advising Start (Optional)</label>
+                        <input
+                          name="advisingStartDate"
+                          type="datetime-local"
+                          value={editForm.advisingStartDate}
+                          onChange={handleEditChange}
+                        />
+                      </div>
+                      <div className="form-group">
                         <label>Advising Deadline <span className="required-marker">*</span></label>
                         <input
                           name="advisingDeadline"
@@ -798,6 +807,10 @@ export default function AcademicTermsPage() {
                     <div className="date-row">
                       <span className="date-label">Registration Window:</span>
                       <span className="date-value">{formatDateTime(term.registrationStartDate)} → {formatDateTime(term.registrationEndDate)}</span>
+                    </div>
+                    <div className="date-row">
+                      <span className="date-label">Advising Start:</span>
+                      <span className="date-value">{term.advisingStartDate ? formatDateTime(term.advisingStartDate) : "Not set"}</span>
                     </div>
                     <div className="date-row highlight-row">
                       <span className="date-label">Advising Deadline:</span>

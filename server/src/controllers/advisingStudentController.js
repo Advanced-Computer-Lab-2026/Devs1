@@ -10,6 +10,8 @@ const {
   submitExtraHoursRequest,
   addBachelorProject,
   removeBachelorProject,
+  addBachelorOfferingToDraft,
+  removeBachelorOfferingFromDraft,
 } = require("../services/advisingStudentService");
 const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
@@ -157,11 +159,16 @@ const createExtraHoursRequest = async (req, res) => {
   }
 };
 
+const seasonName = (season) => season.charAt(0) + season.slice(1).toLowerCase();
+
 // Requirement 60: acknowledge a committed bachelor-project change directly.
 const addStudentBachelorProject = async (req, res) => {
   try {
     const result = await addBachelorProject(req.user, req.params.studentId, req.body);
-    res.status(201).json({ message: "Bachelor project added to the draft schedule.", ...result });
+    const message = result.changedThisTerm
+      ? "Bachelor project added to the draft schedule."
+      : `Bachelor project planned for the next ${seasonName(result.season)} term.`;
+    res.status(201).json({ message, ...result });
   } catch (error) {
     if (!error.statusCode) console.error("Failed to add the bachelor project:", error);
     res.status(error.statusCode || 500).json({
@@ -173,9 +180,37 @@ const addStudentBachelorProject = async (req, res) => {
 const removeStudentBachelorProject = async (req, res) => {
   try {
     const result = await removeBachelorProject(req.user, req.params.studentId, req.body);
-    res.status(200).json({ message: "Bachelor project removed from the draft schedule.", ...result });
+    const message = result.changedThisTerm
+      ? "Bachelor project removed from the draft schedule."
+      : `Bachelor project unplanned for the next ${seasonName(result.season)} term.`;
+    res.status(200).json({ message, ...result });
   } catch (error) {
     if (!error.statusCode) console.error("Failed to remove the bachelor project:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to remove the bachelor project from the draft schedule.",
+    });
+  }
+};
+
+// Requirement 60: add or remove the bachelor offering like a course.
+const addStudentBachelorOffering = async (req, res) => {
+  try {
+    const result = await addBachelorOfferingToDraft(req.user, req.params.studentId, req.body);
+    res.status(201).json({ message: `Bachelor project ${result.offering.code} added to the draft schedule.`, ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to add the bachelor offering:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to add the bachelor project to the draft schedule.",
+    });
+  }
+};
+
+const removeStudentBachelorOffering = async (req, res) => {
+  try {
+    const result = await removeBachelorOfferingFromDraft(req.user, req.params.studentId, req.body);
+    res.status(200).json({ message: "Bachelor project offering removed from the draft schedule.", ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to remove the bachelor offering:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to remove the bachelor project from the draft schedule.",
     });
@@ -310,6 +345,8 @@ module.exports = {
   createExtraHoursRequest,
   addStudentBachelorProject,
   removeStudentBachelorProject,
+  addStudentBachelorOffering,
+  removeStudentBachelorOffering,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,

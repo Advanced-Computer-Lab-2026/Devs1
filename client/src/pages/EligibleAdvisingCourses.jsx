@@ -8,7 +8,7 @@ import {
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { COURSE_TYPE_LABELS, formatHours, termLabel } from "./advisingFormat";
-import BachelorProjectPanel from "./BachelorProjectPanel";
+import BachelorOfferingChoices from "./BachelorOfferingChoices";
 
 // Requirement 70: keep course eligibility separate from the existing details
 // flow, and discard responses for a previous student, term or details snapshot.
@@ -22,8 +22,6 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // parent details fails, and prevent repeated submissions while saving.
   const [addingCourse, setAddingCourse] = useState("");
   const [removingCourse, setRemovingCourse] = useState("");
-  // Requirement 60: block course changes while the bachelor project is saved.
-  const [savingProject, setSavingProject] = useState(false);
   const [additionFeedback, setAdditionFeedback] = useState(null);
 
   useEffect(() => {
@@ -86,15 +84,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     }
   }
 
-  // Requirement 60: reload the draft after a bachelor-project change; the
-  // parent's details refresh also reloads this panel through refreshKey.
-  const handleBachelorProjectChanged = async () => {
-    setCoursesRetry((retry) => retry + 1);
-    if (onCourseAdded) await onCourseAdded();
-  };
-
   const handleAddCourse = async (course) => {
-    if (addingCourse || removingCourse || savingProject || !selection?.canAddCourses) return;
+    if (addingCourse || removingCourse || !selection?.canAddCourses) return;
     setAddingCourse(course.courseOfferingId);
     setAdditionFeedback(null);
     try {
@@ -140,7 +131,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   };
 
   const handleRemoveCourse = async (course) => {
-    if (addingCourse || removingCourse || savingProject || !selection?.canAddCourses || course.isMandatory) return;
+    if (addingCourse || removingCourse || !selection?.canAddCourses || course.isMandatory) return;
     setRemovingCourse(course.courseId);
     setAdditionFeedback(null);
     try {
@@ -187,7 +178,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           <label className="year-select">
             <span>Academic term</span>
             <select value={selectedTermId} onChange={(event) => setSelectedTerm(event.target.value)}
-              disabled={Boolean(addingCourse || removingCourse || savingProject)}>
+              disabled={Boolean(addingCourse || removingCourse)}>
               {terms.map((term) => (
                 <option key={term._id} value={term._id}>{termLabel(term)}</option>
               ))}
@@ -231,23 +222,29 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         <>
           {/* Requirement 71: course selection does not assign timetable slots. */}
           {selection?.message ? <p className="admin-hint">{selection.message}</p> : null}
-          <BachelorProjectPanel
-            key={`${studentId}:${selectedTermId}`}
-            studentId={studentId}
-            academicTermId={selectedTermId}
-            bachelorProject={data.bachelorProject}
-            draft={selection?.draft}
-            disabled={Boolean(addingCourse || removingCourse)}
-            saving={savingProject}
-            setSaving={setSavingProject}
-            onFeedback={(next) => setAdditionFeedback(next ? { academicTermId: selectedTermId, ...next } : null)}
-            onChanged={handleBachelorProjectChanged}
-          />
-          {data.bachelorProject?.selected ? (
-            <p className="detail-note">
-              Only core and humanities courses are listed while the bachelor project is in the draft. Each one needs
-              an approved and settled extra-hours request before it can be added.
-            </p>
+          {data.bachelorProject?.selected?.takenThisTerm ? (
+            <>
+              {/* Requirement 60: the project is chosen like a course, then up to four
+                  other courses (two core, two humanities) through extra hours. */}
+              <BachelorOfferingChoices
+                studentId={studentId}
+                academicTermId={selectedTermId}
+                offerings={data.bachelorOfferings || []}
+                draft={selection?.draft}
+                canChange={Boolean(selection?.canAddCourses)}
+                disabled={Boolean(addingCourse || removingCourse)}
+                onFeedback={(next) => setAdditionFeedback(next ? { academicTermId: selectedTermId, ...next } : null)}
+                onChanged={async () => {
+                  setCoursesRetry((retry) => retry + 1);
+                  if (onCourseAdded) await onCourseAdded();
+                }}
+              />
+              <p className="detail-note">
+                With the bachelor project, at most four other courses can be added: at most two core and two humanities
+                (German, Seminar, Introduction to Management, Project Management). Only those courses are listed, and each
+                one needs an approved and settled extra-hours request before it can be added.
+              </p>
+            </>
           ) : null}
           <p className="section-meta eligible-courses-summary">
             {termLabel(data.academicTerm)} · {data.count} eligible course{data.count === 1 ? "" : "s"}
@@ -286,7 +283,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                           ) : (
                             <button className="secondary-button" type="button"
                               aria-label={`Remove ${course.code} from draft`}
-                              disabled={Boolean(addingCourse || removingCourse || savingProject) || !selection.canAddCourses}
+                              disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
                               onClick={() => handleRemoveCourse(course)}>
                               {removingCourse === course.courseId ? "Removing course..." : "Remove from draft"}
                             </button>
@@ -294,7 +291,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                         ) : (
                           <button className="secondary-button" type="button"
                             aria-label={`Add ${course.code} to draft`}
-                            disabled={Boolean(addingCourse || removingCourse || savingProject) || !selection.canAddCourses}
+                            disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
                             onClick={() => handleAddCourse(course)}>
                             {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
                           </button>

@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Student = require("../models/Student");
 const User = require("../models/User");
 const Advisor = require("../models/Advisor");
@@ -11,6 +12,7 @@ const AcademicRecord = require("../models/AcademicRecord");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
+const BachelorOffering = require("../models/BachelorOffering");
 const { getCurrentActiveAcademicTerm, getAcademicTermById } = require("./academicTermService");
 const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
 const { verifyAdvisingDeadline, getDeadlineStatus } = require("./deadlineService");
@@ -19,6 +21,7 @@ const { buildCurriculumWarnings } = require("./courseOfferingService");
 const {
   BACHELOR_SEASONS,
   COMPANION_LIMITS,
+  bachelorProjectTakenInTerm,
   bachelorCompanionCategory,
   countCompanions,
   companionLimitMessage,
@@ -569,6 +572,7 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
     preferences,
     mandatoryCourses: getMandatoryCourseCandidates(allRecords, removals, term),
     advisingSummary: await buildAdvisingSummary({ student, records: allRecords, row }),
+    bachelorProject: await getDraftBachelorProject({ student, term, records: allRecords }),
     labels: {
       advisingReasons: ADVISING_REASONS,
       pendingRequestTypes: PENDING_REQUEST_TYPES,
@@ -783,7 +787,7 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
     // Requirement 60: only core and humanities courses can accompany the
     // bachelor project, so other courses are not offered for that draft.
     const bachelorCategory = bachelorCompanionCategory(course);
-    if (schedule?.bachelorProject && !bachelorCategory) continue;
+    if (bachelorProjectTakenInTerm(schedule, term) && !bachelorCategory) continue;
 
     courses.push({
       courseId: String(course._id),
@@ -793,7 +797,7 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
       courseType: course.courseType,
       creditHours: course.creditHours,
       semester: curriculumSemester || Math.min(...cohorts.map((group) => group.semester)),
-      ...(schedule?.bachelorProject ? { bachelorCategory } : {}),
+      ...(bachelorProjectTakenInTerm(schedule, term) ? { bachelorCategory } : {}),
     });
   }
 
@@ -856,20 +860,22 @@ const findActiveExtraHoursRequests = ({ student, term }) => ExtraHoursRequest.fi
   ],
 }).select("bachelorProjectCompanion decisionStatus").lean();
 
-const bachelorProjectBlocker = async (context, { removing }) => {
+const bachelorProjectBlocker = async (context, { removing, season }) => {
   const { schedule, term } = context;
   if (removing) {
     if (!schedule.bachelorProject) return "The draft schedule does not include the bachelor project.";
+    if (schedule.bachelorProject.offering) {
+      return "Remove the bachelor project offering from the draft before removing the project.";
+    }
+    if (!bachelorProjectTakenInTerm(schedule, term)) return "";
     if (schedule.entries.length) {
       return "Remove the courses taken with the bachelor project before removing the project.";
     }
   } else {
     if (schedule.bachelorProject) return "The bachelor project is already in the draft schedule.";
-    if (!BACHELOR_SEASONS.includes(term.season)) {
-      return "The bachelor project can only be taken in a Winter or Spring term.";
-    }
+    if (season !== term.season) return "";
     if (schedule.entries.length) {
-      return "Add the bachelor project before selecting courses. Remove the draft's courses first; courses taken with the project need approved extra hours.";
+      return "To take the project this term, add it before selecting courses. Remove the draft's courses first; courses taken with the project need approved extra hours.";
     }
   }
   const active = await findActiveExtraHoursRequests(context);
@@ -881,34 +887,135 @@ const bachelorProjectBlocker = async (context, { removing }) => {
   return "";
 };
 
+const NO_SCHEDULE_FOR_PROJECT = "Create a draft schedule for this term before adding the bachelor project.";
+
+// Requirement 60: a bachelor offering shown like a course: the project, its
+// supervisor and its weekly meetings, which replace lectures, tutorials and labs.
+const toDraftBachelorOffering = (offering, schedule) => ({
+  offeringId: String(offering._id),
+  projectId: String(offering.bachelorProject._id),
+  code: offering.bachelorProject.code,
+  title: offering.bachelorProject.title,
+  description: offering.bachelorProject.description,
+  supervisor: {
+    fullName: offering.bachelorProject.supervisor?.fullName || "",
+    email: offering.bachelorProject.supervisor?.email || "",
+  },
+  majors: offering.bachelorProject.majors,
+  meetingsPerWeek: offering.meetings.length,
+  meetings: offering.meetings.map(({ day, startTime, endTime, location }) => ({ day, startTime, endTime, location: location || "" })),
+  inDraft: Boolean(schedule?.bachelorProject?.offering && String(schedule.bachelorProject.offering) === String(offering._id)),
+});
+
+const bachelorOfferingSummary = async (offeringId, student) => {
+  const offering = await BachelorOffering.findById(offeringId).populate("bachelorProject").lean();
+  if (!offering?.bachelorProject) return null;
+  return toDraftBachelorOffering(offering, { bachelorProject: { offering: offeringId } });
+};
+
+// Requirement 60: published offerings of this term that match the student's
+// major and are still free (one student each). Listed only once the project
+// is taken in this term; the one already in the draft is always listed.
+const listDraftBachelorOfferings = async ({ student, term, schedule }) => {
+  if (!bachelorProjectTakenInTerm(schedule, term)) return [];
+  const offerings = await BachelorOffering.find({
+    academicTerm: term._id,
+    publicationStatus: "PUBLISHED",
+    $or: [{ assignedStudent: null }, { assignedStudent: student._id }],
+  }).populate("bachelorProject").lean();
+  return offerings
+    .filter((offering) => offering.bachelorProject?.majors?.includes(student.major))
+    .map((offering) => toDraftBachelorOffering(offering, schedule))
+    .sort((a, b) => a.code.localeCompare(b.code));
+};
+
+// Taking the project this term changes the draft's allowance, so it follows
+// the course-selection rules: an open draft during the advising period.
+const thisTermProjectBlocker = (context, selection) => {
+  if (!context.schedule) return NO_SCHEDULE_FOR_PROJECT;
+  if (selection.canAddCourses) return "";
+  if (context.schedule.scheduleType !== "ADVISING" || context.schedule.status !== "DRAFT") {
+    return "Taking the project this term needs an open advising draft.";
+  }
+  if (!getDeadlineStatus(context.term).advising.isOpen) {
+    return "Taking the project this term is only possible during the advising period.";
+  }
+  return selection.message;
+};
+
+// A planned project only records the next term's plan and leaves this term's
+// courses, hours and approvals untouched, so Advisors may plan or unplan it
+// whatever the schedule's status and outside the advising period.
+const plannedProjectBlocker = ({ student, schedule }) => {
+  if (!schedule || schedule.scheduleType !== "ADVISING") return NO_SCHEDULE_FOR_PROJECT;
+  if (student.enrollmentStatus !== "ACTIVE" || student.user?.accountStatus !== "ACTIVE") {
+    return "The bachelor project cannot be planned for an inactive student.";
+  }
+  return "";
+};
+
 const getBachelorProjectSummary = async (context, selectedCourses) => {
   const selection = courseSelectionSummary(context);
   const eligibility = await loadBachelorEligibility(context);
   const selected = context.schedule?.bachelorProject;
-  let message = selection.canAddCourses ? "" : selection.message;
+  const takenThisTerm = bachelorProjectTakenInTerm(context.schedule, context.term);
+  let message = "";
   let canAdd = false;
   let canRemove = false;
-  if (!message && selected) {
-    message = await bachelorProjectBlocker(context, { removing: true });
+  let seasonOptions = [];
+  if (selected) {
+    message = takenThisTerm
+      ? thisTermProjectBlocker(context, selection) || await bachelorProjectBlocker(context, { removing: true })
+      : plannedProjectBlocker(context);
     canRemove = !message;
-  } else if (!message) {
-    message = !eligibility.eligible
-      ? "The student is not eligible for the bachelor project."
-      : await bachelorProjectBlocker(context, { removing: false });
-    canAdd = !message;
+  } else if (!eligibility.eligible) {
+    message = "The student is not eligible for the bachelor project.";
+  } else if (!context.schedule) {
+    message = NO_SCHEDULE_FOR_PROJECT;
+  } else {
+    seasonOptions = await Promise.all(BACHELOR_SEASONS.map(async (season) => {
+      const optionThisTerm = season === context.term.season;
+      const blocked = (optionThisTerm ? thisTermProjectBlocker(context, selection) : plannedProjectBlocker(context)) ||
+        await bachelorProjectBlocker(context, { removing: false, season });
+      return { season, takenThisTerm: optionThisTerm, available: !blocked, message: blocked };
+    }));
+    canAdd = seasonOptions.some((option) => option.available);
   }
   const counts = countCompanions(selectedCourses);
   return {
     eligible: eligibility.eligible,
     reasons: eligibility.reasons,
     failedCourses: eligibility.failedCourses,
-    selected: selected ? { season: selected.season, addedAt: selected.addedAt } : null,
+    selected: selected ? {
+      season: selected.season,
+      addedAt: selected.addedAt,
+      takenThisTerm,
+      offering: selected.offering ? await bachelorOfferingSummary(selected.offering, context.student) : null,
+    } : null,
     termSeason: context.term.season,
+    seasonOptions,
+    // The draft version protects add and remove from concurrent edits.
+    draft: selection.draft ? { version: selection.draft.version, status: selection.draft.status } : null,
     canAdd,
     canRemove,
     message,
     companionLimits: COMPANION_LIMITS,
     companions: { total: counts.total, core: counts.core, humanities: counts.humanities },
+  };
+};
+
+// Requirement 60: the project state for the advising details page, read from
+// the student's schedule in the current term.
+const getDraftBachelorProject = async ({ student, term, records }) => {
+  if (!term) return null;
+  const schedule = await Schedule.findOne({ student: student._id, academicTerm: term._id }).lean();
+  const selectedCourses = schedule?.entries?.length
+    ? await Course.find({ _id: { $in: schedule.entries.map((entry) => entry.course) } })
+      .select("code name courseType").lean()
+    : [];
+  return {
+    academicTerm: termSummary(term),
+    ...(await getBachelorProjectSummary({ student, term, records, schedule }, selectedCourses)),
   };
 };
 
@@ -939,6 +1046,7 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
     selection: courseSelectionSummary(context),
     extraHours: await getExtraHoursEligibility(context),
     bachelorProject: await getBachelorProjectSummary(context, selectedCourses),
+    bachelorOfferings: await listDraftBachelorOfferings(context),
   };
 };
 
@@ -985,7 +1093,7 @@ const standardAllowanceForCourseAddition = (student, records) => {
 // allowance, so every course taken with it is an extra-hours course.
 const draftCourseAllowance = (context) => {
   const allowance = standardAllowanceForCourseAddition(context.student, context.records);
-  const bachelorProject = Boolean(context.schedule?.bachelorProject);
+  const bachelorProject = bachelorProjectTakenInTerm(context.schedule, context.term);
   return {
     ...allowance,
     standardHours: allowance.hours,
@@ -1036,7 +1144,7 @@ const extraHoursChoices = (context) => {
       name: course.name,
       creditHours: course.creditHours,
       pricingCategory: repeatedIds.has(course.courseId) ? "REPEATED_COURSE" : "NEW_COURSE",
-      ...(context.schedule?.bachelorProject ? { bachelorCategory: course.bachelorCategory } : {}),
+      ...(bachelorProjectTakenInTerm(context.schedule, context.term) ? { bachelorCategory: course.bachelorCategory } : {}),
     });
   }
 
@@ -1046,7 +1154,7 @@ const extraHoursChoices = (context) => {
   for (const course of mandatoryCourses.candidates) {
     const offering = publishedOfferings.get(course.courseId);
     if (!offering || selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId)) continue;
-    if (context.schedule?.bachelorProject && !bachelorCompanionCategory(offering.course)) continue;
+    if (bachelorProjectTakenInTerm(context.schedule, context.term) && !bachelorCompanionCategory(offering.course)) continue;
     if (offering.course.faculty !== context.student.faculty ||
         (offering.course.majors?.length && !offering.course.majors.includes(context.student.major)) ||
         !(offering.eligibleGroups || []).some((group) =>
@@ -1059,7 +1167,7 @@ const extraHoursChoices = (context) => {
       name: offering.course.name,
       creditHours: offering.course.creditHours,
       pricingCategory: "REPEATED_COURSE",
-      ...(context.schedule?.bachelorProject ? { bachelorCategory: bachelorCompanionCategory(offering.course) } : {}),
+      ...(bachelorProjectTakenInTerm(context.schedule, context.term) ? { bachelorCategory: bachelorCompanionCategory(offering.course) } : {}),
     });
   }
   return [...choices.values()].sort((a, b) => a.code.localeCompare(b.code));
@@ -1490,8 +1598,10 @@ const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
   };
 };
 
-// Requirement 60: add or remove the bachelor project on an open advising
-// draft. The selected season must be the draft term's Winter or Spring season.
+// Requirement 60: add or remove the bachelor project. Choosing the draft
+// term's season takes the project this term, which needs an open, empty draft
+// during the advising period. The other season plans (or unplans) it for the
+// next term of that season, which an Advisor may do on any advising schedule.
 const changeBachelorProject = async (viewer, studentId, input, { removing }) => {
   const { academicTerm, season, version } = input || {};
   if (!Number.isInteger(version) || version < 1 || (!removing && !BACHELOR_SEASONS.includes(season))) {
@@ -1501,49 +1611,174 @@ const changeBachelorProject = async (viewer, studentId, input, { removing }) => 
   }
   const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
   const { student, term, records, schedule, staff } = context;
-  const selection = courseSelectionSummary(context);
-  if (!selection.canAddCourses) throw httpError(409, selection.message);
-  await verifyAdvisingDeadline(term._id);
-  if (schedule.version !== version) {
-    throw httpError(409, "The draft has changed. Reload the draft before changing the bachelor project.");
+  if (!schedule) throw httpError(409, NO_SCHEDULE_FOR_PROJECT);
+  const takenThisTerm = removing ? bachelorProjectTakenInTerm(schedule, term) : season === term.season;
+  if (takenThisTerm) {
+    const blocked = thisTermProjectBlocker(context, courseSelectionSummary(context));
+    if (blocked) throw httpError(409, blocked);
+    await verifyAdvisingDeadline(term._id);
+    if (schedule.version !== version) {
+      throw httpError(409, "The draft has changed. Reload the draft before changing the bachelor project.");
+    }
+  } else {
+    const blocked = plannedProjectBlocker(context);
+    if (blocked) throw httpError(409, blocked);
   }
   if (records.some((record) => !record.course || !record.academicTerm)) {
     throw httpError(409, "The academic history has an invalid course or term reference and must be corrected first.");
   }
   if (!removing) {
-    if (BACHELOR_SEASONS.includes(term.season) && season !== term.season) {
-      throw httpError(409, `This draft is for a ${titleCase(term.season)} term, so the bachelor project can only be taken in ${titleCase(term.season)} here.`);
-    }
     const eligibility = await loadBachelorEligibility(context);
     if (!eligibility.eligible) {
       throw httpError(409, `The student is not eligible for the bachelor project. ${eligibility.reasons.join(" ")}`);
     }
   }
-  const blocker = await bachelorProjectBlocker(context, { removing });
+  const blocker = await bachelorProjectBlocker(context, { removing, season });
   if (blocker) throw httpError(409, blocker);
 
   const bachelorProject = removing ? undefined : { season, addedBy: staff._id, addedAt: new Date() };
-  await new Schedule({ ...schedule, bachelorProject, version: version + 1, lastUpdatedBy: staff._id }).validate();
+  await new Schedule({ ...schedule, bachelorProject, version: takenThisTerm ? version + 1 : schedule.version,
+    lastUpdatedBy: staff._id }).validate();
+  // A project taken this term is a draft edit guarded by the draft version. A
+  // planned project does not change the schedule itself, so its version stays;
+  // the existence (and season) conditions stop concurrent plan changes.
   const updated = await Schedule.findOneAndUpdate({
     _id: schedule._id,
     student: student._id,
     academicTerm: term._id,
     scheduleType: "ADVISING",
-    status: "DRAFT",
-    version,
-    entries: { $size: 0 },
     bachelorProject: { $exists: removing },
+    ...(takenThisTerm
+      ? { status: "DRAFT", version, entries: { $size: 0 } }
+      : removing ? { "bachelorProject.season": schedule.bachelorProject.season } : {}),
   }, {
     ...(removing ? { $unset: { bachelorProject: 1 } } : {}),
     $set: { ...(removing ? {} : { bachelorProject }), lastUpdatedBy: staff._id },
-    $inc: { version: 1 },
+    ...(takenThisTerm ? { $inc: { version: 1 } } : {}),
   }, { new: true, runValidators: true });
   if (!updated) throw httpError(409, "The draft has changed. Reload the draft before changing the bachelor project.");
 
   return {
-    bachelorProject: updated.bachelorProject
-      ? { season: updated.bachelorProject.season, addedAt: updated.bachelorProject.addedAt }
-      : null,
+    bachelorProject: updated.bachelorProject ? {
+      season: updated.bachelorProject.season,
+      addedAt: updated.bachelorProject.addedAt,
+      takenThisTerm: bachelorProjectTakenInTerm(updated, term),
+    } : null,
+    // Whether this change concerned this term (add/remove) or a plan (plan/unplan).
+    changedThisTerm: takenThisTerm,
+    season: removing ? schedule.bachelorProject.season : season,
+    draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
+  };
+};
+
+// Requirement 60: add a bachelor offering to the draft like a course. The
+// offering's single seat and the draft are updated in one transaction, so the
+// same project cannot be given to two students.
+const addBachelorOfferingToDraft = async (viewer, studentId, input) => {
+  const { academicTerm, bachelorOffering, version } = input || {};
+  if (typeof bachelorOffering !== "string" || !/^[0-9a-fA-F]{24}$/.test(bachelorOffering) ||
+      !Number.isInteger(version) || version < 1) {
+    throw httpError(400, "A valid bachelor offering and draft version are required.");
+  }
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
+  const { student, term, schedule, staff } = context;
+  const selection = courseSelectionSummary(context);
+  if (!selection.canAddCourses) throw httpError(409, selection.message);
+  await verifyAdvisingDeadline(term._id);
+  if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload the draft before adding the project.");
+  if (!bachelorProjectTakenInTerm(schedule, term)) {
+    throw httpError(409, `Add the bachelor project to this ${titleCase(term.season)} term before choosing a project offering.`);
+  }
+  if (schedule.bachelorProject.offering) throw httpError(409, "A bachelor project offering is already in the draft schedule.");
+  const eligibility = await loadBachelorEligibility(context);
+  if (!eligibility.eligible) {
+    throw httpError(409, `The student is not eligible for the bachelor project. ${eligibility.reasons.join(" ")}`);
+  }
+  const offering = await BachelorOffering.findById(bachelorOffering).populate("bachelorProject").lean();
+  if (!offering || !offering.bachelorProject) throw httpError(404, "Bachelor offering not found.");
+  if (String(offering.academicTerm) !== String(term._id) || offering.publicationStatus !== "PUBLISHED") {
+    throw httpError(409, "This bachelor offering is not published for the selected term.");
+  }
+  if (!offering.bachelorProject.majors.includes(student.major)) {
+    throw httpError(409, `This project is not offered to ${student.major} students.`);
+  }
+  if (offering.assignedStudent) throw httpError(409, "This bachelor project is already taken by another student.");
+
+  const now = new Date();
+  const session = await mongoose.startSession();
+  let updated;
+  try {
+    await session.withTransaction(async () => {
+      const seat = await BachelorOffering.findOneAndUpdate(
+        { _id: offering._id, academicTerm: term._id, publicationStatus: "PUBLISHED", assignedStudent: null },
+        { $set: { assignedStudent: student._id, assignedAt: now } },
+        { new: true, runValidators: true, session }
+      );
+      if (!seat) throw httpError(409, "This bachelor project was just taken by another student.");
+      updated = await Schedule.findOneAndUpdate({
+        _id: schedule._id, student: student._id, academicTerm: term._id, scheduleType: "ADVISING",
+        status: "DRAFT", version, "bachelorProject.season": term.season, "bachelorProject.offering": { $exists: false },
+      }, {
+        $set: {
+          "bachelorProject.offering": offering._id,
+          "bachelorProject.offeringAddedBy": staff._id,
+          "bachelorProject.offeringAddedAt": now,
+          lastUpdatedBy: staff._id,
+        },
+        $inc: { version: 1 },
+      }, { new: true, runValidators: true, session });
+      if (!updated) throw httpError(409, "The draft has changed. Reload the draft before adding the project.");
+    });
+  } finally {
+    await session.endSession();
+  }
+  return {
+    offering: toDraftBachelorOffering(offering, updated),
+    draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
+  };
+};
+
+// Requirement 60: remove the bachelor offering from the draft and free its seat.
+const removeBachelorOfferingFromDraft = async (viewer, studentId, input) => {
+  const { academicTerm, version } = input || {};
+  if (!Number.isInteger(version) || version < 1) throw httpError(400, "The current draft version is required.");
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
+  const { student, term, schedule, staff } = context;
+  const selection = courseSelectionSummary(context);
+  if (!selection.canAddCourses) throw httpError(409, selection.message);
+  await verifyAdvisingDeadline(term._id);
+  if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload the draft before removing the project.");
+  const offeringId = schedule.bachelorProject?.offering;
+  if (!offeringId) throw httpError(404, "The draft schedule has no bachelor project offering.");
+
+  const session = await mongoose.startSession();
+  let updated;
+  try {
+    await session.withTransaction(async () => {
+      updated = await Schedule.findOneAndUpdate({
+        _id: schedule._id, student: student._id, academicTerm: term._id, scheduleType: "ADVISING",
+        status: "DRAFT", version, "bachelorProject.offering": offeringId,
+      }, {
+        $unset: {
+          "bachelorProject.offering": 1,
+          "bachelorProject.offeringAddedBy": 1,
+          "bachelorProject.offeringAddedAt": 1,
+        },
+        $set: { lastUpdatedBy: staff._id },
+        $inc: { version: 1 },
+      }, { new: true, runValidators: true, session });
+      if (!updated) throw httpError(409, "The draft has changed. Reload the draft before removing the project.");
+      await BachelorOffering.updateOne(
+        { _id: offeringId, assignedStudent: student._id },
+        { $set: { assignedStudent: null }, $unset: { assignedAt: 1 } },
+        { session }
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+  return {
+    offeringId: String(offeringId),
     draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
   };
 };
@@ -1565,4 +1800,6 @@ module.exports = {
   submitExtraHoursRequest,
   addBachelorProject,
   removeBachelorProject,
+  addBachelorOfferingToDraft,
+  removeBachelorOfferingFromDraft,
 };

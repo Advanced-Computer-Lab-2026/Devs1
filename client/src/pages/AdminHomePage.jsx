@@ -140,6 +140,18 @@ const quickActions = [
     to: "/courses",
     icon: "document",
   },
+  {
+    label: "Bachelor catalogue",
+    desc: "Projects, supervisors & majors",
+    to: "/admin/bachelor-projects",
+    icon: "document",
+  },
+  {
+    label: "Bachelor offerings",
+    desc: "Offer projects & set meetings",
+    to: "/admin/bachelor-offerings",
+    icon: "calendar",
+  },
 ];
 
 /* ── Main admin dashboard ────────────────────────────────────────────────── */

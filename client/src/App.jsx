@@ -16,6 +16,8 @@ import WalletPage from "./pages/WalletPage";
 import ExtraHoursSettlementChoicePage from "./pages/ExtraHoursSettlementChoicePage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
 import CoordinatorExtraHoursRequestsPage from "./pages/CoordinatorExtraHoursRequestsPage";
+import BachelorCataloguePage from "./pages/BachelorCataloguePage";
+import BachelorOfferingsPage from "./pages/BachelorOfferingsPage";
 import StandardScheduleListPage from "./pages/StandardScheduleListPage";
 import StandardScheduleFormPage from "./pages/StandardScheduleFormPage";
 import SchedulePage from "./pages/SchedulePage";
@@ -47,6 +49,8 @@ function App() {
         <Route path="/admin/terms" element={<AdminRoute><AcademicTermsPage /></AdminRoute>} />
         <Route path="/courses" element={<ProtectedRoute><CourseCataloguePage /></ProtectedRoute>} />
         <Route path="/admin/course-offerings" element={<AdminRoute><CourseOfferingListPage /></AdminRoute>} />
+        <Route path="/admin/bachelor-projects" element={<AdminRoute><BachelorCataloguePage /></AdminRoute>} />
+        <Route path="/admin/bachelor-offerings" element={<AdminRoute><BachelorOfferingsPage /></AdminRoute>} />
         <Route path="/admin/course-offerings/new" element={<AdminRoute><CourseOfferingFormPage /></AdminRoute>} />
         <Route path="/admin/course-offerings/:offeringId" element={<AdminRoute><CourseOfferingDetailPage /></AdminRoute>} />
         <Route path="/admin/course-offerings/:offeringId/edit" element={<AdminRoute><CourseOfferingFormPage /></AdminRoute>} />
