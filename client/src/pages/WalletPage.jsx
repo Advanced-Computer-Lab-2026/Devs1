@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyWallet } from "../api/advisingApi";
 import AppPageShell from "./AppPageShell";
@@ -65,6 +66,7 @@ export default function WalletPage() {
       description="Review your current wallet balance, refund credits, and extra-hours payment debits."
       backTo="/home"
       backLabel="Home"
+      actions={<Link className="secondary-button" to="/my/payment-history">View payment history</Link>}
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
       {loading ? <p className="admin-hint loading-indicator">Loading wallet...</p> : null}

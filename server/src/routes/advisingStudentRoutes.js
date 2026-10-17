@@ -45,6 +45,8 @@ const {
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
+const { listMyPaymentHistory } = require("../controllers/paymentHistoryController");
+const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
 
 router.use(authMiddleware);
 
@@ -75,6 +77,8 @@ router.get(
 
 // Requirement 89: signed-in advising student views their wallet balance and transaction history.
 router.get("/me/wallet", requireRole("STUDENT"), getMyWallet);
+
+router.get("/me/payment-history", requireRole("STUDENT"), validatePaymentHistoryQuery, listMyPaymentHistory);
 
 // Requirement 90: an Advising Student sees and records their own high-level
 // settlement intent without completing a payment or deferred charge.

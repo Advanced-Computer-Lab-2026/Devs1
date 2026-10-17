@@ -53,6 +53,7 @@ const preferencesBody = Joi.object({
 }).required();
 
 module.exports = {
+  validatePaymentHistoryQuery: runValidation(Joi.object({}).required(), "query"),
   validateAdvisingListQuery: runValidation(listQuery, "query"),
   validateAdvisingStudentParams: runValidation(
     Joi.object({ studentId: studentId.required() }).required(),

@@ -116,6 +116,12 @@ const formatNotificationDate = (value) => {
 /* ── Quick action items (admin-specific) ─────────────────────────────────── */
 const quickActions = [
   {
+    label: "Financial records",
+    desc: "Search extra-hours financial records",
+    to: "/financial-records",
+    icon: "document",
+  },
+  {
     label: "Course offerings",
     desc: "Create and manage offerings",
     to: "/admin/course-offerings",

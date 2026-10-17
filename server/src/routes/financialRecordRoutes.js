@@ -1,0 +1,12 @@
+const express = require("express");
+const authMiddleware = require("../middleware/authMiddleware");
+const { requireRole } = require("../middleware/roleMiddleware");
+const { validateFinancialRecordQuery, validateFinancialRecordParams, validateFinancialAdjustmentBody } = require("../validators/financialRecordValidator");
+const { listFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } = require("../controllers/financialRecordController");
+const router = express.Router();
+router.use(authMiddleware, requireRole("COORDINATOR", "ADMINISTRATOR"));
+router.get("/", validateFinancialRecordQuery, listFinancialRecords);
+router.get("/:recordId", validateFinancialRecordParams, getFinancialRecord);
+router.post("/:recordId/refund", validateFinancialRecordParams, validateFinancialAdjustmentBody, refundFinancialRecord);
+router.post("/:recordId/cancel-deferred", validateFinancialRecordParams, validateFinancialAdjustmentBody, cancelDeferredCharge);
+module.exports = router;

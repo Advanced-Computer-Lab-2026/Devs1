@@ -432,8 +432,9 @@ function CourseFormModal({
               <option value="HUMA">Humanities Course</option>
             </select>
           </div>
-
-          <div className="form-group">
+          
+          <div className="form-row">
+            <div className="form-group">
             <label htmlFor="faculty">
               Faculty <span className="required-marker">*</span>
             </label>
@@ -465,56 +466,8 @@ function CourseFormModal({
               ))}
             </div>
           </div>
-
-          {/* Offering Seasons Multi-Select */}
-          <div className="form-group">
-            <label>
-              Offering Seasons <span className="required-marker">*</span>
-            </label>
-            <div className="checkbox-group">
-              {OFFERING_SEASONS.map((season) => (
-                <label key={season} className="checkbox-pill">
-                  <input
-                    type="checkbox"
-                    checked={form.offeringSeasons.includes(season)}
-                    onChange={() => handleSeasonToggle(season)}
-                  />
-                  <span>{season}</span>
-                </label>
-              ))}
-            </div>
           </div>
-
-          {/* Recommended Semester, restricted to the semesters the selected
-                offering seasons can actually run. */}
-          <div className="form-group">
-            <label htmlFor="recommendedSemester">
-              Recommended Semester <span className="required-marker">*</span>
-            </label>
-            <select
-              id="recommendedSemester"
-              name="recommendedSemester"
-              className="select-input"
-              value={form.recommendedSemester ?? ""}
-              onChange={handleInputChange}
-              disabled={semesterOptions.length === 0}
-              required
-            >
-              <option value="">
-                {semesterOptions.length === 0
-                  ? "Select an offering season first"
-                  : "Select a semester..."}
-              </option>
-              {semesterOptions.map((semester) => (
-                <option key={semester} value={semester}>
-                  Semester {semester}
-                </option>
-              ))}
-            </select>
-            <span className="semester-rule-hint">
-              Winter: 1, 3, 5, 7, 9 &middot; Spring: 2, 4, 6, 8, 10
-            </span>
-          </div>
+          
 
           {/* Contact Hours Breakdown */}
           <div className="form-group">
@@ -590,6 +543,56 @@ function CourseFormModal({
             />
             <span style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)", marginTop: "4px", display: "block" }}>
               Auto-calculated (Lecture + Tutorial + Lab hours), maximum {MAX_CREDIT_HOURS}
+            </span>
+          </div>
+
+          {/* Offering Seasons Multi-Select */}
+          <div className="form-group">
+            <label>
+              Offering Seasons <span className="required-marker">*</span>
+            </label>
+            <div className="checkbox-group">
+              {OFFERING_SEASONS.map((season) => (
+                <label key={season} className="checkbox-pill">
+                  <input
+                    type="checkbox"
+                    checked={form.offeringSeasons.includes(season)}
+                    onChange={() => handleSeasonToggle(season)}
+                  />
+                  <span>{season}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Recommended Semester, restricted to the semesters the selected
+                offering seasons can actually run. */}
+          <div className="form-group">
+            <label htmlFor="recommendedSemester">
+              Recommended Semester <span className="required-marker">*</span>
+            </label>
+            <select
+              id="recommendedSemester"
+              name="recommendedSemester"
+              className="select-input"
+              value={form.recommendedSemester ?? ""}
+              onChange={handleInputChange}
+              disabled={semesterOptions.length === 0}
+              required
+            >
+              <option value="">
+                {semesterOptions.length === 0
+                  ? "Select an offering season first"
+                  : "Select a semester..."}
+              </option>
+              {semesterOptions.map((semester) => (
+                <option key={semester} value={semester}>
+                  Semester {semester}
+                </option>
+              ))}
+            </select>
+            <span className="semester-rule-hint">
+              Winter: 1, 3, 5, 7, 9 &middot; Spring: 2, 4, 6, 8, 10
             </span>
           </div>
 

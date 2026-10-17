@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   getMyExtraHoursRequestsAwaitingChoice,
   saveMyExtraHoursSettlementChoice,
@@ -71,6 +72,7 @@ export default function ExtraHoursSettlementChoicePage() {
       description="Choose whether you intend to pay an approved request now or add its amount to your next university installment."
       backTo="/home"
       backLabel="Home"
+      actions={<Link className="secondary-button" to="/my/payment-history">View payment history</Link>}
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
       {feedback ? (
