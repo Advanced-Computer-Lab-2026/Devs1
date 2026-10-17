@@ -214,6 +214,9 @@ export default function CoordinatorExtraHoursRequestsPage() {
                       {request.eligibility ? (
                         <>
                           <span className="cell-primary">{request.eligibility.eligible ? "Eligible" : "Ineligible"}</span>
+                          {request.bachelorProjectCompanion ? (
+                            <span className="cell-secondary">With bachelor project (max 2 core + 2 humanities)</span>
+                          ) : null}
                           <span className="cell-secondary">{request.eligibility.currentCreditHours} → {request.eligibility.resultingCreditHours} / {request.eligibility.maximumCreditHours} hours</span>
                           <span className="cell-secondary">{request.eligibility.probationStudent ? "Probation" : "Not on probation"}</span>
                           <span className="cell-secondary">{request.eligibility.graduatingWithinOneYear ? "Graduating within one year" : "Not graduating within one year"}</span>

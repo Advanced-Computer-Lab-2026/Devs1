@@ -76,6 +76,7 @@ const getExtraHoursRequests = async (filters = {}) => {
     })),
     totalRequestedHours: request.totalRequestedHours,
     totalCost: request.totalCost,
+    bachelorProjectCompanion: Boolean(request.bachelorProjectCompanion),
     eligibility: request.eligibilitySnapshot ? {
       academicStanding: request.eligibilitySnapshot.academicStanding || "",
       probationStudent: request.eligibilitySnapshot.probationStudent,
@@ -117,7 +118,13 @@ const verifyExtraHoursRequestForApproval = async (request, session) => {
   }
 
   const standardAllowance = request.standardCreditHourAllowance;
-  const expectedMaximum = snapshot.graduatingWithinOneYear ? 34 : Math.min(34, standardAllowance + 3);
+  // Requirement 60: courses taken with the bachelor project are all extra hours
+  // and are limited by the four-course mix rather than the +3-hour limit.
+  const bachelor = Boolean(request.bachelorProjectCompanion);
+  const expectedMaximum = bachelor || snapshot.graduatingWithinOneYear ? 34 : Math.min(34, standardAllowance + 3);
+  if (bachelor && (standardAllowance !== 0 || (request.requestedItems || []).length > 4)) {
+    throw httpError(409, "The stored bachelor-project request does not satisfy the bachelor-project course limits.");
+  }
   if (!Number.isInteger(standardAllowance) || standardAllowance < 0 ||
       snapshot.maximumCreditHours !== expectedMaximum ||
       !Number.isInteger(snapshot.currentCreditHours) || !Number.isInteger(snapshot.resultingCreditHours) ||

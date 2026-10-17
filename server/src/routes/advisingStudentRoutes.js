@@ -9,6 +9,8 @@ const {
   addStudentDraftCourse,
   removeStudentDraftCourse,
   createExtraHoursRequest,
+  addStudentBachelorProject,
+  removeStudentBachelorProject,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
@@ -32,6 +34,8 @@ const {
   validateRemoveAdvisingCourseBody,
   validateAdvisingCourseParams,
   validateExtraHoursRequestBody,
+  validateAddBachelorProjectBody,
+  validateRemoveBachelorProjectBody,
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
 } = require("../validators/advisingStudentValidator");
@@ -140,6 +144,26 @@ router.delete(
   validateAdvisingCourseParams,
   validateRemoveAdvisingCourseBody,
   removeStudentDraftCourse
+);
+
+// Requirement 60: add the bachelor project to an eligible student's open draft
+// for the draft term's Winter or Spring season, or remove it before any
+// companion course or extra-hours request depends on it.
+router.post(
+  "/:studentId/draft-schedule/bachelor-project",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateAddBachelorProjectBody,
+  addStudentBachelorProject
+);
+router.delete(
+  "/:studentId/draft-schedule/bachelor-project",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateRemoveBachelorProjectBody,
+  removeStudentBachelorProject
 );
 
 // Requirement 83: an active Advisor may request extra hours for an advising

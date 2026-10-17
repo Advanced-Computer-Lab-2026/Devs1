@@ -28,6 +28,18 @@ export const removeAdvisingDraftCourse = (studentId, academicTerm, courseId, ver
     { data: { academicTerm, version } }
   );
 
+// Requirement 60: the season must match the draft term; the version protects
+// against concurrent draft edits.
+export const addAdvisingBachelorProject = (studentId, academicTerm, season, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/bachelor-project`, {
+    academicTerm, season, version,
+  });
+
+export const removeAdvisingBachelorProject = (studentId, academicTerm, version) =>
+  api.delete(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/bachelor-project`, {
+    data: { academicTerm, version },
+  });
+
 // Requirement 83: submit an itemized extra-hours request for Coordinator review.
 export const requestAdvisingExtraHours = (studentId, academicTerm, version, items) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/extra-hours-requests`, {

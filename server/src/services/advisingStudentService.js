@@ -16,6 +16,14 @@ const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = requir
 const { verifyAdvisingDeadline, getDeadlineStatus } = require("./deadlineService");
 const { semesterForMajor } = require("./curriculumService");
 const { buildCurriculumWarnings } = require("./courseOfferingService");
+const {
+  BACHELOR_SEASONS,
+  COMPANION_LIMITS,
+  bachelorCompanionCategory,
+  countCompanions,
+  companionLimitMessage,
+  evaluateBachelorEligibility,
+} = require("./bachelorProjectService");
 
 // Requirement 50. The workflow status is never chosen by an Advisor; it is
 // derived from the student's schedule for the current term and from any
@@ -679,7 +687,7 @@ const loadAdvisingCourseContext = async (viewer, studentId, academicTermId) => {
   return { staff, student, term, records, removals, offerings, schedule };
 };
 
-const buildEligibleAdvisingCourses = ({ student, term, records, removals, offerings }) => {
+const buildEligibleAdvisingCourses = ({ student, term, records, removals, offerings, schedule }) => {
   const passedRecords = records.filter((record) => record.course && record.status !== "CURRENT" &&
     (record.status === "COMPLETED" || isPassingGrade(record.grade)));
   const completed = new Set(passedRecords.map((record) => String(record.course._id)));
@@ -718,6 +726,11 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
     if (!offering.instructors?.length || !offering.groups?.length) continue;
     if (buildCurriculumWarnings(course, offering.groups, offering.eligibleGroups).length) continue;
 
+    // Requirement 60: only core and humanities courses can accompany the
+    // bachelor project, so other courses are not offered for that draft.
+    const bachelorCategory = bachelorCompanionCategory(course);
+    if (schedule?.bachelorProject && !bachelorCategory) continue;
+
     courses.push({
       courseId: String(course._id),
       courseOfferingId: String(offering._id),
@@ -726,6 +739,7 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
       courseType: course.courseType,
       creditHours: course.creditHours,
       semester: curriculumSemester || Math.min(...cohorts.map((group) => group.semester)),
+      ...(schedule?.bachelorProject ? { bachelorCategory } : {}),
     });
   }
 
@@ -766,6 +780,84 @@ const courseSelectionSummary = ({ student, term, schedule }) => {
   };
 };
 
+// Requirements 59 and 60: eligibility is calculated from the transcript and the
+// catalogue's semester 1-6 courses for the student's major.
+const loadBachelorEligibility = async ({ student, records }) => {
+  const catalogue = await Course.find({ faculty: student.faculty })
+    .select("code name courseType faculty majors recommendedSemester majorSemesters").lean();
+  return evaluateBachelorEligibility({ student, records, catalogue });
+};
+
+const BACHELOR_SETTLED_REVERSALS = ["CANCELLED", "REFUNDED"];
+
+// Extra-hours requests whose hours or approval still depend on the current
+// allowance. Adding or removing the project would change that allowance.
+const findActiveExtraHoursRequests = ({ student, term }) => ExtraHoursRequest.find({
+  student: student._id,
+  academicTerm: term._id,
+  requestStatus: "OPEN",
+  $or: [
+    { decisionStatus: "PENDING" },
+    { decisionStatus: "APPROVED", settlementStatus: { $nin: BACHELOR_SETTLED_REVERSALS } },
+  ],
+}).select("bachelorProjectCompanion decisionStatus").lean();
+
+const bachelorProjectBlocker = async (context, { removing }) => {
+  const { schedule, term } = context;
+  if (removing) {
+    if (!schedule.bachelorProject) return "The draft schedule does not include the bachelor project.";
+    if (schedule.entries.length) {
+      return "Remove the courses taken with the bachelor project before removing the project.";
+    }
+  } else {
+    if (schedule.bachelorProject) return "The bachelor project is already in the draft schedule.";
+    if (!BACHELOR_SEASONS.includes(term.season)) {
+      return "The bachelor project can only be taken in a Winter or Spring term.";
+    }
+    if (schedule.entries.length) {
+      return "Add the bachelor project before selecting courses. Remove the draft's courses first; courses taken with the project need approved extra hours.";
+    }
+  }
+  const active = await findActiveExtraHoursRequests(context);
+  if (active.length) {
+    return removing
+      ? "The bachelor project has an extra-hours request that is pending or approved, so it cannot be removed."
+      : "Resolve or withdraw the student's open extra-hours request for this term before adding the bachelor project.";
+  }
+  return "";
+};
+
+const getBachelorProjectSummary = async (context, selectedCourses) => {
+  const selection = courseSelectionSummary(context);
+  const eligibility = await loadBachelorEligibility(context);
+  const selected = context.schedule?.bachelorProject;
+  let message = selection.canAddCourses ? "" : selection.message;
+  let canAdd = false;
+  let canRemove = false;
+  if (!message && selected) {
+    message = await bachelorProjectBlocker(context, { removing: true });
+    canRemove = !message;
+  } else if (!message) {
+    message = !eligibility.eligible
+      ? "The student is not eligible for the bachelor project."
+      : await bachelorProjectBlocker(context, { removing: false });
+    canAdd = !message;
+  }
+  const counts = countCompanions(selectedCourses);
+  return {
+    eligible: eligibility.eligible,
+    reasons: eligibility.reasons,
+    failedCourses: eligibility.failedCourses,
+    selected: selected ? { season: selected.season, addedAt: selected.addedAt } : null,
+    termSeason: context.term.season,
+    canAdd,
+    canRemove,
+    message,
+    companionLimits: COMPANION_LIMITS,
+    companions: { total: counts.total, core: counts.core, humanities: counts.humanities },
+  };
+};
+
 const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => {
   const context = await loadAdvisingCourseContext(viewer, studentId, academicTermId);
   const result = buildEligibleAdvisingCourses(context);
@@ -792,6 +884,7 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
     }),
     selection: courseSelectionSummary(context),
     extraHours: await getExtraHoursEligibility(context),
+    bachelorProject: await getBachelorProjectSummary(context, selectedCourses),
   };
 };
 
@@ -816,6 +909,24 @@ const standardAllowanceForCourseAddition = (student, records) => {
     : standingForGpa(gpa) === "PROBATION";
   return { hours: probation ? Math.ceil(normalHours * 0.75) : normalHours, probation };
 };
+
+// Requirement 60: the bachelor project uses the term's whole standard
+// allowance, so every course taken with it is an extra-hours course.
+const draftCourseAllowance = (context) => {
+  const allowance = standardAllowanceForCourseAddition(context.student, context.records);
+  const bachelorProject = Boolean(context.schedule?.bachelorProject);
+  return {
+    ...allowance,
+    standardHours: allowance.hours,
+    hours: bachelorProject ? 0 : allowance.hours,
+    bachelorProject,
+  };
+};
+
+// The +3 and graduating-within-one-year limits of requirement 83 do not apply
+// to bachelor-project courses; their limit is the four-course mix instead.
+const maximumExtraCreditHours = (allowance, graduatingSoon) =>
+  allowance.bachelorProject || graduatingSoon ? 34 : Math.min(34, allowance.hours + 3);
 
 const graduatingWithinOneYear = async (studentId, referenceDate = new Date()) => {
   const cutoff = new Date(referenceDate);
@@ -854,6 +965,7 @@ const extraHoursChoices = (context) => {
       name: course.name,
       creditHours: course.creditHours,
       pricingCategory: repeatedIds.has(course.courseId) ? "REPEATED_COURSE" : "NEW_COURSE",
+      ...(context.schedule?.bachelorProject ? { bachelorCategory: course.bachelorCategory } : {}),
     });
   }
 
@@ -863,6 +975,7 @@ const extraHoursChoices = (context) => {
   for (const course of mandatoryCourses.candidates) {
     const offering = publishedOfferings.get(course.courseId);
     if (!offering || selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId)) continue;
+    if (context.schedule?.bachelorProject && !bachelorCompanionCategory(offering.course)) continue;
     if (offering.course.faculty !== context.student.faculty ||
         (offering.course.majors?.length && !offering.course.majors.includes(context.student.major)) ||
         !(offering.eligibleGroups || []).some((group) =>
@@ -875,6 +988,7 @@ const extraHoursChoices = (context) => {
       name: offering.course.name,
       creditHours: offering.course.creditHours,
       pricingCategory: "REPEATED_COURSE",
+      ...(context.schedule?.bachelorProject ? { bachelorCategory: bachelorCompanionCategory(offering.course) } : {}),
     });
   }
   return [...choices.values()].sort((a, b) => a.code.localeCompare(b.code));
@@ -885,7 +999,7 @@ const getExtraHoursEligibility = async (context) => {
   if (context.student.currentSemester < 3) {
     return { canRequest: false, message: "Extra hours are available from semester 3 onward.", options: [] };
   }
-  const allowance = standardAllowanceForCourseAddition(context.student, context.records);
+  const allowance = draftCourseAllowance(context);
   if (allowance.probation) {
     return { canRequest: false, message: "Probation students cannot receive extra hours.", options: [] };
   }
@@ -893,13 +1007,14 @@ const getExtraHoursEligibility = async (context) => {
     return { canRequest: false, message: selection.message, options: [] };
   }
   const graduatingSoon = await graduatingWithinOneYear(context.student._id);
-  const maximumCreditHours = graduatingSoon ? 34 : Math.min(34, allowance.hours + 3);
   return {
     canRequest: true,
     standardCreditHourAllowance: allowance.hours,
     currentCreditHours: context.schedule.registeredCreditHours,
-    maximumCreditHours,
+    maximumCreditHours: maximumExtraCreditHours(allowance, graduatingSoon),
     graduatingWithinOneYear: graduatingSoon,
+    bachelorProject: allowance.bachelorProject,
+    companionLimits: allowance.bachelorProject ? COMPANION_LIMITS : null,
     options: extraHoursChoices(context),
   };
 };
@@ -924,10 +1039,10 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
     throw httpError(409, "The academic history has an invalid course or term reference and must be corrected before requesting extra hours.");
   }
 
-  const allowance = standardAllowanceForCourseAddition(student, records);
+  const allowance = draftCourseAllowance(context);
   if (allowance.probation) throw httpError(409, "Probation students cannot receive extra hours.");
   const graduationWithinOneYear = await graduatingWithinOneYear(student._id);
-  const maximumCreditHours = graduationWithinOneYear ? 34 : Math.min(34, allowance.hours + 3);
+  const maximumCreditHours = maximumExtraCreditHours(allowance, graduationWithinOneYear);
   const allowedCourses = new Map(extraHoursChoices(context).map((course) => [course.courseId, course]));
   const seen = new Set();
   const requestItems = [];
@@ -936,7 +1051,8 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
 
   // Validate draft totals before using them to calculate the extra-hour allocation.
   const draftCourses = schedule.entries.length
-    ? await Course.find({ _id: { $in: schedule.entries.map((entry) => entry.course) } }).select("creditHours").lean()
+    ? await Course.find({ _id: { $in: schedule.entries.map((entry) => entry.course) } })
+      .select("code name courseType creditHours").lean()
     : [];
   const draftCoursesById = new Map(draftCourses.map((course) => [String(course._id), course]));
   const draftIds = new Set();
@@ -982,11 +1098,37 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
     });
   }
 
+  // Requirement 60: the draft's courses, the courses of approved requests that
+  // are not yet in the draft and this request together form the project's
+  // companion courses, which are limited to two core and two humanities courses.
+  if (allowance.bachelorProject) {
+    const approved = await ExtraHoursRequest.find({
+      student: student._id,
+      academicTerm: term._id,
+      requestStatus: "OPEN",
+      decisionStatus: "APPROVED",
+      bachelorProjectCompanion: true,
+      settlementStatus: { $nin: ["CANCELLED", "REFUNDED"] },
+    }).select("requestedItems.course").lean();
+    const approvedIds = [...new Set(approved
+      .flatMap((request) => request.requestedItems.map((item) => String(item.course)))
+      .filter((key) => !draftIds.has(key) && !seen.has(key)))];
+    const approvedCourses = approvedIds.length
+      ? await Course.find({ _id: { $in: approvedIds } }).select("code name courseType").lean()
+      : [];
+    const message = companionLimitMessage(countCompanions([
+      ...draftCourses,
+      ...approvedCourses,
+      ...requestItems.map((item) => allowedCourses.get(item.course)),
+    ]));
+    if (message) throw httpError(409, message);
+  }
+
   const totalRequestedHours = requestItems.reduce((total, item) => total + item.requestedHours, 0);
   const resultingCreditHours = projectedHours;
   const totalAllowedCreditHours = Math.max(allowance.hours + totalRequestedHours, resultingCreditHours);
   if (resultingCreditHours <= allowance.hours || totalAllowedCreditHours > maximumCreditHours || resultingCreditHours > 34) {
-    throw httpError(409, graduationWithinOneYear
+    throw httpError(409, graduationWithinOneYear || allowance.bachelorProject
       ? "The request would exceed the 34-credit-hour maximum."
       : `The request may add at most three hours above the ${allowance.hours}-hour standard allowance.`);
   }
@@ -1007,6 +1149,7 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
     requestedItems: requestItems,
     totalRequestedHours,
     standardCreditHourAllowance: allowance.hours,
+    bachelorProjectCompanion: allowance.bachelorProject,
     totalAllowedCreditHours,
     totalCost,
     eligibilitySnapshot: {
@@ -1034,6 +1177,7 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
       totalAllowedCreditHours,
       totalCost,
       decisionStatus: request.decisionStatus,
+      bachelorProjectCompanion: request.bachelorProjectCompanion,
       requestedItems: requestItems.map((item) => {
         const course = allowedCourses.get(item.course);
         return { ...item, code: course.code, name: course.name };
@@ -1048,12 +1192,16 @@ const activatedExtraHoursByCourse = (requests, allowance) => {
   const hours = new Map();
   if (allowance.probation) return hours;
   for (const request of requests) {
+    // A bachelor-project approval is usable only while the draft has the
+    // project, and an ordinary approval only while it does not.
+    if (Boolean(request.bachelorProjectCompanion) !== Boolean(allowance.bachelorProject)) continue;
     if (request.requestStatus !== "OPEN" || request.decisionStatus !== "APPROVED" ||
         !["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"].includes(request.settlementStatus) ||
         !request.eligibilitySnapshot?.eligible || request.eligibilitySnapshot.probationStudent ||
         request.standardCreditHourAllowance !== allowance.hours ||
         request.totalAllowedCreditHours > 34 ||
-        (!request.eligibilitySnapshot.graduatingWithinOneYear && request.totalAllowedCreditHours > allowance.hours + 3) ||
+        (!request.bachelorProjectCompanion && !request.eligibilitySnapshot.graduatingWithinOneYear &&
+          request.totalAllowedCreditHours > allowance.hours + 3) ||
         request.totalAllowedCreditHours < allowance.hours + request.totalRequestedHours) continue;
     if (request.settlementStatus === "DEFERRED_TO_NEXT_INSTALLMENT" &&
         (!request.deferredCharge?.confirmedAt || !["OUTSTANDING", "SETTLED"].includes(request.deferredCharge.status))) continue;
@@ -1098,14 +1246,17 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
     throw httpError(409, "Select all mandatory courses before adding non-mandatory courses.");
   }
 
+  let draftCourses = [];
   if (schedule.entries.length) {
     const [storedCourses, storedOfferings] = await Promise.all([
-      Course.find({ _id: { $in: schedule.entries.map((entry) => entry.course) } }).select("creditHours").lean(),
+      Course.find({ _id: { $in: schedule.entries.map((entry) => entry.course) } })
+        .select("code name courseType creditHours").lean(),
       CourseOffering.find({ _id: { $in: schedule.entries.map((entry) => entry.courseOffering) } })
         .select("course academicTerm").lean(),
     ]);
     const courseById = new Map(storedCourses.map((entry) => [String(entry._id), entry]));
     const offeringById = new Map(storedOfferings.map((entry) => [String(entry._id), entry]));
+    draftCourses = storedCourses;
     const seen = new Set();
     for (const entry of schedule.entries) {
       const offering = offeringById.get(String(entry.courseOffering));
@@ -1119,7 +1270,11 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
     }
   }
 
-  const allowance = standardAllowanceForCourseAddition(student, records);
+  const allowance = draftCourseAllowance(context);
+  if (allowance.bachelorProject) {
+    const message = companionLimitMessage(countCompanions([...draftCourses, course]));
+    if (message) throw httpError(409, message);
+  }
   let approvals = [];
   const resultingHours = schedule.entries.reduce((total, entry) => total + entry.creditHours, course.creditHours);
   if (!allowance.probation && resultingHours > allowance.hours) {
@@ -1264,6 +1419,69 @@ const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
   };
 };
 
+// Requirement 60: add or remove the bachelor project on an open advising
+// draft. The selected season must be the draft term's Winter or Spring season.
+const changeBachelorProject = async (viewer, studentId, input, { removing }) => {
+  const { academicTerm, season, version } = input || {};
+  if (!Number.isInteger(version) || version < 1 || (!removing && !BACHELOR_SEASONS.includes(season))) {
+    throw httpError(400, removing
+      ? "The current draft version is required."
+      : "Select Winter or Spring and provide the current draft version.");
+  }
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
+  const { student, term, records, schedule, staff } = context;
+  const selection = courseSelectionSummary(context);
+  if (!selection.canAddCourses) throw httpError(409, selection.message);
+  await verifyAdvisingDeadline(term._id);
+  if (schedule.version !== version) {
+    throw httpError(409, "The draft has changed. Reload the draft before changing the bachelor project.");
+  }
+  if (records.some((record) => !record.course || !record.academicTerm)) {
+    throw httpError(409, "The academic history has an invalid course or term reference and must be corrected first.");
+  }
+  if (!removing) {
+    if (BACHELOR_SEASONS.includes(term.season) && season !== term.season) {
+      throw httpError(409, `This draft is for a ${titleCase(term.season)} term, so the bachelor project can only be taken in ${titleCase(term.season)} here.`);
+    }
+    const eligibility = await loadBachelorEligibility(context);
+    if (!eligibility.eligible) {
+      throw httpError(409, `The student is not eligible for the bachelor project. ${eligibility.reasons.join(" ")}`);
+    }
+  }
+  const blocker = await bachelorProjectBlocker(context, { removing });
+  if (blocker) throw httpError(409, blocker);
+
+  const bachelorProject = removing ? undefined : { season, addedBy: staff._id, addedAt: new Date() };
+  await new Schedule({ ...schedule, bachelorProject, version: version + 1, lastUpdatedBy: staff._id }).validate();
+  const updated = await Schedule.findOneAndUpdate({
+    _id: schedule._id,
+    student: student._id,
+    academicTerm: term._id,
+    scheduleType: "ADVISING",
+    status: "DRAFT",
+    version,
+    entries: { $size: 0 },
+    bachelorProject: { $exists: removing },
+  }, {
+    ...(removing ? { $unset: { bachelorProject: 1 } } : {}),
+    $set: { ...(removing ? {} : { bachelorProject }), lastUpdatedBy: staff._id },
+    $inc: { version: 1 },
+  }, { new: true, runValidators: true });
+  if (!updated) throw httpError(409, "The draft has changed. Reload the draft before changing the bachelor project.");
+
+  return {
+    bachelorProject: updated.bachelorProject
+      ? { season: updated.bachelorProject.season, addedAt: updated.bachelorProject.addedAt }
+      : null,
+    draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
+  };
+};
+
+const addBachelorProject = (viewer, studentId, input) =>
+  changeBachelorProject(viewer, studentId, input, { removing: false });
+const removeBachelorProject = (viewer, studentId, input) =>
+  changeBachelorProject(viewer, studentId, input, { removing: true });
+
 module.exports = {
   listAdvisingStudents,
   getAdvisingStudentDetails,
@@ -1273,4 +1491,6 @@ module.exports = {
   addEligibleAdvisingCourse,
   removeAdvisingDraftCourse,
   submitExtraHoursRequest,
+  addBachelorProject,
+  removeBachelorProject,
 };

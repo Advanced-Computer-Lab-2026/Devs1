@@ -8,6 +8,7 @@ import {
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { COURSE_TYPE_LABELS, formatHours, termLabel } from "./advisingFormat";
+import BachelorProjectPanel from "./BachelorProjectPanel";
 
 // Requirement 70: keep course eligibility separate from the existing details
 // flow, and discard responses for a previous student, term or details snapshot.
@@ -21,6 +22,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // parent details fails, and prevent repeated submissions while saving.
   const [addingCourse, setAddingCourse] = useState("");
   const [removingCourse, setRemovingCourse] = useState("");
+  // Requirement 60: block course changes while the bachelor project is saved.
+  const [savingProject, setSavingProject] = useState(false);
   const [additionFeedback, setAdditionFeedback] = useState(null);
 
   useEffect(() => {
@@ -83,8 +86,15 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     }
   }
 
+  // Requirement 60: reload the draft after a bachelor-project change; the
+  // parent's details refresh also reloads this panel through refreshKey.
+  const handleBachelorProjectChanged = async () => {
+    setCoursesRetry((retry) => retry + 1);
+    if (onCourseAdded) await onCourseAdded();
+  };
+
   const handleAddCourse = async (course) => {
-    if (addingCourse || removingCourse || !selection?.canAddCourses) return;
+    if (addingCourse || removingCourse || savingProject || !selection?.canAddCourses) return;
     setAddingCourse(course.courseOfferingId);
     setAdditionFeedback(null);
     try {
@@ -130,7 +140,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   };
 
   const handleRemoveCourse = async (course) => {
-    if (addingCourse || removingCourse || !selection?.canAddCourses || course.isMandatory) return;
+    if (addingCourse || removingCourse || savingProject || !selection?.canAddCourses || course.isMandatory) return;
     setRemovingCourse(course.courseId);
     setAdditionFeedback(null);
     try {
@@ -177,7 +187,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           <label className="year-select">
             <span>Academic term</span>
             <select value={selectedTermId} onChange={(event) => setSelectedTerm(event.target.value)}
-              disabled={Boolean(addingCourse || removingCourse)}>
+              disabled={Boolean(addingCourse || removingCourse || savingProject)}>
               {terms.map((term) => (
                 <option key={term._id} value={term._id}>{termLabel(term)}</option>
               ))}
@@ -221,6 +231,24 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         <>
           {/* Requirement 71: course selection does not assign timetable slots. */}
           {selection?.message ? <p className="admin-hint">{selection.message}</p> : null}
+          <BachelorProjectPanel
+            key={`${studentId}:${selectedTermId}`}
+            studentId={studentId}
+            academicTermId={selectedTermId}
+            bachelorProject={data.bachelorProject}
+            draft={selection?.draft}
+            disabled={Boolean(addingCourse || removingCourse)}
+            saving={savingProject}
+            setSaving={setSavingProject}
+            onFeedback={(next) => setAdditionFeedback(next ? { academicTermId: selectedTermId, ...next } : null)}
+            onChanged={handleBachelorProjectChanged}
+          />
+          {data.bachelorProject?.selected ? (
+            <p className="detail-note">
+              Only core and humanities courses are listed while the bachelor project is in the draft. Each one needs
+              an approved and settled extra-hours request before it can be added.
+            </p>
+          ) : null}
           <p className="section-meta eligible-courses-summary">
             {termLabel(data.academicTerm)} · {data.count} eligible course{data.count === 1 ? "" : "s"}
           </p>
@@ -258,7 +286,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                           ) : (
                             <button className="secondary-button" type="button"
                               aria-label={`Remove ${course.code} from draft`}
-                              disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
+                              disabled={Boolean(addingCourse || removingCourse || savingProject) || !selection.canAddCourses}
                               onClick={() => handleRemoveCourse(course)}>
                               {removingCourse === course.courseId ? "Removing course..." : "Remove from draft"}
                             </button>
@@ -266,7 +294,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                         ) : (
                           <button className="secondary-button" type="button"
                             aria-label={`Add ${course.code} to draft`}
-                            disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
+                            disabled={Boolean(addingCourse || removingCourse || savingProject) || !selection.canAddCourses}
                             onClick={() => handleAddCourse(course)}>
                             {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
                           </button>
@@ -317,7 +345,11 @@ function ExtraHoursRequestSection({
     <div className="extra-hours-request" aria-labelledby="extra-hours-request-heading">
       <div className="panel-header">
         <h3 className="panel-title" id="extra-hours-request-heading">Request extra credit hours</h3>
-        {extraHours.canRequest ? <span className="section-meta">Maximum {extraHours.maximumCreditHours} hours</span> : null}
+        {extraHours.canRequest ? (
+          <span className="section-meta">
+            {extraHours.bachelorProject ? "Up to four courses with the bachelor project" : `Maximum ${extraHours.maximumCreditHours} hours`}
+          </span>
+        ) : null}
       </div>
       {extraHoursFeedback ? (
         <p className={extraHoursFeedback.type === "error" ? "eligible-courses-error" : "admin-hint"}
@@ -325,17 +357,26 @@ function ExtraHoursRequestSection({
       ) : null}
       {!extraHours.canRequest ? <p className="admin-hint">{extraHours.message}</p> : (
         <>
-          <p className="detail-note">
-            Choose courses to add beyond the {extraHours.standardCreditHourAllowance}-hour standard allowance.
-            Repeated-course hours cost EGP 1,000 each; new-course hours cost EGP 800 each.
-            {extraHours.graduatingWithinOneYear ? " An accepted graduation plan ends within the next 12 months." : " The non-graduating limit is three hours above the standard allowance."}
-          </p>
+          {extraHours.bachelorProject ? (
+            <p className="detail-note">
+              The bachelor project uses the whole standard allowance, so every hour of a course taken with it is an
+              extra hour: at most two core and two humanities courses. Repeated-course hours cost EGP 1,000 each;
+              new-course hours cost EGP 800 each.
+            </p>
+          ) : (
+            <p className="detail-note">
+              Choose courses to add beyond the {extraHours.standardCreditHourAllowance}-hour standard allowance.
+              Repeated-course hours cost EGP 1,000 each; new-course hours cost EGP 800 each.
+              {extraHours.graduatingWithinOneYear ? " An accepted graduation plan ends within the next 12 months." : " The non-graduating limit is three hours above the standard allowance."}
+            </p>
+          )}
           <ExtraHoursRequestControls
             key={`${refreshKey}:${coursesRetry}`}
             studentId={studentId}
             selectedTermId={selectedTermId}
             setCoursesRetry={setCoursesRetry}
             extraHours={extraHours}
+            companions={data?.bachelorProject?.companions}
             selection={selection}
             onCourseAdded={onCourseAdded}
             requestingExtraHours={requestingExtraHours}
@@ -353,6 +394,7 @@ function ExtraHoursRequestControls({
   selectedTermId,
   setCoursesRetry,
   extraHours,
+  companions,
   selection,
   onCourseAdded,
   requestingExtraHours,
@@ -392,6 +434,22 @@ function ExtraHoursRequestControls({
   );
   const estimatedCost = requestedItems.reduce((total, item) => total + item.requestedHours *
     (item.course.pricingCategory === "REPEATED_COURSE" ? 1000 : 800), 0);
+  // Requirement 60: a preview of the companion-course mix. Courses from
+  // approved requests not yet in the draft are counted by the server.
+  const limits = extraHours.bachelorProject ? extraHours.companionLimits : null;
+  let companionMessage = "";
+  if (limits) {
+    const core = (companions?.core || 0) + selectedExtraCourses.filter((course) => course.bachelorCategory === "CORE").length;
+    const humanities = (companions?.humanities || 0) +
+      selectedExtraCourses.filter((course) => course.bachelorCategory === "HUMANITIES").length;
+    if ((companions?.total || 0) + selectedExtraCourses.length > limits.maxCourses) {
+      companionMessage = "At most four courses can be taken with the bachelor project.";
+    } else if (core > limits.maxCore) {
+      companionMessage = "At most two core courses can be taken with the bachelor project.";
+    } else if (humanities > limits.maxHumanities) {
+      companionMessage = "At most two humanities courses can be taken with the bachelor project.";
+    }
+  }
 
   const handleExtraCourseSelection = (courseId, checked) => {
     setExtraHoursFeedback(null);
@@ -421,7 +479,7 @@ function ExtraHoursRequestControls({
   const handleRequestExtraHours = async () => {
     if (!extraHours.canRequest || requestingExtraHours || !selection?.draft ||
         requestedItems.length === 0 || requestedItems.some((item) => item.requestedHours < 1) ||
-        estimatedAllowedHours > extraHours.maximumCreditHours) return;
+        estimatedAllowedHours > extraHours.maximumCreditHours || companionMessage) return;
     setRequestingExtraHours(true);
     setExtraHoursFeedback(null);
     try {
@@ -459,7 +517,10 @@ function ExtraHoursRequestControls({
                   disabled={requestingExtraHours}
                   onChange={(event) => handleExtraCourseSelection(course.courseId, event.target.checked)} />
                 <span><strong>{course.code}</strong> · {course.name}</span>
-                <span>{course.pricingCategory === "REPEATED_COURSE" ? "Repeated" : "New"}</span>
+                <span>
+                  {course.pricingCategory === "REPEATED_COURSE" ? "Repeated" : "New"}
+                  {limits && course.bachelorCategory ? ` · ${course.bachelorCategory === "CORE" ? "Core" : "Humanities"}` : ""}
+                </span>
                 <span>{course.creditHours} course hours</span>
               </label>
             ))}
@@ -479,10 +540,11 @@ function ExtraHoursRequestControls({
           {estimatedAllowedHours > (extraHours.maximumCreditHours || 0) ? (
             <p className="eligible-courses-error" role="alert">This selection exceeds the allowed credit-hour limit.</p>
           ) : null}
+          {companionMessage ? <p className="eligible-courses-error" role="alert">{companionMessage}</p> : null}
           <button className="primary-button" type="button" onClick={handleRequestExtraHours}
             disabled={requestingExtraHours || selectedExtraCourses.length === 0 ||
               requestedItems.some((item) => item.requestedHours < 1) ||
-              estimatedAllowedHours > extraHours.maximumCreditHours}>
+              estimatedAllowedHours > extraHours.maximumCreditHours || Boolean(companionMessage)}>
             {requestingExtraHours ? "Submitting request..." : "Submit extra-hours request"}
           </button>
         </>

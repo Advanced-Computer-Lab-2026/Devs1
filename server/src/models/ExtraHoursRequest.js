@@ -105,6 +105,14 @@ const extraHoursRequestSchema = new mongoose.Schema(
       min: 0,
     },
 
+    // Requirement 60: courses taken with the bachelor project are all extra
+    // hours, because the project uses the whole standard allowance (stored as 0).
+    bachelorProjectCompanion: {
+      type: Boolean,
+      required: true,
+      default: false,
+    },
+
     totalAllowedCreditHours: {
       type: Number,
       required: true,
@@ -293,6 +301,10 @@ extraHoursRequestSchema.pre("validate", function () {
   }
   if (this.totalCost !== itemCost) {
     this.invalidate("totalCost", "Total cost must equal the sum of the itemized costs.");
+  }
+  if (this.bachelorProjectCompanion &&
+      (this.standardCreditHourAllowance !== 0 || items.length > 4)) {
+    this.invalidate("bachelorProjectCompanion", "A bachelor-project request has no standard allowance and at most four courses.");
   }
   if (this.eligibilitySnapshot?.eligible) {
     if (this.eligibilitySnapshot.probationStudent ||

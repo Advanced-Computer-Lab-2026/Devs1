@@ -22,6 +22,18 @@ const scheduleEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Requirement 60: the bachelor project has no lecture, tutorial or lab slots, so
+// it is recorded on the advising schedule rather than as a course entry. While
+// present it uses the term's whole standard allowance.
+const bachelorProjectSchema = new mongoose.Schema(
+  {
+    season: { type: String, enum: ["WINTER", "SPRING"], required: true },
+    addedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    addedAt: { type: Date, required: true },
+  },
+  { _id: false }
+);
+
 const scheduleSchema = new mongoose.Schema(
   {
     student: {
@@ -77,6 +89,8 @@ const scheduleSchema = new mongoose.Schema(
       min: 0,
     },
 
+    bachelorProject: { type: bachelorProjectSchema },
+
     version: { type: Number, required: true, default: 1, min: 1 },
     readyForStudentReviewAt: { type: Date },
     processedAt: { type: Date },
@@ -104,6 +118,12 @@ scheduleSchema.pre("validate", function () {
       "standardScheduleTemplate",
       "An advising schedule cannot reference a standard schedule template."
     );
+  }
+  if (this.bachelorProject && this.scheduleType !== "ADVISING") {
+    this.invalidate("bachelorProject", "Only an advising schedule can include the bachelor project.");
+  }
+  if (this.bachelorProject && this.entries.length > 4) {
+    this.invalidate("bachelorProject", "At most four courses can be taken with the bachelor project.");
   }
 });
 

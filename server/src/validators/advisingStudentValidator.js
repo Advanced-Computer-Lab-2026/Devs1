@@ -92,6 +92,23 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 60: the season is checked against the draft term by the server;
+  // who added the project and when are server-owned.
+  validateAddBachelorProjectBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      season: Joi.string().valid("WINTER", "SPRING").required(),
+      version: Joi.number().integer().min(1).strict().required(),
+    }).required(),
+    "body"
+  ),
+  validateRemoveBachelorProjectBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).strict().required(),
+    }).required(),
+    "body"
+  ),
   // Requirement 83: course identity and price category are resolved by the server.
   validateExtraHoursRequestBody: runValidation(
     Joi.object({

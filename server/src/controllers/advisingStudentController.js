@@ -7,6 +7,8 @@ const {
   addEligibleAdvisingCourse,
   removeAdvisingDraftCourse,
   submitExtraHoursRequest,
+  addBachelorProject,
+  removeBachelorProject,
 } = require("../services/advisingStudentService");
 const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
@@ -139,6 +141,31 @@ const createExtraHoursRequest = async (req, res) => {
   }
 };
 
+// Requirement 60: acknowledge a committed bachelor-project change directly.
+const addStudentBachelorProject = async (req, res) => {
+  try {
+    const result = await addBachelorProject(req.user, req.params.studentId, req.body);
+    res.status(201).json({ message: "Bachelor project added to the draft schedule.", ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to add the bachelor project:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to add the bachelor project to the draft schedule.",
+    });
+  }
+};
+
+const removeStudentBachelorProject = async (req, res) => {
+  try {
+    const result = await removeBachelorProject(req.user, req.params.studentId, req.body);
+    res.status(200).json({ message: "Bachelor project removed from the draft schedule.", ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to remove the bachelor project:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to remove the bachelor project from the draft schedule.",
+    });
+  }
+};
+
 // Requirement 54. Students reach this through /me; the ID in the path is only
 // honoured for Advisors and Coordinators.
 const getStudentAcademicHistory = async (req, res) => {
@@ -264,6 +291,8 @@ module.exports = {
   addStudentDraftCourse,
   removeStudentDraftCourse,
   createExtraHoursRequest,
+  addStudentBachelorProject,
+  removeStudentBachelorProject,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
