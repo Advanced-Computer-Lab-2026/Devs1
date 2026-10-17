@@ -1,4 +1,7 @@
-const { getExtraHoursRequests } = require("../services/coordinatorExtraHoursService");
+const {
+  getExtraHoursRequests,
+  decideExtraHoursRequest: decideExtraHoursRequestService,
+} = require("../services/coordinatorExtraHoursService");
 
 // Requirement 86: return the extra-hours requests matching the Coordinator's filters.
 const listExtraHoursRequests = async (req, res) => {
@@ -11,4 +14,22 @@ const listExtraHoursRequests = async (req, res) => {
   }
 };
 
-module.exports = { listExtraHoursRequests };
+// Requirement 87: return only after the decision and audit fields are persisted.
+const decideExtraHoursRequest = async (req, res) => {
+  try {
+    const decision = await decideExtraHoursRequestService(req.user, req.params.requestId, req.body);
+    return res.status(200).json({
+      message: decision.status === "APPROVED"
+        ? "Extra-hours request approved and made available for the student to settle."
+        : "Extra-hours request rejected.",
+      decision,
+    });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to decide extra-hours request:", error);
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to save the extra-hours decision.",
+    });
+  }
+};
+
+module.exports = { listExtraHoursRequests, decideExtraHoursRequest };

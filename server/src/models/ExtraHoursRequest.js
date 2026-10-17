@@ -179,6 +179,7 @@ const extraHoursRequestSchema = new mongoose.Schema(
     decisionNote: {
       type: String,
       trim: true,
+      maxlength: 2000,
     },
 
     decidedBy: {

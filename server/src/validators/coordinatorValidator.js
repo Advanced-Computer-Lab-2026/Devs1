@@ -82,6 +82,20 @@ const validateExtraHoursRequestListQuery = runValidation(
   "query"
 );
 
+// Requirement 87: the Coordinator supplies a final decision and response note.
+const validateExtraHoursRequestParams = runValidation(
+  Joi.object({ requestId: objectId.required() }).required(),
+  "params",
+  "Invalid extra-hours request identifier."
+);
+const validateExtraHoursDecisionBody = runValidation(
+  Joi.object({
+    status: Joi.string().valid("APPROVED", "REJECTED").required(),
+    responseNote: Joi.string().trim().min(1).max(2000).required(),
+  }).required(),
+  "body"
+);
+
 module.exports = {
   validateStudentListQuery,
   validateStudentParams,
@@ -93,4 +107,6 @@ module.exports = {
   validateRemovalRequestParams,
   validateRemovalDecisionBody,
   validateExtraHoursRequestListQuery,
+  validateExtraHoursRequestParams,
+  validateExtraHoursDecisionBody,
 };

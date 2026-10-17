@@ -2,7 +2,10 @@ const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
 const { decideRemovalRequest } = require("../controllers/mandatoryCourseRemovalController");
-const { listExtraHoursRequests } = require("../controllers/coordinatorExtraHoursController");
+const {
+  listExtraHoursRequests,
+  decideExtraHoursRequest,
+} = require("../controllers/coordinatorExtraHoursController");
 const {
   getStudents,
   getStudent,
@@ -23,6 +26,8 @@ const {
   validateRemovalRequestParams,
   validateRemovalDecisionBody,
   validateExtraHoursRequestListQuery,
+  validateExtraHoursRequestParams,
+  validateExtraHoursDecisionBody,
 } = require("../validators/coordinatorValidator");
 
 const router = express.Router();
@@ -35,6 +40,15 @@ router.get(
   requireRole("COORDINATOR"),
   validateExtraHoursRequestListQuery,
   listExtraHoursRequests
+);
+
+// Requirement 87: Coordinators decide a pending extra-hours request.
+router.patch(
+  "/extra-hours-requests/:requestId/decision",
+  requireRole("COORDINATOR"),
+  validateExtraHoursRequestParams,
+  validateExtraHoursDecisionBody,
+  decideExtraHoursRequest
 );
 
 // Requirement 69: Coordinators decide existing mandatory-course removals.

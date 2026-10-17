@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
-import { listCoordinatorExtraHoursRequests } from "../api/coordinatorApi";
+import {
+  decideCoordinatorExtraHoursRequest,
+  listCoordinatorExtraHoursRequests,
+} from "../api/coordinatorApi";
 import AppPageShell from "./AppPageShell";
 import "./coordinator.css";
 
@@ -21,6 +24,11 @@ export default function CoordinatorExtraHoursRequestsPage() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [feedback, setFeedback] = useState(null);
+  const [decisionRequest, setDecisionRequest] = useState(null);
+  const [decisionNote, setDecisionNote] = useState("");
+  const [savingDecision, setSavingDecision] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -44,10 +52,46 @@ export default function CoordinatorExtraHoursRequestsPage() {
     }, filters.requestingAdvisor ? 250 : 0);
 
     return () => window.clearTimeout(timer);
-  }, [filters]);
+  }, [filters, reloadKey]);
 
   const updateFilter = (event) => {
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
+  };
+
+  const openDecisionDialog = (request) => {
+    setDecisionRequest(request);
+    setDecisionNote("");
+    setFeedback(null);
+  };
+
+  const closeDecisionDialog = () => {
+    if (savingDecision) return;
+    setDecisionRequest(null);
+    setDecisionNote("");
+  };
+
+  const saveDecision = async (status) => {
+    if (!decisionRequest || savingDecision || !decisionNote.trim()) return;
+    setSavingDecision(true);
+    setFeedback(null);
+    try {
+      const response = await decideCoordinatorExtraHoursRequest(
+        decisionRequest.id,
+        status,
+        decisionNote.trim()
+      );
+      setFeedback({ type: "success", text: response.data.message });
+      setDecisionRequest(null);
+      setDecisionNote("");
+      setReloadKey((current) => current + 1);
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to save the extra-hours decision."),
+      });
+    } finally {
+      setSavingDecision(false);
+    }
   };
 
   return (
@@ -108,6 +152,11 @@ export default function CoordinatorExtraHoursRequestsPage() {
       </section>
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+      {feedback ? (
+        <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>
+          {feedback.text}
+        </p>
+      ) : null}
 
       <section className="admin-panel table-panel coordinator-table-panel">
         <div className="directory-summary">
@@ -132,6 +181,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                   <th>Decision</th>
                   <th>Settlement</th>
                   <th>Submitted</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -183,6 +233,13 @@ export default function CoordinatorExtraHoursRequestsPage() {
                       <span className="cell-secondary">Option: {formatStatus(request.settlementOption)}</span>
                     </td>
                     <td className="cell-nowrap">{formatDate(request.submittedAt)}</td>
+                    <td>
+                      {request.decisionStatus === "PENDING" ? (
+                        <button className="secondary-button extra-hours-review-button" type="button" onClick={() => openDecisionDialog(request)}>
+                          Review
+                        </button>
+                      ) : <span className="cell-muted">Decision recorded</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -190,6 +247,61 @@ export default function CoordinatorExtraHoursRequestsPage() {
           </div>
         )}
       </section>
+
+      {decisionRequest ? (
+        <div className="extra-hours-decision-overlay" onClick={closeDecisionDialog}>
+          <section
+            className="admin-panel extra-hours-decision-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="extra-hours-decision-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="panel-header">
+              <h2 className="panel-title" id="extra-hours-decision-title">Review extra-hours request</h2>
+              <button className="secondary-button" type="button" onClick={closeDecisionDialog} disabled={savingDecision}>
+                Close
+              </button>
+            </div>
+            <p className="admin-hint">
+              {decisionRequest.student?.fullName || "Student"} · {decisionRequest.totalRequestedHours} requested hours · EGP {decisionRequest.totalCost.toLocaleString()}
+            </p>
+            <p className="admin-hint">
+              Approval confirms the displayed eligibility and itemized cost, then lets the student choose how to settle. It does not add courses to the schedule.
+            </p>
+            <label className="extra-hours-response-label" htmlFor="extra-hours-response-note">Response note (required)</label>
+            <textarea
+              id="extra-hours-response-note"
+              className="extra-hours-response-note"
+              value={decisionNote}
+              onChange={(event) => setDecisionNote(event.target.value)}
+              maxLength={2000}
+              rows={5}
+              required
+              disabled={savingDecision}
+            />
+            {feedback?.type === "error" ? <p className="feedback feedback-error" role="alert">{feedback.text}</p> : null}
+            <div className="extra-hours-decision-actions">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => saveDecision("REJECTED")}
+                disabled={savingDecision || !decisionNote.trim()}
+              >
+                {savingDecision ? "Saving…" : "Reject request"}
+              </button>
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => saveDecision("APPROVED")}
+                disabled={savingDecision || !decisionNote.trim()}
+              >
+                {savingDecision ? "Saving…" : "Approve request"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </AppPageShell>
   );
 }

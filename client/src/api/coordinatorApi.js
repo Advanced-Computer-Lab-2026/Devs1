@@ -13,6 +13,12 @@ export const listCoordinatorStudents = (filters) => api.get("/api/coordinator/st
 // Requirement 86: Coordinators list extra-hours requests using their selected filters.
 export const listCoordinatorExtraHoursRequests = (filters) =>
   api.get("/api/coordinator/extra-hours-requests", { params: filters });
+// Requirement 87: Coordinators make a final extra-hours decision with a note.
+export const decideCoordinatorExtraHoursRequest = (requestId, status, responseNote) =>
+  api.patch(`/api/coordinator/extra-hours-requests/${encodeURIComponent(requestId)}/decision`, {
+    status,
+    responseNote,
+  });
 // Requirement 9: load the selected student's summary.
 export const getCoordinatorStudent = (studentId) => api.get(`/api/coordinator/students/${encodeURIComponent(studentId)}`);
 // Requirement 10: administrators update only the user's account status.

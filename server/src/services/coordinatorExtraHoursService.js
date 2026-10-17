@@ -1,8 +1,12 @@
 const Advisor = require("../models/Advisor");
+const AcademicTerm = require("../models/AcademicTerm");
+const Course = require("../models/Course");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const Student = require("../models/Student");
 const User = require("../models/User");
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
 // Requirement 86: apply the request filters before loading the display data.
 const getExtraHoursRequests = async (filters = {}) => {
@@ -90,4 +94,132 @@ const getExtraHoursRequests = async (filters = {}) => {
   }));
 };
 
-module.exports = { getExtraHoursRequests };
+const verifyExtraHoursRequestForApproval = async (request, session) => {
+  const student = await Student.findById(request.student)
+    .select("studentId studentType academicStanding")
+    .session(session)
+    .lean();
+  const advisor = await Advisor.findById(request.requestingAdvisor)
+    .select("_id")
+    .session(session)
+    .lean();
+  const academicTerm = await AcademicTerm.findById(request.academicTerm)
+    .select("_id")
+    .session(session)
+    .lean();
+  if (!student || student.studentType !== "ADVISING" || !advisor || !academicTerm) {
+    throw httpError(409, "The request has a missing or invalid student, Advisor or academic-term reference.");
+  }
+
+  const snapshot = request.eligibilitySnapshot;
+  if (!snapshot?.eligible || snapshot.probationStudent || student.academicStanding === "PROBATION") {
+    throw httpError(409, "This request does not satisfy the extra-hours eligibility rules and cannot be approved.");
+  }
+
+  const standardAllowance = request.standardCreditHourAllowance;
+  const expectedMaximum = snapshot.graduatingWithinOneYear ? 34 : Math.min(34, standardAllowance + 3);
+  if (!Number.isInteger(standardAllowance) || standardAllowance < 0 ||
+      snapshot.maximumCreditHours !== expectedMaximum ||
+      !Number.isInteger(snapshot.currentCreditHours) || !Number.isInteger(snapshot.resultingCreditHours) ||
+      snapshot.resultingCreditHours < snapshot.currentCreditHours ||
+      !Number.isInteger(request.totalRequestedHours) || request.totalRequestedHours < 1 ||
+      !Number.isInteger(request.totalAllowedCreditHours) ||
+      snapshot.resultingCreditHours <= standardAllowance ||
+      snapshot.resultingCreditHours > expectedMaximum || snapshot.resultingCreditHours > 34 ||
+      request.totalAllowedCreditHours > expectedMaximum || request.totalAllowedCreditHours > 34 ||
+      request.totalAllowedCreditHours !== Math.max(standardAllowance + request.totalRequestedHours, snapshot.resultingCreditHours)) {
+    throw httpError(409, "The stored eligibility details do not satisfy the extra-hours credit limits.");
+  }
+
+  const items = request.requestedItems || [];
+  if (!items.length) throw httpError(409, "The request has no itemized courses and cannot be approved.");
+  let totalHours = 0;
+  let totalCost = 0;
+  const courseIds = [];
+  for (const item of items) {
+    const expectedPrice = item.pricingCategory === "REPEATED_COURSE" ? 1000
+      : item.pricingCategory === "NEW_COURSE" ? 800 : null;
+    if (!Number.isInteger(item.requestedHours) || item.requestedHours < 1 || item.requestedHours > 8 ||
+        expectedPrice === null || item.pricePerHour !== expectedPrice ||
+        item.subtotal !== item.requestedHours * expectedPrice) {
+      throw httpError(409, "The itemized course hours or prices do not match the extra-hours pricing rules.");
+    }
+    totalHours += item.requestedHours;
+    totalCost += item.subtotal;
+    courseIds.push(item.course);
+  }
+  if (new Set(courseIds.map(String)).size !== courseIds.length ||
+      totalHours !== request.totalRequestedHours || totalCost !== request.totalCost) {
+    throw httpError(409, "The itemized totals do not match the request totals.");
+  }
+
+  const courses = await Course.find({ _id: { $in: courseIds } }).select("_id").session(session).lean();
+  if (courses.length !== courseIds.length) {
+    throw httpError(409, "One or more requested courses no longer exist and the request cannot be approved.");
+  }
+  return student;
+};
+
+// Requirement 87: record one final decision atomically; approval only unlocks
+// settlement choice and does not modify the student's schedule.
+const decideExtraHoursRequest = async (viewer, requestId, input = {}) => {
+  if (viewer?.role !== "COORDINATOR") {
+    throw httpError(403, "Only Coordinators can decide extra-hours requests.");
+  }
+  if (typeof requestId !== "string" || !/^[0-9a-fA-F]{24}$/.test(requestId)) {
+    throw httpError(400, "A valid extra-hours request identifier is required.");
+  }
+  const status = input.status;
+  const responseNote = typeof input.responseNote === "string" ? input.responseNote.trim() : "";
+  if (! ["APPROVED", "REJECTED"].includes(status) || !responseNote || responseNote.length > 2000) {
+    throw httpError(400, "An approval or rejection and a response note of 1 to 2000 characters are required.");
+  }
+
+  const session = await ExtraHoursRequest.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      const coordinator = await User.findById(viewer.id)
+        .select("role accountStatus")
+        .session(session)
+        .lean();
+      if (!coordinator || coordinator.role !== "COORDINATOR" || coordinator.accountStatus !== "ACTIVE") {
+        throw httpError(403, "An active Coordinator account is required.");
+      }
+
+      const request = await ExtraHoursRequest.findById(requestId).session(session);
+      if (!request) throw httpError(404, "Extra-hours request not found.");
+      if (request.requestStatus !== "OPEN" || request.decisionStatus !== "PENDING") {
+        throw httpError(409, "This request has already been decided or withdrawn.");
+      }
+
+      if (status === "APPROVED") await verifyExtraHoursRequestForApproval(request, session);
+
+      const decidedAt = new Date();
+      const updated = await ExtraHoursRequest.findOneAndUpdate(
+        { _id: request._id, requestStatus: "OPEN", decisionStatus: "PENDING" },
+        { $set: {
+          decisionStatus: status,
+          decisionNote: responseNote,
+          decidedBy: coordinator._id,
+          decidedAt,
+          ...(status === "APPROVED" ? { settlementStatus: "AWAITING_PAYMENT_CHOICE" } : {}),
+        } },
+        { new: true, runValidators: true, session }
+      );
+      if (!updated) throw httpError(409, "This request was decided by another Coordinator. Reload the request list.");
+      result = {
+        requestId: String(updated._id),
+        status: updated.decisionStatus,
+        responseNote: updated.decisionNote,
+        settlementStatus: updated.settlementStatus,
+        decidedAt: updated.decidedAt,
+      };
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+};
+
+module.exports = { getExtraHoursRequests, decideExtraHoursRequest };
