@@ -5,6 +5,7 @@ const {
   createAdvisingDraft,
   getEligibleAdvisingCourses,
   addEligibleAdvisingCourse,
+  removeAdvisingDraftCourse,
 } = require("../services/advisingStudentService");
 const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
@@ -104,6 +105,22 @@ const addStudentDraftCourse = async (req, res) => {
     if (!error.statusCode) console.error("Failed to add advising draft course:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to add the course to the draft schedule.",
+    });
+  }
+};
+
+// Requirement 72: acknowledge a committed removal independently of refreshes.
+const removeStudentDraftCourse = async (req, res) => {
+  try {
+    const result = await removeAdvisingDraftCourse(req.user, req.params.studentId, {
+      ...req.body,
+      courseId: req.params.courseId,
+    });
+    res.status(200).json({ message: "Course removed from the draft schedule.", ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to remove course from advising draft:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to remove the course from the draft schedule.",
     });
   }
 };
@@ -231,6 +248,7 @@ module.exports = {
   createStudentDraft,
   getStudentEligibleCourses,
   addStudentDraftCourse,
+  removeStudentDraftCourse,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,

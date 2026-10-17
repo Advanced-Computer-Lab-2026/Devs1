@@ -7,6 +7,7 @@ const {
   createStudentDraft,
   getStudentEligibleCourses,
   addStudentDraftCourse,
+  removeStudentDraftCourse,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
@@ -23,6 +24,8 @@ const {
   validateCreateAdvisingDraftBody,
   validateEligibleAdvisingCoursesQuery,
   validateAddAdvisingCourseBody,
+  validateRemoveAdvisingCourseBody,
+  validateAdvisingCourseParams,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -104,6 +107,16 @@ router.post(
   validateAdvisingStudentParams,
   validateAddAdvisingCourseBody,
   addStudentDraftCourse
+);
+
+// Requirement 72: remove only a selected non-mandatory course from a draft.
+router.delete(
+  "/:studentId/draft-schedule/courses/:courseId",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingCourseParams,
+  validateRemoveAdvisingCourseBody,
+  removeStudentDraftCourse
 );
 
 // Requirement 70: view the selected term's eligible non-mandatory courses.

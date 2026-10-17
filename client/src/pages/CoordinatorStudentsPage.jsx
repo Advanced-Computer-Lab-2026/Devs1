@@ -486,6 +486,13 @@ export default function CoordinatorStudentsPage() {
               Close
             </button>
           </div>
+          {isCoordinator && selected.studentType === "ADVISING" ? (
+            <div className="student-detail-actions">
+              <Link className="secondary-button" to={`/advising/students/${selected.studentId}`}>
+                Manage advising draft
+              </Link>
+            </div>
+          ) : null}
           <dl className="student-detail-grid">
             <div><dt>Student type</dt><dd>{selected.studentType}</dd></div>
             <div><dt>Major</dt><dd>{selected.major}</dd></div>

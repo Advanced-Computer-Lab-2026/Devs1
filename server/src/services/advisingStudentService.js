@@ -759,6 +759,7 @@ const courseSelectionSummary = ({ student, term, schedule }) => {
       scheduleId: String(schedule._id),
       status: schedule.status,
       version: schedule.version,
+      registeredCreditHours: schedule.registeredCreditHours,
       courseIds: schedule.entries.map((entry) => String(entry.course)),
     } : null,
   };
@@ -766,7 +767,30 @@ const courseSelectionSummary = ({ student, term, schedule }) => {
 
 const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => {
   const context = await loadAdvisingCourseContext(viewer, studentId, academicTermId);
-  return { ...buildEligibleAdvisingCourses(context), selection: courseSelectionSummary(context) };
+  const result = buildEligibleAdvisingCourses(context);
+  const selectedEntries = context.schedule?.entries || [];
+  const selectedCourses = selectedEntries.length
+    ? await Course.find({ _id: { $in: selectedEntries.map((entry) => entry.course) } })
+      .select("code name courseType").lean()
+    : [];
+  const selectedById = new Map(selectedCourses.map((course) => [String(course._id), course]));
+  const mandatoryCourseIds = new Set(getMandatoryCourseCandidates(context.records, context.removals, context.term)
+    .candidates.map((course) => course.courseId));
+  return {
+    ...result,
+    selectedCourses: selectedEntries.flatMap((entry) => {
+      const course = selectedById.get(String(entry.course));
+      return course ? [{
+        courseId: String(course._id),
+        code: course.code,
+        name: course.name,
+        courseType: course.courseType,
+        creditHours: entry.creditHours,
+        isMandatory: Boolean(entry.isMandatory || mandatoryCourseIds.has(String(entry.course))),
+      }] : [];
+    }),
+    selection: courseSelectionSummary(context),
+  };
 };
 
 // Requirement 71: apply the documented standard allowance using the same
@@ -929,6 +953,90 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
   };
 };
 
+// Requirement 72: remove only a selected non-mandatory course from an open
+// advising draft, then recalculate hours and advance its optimistic version.
+const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
+  const { academicTerm, courseId, version } = input || {};
+  if (typeof courseId !== "string" || !/^[0-9a-fA-F]{24}$/.test(courseId) ||
+      !Number.isInteger(version) || version < 1) {
+    throw httpError(400, "A valid course and draft version are required.");
+  }
+
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
+  const { student, term, records, removals, schedule, staff } = context;
+  const selection = courseSelectionSummary(context);
+  if (!selection.canAddCourses) throw httpError(409, selection.message);
+  await verifyAdvisingDeadline(term._id);
+  if (schedule.version !== version) {
+    throw httpError(409, "The draft has changed. Reload the eligible courses before removing a course.");
+  }
+
+  const entry = schedule.entries.find((candidate) => String(candidate.course) === courseId.toLowerCase());
+  if (!entry) throw httpError(404, "This course is not in the draft schedule.");
+  const mandatoryCourseIds = new Set(getMandatoryCourseCandidates(records, removals, term)
+    .candidates.map((candidate) => candidate.courseId));
+  if (entry.isMandatory || mandatoryCourseIds.has(courseId.toLowerCase())) {
+    throw httpError(409, "Mandatory courses cannot be removed from the draft here.");
+  }
+
+  const [storedCourses, storedOfferings] = await Promise.all([
+    Course.find({ _id: { $in: schedule.entries.map((item) => item.course) } }).select("code name creditHours").lean(),
+    CourseOffering.find({ _id: { $in: schedule.entries.map((item) => item.courseOffering) } })
+      .select("course academicTerm").lean(),
+  ]);
+  const courseById = new Map(storedCourses.map((item) => [String(item._id), item]));
+  const offeringById = new Map(storedOfferings.map((item) => [String(item._id), item]));
+  const seen = new Set();
+  let registeredCreditHours = 0;
+  for (const current of schedule.entries) {
+    const currentCourseId = String(current.course);
+    const offering = offeringById.get(String(current.courseOffering));
+    const course = courseById.get(currentCourseId);
+    if (seen.has(currentCourseId) || !course || current.creditHours !== course.creditHours || !offering ||
+        String(offering.course) !== currentCourseId || String(offering.academicTerm) !== String(term._id) ||
+        !Number.isFinite(current.creditHours) || current.creditHours < 0) {
+      throw httpError(409, "The draft contains an invalid course entry and must be corrected before removing courses.");
+    }
+    seen.add(currentCourseId);
+    if (currentCourseId !== courseId.toLowerCase()) registeredCreditHours += current.creditHours;
+  }
+
+  const entries = schedule.entries.filter((current) => String(current.course) !== courseId.toLowerCase());
+  await new Schedule({
+    ...schedule,
+    entries,
+    registeredCreditHours,
+    version: version + 1,
+    lastUpdatedBy: staff._id,
+  }).validate();
+  const updated = await Schedule.findOneAndUpdate({
+    _id: schedule._id,
+    student: student._id,
+    academicTerm: term._id,
+    scheduleType: "ADVISING",
+    status: "DRAFT",
+    version,
+  }, {
+    $set: { entries, registeredCreditHours, lastUpdatedBy: staff._id },
+    $inc: { version: 1 },
+  }, { new: true, runValidators: true });
+  if (!updated) {
+    throw httpError(409, "The draft has changed. Reload the eligible courses before removing a course.");
+  }
+  const removedCourse = courseById.get(courseId.toLowerCase());
+  return {
+    course: {
+      courseId: String(entry.course),
+      code: removedCourse.code,
+      name: removedCourse.name,
+    },
+    draft: {
+      ...courseSelectionSummary({ ...context, schedule: updated }).draft,
+      registeredCreditHours: updated.registeredCreditHours,
+    },
+  };
+};
+
 module.exports = {
   listAdvisingStudents,
   getAdvisingStudentDetails,
@@ -936,4 +1044,5 @@ module.exports = {
   createAdvisingDraft,
   getEligibleAdvisingCourses,
   addEligibleAdvisingCourse,
+  removeAdvisingDraftCourse,
 };

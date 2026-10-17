@@ -41,9 +41,14 @@ export async function runAdvisingCourseAdditionUi({
     };
     const panel = (page) => page.getByRole("region", { name: "Other eligible courses", exact: true });
     const targetRow = (page, fixture) => panel(page).locator("tbody tr").filter({ hasText: fixture.target.course.code });
+    const courseRow = (page, course) => panel(page).locator("tbody tr").filter({ hasText: course.code });
     const addButton = (page, fixture) => targetRow(page, fixture).getByRole("button", { name: `Add ${fixture.target.course.code} to draft`, exact: true });
+    const removeButton = (page, course) => courseRow(page, course)
+      .getByRole("button", { name: `Remove ${course.code} from draft`, exact: true });
     const openDetails = (page, fixture) => page.goto(`${webUrl}/advising/students/${fixture.student.studentId}`);
     const isAddition = (request) => request.method() === "POST" && new URL(request.url()).pathname.endsWith("/draft-schedule/courses");
+    const isRemoval = (request) => request.method() === "DELETE" &&
+      /\/draft-schedule\/courses\/[0-9a-f]{24}$/i.test(new URL(request.url()).pathname);
     const savedDraft = async (fixture) => {
       const response = await fetch(`${baseUrl}/api/advising-students/${fixture.student.studentId}/eligible-courses?academicTerm=${term._id}`,
         { headers: { Authorization: `Bearer ${token(coordinator)}` } });
@@ -72,13 +77,13 @@ export async function runAdvisingCourseAdditionUi({
       assert.equal(await panel(page).getByLabel("Academic term").isDisabled(), true);
       release();
       await panel(page).getByRole("status").filter({ hasText: "Course added to the draft schedule." }).waitFor();
-      await targetRow(page, fixture).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, fixture.target.course).waitFor();
       assert.equal(await addButton(page, fixture).count(), 0);
       assert.equal(submissions, 1);
       assert.equal(await page.getByText(/(?:req|requirement)\s*71/i).count(), 0);
       if (process.env.REQ71_SCREENSHOT_PATH) await page.screenshot({ path: process.env.REQ71_SCREENSHOT_PATH, fullPage: true });
       await page.reload();
-      await targetRow(page, fixture).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, fixture.target.course).waitFor();
       assert.equal((await savedDraft(fixture)).version, 3);
       assert.deepEqual(errors, []);
     });
@@ -99,7 +104,7 @@ export async function runAdvisingCourseAdditionUi({
       assert.equal((await savedDraft(fixture)).version, 2);
       fail = false;
       await addButton(page, fixture).click();
-      await targetRow(page, fixture).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, fixture.target.course).waitFor();
       assert.equal(await panel(page).getByRole("alert").count(), 0);
       assert.deepEqual(errors, []);
     });
@@ -118,12 +123,12 @@ export async function runAdvisingCourseAdditionUi({
       await openDetails(page, fixture);
       await addButton(page, fixture).click();
       await panel(page).getByRole("status").filter({ hasText: /Course added.*Reload/ }).waitFor();
-      await targetRow(page, fixture).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, fixture.target.course).waitFor();
       assert.equal(await addButton(page, fixture).count(), 0);
       assert.equal((await savedDraft(fixture)).version, 3);
       added = false;
       await page.reload();
-      await targetRow(page, fixture).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, fixture.target.course).waitFor();
       assert.deepEqual(errors, []);
     });
     await check("UI refreshes a stale draft version before retrying after another staff member's addition", async () => {
@@ -139,9 +144,9 @@ export async function runAdvisingCourseAdditionUi({
       assert.equal(competing.status, 201);
       await addButton(page, fixture).click();
       await panel(page).getByRole("alert").filter({ hasText: "The draft has changed." }).waitFor();
-      await panel(page).locator("tbody tr").filter({ hasText: second.course.code }).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, second.course).waitFor();
       await addButton(page, fixture).click();
-      await targetRow(page, fixture).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, fixture.target.course).waitFor();
       const saved = await savedDraft(fixture);
       assert.equal(saved.version, 4);
       assert.equal(saved.courseIds.length, 2);
@@ -171,6 +176,12 @@ export async function runAdvisingCourseAdditionUi({
         return false;
       });
       await openDetails(page, fixture);
+      assert.equal(await panel(page).getByRole("button", {
+        name: `Add ${fixture.mandatoryCourse.code} to draft`, exact: true,
+      }).count(), 0);
+      assert.equal(await panel(page).getByRole("button", {
+        name: `Remove ${fixture.mandatoryCourse.code} from draft`, exact: true,
+      }).count(), 0);
       await addButton(page, fixture).click();
       await persisted;
       const decision = page.getByRole("form", { name: `Removal decision for ${fixture.mandatoryCourse.code}` });
@@ -182,7 +193,7 @@ export async function runAdvisingCourseAdditionUi({
       await panel(page).getByRole("status").filter({ hasText: "Course added to the draft schedule." }).waitFor();
       failEligibility = false;
       await panel(page).getByRole("button", { name: "Retry eligible courses", exact: true }).click();
-      await targetRow(page, fixture).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, fixture.target.course).waitFor();
       const draft = await savedDraft(fixture);
       assert.equal(draft.version, 4);
       assert.deepEqual(draft.courseIds, [String(fixture.target.course._id)]);
@@ -207,12 +218,70 @@ export async function runAdvisingCourseAdditionUi({
       assert.equal(await panel(page).getByRole("button", { name: /Add .* to draft/ }).count(), 0);
       assert.deepEqual(errors, []);
     });
+    await check("UI Coordinator removes a non-mandatory course and the removal persists after reload", async () => {
+      const fixture = await scenario({ hours: 2 });
+      const selected = fixture.selectedCourses[0].course;
+      const { page, errors } = await openPage(coordinator);
+      await openDetails(page, fixture);
+      await removeButton(page, selected).click();
+      await panel(page).getByRole("status")
+        .filter({ hasText: "Course removed from the draft schedule." }).waitFor();
+      await courseRow(page, selected).getByRole("button", {
+        name: `Add ${selected.code} to draft`, exact: true,
+      }).waitFor();
+      assert.equal(await removeButton(page, selected).count(), 0);
+      const saved = await savedDraft(fixture);
+      assert.equal(saved.version, 3);
+      assert.equal(saved.registeredCreditHours, 0);
+      assert.deepEqual(saved.courseIds, []);
+      await page.reload();
+      await courseRow(page, selected).getByRole("button", {
+        name: `Add ${selected.code} to draft`, exact: true,
+      }).waitFor();
+      assert.deepEqual(errors, []);
+    });
+    await check("UI does not show a remove action for a mandatory course even if the saved flag is false", async () => {
+      const fixture = await scenario({ pendingRemoval: true });
+      fixture.schedule.entries[0].isMandatory = false;
+      await fixture.schedule.save();
+      const { page, errors } = await openPage(coordinator);
+      await openDetails(page, fixture);
+      assert.equal(await removeButton(page, fixture.mandatoryCourse).count(), 0);
+      assert.equal(await panel(page).getByRole("button", {
+        name: `Add ${fixture.mandatoryCourse.code} to draft`, exact: true,
+      }).count(), 0);
+      assert.deepEqual(errors, []);
+    });
+    await check("UI keeps a failed removal retryable without changing the saved draft", async () => {
+      const fixture = await scenario({ hours: 2 });
+      const selected = fixture.selectedCourses[0].course;
+      let fail = true;
+      const { page, errors } = await openPage(coordinator, async (route) => {
+        if (fail && isRemoval(route.request())) {
+          await route.fulfill({ status: 503, contentType: "application/json",
+            body: JSON.stringify({ message: "Removal temporarily unavailable." }) });
+          return true;
+        }
+        return false;
+      });
+      await openDetails(page, fixture);
+      await removeButton(page, selected).click();
+      await panel(page).getByRole("alert").filter({ hasText: "Removal temporarily unavailable." }).waitFor();
+      assert.equal(await removeButton(page, selected).isEnabled(), true);
+      assert.equal((await savedDraft(fixture)).version, 2);
+      fail = false;
+      await removeButton(page, selected).click();
+      await panel(page).getByRole("status")
+        .filter({ hasText: "Course removed from the draft schedule." }).waitFor();
+      assert.equal((await savedDraft(fixture)).courseIds.length, 0);
+      assert.deepEqual(errors, []);
+    });
     await check("UI supports course addition on a narrow screen and keeps disallowed roles outside the workflow", async () => {
       const fixture = await scenario();
       const { page, errors } = await openPage(coordinator, undefined, { width: 390, height: 844 });
       await openDetails(page, fixture);
       await addButton(page, fixture).click();
-      await targetRow(page, fixture).getByText("Added to draft", { exact: true }).waitFor();
+      await removeButton(page, fixture.target.course).waitFor();
       if (process.env.REQ71_SCREENSHOT_PATH) {
         const target = path.parse(process.env.REQ71_SCREENSHOT_PATH);
         await page.screenshot({ path: path.join(target.dir, `${target.name}-mobile${target.ext}`), fullPage: true });

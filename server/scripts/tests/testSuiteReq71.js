@@ -34,7 +34,7 @@ const check = async (name, run) => {
 
 async function run() {
   const integration = process.argv.includes("--integration");
-  const databaseName = `devs1_req71_test_${randomUUID().replaceAll("-", "")}`;
+  const databaseName = `devs1_r71_test_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
   const originalSecret = process.env.JWT_SECRET;
   let restore;
   let restoreUpdate;
@@ -135,9 +135,11 @@ async function run() {
         academicStanding: "GOOD_ACADEMIC_STANDING", ...studentInput });
       const target = await offeredCourse(student, targetHours);
       const entries = [];
+      const selectedCourses = [];
       let remaining = hours;
       while (remaining > 0) {
         const selected = await offeredCourse(student, Math.min(remaining, 8));
+        selectedCourses.push(selected);
         entries.push({ course: selected.course._id, courseOffering: selected.offering._id,
           creditHours: selected.course.creditHours, isMandatory: false });
         remaining -= selected.course.creditHours;
@@ -155,7 +157,7 @@ async function run() {
       const schedule = draft ? await save(Schedule, { student: student._id, academicTerm: selectedTerm._id,
         scheduleType: "ADVISING", status: "DRAFT", version: 2,
         registeredCreditHours: entries.reduce((total, entry) => total + entry.creditHours, 0), entries }) : null;
-      return { user, student, target, schedule, mandatoryCourse };
+      return { user, student, target, schedule, mandatoryCourse, selectedCourses };
     };
     const record = (fixture, course, input = {}) => save(AcademicRecord, { student: fixture.student._id,
       course: course._id, academicTerm: previousTerm._id, status: "COMPLETED", grade: "B", creditHours: course.creditHours, ...input });
@@ -177,8 +179,8 @@ async function run() {
     mountApiRoutes(app);
     server = await new Promise((resolve) => { const instance = app.listen(0, "127.0.0.1", () => resolve(instance)); });
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
-    const request = async (url, actor = coordinator, body) => {
-      const response = await fetch(`${baseUrl}${url}`, { method: body === undefined ? "GET" : "POST",
+    const request = async (url, actor = coordinator, body, method = body === undefined ? "GET" : "POST") => {
+      const response = await fetch(`${baseUrl}${url}`, { method,
         headers: { "Content-Type": "application/json", ...(actor ? { Authorization: `Bearer ${token(actor)}` } : {}) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, data: await response.json() };
@@ -186,6 +188,11 @@ async function run() {
     const bodyFor = (fixture) => ({ academicTerm: String(term._id), courseOffering: String(fixture.target.offering._id), version: 2 });
     const add = (fixture, actor = coordinator, body = bodyFor(fixture)) =>
       request(`/api/advising-students/${fixture.student.studentId}/draft-schedule/courses`, actor, body);
+    const removeBodyFor = (fixture, version = fixture.schedule.version) =>
+      ({ academicTerm: String(fixture.schedule.academicTerm), version });
+    const remove = (fixture, courseId, actor = coordinator, body = removeBodyFor(fixture)) =>
+      request(`/api/advising-students/${fixture.student.studentId}/draft-schedule/courses/${courseId}`,
+        actor, body, "DELETE");
     const read = (fixture) => Schedule.findById(fixture.schedule._id).lean();
 
     await check("only active persisted advising staff can add courses", async () => {
@@ -441,22 +448,101 @@ async function run() {
       } finally { failUpdate = false; Schedule.findOneAndUpdate = originalUpdate; console.error = originalError; }
       assert.equal((await add(fixture)).status, 201);
     });
+    await check("Req 72 authorizes only active Advisors and Coordinators and validates removal input", async () => {
+      const fixture = await scenario({ hours: 2 });
+      const courseId = String(fixture.selectedCourses[0].course._id);
+      for (const [actor, status] of [[null, 401], [fixture.user, 403], [administrator, 403], [inactive, 403], [removedUser, 403],
+        [{ _id: administrator._id, role: "COORDINATOR" }, 403], [{ _id: id(), role: "COORDINATOR" }, 403]]) {
+        assert.equal((await remove(fixture, courseId, actor)).status, status);
+      }
+      for (const body of [{}, { academicTerm: String(term._id) }, { ...removeBodyFor(fixture), version: "2" },
+        { ...removeBodyFor(fixture), version: 0 }, { ...removeBodyFor(fixture), unexpected: true }]) {
+        assert.equal((await remove(fixture, courseId, coordinator, body)).status, 400);
+      }
+      assert.equal((await remove(fixture, "invalid")).status, 400);
+      assert.equal((await read(fixture)).entries.length, 1);
+    });
+    await check("Req 72 removes only the selected non-mandatory entry, recalculates hours and advances the version", async () => {
+      for (const actor of [advisorUser, coordinator]) {
+        const fixture = await scenario({ hours: 10 });
+        const before = await read(fixture);
+        const removed = fixture.selectedCourses[0];
+        const response = await remove(fixture, String(removed.course._id), actor);
+        assert.equal(response.status, 200);
+        const saved = await read(fixture);
+        assert.equal(saved.entries.length, before.entries.length - 1);
+        assert.equal(saved.entries.some((entry) => String(entry.course) === String(removed.course._id)), false);
+        assert.equal(saved.registeredCreditHours, 2);
+        assert.equal(saved.version, 3);
+        assert.equal(String(saved.lastUpdatedBy), String(actor._id));
+        assert.equal(response.data.draft.version, 3);
+        assert.deepEqual(response.data.draft.courseIds, [String(fixture.selectedCourses[1].course._id)]);
+      }
+    });
+    await check("Req 72 rejects mandatory, absent, stale and locked draft removals without changing entries", async () => {
+      const mandatory = await scenario({ pendingRemoval: true });
+      mandatory.schedule.entries[0].isMandatory = false;
+      await mandatory.schedule.save();
+      const mandatoryBefore = snapshot(await read(mandatory));
+      assert.equal((await remove(mandatory, String(mandatory.mandatoryCourse._id))).status, 409);
+      assert.deepEqual(snapshot(await read(mandatory)), mandatoryBefore);
+
+      const absent = await scenario();
+      assert.equal((await remove(absent, String(absent.target.course._id))).status, 404);
+      assert.equal((await read(absent)).version, 2);
+
+      const stale = await scenario({ hours: 2 });
+      assert.equal((await remove(stale, String(stale.selectedCourses[0].course._id), coordinator,
+        removeBodyFor(stale, 1))).status, 409);
+      assert.equal((await read(stale)).version, 2);
+
+      const locked = await scenario({ hours: 2 });
+      locked.schedule.status = "READY_FOR_STUDENT_REVIEW";
+      await locked.schedule.save();
+      assert.equal((await remove(locked, String(locked.selectedCourses[0].course._id))).status, 409);
+      assert.equal((await read(locked)).version, 2);
+    });
+    await check("Req 72 prevents duplicate and concurrent removals from overwriting newer draft state", async () => {
+      const fixture = await scenario({ hours: 10 });
+      const courseId = String(fixture.selectedCourses[0].course._id);
+      const results = await Promise.all([
+        remove(fixture, courseId),
+        remove(fixture, courseId),
+      ]);
+      assert.deepEqual(results.map((result) => result.status).sort(), [200, 409]);
+      const saved = await read(fixture);
+      assert.equal(saved.entries.length, 1);
+      assert.equal(saved.registeredCreditHours, 2);
+      assert.equal(saved.version, 3);
+    });
     if (process.argv.includes("--ui")) {
       const { runAdvisingCourseAdditionUi } = await import(pathToFileURL(path.resolve(__dirname, "../../../client/testSuiteAdvisingCourseAddition.mjs")));
       await runAdvisingCourseAdditionUi({ baseUrl, coordinator, advisorUser, administrator, scenario, offeredCourse, token, term, otherTerm, check });
     }
-    console.log(`${passed} requirement-71 checks passed (${integration ? "isolated MongoDB" : "controlled models"}).`);
+    console.log(`${passed} course-edit checks passed (requirements 71-72; ${integration ? "isolated MongoDB" : "controlled models"}).`);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     if (restoreUpdate) restoreUpdate();
     if (restore) restore();
-    if (integration && mongoose.connection.readyState === 1 && mongoose.connection.name === databaseName && /^devs1_req71_test_[a-f0-9]{32}$/.test(databaseName)) {
-      await mongoose.connection.dropDatabase();
-      console.log(`Removed isolated test database: ${databaseName}`);
+    try {
+      if (integration && mongoose.connection.readyState === 1 && mongoose.connection.name === databaseName &&
+          /^devs1_r71_test_[a-f0-9]{20}$/.test(databaseName)) {
+        const cleanupResults = await Promise.all(
+          Object.values(mongoose.models).map((model) => model.deleteMany({}))
+        );
+        const deleted = cleanupResults.reduce((total, result) => total + result.deletedCount, 0);
+        const remainingCounts = await Promise.all(
+          Object.values(mongoose.models).map((model) => model.countDocuments({}))
+        );
+        const remaining = remainingCounts.reduce((total, count) => total + count, 0);
+        if (remaining) throw new Error(`Isolated test database cleanup incomplete: ${remaining} documents remain.`);
+        console.log(`Cleaned ${deleted} documents and verified none remain in isolated test database: ${databaseName}`);
+      }
+    } finally {
+      await mongoose.disconnect();
+      if (originalSecret === undefined) delete process.env.JWT_SECRET;
+      else process.env.JWT_SECRET = originalSecret;
     }
-    await mongoose.disconnect();
-    if (originalSecret === undefined) delete process.env.JWT_SECRET;
-    else process.env.JWT_SECRET = originalSecret;
   }
 }
 run().catch((error) => { console.error(error); process.exitCode = 1; });

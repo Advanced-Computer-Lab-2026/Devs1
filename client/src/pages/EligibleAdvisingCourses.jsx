@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { addAdvisingDraftCourse, getEligibleAdvisingCourses } from "../api/advisingApi";
+import {
+  addAdvisingDraftCourse,
+  getEligibleAdvisingCourses,
+  removeAdvisingDraftCourse,
+} from "../api/advisingApi";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { COURSE_TYPE_LABELS, formatHours, termLabel } from "./advisingFormat";
@@ -15,6 +19,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // Requirement 71: preserve the committed selection even if refreshing the
   // parent details fails, and prevent repeated submissions while saving.
   const [addingCourse, setAddingCourse] = useState("");
+  const [removingCourse, setRemovingCourse] = useState("");
   const [additionFeedback, setAdditionFeedback] = useState(null);
 
   useEffect(() => {
@@ -69,9 +74,16 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const termsMessage = termsReady ? termsState.message : "";
   const selection = data?.selection;
   const feedback = additionFeedback?.academicTermId === selectedTermId ? additionFeedback : null;
+  const selectedCourses = data?.selectedCourses || [];
+  const displayedCourses = [...(data?.courses || [])];
+  for (const selectedCourse of selectedCourses) {
+    if (!displayedCourses.some((course) => course.courseId === selectedCourse.courseId)) {
+      displayedCourses.push({ ...selectedCourse, semester: null });
+    }
+  }
 
   const handleAddCourse = async (course) => {
-    if (addingCourse || !selection?.canAddCourses) return;
+    if (addingCourse || removingCourse || !selection?.canAddCourses) return;
     setAddingCourse(course.courseOfferingId);
     setAdditionFeedback(null);
     try {
@@ -81,8 +93,21 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         // or that refresh may have failed. Preserve a newer result or error.
         if (!current?.data || current.studentId !== studentId || current.academicTermId !== selectedTermId ||
             current.data.selection?.draft?.version > response.data.draft.version) return current;
-        return { ...current,
-          data: { ...current.data, selection: { ...current.data.selection, draft: response.data.draft } },
+        const selected = current.data.selectedCourses || [];
+        return {
+          ...current,
+          data: {
+            ...current.data,
+            selectedCourses: [...selected.filter((item) => item.courseId !== course.courseId), {
+              courseId: course.courseId,
+              code: course.code,
+              name: course.name,
+              courseType: course.courseType,
+              creditHours: course.creditHours,
+              isMandatory: false,
+            }],
+            selection: { ...current.data.selection, draft: response.data.draft },
+          },
         };
       });
       let text = response.data.message;
@@ -103,6 +128,46 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     }
   };
 
+  const handleRemoveCourse = async (course) => {
+    if (addingCourse || removingCourse || !selection?.canAddCourses || course.isMandatory) return;
+    setRemovingCourse(course.courseId);
+    setAdditionFeedback(null);
+    try {
+      const response = await removeAdvisingDraftCourse(
+        studentId,
+        selectedTermId,
+        course.courseId,
+        selection.draft.version
+      );
+      setCoursesState((current) => {
+        if (!current?.data || current.studentId !== studentId || current.academicTermId !== selectedTermId ||
+            current.data.selection?.draft?.version > response.data.draft.version) return current;
+        return {
+          ...current,
+          data: {
+            ...current.data,
+            selectedCourses: (current.data.selectedCourses || [])
+              .filter((item) => item.courseId !== course.courseId),
+            selection: { ...current.data.selection, draft: response.data.draft },
+          },
+        };
+      });
+      let text = response.data.message;
+      try {
+        if (onCourseAdded) await onCourseAdded();
+      } catch {
+        text += " Reload the student's details to see the latest state.";
+      }
+      setAdditionFeedback({ academicTermId: selectedTermId, text, type: "success" });
+    } catch (error) {
+      setAdditionFeedback({ academicTermId: selectedTermId,
+        text: getApiErrorMessage(error, "Unable to remove the course from the draft schedule."), type: "error" });
+      if (error.response?.status === 409) setCoursesRetry((retry) => retry + 1);
+    } finally {
+      setRemovingCourse("");
+    }
+  };
+
   return (
     <section className="admin-panel" aria-labelledby="eligible-courses-heading">
       <div className="panel-header">
@@ -110,7 +175,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         {terms.length > 0 ? (
           <label className="year-select">
             <span>Academic term</span>
-            <select value={selectedTermId} onChange={(event) => setSelectedTerm(event.target.value)} disabled={Boolean(addingCourse)}>
+            <select value={selectedTermId} onChange={(event) => setSelectedTerm(event.target.value)}
+              disabled={Boolean(addingCourse || removingCourse)}>
               {terms.map((term) => (
                 <option key={term._id} value={term._id}>{termLabel(term)}</option>
               ))}
@@ -120,7 +186,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       </div>
       <p className="detail-note eligible-courses-intro">
         Courses follow the student's recorded semester progression, completed prerequisites and published
-        offerings for the selected term. Mandatory courses are shown separately above.
+        offerings for the selected term. Selected draft courses also appear here so they can be removed.
+        Mandatory courses are shown separately above.
       </p>
       {!termsReady ? <p className="admin-hint loading-indicator">Loading academic terms...</p> : null}
       {termsMessage ? (
@@ -156,11 +223,13 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           <p className="section-meta eligible-courses-summary">
             {termLabel(data.academicTerm)} · {data.count} eligible course{data.count === 1 ? "" : "s"}
           </p>
-          {data.courses.length === 0 ? (
+          {displayedCourses.length === 0 ? (
             <p className="admin-hint">No other eligible courses are available for this student in the selected term.</p>
           ) : (
             <table className="group-table eligible-courses-table">
-              <caption className="visually-hidden">Other eligible courses for {termLabel(data.academicTerm)}</caption>
+              <caption className="visually-hidden">
+                Eligible courses and selected draft courses for {termLabel(data.academicTerm)}
+              </caption>
               <thead>
                 <tr>
                   <th scope="col">Course</th>
@@ -171,8 +240,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                 </tr>
               </thead>
               <tbody>
-                {data.courses.map((course) => (
-                  <tr key={course.courseOfferingId}>
+                {displayedCourses.map((course) => (
+                  <tr key={course.courseOfferingId || course.courseId}>
                     <td>
                       <span className="mono">{course.code}</span>
                       <span className="cell-secondary">{course.name}</span>
@@ -183,11 +252,20 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                     {selection?.draft?.status === "DRAFT" ? (
                       <td>
                         {selection.draft.courseIds.includes(course.courseId) ? (
-                          <span className="cell-secondary">Added to draft</span>
+                          course.isMandatory === true ? (
+                            <span className="cell-secondary">Mandatory course</span>
+                          ) : (
+                            <button className="secondary-button" type="button"
+                              aria-label={`Remove ${course.code} from draft`}
+                              disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
+                              onClick={() => handleRemoveCourse(course)}>
+                              {removingCourse === course.courseId ? "Removing course..." : "Remove from draft"}
+                            </button>
+                          )
                         ) : (
                           <button className="secondary-button" type="button"
                             aria-label={`Add ${course.code} to draft`}
-                            disabled={Boolean(addingCourse) || !selection.canAddCourses}
+                            disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
                             onClick={() => handleAddCourse(course)}>
                             {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
                           </button>

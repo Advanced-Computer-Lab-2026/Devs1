@@ -21,6 +21,13 @@ export const addAdvisingDraftCourse = (studentId, academicTerm, courseOffering, 
     academicTerm, courseOffering, version,
   });
 
+// Requirement 72: draft version protects removals from overwriting concurrent edits.
+export const removeAdvisingDraftCourse = (studentId, academicTerm, courseId, version) =>
+  api.delete(
+    `/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/courses/${encodeURIComponent(courseId)}`,
+    { data: { academicTerm, version } }
+  );
+
 // Requirement 54. Without a student ID the signed-in advising student's own
 // history is returned; the server rejects any other combination.
 const historyPath = (studentId) =>

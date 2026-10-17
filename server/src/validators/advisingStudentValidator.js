@@ -84,4 +84,20 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 72: course identity comes from the route; schedule state stays server-owned.
+  validateRemoveAdvisingCourseBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).strict().required(),
+    }).required(),
+    "body"
+  ),
+  validateAdvisingCourseParams: runValidation(
+    Joi.object({
+      studentId: studentId.required(),
+      courseId: objectId.required(),
+    }).required(),
+    "params",
+    "Invalid advising course identifier."
+  ),
 };
