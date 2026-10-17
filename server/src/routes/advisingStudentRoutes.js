@@ -18,6 +18,10 @@ const {
   requireActiveAdvisor,
 } = require("../controllers/advisingStudentController");
 const {
+  listMyExtraHoursRequestsAwaitingChoice,
+  saveMyExtraHoursSettlementChoice,
+} = require("../controllers/extraHoursSettlementChoiceController");
+const {
   validateAdvisingListQuery,
   validateAdvisingStudentParams,
   validateTranscriptQuery,
@@ -28,6 +32,8 @@ const {
   validateRemoveAdvisingCourseBody,
   validateAdvisingCourseParams,
   validateExtraHoursRequestBody,
+  validateExtraHoursSettlementChoiceParams,
+  validateExtraHoursSettlementChoiceBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -61,6 +67,21 @@ router.get(
 
 // Requirement 89: signed-in advising student views their wallet balance and transaction history.
 router.get("/me/wallet", requireRole("STUDENT"), getMyWallet);
+
+// Requirement 90: an Advising Student sees and records their own high-level
+// settlement intent without completing a payment or deferred charge.
+router.get(
+  "/me/extra-hours-requests",
+  requireRole("STUDENT"),
+  listMyExtraHoursRequestsAwaitingChoice
+);
+router.patch(
+  "/me/extra-hours-requests/:requestId/settlement-choice",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validateExtraHoursSettlementChoiceBody,
+  saveMyExtraHoursSettlementChoice
+);
 
 // Requirement 57: signed-in advising student views/submits their scheduling preferences.
 router.get(

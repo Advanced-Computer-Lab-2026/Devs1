@@ -1,0 +1,30 @@
+.extra-hours-choice-list { display: grid; gap: 16px; }
+.extra-hours-choice-card { display: grid; gap: 14px; }
+.extra-hours-choice-items { display: grid; gap: 8px; }
+.extra-hours-choice-item {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.extra-hours-choice-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.extra-hours-choice-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.extra-hours-choice-actions button { min-height: 42px; }
+.extra-hours-choice-note { margin: 0; }
+@media (max-width: 720px) {
+  .extra-hours-choice-item { grid-template-columns: 1fr auto; }
+  .extra-hours-choice-item > :nth-child(3) { grid-column: 1; }
+  .extra-hours-choice-item > :nth-child(4) { grid-column: 2; grid-row: 2; }
+  .extra-hours-choice-card > .panel-header { align-items: flex-start; flex-direction: column; }
+}

@@ -77,6 +77,15 @@ export const readBlobErrorMessage = async (error, fallback) => {
 // Requirement 89.
 export const getMyWallet = () => api.get("/api/advising-students/me/wallet");
 
+// Requirement 90: list and record only the student's intended settlement path.
+export const getMyExtraHoursRequestsAwaitingChoice = () =>
+  api.get("/api/advising-students/me/extra-hours-requests");
+
+export const saveMyExtraHoursSettlementChoice = (requestId, settlementIntent) =>
+  api.patch(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/settlement-choice`, {
+    settlementIntent,
+  });
+
 // Requirement 57. Without a student ID the signed-in advising student's own
 // preferences are returned; the server rejects any other combination.
 const preferencesPath = (studentId) =>

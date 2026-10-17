@@ -104,6 +104,18 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 90: record the student's high-level settlement intent only.
+  validateExtraHoursSettlementChoiceParams: runValidation(
+    Joi.object({ requestId: objectId.required() }).required(),
+    "params",
+    "Invalid extra-hours request identifier."
+  ),
+  validateExtraHoursSettlementChoiceBody: runValidation(
+    Joi.object({
+      settlementIntent: Joi.string().valid("PAY_NOW", "NEXT_INSTALLMENT").required(),
+    }).required(),
+    "body"
+  ),
   validateAdvisingCourseParams: runValidation(
     Joi.object({
       studentId: studentId.required(),

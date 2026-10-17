@@ -206,6 +206,13 @@ const extraHoursRequestSchema = new mongoose.Schema(
       default: "NONE",
     },
 
+    // Requirement 90: the student's intended settlement path. This is only an
+    // intent; payment or deferred-charge confirmation records the final option.
+    settlementIntent: {
+      type: String,
+      enum: ["PAY_NOW", "NEXT_INSTALLMENT"],
+    },
+
     settlementOption: {
       type: String,
       enum: ["WALLET", "GATEWAY", "DEFERRED"],
