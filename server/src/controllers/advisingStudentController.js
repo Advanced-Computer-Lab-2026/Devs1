@@ -2,6 +2,7 @@ const Advisor = require("../models/Advisor");
 const {
   listAdvisingStudents,
   getAdvisingStudentDetails,
+  getAdvisingStudentSummary,
   createAdvisingDraft,
   getEligibleAdvisingCourses,
   addEligibleAdvisingCourse,
@@ -49,6 +50,21 @@ const getAdvisingStudent = async (req, res) => {
     if (!error.statusCode) console.error("Failed to load advising student:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to load the student's advising details.",
+    });
+  }
+};
+
+// Requirement 59: read-only advising summary for Advisors, Coordinators and
+// Administrators.
+const getAdvisingSummary = async (req, res) => {
+  try {
+    res.status(200).json(await getAdvisingStudentSummary(req.params.studentId, {
+      currentAdvisorId: req.advisor?._id,
+    }));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load advising summary:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the student's advising summary.",
     });
   }
 };
@@ -286,6 +302,7 @@ const requireActiveAdvisor = async (req, res, next) => {
 module.exports = {
   getAdvisingStudents,
   getAdvisingStudent,
+  getAdvisingSummary,
   createStudentDraft,
   getStudentEligibleCourses,
   addStudentDraftCourse,

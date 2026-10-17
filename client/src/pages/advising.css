@@ -201,6 +201,14 @@
   grid-template-columns: 2fr 1fr 2fr;
   gap: 20px;
 }
+.advising-overview-wide { grid-column: span 2; }
+/* Requirement 59: summary in the Coordinator and Administrator student dialog. */
+.advising-summary { margin: 4px 0 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.advising-summary .panel-title { margin-bottom: 12px; }
+.advising-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 24px; }
+.advising-summary-grid > div { min-width: 0; }
+.advising-summary-grid .bachelor-reasons { margin-top: 6px; }
+@media (max-width: 560px) { .advising-summary-grid { grid-template-columns: 1fr; } }
 
 .reason-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .reason-chip {
@@ -216,6 +224,7 @@
 
 @media (max-width: 720px) {
   .advising-overview { grid-template-columns: 1fr; }
+  .advising-overview-wide { grid-column: auto; }
   .requests-table { display: block; overflow-x: auto; }
 }
 

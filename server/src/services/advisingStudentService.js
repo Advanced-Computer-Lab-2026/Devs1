@@ -173,10 +173,10 @@ const PENDING_REQUEST_TYPES = {
 
 const ADVISING_REASONS = {
   PROBATION: "Probation",
-  MORE_THAN_TWO_FAILED_COURSES: "More than two failed courses",
+  MORE_THAN_TWO_FAILED_COURSES: "More than two failed courses in a season",
   UNATTENDED_COURSES: "Unattended courses",
-  UNDECLARED_MAJOR: "Undeclared major",
-  TRANSFER_STUDENT: "Transfer student",
+  UNDECLARED_MAJOR: "Undeclared CS or DMET major",
+  TRANSFER_STUDENT: "Transfer from another major or university",
 };
 
 const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
@@ -568,10 +568,64 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
     // created or updated.
     preferences,
     mandatoryCourses: getMandatoryCourseCandidates(allRecords, removals, term),
+    advisingSummary: await buildAdvisingSummary({ student, records: allRecords, row }),
     labels: {
       advisingReasons: ADVISING_REASONS,
       pendingRequestTypes: PENDING_REQUEST_TYPES,
     },
+  };
+};
+
+// Requirement 59: the advising reasons, system-calculated credit-hour
+// allowance, derived schedule status and bachelor-project eligibility. The
+// workflow comes from deriveWorkflow, so no one selects it manually.
+const buildAdvisingSummary = async ({ student, records, row }) => {
+  const allowance = calculateCreditHourAllowance(student, records);
+  const bachelor = await loadBachelorEligibility({ student, records });
+  return {
+    advisingReasons: (student.advisingReasons || []).map((value) => ({ value, label: ADVISING_REASONS[value] || value })),
+    creditHourAllowance: {
+      currentSemester: allowance.semester,
+      standardHours: allowance.normalHours,
+      allowedHours: allowance.hours,
+      probation: allowance.probation,
+      canReceiveIncrease: allowance.canReceiveIncrease,
+    },
+    workflow: row.workflow,
+    schedule: row.schedule,
+    bachelorProject: {
+      eligible: bachelor.eligible,
+      reasons: bachelor.reasons,
+      failedCourses: bachelor.failedCourses,
+    },
+  };
+};
+
+// Requirement 59: read-only summary for Advisors, Coordinators and
+// Administrators, by GUC student ID.
+const getAdvisingStudentSummary = async (studentId, { currentAdvisorId } = {}) => {
+  if (!STUDENT_ID_PATTERN.test(studentId || "")) {
+    throw httpError(400, "Student IDs use the XX-XXXXX format, for example 64-12345.");
+  }
+  const student = await Student.findOne({ studentId, studentType: "ADVISING" })
+    .populate("user", "fullName email accountStatus").lean();
+  if (!student || !student.user) throw httpError(404, `No advising student with ID ${studentId} was found.`);
+  const [term, records] = await Promise.all([
+    getCurrentActiveAcademicTerm(),
+    AcademicRecord.find({ student: student._id })
+      .populate("academicTerm", "academicYear season")
+      .populate("course", "code name courseType creditHours offeringSeasons").lean(),
+  ]);
+  const [row] = await buildAdvisingRows([student], term, currentAdvisorId);
+  return {
+    academicTerm: termSummary(term),
+    student: {
+      studentId: student.studentId,
+      fullName: student.user.fullName,
+      major: student.major,
+      currentSemester: student.currentSemester,
+    },
+    ...(await buildAdvisingSummary({ student, records, row })),
   };
 };
 
@@ -891,10 +945,15 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
 // Requirement 71: apply the documented standard allowance using the same
 // transcript GPA as advising details. Advising course selection starts at
 // semester 3; the student schema and other student workflows remain unchanged.
-const standardAllowanceForCourseAddition = (student, records) => {
+// Requirement 59: 34 hours for semesters 3-4, 30 for 5-6, 28 for 7 and 24
+// from 8 onward. Probation (GPA 3.70 or worse) gives 25% fewer hours, rounded
+// up, with no increase. No allowance is defined before semester 3.
+const normalAllowanceForSemester = (semester) =>
+  semester >= 8 ? 24 : semester === 7 ? 28 : semester >= 5 ? 30 : semester >= 3 ? 34 : null;
+
+const calculateCreditHourAllowance = (student, records) => {
   const semester = student.currentSemester;
-  const normalHours = semester >= 8 ? 24 : semester === 7 ? 28 : semester >= 5 ? 30 : semester >= 3 ? 34 : null;
-  if (normalHours === null) throw httpError(409, "Advising courses can only be added from semester 3 onward.");
+  const normalHours = normalAllowanceForSemester(semester);
   const gpa = calculateGpa(records.filter((record) => record.status !== "CURRENT" && record.academicTerm)
     .map((record) => ({
       courseKey: String(record.course?._id || record.course),
@@ -907,7 +966,19 @@ const standardAllowanceForCourseAddition = (student, records) => {
   const probation = gpa === null
     ? student.academicStanding === "PROBATION" || standingForGpa(student.gpa) === "PROBATION"
     : standingForGpa(gpa) === "PROBATION";
-  return { hours: probation ? Math.ceil(normalHours * 0.75) : normalHours, probation };
+  return {
+    semester,
+    normalHours,
+    hours: normalHours === null ? null : probation ? Math.ceil(normalHours * 0.75) : normalHours,
+    probation,
+    canReceiveIncrease: normalHours !== null && !probation,
+  };
+};
+
+const standardAllowanceForCourseAddition = (student, records) => {
+  const { hours, probation } = calculateCreditHourAllowance(student, records);
+  if (hours === null) throw httpError(409, "Advising courses can only be added from semester 3 onward.");
+  return { hours, probation };
 };
 
 // Requirement 60: the bachelor project uses the term's whole standard
@@ -1485,6 +1556,7 @@ const removeBachelorProject = (viewer, studentId, input) =>
 module.exports = {
   listAdvisingStudents,
   getAdvisingStudentDetails,
+  getAdvisingStudentSummary,
   deriveWorkflow,
   createAdvisingDraft,
   getEligibleAdvisingCourses,

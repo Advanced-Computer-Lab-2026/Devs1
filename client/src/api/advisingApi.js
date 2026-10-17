@@ -28,6 +28,10 @@ export const removeAdvisingDraftCourse = (studentId, academicTerm, courseId, ver
     { data: { academicTerm, version } }
   );
 
+// Requirement 59: read-only advising summary (also available to Administrators).
+export const getAdvisingSummary = (studentId) =>
+  api.get(`/api/advising-students/${encodeURIComponent(studentId)}/advising-summary`);
+
 // Requirement 60: the season must match the draft term; the version protects
 // against concurrent draft edits.
 export const addAdvisingBachelorProject = (studentId, academicTerm, season, version) =>

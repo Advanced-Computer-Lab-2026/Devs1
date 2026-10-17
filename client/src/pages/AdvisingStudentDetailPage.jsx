@@ -6,6 +6,7 @@ import { decideMandatoryCourseRemoval } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
 import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
+import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 
@@ -262,6 +263,19 @@ export default function AdvisingStudentDetailPage() {
                   <p className="cell-muted">Nothing blocking</p>
                 )}
               </div>
+              {/* Requirement 59: system-calculated allowance and eligibility. */}
+              {details.advisingSummary ? (
+                <>
+                  <div>
+                    <p className="detail-label">Credit-hour allowance</p>
+                    <CreditHourAllowance allowance={details.advisingSummary.creditHourAllowance} />
+                  </div>
+                  <div className="advising-overview-wide">
+                    <p className="detail-label">Bachelor project</p>
+                    <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} />
+                  </div>
+                </>
+              ) : null}
             </div>
           </section>
 

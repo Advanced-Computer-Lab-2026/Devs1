@@ -4,6 +4,7 @@ const { requireRole } = require("../middleware/roleMiddleware");
 const {
   getAdvisingStudents,
   getAdvisingStudent,
+  getAdvisingSummary,
   createStudentDraft,
   getStudentEligibleCourses,
   addStudentDraftCourse,
@@ -113,6 +114,17 @@ router.get(
   requireActiveAdvisor,
   validateAdvisingStudentParams,
   getAdvisingStudent
+);
+
+// Requirement 59: advising reason, credit-hour allowance, derived schedule
+// status and bachelor-project eligibility. Read-only, so Administrators may
+// view it; inactive or removed Advisors may not.
+router.get(
+  "/:studentId/advising-summary",
+  requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  getAdvisingSummary
 );
 
 // Requirement 62: create one open draft using the existing advising access

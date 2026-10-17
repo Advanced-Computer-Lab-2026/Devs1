@@ -14,6 +14,7 @@ import {
 import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
+import AdvisingSummary from "./AdvisingSummary";
 import "./coordinator.css";
 
 
@@ -510,6 +511,10 @@ export default function CoordinatorStudentsPage() {
               <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString() : "—"}</dd>
             </div>
           </dl>
+          {/* Requirement 59: advising summary for Coordinators and Administrators. */}
+          {selected.studentType === "ADVISING" ? (
+            <AdvisingSummary key={selected.studentId} studentId={selected.studentId} />
+          ) : null}
           {isCoordinator && selected.studentType === "ADVISING" ? (
             <form className="advisor-lookup-form" onSubmit={saveAdvisorAssignment}>
               <label>
