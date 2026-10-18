@@ -1,6 +1,7 @@
 const {
   submitMandatoryCourseRemoval,
   listMandatoryCourseRemovalRequests,
+  getMandatoryCourseRemovalRequest,
   decideMandatoryCourseRemoval,
 } = require("../services/mandatoryCourseRemovalService");
 
@@ -29,6 +30,18 @@ const listRemovalRequests = async (req, res) => {
   }
 };
 
+// Requirement 68: the details of one request selected from the list.
+const getRemovalRequest = async (req, res) => {
+  try {
+    res.status(200).json({ request: await getMandatoryCourseRemovalRequest(req.params.requestId) });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load mandatory-course removal request:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the removal request.",
+    });
+  }
+};
+
 // Requirement 69: only a successful committed decision is returned to the UI.
 const decideRemovalRequest = async (req, res) => {
   try {
@@ -47,4 +60,4 @@ const decideRemovalRequest = async (req, res) => {
   }
 };
 
-module.exports = { createRemovalRequest, listRemovalRequests, decideRemovalRequest };
+module.exports = { createRemovalRequest, listRemovalRequests, getRemovalRequest, decideRemovalRequest };

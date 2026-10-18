@@ -236,6 +236,94 @@ const listMandatoryCourseRemovalRequests = async (filters = {}) => {
   };
 };
 
+// Requirement 68: one request opened from the list, with what the Coordinator
+// needs to judge it: the student, the course's attempts, whether it is still
+// mandatory, and the unprocessed drafts an approval would change (the same
+// drafts requirement 69 updates).
+const getMandatoryCourseRemovalRequest = async (requestId) => {
+  if (typeof requestId !== "string" || !OBJECT_ID_PATTERN.test(requestId)) {
+    throw httpError(400, "A valid removal request identifier is required.");
+  }
+  const request = await MandatoryCourseRemovalRequest.findById(requestId)
+    .populate({ path: "student", select: "studentId user major currentSemester enrollmentStatus studentType",
+      populate: { path: "user", select: "fullName email accountStatus" } })
+    .populate({ path: "course", select: "code name creditHours" })
+    .populate({ path: "advisor", select: "user advisingSystemStatus", populate: { path: "user", select: "fullName email" } })
+    .populate({ path: "decidedBy", select: "fullName" })
+    .lean();
+  if (!request) throw httpError(404, "Mandatory-course removal request not found.");
+
+  const { student, course } = request;
+  let attempts = [];
+  let currentlyMandatory = false;
+  let affectedDrafts = [];
+  if (student && course) {
+    const [records, removals, schedules] = await Promise.all([
+      AcademicRecord.find({ student: student._id })
+        .populate("academicTerm", "academicYear season")
+        .populate("course", "code name courseType creditHours offeringSeasons")
+        .lean(),
+      MandatoryCourseRemovalRequest.find({ student: student._id, status: { $in: ["APPROVED", "PENDING"] } })
+        .sort({ decidedAt: 1, submittedAt: 1 }).lean(),
+      Schedule.find({ student: student._id, scheduleType: "ADVISING", status: { $ne: "PROCESSED" }, "entries.course": course._id })
+        .populate("academicTerm", "academicYear season").select("academicTerm status version").lean(),
+    ]);
+    attempts = records
+      .filter((record) => record.course && record.academicTerm && String(record.course._id) === String(course._id))
+      .sort((a, b) => compareAttempts(toAttempt(a), toAttempt(b)))
+      .map((record) => ({
+        academicYear: record.academicTerm.academicYear,
+        season: record.academicTerm.season,
+        attemptType: record.attemptType || "REGULAR",
+        status: record.status,
+        grade: record.grade || null,
+      }));
+    const validRecords = records.filter((record) => record.course && record.academicTerm);
+    currentlyMandatory = getMandatoryCourseCandidates(validRecords, removals, null).candidates
+      .some((candidate) => candidate.courseId === String(course._id));
+    affectedDrafts = schedules.map((schedule) => ({
+      scheduleId: String(schedule._id),
+      academicTerm: schedule.academicTerm ? {
+        academicYear: schedule.academicTerm.academicYear,
+        season: schedule.academicTerm.season,
+      } : null,
+      status: schedule.status,
+    }));
+  }
+
+  return {
+    id: String(request._id),
+    status: request.status,
+    reasonType: request.reasonType,
+    reasonTypeLabel: REASON_TYPE_LABELS[request.reasonType] || request.reasonType,
+    reason: request.reason,
+    submittedAt: request.submittedAt || request.createdAt,
+    decision: request.status === "PENDING" ? null : {
+      responseNote: request.responseNote || "",
+      decidedAt: request.decidedAt || null,
+      decidedBy: request.decidedBy?.fullName || null,
+    },
+    student: student ? {
+      studentId: student.studentId,
+      fullName: student.user?.fullName || "Unknown student",
+      email: student.user?.email || "",
+      studentType: student.studentType,
+      major: student.major || null,
+      currentSemester: student.currentSemester ?? null,
+      active: student.enrollmentStatus === "ACTIVE" && student.user?.accountStatus === "ACTIVE",
+    } : null,
+    course: course ? { courseId: String(course._id), code: course.code, name: course.name, creditHours: course.creditHours } : null,
+    advisor: request.advisor ? {
+      fullName: request.advisor.user?.fullName || "Unknown Advisor",
+      email: request.advisor.user?.email || "",
+      inAdvisingSystem: request.advisor.advisingSystemStatus === "ACTIVE",
+    } : null,
+    attempts,
+    currentlyMandatory,
+    affectedDrafts,
+  };
+};
+
 // Requirement 69: decide a pending removal and update its unprocessed drafts
 // atomically. A transaction retry rechecks the request's status, so a second
 // decision cannot overwrite the first or partially remove the course.
@@ -327,5 +415,6 @@ module.exports = {
   REMOVAL_REASON_TYPES,
   submitMandatoryCourseRemoval,
   listMandatoryCourseRemovalRequests,
+  getMandatoryCourseRemovalRequest,
   decideMandatoryCourseRemoval,
 };

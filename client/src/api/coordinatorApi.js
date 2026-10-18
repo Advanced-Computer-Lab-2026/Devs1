@@ -10,6 +10,9 @@ export const decideMandatoryCourseRemoval = (requestId, status, responseNote) =>
 // Requirements 65-67: list removal requests by search text, Advisor, status and submission dates.
 export const listMandatoryCourseRemovalRequests = (filters) =>
   api.get("/api/coordinator/mandatory-course-removal-requests", { params: filters });
+// Requirement 68: open the details of one request selected from the list.
+export const getMandatoryCourseRemovalRequest = (requestId) =>
+  api.get(`/api/coordinator/mandatory-course-removal-requests/${encodeURIComponent(requestId)}`);
 
 // Requirement 6 returns workflow summaries; requirements 7-8 pass search and
 // directory filter values through to the coordinator student index.

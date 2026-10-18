@@ -1,0 +1,186 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { getApiErrorMessage } from "../api/authApi";
+import { decideMandatoryCourseRemoval, getMandatoryCourseRemovalRequest } from "../api/coordinatorApi";
+import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
+import { seasonLabel } from "./advisingFormat";
+
+const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" };
+const ATTEMPT_LABELS = { REGULAR: "Regular exam", FIRST_MAKEUP: "First makeup", SECOND_MAKEUP: "Second makeup" };
+const formatDate = (value) => value ? new Date(value).toLocaleString() : "—";
+const termText = (term) => term ? `${seasonLabel(term.season)} ${term.academicYear}` : "Unknown term";
+
+// Requirement 68: the details of a removal request selected from the list.
+// Requirement 69: a pending request is decided here with the existing form.
+export default function MandatoryRemovalRequestDetails({ requestId, onClose, onDecided }) {
+  const [state, setState] = useState(null);
+  const [reload, setReload] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState({ text: "", type: "" });
+
+  useEffect(() => {
+    let cancelled = false;
+    getMandatoryCourseRemovalRequest(requestId)
+      .then((response) => { if (!cancelled) setState({ requestId, reload, request: response.data.request, message: "" }); })
+      .catch((error) => {
+        if (!cancelled) setState({ requestId, reload, request: null,
+          message: getApiErrorMessage(error, "Unable to load the removal request.") });
+      });
+    return () => { cancelled = true; };
+  }, [requestId, reload]);
+
+  useEffect(() => {
+    const closeOnEscape = (event) => { if (event.key === "Escape" && !saving) onClose(); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose, saving]);
+
+  const current = state?.requestId === requestId && state.reload === reload ? state : null;
+  const request = current?.request;
+
+  const handleDecision = async (id, status, responseNote) => {
+    if (saving) return;
+    setSaving(true);
+    setFeedback({ text: "", type: "" });
+    try {
+      const response = await decideMandatoryCourseRemoval(id, status, responseNote);
+      setFeedback({ text: response.data.message, type: "success" });
+      setReload((value) => value + 1);
+      onDecided();
+    } catch (error) {
+      setFeedback({ text: getApiErrorMessage(error, "Unable to save the removal decision."), type: "error" });
+      // Another Coordinator may have decided it first; show the saved state.
+      if (error.response?.status === 409) setReload((value) => value + 1);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="extra-hours-decision-overlay" onClick={() => { if (!saving) onClose(); }}>
+      <section className="admin-panel extra-hours-decision-dialog removal-request-details" role="dialog" aria-modal="true"
+        aria-labelledby="removal-request-details-title" onClick={(event) => event.stopPropagation()}>
+        <div className="panel-header">
+          <h2 className="panel-title" id="removal-request-details-title">
+            Removal request{request?.course ? ` · ${request.course.code}` : ""}
+          </h2>
+          <button className="secondary-button" type="button" onClick={onClose} disabled={saving}>Close</button>
+        </div>
+
+        {!current ? <p className="admin-hint loading-indicator">Loading request…</p> : null}
+        {current?.message ? <p className="feedback feedback-error" role="alert">{current.message}</p> : null}
+        {feedback.text ? (
+          <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>
+            {feedback.text}
+          </p>
+        ) : null}
+
+        {request ? (
+          <>
+            <dl className="removal-details-grid">
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <span className={`status-badge removal-status-${request.status.toLowerCase()}`}>
+                    {STATUS_LABELS[request.status] || request.status}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Student</dt>
+                <dd>
+                  {request.student ? (
+                    <>
+                      <Link className="extra-hours-student-link" to={`/advising/students/${encodeURIComponent(request.student.studentId)}`}>
+                        {request.student.fullName}
+                      </Link>
+                      <span className="cell-secondary">
+                        {request.student.studentId} · {request.student.major || "No major"} · Semester {request.student.currentSemester ?? "—"}
+                        {request.student.active ? "" : " · Inactive"}
+                      </span>
+                    </>
+                  ) : "Student unavailable"}
+                </dd>
+              </div>
+              <div>
+                <dt>Course</dt>
+                <dd>
+                  {request.course ? (
+                    <>
+                      <span className="mono">{request.course.code}</span> {request.course.name}
+                      <span className="cell-secondary">{request.course.creditHours} credit hours</span>
+                    </>
+                  ) : "Course unavailable"}
+                </dd>
+              </div>
+              <div>
+                <dt>Requested by</dt>
+                <dd>
+                  {request.advisor ? (
+                    <>
+                      {request.advisor.fullName}
+                      <span className="cell-secondary">
+                        {request.advisor.email}{request.advisor.inAdvisingSystem ? "" : " · no longer in the advising system"}
+                      </span>
+                    </>
+                  ) : "Advisor unavailable"}
+                  <span className="cell-secondary">Submitted {formatDate(request.submittedAt)}</span>
+                </dd>
+              </div>
+              <div className="removal-details-wide">
+                <dt>Reason</dt>
+                <dd>
+                  <strong>{request.reasonTypeLabel}</strong>
+                  <p className="removal-details-text">{request.reason}</p>
+                </dd>
+              </div>
+              <div className="removal-details-wide">
+                <dt>Attempts at this course</dt>
+                <dd>
+                  {request.attempts.length === 0 ? "No recorded attempts." : (
+                    <ul className="detail-list">
+                      {request.attempts.map((attempt, index) => (
+                        <li key={`${attempt.academicYear}-${attempt.season}-${attempt.attemptType}-${index}`}>
+                          <span className="detail-list-name">{termText(attempt)} · {ATTEMPT_LABELS[attempt.attemptType] || attempt.attemptType}</span>
+                          <span className="detail-list-meta">Grade {attempt.grade || "—"}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <span className="cell-secondary">
+                    {request.currentlyMandatory ? "The course is currently mandatory for this student." : "The course is not currently mandatory for this student."}
+                  </span>
+                </dd>
+              </div>
+              <div className="removal-details-wide">
+                <dt>Unprocessed drafts with this course</dt>
+                <dd>
+                  {request.affectedDrafts.length === 0 ? "None." :
+                    request.affectedDrafts.map((draft) => termText(draft.academicTerm)).join(", ")}
+                  {request.status === "PENDING" && request.affectedDrafts.length > 0 ? (
+                    <span className="cell-secondary">Approval removes the course from these drafts.</span>
+                  ) : null}
+                </dd>
+              </div>
+              {request.decision ? (
+                <div className="removal-details-wide">
+                  <dt>Decision</dt>
+                  <dd>
+                    <p className="removal-details-text">{request.decision.responseNote || "No response note."}</p>
+                    <span className="cell-secondary">
+                      {request.decision.decidedBy ? `${request.decision.decidedBy} · ` : ""}{formatDate(request.decision.decidedAt)}
+                    </span>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            {request.status === "PENDING" ? (
+              <MandatoryCourseRemovalDecision request={{ requestId: request.id, course: request.course }}
+                busy={saving} onDecision={handleDecision} />
+            ) : null}
+          </>
+        ) : null}
+      </section>
+    </div>
+  );
+}

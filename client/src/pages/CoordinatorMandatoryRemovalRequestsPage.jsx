@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { listMandatoryCourseRemovalRequests } from "../api/coordinatorApi";
 import AppPageShell from "./AppPageShell";
+import MandatoryRemovalRequestDetails from "./MandatoryRemovalRequestDetails";
 import "./coordinator.css";
 
 const initialFilters = { search: "", advisor: "", status: "", submittedFrom: "", submittedTo: "" };
@@ -15,7 +16,8 @@ const endOfDay = (value) => new Date(`${value}T23:59:59.999`).toISOString();
 
 // Requirements 65-67: Coordinators list mandatory-course removal requests,
 // search them by student ID, course code or Advisor name/GUC email, and filter
-// them by Advisor, status and submission date.
+// them by Advisor, status and submission date. Requirement 68: selecting a
+// result opens its details without losing the search or filters.
 export default function CoordinatorMandatoryRemovalRequestsPage() {
   const [filters, setFilters] = useState(initialFilters);
   const [requests, setRequests] = useState([]);
@@ -23,6 +25,8 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
   const [advisors, setAdvisors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
   const invalidRange = Boolean(filters.submittedFrom && filters.submittedTo && filters.submittedTo < filters.submittedFrom);
 
@@ -56,7 +60,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
     }, filters.search ? 250 : 0);
 
     return () => window.clearTimeout(timer);
-  }, [filters, invalidRange]);
+  }, [filters, invalidRange, reloadKey]);
 
   const updateFilter = (event) => {
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
@@ -140,11 +144,12 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                   <th>Reason</th>
                   <th>Status</th>
                   <th>Submitted</th>
+                  <th>Details</th>
                 </tr>
               </thead>
               <tbody>
                 {requests.map((request) => (
-                  <tr key={request.id}>
+                  <tr key={request.id} className={request.id === selectedId ? "is-selected" : undefined}>
                     <td>
                       {request.student ? (
                         <>
@@ -185,6 +190,13 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                       ) : null}
                     </td>
                     <td className="cell-nowrap">{formatDate(request.submittedAt)}</td>
+                    <td>
+                      <button className="secondary-button extra-hours-review-button" type="button"
+                        aria-label={`View details of the ${request.course?.code || "course"} removal request for ${request.student?.studentId || "this student"}`}
+                        onClick={() => setSelectedId(request.id)}>
+                        View details
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -192,6 +204,10 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
           </div>
         )}
       </section>
+      {selectedId ? (
+        <MandatoryRemovalRequestDetails requestId={selectedId} onClose={() => setSelectedId("")}
+          onDecided={() => setReloadKey((value) => value + 1)} />
+      ) : null}
     </AppPageShell>
   );
 }
