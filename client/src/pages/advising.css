@@ -232,14 +232,18 @@
    the theme tokens so they read correctly in both themes. */
 .filter-clear .secondary-button,
 .page-heading-actions .secondary-button,
-.bachelor-project .secondary-button {
+.bachelor-project .secondary-button,
+.eligible-courses-table .secondary-button,
+.mandatory-table .secondary-button {
   border: 1px solid var(--line);
   background: var(--ui-panel-raised, var(--surface));
   color: var(--ink);
 }
 .filter-clear .secondary-button:not(:disabled):hover,
 .page-heading-actions .secondary-button:hover,
-.bachelor-project .secondary-button:not(:disabled):hover {
+.bachelor-project .secondary-button:not(:disabled):hover,
+.eligible-courses-table .secondary-button:not(:disabled):hover,
+.mandatory-table .secondary-button:not(:disabled):hover {
   border-color: var(--blue);
   color: var(--blue);
 }
@@ -325,6 +329,9 @@
   font: inherit;
 }
 .removal-decision-form textarea { resize: vertical; }
+/* Requirement 64: the Advisor's removal request form. */
+.removal-request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mandatory-table .secondary-button:disabled { cursor: default; opacity: 0.5; }
 
 /* Requirement 70: keep the eligibility list consistent with advising tables. */
 .eligible-courses-intro { margin-top: 10px; }
@@ -343,6 +350,9 @@
 .eligible-courses-table { margin-top: 12px; }
 .eligible-courses-table td { vertical-align: top; }
 .eligible-courses-table .num { text-align: right; }
+.eligible-courses-table .secondary-button:disabled { cursor: default; opacity: 0.5; }
+/* Requirement 63: mandatory courses are listed above the other courses. */
+.eligible-courses-subheading { margin: 18px 0 0; }
 .extra-hours-request { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
 .extra-hours-course-list { display: grid; gap: 8px; margin: 14px 0; }
 .extra-hours-course {

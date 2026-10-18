@@ -21,6 +21,18 @@ export const addAdvisingDraftCourse = (studentId, academicTerm, courseOffering, 
     academicTerm, courseOffering, version,
   });
 
+// Requirement 63: mandatory courses are selected like requirement 71 courses.
+export const addAdvisingDraftMandatoryCourse = (studentId, academicTerm, courseOffering, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/mandatory-courses`, {
+    academicTerm, courseOffering, version,
+  });
+
+// Requirement 64: the Advisor and request status are set by the server.
+export const requestMandatoryCourseRemoval = (studentId, courseId, reasonType, reason) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/mandatory-course-removal-requests`, {
+    courseId, reasonType, reason,
+  });
+
 // Requirement 72: draft version protects removals from overwriting concurrent edits.
 export const removeAdvisingDraftCourse = (studentId, academicTerm, courseId, version) =>
   api.delete(

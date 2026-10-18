@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
-import { createAdvisingDraft, getAdvisingStudent } from "../api/advisingApi";
+import { createAdvisingDraft, getAdvisingStudent, requestMandatoryCourseRemoval } from "../api/advisingApi";
 import { decideMandatoryCourseRemoval } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
 import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
+import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel from "./BachelorProjectPanel";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
@@ -64,6 +65,7 @@ export default function AdvisingStudentDetailPage() {
   const location = useLocation();
   const { user } = useAuth();
   const isCoordinator = user?.role === "COORDINATOR";
+  const isAdvisor = user?.role === "ADVISOR";
   const [details, setDetails] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -73,6 +75,10 @@ export default function AdvisingStudentDetailPage() {
   // Requirement 69: show the committed decision even after its pending row disappears.
   const [savingDecision, setSavingDecision] = useState(false);
   const [decisionFeedback, setDecisionFeedback] = useState({ text: "", type: "" });
+  // Requirement 64: one removal request form open at a time.
+  const [removalCourseId, setRemovalCourseId] = useState("");
+  const [submittingRemoval, setSubmittingRemoval] = useState(false);
+  const [removalFeedback, setRemovalFeedback] = useState({ text: "", type: "" });
 
   useEffect(() => {
     let cancelled = false;
@@ -150,6 +156,32 @@ export default function AdvisingStudentDetailPage() {
       setDecisionFeedback({ text: getApiErrorMessage(error, "Unable to save the removal decision."), type: "error" });
     } finally {
       setSavingDecision(false);
+    }
+  };
+
+  // Requirement 64: a committed request is reported even if the refresh that
+  // shows it as pending fails.
+  const handleRemovalRequest = async (courseId, reasonType, reason) => {
+    if (submittingRemoval || !isAdvisor) return;
+    setSubmittingRemoval(true);
+    setRemovalFeedback({ text: "", type: "" });
+    try {
+      const response = await requestMandatoryCourseRemoval(studentId, courseId, reasonType, reason);
+      setRemovalCourseId("");
+      setRemovalFeedback({ text: response.data.message, type: "success" });
+      try {
+        const refreshed = await getAdvisingStudent(studentId);
+        setDetails((current) => current?.student?.studentId === studentId ? refreshed.data : current);
+      } catch {
+        setRemovalFeedback({
+          text: `${response.data.message} Reload the student's details to see the latest state.`,
+          type: "success",
+        });
+      }
+    } catch (error) {
+      setRemovalFeedback({ text: getApiErrorMessage(error, "Unable to submit the removal request."), type: "error" });
+    } finally {
+      setSubmittingRemoval(false);
     }
   };
 
@@ -382,8 +414,14 @@ export default function AdvisingStudentDetailPage() {
             </div>
             <p className="detail-note mandatory-intro">
               Failed and unattended courses must be included in the draft schedule before any other
-              course, unless a removal is approved. Courses not listed here are not mandatory.
+              course, unless a removal is approved. Courses not listed here are not mandatory. Add them to
+              the draft from the course list below.
             </p>
+            {removalFeedback.text ? (
+              <p className={`feedback feedback-${removalFeedback.type}`} role={removalFeedback.type === "error" ? "alert" : "status"}>
+                {removalFeedback.text}
+              </p>
+            ) : null}
             {details.mandatoryCourses.candidates.length === 0 ? (
               <p className="admin-hint">This student has no failed or unattended courses to repeat.</p>
             ) : (
@@ -396,6 +434,7 @@ export default function AdvisingStudentDetailPage() {
                     <th scope="col">Last attempt</th>
                     <th scope="col" className="num">Hours</th>
                     <th scope="col">This term</th>
+                    {isAdvisor ? <th scope="col">Removal</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -428,6 +467,24 @@ export default function AdvisingStudentDetailPage() {
                             ? "Offered"
                             : `Not offered in ${term ? seasonLabel(term.season) : "this term"}`}
                       </td>
+                      {/* Requirement 64: Advisors ask the Coordinator to remove the course. */}
+                      {isAdvisor ? (
+                        <td>
+                          {course.removalPending ? (
+                            <span className="cell-secondary">Awaiting Coordinator decision</span>
+                          ) : removalCourseId === course.courseId ? (
+                            <MandatoryCourseRemovalRequestForm course={course} busy={submittingRemoval}
+                              onSubmit={handleRemovalRequest} onCancel={() => setRemovalCourseId("")} />
+                          ) : (
+                            <button className="secondary-button" type="button"
+                              aria-label={`Request removal of ${course.code}`}
+                              disabled={submittingRemoval || Boolean(removalCourseId)}
+                              onClick={() => { setRemovalFeedback({ text: "", type: "" }); setRemovalCourseId(course.courseId); }}>
+                              Request removal
+                            </button>
+                          )}
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

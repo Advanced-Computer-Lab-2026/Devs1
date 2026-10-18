@@ -4,12 +4,236 @@ const Student = require("../models/Student");
 const Advisor = require("../models/Advisor");
 const Course = require("../models/Course");
 const Schedule = require("../models/Schedule");
+const AcademicRecord = require("../models/AcademicRecord");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const { getMandatoryCourseCandidates } = require("./advisingStudentService");
+const { compareAttempts, isPassingGrade } = require("./gpaService");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+};
+
+const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
+const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Requirement 64: the cases an Advisor may give for a new request. OTHER stays
+// valid only for requests recorded before these cases were enforced.
+const REMOVAL_REASON_TYPES = {
+  MAKEUP_ELIGIBILITY: "Makeup eligibility",
+  DEFERRAL_OVER_157_HOURS: "Deferral after more than 157 completed hours",
+  RESTRICTED_PAIR_CONFLICT: "Restricted CS, Math or Physics pair",
+};
+const REASON_TYPE_LABELS = { ...REMOVAL_REASON_TYPES, OTHER: "Other" };
+const DEFERRAL_COMPLETED_HOURS = 157;
+const RESTRICTED_PAIR_COURSE_CODE = /^(CSEN|CSIS|MATH|PHYS[PT]?)\s/i;
+
+const termKey = (record) => `${record.academicTerm.academicYear}|${record.academicTerm.season}`;
+const toAttempt = (record) => ({
+  academicYear: record.academicTerm.academicYear,
+  season: record.academicTerm.season,
+  attemptType: record.attemptType || "REGULAR",
+});
+
+// Requirement 64: a first makeup always follows a failed exam (F, not FA), and
+// a second makeup is available only when one or two courses of that term are
+// still failed after the first makeup, as the transcript rules require.
+const makeupEligibilityProblem = (records, courseId) => {
+  const attempts = records.filter((record) => record.status !== "CURRENT" && String(record.course._id) === courseId);
+  const latest = attempts.reduce((a, b) => (compareAttempts(toAttempt(a), toAttempt(b)) >= 0 ? a : b));
+  if (latest.status === "UNATTENDED" || latest.grade === "FA") return "An unattended (FA) course has no makeup.";
+  const attemptType = latest.attemptType || "REGULAR";
+  if (attemptType === "REGULAR") return "";
+  if (attemptType === "SECOND_MAKEUP") return "The student has already taken both makeups for this course.";
+
+  const gradesByCourse = new Map();
+  for (const record of records) {
+    if (record.status === "CURRENT" || termKey(record) !== termKey(latest)) continue;
+    const key = String(record.course._id);
+    gradesByCourse.set(key, { ...gradesByCourse.get(key), [record.attemptType || "REGULAR"]: record.grade });
+  }
+  const failedAfterFirstMakeup = [...gradesByCourse.values()].filter((grades) =>
+    grades.REGULAR === "F" && (grades.FIRST_MAKEUP === undefined || grades.FIRST_MAKEUP === "F")).length;
+  return failedAfterFirstMakeup >= 1 && failedAfterFirstMakeup <= 2 ? "" :
+    `A second makeup is only available with one or two failed courses after the first makeup; the student has ${failedAfterFirstMakeup}.`;
+};
+
+// Each passed course counts once, with the hours recorded for it.
+const completedCreditHours = (records) => {
+  const hours = new Map();
+  for (const record of records) {
+    if (record.status === "CURRENT" || (record.status !== "COMPLETED" && !isPassingGrade(record.grade))) continue;
+    hours.set(String(record.course._id), Number(record.creditHours ?? record.course.creditHours) || 0);
+  }
+  return [...hours.values()].reduce((total, value) => total + value, 0);
+};
+
+// Requirement 64: an active Advisor asks to remove one of an advising
+// student's current mandatory courses. Each case is checked against what the
+// transcript and catalogue can prove; the Coordinator judges the explanation.
+const submitMandatoryCourseRemoval = async (viewer, studentId, input) => {
+  if (viewer?.role !== "ADVISOR") throw httpError(403, "Only Advisors can request the removal of a mandatory course.");
+  if (!STUDENT_ID_PATTERN.test(studentId || "")) {
+    throw httpError(400, "Student IDs use the XX-XXXXX format, for example 64-12345.");
+  }
+  const { courseId, reasonType, reason } = input || {};
+  if (typeof courseId !== "string" || !OBJECT_ID_PATTERN.test(courseId) ||
+      !Object.hasOwn(REMOVAL_REASON_TYPES, reasonType || "") || typeof reason !== "string" ||
+      !reason.trim() || reason.trim().length > 2000) {
+    throw httpError(400, "A mandatory course, one of the listed reasons and an explanation of 1 to 2000 characters are required.");
+  }
+
+  const staff = await User.findById(viewer.id).select("role accountStatus").lean();
+  if (!staff || staff.role !== "ADVISOR" || staff.accountStatus !== "ACTIVE") {
+    throw httpError(403, "An active Advisor account is required.");
+  }
+  const advisor = await Advisor.findOne({ user: staff._id, advisingSystemStatus: "ACTIVE" }).select("_id").lean();
+  if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
+
+  const student = await Student.findOne({ studentId, studentType: "ADVISING" })
+    .populate("user", "role accountStatus").lean();
+  if (!student || student.user?.role !== "STUDENT") throw httpError(404, `No advising student with ID ${studentId} was found.`);
+  if (student.enrollmentStatus !== "ACTIVE" || student.user.accountStatus !== "ACTIVE") {
+    throw httpError(409, "Removal requests cannot be made for an inactive student.");
+  }
+
+  const [records, removals] = await Promise.all([
+    AcademicRecord.find({ student: student._id })
+      .populate("academicTerm", "academicYear season")
+      .populate("course", "code name courseType creditHours offeringSeasons")
+      .lean(),
+    MandatoryCourseRemovalRequest.find({ student: student._id, status: { $in: ["APPROVED", "PENDING"] } })
+      .sort({ decidedAt: 1, submittedAt: 1 }).lean(),
+  ]);
+  if (records.some((record) => !record.course || !record.academicTerm)) {
+    throw httpError(409, "The academic history contains an invalid course or term reference and must be corrected before requesting a removal.");
+  }
+  const candidate = getMandatoryCourseCandidates(records, removals, null).candidates
+    .find((course) => course.courseId === courseId.toLowerCase());
+  if (!candidate) throw httpError(409, "This course is not currently mandatory for the student.");
+  if (candidate.removalPending) {
+    throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");
+  }
+
+  let problem = "";
+  if (reasonType === "MAKEUP_ELIGIBILITY") problem = makeupEligibilityProblem(records, candidate.courseId);
+  if (reasonType === "DEFERRAL_OVER_157_HOURS") {
+    const completed = completedCreditHours(records);
+    if (completed <= DEFERRAL_COMPLETED_HOURS) {
+      problem = `Deferral requires more than ${DEFERRAL_COMPLETED_HOURS} completed credit hours; the student has completed ${completed}.`;
+    }
+  }
+  if (reasonType === "RESTRICTED_PAIR_CONFLICT" && !RESTRICTED_PAIR_COURSE_CODE.test(candidate.code)) {
+    problem = "Restricted pairs apply only to CS, Math or Physics courses.";
+  }
+  if (problem) throw httpError(409, problem);
+
+  let request;
+  try {
+    request = await MandatoryCourseRemovalRequest.create({
+      student: student._id,
+      advisor: advisor._id,
+      course: candidate.courseId,
+      reasonType,
+      reason: reason.trim(),
+      status: "PENDING",
+      submittedAt: new Date(),
+    });
+  } catch (error) {
+    if (error?.code === 11000) {
+      throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");
+    }
+    throw error;
+  }
+  return {
+    requestId: String(request._id),
+    studentId: student.studentId,
+    course: { courseId: candidate.courseId, code: candidate.code, name: candidate.name },
+    reasonType: request.reasonType,
+    reasonTypeLabel: REASON_TYPE_LABELS[request.reasonType],
+    reason: request.reason,
+    status: request.status,
+    submittedAt: request.submittedAt,
+  };
+};
+
+// Requirements 65-67: every removal request, newest first, narrowed by a
+// search on student ID, course code or Advisor name/GUC email, and by
+// Advisor, status and submission date.
+const listMandatoryCourseRemovalRequests = async (filters = {}) => {
+  const query = {};
+  if (filters.status) query.status = filters.status;
+  if (filters.advisor) query.advisor = filters.advisor;
+  if (filters.submittedFrom || filters.submittedTo) {
+    query.submittedAt = {
+      ...(filters.submittedFrom ? { $gte: new Date(filters.submittedFrom) } : {}),
+      ...(filters.submittedTo ? { $lte: new Date(filters.submittedTo) } : {}),
+    };
+  }
+  const search = typeof filters.search === "string" ? filters.search.trim() : "";
+  if (search) {
+    const expression = new RegExp(escapeRegex(search), "i");
+    // Course codes are matched with or without the space, e.g. "CSEN701".
+    const codeExpression = new RegExp(search.replace(/\s+/g, "").split("").map(escapeRegex).join("\\s*"), "i");
+    const [studentIds, courseIds, advisorUserIds] = await Promise.all([
+      Student.find({ studentId: expression }).distinct("_id"),
+      Course.find({ code: codeExpression }).distinct("_id"),
+      User.find({ role: "ADVISOR", $or: [{ fullName: expression }, { email: expression }] }).distinct("_id"),
+    ]);
+    const advisorIds = advisorUserIds.length ? await Advisor.find({ user: { $in: advisorUserIds } }).distinct("_id") : [];
+    query.$or = [{ student: { $in: studentIds } }, { course: { $in: courseIds } }, { advisor: { $in: advisorIds } }];
+  }
+
+  const [rows, requestAdvisorIds, activeAdvisorIds, total] = await Promise.all([
+    MandatoryCourseRemovalRequest.find(query)
+      .sort({ submittedAt: -1, _id: -1 })
+      .populate({ path: "student", select: "studentId user", populate: { path: "user", select: "fullName" } })
+      .populate({ path: "course", select: "code name" })
+      .populate({ path: "advisor", select: "user", populate: { path: "user", select: "fullName email" } })
+      .populate({ path: "decidedBy", select: "fullName" })
+      .lean(),
+    MandatoryCourseRemovalRequest.distinct("advisor"),
+    Advisor.find({ advisingSystemStatus: "ACTIVE" }).distinct("_id"),
+    MandatoryCourseRemovalRequest.estimatedDocumentCount(),
+  ]);
+  // The Advisor filter lists every active Advisor plus anyone who submitted a
+  // request, so every listed request can be filtered by its Advisor.
+  const advisorOptions = await Advisor.find({ _id: { $in: [...requestAdvisorIds, ...activeAdvisorIds] } })
+    .populate("user", "fullName email").lean();
+
+  return {
+    total,
+    requests: rows.map((request) => ({
+      id: String(request._id),
+      student: request.student ? {
+        studentId: request.student.studentId,
+        fullName: request.student.user?.fullName || "Unknown student",
+      } : null,
+      course: request.course ? { code: request.course.code, name: request.course.name } : null,
+      advisor: request.advisor ? {
+        id: String(request.advisor._id),
+        fullName: request.advisor.user?.fullName || "Unknown Advisor",
+        email: request.advisor.user?.email || "",
+      } : null,
+      reasonType: request.reasonType,
+      reasonTypeLabel: REASON_TYPE_LABELS[request.reasonType] || request.reasonType,
+      reason: request.reason,
+      status: request.status,
+      responseNote: request.responseNote || "",
+      submittedAt: request.submittedAt || request.createdAt,
+      decidedAt: request.decidedAt || null,
+      decidedBy: request.decidedBy?.fullName || null,
+    })),
+    filterOptions: {
+      advisors: advisorOptions
+        .filter((advisor) => advisor.user)
+        .map((advisor) => ({ id: String(advisor._id), fullName: advisor.user.fullName, email: advisor.user.email }))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName)),
+      reasonTypes: Object.entries(REASON_TYPE_LABELS).map(([value, label]) => ({ value, label })),
+    },
+  };
 };
 
 // Requirement 69: decide a pending removal and update its unprocessed drafts
@@ -99,4 +323,9 @@ const decideMandatoryCourseRemoval = async (viewer, requestId, decision) => {
   return result;
 };
 
-module.exports = { decideMandatoryCourseRemoval };
+module.exports = {
+  REMOVAL_REASON_TYPES,
+  submitMandatoryCourseRemoval,
+  listMandatoryCourseRemovalRequests,
+  decideMandatoryCourseRemoval,
+};

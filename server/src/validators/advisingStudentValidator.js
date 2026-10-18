@@ -85,6 +85,18 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 64: the Advisor, student and request status are server-owned;
+  // "OTHER" is kept only for requests recorded before the listed cases.
+  validateMandatoryRemovalRequestBody: runValidation(
+    Joi.object({
+      courseId: objectId.required(),
+      reasonType: Joi.string()
+        .valid("MAKEUP_ELIGIBILITY", "DEFERRAL_OVER_157_HOURS", "RESTRICTED_PAIR_CONFLICT")
+        .required(),
+      reason: Joi.string().trim().min(1).max(2000).required(),
+    }).required(),
+    "body"
+  ),
   // Requirement 72: course identity comes from the route; schedule state stays server-owned.
   validateRemoveAdvisingCourseBody: runValidation(
     Joi.object({

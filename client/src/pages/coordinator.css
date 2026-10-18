@@ -48,10 +48,24 @@
   border-radius: 8px; background: var(--ui-panel-raised, #1b2327); color: var(--ui-text, #f4f7f8); font: inherit;
 }
 .extra-hours-reset { min-height: 42px; }
+/* The shared .secondary-button keeps a light background in dark mode; use the
+   theme tokens so the filter bar's button reads in both themes. */
+.extra-hours-filters .secondary-button {
+  border: 1px solid var(--ui-line, #35434a);
+  background: var(--ui-panel-raised, #1b2327);
+  color: var(--ui-text, #f4f7f8);
+}
+.extra-hours-filters .secondary-button:hover { border-color: var(--ui-accent, #4772d9); color: var(--ui-accent, #4772d9); }
 .extra-hours-request-table { min-width: 1500px; }
 .extra-hours-course-detail { display: block; margin-bottom: 3px; }
 .extra-hours-student-link { display: block; color: inherit; text-decoration: none; }
 .extra-hours-student-link:hover { color: var(--ui-accent, #4772d9); text-decoration: underline; }
+/* Requirements 65-67: mandatory-course removal requests. */
+.removal-request-table { min-width: 1100px; }
+.removal-request-reason { max-width: 340px; white-space: normal; }
+.removal-status-pending { background: #fdf0e3; color: #9a6320; }
+.removal-status-approved { background: #e6f6ef; color: #287e5e; }
+.removal-status-rejected { background: #fdecec; color: #b54252; }
 .extra-hours-review-button { min-height: 38px; padding: 7px 12px; white-space: nowrap; }
 .extra-hours-decision-overlay {
   position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center;

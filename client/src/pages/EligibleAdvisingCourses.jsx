@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   addAdvisingDraftCourse,
+  addAdvisingDraftMandatoryCourse,
   getEligibleAdvisingCourses,
   removeAdvisingDraftCourse,
   requestAdvisingExtraHours,
@@ -9,6 +10,8 @@ import { getAcademicTerms } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { COURSE_TYPE_LABELS, formatHours, termLabel } from "./advisingFormat";
 import BachelorOfferingChoices from "./BachelorOfferingChoices";
+
+const MANDATORY_REASON_LABELS = { FAILED: "Failed", UNATTENDED: "Unattended" };
 
 // Requirement 70: keep course eligibility separate from the existing details
 // flow, and discard responses for a previous student, term or details snapshot.
@@ -77,19 +80,24 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const selection = data?.selection;
   const feedback = additionFeedback?.academicTermId === selectedTermId ? additionFeedback : null;
   const selectedCourses = data?.selectedCourses || [];
+  // Requirement 63: mandatory courses have their own list, selected first.
+  const mandatoryCourses = data?.mandatoryCourses || [];
+  const mandatoryPending = mandatoryCourses.some((course) => course.selectable && !course.inDraft);
   const displayedCourses = [...(data?.courses || [])];
   for (const selectedCourse of selectedCourses) {
-    if (!displayedCourses.some((course) => course.courseId === selectedCourse.courseId)) {
+    if (!displayedCourses.some((course) => course.courseId === selectedCourse.courseId) &&
+        !mandatoryCourses.some((course) => course.courseId === selectedCourse.courseId)) {
       displayedCourses.push({ ...selectedCourse, semester: null });
     }
   }
 
-  const handleAddCourse = async (course) => {
+  const handleAddCourse = async (course, { mandatory = false } = {}) => {
     if (addingCourse || removingCourse || !selection?.canAddCourses) return;
     setAddingCourse(course.courseOfferingId);
     setAdditionFeedback(null);
     try {
-      const response = await addAdvisingDraftCourse(studentId, selectedTermId, course.courseOfferingId, selection.draft.version);
+      const addCourse = mandatory ? addAdvisingDraftMandatoryCourse : addAdvisingDraftCourse;
+      const response = await addCourse(studentId, selectedTermId, course.courseOfferingId, selection.draft.version);
       setCoursesState((current) => {
         // A concurrent removal decision may already have refreshed the panel,
         // or that refresh may have failed. Preserve a newer result or error.
@@ -106,8 +114,10 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               name: course.name,
               courseType: course.courseType,
               creditHours: course.creditHours,
-              isMandatory: false,
+              isMandatory: mandatory,
             }],
+            mandatoryCourses: (current.data.mandatoryCourses || []).map((item) =>
+              item.courseId === course.courseId ? { ...item, inDraft: true } : item),
             selection: { ...current.data.selection, draft: response.data.draft },
           },
         };
@@ -189,7 +199,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       <p className="detail-note eligible-courses-intro">
         Courses follow the student's recorded semester progression, completed prerequisites and published
         offerings for the selected term. Selected draft courses also appear here so they can be removed.
-        Mandatory courses are shown separately above.
+        Mandatory courses offered this term are listed first and must be added before other courses.
       </p>
       {!termsReady ? <p className="admin-hint loading-indicator">Loading academic terms...</p> : null}
       {termsMessage ? (
@@ -246,6 +256,64 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               </p>
             </>
           ) : null}
+          {/* Requirement 63: mandatory courses are selected before other courses
+              and use the same allowance and extra-hours rules. */}
+          {mandatoryCourses.length > 0 ? (
+            <>
+              <h3 className="detail-label eligible-courses-subheading">Mandatory courses</h3>
+              {mandatoryPending && selection?.canAddCourses ? (
+                <p className="admin-hint">Add the mandatory courses offered this term before any other course.</p>
+              ) : null}
+              <table className="group-table eligible-courses-table mandatory-selection-table">
+                <caption className="visually-hidden">
+                  Mandatory courses for {termLabel(data.academicTerm)}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Course</th>
+                    <th scope="col">Why mandatory</th>
+                    <th scope="col" className="num">Hours</th>
+                    {selection?.draft?.status === "DRAFT" ? <th scope="col">Draft selection</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {mandatoryCourses.map((course) => (
+                    <tr key={course.courseId}>
+                      <td>
+                        <span className="mandatory-badge">Mandatory</span>
+                        <span className="mono">{course.code}</span>
+                        <span className="cell-secondary">{course.name}</span>
+                      </td>
+                      <td>
+                        {course.reasons.map((reason) => MANDATORY_REASON_LABELS[reason] || reason).join(" and ")}
+                        {course.removalPending ? (
+                          <span className="cell-secondary">Removal requested, awaiting Coordinator decision</span>
+                        ) : null}
+                      </td>
+                      <td className="num">{formatHours(course.creditHours)}</td>
+                      {selection?.draft?.status === "DRAFT" ? (
+                        <td>
+                          {course.inDraft ? (
+                            <span className="cell-secondary">In draft</span>
+                          ) : !course.selectable ? (
+                            <span className="cell-secondary">{course.unavailableReason}</span>
+                          ) : (
+                            <button className="secondary-button" type="button"
+                              aria-label={`Add mandatory ${course.code} to draft`}
+                              disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
+                              onClick={() => handleAddCourse(course, { mandatory: true })}>
+                              {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
+                            </button>
+                          )}
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <h3 className="detail-label eligible-courses-subheading">Other courses</h3>
+            </>
+          ) : null}
           <p className="section-meta eligible-courses-summary">
             {termLabel(data.academicTerm)} · {data.count} eligible course{data.count === 1 ? "" : "s"}
           </p>
@@ -291,7 +359,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                         ) : (
                           <button className="secondary-button" type="button"
                             aria-label={`Add ${course.code} to draft`}
-                            disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
+                            disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses || mandatoryPending}
                             onClick={() => handleAddCourse(course)}>
                             {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
                           </button>

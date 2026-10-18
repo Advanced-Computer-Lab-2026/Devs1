@@ -64,6 +64,12 @@ export default function HomePage() {
             <Link to="/coordinator/extra-hours-requests" className="admin-nav-button">View Requests <span>→</span></Link>
           </div>
         ) : null}
+        {isCoordinator ? (
+          <div className="admin-action-card">
+            <div><h3>Mandatory-course removals</h3><p>Review removal requests and search or filter them by student, course, Advisor, status, and submission date.</p></div>
+            <Link to="/coordinator/mandatory-course-removal-requests" className="admin-nav-button">View Requests <span>→</span></Link>
+          </div>
+        ) : null}
         {(isAdministrator || isCoordinator) ? (
           <div className="admin-action-card">
             <div><h3>Standard Schedule Templates</h3><p>Configure standard weekly schedule templates, course offerings, and assign normal students.</p></div>

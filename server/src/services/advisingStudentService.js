@@ -811,6 +811,51 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
   };
 };
 
+// Requirements 63 and 83: the published offering through which a mandatory
+// course can be repeated in the selected term. The prerequisites were met when
+// the course was first taken, so only the offering's faculty, major and cohort
+// decide, for both mandatory selection and repeated-course extra hours.
+const mandatoryCourseOffering = ({ student, offerings }, candidate) => {
+  const offering = (offerings || []).find((item) => item.course && String(item.course._id) === candidate.courseId);
+  if (!offering?.instructors?.length || !offering.groups?.length) return null;
+  const { course } = offering;
+  if (course.faculty !== student.faculty || (course.majors?.length && !course.majors.includes(student.major)) ||
+      !(offering.eligibleGroups || []).some((group) =>
+        group.major === student.major && group.semester <= student.currentSemester)) return null;
+  return offering;
+};
+
+// Requirement 63: every mandatory candidate, whether it is in the draft and,
+// when it cannot be selected for the selected term, why. Only selectable
+// courses have to be chosen before other courses.
+const buildMandatoryCourseSelection = (context) => {
+  const inDraft = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
+  const takenWithProject = bachelorProjectTakenInTerm(context.schedule, context.term);
+  return getMandatoryCourseCandidates(context.records, context.removals, context.term).candidates.map((candidate) => {
+    const offering = mandatoryCourseOffering(context, candidate);
+    let unavailableReason = "";
+    if (candidate.inCurrentRegistration) unavailableReason = "Already being repeated in the current registration.";
+    else if (!offering || buildCurriculumWarnings(offering.course, offering.groups, offering.eligibleGroups).length) {
+      unavailableReason = "No published offering for the student's major in this term.";
+    } else if (takenWithProject && !bachelorCompanionCategory(offering.course)) {
+      unavailableReason = "Only core and humanities courses can be taken with the bachelor project.";
+    }
+    return {
+      courseId: candidate.courseId,
+      courseOfferingId: unavailableReason ? null : String(offering._id),
+      code: candidate.code,
+      name: candidate.name,
+      courseType: candidate.courseType,
+      creditHours: unavailableReason ? candidate.creditHours : offering.course.creditHours,
+      reasons: candidate.reasons,
+      removalPending: candidate.removalPending,
+      inDraft: inDraft.has(candidate.courseId),
+      selectable: !unavailableReason,
+      unavailableReason,
+    };
+  });
+};
+
 // Requirement 71: expose only the selected draft's identity and selected course
 // IDs alongside eligibility. The course list and its eligibility stay unchanged.
 const courseSelectionSummary = ({ student, term, schedule }) => {
@@ -1043,6 +1088,7 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
         isMandatory: Boolean(entry.isMandatory || mandatoryCourseIds.has(String(entry.course))),
       }] : [];
     }),
+    mandatoryCourses: buildMandatoryCourseSelection(context),
     selection: courseSelectionSummary(context),
     extraHours: await getExtraHoursEligibility(context),
     bachelorProject: await getBachelorProjectSummary(context, selectedCourses),
@@ -1148,18 +1194,11 @@ const extraHoursChoices = (context) => {
     });
   }
 
-  const publishedOfferings = new Map((context.offerings || [])
-    .filter((offering) => offering.course && offering.instructors?.length && offering.groups?.length)
-    .map((offering) => [String(offering.course._id), offering]));
   for (const course of mandatoryCourses.candidates) {
-    const offering = publishedOfferings.get(course.courseId);
+    const offering = mandatoryCourseOffering(context, course);
     if (!offering || selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId)) continue;
     if (bachelorProjectTakenInTerm(context.schedule, context.term) && !bachelorCompanionCategory(offering.course)) continue;
-    if (offering.course.faculty !== context.student.faculty ||
-        (offering.course.majors?.length && !offering.course.majors.includes(context.student.major)) ||
-        !(offering.eligibleGroups || []).some((group) =>
-          group.major === context.student.major && group.semester <= context.student.currentSemester) ||
-        !Number.isInteger(offering.course.creditHours) || offering.course.creditHours < 1 ||
+    if (!Number.isInteger(offering.course.creditHours) || offering.course.creditHours < 1 ||
         offering.course.creditHours > 8) continue;
     choices.set(course.courseId, {
       courseId: course.courseId,
@@ -1395,16 +1434,18 @@ const activatedExtraHoursByCourse = (requests, allowance) => {
   return hours;
 };
 
-// Requirement 71: persist one non-mandatory selection after rechecking its
-// eligibility, mandatory ordering, allowance and the draft's current version.
-const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
+// Requirements 63 and 71: persist one mandatory or other selection after
+// rechecking it, the mandatory ordering, the allowance and the draft's current
+// version. Mandatory courses use the same allowance, so once they consume it
+// any further course needs an activated extra-hours approval.
+const addDraftCourse = async (viewer, studentId, input, { mandatory }) => {
   const { academicTerm, courseOffering, version } = input || {};
   if (typeof courseOffering !== "string" || !/^[0-9a-fA-F]{24}$/.test(courseOffering) ||
       !Number.isInteger(version) || version < 1) {
     throw httpError(400, "A valid course offering and draft version are required.");
   }
   const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
-  const { student, term, records, removals, schedule, staff } = context;
+  const { student, term, records, schedule, staff } = context;
   const selection = courseSelectionSummary(context);
   if (!selection.canAddCourses) throw httpError(409, selection.message);
   await verifyAdvisingDeadline(term._id);
@@ -1412,16 +1453,21 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
     throw httpError(409, "The academic history contains an invalid course or term reference and must be corrected before adding courses.");
   }
   if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
-  const course = buildEligibleAdvisingCourses(context).courses
-    .find((candidate) => candidate.courseOfferingId === courseOffering.toLowerCase());
-  if (!course) throw httpError(409, "This course is no longer eligible for the selected student and term.");
+  const mandatoryCourses = buildMandatoryCourseSelection(context);
+  const course = mandatory
+    ? mandatoryCourses.find((candidate) => candidate.selectable &&
+      candidate.courseOfferingId === courseOffering.toLowerCase())
+    : buildEligibleAdvisingCourses(context).courses
+      .find((candidate) => candidate.courseOfferingId === courseOffering.toLowerCase());
+  if (!course) {
+    throw httpError(409, mandatory
+      ? "This course is not a mandatory course that can be selected for the student in this term."
+      : "This course is no longer eligible for the selected student and term.");
+  }
   if (schedule.entries.some((entry) => String(entry.course) === course.courseId)) {
     throw httpError(409, "This course is already in the draft schedule.");
   }
-  const selected = new Set(schedule.entries.filter((entry) => entry.isMandatory).map((entry) => String(entry.course)));
-  const missingMandatory = getMandatoryCourseCandidates(records, removals, term).candidates
-    .filter((candidate) => !selected.has(candidate.courseId));
-  if (missingMandatory.length) {
+  if (!mandatory && mandatoryCourses.some((candidate) => candidate.selectable && !candidate.inDraft)) {
     throw httpError(409, "Select all mandatory courses before adding non-mandatory courses.");
   }
 
@@ -1496,7 +1542,7 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
     course: course.courseId,
     courseOffering: course.courseOfferingId,
     creditHours: course.creditHours,
-    isMandatory: false,
+    isMandatory: mandatory,
     addedThroughExtraHours,
     ...(sourceRequestId ? { extraHoursRequest: sourceRequestId } : {}),
   }];
@@ -1532,6 +1578,11 @@ const addEligibleAdvisingCourse = async (viewer, studentId, input) => {
     draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
   };
 };
+
+const addEligibleAdvisingCourse = (viewer, studentId, input) =>
+  addDraftCourse(viewer, studentId, input, { mandatory: false });
+const addMandatoryAdvisingCourse = (viewer, studentId, input) =>
+  addDraftCourse(viewer, studentId, input, { mandatory: true });
 
 // Requirement 72: remove only a selected non-mandatory course from an open
 // advising draft, then recalculate hours and advance its optimistic version.
@@ -1809,6 +1860,7 @@ const removeBachelorProject = (viewer, studentId, input) =>
 
 module.exports = {
   activatedExtraHoursByCourse,
+  getMandatoryCourseCandidates,
   listAdvisingStudents,
   getAdvisingStudentDetails,
   getAdvisingStudentSummary,
@@ -1816,6 +1868,7 @@ module.exports = {
   createAdvisingDraft,
   getEligibleAdvisingCourses,
   addEligibleAdvisingCourse,
+  addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,
   submitExtraHoursRequest,
   addBachelorProject,

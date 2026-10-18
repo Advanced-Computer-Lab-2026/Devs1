@@ -8,6 +8,7 @@ const {
   createStudentDraft,
   getStudentEligibleCourses,
   addStudentDraftCourse,
+  addStudentDraftMandatoryCourse,
   removeStudentDraftCourse,
   createExtraHoursRequest,
   addStudentBachelorProject,
@@ -22,6 +23,7 @@ const {
   updateStudentSchedulingPreferences,
   requireActiveAdvisor,
 } = require("../controllers/advisingStudentController");
+const { createRemovalRequest } = require("../controllers/mandatoryCourseRemovalController");
 const {
   listMyExtraHoursRequestsAwaitingChoice,
   saveMyExtraHoursSettlementChoice,
@@ -35,6 +37,7 @@ const {
   validateEligibleAdvisingCoursesQuery,
   validateAddAdvisingCourseBody,
   validateRemoveAdvisingCourseBody,
+  validateMandatoryRemovalRequestBody,
   validateAdvisingCourseParams,
   validateExtraHoursRequestBody,
   validateAddBachelorProjectBody,
@@ -153,6 +156,28 @@ router.post(
   validateAdvisingStudentParams,
   validateAddAdvisingCourseBody,
   addStudentDraftCourse
+);
+
+// Requirement 63: select a mandatory course, before other courses, using the
+// same body, allowance and extra-hours rules as requirement 71.
+router.post(
+  "/:studentId/draft-schedule/mandatory-courses",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateAddAdvisingCourseBody,
+  addStudentDraftMandatoryCourse
+);
+
+// Requirement 64: an active Advisor asks the Coordinator to remove one of the
+// student's current mandatory courses, giving one of the listed reasons.
+router.post(
+  "/:studentId/mandatory-course-removal-requests",
+  requireRole("ADVISOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateMandatoryRemovalRequestBody,
+  createRemovalRequest
 );
 
 // Requirement 72: remove only a selected non-mandatory course from a draft.

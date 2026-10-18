@@ -1,7 +1,7 @@
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
-const { decideRemovalRequest } = require("../controllers/mandatoryCourseRemovalController");
+const { decideRemovalRequest, listRemovalRequests } = require("../controllers/mandatoryCourseRemovalController");
 const {
   listExtraHoursRequests,
   decideExtraHoursRequest,
@@ -25,6 +25,7 @@ const {
   validateTemplateAssignmentBody,
   validateRemovalRequestParams,
   validateRemovalDecisionBody,
+  validateRemovalRequestListQuery,
   validateExtraHoursRequestListQuery,
   validateExtraHoursRequestParams,
   validateExtraHoursDecisionBody,
@@ -49,6 +50,14 @@ router.patch(
   validateExtraHoursRequestParams,
   validateExtraHoursDecisionBody,
   decideExtraHoursRequest
+);
+
+// Requirements 65-67: Coordinators list, search and filter removal requests.
+router.get(
+  "/mandatory-course-removal-requests",
+  requireRole("COORDINATOR"),
+  validateRemovalRequestListQuery,
+  listRemovalRequests
 );
 
 // Requirement 69: Coordinators decide existing mandatory-course removals.

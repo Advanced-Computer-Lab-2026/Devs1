@@ -63,6 +63,24 @@ const validateRemovalDecisionBody = runValidation(
   "body"
 );
 
+// Requirements 65-67: search by student ID, course code or Advisor name/email,
+// and filter by Advisor, status and an inclusive submission date range.
+const validateRemovalRequestListQuery = runValidation(
+  Joi.object({
+    search: Joi.string().trim().max(100).allow(""),
+    advisor: objectId,
+    status: Joi.string().trim().uppercase().valid("PENDING", "APPROVED", "REJECTED"),
+    submittedFrom: Joi.date().iso(),
+    submittedTo: Joi.date().iso().when("submittedFrom", {
+      is: Joi.exist(),
+      then: Joi.date().min(Joi.ref("submittedFrom")).messages({
+        "date.min": "The submission end date must not be before the start date.",
+      }),
+    }),
+  }).required(),
+  "query"
+);
+
 // Requirement 86: filter the extra-hours request queue using stored request state.
 const validateExtraHoursRequestListQuery = runValidation(
   Joi.object({
@@ -106,6 +124,7 @@ module.exports = {
   validateTemplateAssignmentBody,
   validateRemovalRequestParams,
   validateRemovalDecisionBody,
+  validateRemovalRequestListQuery,
   validateExtraHoursRequestListQuery,
   validateExtraHoursRequestParams,
   validateExtraHoursDecisionBody,

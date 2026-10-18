@@ -91,6 +91,14 @@ mandatoryCourseRemovalRequestSchema.index({
   submittedAt: -1,
 });
 
+// Requirement 64: at most one request per student and course awaits a
+// decision, so concurrent submissions cannot create duplicates. A decided
+// request does not prevent a new one.
+mandatoryCourseRemovalRequestSchema.index(
+  { student: 1, course: 1 },
+  { unique: true, partialFilterExpression: { status: "PENDING" } }
+);
+
 module.exports = mongoose.model(
   "MandatoryCourseRemovalRequest",
   mandatoryCourseRemovalRequestSchema

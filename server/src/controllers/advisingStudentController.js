@@ -6,6 +6,7 @@ const {
   createAdvisingDraft,
   getEligibleAdvisingCourses,
   addEligibleAdvisingCourse,
+  addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,
   submitExtraHoursRequest,
   addBachelorProject,
@@ -126,6 +127,19 @@ const addStudentDraftCourse = async (req, res) => {
     if (!error.statusCode) console.error("Failed to add advising draft course:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to add the course to the draft schedule.",
+    });
+  }
+};
+
+// Requirement 63: acknowledge the saved mandatory course like requirement 71.
+const addStudentDraftMandatoryCourse = async (req, res) => {
+  try {
+    const result = await addMandatoryAdvisingCourse(req.user, req.params.studentId, req.body);
+    res.status(201).json({ message: "Mandatory course added to the draft schedule.", ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to add mandatory advising draft course:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to add the mandatory course to the draft schedule.",
     });
   }
 };
@@ -341,6 +355,7 @@ module.exports = {
   createStudentDraft,
   getStudentEligibleCourses,
   addStudentDraftCourse,
+  addStudentDraftMandatoryCourse,
   removeStudentDraftCourse,
   createExtraHoursRequest,
   addStudentBachelorProject,
