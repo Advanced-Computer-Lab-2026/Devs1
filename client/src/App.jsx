@@ -10,6 +10,7 @@ import CourseOfferingDetailPage from "./pages/CourseOfferingDetailPage";
 import AcademicTermsPage from "./pages/AcademicTermsPage";
 import CourseCataloguePage from "./pages/CourseCataloguePage";
 import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
+import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage";
 import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import WalletPage from "./pages/WalletPage";
@@ -58,6 +59,7 @@ function App() {
         <Route path="/admin/course-offerings/:offeringId" element={<AdminRoute><CourseOfferingDetailPage /></AdminRoute>} />
         <Route path="/admin/course-offerings/:offeringId/edit" element={<AdminRoute><CourseOfferingFormPage /></AdminRoute>} />
         <Route path="/advising/students" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentsPage /></RoleRoute>} />
+        <Route path="/advising/slot-change-requests" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SlotChangeRequestsPage /></RoleRoute>} />
         <Route path="/admin/students" element={<AdminRoute><CoordinatorStudentsPage /></AdminRoute>} />
         <Route path="/coordinator/students" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><CoordinatorStudentsPage /></RoleRoute>} />
         <Route path="/coordinator/extra-hours-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorExtraHoursRequestsPage /></RoleRoute>} />

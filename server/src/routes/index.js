@@ -12,8 +12,10 @@ const notificationRoutes = require("./notificationRoutes");
 const financialRecordRoutes = require("./financialRecordRoutes");
 const bachelorProjectRoutes = require("./bachelorProjectRoutes");
 const bachelorOfferingRoutes = require("./bachelorOfferingRoutes");
+const slotChangeRoutes = require("./slotChangeRoutes");
 
 const apiRoutes = [
+  ["/api/slot-change-requests", slotChangeRoutes],
   ["/api/financial-records", financialRecordRoutes],
   ["/api/auth", authRoutes],
   ["/api/catalogue", catalogueRoutes],
