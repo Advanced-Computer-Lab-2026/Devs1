@@ -53,3 +53,6 @@ export const deleteCourseOffering = (offeringId) =>
 
 export const deleteCourseOfferingGroup = (offeringId, groupId) =>
   api.delete(`/api/course-offerings/${offeringId}/groups/${groupId}`, offeringRequestConfig);
+
+export const duplicateCourseOfferings = (payload) =>
+  api.post("/api/course-offerings/duplicate", payload, offeringRequestConfig);

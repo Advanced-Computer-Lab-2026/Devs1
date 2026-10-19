@@ -63,6 +63,16 @@ If uncertainty remains material, explicitly identify it and ask for clarificatio
 
 If a command fails, investigate the failure. Never report the intended outcome as if it occurred.
 
+### Response Discipline for Questions vs. Implementation Tasks
+
+- **Distinguish Questions from Coding Tasks**:
+  - When the user asks informational, conceptual, architectural, or manual-testing questions, answer **directly, immediately, and concisely**.
+  - **Do NOT** execute heavy multi-file scans, remote database connection scripts, or background tasks just to answer a question unless the user explicitly asks to query the database or execute a command.
+- **Remote Database Query Caution**:
+  - Avoid ad-hoc scripts connecting to remote database instances (e.g., Atlas) during standard Q&A. Rely on existing schemas, seed scripts, and codebase context.
+- **Clarify UI vs. Database Terminology**:
+  - Whenever discussing system status, clearly distinguish between human-readable frontend labels (e.g., Workflow Status `Schedule Assigned`) and internal database enum values (e.g., Schedule status `PROCESSED`).
+
 ---
 
 ## 3. Mandatory Investigation Before Coding

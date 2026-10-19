@@ -7,6 +7,7 @@ const {
   remove,
   upsertGroup,
   removeGroup,
+  duplicate,
 } = require("../controllers/courseOfferingController");
 const {
   validateCreateOffering,
@@ -15,6 +16,7 @@ const {
   validateOfferingParams,
   validateGroupParams,
   validateListOfferingsQuery,
+  validateDuplicateOfferings,
 } = require("../validators/courseOfferingValidator");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
@@ -26,6 +28,13 @@ const administratorOnly = requireRole("ADMINISTRATOR");
 const adminOrCoordinator = requireRole("ADMINISTRATOR", "COORDINATOR");
 
 router.get("/", authMiddleware, adminOrCoordinator, validateListOfferingsQuery, list);
+router.post(
+  "/duplicate",
+  authMiddleware,
+  administratorOnly,
+  validateDuplicateOfferings,
+  duplicate
+);
 router.get(
   "/:offeringId",
   authMiddleware,

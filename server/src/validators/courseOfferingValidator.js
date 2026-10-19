@@ -262,6 +262,47 @@ const schemas = {
     studyGroup: Joi.string().trim().min(1).max(40),
     schedulableOnly: Joi.boolean().default(false),
   }).required(),
+
+  duplicateOfferings: Joi.object({
+    sourceAcademicYear: Joi.string()
+      .trim()
+      .pattern(/^\d{4}\/\d{4}$/)
+      .messages({
+        "string.pattern.base":
+          "Source academic year must use the YYYY/YYYY format (for example, 2024/2025).",
+      }),
+    sourceSeason: Joi.string()
+      .trim()
+      .uppercase()
+      .valid("WINTER", "SPRING", "SUMMER")
+      .messages({
+        "any.only": "Source season must be one of WINTER, SPRING, or SUMMER.",
+      }),
+    sourceAcademicTerm: identifierSchema,
+    sourceTermId: identifierSchema,
+    targetAcademicTerm: identifierSchema,
+    targetTermId: identifierSchema,
+  })
+    .and("sourceAcademicYear", "sourceSeason")
+    .custom((value, helpers) => {
+      const hasSource =
+        value.sourceAcademicTerm ||
+        value.sourceTermId ||
+        (value.sourceAcademicYear && value.sourceSeason);
+      if (!hasSource) {
+        return helpers.message(
+          "Either a source academic term ID or both source academic year and source season must be provided."
+        );
+      }
+      const hasTarget = value.targetAcademicTerm || value.targetTermId;
+      if (!hasTarget) {
+        return helpers.message(
+          "Target academic term must be specified (targetAcademicTerm or targetTermId)."
+        );
+      }
+      return value;
+    })
+    .required(),
 };
 
 
@@ -295,6 +336,10 @@ const validateListOfferingsQuery = runValidation(
   schemas.listOfferingsQuery,
   "query"
 );
+const validateDuplicateOfferings = runValidation(
+  schemas.duplicateOfferings,
+  "body"
+);
 
 module.exports = {
   DAYS,
@@ -307,5 +352,6 @@ module.exports = {
   validateOfferingParams,
   validateGroupParams,
   validateListOfferingsQuery,
+  validateDuplicateOfferings,
 };
 

@@ -10,6 +10,7 @@ import {
 } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
 import ConfirmDialog from "./ConfirmDialog";
+import DuplicateOfferingsModal from "./DuplicateOfferingsModal";
 import { MAJORS, PUBLICATION_STATUSES, statusLabel } from "./courseOfferingConstants";
 
 const EMPTY_FILTERS = {
@@ -48,6 +49,7 @@ export default function CourseOfferingListPage() {
   const [messageType, setMessageType] = useState("success");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   // Starts true because the first load runs on mount.
   const [loading, setLoading] = useState(true);
 
@@ -201,6 +203,15 @@ export default function CourseOfferingListPage() {
       description="Every catalogue course delivered in the selected academic term, with its instructors, eligible groups and lecture, tutorial and lab slots."
     >
       <div className="offering-hero-action">
+        <button
+          type="button"
+          className="offering-duplicate-button"
+          onClick={() => setShowDuplicateModal(true)}
+          title="Duplicate course offerings from a previous term"
+        >
+          <span>Duplicate offerings</span>
+          <span aria-hidden="true">📋</span>
+        </button>
         <Link
           className="primary-button offering-new-button"
           to="/admin/course-offerings/new"
@@ -208,6 +219,29 @@ export default function CourseOfferingListPage() {
           New offering <span aria-hidden="true">+</span>
         </Link>
       </div>
+
+      <DuplicateOfferingsModal
+        isOpen={showDuplicateModal}
+        onClose={() => setShowDuplicateModal(false)}
+        terms={terms}
+        currentTermId={filters.academicTerm}
+        onDuplicated={({ targetTermId, result }) => {
+          const targetTerm = terms.find((t) => String(t._id) === String(targetTermId));
+          if (targetTerm) {
+            setSelectedTermLabel(termLabel(targetTerm));
+          }
+          setFilters((current) => ({
+            ...current,
+            academicTerm: targetTermId,
+          }));
+          const hasConflicts = (result.copied || []).some(
+            (c) => c.conflictFlags && c.conflictFlags.length > 0
+          );
+          setMessageType(hasConflicts ? "info" : "success");
+          setMessage(result.message);
+          setLoading(true);
+        }}
+      />
 
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}

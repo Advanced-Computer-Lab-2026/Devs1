@@ -7,6 +7,7 @@ const {
   upsertCourseOfferingGroup,
   deleteCourseOfferingGroup,
   deleteCourseOffering,
+  duplicateCourseOfferings,
 } = require("../services/courseOfferingService");
 
 // Domain failures carry their own HTTP status. Anything else is unexpected, so
@@ -109,6 +110,15 @@ const removeGroup = async (req, res) => {
   }
 };
 
+const duplicate = async (req, res) => {
+  try {
+    const result = await duplicateCourseOfferings(req.validated.body);
+    res.status(201).json(result);
+  } catch (error) {
+    respondWithError(res, error);
+  }
+};
+
 module.exports = {
   create,
   list,
@@ -117,4 +127,5 @@ module.exports = {
   remove,
   upsertGroup,
   removeGroup,
+  duplicate,
 };

@@ -1192,6 +1192,195 @@ const assertCourseIsSchedulable = async (courseId, academicTermId) => {
   return offering;
 };
 
+const duplicateCourseOfferings = async ({
+  sourceAcademicYear,
+  sourceSeason,
+  sourceAcademicTerm,
+  sourceTermId,
+  targetAcademicTerm,
+  targetTermId,
+}) => {
+  const resolvedSourceId = sourceTermId || sourceAcademicTerm;
+  let sourceTerm = null;
+  if (resolvedSourceId) {
+    sourceTerm = await AcademicTerm.findById(resolvedSourceId);
+  } else if (sourceAcademicYear && sourceSeason) {
+    sourceTerm = await AcademicTerm.findOne({
+      academicYear: String(sourceAcademicYear).trim(),
+      season: String(sourceSeason).trim().toUpperCase(),
+    });
+  }
+
+  if (!sourceTerm) {
+    throw new OfferingError("Source academic term not found.", 404);
+  }
+
+  const resolvedTargetId = targetTermId || targetAcademicTerm;
+  if (!resolvedTargetId) {
+    throw new OfferingError("Target academic term must be specified.", 400);
+  }
+
+  const targetTerm = await AcademicTerm.findById(resolvedTargetId);
+  if (!targetTerm) {
+    throw new OfferingError("Target academic term not found.", 404);
+  }
+
+  if (String(sourceTerm._id) === String(targetTerm._id)) {
+    throw new OfferingError(
+      "Source and target academic terms cannot be the same term.",
+      400
+    );
+  }
+
+  const allowedSeasons = ["WINTER", "SPRING", "SUMMER"];
+  if (!allowedSeasons.includes(sourceTerm.season)) {
+    throw new OfferingError(
+      `Source term season must be one of ${allowedSeasons.join(", ")}.`,
+      400
+    );
+  }
+
+  const sourceOfferings = await CourseOffering.find({
+    academicTerm: sourceTerm._id,
+  }).populate("course", COURSE_POPULATE);
+
+  if (sourceOfferings.length === 0) {
+    return {
+      message: `No course offerings found in source term ${sourceTerm.academicYear} ${sourceTerm.season}.`,
+      copiedCount: 0,
+      skippedCount: 0,
+      copied: [],
+      skipped: [],
+    };
+  }
+
+  const existingTargetOfferings = await CourseOffering.find({
+    academicTerm: targetTerm._id,
+  })
+    .select("course")
+    .lean();
+
+  const existingCourseIds = new Set(
+    existingTargetOfferings.map((offering) => String(offering.course))
+  );
+
+  const copied = [];
+  const skipped = [];
+  const createdOfferingIds = [];
+
+  for (const sourceOffering of sourceOfferings) {
+    const course = sourceOffering.course;
+    const courseCode = course?.code || "UNKNOWN";
+    const courseName = course?.name || "";
+
+    // 1. Skip if already exists in target term
+    if (existingCourseIds.has(String(course?._id || sourceOffering.course))) {
+      skipped.push({
+        courseCode,
+        courseName,
+        reason: "Course offering already exists in the target term.",
+      });
+      continue;
+    }
+
+    // 2. Skip if course is not offered in target term's season
+    if (
+      course?.offeringSeasons &&
+      course.offeringSeasons.length > 0 &&
+      !course.offeringSeasons.includes(targetTerm.season)
+    ) {
+      skipped.push({
+        courseCode,
+        courseName,
+        reason: `${courseCode} is not offered in the ${targetTerm.season} season according to the MET and DMET curriculum.`,
+      });
+      continue;
+    }
+
+    // 3. Clone groups with assignedStudentCount reset to 0
+    const copiedGroups = (sourceOffering.groups || []).map((group) => {
+      const g =
+        typeof group.toObject === "function" ? group.toObject() : group;
+      return {
+        type: g.type,
+        frequency: g.frequency || "WEEKLY",
+        major: g.major,
+        groupNumber: g.groupNumber,
+        lectureGroupNumber: g.lectureGroupNumber,
+        day: g.day,
+        startTime: g.startTime,
+        endTime: g.endTime,
+        room: g.room,
+        maximumCapacity: g.maximumCapacity,
+        assignedStudentCount: 0,
+      };
+    });
+
+    const copiedInstructors = (sourceOffering.instructors || []).map(
+      (inst) => ({
+        fullName: inst.fullName,
+        email: inst.email,
+        role: inst.role || "DOCTOR",
+      })
+    );
+
+    const copiedEligibleGroups = (sourceOffering.eligibleGroups || []).map(
+      (eg) => ({
+        major: eg.major,
+        semester: eg.semester,
+        studyGroup: eg.studyGroup,
+      })
+    );
+
+    const newOffering = new CourseOffering({
+      course: course._id,
+      academicTerm: targetTerm._id,
+      instructors: copiedInstructors,
+      eligibleGroups: copiedEligibleGroups,
+      publicationStatus: "DRAFT",
+      groups: copiedGroups,
+      conflictFlags: [],
+    });
+
+    await newOffering.save();
+
+    existingCourseIds.add(String(course._id));
+    createdOfferingIds.push(newOffering._id);
+  }
+
+  // 4. Run conflict detection on all newly copied offerings in the target term
+  for (const offeringId of createdOfferingIds) {
+    const offering = await CourseOffering.findById(offeringId);
+    if (!offering) continue;
+    const flags = await detectConflicts(offering);
+    if (flags.length > 0) {
+      offering.conflictFlags = flags;
+      await offering.save();
+    }
+
+    const populatedOffering = await CourseOffering.findById(
+      offeringId
+    ).populate("course", "code name");
+    copied.push({
+      id: String(offering._id),
+      courseCode: populatedOffering.course?.code,
+      courseName: populatedOffering.course?.name,
+      conflictFlags: flags,
+      conflictsDetected: flags.length > 0,
+    });
+  }
+
+  const message = `Duplication complete. ${copied.length} offering(s) copied as draft, ${skipped.length} offering(s) skipped.`;
+
+  return {
+    message,
+    copiedCount: copied.length,
+    skippedCount: skipped.length,
+    copied,
+    skipped,
+  };
+};
+
 module.exports = {
   OfferingError,
   HOURS_PER_GROUP,
@@ -1206,6 +1395,7 @@ module.exports = {
   deleteCourseOfferingGroup,
   deleteCourseOffering,
   assertCourseIsSchedulable,
+  duplicateCourseOfferings,
 };
 
 
