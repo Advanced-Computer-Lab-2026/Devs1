@@ -281,8 +281,116 @@ const listSlotChangeRequests = async ({
   };
 };
 
+const getMySlotChangeRequests = async (viewer) => {
+  if (!viewer || viewer.role !== "STUDENT") {
+    throw new SlotChangeError("Only advising students can view their own slot-change requests.", 403);
+  }
+
+  const student = await Student.findOne({ user: viewer.id }).select("_id studentId studentType").lean();
+  if (!student) {
+    throw new SlotChangeError("No student profile is linked to this account.", 404);
+  }
+
+  if (student.studentType !== "ADVISING") {
+    throw new SlotChangeError("Only advising students can view their own slot-change requests.", 403);
+  }
+
+  const requests = await SlotChangeRequest.find({ student: student._id })
+    .populate({
+      path: "course",
+      select: "code name creditHours",
+    })
+    .sort({ submittedAt: -1, createdAt: -1 })
+    .lean();
+
+  return {
+    count: requests.length,
+    requests: requests.map((request) => ({
+      id: String(request._id),
+      course: request.course
+        ? {
+            id: String(request.course._id),
+            code: request.course.code || "N/A",
+            name: request.course.name || "",
+            creditHours: request.course.creditHours,
+          }
+        : null,
+      componentType: request.componentType,
+      currentSlot: request.currentSlot || null,
+      requestedReplacementSlot: request.requestedReplacementSlot || null,
+      approvedReplacementSlot:
+        request.status === "APPROVED" ? request.requestedReplacementSlot || null : null,
+      preferenceNote: request.preferenceNote || "",
+      status: request.status,
+      responseNote: request.responseNote || "",
+      submittedAt: request.submittedAt,
+      decidedAt: request.decidedAt || null,
+      withdrawnAt: request.withdrawnAt || null,
+    })),
+  };
+};
+
+const withdrawSlotChangeRequest = async (viewer, requestId) => {
+  if (!viewer || viewer.role !== "STUDENT") {
+    throw new SlotChangeError("Only advising students can withdraw their slot-change requests.", 403);
+  }
+
+  const student = await Student.findOne({ user: viewer.id }).select("_id studentId studentType").lean();
+  if (!student) {
+    throw new SlotChangeError("No student profile is linked to this account.", 404);
+  }
+
+  if (student.studentType !== "ADVISING") {
+    throw new SlotChangeError("Only advising students can withdraw their slot-change requests.", 403);
+  }
+
+  if (!requestId || !mongoose.Types.ObjectId.isValid(requestId)) {
+    throw new SlotChangeError("Must be a valid 24 character identifier.", 400);
+  }
+
+  const request = await SlotChangeRequest.findById(requestId);
+  if (!request) {
+    throw new SlotChangeError("Slot-change request not found.", 404);
+  }
+
+  if (String(request.student) !== String(student._id)) {
+    throw new SlotChangeError("You are not authorized to withdraw this slot-change request.", 403);
+  }
+
+  if (request.status === "WITHDRAWN") {
+    throw new SlotChangeError("This slot-change request has already been withdrawn.", 400);
+  }
+
+  if (request.status === "APPROVED") {
+    throw new SlotChangeError("Cannot withdraw a slot-change request that has already been approved.", 400);
+  }
+
+  if (request.status === "REJECTED") {
+    throw new SlotChangeError("Cannot withdraw a slot-change request that has already been rejected.", 400);
+  }
+
+  if (request.status !== "PENDING") {
+    throw new SlotChangeError(`Cannot withdraw a slot-change request with status ${request.status}.`, 400);
+  }
+
+  request.status = "WITHDRAWN";
+  request.withdrawnAt = new Date();
+  await request.save();
+
+  return {
+    message: "Slot-change request withdrawn successfully.",
+    request: {
+      id: String(request._id),
+      status: request.status,
+      withdrawnAt: request.withdrawnAt,
+    },
+  };
+};
+
 module.exports = {
+  withdrawSlotChangeRequest,
   SlotChangeError,
   listSlotChangeRequests,
+  getMySlotChangeRequests,
   getFilterOptions,
 };

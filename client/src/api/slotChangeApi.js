@@ -3,6 +3,12 @@ import api from "./axios";
 export const listSlotChangeRequests = (params) =>
   api.get("/api/slot-change-requests", { params });
 
+export const getMySlotChangeRequests = () =>
+  api.get("/api/slot-change-requests/me");
+
+export const withdrawSlotChangeRequest = (requestId) =>
+  api.post(`/api/slot-change-requests/${requestId}/withdraw`);
+
 export const getSlotChangeErrorMessage = (error, fallback) => {
   return (
     error.response?.data?.message ||
@@ -11,4 +17,3 @@ export const getSlotChangeErrorMessage = (error, fallback) => {
       : "Unable to connect to the server. Please try again.")
   );
 };
-

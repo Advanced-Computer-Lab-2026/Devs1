@@ -1,7 +1,8 @@
 const express = require("express");
-const { list } = require("../controllers/slotChangeController");
+const { list, listMy, withdraw } = require("../controllers/slotChangeController");
 const {
   validateListSlotChangesQuery,
+  validateSlotChangeRequestIdParams,
 } = require("../validators/slotChangeValidator");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
@@ -11,6 +12,35 @@ const router = express.Router();
 const staffOnly = requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR");
 
 router.get("/", authMiddleware, staffOnly, validateListSlotChangesQuery, list);
+router.get("/me", authMiddleware, requireRole("STUDENT"), listMy);
+router.post(
+  "/:requestId/withdraw",
+  authMiddleware,
+  requireRole("STUDENT"),
+  validateSlotChangeRequestIdParams,
+  withdraw
+);
+router.patch(
+  "/:requestId/withdraw",
+  authMiddleware,
+  requireRole("STUDENT"),
+  validateSlotChangeRequestIdParams,
+  withdraw
+);
+router.delete(
+  "/:requestId",
+  authMiddleware,
+  requireRole("STUDENT"),
+  validateSlotChangeRequestIdParams,
+  withdraw
+);
+router.delete(
+  "/me/:requestId",
+  authMiddleware,
+  requireRole("STUDENT"),
+  validateSlotChangeRequestIdParams,
+  withdraw
+);
 
 module.exports = router;
 

@@ -32,6 +32,7 @@ import PaymentHistoryPage from "./pages/PaymentHistoryPage";
 import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
+import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
 
 function App() {
   const [theme, setTheme] = useState(() => window.localStorage.getItem("guc-theme") || "dark");
@@ -83,6 +84,7 @@ function App() {
         <Route path="/coordinator/students/:studentId/schedule" element={<RoleRoute roles={["COORDINATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/schedule/swap-groups" element={<RoleRoute roles={["STUDENT"]}><EligibleSwapGroupsPage /></RoleRoute>} />
         <Route path="/schedule/swap-requests" element={<RoleRoute roles={["STUDENT"]}><SwapRequestsPage /></RoleRoute>} />
+        <Route path="/my/slot-change-requests" element={<RoleRoute roles={["STUDENT"]}><MySlotChangeRequestsPage /></RoleRoute>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </div>

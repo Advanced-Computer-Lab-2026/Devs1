@@ -25,6 +25,9 @@ const schemas = {
       }),
     }),
   }).unknown(true),
+  requestIdParams: Joi.object({
+    requestId: identifierSchema.required(),
+  }).required(),
 };
 
 const runValidation = (schema, source) => (req, res, next) => {
@@ -53,7 +56,13 @@ const validateListSlotChangesQuery = runValidation(
   "query"
 );
 
+const validateSlotChangeRequestIdParams = runValidation(
+  schemas.requestIdParams,
+  "params"
+);
+
 module.exports = {
+  validateSlotChangeRequestIdParams,
   validateListSlotChangesQuery,
 };
 

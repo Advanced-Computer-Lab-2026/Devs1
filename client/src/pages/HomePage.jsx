@@ -90,6 +90,7 @@ export default function HomePage() {
         {isStudent && effectiveStudentType === "ADVISING" && <div className="admin-action-card"><div><h3>Scheduling Preferences</h3><p>Submit your scheduling preferences including preferred days, times, and groups for your advisor to consider.</p></div><Link to="/my/scheduling-preferences" className="admin-nav-button">Set Preferences <span>→</span></Link></div>}
         {isStudent && <div className="admin-action-card"><div><h3>My Schedule</h3><p>View your current weekly schedule including course times, locations, and days off.</p></div><Link to="/my/schedule" className="admin-nav-button">View Schedule <span>→</span></Link></div>}
         {isAdministrator && <div className="admin-action-card"><div><h3>Course Catalogue</h3><p>Browse, search, and manage the university's complete catalogue of core, elective, and humanities courses.</p></div><Link to="/courses" className="admin-nav-button">View Catalogue <span>→</span></Link></div>}
+        {isStudent && effectiveStudentType === "ADVISING" && <div className="admin-action-card"><div><h3>My slot-change requests</h3><p>Review your submitted slot-change requests, current status, advisor response, and any approved replacement slot.</p></div><Link to="/my/slot-change-requests" className="admin-nav-button">View Requests <span>→</span></Link></div>}
       </section>
     </main>
   );
