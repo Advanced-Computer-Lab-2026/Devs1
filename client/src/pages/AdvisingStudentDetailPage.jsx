@@ -180,7 +180,18 @@ function AdvisingStudentDetail({ studentId }) {
         });
       }
     } catch (error) {
-      setDecisionFeedback({ text: getApiErrorMessage(error, "Unable to save the removal decision."), type: "error" });
+      let text = getApiErrorMessage(error, "Unable to save the removal decision.");
+      // Another Coordinator, or a retry after a lost success response, may
+      // already have decided this request. Reconcile the list and draft.
+      if (error.response?.status === 409) {
+        try {
+          const refreshed = await getAdvisingStudent(studentId);
+          setDetails(refreshed.data);
+        } catch {
+          text += " Reload the student's details to see the latest state.";
+        }
+      }
+      setDecisionFeedback({ text, type: "error" });
     } finally {
       detailMutationRef.current = false;
       setSavingDecision(false);

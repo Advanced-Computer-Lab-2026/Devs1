@@ -78,7 +78,7 @@
 .removal-details-grid dd { margin: 0; }
 .removal-details-grid .cell-secondary { display: block; }
 .removal-details-wide { grid-column: 1 / -1; }
-.removal-details-text { margin: 4px 0 0; white-space: pre-wrap; }
+.removal-details-text { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .removal-details-grid { grid-template-columns: 1fr; } }
 .extra-hours-review-button { min-height: 38px; padding: 7px 12px; white-space: nowrap; }
 .extra-hours-decision-overlay {

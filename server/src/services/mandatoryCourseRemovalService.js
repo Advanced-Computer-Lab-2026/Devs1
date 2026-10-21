@@ -356,6 +356,18 @@ const decideMandatoryCourseRemoval = async (viewer, requestId, decision) => {
         throw httpError(409, "This request has already been decided. Reload the student's details.");
       }
 
+      if (status === "APPROVED") {
+        // Share a write lock with mandatory-course additions, including when
+        // the course is not in any draft yet. Otherwise an addition based on a
+        // pending request could commit after this approval and restore it.
+        // The internal version is not a profile edit or a workflow timestamp.
+        await Student.updateOne(
+          { _id: request.student, studentType: "ADVISING" },
+          { $inc: { __v: 1 } },
+          { session, runValidators: true, timestamps: false }
+        );
+      }
+
       const student = await Student.findById(request.student)
         .populate("user", "role").session(session).lean();
       const course = await Course.findById(request.course).select("code name").session(session).lean();

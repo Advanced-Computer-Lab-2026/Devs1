@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { decideMandatoryCourseRemoval, getMandatoryCourseRemovalRequest } from "../api/coordinatorApi";
@@ -12,10 +12,17 @@ const termText = (term) => term ? `${seasonLabel(term.season)} ${term.academicYe
 
 // Requirement 68: the details of a removal request selected from the list.
 // Requirement 69: a pending request is decided here with the existing form.
-export default function MandatoryRemovalRequestDetails({ requestId, onClose, onDecided }) {
+export default function MandatoryRemovalRequestDetails(props) {
+  // A newly selected request must not inherit another request's in-flight
+  // decision, feedback or form state.
+  return <RemovalRequestDetails key={props.requestId} {...props} />;
+}
+
+function RemovalRequestDetails({ requestId, onClose, onDecided }) {
   const [state, setState] = useState(null);
   const [reload, setReload] = useState(0);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
 
   useEffect(() => {
@@ -30,16 +37,17 @@ export default function MandatoryRemovalRequestDetails({ requestId, onClose, onD
   }, [requestId, reload]);
 
   useEffect(() => {
-    const closeOnEscape = (event) => { if (event.key === "Escape" && !saving) onClose(); };
+    const closeOnEscape = (event) => { if (event.key === "Escape" && !savingRef.current) onClose(); };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose, saving]);
+  }, [onClose]);
 
   const current = state?.requestId === requestId && state.reload === reload ? state : null;
   const request = current?.request;
 
   const handleDecision = async (id, status, responseNote) => {
-    if (saving) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setFeedback({ text: "", type: "" });
     try {
@@ -52,19 +60,20 @@ export default function MandatoryRemovalRequestDetails({ requestId, onClose, onD
       // Another Coordinator may have decided it first; show the saved state.
       if (error.response?.status === 409) setReload((value) => value + 1);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   return (
-    <div className="extra-hours-decision-overlay" onClick={() => { if (!saving) onClose(); }}>
+    <div className="extra-hours-decision-overlay" onClick={() => { if (!savingRef.current) onClose(); }}>
       <section className="admin-panel extra-hours-decision-dialog removal-request-details" role="dialog" aria-modal="true"
         aria-labelledby="removal-request-details-title" onClick={(event) => event.stopPropagation()}>
         <div className="panel-header">
           <h2 className="panel-title" id="removal-request-details-title">
             Removal request{request?.course ? ` · ${request.course.code}` : ""}
           </h2>
-          <button className="secondary-button" type="button" onClick={onClose} disabled={saving}>Close</button>
+          <button className="secondary-button" type="button" onClick={() => { if (!savingRef.current) onClose(); }} disabled={saving}>Close</button>
         </div>
 
         {!current ? <p className="admin-hint loading-indicator">Loading request…</p> : null}

@@ -1557,16 +1557,37 @@ const addDraftCourse = async (viewer, studentId, input, { mandatory }) => {
   }, { $set: { entries, registeredCreditHours: total, lastUpdatedBy: staff._id }, $inc: { version: 1 } },
   { new: true, runValidators: true, ...(session ? { session } : {}) });
   let updated;
-  if (sourceRequestId) {
-    const session = await Schedule.startSession();
+  if (mandatory || sourceRequestId) {
+    const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        // Share a write lock with refunds/cancellations so an approval cannot be
-        // revoked between this final check and committing its course addition.
-        const approval = await ExtraHoursRequest.findOneAndUpdate({ _id: sourceRequestId,
-          requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: { $in: ["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"] },
-        }, { $inc: { __v: 1 } }, { session, new: true, runValidators: true });
-        if (!approval) throw httpError(409, "The extra-hours approval was revoked. Reload the eligible courses.");
+        if (mandatory) {
+          // Requirement 69: serialize with removal approvals even when a
+          // request was created after the earlier context reads. Locking the
+          // student also covers an empty draft with no course to remove yet.
+          const locked = await Student.updateOne(
+            { _id: student._id, studentType: "ADVISING" },
+            { $inc: { __v: 1 } },
+            { session, runValidators: true, timestamps: false }
+          );
+          if (locked.matchedCount !== 1) {
+            throw httpError(409, "The advising student has changed. Reload the eligible courses.");
+          }
+          const removed = await MandatoryCourseRemovalRequest.exists({
+            student: student._id, course: course.courseId, status: "APPROVED",
+          }).session(session);
+          if (removed) {
+            throw httpError(409, "This mandatory course has an approved removal. Reload the eligible courses.");
+          }
+        }
+        if (sourceRequestId) {
+          // Share a write lock with refunds/cancellations so an approval cannot be
+          // revoked between this final check and committing its course addition.
+          const approval = await ExtraHoursRequest.findOneAndUpdate({ _id: sourceRequestId,
+            requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: { $in: ["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"] },
+          }, { $inc: { __v: 1 } }, { session, new: true, runValidators: true });
+          if (!approval) throw httpError(409, "The extra-hours approval was revoked. Reload the eligible courses.");
+        }
         updated = await saveSelection(session);
         if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
       });
