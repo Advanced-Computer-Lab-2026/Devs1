@@ -25,7 +25,7 @@ const PROBATION_THRESHOLD = 3.7;
 const SEASON_ORDER = { WINTER: 0, SPRING: 1, SUMMER: 2 };
 const ATTEMPT_ORDER = { REGULAR: 0, FIRST_MAKEUP: 1, SECOND_MAKEUP: 2 };
 
-const isPassingGrade = (grade) => grade in GRADE_POINTS && !FAILING_GRADES.has(grade);
+const isPassingGrade = (grade) => Object.hasOwn(GRADE_POINTS, grade) && !FAILING_GRADES.has(grade);
 
 // Orders two attempts in time: by academic term, then regular before makeups.
 const compareAttempts = (a, b) => {

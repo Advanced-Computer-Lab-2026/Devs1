@@ -187,7 +187,12 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         {terms.length > 0 ? (
           <label className="year-select">
             <span>Academic term</span>
-            <select value={selectedTermId} onChange={(event) => setSelectedTerm(event.target.value)}
+            <select value={selectedTermId} onChange={(event) => {
+              setSelectedTerm(event.target.value);
+              // Re-entering a term still needs a fresh read: its earlier rows
+              // may predate a completion, offering update or another edit.
+              setCoursesRetry((retry) => retry + 1);
+            }}
               disabled={Boolean(addingCourse || removingCourse)}>
               {terms.map((term) => (
                 <option key={term._id} value={term._id}>{termLabel(term)}</option>
