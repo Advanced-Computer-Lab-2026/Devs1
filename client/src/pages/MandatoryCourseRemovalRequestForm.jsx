@@ -20,7 +20,7 @@ const REMOVAL_REASON_OPTIONS = [
   },
 ];
 
-export default function MandatoryCourseRemovalRequestForm({ course, busy, onSubmit, onCancel }) {
+export default function MandatoryCourseRemovalRequestForm({ course, busy, disabled = false, onSubmit, onCancel }) {
   const [reasonType, setReasonType] = useState("");
   const [reason, setReason] = useState("");
   const fieldPrefix = `removal-request-${course.courseId}`;
@@ -28,7 +28,7 @@ export default function MandatoryCourseRemovalRequestForm({ course, busy, onSubm
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (busy || !reasonType || !reason.trim()) return;
+    if (busy || disabled || !reasonType || !reason.trim()) return;
     onSubmit(course.courseId, reasonType, reason.trim());
   };
 
@@ -36,7 +36,7 @@ export default function MandatoryCourseRemovalRequestForm({ course, busy, onSubm
     <form className="removal-decision-form" aria-label={`Removal request for ${course.code}`} onSubmit={handleSubmit}>
       <label htmlFor={`${fieldPrefix}-type`}>Reason</label>
       <select id={`${fieldPrefix}-type`} value={reasonType} onChange={(event) => setReasonType(event.target.value)}
-        required disabled={busy}>
+        required disabled={busy || disabled}>
         <option value="">Select a reason</option>
         {REMOVAL_REASON_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>{option.label}</option>
@@ -51,13 +51,13 @@ export default function MandatoryCourseRemovalRequestForm({ course, busy, onSubm
         required
         maxLength={2000}
         rows={3}
-        disabled={busy}
+        disabled={busy || disabled}
       />
       <div className="removal-request-actions">
-        <button className="primary-button" type="submit" disabled={busy || !reasonType || !reason.trim()}>
+        <button className="primary-button" type="submit" disabled={busy || disabled || !reasonType || !reason.trim()}>
           {busy ? "Sending request..." : "Send request"}
         </button>
-        <button className="secondary-button" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
+        <button className="secondary-button" type="button" onClick={onCancel} disabled={busy || disabled}>Cancel</button>
       </div>
     </form>
   );

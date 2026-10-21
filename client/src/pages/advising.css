@@ -270,8 +270,8 @@
   font: 700 12px "Avenir Next", sans-serif;
 }
 .preference-type { color: var(--muted); font: 700 11px "Avenir Next", sans-serif; letter-spacing: 0.6px; text-transform: uppercase; }
-.preference-value { color: var(--ink); font-weight: 600; }
-.preference-note { margin: 12px 0 0; color: var(--ink); font-style: italic; }
+.preference-value { min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-weight: 600; }
+.preference-note { overflow-wrap: anywhere; margin: 12px 0 0; color: var(--ink); font-style: italic; }
 
 .mandatory-intro { margin-top: 10px; }
 .mandatory-table { margin-top: 14px; }

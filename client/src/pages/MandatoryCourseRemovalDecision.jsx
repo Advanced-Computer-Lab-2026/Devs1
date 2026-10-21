@@ -2,7 +2,7 @@ import { useState } from "react";
 
 // Requirement 69: an explicit decision and response note are required for each
 // pending request. Requirement identifiers are never displayed to users.
-export default function MandatoryCourseRemovalDecision({ request, busy, onDecision }) {
+export default function MandatoryCourseRemovalDecision({ request, busy, disabled = false, onDecision }) {
   const [status, setStatus] = useState("");
   const [responseNote, setResponseNote] = useState("");
   const courseLabel = request.course?.code || "this course";
@@ -10,14 +10,14 @@ export default function MandatoryCourseRemovalDecision({ request, busy, onDecisi
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (busy || !status || !responseNote.trim()) return;
+    if (busy || disabled || !status || !responseNote.trim()) return;
     onDecision(request.requestId, status, responseNote.trim());
   };
 
   return (
     <form className="removal-decision-form" aria-label={`Removal decision for ${courseLabel}`} onSubmit={handleSubmit}>
       <label htmlFor={`${fieldPrefix}-decision`}>Decision</label>
-      <select id={`${fieldPrefix}-decision`} value={status} onChange={(event) => setStatus(event.target.value)} required disabled={busy}>
+      <select id={`${fieldPrefix}-decision`} value={status} onChange={(event) => setStatus(event.target.value)} required disabled={busy || disabled}>
         <option value="">Select a decision</option>
         <option value="APPROVED">Approve removal</option>
         <option value="REJECTED">Reject removal</option>
@@ -30,9 +30,9 @@ export default function MandatoryCourseRemovalDecision({ request, busy, onDecisi
         required
         maxLength={2000}
         rows={3}
-        disabled={busy}
+        disabled={busy || disabled}
       />
-      <button className="primary-button" type="submit" disabled={busy || !status || !responseNote.trim()}>
+      <button className="primary-button" type="submit" disabled={busy || disabled || !status || !responseNote.trim()}>
         {busy ? "Saving decision..." : "Save decision"}
       </button>
     </form>

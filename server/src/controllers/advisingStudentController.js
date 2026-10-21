@@ -72,8 +72,8 @@ const getAdvisingSummary = async (req, res) => {
   }
 };
 
-// Requirement 62: return the existing advising-details representation. A read
-// failure after creation must still acknowledge the successfully saved draft.
+// Requirement 62: return details only when they still describe the saved draft.
+// A refresh failure or term change must still acknowledge successful creation.
 const createStudentDraft = async (req, res) => {
   try {
     const draft = await createAdvisingDraft(req.user, req.params.studentId, req.body.academicTerm);
@@ -84,6 +84,14 @@ const createStudentDraft = async (req, res) => {
       });
     } catch (error) {
       console.error("Failed to refresh advising details after draft creation:", error);
+    }
+    const sameId = (left, right) => String(left).toLowerCase() === String(right).toLowerCase();
+    if (
+      !sameId(details?.academicTerm?.id, draft.academicTerm) ||
+      !sameId(details?.student?.id, draft.student) ||
+      details?.student?.studentId !== req.params.studentId ||
+      !sameId(details?.student?.schedule?.scheduleId, draft._id)
+    ) {
       return res.status(201).json({
         message: "Draft schedule created successfully. Reload the student's details to see the latest state.",
         schedule: {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { createAdvisingDraft, getAdvisingStudent, requestMandatoryCourseRemoval } from "../api/advisingApi";
@@ -28,26 +28,32 @@ const titleCase = (text) =>
 
 // Preference values are free-form (a day, a time range, a group), so they are
 // shown in the most readable form their shape allows.
-const formatPreferenceValue = (value) => {
+const formatPreferenceValue = (value, depth = 0) => {
   if (value === null || value === undefined) return "—";
-  if (typeof value === "string" || typeof value === "number") return titleCase(String(value));
-  if (Array.isArray(value)) return value.map(formatPreferenceValue).join(", ");
-  if (value.start || value.end) {
-    const range = `${value.start || "?"} – ${value.end || "?"}`;
-    return value.day ? `${titleCase(value.day)} ${range}` : range;
+  if (typeof value !== "object") return titleCase(String(value));
+  // Mixed preference values may contain deeply nested JSON. Bound recursion
+  // while preserving ordinary objects, arrays, false and zero.
+  if (depth >= 20) {
+    try { return JSON.stringify(value); } catch { return "Nested preference value"; }
   }
-  if (value.courseCode || value.groupNumber) {
+  const format = (item) => formatPreferenceValue(item, depth + 1);
+  if (Array.isArray(value)) return value.length ? value.map(format).join(", ") : "[]";
+  const present = (item) => item !== null && item !== undefined && item !== "";
+  if (present(value.start) || present(value.end)) {
+    const range = `${present(value.start) ? format(value.start) : "?"} – ${present(value.end) ? format(value.end) : "?"}`;
+    return present(value.day) ? `${format(value.day)} ${range}` : range;
+  }
+  if (present(value.courseCode) || present(value.groupNumber)) {
     return [
-      value.courseCode,
-      value.componentType ? titleCase(value.componentType) : null,
-      value.groupNumber ? `group ${value.groupNumber}` : null,
+      present(value.courseCode) ? format(value.courseCode) : null,
+      present(value.componentType) ? format(value.componentType) : null,
+      present(value.groupNumber) ? `group ${format(value.groupNumber)}` : null,
     ]
       .filter(Boolean)
       .join(" · ");
   }
-  return Object.entries(value)
-    .map(([key, item]) => `${key}: ${formatPreferenceValue(item)}`)
-    .join(", ");
+  const entries = Object.entries(value);
+  return entries.length ? entries.map(([key, item]) => `${key}: ${format(item)}`).join(", ") : "{}";
 };
 
 const WAITING_ON_LABELS = {
@@ -62,6 +68,12 @@ const WAITING_ON_LABELS = {
 // candidates the Advisor works from while creating or updating the draft.
 export default function AdvisingStudentDetailPage() {
   const { studentId } = useParams();
+  // Each student owns a separate read and mutation lifecycle. Late responses
+  // from the previous page must never replace the current profile.
+  return <AdvisingStudentDetail key={studentId} studentId={studentId} />;
+}
+
+function AdvisingStudentDetail({ studentId }) {
   const location = useLocation();
   const { user } = useAuth();
   const isCoordinator = user?.role === "COORDINATOR";
@@ -71,6 +83,7 @@ export default function AdvisingStudentDetailPage() {
   const [loading, setLoading] = useState(true);
   // Requirement 62: keep creation feedback separate from the existing read flow.
   const [creatingDraft, setCreatingDraft] = useState(false);
+  const detailMutationRef = useRef(false);
   const [draftFeedback, setDraftFeedback] = useState({ text: "", type: "" });
   // Requirement 69: show the committed decision even after its pending row disappears.
   const [savingDecision, setSavingDecision] = useState(false);
@@ -108,7 +121,8 @@ export default function AdvisingStudentDetailPage() {
   // Requirement 62: preferences remain visible throughout creation and are
   // refreshed from the server with the persisted draft and derived workflow.
   const handleCreateDraft = async () => {
-    if (creatingDraft || !term || student.schedule) return;
+    if (detailMutationRef.current || !term || student.schedule || student.enrollmentStatus !== "ACTIVE") return;
+    detailMutationRef.current = true;
     setCreatingDraft(true);
     setDraftFeedback({ text: "", type: "" });
     try {
@@ -125,11 +139,23 @@ export default function AdvisingStudentDetailPage() {
       }
       setDraftFeedback({ text: response.data.message, type: "success" });
     } catch (error) {
+      let text = getApiErrorMessage(error, "Unable to create the student's draft schedule.");
+      // A concurrent request, including one whose response was lost, may have
+      // saved the draft already. Refresh its state before offering a retry.
+      if (error.response?.status === 409) {
+        try {
+          const refreshed = await getAdvisingStudent(studentId);
+          setDetails(refreshed.data);
+        } catch {
+          text += " Reload the student's details to see the latest state.";
+        }
+      }
       setDraftFeedback({
-        text: getApiErrorMessage(error, "Unable to create the student's draft schedule."),
+        text,
         type: "error",
       });
     } finally {
+      detailMutationRef.current = false;
       setCreatingDraft(false);
     }
   };
@@ -137,7 +163,8 @@ export default function AdvisingStudentDetailPage() {
   // Requirement 69: refresh the existing mandatory list, draft and derived
   // workflow after a decision; a refresh failure does not imply a failed save.
   const handleRemovalDecision = async (requestId, status, responseNote) => {
-    if (savingDecision || !isCoordinator) return;
+    if (detailMutationRef.current || !isCoordinator) return;
+    detailMutationRef.current = true;
     setSavingDecision(true);
     setDecisionFeedback({ text: "", type: "" });
     try {
@@ -155,6 +182,7 @@ export default function AdvisingStudentDetailPage() {
     } catch (error) {
       setDecisionFeedback({ text: getApiErrorMessage(error, "Unable to save the removal decision."), type: "error" });
     } finally {
+      detailMutationRef.current = false;
       setSavingDecision(false);
     }
   };
@@ -162,7 +190,8 @@ export default function AdvisingStudentDetailPage() {
   // Requirement 64: a committed request is reported even if the refresh that
   // shows it as pending fails.
   const handleRemovalRequest = async (courseId, reasonType, reason) => {
-    if (submittingRemoval || !isAdvisor) return;
+    if (detailMutationRef.current || !isAdvisor) return;
+    detailMutationRef.current = true;
     setSubmittingRemoval(true);
     setRemovalFeedback({ text: "", type: "" });
     try {
@@ -181,6 +210,7 @@ export default function AdvisingStudentDetailPage() {
     } catch (error) {
       setRemovalFeedback({ text: getApiErrorMessage(error, "Unable to submit the removal request."), type: "error" });
     } finally {
+      detailMutationRef.current = false;
       setSubmittingRemoval(false);
     }
   };
@@ -322,7 +352,7 @@ export default function AdvisingStudentDetailPage() {
                   className="primary-button"
                   type="button"
                   onClick={handleCreateDraft}
-                  disabled={creatingDraft || !term || student.enrollmentStatus !== "ACTIVE"}
+                  disabled={creatingDraft || savingDecision || submittingRemoval || !term || student.enrollmentStatus !== "ACTIVE"}
                 >
                   {creatingDraft ? "Creating draft..." : "Create draft schedule"}
                 </button>
@@ -473,12 +503,12 @@ export default function AdvisingStudentDetailPage() {
                           {course.removalPending ? (
                             <span className="cell-secondary">Awaiting Coordinator decision</span>
                           ) : removalCourseId === course.courseId ? (
-                            <MandatoryCourseRemovalRequestForm course={course} busy={submittingRemoval}
+                            <MandatoryCourseRemovalRequestForm course={course} busy={submittingRemoval} disabled={creatingDraft}
                               onSubmit={handleRemovalRequest} onCancel={() => setRemovalCourseId("")} />
                           ) : (
                             <button className="secondary-button" type="button"
                               aria-label={`Request removal of ${course.code}`}
-                              disabled={submittingRemoval || Boolean(removalCourseId)}
+                              disabled={creatingDraft || submittingRemoval || Boolean(removalCourseId)}
                               onClick={() => { setRemovalFeedback({ text: "", type: "" }); setRemovalCourseId(course.courseId); }}>
                               Request removal
                             </button>
@@ -561,7 +591,7 @@ export default function AdvisingStudentDetailPage() {
                       {isCoordinator ? (
                         <td>
                           {request.type === "MANDATORY_REMOVAL" && request.requestId ? (
-                            <MandatoryCourseRemovalDecision request={request} busy={savingDecision} onDecision={handleRemovalDecision} />
+                            <MandatoryCourseRemovalDecision request={request} busy={savingDecision} disabled={creatingDraft} onDecision={handleRemovalDecision} />
                           ) : <span className="cell-muted">—</span>}
                         </td>
                       ) : null}
