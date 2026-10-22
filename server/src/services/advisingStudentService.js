@@ -17,7 +17,7 @@ const { getCurrentActiveAcademicTerm, getAcademicTermById } = require("./academi
 const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
 const { verifyAdvisingDeadline, getDeadlineStatus } = require("./deadlineService");
 const { semesterForMajor } = require("./curriculumService");
-const { buildCurriculumWarnings } = require("./courseOfferingService");
+const { buildCurriculumWarnings, mapOfferingGroup } = require("./courseOfferingService");
 const {
   BACHELOR_SEASONS,
   COMPANION_LIMITS,
@@ -1081,6 +1081,7 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
       const course = selectedById.get(String(entry.course));
       return course ? [{
         courseId: String(course._id),
+        courseOfferingId: String(entry.courseOffering),
         code: course.code,
         name: course.name,
         courseType: course.courseType,
@@ -1093,6 +1094,47 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
     extraHours: await getExtraHoursEligibility(context),
     bachelorProject: await getBachelorProjectSummary(context, selectedCourses),
     bachelorOfferings: await listDraftBachelorOfferings(context),
+  };
+};
+
+// Requirement 75: show the selected eligible course's published groups and
+// their current remaining capacities without reserving a seat.
+const getAdvisingCourseSlots = async (viewer, studentId, academicTermId, courseOfferingId) => {
+  if (typeof courseOfferingId !== "string" || !/^[0-9a-fA-F]{24}$/.test(courseOfferingId)) {
+    throw httpError(400, "A valid course offering identifier is required.");
+  }
+
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTermId);
+  const normalizedOfferingId = courseOfferingId.toLowerCase();
+  const offering = context.offerings.find((candidate) => String(candidate._id) === normalizedOfferingId);
+  if (!offering?.course) {
+    throw httpError(404, "No published course offering was found for this student and term.");
+  }
+
+  const isEligibleCourse = buildEligibleAdvisingCourses(context).courses.some(
+    (course) => course.courseOfferingId === normalizedOfferingId
+  );
+  const isSelectableMandatoryCourse = buildMandatoryCourseSelection(context).some(
+    (course) => course.selectable && course.courseOfferingId === normalizedOfferingId
+  );
+  const isInDraft = (context.schedule?.entries || []).some(
+    (entry) => String(entry.courseOffering) === normalizedOfferingId
+  );
+  if (!isEligibleCourse && !isSelectableMandatoryCourse && !isInDraft) {
+    throw httpError(404, "No eligible course offering was found for this student and term.");
+  }
+
+  return {
+    academicTerm: termSummary(context.term),
+    course: {
+      courseId: String(offering.course._id),
+      courseOfferingId: String(offering._id),
+      code: offering.course.code,
+      name: offering.course.name,
+    },
+    groups: (offering.groups || [])
+      .map((group) => mapOfferingGroup(group, offering.groups, offering.eligibleGroups))
+      .filter((group) => group.major === context.student.major),
   };
 };
 
@@ -1888,6 +1930,7 @@ module.exports = {
   deriveWorkflow,
   createAdvisingDraft,
   getEligibleAdvisingCourses,
+  getAdvisingCourseSlots,
   addEligibleAdvisingCourse,
   addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,

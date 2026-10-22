@@ -60,6 +60,15 @@ module.exports = {
     "params",
     "Invalid advising student identifier."
   ),
+  // Requirement 75: the offering is scoped to the student and selected term by the service.
+  validateAdvisingCourseOfferingParams: runValidation(
+    Joi.object({
+      studentId: studentId.required(),
+      courseOfferingId: objectId.required(),
+    }).required(),
+    "params",
+    "Invalid advising course offering identifier."
+  ),
   validateTranscriptQuery: runValidation(
     Joi.object({ academicYear }).required(),
     "query"

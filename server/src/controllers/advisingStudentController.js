@@ -5,6 +5,7 @@ const {
   getAdvisingStudentSummary,
   createAdvisingDraft,
   getEligibleAdvisingCourses,
+  getAdvisingCourseSlots,
   addEligibleAdvisingCourse,
   addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,
@@ -121,6 +122,24 @@ const getStudentEligibleCourses = async (req, res) => {
     if (!error.statusCode) console.error("Failed to load eligible advising courses:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to load the student's eligible courses.",
+    });
+  }
+};
+
+// Requirement 75: return only the selected student's published course slots.
+const getStudentAdvisingCourseSlots = async (req, res) => {
+  try {
+    const result = await getAdvisingCourseSlots(
+      req.user,
+      req.params.studentId,
+      req.query.academicTerm,
+      req.params.courseOfferingId
+    );
+    res.status(200).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load advising course slots:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load available course slots.",
     });
   }
 };
@@ -361,6 +380,7 @@ module.exports = {
   getAdvisingStudent,
   getAdvisingSummary,
   createStudentDraft,
+  getStudentAdvisingCourseSlots,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,

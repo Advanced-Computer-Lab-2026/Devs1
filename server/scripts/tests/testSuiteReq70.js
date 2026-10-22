@@ -23,7 +23,7 @@ const Schedule = require("../../src/models/Schedule");
 const MandatoryCourseRemovalRequest = require("../../src/models/MandatoryCourseRemovalRequest");
 const { installControlledModels } = require("./req69TestDatabase");
 const { connectOwnedDatabase, initializeOwnedDatabase, cleanupOwnedDatabase } = require("./req70TestDatabase");
-const { getEligibleAdvisingCourses } = require("../../src/services/advisingStudentService");
+const { getEligibleAdvisingCourses, getAdvisingCourseSlots } = require("../../src/services/advisingStudentService");
 const { GRADE_POINTS } = require("../../src/services/gpaService");
 
 const id = () => new mongoose.Types.ObjectId();
@@ -183,6 +183,8 @@ async function run() {
     };
     const eligible = (student, selectedTerm = term, actor = coordinator) =>
       request(`/api/advising-students/${student.studentId}/eligible-courses?academicTerm=${selectedTerm._id}`, actor);
+    const courseSlots = (student, offering, selectedTerm = term, actor = coordinator) =>
+      request(`/api/advising-students/${student.studentId}/eligible-courses/${offering._id}/slots?academicTerm=${selectedTerm._id}`, actor);
     const courseIds = (response) => response.data.courses.map((course) => course.courseId);
     const readSnapshot = async () => {
       const rows = {};
@@ -240,6 +242,92 @@ async function run() {
         courseId: String(course._id), courseOfferingId: String(offering._id), code: course.code,
         name: course.name, courseType: course.courseType, creditHours: course.creditHours, semester: 5,
       })));
+      assert.deepEqual(await readSnapshot(), before);
+    });
+    await check("Requirement 75 shows this student's eligible lecture, tutorial and lab slots with live remaining capacity", async () => {
+      const fixture = await scenario();
+      const offering = await createOfferedCourse(fixture.student.faculty, {
+        code: "REQ75 901", name: "Slot visibility course", creditHours: 6,
+        lectureHours: 2, tutorialHours: 2, labHours: 2, majors: ["CS", "DMET"],
+      }, {
+        eligibleGroups: [
+          { major: "CS", semester: 5, studyGroup: "1" },
+          { major: "DMET", semester: 5, studyGroup: "1" },
+        ],
+        groups: [
+          { type: "LECTURE", major: "CS", groupNumber: 1, day: "SUNDAY", startTime: "08:15", endTime: "09:45", room: "H1", maximumCapacity: 15, assignedStudentCount: 12 },
+          { type: "TUTORIAL", major: "CS", groupNumber: 1, lectureGroupNumber: 1, day: "MONDAY", startTime: "10:00", endTime: "11:30", room: "c2.101", maximumCapacity: 15, assignedStudentCount: 14 },
+          { type: "LAB", major: "CS", groupNumber: 1, day: "TUESDAY", startTime: "11:45", endTime: "13:15", room: "c2.102", maximumCapacity: 15, assignedStudentCount: 15 },
+          { type: "LECTURE", major: "DMET", groupNumber: 1, day: "WEDNESDAY", startTime: "08:15", endTime: "09:45", room: "H2", maximumCapacity: 18, assignedStudentCount: 4 },
+          { type: "TUTORIAL", major: "DMET", groupNumber: 1, lectureGroupNumber: 1, day: "THURSDAY", startTime: "10:00", endTime: "11:30", room: "d2.101", maximumCapacity: 18, assignedStudentCount: 3 },
+          { type: "LAB", major: "DMET", groupNumber: 1, day: "SATURDAY", startTime: "11:45", endTime: "13:15", room: "d2.102", maximumCapacity: 18, assignedStudentCount: 2 },
+        ],
+      });
+      const before = await readSnapshot();
+      for (const actor of [advisorUser, coordinator]) {
+        const response = await courseSlots(fixture.student, offering.offering, term, actor);
+        assert.equal(response.status, 200, JSON.stringify(response.data));
+        assert.deepEqual(response.data.course, {
+          courseId: String(offering.course._id),
+          courseOfferingId: String(offering.offering._id),
+          code: "REQ75 901",
+          name: "Slot visibility course",
+        });
+        assert.deepEqual(response.data.groups.map((group) => ({
+          type: group.type,
+          major: group.major,
+          groupNumber: group.groupNumber,
+          lectureGroupNumber: group.lectureGroupNumber,
+          day: group.day,
+          remainingCapacity: group.remainingCapacity,
+        })), [
+          { type: "LECTURE", major: "CS", groupNumber: 1, lectureGroupNumber: null, day: "SUNDAY", remainingCapacity: 3 },
+          { type: "TUTORIAL", major: "CS", groupNumber: 1, lectureGroupNumber: 1, day: "MONDAY", remainingCapacity: 1 },
+          { type: "LAB", major: "CS", groupNumber: 1, lectureGroupNumber: null, day: "TUESDAY", remainingCapacity: 0 },
+        ]);
+      }
+      assert.deepEqual(await readSnapshot(), before);
+    });
+    await check("Requirement 75 restricts slot details to active advising staff and the student's eligible published offerings", async () => {
+      const fixture = await scenario();
+      const offering = await createOfferedCourse(fixture.student.faculty);
+      for (const [actor, expected] of [[null, 401], [fixture.user, 403], [administrator, 403],
+        [inactiveCoordinator, 403], [inactiveAdvisorUser, 403], [removedAdvisorUser, 403], [nonMemberAdvisor, 403]]) {
+        assert.equal((await courseSlots(fixture.student, offering.offering, term, actor)).status, expected);
+      }
+      const otherStudent = await studentFixture();
+      const otherStudentOffering = await createOfferedCourse(otherStudent.student.faculty);
+      assert.equal((await courseSlots(fixture.student, otherStudentOffering.offering)).status, 404);
+      const otherTermOffering = await createOfferedCourse(fixture.student.faculty, { offeringSeasons: ["SPRING"] }, {}, otherTerm);
+      assert.equal((await courseSlots(fixture.student, otherTermOffering.offering)).status, 404);
+      const unpublished = await createOfferedCourse(fixture.student.faculty, {}, { publicationStatus: "DRAFT" });
+      assert.equal((await courseSlots(fixture.student, unpublished.offering)).status, 404);
+      assert.equal((await request(`/api/advising-students/${fixture.student.studentId}/eligible-courses/bad/slots?academicTerm=${term._id}`)).status, 400);
+      assert.equal((await request(`/api/advising-students/${fixture.student.studentId}/eligible-courses/${offering.offering._id}/slots`)).status, 400);
+      await assert.rejects(getAdvisingCourseSlots(
+        { id: String(coordinator._id), role: "COORDINATOR" }, fixture.student.studentId, String(term._id), "invalid"
+      ), { statusCode: 400 });
+    });
+    await check("Requirement 75 keeps slot details available for a course already selected in this student's draft", async () => {
+      const fixture = await scenario();
+      const offering = await createOfferedCourse(fixture.student.faculty);
+      await save(Schedule, {
+        student: fixture.student._id,
+        academicTerm: term._id,
+        scheduleType: "ADVISING",
+        status: "DRAFT",
+        entries: [{ course: offering.course._id, courseOffering: offering.offering._id, creditHours: offering.course.creditHours }],
+      });
+      const selected = await eligible(fixture.student);
+      assert.equal(selected.status, 200);
+      assert.equal(selected.data.selectedCourses[0].courseOfferingId, String(offering.offering._id));
+      assert.equal(selected.data.selectedCourses[0].code, offering.course.code);
+      const before = await readSnapshot();
+      const response = await courseSlots(fixture.student, offering.offering);
+      assert.equal(response.status, 200);
+      assert.equal(response.data.groups.length, 1);
+      assert.equal(response.data.groups[0].type, "LECTURE");
+      assert.equal(response.data.groups[0].remainingCapacity, 30);
       assert.deepEqual(await readSnapshot(), before);
     });
     await check("completed and passing courses are excluded while a current course remains academically eligible", async () => {

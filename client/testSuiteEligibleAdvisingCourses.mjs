@@ -134,6 +134,48 @@ export async function runEligibleAdvisingCoursesUi({
       assert.deepEqual(errors, []);
     });
 
+    await check("UI opens a selected course's lecture, tutorial and lab slots with remaining capacity", async () => {
+      const fixture = await studentFixture();
+      const expected = await expectedCourses(fixture);
+      const course = expected.courses[0];
+      let slotRequestCount = 0;
+      const groups = [
+        { id: "lecture-slot", type: "LECTURE", frequency: "WEEKLY", groupNumber: 1, lectureGroupNumber: null,
+          day: "SUNDAY", startTime: "08:15", endTime: "09:45", room: "H1", maximumCapacity: 30, remainingCapacity: 12 },
+        { id: "tutorial-slot", type: "TUTORIAL", frequency: "WEEKLY", groupNumber: 1, lectureGroupNumber: 1,
+          day: "MONDAY", startTime: "10:00", endTime: "11:30", room: "c2.101", maximumCapacity: 20, remainingCapacity: 1 },
+        { id: "lab-slot", type: "LAB", frequency: "WEEKLY", groupNumber: 1, lectureGroupNumber: null,
+          day: "TUESDAY", startTime: "11:45", endTime: "13:15", room: "c2.102", maximumCapacity: 15, remainingCapacity: 0 },
+      ];
+      const { page, errors } = await openPage(advisorUser, async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.endsWith("/slots")) {
+          slotRequestCount += 1;
+          assert.equal(url.searchParams.get("academicTerm"), String(term._id));
+          await route.fulfill({ status: 200, json: { courseOfferingId: course.courseOfferingId, groups } });
+          return true;
+        }
+        return false;
+      });
+      await openDetails(page, fixture);
+      await assertCourses(page, expected);
+      const courseTable = panel(page).getByRole("table", { name: /^Eligible courses and selected draft courses/ });
+      await courseTable.getByRole("button", { name: `View available slots for ${course.code}` }).click();
+      const slots = panel(page).getByRole("table", { name: `Available lecture, tutorial and lab slots for ${course.code}` });
+      await slots.waitFor();
+      assert.equal(slotRequestCount, 1);
+      assert.equal(await slots.getByRole("row").count(), 4);
+      assert.ok((await slots.textContent()).includes("Lecture"));
+      assert.ok((await slots.textContent()).includes("Tutorial"));
+      assert.ok((await slots.textContent()).includes("Lab"));
+      assert.ok((await slots.textContent()).includes("1 remaining of 20"));
+      assert.ok((await slots.textContent()).includes("Full"));
+      const hideButton = courseTable.getByRole("button", { name: `Hide available slots for ${course.code}` });
+      await courseTable.locator("tbody > tr").filter({ has: hideButton }).getByRole("button").click();
+      assert.equal(await panel(page).getByRole("table", { name: `Available lecture, tutorial and lab slots for ${course.code}` }).count(), 0);
+      assert.deepEqual(errors, []);
+    });
+
     await check("UI Coordinator selects a term and sees loading instead of stale course rows", async () => {
       const fixture = await studentFixture();
       const expected = await expectedCourses(fixture);

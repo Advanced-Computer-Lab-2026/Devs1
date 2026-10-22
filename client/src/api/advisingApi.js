@@ -15,6 +15,13 @@ export const createAdvisingDraft = (studentId, academicTerm) =>
 export const getEligibleAdvisingCourses = (studentId, academicTerm) =>
   api.get(`/api/advising-students/${encodeURIComponent(studentId)}/eligible-courses`, { params: { academicTerm } });
 
+// Requirement 75: view available slots and remaining capacities for one eligible offering.
+export const getAdvisingCourseSlots = (studentId, academicTerm, courseOfferingId) =>
+  api.get(
+    `/api/advising-students/${encodeURIComponent(studentId)}/eligible-courses/${encodeURIComponent(courseOfferingId)}/slots`,
+    { params: { academicTerm } }
+  );
+
 // Requirement 71: the draft version protects against concurrent course edits.
 export const addAdvisingDraftCourse = (studentId, academicTerm, courseOffering, version) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/courses`, {

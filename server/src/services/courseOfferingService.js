@@ -1386,6 +1386,7 @@ module.exports = {
   HOURS_PER_GROUP,
   buildRequiredGroupCounts,
   buildCurriculumWarnings,
+  mapOfferingGroup: mapGroup,
   assertGroupsAreValid,
   createCourseOffering,
   listCourseOfferings,

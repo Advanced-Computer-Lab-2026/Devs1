@@ -6,6 +6,7 @@ const {
   getAdvisingStudent,
   getAdvisingSummary,
   createStudentDraft,
+  getStudentAdvisingCourseSlots,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,
@@ -34,6 +35,7 @@ const {
   validateTranscriptQuery,
   validateSchedulingPreferencesBody,
   validateCreateAdvisingDraftBody,
+  validateAdvisingCourseOfferingParams,
   validateEligibleAdvisingCoursesQuery,
   validateAddAdvisingCourseBody,
   validateRemoveAdvisingCourseBody,
@@ -248,6 +250,16 @@ router.get(
   validateAdvisingStudentParams,
   validateEligibleAdvisingCoursesQuery,
   getStudentEligibleCourses
+);
+
+// Requirement 75: view the selected eligible offering's slots and current capacities.
+router.get(
+  "/:studentId/eligible-courses/:courseOfferingId/slots",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingCourseOfferingParams,
+  validateEligibleAdvisingCoursesQuery,
+  getStudentAdvisingCourseSlots
 );
 
 // Requirements 54 and 56 for Advisors and Coordinators, by GUC student ID.
