@@ -341,6 +341,12 @@ export default function SchedulePage() {
   const statusLabel = STATUS_LABELS[schedule.status] || schedule.status;
   // Requirement 49: only a processed schedule can be downloaded or printed.
   const canExport = isStudent && schedule.status === "PROCESSED";
+  // Requirement 74: active advising staff can return to the student workspace
+  // to continue editing a saved advising draft.
+  const canResumeDraft = Boolean(studentId) &&
+    (isAdvisor || isCoordinator) &&
+    schedule.type === "ADVISING" &&
+    schedule.status === "DRAFT";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
@@ -357,19 +363,31 @@ export default function SchedulePage() {
       backTo={backTo}
       backLabel={backLabel}
       actions={
-        canExport ? (
+        canResumeDraft || canExport ? (
           <div className="schedule-export-actions">
-            <button className="secondary-button schedule-export-button" type="button" onClick={() => window.print()}>
-              Print
-            </button>
-            <button
-              className="primary-button action-button schedule-export-button"
-              type="button"
-              onClick={handleDownload}
-              disabled={downloading}
-            >
-              {downloading ? "Preparing PDF..." : "Download PDF"} <span aria-hidden="true">↓</span>
-            </button>
+            {canResumeDraft ? (
+              <Link
+                className="secondary-button schedule-export-button"
+                to={`/advising/students/${encodeURIComponent(studentId)}`}
+              >
+                Continue editing draft
+              </Link>
+            ) : null}
+            {canExport ? (
+              <>
+                <button className="secondary-button schedule-export-button" type="button" onClick={() => window.print()}>
+                  Print
+                </button>
+                <button
+                  className="primary-button action-button schedule-export-button"
+                  type="button"
+                  onClick={handleDownload}
+                  disabled={downloading}
+                >
+                  {downloading ? "Preparing PDF..." : "Download PDF"} <span aria-hidden="true">↓</span>
+                </button>
+              </>
+            ) : null}
           </div>
         ) : null
       }
