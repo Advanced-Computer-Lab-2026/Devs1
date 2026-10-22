@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   addAdvisingDraftCourse,
   addAdvisingDraftMandatoryCourse,
@@ -82,6 +82,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // parent details fails, and prevent repeated submissions while saving.
   const [addingCourse, setAddingCourse] = useState("");
   const [removingCourse, setRemovingCourse] = useState("");
+  const courseMutationRef = useRef(false);
   const [additionFeedback, setAdditionFeedback] = useState(null);
   const [selectedSlotsCourse, setSelectedSlotsCourse] = useState(null);
   const [slotsView, setSlotsView] = useState(null);
@@ -202,7 +203,10 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   };
 
   const handleAddCourse = async (course, { mandatory = false } = {}) => {
-    if (addingCourse || removingCourse || !selection?.canAddCourses) return;
+    if (courseMutationRef.current || !selection?.canAddCourses) return;
+    // React state updates render after the current event. Hold an immediate
+    // guard through the details refresh so repeated activations cannot race.
+    courseMutationRef.current = true;
     setAddingCourse(course.courseOfferingId);
     setAdditionFeedback(null);
     try {
@@ -247,12 +251,14 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       // the current draft before offering another attempt.
       if (error.response?.status === 409) setCoursesRetry((retry) => retry + 1);
     } finally {
+      courseMutationRef.current = false;
       setAddingCourse("");
     }
   };
 
   const handleRemoveCourse = async (course) => {
-    if (addingCourse || removingCourse || !selection?.canAddCourses || course.isMandatory) return;
+    if (courseMutationRef.current || !selection?.canAddCourses || course.isMandatory) return;
+    courseMutationRef.current = true;
     setRemovingCourse(course.courseId);
     setAdditionFeedback(null);
     try {
@@ -287,6 +293,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         text: getApiErrorMessage(error, "Unable to remove the course from the draft schedule."), type: "error" });
       if (error.response?.status === 409) setCoursesRetry((retry) => retry + 1);
     } finally {
+      courseMutationRef.current = false;
       setRemovingCourse("");
     }
   };

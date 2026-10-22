@@ -1495,6 +1495,9 @@ const addDraftCourse = async (viewer, studentId, input, { mandatory }) => {
     throw httpError(409, "The academic history contains an invalid course or term reference and must be corrected before adding courses.");
   }
   if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
+  if (!mandatory && !Number.isSafeInteger(version + 1)) {
+    throw httpError(409, "The draft version has reached its supported limit and cannot be changed.");
+  }
   const mandatoryCourses = buildMandatoryCourseSelection(context);
   const course = mandatory
     ? mandatoryCourses.find((candidate) => candidate.selectable &&

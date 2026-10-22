@@ -41,7 +41,7 @@ const calculateGpa = (attempts) => {
   const latestByCourse = new Map();
 
   for (const attempt of attempts) {
-    if (!(attempt.grade in GRADE_POINTS)) continue;
+    if (!Object.hasOwn(GRADE_POINTS, attempt.grade)) continue;
     const previous = latestByCourse.get(attempt.courseKey);
     if (!previous || compareAttempts(previous, attempt) < 0) {
       latestByCourse.set(attempt.courseKey, attempt);

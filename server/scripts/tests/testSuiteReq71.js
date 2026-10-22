@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Requirement 71: node scripts/tests/testSuiteReq71.js [--ui] [--integration].
+// Requirement 71: node scripts/tests/testSuiteReq71.js [--ui | --ui-only] [--integration].
 // Default mode uses controlled models. Opt-in integration uses only a unique
 // test database and never seeds or clears the configured application database.
 const assert = require("node:assert/strict");
@@ -22,6 +22,7 @@ const Schedule = require("../../src/models/Schedule");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const MandatoryCourseRemovalRequest = require("../../src/models/MandatoryCourseRemovalRequest");
 const { installControlledModels } = require("./req69TestDatabase");
+const { connectOwnedDatabase, initializeOwnedDatabase, cleanupOwnedDatabase } = require("./req71TestDatabase");
 
 const id = () => new mongoose.Types.ObjectId();
 const snapshot = (value) => JSON.parse(JSON.stringify(value));
@@ -34,19 +35,21 @@ const check = async (name, run) => {
 
 async function run() {
   const integration = process.argv.includes("--integration");
-  const databaseName = `devs1_r71_test_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
+  const uiOnly = process.argv.includes("--ui-only");
+  const databaseName = `devs1_req71_test_${randomUUID().replaceAll("-", "").slice(0, 20)}`;
   const originalSecret = process.env.JWT_SECRET;
   let restore;
   let restoreUpdate;
   let server;
   let failUpdate = false;
+  let ownership;
+  let primaryError;
   try {
     if (integration) {
       const uri = process.env.TEST_MONGODB_URI || process.env.MONGODB_URI;
       assert.ok(uri, "Set TEST_MONGODB_URI or MONGODB_URI for integration tests.");
-      await mongoose.connect(uri, { dbName: databaseName, serverSelectionTimeoutMS: 10000, connectTimeoutMS: 10000 });
-      assert.equal(mongoose.connection.name, databaseName);
-      await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+      ownership = await connectOwnedDatabase(uri, databaseName);
+      await initializeOwnedDatabase(ownership);
       console.log(`Isolated MongoDB database: ${databaseName}`);
     } else {
       restore = installControlledModels();
@@ -71,7 +74,7 @@ async function run() {
           if (!document) return null;
           document.set(update.$set);
           document.version += update.$inc.version;
-          await document.save();
+          await document.save(options.session ? { session: options.session } : {});
           return document;
         } finally { release(); }
       };
@@ -112,25 +115,28 @@ async function run() {
     let nextCourse = 710;
     const offeredCourse = async (student, hours = 2, input = {}, offeringInput = {}) => {
       nextCourse += 1;
-      const course = await save(Course, { code: `TEST ${nextCourse}`, name: `Sample Course ${nextCourse}`,
-        creditHours: hours, lectureHours: hours, courseType: "CORE", faculty: student.faculty, majors: ["CS"],
+      const courseNumber = nextCourse;
+      const major = student.major || "CS";
+      const course = await save(Course, { code: `TEST ${courseNumber}`, name: `Sample Course ${courseNumber}`,
+        creditHours: hours, lectureHours: hours, courseType: "CORE", faculty: student.faculty, majors: [major],
         recommendedSemester: student.currentSemester, offeringSeasons: ["WINTER"], ...input });
       const groups = Array.from({ length: Math.ceil(hours / 2) }, (_, index) => ({
-        type: "LECTURE", major: "CS", groupNumber: 1, day: ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY"][index],
+        type: "LECTURE", major, groupNumber: 1, day: ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY"][index],
         frequency: hours % 2 && index === Math.ceil(hours / 2) - 1 ? "BIWEEKLY" : "WEEKLY",
         startTime: "08:15", endTime: "09:45", room: "H1", maximumCapacity: 30, assignedStudentCount: 0,
       }));
       const offering = await save(CourseOffering, { course: course._id, academicTerm: term._id, publicationStatus: "PUBLISHED",
         instructors: [{ fullName: "Dr. Sample Instructor", email: "sample.instructor@guc.edu.eg", role: "DOCTOR" }],
-        eligibleGroups: [{ major: "CS", semester: student.currentSemester, studyGroup: "1" }], groups, ...offeringInput });
+        eligibleGroups: [{ major, semester: student.currentSemester, studyGroup: "1" }], groups, ...offeringInput });
       return { course, offering };
     };
     let nextStudent = 71000;
     const scenario = async ({ draft = true, student: studentInput = {}, hours = 0, targetHours = 2,
       term: selectedTerm = term, pendingRemoval = false } = {}) => {
       nextStudent += 1;
+      const studentNumber = nextStudent;
       const user = await userFixture("STUDENT");
-      const student = await save(Student, { user: user._id, studentId: `90-${nextStudent}`, faculty: `ADDITION_${nextStudent}`,
+      const student = await save(Student, { user: user._id, studentId: `90-${studentNumber}`, faculty: `ADDITION_${studentNumber}`,
         studentType: "ADVISING", major: "CS", currentSemester: 5, gpa: 2,
         academicStanding: "GOOD_ACADEMIC_STANDING", ...studentInput });
       const target = await offeredCourse(student, targetHours);
@@ -164,23 +170,32 @@ async function run() {
     const approval = (fixture, input = {}) => {
       const standard = fixture.student.currentSemester >= 8 ? 24 : fixture.student.currentSemester === 7 ? 28 :
         fixture.student.currentSemester >= 5 ? 30 : 34;
+      const requestedItems = input.requestedItems || [{ course: fixture.target.course._id, requestedHours: 2,
+        pricingCategory: "NEW_COURSE", pricePerHour: 800, subtotal: 1600 }];
+      const totalRequestedHours = requestedItems.reduce((total, item) => total + item.requestedHours, 0);
+      const totalCost = requestedItems.reduce((total, item) => total + item.subtotal, 0);
+      const maximum = Math.min(34, standard + 3);
+      const totalAllowed = input.totalAllowedCreditHours ?? Math.min(34, standard + totalRequestedHours);
+      const snapshotInput = input.eligibilitySnapshot || {};
       return save(ExtraHoursRequest, { student: fixture.student._id, requestingAdvisor: advisor._id, academicTerm: term._id,
-        requestedItems: [{ course: fixture.target.course._id, requestedHours: 2, pricingCategory: "NEW_COURSE", pricePerHour: 800, subtotal: 1600 }],
-        totalRequestedHours: 2, standardCreditHourAllowance: standard, totalAllowedCreditHours: standard + 2, totalCost: 1600,
+        requestedItems, totalRequestedHours, standardCreditHourAllowance: standard, totalAllowedCreditHours: totalAllowed, totalCost,
         eligibilitySnapshot: { academicStanding: "GOOD_ACADEMIC_STANDING", probationStudent: false, graduatingWithinOneYear: false,
-          currentCreditHours: standard, resultingCreditHours: standard + 2, maximumCreditHours: standard + 3, eligible: true },
-        decisionStatus: "APPROVED", decidedBy: coordinator._id, decidedAt: new Date(), settlementStatus: "PAID", ...input });
+          currentCreditHours: standard, resultingCreditHours: totalAllowed, maximumCreditHours: maximum,
+          eligible: totalAllowed <= maximum, ...snapshotInput },
+        decisionStatus: "APPROVED", decidedBy: coordinator._id, decidedAt: new Date(), settlementStatus: "PAID",
+        ...Object.fromEntries(Object.entries(input).filter(([key]) => key !== "eligibilitySnapshot")) });
     };
     process.env.JWT_SECRET = randomUUID();
     const token = (user) => jwt.sign({ id: String(user._id), role: user.role }, process.env.JWT_SECRET, { expiresIn: "1h" });
     const app = express();
     app.use(require("cors")());
-    app.use(express.json());
+    app.use(express.json({ limit: "5mb" }));
     mountApiRoutes(app);
     server = await new Promise((resolve) => { const instance = app.listen(0, "127.0.0.1", () => resolve(instance)); });
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
     const request = async (url, actor = coordinator, body, method = body === undefined ? "GET" : "POST") => {
       const response = await fetch(`${baseUrl}${url}`, { method,
+        signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json", ...(actor ? { Authorization: `Bearer ${token(actor)}` } : {}) },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, data: await response.json() };
@@ -194,7 +209,25 @@ async function run() {
       request(`/api/advising-students/${fixture.student.studentId}/draft-schedule/courses/${courseId}`,
         actor, body, "DELETE");
     const read = (fixture) => Schedule.findById(fixture.schedule._id).lean();
+    const rawRequest = async (fixture, rawBody, authorization = `Bearer ${token(coordinator)}`) => {
+      const response = await fetch(`${baseUrl}/api/advising-students/${fixture.student.studentId}/draft-schedule/courses`, {
+        method: "POST", signal: AbortSignal.timeout(20000),
+        headers: { "Content-Type": "application/json", ...(authorization ? { Authorization: authorization } : {}) },
+        body: rawBody,
+      });
+      const text = await response.text();
+      let data;
+      try { data = JSON.parse(text); } catch { data = text; }
+      return { status: response.status, data };
+    };
+    const allSettledValues = async (tasks) => {
+      const results = await Promise.allSettled(tasks);
+      const errors = results.filter((result) => result.status === "rejected").map((result) => result.reason);
+      if (errors.length) throw new AggregateError(errors, "Concurrent test requests failed.");
+      return results.map((result) => result.value);
+    };
 
+    const runBackendChecks = async () => {
     await check("only active persisted advising staff can add courses", async () => {
       const fixture = await scenario();
       for (const [actor, status] of [[null, 401], [fixture.user, 403], [administrator, 403], [inactive, 403], [removedUser, 403],
@@ -205,12 +238,25 @@ async function run() {
     });
     await check("Joi rejects invalid identifiers, versions, nested input and server-owned fields", async () => {
       const fixture = await scenario();
-      for (const body of [{}, { ...bodyFor(fixture), academicTerm: null }, { ...bodyFor(fixture), courseOffering: "bad" },
-        { ...bodyFor(fixture), version: 0 }, { ...bodyFor(fixture), version: "2" }, { ...bodyFor(fixture), version: 1.5 },
-        { ...bodyFor(fixture), courseOffering: {} }, { ...bodyFor(fixture), creditHours: 0 },
-        { ...bodyFor(fixture), isMandatory: true }, { ...bodyFor(fixture), lectureGroupNumber: 1 },
-        { ...bodyFor(fixture), entries: [] }]) assert.equal((await add(fixture, coordinator, body)).status, 400);
-      assert.equal((await request(`/api/advising-students/bad/draft-schedule/courses`, coordinator, bodyFor(fixture))).status, 400);
+      const before = snapshot(await read(fixture));
+      for (const field of ["academicTerm", "courseOffering"]) {
+        for (const value of [undefined, null, "", " ", "bad", "a".repeat(23), "a".repeat(25), "g".repeat(24),
+          123, false, [], {}, { $ne: null }, [String(id())]]) {
+          assert.equal((await add(fixture, coordinator, { ...bodyFor(fixture), [field]: value })).status, 400, `${field}: ${JSON.stringify(value)}`);
+        }
+      }
+      for (const value of [undefined, null, 0, -1, "2", true, [], {}, 1.5, Number.MAX_VALUE]) {
+        assert.equal((await add(fixture, coordinator, { ...bodyFor(fixture), version: value })).status, 400);
+      }
+      for (const field of ["creditHours", "registeredCreditHours", "isMandatory", "addedThroughExtraHours", "extraHoursRequest",
+        "entries", "student", "studentId", "lastUpdatedBy", "scheduleType", "status", "lectureGroupNumber", "tutorialGroupNumber",
+        "labGroupNumber", "bachelorProject", "__v", "unexpected"]) {
+        assert.equal((await add(fixture, coordinator, { ...bodyFor(fixture), [field]: "untrusted" })).status, 400, field);
+      }
+      for (const value of ["bad", "9-12345", "90-1234", "900-12345", "90_12345", "90-123456", "AA-ABCDE", "<script>"]) {
+        assert.equal((await request(`/api/advising-students/${encodeURIComponent(value)}/draft-schedule/courses`, coordinator, bodyFor(fixture))).status, 400);
+      }
+      assert.deepEqual(snapshot(await read(fixture)), before);
       assert.equal((await read(fixture)).version, 2);
     });
     await check("both staff roles add only the selected course with server-owned hours and no slots or capacity changes", async () => {
@@ -245,7 +291,7 @@ async function run() {
     await check("missing, locked, inactive and mismatched-term drafts reject additions", async () => {
       const missing = await scenario({ draft: false });
       assert.equal((await add(missing)).status, 409);
-      for (const status of ["READY_FOR_STUDENT_REVIEW", "PROCESSED", "REOPENED", "PENDING_APPROVAL"]) {
+      for (const status of Schedule.schema.path("status").enumValues.filter((value) => value !== "DRAFT")) {
         const fixture = await scenario();
         fixture.schedule.status = status;
         await fixture.schedule.save();
@@ -336,6 +382,59 @@ async function run() {
       const passedCourse = await offeredCourse(recovered.student);
       await record(recovered, passedCourse.course);
       assert.equal((await add(recovered)).status, 201);
+    });
+    await check("unknown and prototype grade names cannot erase probation or replace a legitimate latest grade", async () => {
+      const invalidGrades = [...Object.getOwnPropertyNames(Object.prototype), "UNKNOWN", "b", "", null, undefined];
+      for (const context of ["storedGpa", "storedStanding", "transcript"]) {
+        const fixture = await scenario({ hours: 22, student: {
+          gpa: context === "storedGpa" ? 4 : 2,
+          academicStanding: context === "storedStanding" ? "PROBATION" : "GOOD_ACADEMIC_STANDING",
+        } });
+        const history = await offeredCourse(fixture.student);
+        if (context === "transcript") await record(fixture, history.course, { grade: "D+" });
+        const invalid = await record(fixture, history.course, { status: "DROPPED", grade: "UNKNOWN", attemptType: "SECOND_MAKEUP" });
+        const before = snapshot(await read(fixture));
+        for (const grade of invalidGrades) {
+          invalid.grade = grade;
+          await invalid.save();
+          assert.equal((await add(fixture)).status, 409, `${context}: ${String(grade)}`);
+          assert.deepEqual(snapshot(await read(fixture)), before, `${context}: ${String(grade)}`);
+        }
+      }
+      const exact = await scenario({ hours: 21, student: { gpa: 4, academicStanding: "PROBATION" } });
+      const unrelated = await offeredCourse(exact.student);
+      await record(exact, unrelated.course, { status: "DROPPED", grade: "constructor" });
+      assert.equal((await add(exact)).status, 201);
+      assert.equal((await read(exact)).registeredCreditHours, 23);
+    });
+    await check("valid grade weights, attempt chronology and the 3.69/3.70 probation boundary remain correct", async () => {
+      const { calculateGpa, standingForGpa, GRADE_POINTS } = require("../../src/services/gpaService");
+      const attempt = (courseKey, grade, creditHours = 2, input = {}) => ({ courseKey, grade, creditHours,
+        academicYear: "2025/2026", season: "WINTER", attemptType: "REGULAR", ...input });
+      for (const [grade, points] of Object.entries(GRADE_POINTS)) {
+        assert.equal(calculateGpa([attempt("grade", grade)]), points, grade);
+      }
+      assert.equal(calculateGpa([attempt("first", "A", 2), attempt("second", "C", 4)]), 2.33);
+      assert.equal(calculateGpa([attempt("same", "F"), attempt("same", "B", 2, { attemptType: "FIRST_MAKEUP" }),
+        attempt("same", "A", 2, { attemptType: "SECOND_MAKEUP" })]), 1);
+      assert.equal(calculateGpa([attempt("same", "A"), attempt("same", "B", 2, { season: "SPRING" }),
+        attempt("same", "C", 2, { academicYear: "2026/2027" })]), 3);
+      for (const grade of Object.getOwnPropertyNames(Object.prototype)) {
+        assert.equal(calculateGpa([attempt("same", "D+"), attempt("same", grade, 2, { attemptType: "SECOND_MAKEUP" })]), 3.7);
+        assert.equal(calculateGpa([attempt("invalid", grade)]), null);
+      }
+      const nearlyProbation = [attempt("rounding", "C-", 1), ...Array.from({ length: 10 }, (_, index) =>
+        attempt(`boundary-${index}`, "D+", index === 9 ? 3 : 4))];
+      assert.equal(calculateGpa(nearlyProbation), 3.69);
+      assert.equal(standingForGpa(calculateGpa(nearlyProbation)), "GOOD_ACADEMIC_STANDING");
+      assert.equal(standingForGpa(calculateGpa([attempt("boundary", "D+")])), "PROBATION");
+      for (const [gpa, expected] of [[3.69, 201], [3.7, 409]]) {
+        const fixture = await scenario({ hours: 22, student: { gpa, academicStanding: "GOOD_ACADEMIC_STANDING" } });
+        const before = snapshot(await read(fixture));
+        assert.equal((await add(fixture)).status, expected);
+        if (expected === 409) assert.deepEqual(snapshot(await read(fixture)), before);
+        else assert.equal((await read(fixture)).registeredCreditHours, 24);
+      }
     });
     await check("approved extra hours require activation, the correct course and sufficient approved hours", async () => {
       for (const input of [{ decisionStatus: "PENDING" }, { decisionStatus: "REJECTED" }, { settlementStatus: "AWAITING_PAYMENT_CHOICE" },
@@ -448,6 +547,412 @@ async function run() {
       } finally { failUpdate = false; Schedule.findOneAndUpdate = originalUpdate; console.error = originalError; }
       assert.equal((await add(fixture)).status, 201);
     });
+    await check("expired, malformed, tampered and wrong-secret JWTs never reach a draft write", async () => {
+      const fixture = await scenario();
+      const before = snapshot(await read(fixture));
+      const signed = token(coordinator);
+      const invalidTokens = ["Bearer", "Basic example", "Bearer broken.jwt.value",
+        `Bearer ${signed.slice(0, -5)}other`,
+        `Bearer ${jwt.sign({ id: String(coordinator._id), role: "COORDINATOR" }, process.env.JWT_SECRET, { expiresIn: -1 })}`,
+        `Bearer ${jwt.sign({ id: String(coordinator._id), role: "COORDINATOR" }, "different-secret")}`];
+      for (const authorization of invalidTokens) {
+        assert.equal((await rawRequest(fixture, JSON.stringify(bodyFor(fixture)), authorization)).status, 401);
+      }
+      assert.deepEqual(snapshot(await read(fixture)), before);
+    });
+    await check("JSON transport boundaries and unknown oversized data cannot bypass Joi", async () => {
+      const fixture = await scenario();
+      const before = snapshot(await read(fixture));
+      for (const body of ["", "{", "null", "true", "2", '"text"', "[]", "{}", JSON.stringify({ ...bodyFor(fixture), padding: "x".repeat(110000) })]) {
+        assert.equal((await rawRequest(fixture, body)).status, 400);
+      }
+      assert.equal((await rawRequest(fixture, JSON.stringify({ ...bodyFor(fixture), padding: "x".repeat(5 * 1024 * 1024 + 1024) }))).status, 413);
+      assert.deepEqual(snapshot(await read(fixture)), before);
+    });
+    await check("uppercase ObjectIds and an unassigned DMET student use the selected offering", async () => {
+      const fixture = await scenario({ student: { major: "DMET" } });
+      assert.equal((await add(fixture, advisorUser, { ...bodyFor(fixture),
+        academicTerm: String(term._id).toUpperCase(), courseOffering: String(fixture.target.offering._id).toUpperCase() })).status, 201);
+      assert.equal(String((await read(fixture)).entries[0].course), String(fixture.target.course._id));
+    });
+    await check("same-version bursts persist exactly one complete addition and retries use the next version", async () => {
+      const fixture = await scenario();
+      const results = await allSettledValues(Array.from({ length: 24 }, (_, index) => add(fixture, index % 2 ? advisorUser : coordinator)));
+      assert.equal(results.filter((response) => response.status === 201).length, 1);
+      assert.equal(results.filter((response) => response.status === 409).length, 23);
+      const saved = await read(fixture);
+      assert.equal(saved.version, 3);
+      assert.equal(saved.entries.length, 1);
+      assert.equal(saved.registeredCreditHours, 2);
+      const next = await offeredCourse(fixture.student);
+      assert.equal((await add(fixture, coordinator, { ...bodyFor(fixture), courseOffering: String(next.offering._id), version: 3 })).status, 201);
+      assert.equal((await read(fixture)).version, 4);
+    });
+    await check("parallel additions to eight different students preserve every identity and draft", async () => {
+      const fixtures = await allSettledValues(Array.from({ length: 8 }, () => scenario()));
+      assert.equal(new Set(fixtures.map((fixture) => fixture.student.studentId)).size, fixtures.length);
+      const results = await allSettledValues(fixtures.map((fixture) => add(fixture)));
+      assert.ok(results.every((response) => response.status === 201));
+      for (const fixture of fixtures) {
+        const saved = await read(fixture);
+        assert.equal(String(saved.student), String(fixture.student._id));
+        assert.equal(String(saved.academicTerm), String(term._id));
+        assert.equal(saved.entries.length, 1);
+        assert.equal(String(saved.entries[0].course), String(fixture.target.course._id));
+        assert.equal(saved.version, 3);
+      }
+    });
+    await check("existing group assignments, entry metadata and planned bachelor metadata survive addition", async () => {
+      const fixture = await scenario({ hours: 4, student: { currentSemester: 7 } });
+      Object.assign(fixture.schedule.entries[0], { lectureGroupNumber: 2, tutorialGroupNumber: 3, labGroupNumber: 4,
+        addedThroughExtraHours: true, extraHoursRequest: id() });
+      Object.assign(fixture.schedule, { bachelorProject: { season: "SPRING", addedBy: advisorUser._id,
+        addedAt: new Date("2026-01-01T12:00:00Z"), offering: id(), offeringAddedBy: coordinator._id,
+        offeringAddedAt: new Date("2026-01-02T12:00:00Z") }, reopenReason: "Existing reason",
+        reopenedAt: new Date("2026-01-03T12:00:00Z"), readyForStudentReviewAt: new Date("2026-01-04T12:00:00Z") });
+      await fixture.schedule.save();
+      const before = await read(fixture);
+      assert.equal((await add(fixture)).status, 201);
+      const after = await read(fixture);
+      assert.deepEqual(snapshot(after.entries.slice(0, -1)), snapshot(before.entries));
+      for (const field of ["bachelorProject", "createdAt", "status", "scheduleType", "reopenReason", "reopenedAt", "readyForStudentReviewAt", "__v"]) {
+        assert.deepEqual(snapshot(after[field] ?? null), snapshot(before[field] ?? null), field);
+      }
+      assert.equal(after.entries.at(-1).extraHoursRequest, undefined);
+    });
+    await check("STANDARD schedules remain unchanged and cannot receive advising selections", async () => {
+      const fixture = await scenario();
+      fixture.schedule.scheduleType = "STANDARD";
+      fixture.schedule.standardScheduleTemplate = id();
+      await fixture.schedule.save();
+      const before = snapshot(await read(fixture));
+      assert.equal((await add(fixture)).status, 409);
+      assert.deepEqual(snapshot(await read(fixture)), before);
+    });
+    await check("corrupt duplicate, missing, wrong-term and mismatched stored entries are rejected atomically", async () => {
+      for (const change of ["duplicate", "missingCourse", "wrongOffering", "wrongTerm", "hours", "missingOffering"]) {
+        const fixture = await scenario({ hours: 2 });
+        const entry = fixture.schedule.entries[0];
+        if (change === "duplicate") fixture.schedule.entries.push(entry.toObject());
+        if (change === "missingCourse") entry.course = id();
+        if (change === "missingOffering") entry.courseOffering = id();
+        if (change === "wrongOffering") entry.courseOffering = fixture.target.offering._id;
+        if (change === "hours") entry.creditHours = 1;
+        if (change === "wrongTerm") {
+          fixture.selectedCourses[0].offering.academicTerm = otherTerm._id;
+          await fixture.selectedCourses[0].offering.save();
+        }
+        await fixture.schedule.save();
+        const before = snapshot(await read(fixture));
+        assert.equal((await add(fixture)).status, 409, change);
+        assert.deepEqual(snapshot(await read(fixture)), before, change);
+      }
+    });
+    await check("published curriculum, major, faculty and cohort changes are rechecked before saving", async () => {
+      for (const change of ["faculty", "major", "cohort", "futureSemester", "groups", "instructors", "offeringTerm", "wrongHours"]) {
+        const fixture = await scenario();
+        if (change === "faculty") fixture.target.course.faculty = "OTHER";
+        if (change === "major") fixture.target.course.majors = ["DMET"];
+        if (change === "futureSemester") fixture.target.course.recommendedSemester = 6;
+        if (change === "cohort") fixture.target.offering.eligibleGroups = [{ major: "DMET", semester: 5, studyGroup: "1" }];
+        if (change === "groups") fixture.target.offering.groups = [];
+        if (change === "instructors") fixture.target.offering.instructors = [];
+        if (change === "offeringTerm") fixture.target.offering.academicTerm = otherTerm._id;
+        if (change === "wrongHours") fixture.target.offering.groups[0].frequency = "BIWEEKLY";
+        await fixture.target.course.save();
+        await fixture.target.offering.save();
+        const before = snapshot(await read(fixture));
+        assert.equal((await add(fixture)).status, 409, change);
+        assert.deepEqual(snapshot(await read(fixture)), before, change);
+      }
+    });
+    await check("prerequisites require a valid pass in an earlier term and a valid history reference", async () => {
+      for (const [status, grade, recordTerm, expected] of [["COMPLETED", "B", previousTerm, 201], ["FAILED", "D", previousTerm, 201],
+        ["CURRENT", "A", previousTerm, 409], ["FAILED", "F", previousTerm, 409], ["DROPPED", "toString", previousTerm, 409],
+        ["COMPLETED", "B", term, 409], ["COMPLETED", "B", otherTerm, 409]]) {
+        const fixture = await scenario();
+        const prerequisite = await offeredCourse(fixture.student);
+        fixture.target.course.prerequisites = [prerequisite.course._id];
+        await fixture.target.course.save();
+        await record(fixture, prerequisite.course, { status, grade, academicTerm: recordTerm._id });
+        assert.equal((await add(fixture)).status, expected, `${status}/${grade}/${recordTerm.academicYear}`);
+        assert.equal((await read(fixture)).entries.length, expected === 201 ? 1 : 0);
+      }
+    });
+    await check("unavailable mandatory offerings do not block other eligible courses", async () => {
+      const fixture = await scenario();
+      const mandatory = await offeredCourse(fixture.student, 2, {}, { publicationStatus: "UNPUBLISHED" });
+      await record(fixture, mandatory.course, { status: "UNATTENDED", grade: "FA" });
+      assert.equal((await add(fixture)).status, 201);
+      assert.equal((await read(fixture)).entries.length, 1);
+    });
+    await check("all inactive settlements, wrong-student approvals and stale allowances cannot fund additions", async () => {
+      for (const settlementStatus of ExtraHoursRequest.schema.path("settlementStatus").enumValues
+        .filter((value) => !["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"].includes(value))) {
+        const fixture = await scenario({ hours: 30 });
+        await approval(fixture, { settlementStatus });
+        const before = snapshot(await read(fixture));
+        assert.equal((await add(fixture)).status, 409, settlementStatus);
+        assert.deepEqual(snapshot(await read(fixture)), before);
+      }
+      const fixture = await scenario({ hours: 30 });
+      const other = await scenario();
+      await approval(fixture, { student: other.student._id });
+      assert.equal((await add(fixture)).status, 409);
+      const stale = await approval(fixture);
+      stale.standardCreditHourAllowance = 28;
+      await stale.save();
+      assert.equal((await add(fixture)).status, 409);
+    });
+    await check("activated extra-hours additions link the exact approval and preserve existing entries", async () => {
+      const fixture = await scenario({ hours: 30 });
+      const grant = await approval(fixture);
+      const before = snapshot((await read(fixture)).entries);
+      assert.equal((await add(fixture)).status, 201);
+      const saved = await read(fixture);
+      assert.equal(saved.registeredCreditHours, 32);
+      assert.deepEqual(snapshot(saved.entries.slice(0, -1)), before);
+      assert.equal(String(saved.entries.at(-1).extraHoursRequest), String(grant._id));
+      assert.equal(saved.entries.at(-1).addedThroughExtraHours, true);
+      assert.equal((await ExtraHoursRequest.findById(grant._id).lean()).__v, (grant.__v || 0) + 1);
+    });
+    await check("a transactional write failure rolls back both the approval lock and draft before retry", async () => {
+      const fixture = await scenario({ hours: 30 });
+      const grant = await approval(fixture);
+      const grantBefore = snapshot(await ExtraHoursRequest.findById(grant._id).lean());
+      const draftBefore = snapshot(await read(fixture));
+      const original = Schedule.findOneAndUpdate;
+      const originalError = console.error;
+      let locked = false;
+      const originalApprovalUpdate = ExtraHoursRequest.findOneAndUpdate;
+      try {
+        ExtraHoursRequest.findOneAndUpdate = async (...args) => {
+          const saved = await originalApprovalUpdate.apply(ExtraHoursRequest, args);
+          locked = Boolean(saved);
+          return saved;
+        };
+        Schedule.findOneAndUpdate = async (_filter, _update, options) => {
+          assert.equal(locked, true, "Failure must occur after the approval write lock.");
+          assert.ok(options.session, "The schedule write must use the approval transaction.");
+          throw new Error("private transactional write failure");
+        };
+        console.error = () => {};
+        const response = await add(fixture);
+        assert.equal(response.status, 500);
+        assert.deepEqual(response.data, { message: "Unable to add the course to the draft schedule." });
+      } finally {
+        Schedule.findOneAndUpdate = original;
+        ExtraHoursRequest.findOneAndUpdate = originalApprovalUpdate;
+        console.error = originalError;
+      }
+      assert.equal(locked, true);
+      assert.deepEqual(snapshot(await read(fixture)), draftBefore);
+      assert.deepEqual(snapshot(await ExtraHoursRequest.findById(grant._id).lean()), grantBefore);
+      assert.equal((await add(fixture)).status, 201);
+      assert.equal((await read(fixture)).registeredCreditHours, 32);
+    });
+    await check("revocation after eligibility reads is persisted and blocks the final approval lock", async () => {
+      const fixture = await scenario({ hours: 30 });
+      const grant = await approval(fixture);
+      const before = snapshot(await read(fixture));
+      const original = mongoose.startSession;
+      let revoked = false;
+      try {
+        mongoose.startSession = async (...args) => {
+          // addDraftCourse starts the session only after all eligibility reads.
+          // Commit a revocation outside that transaction before its lock.
+          const result = await ExtraHoursRequest.updateOne({ _id: grant._id },
+            { $set: { requestStatus: "WITHDRAWN", withdrawnAt: new Date() } }, { runValidators: true });
+          assert.equal(result.matchedCount, 1);
+          revoked = true;
+          return original.apply(mongoose, args);
+        };
+        const response = await add(fixture);
+        assert.equal(response.status, 409);
+        assert.match(response.data.message, /revoked/i);
+      } finally { mongoose.startSession = original; }
+      assert.equal(revoked, true);
+      assert.equal((await ExtraHoursRequest.findById(grant._id).lean()).requestStatus, "WITHDRAWN");
+      assert.deepEqual(snapshot(await read(fixture)), before);
+    });
+    await check("persisted advising boundaries are inclusive and reject one millisecond outside the period", async () => {
+      const { verifyAdvisingDeadline, getDeadlineStatus } = require("../../src/services/deadlineService");
+      const persisted = await AcademicTerm.findById(term._id).lean();
+      for (const referenceDate of [persisted.advisingStartDate, persisted.advisingDeadline]) {
+        assert.equal(getDeadlineStatus(persisted, referenceDate).advising.isOpen, true);
+        assert.equal(String((await verifyAdvisingDeadline(term._id, referenceDate))._id), String(term._id));
+      }
+      for (const referenceDate of [new Date(+persisted.advisingStartDate - 1), new Date(+persisted.advisingDeadline + 1)]) {
+        assert.equal(getDeadlineStatus(persisted, referenceDate).advising.isOpen, false);
+        await assert.rejects(verifyAdvisingDeadline(term._id, referenceDate), (error) => error.statusCode === 403);
+      }
+    });
+    await check("the 34-hour absolute maximum permits an exact fit but rejects one hour more", async () => {
+      for (const [targetHours, expected] of [[4, 201], [5, 409]]) {
+        const fixture = await scenario({ hours: 30, targetHours });
+        await approval(fixture, { requestedItems: [{ course: fixture.target.course._id, requestedHours: targetHours,
+          pricingCategory: "NEW_COURSE", pricePerHour: 800, subtotal: targetHours * 800 }],
+          totalAllowedCreditHours: 34, eligibilitySnapshot: { graduatingWithinOneYear: true, maximumCreditHours: 34, eligible: true } });
+        assert.equal((await add(fixture)).status, expected);
+        assert.equal((await read(fixture)).registeredCreditHours, expected === 201 ? 34 : 30);
+      }
+    });
+    await check("the bachelor project consumes the standard allowance only in its selected season", async () => {
+      for (const [season, expected] of [["WINTER", 409], ["SPRING", 201]]) {
+        const fixture = await scenario({ student: { currentSemester: 7 } });
+        fixture.schedule.bachelorProject = { season, addedBy: advisorUser._id, addedAt: new Date() };
+        await fixture.schedule.save();
+        assert.equal((await add(fixture)).status, expected);
+      }
+      const fixture = await scenario({ student: { currentSemester: 7 } });
+      fixture.schedule.bachelorProject = { season: "WINTER", addedBy: advisorUser._id, addedAt: new Date() };
+      await fixture.schedule.save();
+      await approval(fixture, { bachelorProjectCompanion: true, standardCreditHourAllowance: 0,
+        totalAllowedCreditHours: 2, eligibilitySnapshot: { currentCreditHours: 0, resultingCreditHours: 2, maximumCreditHours: 34, eligible: true } });
+      assert.equal((await add(fixture)).status, 201);
+      assert.equal((await read(fixture)).entries[0].addedThroughExtraHours, true);
+    });
+    await check("bachelor companion categories and the two-core/two-humanities limits are enforced", async () => {
+      for (const change of ["elective", "thirdCore", "thirdHumanities", "ordinaryApproval"]) {
+        const fixture = await scenario({ hours: ["thirdCore", "thirdHumanities"].includes(change) ? 4 : 0,
+          student: { currentSemester: 7 } });
+        fixture.schedule.bachelorProject = { season: "WINTER", addedBy: advisorUser._id, addedAt: new Date() };
+        if (change === "elective") { fixture.target.course.courseType = "ELECTIVE"; await fixture.target.course.save(); }
+        if (["thirdCore", "thirdHumanities"].includes(change)) {
+          // Split the existing four hours into two persisted companion courses.
+          fixture.selectedCourses[0].course.creditHours = 2;
+          fixture.selectedCourses[0].course.lectureHours = 2;
+          await fixture.selectedCourses[0].course.save();
+          fixture.selectedCourses[0].offering.groups.splice(1);
+          await fixture.selectedCourses[0].offering.save();
+          fixture.schedule.entries[0].creditHours = 2;
+          const second = await offeredCourse(fixture.student);
+          fixture.schedule.entries.push({ course: second.course._id, courseOffering: second.offering._id, creditHours: 2 });
+          if (change === "thirdHumanities") {
+            fixture.target.course.name = "Seminar target";
+            fixture.selectedCourses[0].course.name = "Seminar first";
+            second.course.name = "Seminar second";
+            await fixture.target.course.save(); await fixture.selectedCourses[0].course.save(); await second.course.save();
+          }
+        }
+        await fixture.schedule.save();
+        await approval(fixture);
+        const before = snapshot(await read(fixture));
+        assert.equal((await add(fixture)).status, 409, change);
+        assert.deepEqual(snapshot(await read(fixture)), before);
+      }
+    });
+    await check("an activated bachelor approval permits exactly two core and two humanities courses", async () => {
+      const fixture = await scenario({ student: { currentSemester: 7 } });
+      fixture.schedule.bachelorProject = { season: "WINTER", addedBy: advisorUser._id, addedAt: new Date() };
+      const companions = [await offeredCourse(fixture.student),
+        await offeredCourse(fixture.student, 2, { name: "Seminar one" }),
+        await offeredCourse(fixture.student, 2, { name: "Seminar two" })];
+      fixture.schedule.entries = companions.map((selected) => ({ course: selected.course._id,
+        courseOffering: selected.offering._id, creditHours: 2, addedThroughExtraHours: true }));
+      fixture.schedule.registeredCreditHours = 6;
+      await fixture.schedule.save();
+      await approval(fixture, { bachelorProjectCompanion: true, standardCreditHourAllowance: 0,
+        requestedItems: [...companions, fixture.target].map((selected) => ({ course: selected.course._id,
+          requestedHours: 2, pricingCategory: "NEW_COURSE", pricePerHour: 800, subtotal: 1600 })),
+        totalAllowedCreditHours: 8, eligibilitySnapshot: { currentCreditHours: 6, resultingCreditHours: 8, maximumCreditHours: 34, eligible: true } });
+      assert.equal((await add(fixture)).status, 201);
+      assert.equal((await read(fixture)).registeredCreditHours, 8);
+      const fifth = await offeredCourse(fixture.student);
+      const before = snapshot(await read(fixture));
+      assert.equal((await add(fixture, coordinator, { ...bodyFor(fixture), courseOffering: String(fifth.offering._id), version: 3 })).status, 409);
+      assert.deepEqual(snapshot(await read(fixture)), before);
+    });
+    await check("CAS misses return a conflict without a write and allow a safe retry", async () => {
+      const fixture = await scenario();
+      const original = Schedule.findOneAndUpdate;
+      const before = snapshot(await read(fixture));
+      try {
+        Schedule.findOneAndUpdate = async () => null;
+        assert.equal((await add(fixture)).status, 409);
+        assert.deepEqual(snapshot(await read(fixture)), before);
+      } finally { Schedule.findOneAndUpdate = original; }
+      assert.equal((await add(fixture)).status, 201);
+    });
+    await check("the largest safe draft version is reached once and cannot overflow", async () => {
+      const fixture = await scenario();
+      fixture.schedule.version = Number.MAX_SAFE_INTEGER - 1;
+      await fixture.schedule.save();
+      assert.equal((await add(fixture, coordinator, { ...bodyFor(fixture), version: Number.MAX_SAFE_INTEGER - 1 })).status, 201);
+      const saved = await read(fixture);
+      assert.equal(saved.version, Number.MAX_SAFE_INTEGER);
+      assert.equal(Number.isSafeInteger(saved.version), true);
+      const next = await offeredCourse(fixture.student);
+      const before = snapshot(await read(fixture));
+      assert.equal((await add(fixture, coordinator, { ...bodyFor(fixture), courseOffering: String(next.offering._id),
+        version: Number.MAX_SAFE_INTEGER })).status, 409);
+      assert.deepEqual(snapshot(await read(fixture)), before);
+    });
+    await check("lost successful write acknowledgements are recovered through conflict and persisted reload", async () => {
+      const fixture = await scenario();
+      const original = Schedule.findOneAndUpdate;
+      const originalError = console.error;
+      try {
+        Schedule.findOneAndUpdate = async (...args) => { await original.apply(Schedule, args); throw new Error("private acknowledgement failure"); };
+        console.error = () => {};
+        const response = await add(fixture);
+        assert.equal(response.status, 500);
+        assert.equal(response.data.message, "Unable to add the course to the draft schedule.");
+      } finally { Schedule.findOneAndUpdate = original; console.error = originalError; }
+      assert.equal((await add(fixture)).status, 409);
+      const saved = await read(fixture);
+      assert.equal(saved.version, 3);
+      assert.equal(saved.entries.length, 1);
+    });
+    await check("private read failures do not expose internals or partially change a draft", async () => {
+      const fixture = await scenario();
+      const original = CourseOffering.find;
+      const originalError = console.error;
+      const before = snapshot(await read(fixture));
+      try {
+        CourseOffering.find = () => { throw new Error("private database details"); };
+        console.error = () => {};
+        const response = await add(fixture);
+        assert.equal(response.status, 500);
+        assert.deepEqual(response.data, { message: "Unable to add the course to the draft schedule." });
+      } finally { CourseOffering.find = original; console.error = originalError; }
+      assert.deepEqual(snapshot(await read(fixture)), before);
+    });
+    await check("ordinary additions preserve every non-schedule collection and unrelated schedules", async () => {
+      const fixture = await scenario();
+      const unrelated = await scenario({ hours: 4 });
+      const models = Object.values(mongoose.models).filter((model) => model !== Schedule);
+      const before = await allSettledValues(models.map((model) => model.find({}).sort({ _id: 1 }).lean().then(snapshot)));
+      const unrelatedBefore = snapshot(await read(unrelated));
+      assert.equal((await add(fixture)).status, 201);
+      const after = await allSettledValues(models.map((model) => model.find({}).sort({ _id: 1 }).lean().then(snapshot)));
+      assert.deepEqual(after, before);
+      assert.deepEqual(snapshot(await read(unrelated)), unrelatedBefore);
+    });
+    await check("Mongoose rejects invalid proposed documents without weakening schedule constraints", async () => {
+      const fixture = await scenario();
+      for (const input of [{ version: 0 }, { registeredCreditHours: -1 }, { status: "INVALID" },
+        { standardScheduleTemplate: id() }, { entries: [{ course: id(), creditHours: 2 }] },
+        { entries: [{ course: id(), courseOffering: id(), creditHours: -1 }] }]) {
+        await assert.rejects(new Schedule({ ...fixture.schedule.toObject(), ...input }).validate(), { name: "ValidationError" });
+      }
+      assert.equal((await read(fixture)).version, 2);
+    });
+    if (integration) {
+      await check("real unique indexes and update validators protect persisted schedule relationships", async () => {
+        const fixture = await scenario();
+        const indexes = await Schedule.collection.indexes();
+        assert.ok(indexes.some((index) => index.unique && index.key.student === 1 && index.key.academicTerm === 1));
+        await assert.rejects(save(Schedule, { student: fixture.student._id, academicTerm: term._id,
+          scheduleType: "ADVISING", status: "DRAFT" }), (error) => error.code === 11000);
+        const before = snapshot(await read(fixture));
+        for (const update of [{ $set: { version: 0 } }, { $set: { registeredCreditHours: -1 } },
+          { $set: { entries: [{ course: fixture.target.course._id, courseOffering: fixture.target.offering._id, creditHours: -2 }] } }]) {
+          await assert.rejects(Schedule.findOneAndUpdate({ _id: fixture.schedule._id }, update, { new: true, runValidators: true }), { name: "ValidationError" });
+        }
+        assert.deepEqual(snapshot(await read(fixture)), before);
+      });
+    }
     await check("Req 72 authorizes only active Advisors and Coordinators and validates removal input", async () => {
       const fixture = await scenario({ hours: 2 });
       const courseId = String(fixture.selectedCourses[0].course._id);
@@ -515,33 +1020,35 @@ async function run() {
       assert.equal(saved.registeredCreditHours, 2);
       assert.equal(saved.version, 3);
     });
-    if (process.argv.includes("--ui")) {
+    };
+    if (uiOnly) console.log("Browser-only mode: backend checks are not executed; real fixtures, API and database cleanup remain enabled.");
+    else await runBackendChecks();
+    if (process.argv.includes("--ui") || uiOnly) {
       const { runAdvisingCourseAdditionUi } = await import(pathToFileURL(path.resolve(__dirname, "../../../client/testSuiteAdvisingCourseAddition.mjs")));
       await runAdvisingCourseAdditionUi({ baseUrl, coordinator, advisorUser, administrator, scenario, offeredCourse, token, term, otherTerm, check });
     }
-    console.log(`${passed} course-edit checks passed (requirements 71-72; ${integration ? "isolated MongoDB" : "controlled models"}).`);
-  } finally {
-    if (server) await new Promise((resolve) => server.close(resolve));
-    if (restoreUpdate) restoreUpdate();
-    if (restore) restore();
+    console.log(`${passed} course-edit checks passed (${uiOnly ? "browser-only; " : ""}requirements 71-72; ${integration ? "isolated MongoDB" : "controlled models"}).`);
+  } catch (error) { primaryError = error; }
+  finally {
+    const cleanupErrors = [];
     try {
-      if (integration && mongoose.connection.readyState === 1 && mongoose.connection.name === databaseName &&
-          /^devs1_r71_test_[a-f0-9]{20}$/.test(databaseName)) {
-        const cleanupResults = await Promise.all(
-          Object.values(mongoose.models).map((model) => model.deleteMany({}))
-        );
-        const deleted = cleanupResults.reduce((total, result) => total + result.deletedCount, 0);
-        const remainingCounts = await Promise.all(
-          Object.values(mongoose.models).map((model) => model.countDocuments({}))
-        );
-        const remaining = remainingCounts.reduce((total, count) => total + count, 0);
-        if (remaining) throw new Error(`Isolated test database cleanup incomplete: ${remaining} documents remain.`);
-        console.log(`Cleaned ${deleted} documents and verified none remain in isolated test database: ${databaseName}`);
-      }
-    } finally {
-      await mongoose.disconnect();
+      if (server) await new Promise((resolve, reject) => {
+        server.close((error) => error ? reject(error) : resolve());
+        server.closeIdleConnections?.();
+      });
+    } catch (error) { cleanupErrors.push(error); }
+    try { if (restoreUpdate) restoreUpdate(); if (restore) restore(); }
+    catch (error) { cleanupErrors.push(error); }
+    try { if (integration) await cleanupOwnedDatabase(ownership); }
+    catch (error) { cleanupErrors.push(error); }
+    finally {
+      try { await mongoose.disconnect(); } catch (error) { cleanupErrors.push(error); }
       if (originalSecret === undefined) delete process.env.JWT_SECRET;
       else process.env.JWT_SECRET = originalSecret;
+    }
+    if (primaryError && !cleanupErrors.length) throw primaryError;
+    if (primaryError || cleanupErrors.length) {
+      throw new AggregateError([...(primaryError ? [primaryError] : []), ...cleanupErrors], "Requirement 71 test or cleanup failed.");
     }
   }
 }
