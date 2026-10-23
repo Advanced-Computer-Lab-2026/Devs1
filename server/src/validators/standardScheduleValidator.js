@@ -4,6 +4,7 @@ const CourseOffering = require("../models/CourseOffering");
 const AcademicTerm = require("../models/AcademicTerm");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const { buildCurriculumWarnings } = require("../services/courseOfferingService");
+const { timeToMinutes, overlaps } = require("../utils/timetable");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -17,14 +18,6 @@ const normalizeStudyGroup = (value) => {
     ? String(number)
     : "";
 };
-
-const timeToMinutes = (time) => {
-  const match = String(time || "").match(/^(\d{2}):(\d{2})$/);
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
-};
-
-const overlaps = (first, second) =>
-  first.start < second.end && second.start < first.end;
 
 const requiredSlotCount = (hours) => Math.ceil(Number(hours || 0) / 2);
 

@@ -6,6 +6,9 @@ export const listSlotChangeRequests = (params) =>
 export const getMySlotChangeRequests = () =>
   api.get("/api/slot-change-requests/me");
 
+export const getSlotChangeComparison = (requestId) =>
+  api.get(`/api/slot-change-requests/${requestId}/comparison`);
+
 export const withdrawSlotChangeRequest = (requestId) =>
   api.post(`/api/slot-change-requests/${requestId}/withdraw`);
 

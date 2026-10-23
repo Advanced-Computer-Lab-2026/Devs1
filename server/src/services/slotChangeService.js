@@ -85,7 +85,7 @@ const listSlotChangeRequests = async ({
 
   // 1. Role-based scoping (Requirement 43) & Advisor Filter (Requirement 45)
   if (user.role === "ADVISOR") {
-    const advisorDoc = await Advisor.findOne({ user: user._id });
+    const advisorDoc = await Advisor.findOne({ user: user.id || user._id });
     if (!advisorDoc) {
       return { count: 0, requests: [], filterOptions: await getFilterOptions() };
     }

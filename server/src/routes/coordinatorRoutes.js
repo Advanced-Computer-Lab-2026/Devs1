@@ -39,7 +39,7 @@ const router = express.Router();
 
 router.use(authMiddleware);
 
-// Requirement 86: Coordinators filter extra-hours requests created under Requirement 83.
+// Requirements 85-86: Coordinators search/filter requests created under Requirement 83.
 router.get(
   "/extra-hours-requests",
   requireRole("COORDINATOR"),

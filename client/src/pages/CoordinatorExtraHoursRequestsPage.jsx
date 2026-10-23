@@ -9,6 +9,7 @@ import AppPageShell from "./AppPageShell";
 import "./coordinator.css";
 
 const initialFilters = {
+  studentId: "",
   requestingAdvisor: "",
   decisionStatus: "",
   settlementOption: "",
@@ -18,9 +19,10 @@ const initialFilters = {
 const formatStatus = (value) => value ? value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Not selected";
 const formatDate = (value) => value ? new Date(value).toLocaleString() : "—";
 
-// Requirement 86: Coordinators filter the Requirement 83 extra-hours requests.
+// Requirements 85-86: Coordinators search and filter Requirement 83 extra-hours requests.
 export default function CoordinatorExtraHoursRequestsPage() {
   const [filters, setFilters] = useState(initialFilters);
+  const [studentIdSearch, setStudentIdSearch] = useState("");
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -44,6 +46,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
         }
       } catch (error) {
         if (id === requestId.current) {
+          setRequests([]);
           setMessage(getApiErrorMessage(error, "Unable to load extra-hours requests."));
         }
       } finally {
@@ -98,12 +101,29 @@ export default function CoordinatorExtraHoursRequestsPage() {
     <AppPageShell
       eyebrow="COORDINATOR WORKSPACE"
       title="Extra-hours requests."
-      description="Review advising-student requests and filter by the Advisor who submitted them, Coordinator decision, settlement option, or settlement status."
+      description="Search requests by a full student ID, and filter by the Advisor who submitted them, Coordinator decision, settlement option, or settlement status."
       backTo="/home"
       backLabel="Home"
       wide
     >
-      <section className="admin-panel extra-hours-filters" aria-label="Extra-hours request filters">
+      <form className="admin-panel extra-hours-filters" aria-label="Extra-hours request filters" onSubmit={(event) => {
+        event.preventDefault();
+        setFilters((current) => ({ ...current, studentId: studentIdSearch }));
+      }}>
+        <label>
+          Student ID
+          <input
+            type="search"
+            name="studentId"
+            value={studentIdSearch}
+            onChange={(event) => setStudentIdSearch(event.target.value.trim())}
+            placeholder="e.g. 64-12345"
+            pattern="[0-9]{2}-[0-9]{5}"
+            title="Enter a full student ID in XX-XXXXX format."
+            maxLength={8}
+          />
+        </label>
+        <button className="secondary-button" type="submit">Search student</button>
         <label>
           Requesting Advisor
           <input
@@ -146,10 +166,13 @@ export default function CoordinatorExtraHoursRequestsPage() {
             <option value="REFUNDED">Refunded</option>
           </select>
         </label>
-        <button className="secondary-button extra-hours-reset" type="button" onClick={() => setFilters(initialFilters)}>
+        <button className="secondary-button extra-hours-reset" type="button" onClick={() => {
+          setStudentIdSearch("");
+          setFilters(initialFilters);
+        }}>
           Clear filters
         </button>
-      </section>
+      </form>
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
       {feedback ? (
@@ -165,6 +188,8 @@ export default function CoordinatorExtraHoursRequestsPage() {
         </div>
         {loading ? (
           <p className="admin-hint loading-indicator">Loading requests…</p>
+        ) : message ? (
+          <p className="admin-hint">Unable to display requests. Try searching again or clearing filters.</p>
         ) : requests.length === 0 ? (
           <p className="admin-hint">No extra-hours requests match these filters.</p>
         ) : (

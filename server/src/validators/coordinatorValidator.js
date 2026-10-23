@@ -81,9 +81,10 @@ const validateRemovalRequestListQuery = runValidation(
   "query"
 );
 
-// Requirement 86: filter the extra-hours request queue using stored request state.
+// Requirements 85-86: search by student ID and filter using stored request state.
 const validateExtraHoursRequestListQuery = runValidation(
   Joi.object({
+    studentId: studentId.trim().allow(""),
     requestingAdvisor: Joi.string().trim().min(1).max(120),
     decisionStatus: Joi.string().trim().uppercase().valid("PENDING", "APPROVED", "REJECTED"),
     settlementOption: Joi.string().trim().uppercase().valid("NOT_SELECTED", "WALLET", "GATEWAY", "DEFERRED"),

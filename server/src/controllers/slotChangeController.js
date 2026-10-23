@@ -4,6 +4,7 @@ const {
   getMySlotChangeRequests,
   withdrawSlotChangeRequest,
 } = require("../services/slotChangeService");
+const { compareSlotChangeRequest } = require("../services/slotComparisonService");
 
 const respondWithError = (res, error) => {
   if (!(error instanceof SlotChangeError)) {
@@ -17,8 +18,8 @@ const respondWithError = (res, error) => {
 const list = async (req, res) => {
   try {
     const params = {
-      user: req.user,
       ...(req.validated?.query || req.query || {}),
+      user: req.user,
     };
     const result = await listSlotChangeRequests(params);
     res.status(200).json(result);
@@ -46,7 +47,17 @@ const withdraw = async (req, res) => {
   }
 };
 
+const compare = async (req, res) => {
+  try {
+    const result = await compareSlotChangeRequest(req.user, req.validated.params.requestId);
+    res.status(200).json(result);
+  } catch (error) {
+    respondWithError(res, error);
+  }
+};
+
 module.exports = {
+  compare,
   withdraw,
   list,
   listMy,

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
+import SlotComparison from "./SlotComparison";
 import "./coordinator.css";
 
 const STATUS_BADGE_STYLES = {
@@ -48,6 +49,8 @@ export default function SlotChangeRequestsPage() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [comparisonId, setComparisonId] = useState(null);
+  const canCompare = ["ADVISOR", "COORDINATOR"].includes(user?.role);
 
   useEffect(() => {
     setSearchText(searchParam);
@@ -338,6 +341,8 @@ export default function SlotChangeRequestsPage() {
         )}
       </div>
 
+      {comparisonId && <SlotComparison key={comparisonId} requestId={comparisonId} onClose={() => setComparisonId(null)} />}
+
       {error ? (
         <div className="feedback feedback-error" role="alert" style={{ marginBottom: "20px" }}>
           {error}
@@ -381,6 +386,7 @@ export default function SlotChangeRequestsPage() {
                   <th style={{ padding: "14px 18px" }}>Preference Note</th>
                   <th style={{ padding: "14px 18px" }}>Status</th>
                   <th style={{ padding: "14px 18px" }}>Submitted</th>
+                  {canCompare && <th style={{ padding: "14px 18px" }}>Comparison</th>}
                 </tr>
               </thead>
               <tbody>
@@ -498,6 +504,12 @@ export default function SlotChangeRequestsPage() {
                       <td style={{ padding: "14px 18px", color: "var(--ui-muted)", fontSize: "12px", whiteSpace: "nowrap" }}>
                         {r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : "—"}
                       </td>
+                      {canCompare && <td style={{ padding: "14px 18px" }}>
+                        <button type="button" className="secondary-button" onClick={() => setComparisonId(r.id)}
+                          aria-label={`Compare alternatives for ${r.student.studentId} ${r.course.code} ${r.componentType}`}>
+                          Compare alternatives
+                        </button>
+                      </td>}
                     </tr>
                   );
                 })}

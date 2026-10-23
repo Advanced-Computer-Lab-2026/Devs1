@@ -8,9 +8,15 @@ const User = require("../models/User");
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
-// Requirement 86: apply the request filters before loading the display data.
+// Requirements 85-86: apply student search and request filters before loading display data.
 const getExtraHoursRequests = async (filters = {}) => {
   const query = {};
+
+  if (filters.studentId) {
+    const student = await Student.findOne({ studentId: filters.studentId }).select("_id").lean();
+    if (!student) return [];
+    query.student = student._id;
+  }
 
   if (filters.requestingAdvisor) {
     const expression = new RegExp(escapeRegex(filters.requestingAdvisor), "i");

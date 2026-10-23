@@ -3,10 +3,10 @@ const {
   decideExtraHoursRequest: decideExtraHoursRequestService,
 } = require("../services/coordinatorExtraHoursService");
 
-// Requirement 86: return the extra-hours requests matching the Coordinator's filters.
+// Requirements 85-86: use the normalized Joi query for student search and filters.
 const listExtraHoursRequests = async (req, res) => {
   try {
-    const requests = await getExtraHoursRequests(req.query);
+    const requests = await getExtraHoursRequests(req.validated?.query || req.query);
     return res.status(200).json({ requests });
   } catch (error) {
     console.error("Failed to load extra-hours requests:", error);
