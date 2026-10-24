@@ -53,6 +53,7 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,20 +74,22 @@ export default function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const student = profile?.student;
 
   return (
     <AppPageShell
       eyebrow="ACCOUNT"
-      title="My profile."
+      title="My profile"
       description="Your account information and role-specific details."
       backTo="/home"
       backLabel="Home"
     >
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading your profile...</p> : null}
+      {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p>
+        <button className="secondary-button" type="button" onClick={() => { setMessage(""); setLoading(true); setAttempt((current) => current + 1); }}>Try again</button>
+      </div> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading your profile...</p> : null}
 
       {profile ? (
         <>

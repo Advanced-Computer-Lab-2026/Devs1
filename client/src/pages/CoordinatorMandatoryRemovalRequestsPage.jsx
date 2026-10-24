@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { listMandatoryCourseRemovalRequests } from "../api/coordinatorApi";
 import AppPageShell from "./AppPageShell";
+import FilterPanel from "../components/FilterPanel";
 import MandatoryRemovalRequestDetails from "./MandatoryRemovalRequestDetails";
 import "./coordinator.css";
 
@@ -69,15 +70,15 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
   return (
     <AppPageShell
       eyebrow="COORDINATOR WORKSPACE"
-      title="Mandatory-course removal requests."
-      description="Review the removals Advisors have requested. Search by student ID, course code or Advisor, and filter by Advisor, status or submission date."
+      title="Mandatory-course removal requests"
+      description="Review the courses advisors have requested to remove and record a decision."
       backTo="/home"
       backLabel="Home"
       wide
     >
-      <section className="admin-panel extra-hours-filters" aria-label="Removal request search and filters">
-        <label className="coordinator-search">
-          Search
+      <div className="directory-toolbar">
+        <div className="directory-search"><label>
+          Search removal requests
           <input
             name="search"
             type="search"
@@ -86,7 +87,10 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
             placeholder="Student ID, course code, Advisor name or GUC email"
             maxLength={100}
           />
-        </label>
+        </label></div>
+        <FilterPanel activeCount={[filters.advisor, filters.status, filters.submittedFrom, filters.submittedTo].filter(Boolean).length}
+          onReset={() => setFilters((current) => ({ ...initialFilters, search: current.search }))}>
+        <div className="coordinator-filters">
         <label>
           Advisor
           <select name="advisor" value={filters.advisor} onChange={updateFilter}>
@@ -112,10 +116,9 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
           <input name="submittedTo" type="date" value={filters.submittedTo} min={filters.submittedFrom || undefined}
             onChange={updateFilter} />
         </label>
-        <button className="secondary-button extra-hours-reset" type="button" onClick={() => setFilters(initialFilters)}>
-          Clear filters
-        </button>
-      </section>
+        </div>
+        </FilterPanel>
+      </div>
 
       {invalidRange ? (
         <p className="feedback feedback-error" role="alert">The submission end date must not be before the start date.</p>
@@ -141,7 +144,6 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                   <th>Student</th>
                   <th>Course</th>
                   <th>Advisor</th>
-                  <th>Reason</th>
                   <th>Status</th>
                   <th>Submitted</th>
                   <th>Details</th>
@@ -170,24 +172,11 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                     </td>
                     <td>
                       <span className="cell-primary">{request.advisor?.fullName || "Advisor unavailable"}</span>
-                      {request.advisor?.email ? <span className="cell-secondary">{request.advisor.email}</span> : null}
-                    </td>
-                    <td className="removal-request-reason">
-                      <span className="cell-primary">{request.reasonTypeLabel}</span>
-                      <span className="cell-secondary">{request.reason}</span>
                     </td>
                     <td>
                       <span className={`status-badge removal-status-${request.status.toLowerCase()}`}>
                         {STATUS_LABELS[request.status] || request.status}
                       </span>
-                      {request.status !== "PENDING" ? (
-                        <>
-                          {request.responseNote ? <span className="cell-secondary">{request.responseNote}</span> : null}
-                          <span className="cell-secondary">
-                            {request.decidedBy ? `${request.decidedBy} · ` : ""}{formatDate(request.decidedAt)}
-                          </span>
-                        </>
-                      ) : null}
                     </td>
                     <td className="cell-nowrap">{formatDate(request.submittedAt)}</td>
                     <td>

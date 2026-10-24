@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getMyPaymentHistory } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
+import FilterPanel from "../components/FilterPanel";
 import { formatDateTime, termLabel } from "./advisingFormat";
 import "./paymentHistory.css";
 
@@ -22,6 +23,8 @@ export default function PaymentHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [filters, setFilters] = useState({ settlementOption: "", status: "", academicTerm: "" });
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +38,16 @@ export default function PaymentHistoryPage() {
   }, [attempt]);
 
   const paymentsActive = activeTab === "payments";
-  const rows = history?.[activeTab] || [];
+  const allRows = history?.[activeTab] || [];
+  const rows = allRows.filter((record) => (!filters.settlementOption || record.settlementOption === filters.settlementOption)
+    && (!filters.status || record.status === filters.status)
+    && (!filters.academicTerm || termLabel(record.relatedRequest?.academicTerm) === filters.academicTerm)
+    && (!search.trim() || [record.reference, record.relatedRequest?.id].some((value) => String(value || "").toLowerCase().includes(search.trim().toLowerCase()))));
+  const records = [...(history?.payments || []), ...(history?.deferredCharges || [])];
+  const optionsFor = (field) => [...new Set(records.map((record) => record[field]).filter(Boolean))].sort();
+  const academicTerms = [...new Set(records.map((record) => termLabel(record.relatedRequest?.academicTerm)).filter(Boolean))].sort().reverse();
+  const activeCount = Object.values(filters).filter(Boolean).length;
+  const changeFilter = (event) => setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
   const title = paymentsActive ? "Extra-hours payments" : "Deferred charges";
 
   return (
@@ -44,6 +56,24 @@ export default function PaymentHistoryPage() {
       description="Review your extra-hours payment records and deferred charges, with their recorded settlement options and current statuses."
       backTo="/home" backLabel="Home" wide
       actions={<Link className="secondary-button" to="/my/wallet">My wallet</Link>}>
+      <div className="directory-toolbar">
+        <div className="directory-search"><label htmlFor="payment-history-search">Search records
+          <input id="payment-history-search" type="search" placeholder="Payment reference or request ID" value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label></div>
+        <FilterPanel activeCount={activeCount} onReset={() => setFilters({ settlementOption: "", status: "", academicTerm: "" })}>
+          <div className="coordinator-filters">
+            <label>Academic term<select name="academicTerm" value={filters.academicTerm} onChange={changeFilter}>
+              <option value="">All academic terms</option>{academicTerms.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select></label>
+            <label>Settlement option<select name="settlementOption" value={filters.settlementOption} onChange={changeFilter}>
+              <option value="">All settlement options</option>{optionsFor("settlementOption").map((value) => <option key={value} value={value}>{LABELS[value] || value}</option>)}
+            </select></label>
+            <label>Status<select name="status" value={filters.status} onChange={changeFilter}>
+              <option value="">All statuses</option>{optionsFor("status").map((value) => <option key={value} value={value}>{LABELS[value] || value}</option>)}
+            </select></label>
+          </div>
+        </FilterPanel>
+      </div>
       <section className="admin-panel payment-history-panel" aria-busy={loading}>
         <div className="payment-history-tabs" role="tablist" aria-label="History type" onKeyDown={(event) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -71,29 +101,30 @@ export default function PaymentHistoryPage() {
         <div id="history-panel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} tabIndex={0}>
           {!loading && !message && history ? <>
             <div className="panel-header"><h2 className="panel-title">{title}</h2>
-              <span className="section-meta">Newest first</span></div>
+              <span className="section-meta" aria-live="polite">{rows.length} records · Newest first</span></div>
             {rows.length === 0 ? <p className="admin-hint">
-              {paymentsActive ? "No extra-hours payment records have been recorded yet." : "No deferred charges have been recorded yet."}
+              {search || activeCount ? "No records match your search and filters." : paymentsActive ? "No extra-hours payment records have been recorded yet." : "No deferred charges have been recorded yet."}
             </p> : <div className="payment-history-table-scroll">
               <table className="group-table advising-table">
-                <caption className="payment-history-caption">{title} — all academic terms</caption>
+                <caption className="payment-history-caption">{title} — {filters.academicTerm || "all academic terms"}</caption>
                 <thead><tr>
-                  <th scope="col">Date</th><th scope="col">Academic term</th>
-                  <th scope="col">Related request</th><th scope="col">Reference</th>
-                  {paymentsActive ? <th scope="col">Type</th> : null}
-                  <th scope="col">Amount</th><th scope="col">Settlement option</th><th scope="col">Status</th>
+                  <th scope="col">Date & term</th><th scope="col">Payment & reference</th>
+                  <th scope="col">Amount</th><th scope="col">Settlement & status</th><th scope="col">Details</th>
                 </tr></thead>
                 <tbody>{rows.map((record) => <tr key={record.id}>
-                  <td>{record.date ? formatDateTime(record.date) : "Unavailable"}</td>
-                  <td>{termLabel(record.relatedRequest?.academicTerm) || "Unavailable"}</td>
-                  <td className="payment-history-reference">{record.relatedRequest?.id || "Unavailable"}</td>
-                  <td className="payment-history-reference">{record.reference || "—"}</td>
-                  {paymentsActive ? <td>{LABELS[record.recordType] || record.recordType}</td> : null}
+                  <td><span className="cell-primary">{record.date ? formatDateTime(record.date) : "Unavailable"}</span>
+                    <span className="cell-secondary">{termLabel(record.relatedRequest?.academicTerm) || "Term unavailable"}</span></td>
+                  <td className="payment-history-reference"><span className="cell-primary">{paymentsActive ? LABELS[record.recordType] || record.recordType || "Payment" : "Deferred charge"}</span>
+                    <span className="cell-secondary">{record.reference || "No reference recorded"}</span></td>
                   <td className="payment-history-amount">{currency(record.amount)}</td>
-                  <td>{LABELS[record.settlementOption] || record.settlementOption}</td>
-                  <td><span className="payment-history-status" data-status={record.status}>
+                  <td><span className="cell-primary">{LABELS[record.settlementOption] || record.settlementOption}</span>
+                    <span className="payment-history-status" data-status={record.status}>
                     {LABELS[record.status] || record.status}
                   </span></td>
+                  <td><details className="request-row-details payment-history-details">
+                    <summary aria-label={`Details for ${record.reference || "this record"}`}>Details</summary>
+                    <dl><dt>Related request ID</dt><dd>{record.relatedRequest?.id || "Unavailable"}</dd></dl>
+                  </details></td>
                 </tr>)}</tbody>
               </table>
             </div>}

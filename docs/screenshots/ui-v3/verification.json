@@ -1,0 +1,10 @@
+{
+  "passed": 34,
+  "scope": "full UI suite",
+  "browser": "installed Microsoft Edge headless",
+  "api": "isolated fixtures only; clipboard success/failure simulated",
+  "database": "not used",
+  "screenshots": "auth/admin/offerings/directories/student/schedule/dialogs/finance/preferences/profile/payments; light/dark/mobile",
+  "errors": [],
+  "unexpected": []
+}

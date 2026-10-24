@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import useDialogFocus from "../components/useDialogFocus";
 
 // Confirmation popup for destructive actions, styled by the shared .modal-* rules in App.css.
 export default function ConfirmDialog({
@@ -10,6 +11,7 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }) {
+  const dialogRef = useDialogFocus(isOpen);
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKeyDown = (event) => {
@@ -25,6 +27,8 @@ export default function ConfirmDialog({
     <div className="modal-overlay" onClick={busy ? undefined : onCancel}>
       <div
         className="modal-content"
+        ref={dialogRef}
+        tabIndex={-1}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"

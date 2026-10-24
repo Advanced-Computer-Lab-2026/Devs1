@@ -26,6 +26,7 @@ export default function ExtraHoursSettlementChoicePage() {
   const [savingRequestId, setSavingRequestId] = useState("");
   const [message, setMessage] = useState("");
   const [feedback, setFeedback] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,7 +41,7 @@ export default function ExtraHoursSettlementChoicePage() {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [attempt]);
 
   const handleChoose = async (request, settlementIntent) => {
     if (savingRequestId) return;
@@ -68,18 +69,20 @@ export default function ExtraHoursSettlementChoicePage() {
   return (
     <AppPageShell
       eyebrow="ADVISING STUDENT"
-      title="Extra-hours requests."
+      title="Extra-hours requests"
       description="Choose whether you intend to pay an approved request now or add its amount to your next university installment."
       backTo="/home"
       backLabel="Home"
-      actions={<Link className="secondary-button" to="/my/payment-history">View payment history</Link>}
+      actions={<Link className="secondary-button" to="/my/payment-history">Payment history</Link>}
     >
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+      {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p>
+        <button className="secondary-button" type="button" onClick={() => { setMessage(""); setLoading(true); setAttempt((current) => current + 1); }}>Try again</button>
+      </div> : null}
       {feedback ? (
         <p className={feedback.type === "error" ? "feedback feedback-error" : "feedback"}
           role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p>
       ) : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading approved requests...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading approved requests...</p> : null}
       {!loading && !message && requests.length === 0 ? (
         <section className="admin-panel">
           <p className="admin-hint">You have no approved extra-hours requests awaiting a settlement choice.</p>
@@ -101,6 +104,7 @@ export default function ExtraHoursSettlementChoicePage() {
                 </div>
                 <span className="status-badge workflow-awaiting_payment_choice">Awaiting payment choice</span>
               </div>
+              <details className="request-row-details"><summary>Course and cost details</summary>
               <div className="extra-hours-choice-items">
                 {request.requestedItems.map((item, index) => (
                   <div className="extra-hours-choice-item" key={`${request.requestId}-${item.courseId || index}`}>
@@ -112,6 +116,7 @@ export default function ExtraHoursSettlementChoicePage() {
                 ))}
               </div>
               {request.decisionNote ? <p className="detail-note">Coordinator note: {request.decisionNote}</p> : null}
+              </details>
               <div className="extra-hours-choice-total">
                 <span>{request.totalRequestedHours} extra hours</span>
                 <strong>{formatCurrency(request.totalCost)}</strong>
@@ -131,7 +136,7 @@ export default function ExtraHoursSettlementChoicePage() {
                 ))}
               </div>
               <p className="detail-note extra-hours-choice-note">
-                Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses.
+                Saving your preference does not make a payment. Your request remains awaiting payment choice until settlement is confirmed.
               </p>
             </section>
           );

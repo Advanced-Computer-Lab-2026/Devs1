@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
+import { useLocation, useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
-import { getMyProfile } from "../api/profileApi";
 import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import CourseDetailsModal from "./CourseDetailsModal";
 import ActivityGroupLabels from "./ActivityGroupLabels";
+import { getStudentDirectoryReturn } from "./studentNavigation";
 import "./schedule.css";
+import "./studentWorkflow.css";
 
 // Status display labels for different schedule states
 const STATUS_LABELS = {
@@ -29,8 +30,42 @@ const SCHEDULE_TYPE_LABELS = {
   ADVISING: "Advising Schedule",
 };
 
-function WeeklyCalendar({ activities, daysOff, onActivityClick }) {
+function WeeklyCalendar({ activities, courses, daysOff, onActivityClick }) {
+  const previewId = useId();
+  const [previewKey, setPreviewKey] = useState(null);
   const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  // Keep previews readable at the edges of the week and near the viewport bottom.
+  useLayoutEffect(() => {
+    if (!previewKey) return undefined;
+    const positionPreview = () => {
+      const preview = document.getElementById(`${previewId}-${previewKey}`);
+      if (!preview) return;
+      preview.style.transform = "none";
+      preview.dataset.placement = "below";
+      const trigger = preview.parentElement.getBoundingClientRect();
+      if (preview.getBoundingClientRect().bottom > window.innerHeight - 16 && trigger.top > preview.offsetHeight + 24) {
+        preview.dataset.placement = "above";
+      }
+      const bounds = preview.getBoundingClientRect();
+      const shift = Math.max(16 - bounds.left, 0) + Math.min(window.innerWidth - 16 - bounds.right, 0);
+      const shiftY = Math.max(16 - bounds.top, 0) + Math.min(window.innerHeight - 16 - bounds.bottom, 0);
+      preview.style.transform = `translate(${shift}px, ${shiftY}px)`;
+    };
+    positionPreview();
+    window.addEventListener("resize", positionPreview);
+    window.addEventListener("scroll", positionPreview, true);
+    return () => {
+      window.removeEventListener("resize", positionPreview);
+      window.removeEventListener("scroll", positionPreview, true);
+    };
+  }, [previewId, previewKey]);
+
+  useEffect(() => {
+    const dismiss = (event) => { if (event.key === "Escape") setPreviewKey(null); };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, []);
 
   // Group activities by day
   const activitiesByDay = {};
@@ -49,7 +84,7 @@ function WeeklyCalendar({ activities, daysOff, onActivityClick }) {
   });
 
   return (
-    <div className="weekly-calendar">
+    <div className="weekly-calendar has-course-previews">
       {dayNames.map((day) => (
         <div key={day} className="calendar-day">
           <div className="day-header">
@@ -59,42 +94,58 @@ function WeeklyCalendar({ activities, daysOff, onActivityClick }) {
 
           <div className="day-activities">
             {activitiesByDay[day] && activitiesByDay[day].length > 0 ? (
-              activitiesByDay[day].map((activity, idx) => (
+              activitiesByDay[day].map((activity, idx) => {
+                const key = `${day}-${idx}`;
+                const course = courses.find((item) => item.courseId === activity.courseId || item.code === activity.courseCode);
+                const detailsId = `${previewId}-${key}`;
+                const isMeeting = activity.type === "MEETING";
+                return (
                 <div
-                  key={idx}
-                  className={`activity-slot${onActivityClick ? " is-clickable" : ""}`}
-                  onClick={() => onActivityClick && onActivityClick(activity)}
-                  role={onActivityClick ? "button" : undefined}
-                  tabIndex={onActivityClick ? 0 : undefined}
-                  onKeyDown={
-                    onActivityClick
-                      ? (e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            onActivityClick(activity);
-                          }
-                        }
-                      : undefined
-                  }
-                  title={onActivityClick ? `View details for ${activity.courseCode}` : undefined}
+                  key={key}
+                  className="schedule-activity"
+                  onMouseEnter={() => setPreviewKey(key)}
+                  onMouseLeave={(event) => { if (!event.currentTarget.contains(document.activeElement)) setPreviewKey(null); }}
+                  onFocus={() => setPreviewKey(key)}
+                  onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPreviewKey(null); }}
                 >
-                  <div className="activity-type-badge" data-type={activity.type.toLowerCase()}>
+                  <button
+                    type="button"
+                    className="activity-slot is-clickable"
+                    aria-label={`${activity.courseCode} ${activity.type.toLowerCase()} details, ${activity.dayName} ${activity.startTime} to ${activity.endTime}`}
+                    aria-describedby={previewKey === key ? detailsId : undefined}
+                    onClick={() => { if (!isMeeting) onActivityClick(activity); else setPreviewKey(key); }}
+                  >
+                  <span className="activity-content">
+                  <span className="activity-type-badge" data-type={activity.type.toLowerCase()}>
                     {activity.type}{activity.frequency === "BIWEEKLY" ? " · BIWEEKLY" : ""}
-                  </div>
-                  <div className="activity-content">
-                    <div className="activity-course">
-                      <strong>{activity.courseCode}</strong> · {activity.courseName}
-                    </div>
-                    <ActivityGroupLabels activity={activity} />
-                    <div className="activity-time">
+                  </span>
+                    <span className="activity-course"><strong>{activity.courseCode}</strong></span>
+                    <span className="activity-time">
                       {activity.startTime} – {activity.endTime}
+                    </span>
+                    <span className="activity-room">{activity.room || "Room to be arranged"}</span>
+                  </span>
+                  </button>
+                  {previewKey === key ? (
+                    <div className="schedule-course-preview" role="tooltip" id={detailsId}>
+                      <strong>{activity.courseCode}</strong>
+                      <p>{activity.courseName || course?.name}</p>
+                      <dl>
+                        <div><dt>Session</dt><dd>{activity.type.toLowerCase()}</dd></div>
+                        <div><dt>When</dt><dd>{activity.dayName}, {activity.startTime}–{activity.endTime}</dd></div>
+                        <div><dt>Room</dt><dd>{activity.room || "To be arranged"}</dd></div>
+                        {course?.creditHours != null ? <div><dt>Credit hours</dt><dd>{course.creditHours}</dd></div> : null}
+                        {course?.isMandatory ? <div><dt>Course</dt><dd>Mandatory</dd></div> : null}
+                        {activity.frequency === "BIWEEKLY" ? <div><dt>Frequency</dt><dd>Every other week</dd></div> : null}
+                        {isMeeting ? <div><dt>Supervisor</dt><dd>{activity.supervisor || course?.supervisor || "To be arranged"}</dd></div> : null}
+                      </dl>
+                      <ActivityGroupLabels activity={activity} />
+                      <small>{isMeeting ? "Press Escape to dismiss." : "Select the slot for all course details. Escape dismisses this preview."}</small>
                     </div>
-                    <div className="activity-room">
-                      <span aria-hidden="true">📍</span> {activity.room}
-                    </div>
-                  </div>
+                  ) : null}
                 </div>
-              ))
+                );
+              })
             ) : (
               <div className="empty-day">No classes scheduled</div>
             )}
@@ -138,15 +189,6 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
           <div
             key={course.courseId}
             className="course-item"
-            onClick={() => onCourseClick(course)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onCourseClick(course);
-              }
-            }}
           >
             <div className="course-code">{course.code}</div>
             <div className="course-details">
@@ -163,9 +205,9 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
                 e.stopPropagation();
                 onCourseClick(course);
               }}
-              aria-label={`View lecture, tutorial, and lab details for ${course.code}`}
+              aria-label={`Lecture, tutorial, and lab details for ${course.code}`}
             >
-              View details <span aria-hidden="true">→</span>
+              Details <span aria-hidden="true">→</span>
             </button>
           </div>
         ))}
@@ -177,9 +219,14 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
 // Requirement 31: Display a student's weekly schedule
 export default function SchedulePage() {
   const { studentId } = useParams();
-  const { user } = useAuth();
+  return <StudentSchedule key={studentId || "me"} studentId={studentId} />;
+}
+
+function StudentSchedule({ studentId }) {
+  const location = useLocation();
+  const { user, studentProfile } = useAuth();
   const isStudent = user?.role === "STUDENT";
-  const [studentType, setStudentType] = useState(user?.studentType || null);
+  const studentType = studentProfile?.student?.studentType || user?.studentType;
   const isAdvisor = user?.role === "ADVISOR";
   const isCoordinator = user?.role === "COORDINATOR";
   const isAdministrator = user?.role === "ADMINISTRATOR";
@@ -191,32 +238,8 @@ export default function SchedulePage() {
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
 
-  useEffect(() => {
-    if (!isStudent || user?.studentType) return undefined;
-    let cancelled = false;
-    getMyProfile()
-      .then((response) => {
-        if (!cancelled) setStudentType(response.data?.student?.studentType || null);
-      })
-      .catch(() => {
-        // The schedule remains viewable; the swap-only action stays hidden if
-        // the student's type cannot be confirmed.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isStudent, user?.studentType]);
-
   // Determine the back-navigation destination based on the viewer's role.
-  const backTo = isStudent
-    ? "/home"
-    : isAdvisor
-      ? "/advising/students"
-      : isCoordinator
-        ? "/coordinator/students"
-        : isAdministrator
-          ? "/admin/students"
-          : "/home";
+  const backTo = isStudent ? "/home" : getStudentDirectoryReturn(user?.role, location.state);
 
   const backLabel = isStudent
     ? "Home"
@@ -359,7 +382,7 @@ export default function SchedulePage() {
           ? `WEEKLY SCHEDULE (READ-ONLY) · ${studentLabel}`
           : `WEEKLY SCHEDULE · ${studentLabel}`
       }
-      title={`${studentLabel}'s schedule.`}
+      title={isStudent ? "My weekly schedule" : `${studentLabel}'s schedule`}
       backTo={backTo}
       backLabel={backLabel}
       actions={
@@ -421,10 +444,10 @@ export default function SchedulePage() {
             You can view other groups with the same course set and swap to them if you prefer a different schedule.
           </p>
           <Link className="primary-button" to="/schedule/swap-groups">
-            View swap options <span aria-hidden="true">→</span>
+            Swap options <span aria-hidden="true">→</span>
           </Link>
           <Link className="secondary-button" to="/schedule/swap-requests">
-            View swap requests
+            Swap requests
           </Link>
         </div>
       )}
@@ -436,29 +459,34 @@ export default function SchedulePage() {
         </div>
       )}
 
-      {/* Course Summary */}
-      {schedule.courses && schedule.courses.length > 0 && (
-        <CourseSummary
-          courses={schedule.courses}
-          registeredCreditHours={schedule.registeredCreditHours}
-          onCourseClick={handleCourseClick}
-        />
-      )}
-
       {/* Weekly Calendar */}
       {schedule.weeklyActivities && schedule.weeklyActivities.length > 0 && (
-        <div className="admin-panel">
+        <div className="admin-panel schedule-calendar-panel">
           <h2 className="panel-title">Weekly Schedule</h2>
+          <p className="schedule-calendar-help">Hover over a class or focus it with your keyboard for a quick preview. Select a class for complete course details.</p>
           <WeeklyCalendar
             activities={schedule.weeklyActivities}
+            courses={schedule.courses || []}
             daysOff={schedule.daysOff || []}
             onActivityClick={handleActivityClick}
           />
         </div>
       )}
 
+      {/* Full course information stays one step away from the timetable. */}
+      {schedule.courses && schedule.courses.length > 0 && (
+        <details className="schedule-course-disclosure">
+          <summary>Registered courses and details <span>{schedule.courses.length} courses · {schedule.registeredCreditHours} credit hours</span></summary>
+          <CourseSummary
+            courses={schedule.courses}
+            registeredCreditHours={schedule.registeredCreditHours}
+            onCourseClick={handleCourseClick}
+          />
+        </details>
+      )}
+
       {/* Days Off */}
-      {schedule.daysOff && schedule.daysOff.length > 0 && (
+      {schedule.daysOff && schedule.daysOff.length > 0 && !schedule.weeklyActivities?.length && (
         <div className="admin-panel days-off-panel">
           <h3 className="panel-title">Days Off</h3>
           <div className="days-off-list">

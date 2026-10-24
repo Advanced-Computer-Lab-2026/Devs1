@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
+import { Fragment, useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
+import useDialogFocus from "../components/useDialogFocus";
 import {
   getCourses,
   createCourse,
@@ -8,6 +9,8 @@ import {
 } from "../api/courseApi";
 import { useAuth } from "../context/useAuth";
 import CourseImportModal from "./CourseImportModal";
+import FilterPanel from "../components/FilterPanel";
+import UiIcon from "../components/UiIcon";
 import "./courseCatalogue.css";
 
 // Winter runs the odd semesters and Spring the even ones, so the recommended
@@ -79,6 +82,7 @@ const initialFormState = {
 
 // Error Dialog Modal
 function ErrorModal({ isOpen, title, errors, onClose }) {
+  const dialogRef = useDialogFocus(isOpen);
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && isOpen) onClose();
@@ -90,7 +94,7 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="alertdialog" aria-modal="true">
+    <div ref={dialogRef} tabIndex={-1} className="modal-overlay" onClick={onClose} role="alertdialog" aria-modal="true" aria-label={title || "Validation error"}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <div className="modal-icon-badge" aria-hidden="true">✕</div>
@@ -123,6 +127,7 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
 
 // Confirmation Dialog Modal
 function ConfirmModal({ isOpen, title, description, details, confirmLabel, onConfirm, onCancel }) {
+  const dialogRef = useDialogFocus(isOpen);
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && isOpen) onCancel();
@@ -134,7 +139,7 @@ function ConfirmModal({ isOpen, title, description, details, confirmLabel, onCon
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
+    <div ref={dialogRef} tabIndex={-1} className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true" aria-label={title || "Confirm action"}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <div className="modal-icon-badge" aria-hidden="true">!</div>
@@ -176,6 +181,7 @@ function CourseFormModal({
   onSubmit,
   submitting,
 }) {
+  const dialogRef = useDialogFocus(isOpen);
   const [prereqSearch, setPrereqSearch] = useState("");
   // Holds a semester change that would drop prerequisites, so the form is only
   // touched once the administrator has confirmed it.
@@ -346,11 +352,14 @@ function CourseFormModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="course-form-overlay"
       role="dialog"
       aria-modal="true"
       aria-label={isEditing ? "Edit course" : "Add course"}
-      onClick={onClose}
+      onClick={() => { if (!submitting && !pendingPrereqChange) onClose(); }}
+      onKeyDown={(event) => { if (event.key === "Escape" && !submitting && !pendingPrereqChange) onClose(); }}
     >
     <section
       className={`admin-card create-course-card${isClosing ? " closing" : ""}`}
@@ -378,7 +387,7 @@ function CourseFormModal({
             {isEditing ? `Edit Course: ${form.code}` : "Add Course to Catalogue"}
           </h2>
         </div>
-        <button type="button" className="close-icon-btn" onClick={onClose} aria-label="Close">
+        <button type="button" className="close-icon-btn" onClick={onClose} aria-label="Close course form" disabled={submitting}>
           ✕
         </button>
       </div>
@@ -535,7 +544,6 @@ function CourseFormModal({
               disabled
               className="readonly-input"
               style={{
-                backgroundColor: "rgba(28, bd, d2, 0.7)",
                 cursor: "not-allowed",
                 fontWeight: "600",
               }}
@@ -605,6 +613,7 @@ function CourseFormModal({
               value={prereqSearch}
               onChange={(e) => setPrereqSearch(e.target.value)}
               className="prereq-search-input"
+              aria-label="Search eligible prerequisite courses"
             />
             <div className="prereq-selector-list">
               {selectablePrereqs.length === 0 ? (
@@ -617,6 +626,7 @@ function CourseFormModal({
                       key={c._id}
                       type="button"
                       className={`prereq-tag-btn ${isSelected ? "selected" : ""}`}
+                      aria-pressed={isSelected}
                       onClick={() => handlePrereqToggle(c._id)}
                     >
                       <span className="prereq-check">{isSelected ? "✓" : "+"}</span>
@@ -647,6 +657,7 @@ function CourseFormModal({
                         type="button"
                         onClick={() => handlePrereqToggle(pId)}
                         className="remove-chip-btn"
+                        aria-label={`Remove ${c?.code || "course"} prerequisite`}
                       >
                         ✕
                       </button>
@@ -678,6 +689,7 @@ export default function CourseCataloguePage() {
 
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState({ text: "", type: "" });
 
@@ -686,6 +698,24 @@ export default function CourseCataloguePage() {
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [majorFilter, setMajorFilter] = useState("ALL");
   const [semesterFilter, setSemesterFilter] = useState("ALL");
+  const [expandedCourseId, setExpandedCourseId] = useState(null);
+  const searchInput = useRef(null);
+
+  const resetFilters = () => {
+    setTypeFilter("ALL");
+    setMajorFilter("ALL");
+    setSemesterFilter("ALL");
+  };
+  const activeFilterCount = [typeFilter, majorFilter, semesterFilter].filter((value) => value !== "ALL").length;
+  const activeFilters = [
+    { key: "type", label: "Course type", value: typeFilter, text: { CORE: "Core", ELECTIVE: "Elective", HUMA: "Humanities" }[typeFilter], remove: () => setTypeFilter("ALL") },
+    { key: "major", label: "Major", value: majorFilter, text: majorFilter, remove: () => setMajorFilter("ALL") },
+    { key: "semester", label: "Semester", value: semesterFilter, text: semesterFilter, remove: () => setSemesterFilter("ALL") },
+  ].filter((filter) => filter.value !== "ALL");
+  const clearSearch = () => {
+    setSearchQuery("");
+    searchInput.current?.focus();
+  };
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -704,14 +734,12 @@ export default function CourseCataloguePage() {
 
   const fetchCourses = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const response = await getCourses();
       setCourses(response.data.courses || []);
     } catch (err) {
-      setMessage({
-        text: err.response?.data?.message || "Failed to load course catalogue.",
-        type: "error",
-      });
+      setLoadError(err.response?.data?.message || "Failed to load course catalogue.");
     } finally {
       setLoading(false);
     }
@@ -769,7 +797,7 @@ export default function CourseCataloguePage() {
   };
 
   const closeModal = () => {
-    setMessage({ text: `${isEditing ? "Edit" : "Creation"} cancelled.`, type: "error" });
+    setMessage({ text: `${isEditing ? "Edit" : "Creation"} cancelled.`, type: "info" });
     setIsCourseFormClosing(true);
     window.setTimeout(() => {
       setModalOpen(false);
@@ -950,17 +978,17 @@ export default function CourseCataloguePage() {
         onConfirm={handleDelete}
         onCancel={() => {
           setDeleteConfirmation(null);
-          setMessage({ text: "Deletion cancelled.", type: "error" });
+          setMessage({ text: "Deletion cancelled.", type: "info" });
         }}
       />
 
       {/* Header Banner */}
       <div className="catalogue-header-row">
         <div>
-          <Link to="/home" className="back-link">← Back to Overview</Link>
-          <h1 className="catalogue-title">University Course Catalogue</h1>
+          <Link to="/home" className="back-link">← Workspace</Link>
+          <h1 className="catalogue-title">Course catalogue</h1>
           <p className="catalogue-subtitle">
-            Explore and manage core subjects, electives, and humanities across faculties and majors.
+            Browse course records, credit hours and curriculum requirements.
           </p>
         </div>
         {isAdmin && !modalOpen && (
@@ -970,10 +998,10 @@ export default function CourseCataloguePage() {
               className="secondary-button import-course-header-btn"
               onClick={() => setImportModalOpen(true)}
             >
-              📥 Import CSV
+              Import CSV
             </button>
             <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
-              + Add New Course
+              + Add course
             </button>
           </div>
         )}
@@ -1000,191 +1028,146 @@ export default function CourseCataloguePage() {
       />
 
       {message.text && (
-        <div className={`feedback feedback-${message.type}`} role="alert">
+        <div className={`feedback feedback-${message.type}`} role={message.type === "error" ? "alert" : "status"}>
           {message.text}
         </div>
       )}
 
-      {/* Search & Filter Controls */}
-      <section className="catalogue-controls-card">
-        <div className="search-bar-wrap">
-          <span className="search-icon" aria-hidden="true">🔍</span>
+      <section className="catalogue-results-section" aria-labelledby="catalogue-results-heading" aria-busy={loading}>
+        <div className="results-topline">
+          <h2 id="catalogue-results-heading">Course records</h2>
+          <span role="status">{loading ? "Loading catalogue…" : loadError ? "Records unavailable" : searchQuery.trim() || activeFilterCount > 0 ? `${filteredCourses.length} of ${courses.length} courses` : `${courses.length} course${courses.length === 1 ? "" : "s"}`}</span>
+        </div>
+      <div className="catalogue-search-toolbar" aria-label="Find courses">
+        <div className="catalogue-search-field">
+          <label htmlFor="catalogue-search">Search courses</label>
+          <div className="search-bar-wrap">
+          <UiIcon name="search" size={20} />
           <input
-            type="text"
-            placeholder="Search by course code or title (e.g., CSEN 501, Data Base)..."
+            ref={searchInput}
+            id="catalogue-search"
+            type="search"
+            placeholder="Course code or title"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(event) => setSearchQuery(event.target.value)}
             className="search-input"
           />
-          {searchQuery && (
-            <button
-              type="button"
-              className="clear-search-btn"
-              onClick={() => setSearchQuery("")}
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        <div className="filter-bar">
-          <div className="type-tabs">
-            {["ALL", "CORE", "ELECTIVE", "HUMA"].map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`type-tab ${typeFilter === t ? "active" : ""}`}
-                onClick={() => setTypeFilter(t)}
-              >
-                {t === "ALL" ? "All Courses" : t === "HUMA" ? "Humanities" : t.charAt(0) + t.slice(1).toLowerCase() + "s"}
-              </button>
-            ))}
-          </div>
-
-          <div className="select-filters">
-            <select
-              value={majorFilter}
-              onChange={(e) => setMajorFilter(e.target.value)}
-              className="filter-select"
-            >
-              <option value="ALL">All Majors</option>
-              <option value="CS">Computer Science (CS)</option>
-              <option value="DMET">Media Engineering (DMET)</option>
-            </select>
-
-            <select
-              value={semesterFilter}
-              onChange={(e) => setSemesterFilter(e.target.value)}
-              className="filter-select"
-            >
-              <option value="ALL">All Semesters</option>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((sem) => (
-                <option key={sem} value={sem}>
-                  Semester {sem}
-                </option>
-              ))}
-            </select>
+          {searchQuery ? <button className="catalogue-search-clear" type="button" aria-label="Clear course search" onClick={clearSearch}>Clear</button> : null}
           </div>
         </div>
-      </section>
-
-      {/* Courses List */}
-      <section className="catalogue-results-section">
-        <div className="results-topline">
-          <span>Showing <strong>{filteredCourses.length}</strong> of {courses.length} courses</span>
-        </div>
-
+        <FilterPanel activeCount={activeFilterCount} onReset={resetFilters}>
+          <div className="catalogue-filter-fields">
+            <label htmlFor="catalogue-type">Course type
+              <select id="catalogue-type" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}>
+                <option value="ALL">All course types</option>
+                <option value="CORE">Core</option>
+                <option value="ELECTIVE">Elective</option>
+                <option value="HUMA">Humanities</option>
+              </select>
+            </label>
+            <label htmlFor="catalogue-major">Major
+              <select id="catalogue-major" value={majorFilter} onChange={(event) => setMajorFilter(event.target.value)}>
+                <option value="ALL">All majors</option>
+                <option value="CS">Computer Science (CS)</option>
+                <option value="DMET">Media Engineering (DMET)</option>
+              </select>
+            </label>
+            <label htmlFor="catalogue-semester">Recommended semester
+              <select id="catalogue-semester" value={semesterFilter} onChange={(event) => setSemesterFilter(event.target.value)}>
+                <option value="ALL">All semesters</option>
+                {ALL_SEMESTERS.map((semester) => <option key={semester} value={semester}>Semester {semester}</option>)}
+              </select>
+            </label>
+          </div>
+        </FilterPanel>
+      </div>
+      {activeFilters.length ? <div className="catalogue-active-filters" aria-label="Applied course filters"><span>Filtered by</span>{activeFilters.map((filter) => <button key={filter.key} type="button" onClick={filter.remove} aria-label={`Remove ${filter.label.toLowerCase()} filter`}>{filter.label}: {filter.text} <span aria-hidden="true">×</span></button>)}</div> : null}
         {loading ? (
-          <div className="loading-state">Loading course catalogue...</div>
+          <div className="loading-state" role="status">Loading course catalogue...</div>
+        ) : loadError ? (
+          <div className="empty-state" role="alert">
+            <h3>Catalogue unavailable</h3>
+            <p>{loadError}</p>
+            <button type="button" className="secondary-button" onClick={fetchCourses}>Retry catalogue</button>
+          </div>
         ) : filteredCourses.length === 0 ? (
           <div className="empty-state">
-            <p>No courses match your filter or search criteria.</p>
-            {isAdmin && (
-              <button type="button" className="primary-button create-first-btn" onClick={openAddModal}>
-                + Create Course
+            <h3>{courses.length ? "No matching courses" : "No courses yet"}</h3>
+            <p>{courses.length ? "Try a different course code or title, or clear your filters." : "Add a course or import a CSV file to start the catalogue."}</p>
+            {(searchQuery || activeFilterCount > 0) ? (
+              <button type="button" className="secondary-button" onClick={() => { setSearchQuery(""); resetFilters(); }}>
+                Clear search and filters
               </button>
-            )}
+            ) : isAdmin ? (
+              <button type="button" className="primary-button" onClick={openAddModal}>Add course</button>
+            ) : null}
           </div>
         ) : (
-          <div className="courses-grid">
-            {filteredCourses.map((course) => {
-              const typeClass =
-                course.courseType === "ELECTIVE"
-                  ? "type-elective"
-                  : course.courseType === "HUMA"
-                    ? "type-huma"
-                    : "type-core";
-
-              return (
-                <div key={course._id} className="course-card">
-                  <div className="course-card-top">
-                    <div>
-                      <span className={`course-type-pill ${typeClass}`}>
-                        {course.courseType}
-                      </span>
-                      <h3 className="course-code">{course.code}</h3>
-                      <h4 className="course-name">{course.name}</h4>
-                    </div>
-                    <div className="credits-badge">
-                      <span className="credits-num">{course.creditHours}</span>
-                      <span className="credits-label">CR</span>
-                    </div>
-                  </div>
-
-                  <div className="course-meta-tags">
-                    {course.faculty && (
-                      <span className="meta-tag faculty-tag" title="Faculty">
-                        {course.faculty}
-                      </span>
-                    )}
-                    {course.recommendedSemester && (
-                      <span className="meta-tag sem-tag">
-                        Sem {course.recommendedSemester}
-                      </span>
-                    )}
-                    {course.majors?.length > 0 && (
-                      <span className="meta-tag major-tag">
-                        {course.majors.join(" / ")}
-                      </span>
-                    )}
-                    {course.offeringSeasons?.length > 0 && (
-                      <span className="meta-tag season-tag">
-                        {course.offeringSeasons.map((s) => s.charAt(0) + s.slice(1).toLowerCase()).join(", ")}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="contact-hours-bar">
-                    <span>Lec: <strong>{course.lectureHours || 0}h</strong></span>
-                    <span>Tut: <strong>{course.tutorialHours || 0}h</strong></span>
-                    <span>Lab: <strong>{course.labHours || 0}h</strong></span>
-                  </div>
-
-                  {/* Prerequisites */}
-                  <div className="course-prereqs-section">
-                    <span className="prereq-heading">Prerequisites:</span>
-                    {course.prerequisites?.length > 0 ? (
-                      <div className="prereq-chips-wrap">
-                        {course.prerequisites.map((p) => {
-                          const pCode = typeof p === "object" ? p.code : p;
-                          return (
-                            <span key={typeof p === "object" ? p._id : p} className="prereq-chip">
-                              {pCode}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <span className="no-prereq-text">None (Direct Entry)</span>
-                    )}
-                  </div>
-
-                  {/* Admin Actions */}
-                  {isAdmin && (
-                    <div className="course-card-actions">
-                      <button
-                        type="button"
-                        className="edit-course-btn"
-                        onClick={() => openEditModal(course)}
-                      >
-                        Edit Details
-                      </button>
-                      <button
-                        type="button"
-                        className="delete-course-btn"
-                        onClick={() => setDeleteConfirmation({
-                          courseId: course._id,
-                          courseCode: course.code,
-                        })}
-                        title="Delete course"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+          <div className="catalogue-table-scroll" tabIndex={0} role="region" aria-label="Course catalogue table">
+            <table className="catalogue-table">
+              <caption className="visually-hidden">Course catalogue. Open Details for contact hours, offering seasons and prerequisites.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Course</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Major</th>
+                  <th scope="col">Semester</th>
+                  <th scope="col" className="numeric-column">Credits</th>
+                  <th scope="col" className="actions-column">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredCourses.map((course) => {
+                  const expanded = expandedCourseId === course._id;
+                  const detailsId = `catalogue-details-${course._id}`;
+                  return (
+                    <Fragment key={course._id}>
+                      <tr className={expanded ? "catalogue-row-expanded" : ""}>
+                        <th scope="row" className="catalogue-course-cell">
+                          <span className="catalogue-course-code">{course.code}</span>
+                          <span className="catalogue-course-name">{course.name}</span>
+                        </th>
+                        <td>{course.courseType === "HUMA" ? "Humanities" : course.courseType === "ELECTIVE" ? "Elective" : "Core"}</td>
+                        <td>{course.majors?.join(" / ") || "—"}</td>
+                        <td>{course.recommendedSemester || "—"}</td>
+                        <td className="numeric-column">{course.creditHours}</td>
+                        <td className="actions-column">
+                          <div className="catalogue-row-actions">
+                            <button type="button" className="catalogue-details-btn" aria-expanded={expanded}
+                              aria-controls={detailsId} aria-label={`${course.code} details`}
+                              onClick={() => setExpandedCourseId(expanded ? null : course._id)}>
+                              {expanded ? "Close details" : "Details"}
+                            </button>
+                            {isAdmin && <>
+                              <button type="button" className="edit-course-btn" aria-label={`Edit ${course.code}`}
+                                onClick={() => openEditModal(course)}>Edit</button>
+                              <button type="button" className="delete-course-btn" aria-label={`Delete ${course.code}`}
+                                onClick={() => setDeleteConfirmation({ courseId: course._id, courseCode: course.code })}>Delete</button>
+                            </>}
+                          </div>
+                        </td>
+                      </tr>
+                      <tr id={detailsId} hidden={!expanded} className="catalogue-detail-row">
+                        <td colSpan={6}>
+                          <div className="catalogue-detail-content">
+                            <h3>{course.code} · {course.name}</h3>
+                            <dl className="catalogue-detail-grid">
+                              <div><dt>Faculty</dt><dd>{course.faculty || "Not specified"}</dd></div>
+                              <div><dt>Offering seasons</dt><dd>{course.offeringSeasons?.map((season) => season.charAt(0) + season.slice(1).toLowerCase()).join(", ") || "Not specified"}</dd></div>
+                              <div><dt>Weekly contact hours</dt><dd>Lecture {course.lectureHours || 0}h · Tutorial {course.tutorialHours || 0}h · Lab {course.labHours || 0}h</dd></div>
+                              <div><dt>Prerequisites</dt><dd>{course.prerequisites?.length
+                                ? course.prerequisites.map((prerequisite) => prerequisite && typeof prerequisite === "object" ? prerequisite.code || "Unavailable course" : courses.find((item) => item._id === prerequisite)?.code || prerequisite).join(", ")
+                                : "None"}</dd></div>
+                              {course.majorSemesters?.length > 0 && <div><dt>Semester by major</dt><dd>{course.majorSemesters.map((entry) => `${entry.major}: semester ${entry.semester}`).join(" · ")}</dd></div>}
+                            </dl>
+                          </div>
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

@@ -1,0 +1,9 @@
+{
+  "passed": 5,
+  "browser": "installed Microsoft Edge headless",
+  "api": "isolated fixtures only",
+  "database": "not used",
+  "screenshots": "login/admin/offerings/coordinator/advisor/student; light/dark/mobile",
+  "errors": [],
+  "unexpected": []
+}

@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "../api/authApi";
 import { decideMandatoryCourseRemoval, getMandatoryCourseRemovalRequest } from "../api/coordinatorApi";
 import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import { seasonLabel } from "./advisingFormat";
+import useDialogFocus from "../components/useDialogFocus";
 
 const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" };
 const ATTEMPT_LABELS = { REGULAR: "Regular exam", FIRST_MAKEUP: "First makeup", SECOND_MAKEUP: "Second makeup" };
@@ -19,6 +20,7 @@ export default function MandatoryRemovalRequestDetails(props) {
 }
 
 function RemovalRequestDetails({ requestId, onClose, onDecided }) {
+  const dialogRef = useDialogFocus();
   const [state, setState] = useState(null);
   const [reload, setReload] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -68,6 +70,7 @@ function RemovalRequestDetails({ requestId, onClose, onDecided }) {
   return (
     <div className="extra-hours-decision-overlay" onClick={() => { if (!savingRef.current) onClose(); }}>
       <section className="admin-panel extra-hours-decision-dialog removal-request-details" role="dialog" aria-modal="true"
+        ref={dialogRef} tabIndex={-1}
         aria-labelledby="removal-request-details-title" onClick={(event) => event.stopPropagation()}>
         <div className="panel-header">
           <h2 className="panel-title" id="removal-request-details-title">
@@ -76,8 +79,8 @@ function RemovalRequestDetails({ requestId, onClose, onDecided }) {
           <button className="secondary-button" type="button" onClick={() => { if (!savingRef.current) onClose(); }} disabled={saving}>Close</button>
         </div>
 
-        {!current ? <p className="admin-hint loading-indicator">Loading request…</p> : null}
-        {current?.message ? <p className="feedback feedback-error" role="alert">{current.message}</p> : null}
+        {!current ? <p className="admin-hint loading-indicator" role="status">Loading request…</p> : null}
+        {current?.message ? <div className="feedback feedback-error" role="alert">{current.message} <button type="button" className="ghost-button" onClick={() => setReload((value) => value + 1)}>Try again</button></div> : null}
         {feedback.text ? (
           <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>
             {feedback.text}

@@ -1,0 +1,75 @@
+/* Authentication is a single quiet panel; the portal identity sits beside the form. */
+.portal-auth { min-height: 100svh; display: flex; flex-direction: column; padding: 0 clamp(20px, 4vw, 64px); background: var(--ui-bg); color: var(--ui-text); }
+.portal-auth-header { display: flex; justify-content: flex-end; width: min(980px, 100%); margin: 0 auto; padding: 24px 0; }
+.portal-theme { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; border: 1px solid transparent; border-radius: 8px; padding: 10px 12px; color: var(--ui-soft); background: transparent; font-size: 13px; }
+.portal-theme:hover { border-color: var(--ui-line); background: var(--ui-panel); color: var(--ui-accent); }
+.portal-auth-body { position: relative; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1fr); align-items: center; column-gap: clamp(40px, 5vw, 72px); width: min(980px, 100%); min-height: 510px; margin: auto; padding: clamp(40px, 4.5vw, 64px); border: 1px solid var(--ui-line); border-radius: 24px; background: var(--ui-panel); box-shadow: 0 16px 48px rgb(16 44 47 / 5%); }
+.portal-auth-identity { min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding-block: 8px; }
+.portal-auth-brand { display: inline-flex; width: fit-content; max-width: 100%; align-items: center; color: var(--ui-text); text-decoration: none; border-radius: 10px; }
+.portal-auth-brand .guc-brand { max-width: 100%; }
+.portal-auth-heading { margin-top: 44px; }
+.portal-eyebrow { margin: 0 0 12px; color: var(--ui-accent); font-size: 13px; line-height: 1.5; font-weight: 600; letter-spacing: .15px; }
+.portal-auth-heading h1 { margin: 0; max-width: 340px; color: var(--ui-text); font-size: clamp(32px, 3.2vw, 40px); font-weight: 500; line-height: 1.17; letter-spacing: -1.3px; text-wrap: balance; }
+.portal-form-description { max-width: 310px; margin: 18px 0 0; color: var(--ui-muted); font-size: 15px; line-height: 1.7; }
+.portal-auth-card { min-width: 0; width: 100%; border-left: 1px solid var(--ui-line); padding: 6px 0 6px clamp(28px, 3.8vw, 48px); }
+.portal-form { display: flex; flex-direction: column; gap: 22px; }
+.portal-field { display: flex; flex-direction: column; gap: 8px; }
+.portal-field label { color: var(--ui-text); font-size: 14px; font-weight: 550; }
+.portal-auth label::after { content: none !important; }
+.portal-field input { min-width: 0; width: 100%; height: 51px; padding: 12px 14px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel); color: var(--ui-text); font-size: 16px; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.portal-field input::placeholder { color: var(--ui-muted); opacity: .85; }
+.portal-field input:hover { border-color: var(--ui-muted); }
+.portal-field input:focus { border-color: var(--ui-accent); outline: 2px solid var(--ui-accent-soft); outline-offset: 2px; box-shadow: 0 0 0 1px var(--ui-accent); }
+.portal-field input[aria-invalid="true"] { border-color: var(--ui-danger); }
+.portal-password { position: relative; }
+.portal-password input { padding-right: 72px; }
+.portal-password button { position: absolute; inset: 4px 4px 4px auto; padding: 0 12px; border: 0; border-radius: 5px; color: var(--ui-accent); background: transparent; font-size: 13px; font-weight: 600; }
+.portal-password button:hover { background: var(--ui-accent-soft); }
+.portal-field-hint { margin: 0; color: var(--ui-muted); font-size: 12px; }
+.portal-forgot { align-self: flex-end; margin-top: -8px; color: var(--ui-accent); font-size: 13px; text-decoration: none; }
+.portal-forgot:hover, .portal-back:hover, .portal-resend:hover { text-decoration: underline; text-underline-offset: 3px; }
+.portal-submit { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; width: 100%; margin: 4px 0 0; padding: 13px 18px; border: 1px solid var(--ui-accent); border-radius: 8px; background: var(--ui-accent); color: var(--ui-on-accent); font-size: 15px; font-weight: 600; text-decoration: none; transition: background 150ms ease, border-color 150ms ease; }
+.portal-submit:hover:not(:disabled) { background: var(--ui-accent-hover); border-color: var(--ui-accent-hover); }
+.portal-submit svg { transition: transform 150ms ease; }
+.portal-submit:hover:not(:disabled) svg { transform: translateX(3px); }
+.portal-auth :is(button, input):disabled { opacity: .6; cursor: not-allowed; }
+.portal-auth :is(a, button):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 4px; }
+.portal-account-note { margin: 24px 0 0; padding: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.7; }
+.portal-auth-footer { width: min(980px, 100%); margin: 0 auto; padding: 28px 0; color: var(--ui-muted); font-size: 12px; text-align: center; }
+.portal-feedback { display: flex; align-items: flex-start; gap: 10px; padding: 13px; margin: 0 0 24px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); font-size: 13px; line-height: 1.6; }
+.portal-feedback > span { display: grid; place-items: center; flex-shrink: 0; width: 21px; height: 21px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; }
+.portal-feedback p { margin: 0; }
+.portal-feedback.is-error { border-left: 3px solid var(--ui-danger); }
+.portal-feedback.is-error > span { color: var(--ui-danger); }
+.portal-back { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 24px; color: var(--ui-muted); font-size: 13px; text-decoration: none; }
+.portal-resend { display: block; margin-top: 24px; color: var(--ui-accent); font-size: 13px; text-align: right; text-decoration: none; }
+.portal-code { letter-spacing: .4em; }
+.portal-reset-success { display: flex; align-items: center; gap: 12px; padding: 18px; margin: 0 0 24px; border-radius: 8px; background: var(--ui-accent-soft); color: var(--ui-accent); }
+.portal-spinner { width: 17px; height: 17px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: route-spin .8s linear infinite; }
+:root[data-theme="dark"] .portal-auth-body { box-shadow: none; }
+@media (max-width: 850px) {
+  .portal-auth-body { column-gap: 32px; padding: 36px; }
+  .portal-auth-card { padding-left: 28px; }
+  .portal-auth-heading h1 { font-size: 34px; }
+}
+@media (max-width: 720px) {
+  .portal-auth { padding-inline: 20px; }
+  .portal-auth-header { max-width: 500px; padding-block: 16px; }
+  .portal-auth-body { grid-template-columns: minmax(0, 1fr); gap: 30px; max-width: 500px; min-height: 0; padding: 34px; border-radius: 20px; }
+  .portal-auth-identity { padding: 0; }
+  .portal-auth-heading { margin-top: 28px; }
+  .portal-auth-heading h1 { max-width: none; font-size: 32px; }
+  .portal-form-description { max-width: none; margin-top: 12px; font-size: 14px; }
+  .portal-auth-card { border-left: 0; padding: 0; }
+  .portal-form { gap: 20px; }
+  .portal-auth-footer { padding-block: 24px; font-size: 11px; }
+}
+@media (max-width: 420px) {
+  .portal-auth { padding-inline: 14px; }
+  .portal-auth-body { padding: 28px 24px; border-radius: 16px; }
+  .portal-auth-heading h1 { font-size: 30px; }
+  .portal-auth-heading { margin-top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-auth *, .portal-auth *::before, .portal-auth *::after { transition: none !important; animation-duration: 0s !important; }
+}

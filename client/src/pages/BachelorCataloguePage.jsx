@@ -9,6 +9,7 @@ import {
 } from "../api/bachelorApi";
 import AdminPageShell from "./AdminPageShell";
 import ConfirmDialog from "./ConfirmDialog";
+import FilterPanel from "../components/FilterPanel";
 import { MAJOR_LABELS } from "./advisingFormat";
 import "./bachelorAdmin.css";
 
@@ -160,24 +161,24 @@ export default function BachelorCataloguePage() {
       ) : null}
 
       <section className="admin-panel">
-        <div className="bachelor-filters">
-          <label>
+        <div className="directory-toolbar">
+          <label className="directory-search">
             Search
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Code, title or supervisor" maxLength={100} />
           </label>
-          <label>
+          <FilterPanel activeCount={major ? 1 : 0} onReset={() => setMajor("")}><label>
             Major
             <select value={major} onChange={(event) => setMajor(event.target.value)}>
               <option value="">All majors</option>
               {Object.entries(MAJOR_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-          </label>
+          </label></FilterPanel>
         </div>
         {feedback ? <p className="admin-hint" role="status">{feedback}</p> : null}
         {state.loading ? <p className="admin-hint loading-indicator">Loading bachelor catalogue...</p> : null}
         {state.message ? <p className="eligible-courses-error" role="alert">{state.message}</p> : null}
         {!state.loading && !state.message && state.projects.length === 0 ? (
-          <p className="admin-hint">No bachelor projects match. Create one, or load them with the bachelor projects seed.</p>
+          <p className="admin-hint">No bachelor projects match. Try another search, reset the filters or create a project.</p>
         ) : null}
         {state.projects.length > 0 ? (
           <div className="bachelor-table-scroll">
@@ -192,7 +193,7 @@ export default function BachelorCataloguePage() {
                     <td className="mono">{project.code}</td>
                     <td>
                       <strong>{project.title}</strong>
-                      <span className="cell-secondary bachelor-description">{project.description}</span>
+                      <details className="request-row-details"><summary>Details</summary><p className="bachelor-description">{project.description}</p></details>
                     </td>
                     <td>
                       {project.supervisor.fullName}

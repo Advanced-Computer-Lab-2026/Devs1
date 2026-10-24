@@ -243,9 +243,9 @@ export default function BachelorOfferingsPage() {
                     </td>
                     <td>{offering.project?.supervisor.fullName}</td>
                     <td>
-                      <ul className="bachelor-meeting-list">
+                      <details className="request-row-details"><summary>{offering.meetings.length} meeting{offering.meetings.length === 1 ? "" : "s"} per week</summary><ul className="bachelor-meeting-list">
                         {offering.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>{formatMeeting(meeting)}</li>)}
-                      </ul>
+                      </ul></details>
                     </td>
                     <td>
                       <span className={`status-badge bachelor-status-${offering.publicationStatus.toLowerCase()}`}>{statusLabel(offering.publicationStatus)}</span>

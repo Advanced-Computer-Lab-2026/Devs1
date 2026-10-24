@@ -46,7 +46,9 @@ function RequestSchedule({ request, onComplete, completing }) {
         <h3 className="panel-title">Current group {request.currentGroupNumber}</h3>
         <span className="section-meta">Desired groups: {request.desiredGroupNumbers.join(", ")}</span>
       </div>
-      <CompactSchedule schedule={request.schedule} />
+      <details className="request-row-details"><summary>Schedule details</summary>
+        <CompactSchedule schedule={request.schedule} />
+      </details>
       <button className="primary-button" type="button" onClick={() => onComplete(request.requestId)} disabled={completing}>
         {completing ? "Completing..." : `Complete swap into group ${request.currentGroupNumber}`}
       </button>
@@ -60,7 +62,9 @@ export default function SwapRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [feedbackType, setFeedbackType] = useState("success");
   const [pendingRequestId, setPendingRequestId] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   const refreshRequests = async () => {
     const [openResponse, mineResponse] = await Promise.all([getEligibleSwapRequests(), getMySwapRequests()]);
@@ -83,7 +87,7 @@ export default function SwapRequestsPage() {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [attempt]);
 
   const handleComplete = async (requestId) => {
     setPendingRequestId(requestId);
@@ -91,9 +95,11 @@ export default function SwapRequestsPage() {
     try {
       const response = await completeSwapRequest(requestId);
       setFeedback(`Swap completed. Your schedule is now in group ${response.data.yourNewGroupNumber}.`);
+      setFeedbackType("success");
       await refreshRequests();
     } catch (error) {
       setFeedback(getApiErrorMessage(error, "Unable to complete this swap."));
+      setFeedbackType("error");
       await refreshRequests().catch(() => {});
     } finally {
       setPendingRequestId(null);
@@ -106,9 +112,11 @@ export default function SwapRequestsPage() {
     try {
       await withdrawSwapRequest(requestId);
       setFeedback("Your swap request was withdrawn.");
+      setFeedbackType("success");
       await refreshRequests();
     } catch (error) {
       setFeedback(getApiErrorMessage(error, "Unable to withdraw this request."));
+      setFeedbackType("error");
       await refreshRequests().catch(() => {});
     } finally {
       setPendingRequestId(null);
@@ -123,9 +131,11 @@ export default function SwapRequestsPage() {
       backTo="/schedule/swap-groups"
       backLabel="Swap options"
     >
-      {loading && <div className="admin-panel"><p className="admin-hint loading-indicator">Loading swap requests...</p></div>}
-      {message && <div className="admin-panel error-panel"><p className="error-message">{message}</p></div>}
-      {feedback && <p className="feedback feedback-success" role="status">{feedback}</p>}
+      {loading && <div className="admin-panel"><p className="admin-hint loading-indicator" role="status">Loading swap requests...</p></div>}
+      {message && <div className="admin-panel error-panel"><p className="error-message" role="alert">{message}</p>
+        <button className="secondary-button" type="button" onClick={() => { setMessage(""); setLoading(true); setAttempt((current) => current + 1); }}>Try again</button>
+      </div>}
+      {feedback && <p className={`feedback feedback-${feedbackType}`} role={feedbackType === "error" ? "alert" : "status"}>{feedback}</p>}
       {!loading && !message && (
         <>
           <div className="admin-panel">
@@ -155,7 +165,7 @@ export default function SwapRequestsPage() {
                 {request.myResultingGroupNumber && <p className="admin-hint">Your group after completion: {request.myResultingGroupNumber}</p>}
                 <p className="admin-hint">Term: {request.academicTerm ? `${request.academicTerm.academicYear} · ${request.academicTerm.season}` : "Term unavailable"}</p>
                 <p className="admin-hint">Submitted {new Date(request.submittedAt).toLocaleString()}</p>
-                {request.schedule && <CompactSchedule schedule={request.schedule} />}
+                {request.schedule && <details className="request-row-details"><summary>Schedule details</summary><CompactSchedule schedule={request.schedule} /></details>}
                 {request.submittedByMe && request.status === "OPEN" && request.academicTerm?.id === mineData.academicTerm?.id && (
                   <button className="secondary-button" type="button" onClick={() => handleWithdraw(request.requestId)} disabled={pendingRequestId === request.requestId}>
                     {pendingRequestId === request.requestId ? "Withdrawing..." : "Withdraw request"}
@@ -166,7 +176,7 @@ export default function SwapRequestsPage() {
           </div>
         </>
       )}
-      <Link className="secondary-button" to="/schedule/swap-groups">View eligible destination groups</Link>
+      <Link className="secondary-button" to="/schedule/swap-groups">Choose destination groups</Link>
     </AppPageShell>
   );
 }

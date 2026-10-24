@@ -141,7 +141,7 @@
   text-align: center;
 }
 
-.grade-fail { color: #b54252; }
+.grade-fail { color: var(--ui-danger); }
 .history-table tr.is-failed td { background: #fff8f8; }
 
 .attempt-badge {
@@ -165,8 +165,8 @@
 }
 
 .prereq-list li { display: inline-flex; gap: 4px; font-size: 12px; }
-.prereq-list .is-met { color: #287e5e; }
-.prereq-list .is-missing { color: #b54252; }
+.prereq-list .is-met { color: var(--ui-accent); }
+.prereq-list .is-missing { color: var(--ui-danger); }
 
 .remaining-not-taken { background: #eef1f7; color: #5c6a86; }
 .remaining-failed { background: #fdecec; color: #b54252; }

@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
   getSchedulingPreferences,
   submitSchedulingPreferences,
 } from "../api/advisingApi";
 import AppPageShell from "./AppPageShell";
+import StudentWorkflow from "./StudentWorkflow";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./schedulingPreferences.css";
 
@@ -53,6 +54,11 @@ const getInitialValueForType = (type) => {
 
 export default function SchedulingPreferencesPage() {
   const { studentId } = useParams();
+  return <SchedulingPreferencesForm key={studentId || "me"} studentId={studentId} />;
+}
+
+function SchedulingPreferencesForm({ studentId }) {
+  const location = useLocation();
 
   const [preferences, setPreferences] = useState([]);
   const [note, setNote] = useState("");
@@ -67,6 +73,8 @@ export default function SchedulingPreferencesPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const backTo = studentId
     ? `/advising/students/${studentId}`
@@ -101,6 +109,7 @@ export default function SchedulingPreferencesPage() {
         if (cancelled) return;
         setMessage(getApiErrorMessage(error, "Unable to load scheduling preferences."));
         setMessageType("error");
+        setLoadFailed(true);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -109,7 +118,7 @@ export default function SchedulingPreferencesPage() {
     return () => {
       cancelled = true;
     };
-  }, [studentId]);
+  }, [studentId, attempt]);
 
   const handleAddPreference = () => {
     const newPriority = preferences.length + 1;
@@ -169,6 +178,7 @@ export default function SchedulingPreferencesPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving || !isDeadlineOpen || loadFailed) return;
     setMessage("");
 
     // Validate that every preference has a valid value
@@ -387,13 +397,14 @@ export default function SchedulingPreferencesPage() {
   return (
     <AppPageShell
       eyebrow={studentId ? `SCHEDULING PREFERENCES · ${studentId}` : "SCHEDULING PREFERENCES"}
-      title={studentId ? `${studentHeading}'s preferences.` : "My scheduling preferences."}
-      description="Submit and prioritize your scheduling preferences before the advising deadline for your advisor to review."
+      title={studentId ? `${studentHeading}'s preferences` : "Scheduling preferences"}
+      description="Share the days, times and groups that work for you. Rank your preferences before saving them for your advisor."
       backTo={backTo}
       backLabel={backLabel}
+      backState={location.state}
     >
       {message ? (
-        <p className={`feedback feedback-${messageType}`} role="alert">
+        <p className={`feedback feedback-${messageType}`} role={messageType === "error" ? "alert" : "status"}>
           {message}
         </p>
       ) : null}
@@ -402,8 +413,19 @@ export default function SchedulingPreferencesPage() {
         <div className="admin-panel">
           <p className="admin-hint loading-indicator">Loading scheduling preferences...</p>
         </div>
+      ) : loadFailed ? (
+        <section className="admin-panel"><p className="admin-hint">Your preferences could not be loaded. Try again before making changes.</p><button className="secondary-button" type="button" onClick={() => { setLoading(true); setLoadFailed(false); setMessage(""); setAttempt((value) => value + 1); }}>Try again</button></section>
       ) : (
         <>
+          {!studentId ? <StudentWorkflow compact journey={{
+            current: lastSubmittedAt ? 2 : preferences.length ? 1 : 0,
+            message: "Choose what matters to you, put it in priority order, then save. You can update your preferences until the deadline.",
+            steps: [
+              { title: "Choose preferences", description: "Add preferred days, times or course groups.", to: "#preferences-list", action: "Preferences" },
+              { title: "Set priorities", description: "Use the arrows to put your most important preference first.", to: "#preferences-list", action: "Priorities" },
+              { title: "Save for your advisor", description: lastSubmittedAt ? "Your previous submission is saved. Save again after making changes." : "Add an optional note and save your choices.", to: "#preferences-submit", action: "Save section" },
+            ],
+          }} /> : null}
           {/* Term and Deadline Overview Panel */}
           <section className="admin-panel">
             <div className="detail-header summary-grid">
@@ -448,17 +470,16 @@ export default function SchedulingPreferencesPage() {
           </section>
 
           {/* Critical Advisory Notice Requirement Banner */}
-          <section className="admin-panel pref-advisory-panel" aria-label="Policy note">
-            <div className="pref-advisory-header">
-              <span className="pref-advisory-icon" aria-hidden="true">ℹ</span>
-              <h3>Advisory Policy & Guarantee Rules</h3>
-            </div>
+          <details className="workspace-disclosure">
+            <summary>How your preferences are considered <span>Preferences guide your advisor and are not guaranteed</span></summary>
+            <div className="preference-policy-copy">
             <p className="pref-advisory-text">
               Preferences are considered by your academic advisor when preparing draft timetables.{" "}
               <strong>Preferences are not guaranteed</strong> and cannot override mandatory courses, prerequisites,
               published offerings, group capacity, timetable-clash rules, credit-hour limits, or approved extra-hour rules.
             </p>
-          </section>
+            </div>
+          </details>
 
           {!isDeadlineOpen && (
             <div className="admin-panel deadline-locked-panel">
@@ -471,7 +492,9 @@ export default function SchedulingPreferencesPage() {
 
           {/* Preferences Form */}
           <form onSubmit={handleSubmit} className="preferences-form">
-            <section className="admin-panel" aria-labelledby="prefs-heading">
+            <fieldset className="preference-form-fields" disabled={saving || !isDeadlineOpen}>
+            <legend className="visually-hidden">Scheduling preferences and advisor note</legend>
+            <section className="admin-panel" aria-labelledby="prefs-heading" id="preferences-list">
               <div className="panel-header">
                 <div>
                   <h2 className="panel-title" id="prefs-heading">
@@ -586,7 +609,9 @@ export default function SchedulingPreferencesPage() {
                   </p>
                 </div>
               </div>
+              <label className="visually-hidden" htmlFor="preference-advisor-note">Optional note to your advisor</label>
               <textarea
+                id="preference-advisor-note"
                 className="pref-note-textarea"
                 rows={4}
                 value={note}
@@ -600,7 +625,7 @@ export default function SchedulingPreferencesPage() {
 
             {/* Submit Action */}
             {isDeadlineOpen && (
-              <div className="pref-form-bottom-actions">
+              <div className="pref-form-bottom-actions" id="preferences-submit">
                 <button
                   type="submit"
                   className="primary-button"
@@ -610,6 +635,8 @@ export default function SchedulingPreferencesPage() {
                 </button>
               </div>
             )}
+            {!isDeadlineOpen ? <p className="admin-hint" id="preferences-submit">Saved preferences are read-only after the advising deadline.</p> : null}
+            </fieldset>
           </form>
         </>
       )}

@@ -1127,6 +1127,8 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   return (
     <AdminPageShell
       eyebrow={isEdit ? "EDIT OFFERING" : "NEW OFFERING"}
+      backTo={isEdit ? `/admin/course-offerings/${offeringId}` : "/admin/course-offerings"}
+      backLabel={isEdit ? "Back to offering" : "Back to offerings"}
       title={isEdit ? "Edit course offering." : "New course offering."}
       description="A course offering delivers one catalogue course in one academic term, with its assigned instructors, eligible major / semester groups and every lecture, tutorial and lab slot."
       actions={

@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import useDialogFocus from "../components/useDialogFocus";
 import {
   getAcademicTerms,
   createAcademicTerm,
@@ -92,6 +93,7 @@ function validateAcademicTermDates(data) {
 
 // Reusable Error Modal Component
 function ErrorModal({ isOpen, title, errors, onClose }) {
+  const dialogRef = useDialogFocus(isOpen);
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && isOpen) {
@@ -105,7 +107,7 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="alertdialog" aria-modal="true">
+    <div ref={dialogRef} tabIndex={-1} className="modal-overlay" onClick={onClose} role="alertdialog" aria-modal="true" aria-label={title || "Validation error"}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <div>
@@ -136,6 +138,7 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
 }
 
 function ConfirmModal({ isOpen, title, description, onConfirm, onCancel }) {
+  const dialogRef = useDialogFocus(isOpen);
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape" && isOpen) onCancel();
@@ -147,7 +150,7 @@ function ConfirmModal({ isOpen, title, description, onConfirm, onCancel }) {
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
+    <div ref={dialogRef} tabIndex={-1} className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true" aria-label={title || "Confirm action"}>
       <div className="modal-content" onClick={(event) => event.stopPropagation()}>
         <div className="modal-header-row">
           <div className="modal-icon-badge" aria-hidden="true">!</div>
@@ -180,6 +183,7 @@ const initialFormState = {
 export default function AcademicTermsPage() {
   const [terms, setTerms] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(initialFormState);
   const [editingId, setEditingId] = useState(null);
@@ -193,17 +197,18 @@ export default function AcademicTermsPage() {
     errors: [],
   });
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+  const [expandedTermId, setExpandedTermId] = useState(null);
+  const createDialogRef = useDialogFocus(showCreateForm);
+  const editDialogRef = useDialogFocus(Boolean(editingId));
 
   const fetchTerms = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const response = await getAcademicTerms();
       setTerms(response.data.terms || []);
     } catch (err) {
-      setMessage({
-        text: err.response?.data?.message || "Failed to load academic terms.",
-        type: "error",
-      });
+      setLoadError(err.response?.data?.message || "Failed to load academic terms.");
     } finally {
       setLoading(false);
     }
@@ -243,7 +248,7 @@ export default function AcademicTermsPage() {
   const cancelEdit = () => {
     setEditingId(null);
     setEditForm({});
-    setMessage({ text: "Edit cancelled.", type: "error" });
+    setMessage({ text: "Edit cancelled.", type: "info" });
   };
 
   const closeErrorModal = () => {
@@ -256,7 +261,7 @@ export default function AcademicTermsPage() {
   };
 
   const closeCreateForm = (announce = true) => {
-    if (announce) setMessage({ text: "Creation cancelled.", type: "error" });
+    if (announce) setMessage({ text: "Creation cancelled.", type: "info" });
     setIsCreateFormClosing(true);
     window.setTimeout(() => {
       setShowCreateForm(false);
@@ -382,16 +387,16 @@ export default function AcademicTermsPage() {
         onConfirm={handleDelete}
         onCancel={() => {
           setDeleteConfirmation(null);
-          setMessage({ text: "Deletion cancelled.", type: "error" });
+          setMessage({ text: "Deletion cancelled.", type: "info" });
         }}
       />
 
       <div className="admin-header-row">
         <div>
-          <Link to="/home" className="back-link">← Back to Overview</Link>
-          <h1 className="admin-title">Academic Term Management</h1>
+          <Link to="/home" className="back-link">← Workspace</Link>
+          <h1 className="admin-title">Academic terms</h1>
           <p className="admin-subtitle">
-            Define terms, teaching intervals, course registration windows, advising deadlines, and schedule swap deadlines.
+            Manage academic dates and the deadlines that govern registration and scheduling.
           </p>
         </div>
         {!showCreateForm && (
@@ -411,11 +416,14 @@ export default function AcademicTermsPage() {
 
         {showCreateForm && (
           <div
+            ref={createDialogRef}
+            tabIndex={-1}
             className="term-form-overlay"
             role="dialog"
             aria-modal="true"
             aria-label="Create academic term"
-            onClick={() => closeCreateForm()}
+            onKeyDown={(event) => { if (event.key === "Escape" && !submitting) closeCreateForm(); }}
+            onClick={() => { if (!submitting) closeCreateForm(); }}
           >
           <section
             className={`admin-card create-term-card${isCreateFormClosing ? " closing" : ""}`}
@@ -424,7 +432,8 @@ export default function AcademicTermsPage() {
             <button
               type="button"
               className="close-form-btn"
-              onClick={closeCreateForm}
+              onClick={() => closeCreateForm()}
+              disabled={submitting}
               aria-label="Close term creation form"
             >
               ×
@@ -443,6 +452,7 @@ export default function AcademicTermsPage() {
                   </label>
                   <input
                     id="academicYear"
+                    autoFocus
                     name="academicYear"
                     type="text"
                     placeholder="e.g. 2026/2027"
@@ -598,61 +608,49 @@ export default function AcademicTermsPage() {
                 </div>
               </div>
 
+              <div className="term-create-actions">
+              <button type="button" className="secondary-button" disabled={submitting} onClick={() => closeCreateForm()}>Cancel</button>
               <button
                 type="submit"
                 className="primary-button create-submit-btn"
                 disabled={submitting}
               >
-                {submitting ? "Saving Term..." : "Create Academic Term"}
-                <span aria-hidden="true">→</span>
+                {submitting ? "Saving term..." : "Create academic term"}
               </button>
+              </div>
             </form>
           </section>
           </div>
         )}
 
       {message.text && (
-        <div className={`feedback feedback-${message.type}`} role="alert">
+        <div className={`feedback feedback-${message.type}`} role={message.type === "error" ? "alert" : "status"}>
           {message.text}
         </div>
       )}
 
 
 
-      {/* Existing Terms List */}
-      <section className="admin-card existing-terms-section">
-        <div className="card-header">
-          <span className="step-label">TERMS REPOSITORY</span>
-          <h2>Existing Academic Terms & Active Statuses</h2>
-          <p>Live status indicators compute whether deadlines are open or expired in real-time.</p>
-        </div>
-
-        {loading ? (
-          <div className="loading-state">Loading academic terms...</div>
-        ) : terms.length === 0 ? (
-          <div className="empty-state">No academic terms created yet. Use the form above to add one.</div>
-        ) : (
-          <div className="terms-grid">
-            {terms.map((term) => {
-              const ds = term.deadlineStatus || {};
-              const isEditing = editingId === term._id;
-
-              if (isEditing) {
-                return (
-                  <div
+      {terms.filter((term) => term._id === editingId).map((term) => (
+        <div
                     key={term._id}
+                    ref={editDialogRef}
+                    tabIndex={-1}
                     className="term-form-overlay"
                     role="dialog"
                     aria-modal="true"
                     aria-label={`Edit ${term.season} ${term.academicYear}`}
-                    onClick={cancelEdit}
+                    onClick={() => { if (!submitting) cancelEdit(); }}
+                    onKeyDown={(event) => { if (event.key === "Escape" && !submitting) cancelEdit(); }}
                   >
                   <div className="term-card editing-card" onClick={(event) => event.stopPropagation()}>
                     <h3>Edit Term Dates: {term.season} {term.academicYear}</h3>
                     <form onSubmit={handleSaveEdit} className="edit-form-grid">
                       <div className="form-group">
-                        <label>Term Start (Date Only) <span className="required-marker">*</span></label>
+                        <label htmlFor="edit-termStartDate">Term Start (Date Only) <span className="required-marker">*</span></label>
                         <input
+                          autoFocus
+                          id="edit-termStartDate"
                           name="termStartDate"
                           type="date"
                           value={editForm.termStartDate}
@@ -661,8 +659,9 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Term End (Date Only) <span className="required-marker">*</span></label>
+                        <label htmlFor="edit-termEndDate">Term End (Date Only) <span className="required-marker">*</span></label>
                         <input
+                          id="edit-termEndDate"
                           name="termEndDate"
                           type="date"
                           value={editForm.termEndDate}
@@ -671,8 +670,9 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Teaching Start (Date Only) <span className="required-marker">*</span></label>
+                        <label htmlFor="edit-teachingStartDate">Teaching Start (Date Only) <span className="required-marker">*</span></label>
                         <input
+                          id="edit-teachingStartDate"
                           name="teachingStartDate"
                           type="date"
                           value={editForm.teachingStartDate}
@@ -681,8 +681,9 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Teaching End (Date Only) <span className="required-marker">*</span></label>
+                        <label htmlFor="edit-teachingEndDate">Teaching End (Date Only) <span className="required-marker">*</span></label>
                         <input
+                          id="edit-teachingEndDate"
                           name="teachingEndDate"
                           type="date"
                           value={editForm.teachingEndDate}
@@ -691,8 +692,9 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Registration Start <span className="required-marker">*</span></label>
+                        <label htmlFor="edit-registrationStartDate">Registration Start <span className="required-marker">*</span></label>
                         <input
+                          id="edit-registrationStartDate"
                           name="registrationStartDate"
                           type="datetime-local"
                           value={editForm.registrationStartDate}
@@ -701,8 +703,9 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Registration Deadline <span className="required-marker">*</span></label>
+                        <label htmlFor="edit-registrationEndDate">Registration Deadline <span className="required-marker">*</span></label>
                         <input
+                          id="edit-registrationEndDate"
                           name="registrationEndDate"
                           type="datetime-local"
                           value={editForm.registrationEndDate}
@@ -711,8 +714,9 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Advising Start (Optional)</label>
+                        <label htmlFor="edit-advisingStartDate">Advising Start (Optional)</label>
                         <input
+                          id="edit-advisingStartDate"
                           name="advisingStartDate"
                           type="datetime-local"
                           value={editForm.advisingStartDate}
@@ -720,8 +724,9 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Advising Deadline <span className="required-marker">*</span></label>
+                        <label htmlFor="edit-advisingDeadline">Advising Deadline <span className="required-marker">*</span></label>
                         <input
+                          id="edit-advisingDeadline"
                           name="advisingDeadline"
                           type="datetime-local"
                           value={editForm.advisingDeadline}
@@ -730,8 +735,9 @@ export default function AcademicTermsPage() {
                         />
                       </div>
                       <div className="form-group">
-                        <label>Whole Schedule Swap Deadline <span className="required-marker">*</span></label>
+                        <label htmlFor="edit-wholeScheduleSwapDeadline">Whole Schedule Swap Deadline <span className="required-marker">*</span></label>
                         <input
+                          id="edit-wholeScheduleSwapDeadline"
                           name="wholeScheduleSwapDeadline"
                           type="datetime-local"
                           value={editForm.wholeScheduleSwapDeadline}
@@ -743,87 +749,87 @@ export default function AcademicTermsPage() {
                         <button type="submit" className="primary-button save-btn" disabled={submitting}>
                           {submitting ? "Saving..." : "Save Updates"}
                         </button>
-                        <button type="button" className="secondary-button" onClick={cancelEdit}>
+                        <button type="button" className="secondary-button" onClick={cancelEdit} disabled={submitting}>
                           Cancel
                         </button>
                       </div>
                     </form>
                   </div>
                   </div>
-                );
-              }
+      ))}
 
-              return (
-                <div key={term._id} className="term-card">
-                  <div className="term-card-header">
-                    <div>
-                      <span className="term-season-tag">{term.season}</span>
-                      <h3 className="term-title">{term.academicYear}</h3>
-                    </div>
-                    <div className="term-actions">
-                      <button
-                        type="button"
-                        className="edit-btn"
-                        onClick={() => startEdit(term)}
-                        title="Edit Dates & Extend Deadlines"
-                      >
-                        Edit Dates
-                      </button>
-                      <button
-                        type="button"
-                        className="delete-btn"
-                        onClick={() => setDeleteConfirmation({
-                          termId: term._id,
-                          termName: `${term.season} ${term.academicYear}`,
-                        })}
-                        title="Delete Term"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="deadline-status-pills">
-                    <span className={`status-pill ${ds.registration?.isOpen ? "pill-open" : "pill-closed"}`}>
-                      Registration: {ds.registration?.isOpen ? "Open" : ds.registration?.isPassed ? "Closed" : "Upcoming"}
-                    </span>
-                    <span className={`status-pill ${ds.advising?.isOpen ? "pill-open" : "pill-closed"}`}>
-                      Advising: {ds.advising?.isOpen ? "Active" : ds.advising?.isPassed ? "Closed" : "Upcoming"}
-                    </span>
-                    <span className={`status-pill ${ds.wholeScheduleSwap?.isOpen ? "pill-open" : "pill-closed"}`}>
-                      Schedule Swap: {ds.wholeScheduleSwap?.isOpen ? "Allowed" : "Blocked"}
-                    </span>
-                  </div>
-
-                  <div className="term-date-list">
-                    <div className="date-row">
-                      <span className="date-label">Term Duration:</span>
-                      <span className="date-value">{formatDateOnly(term.termStartDate)} → {formatDateOnly(term.termEndDate)}</span>
-                    </div>
-                    <div className="date-row">
-                      <span className="date-label">Teaching:</span>
-                      <span className="date-value">{formatDateOnly(term.teachingStartDate)} → {formatDateOnly(term.teachingEndDate)}</span>
-                    </div>
-                    <div className="date-row">
-                      <span className="date-label">Registration Window:</span>
-                      <span className="date-value">{formatDateTime(term.registrationStartDate)} → {formatDateTime(term.registrationEndDate)}</span>
-                    </div>
-                    <div className="date-row">
-                      <span className="date-label">Advising Start:</span>
-                      <span className="date-value">{term.advisingStartDate ? formatDateTime(term.advisingStartDate) : "Not set"}</span>
-                    </div>
-                    <div className="date-row highlight-row">
-                      <span className="date-label">Advising Deadline:</span>
-                      <span className="date-value date-deadline">{formatDateTime(term.advisingDeadline)}</span>
-                    </div>
-                    <div className="date-row highlight-row">
-                      <span className="date-label">Schedule Swap Deadline:</span>
-                      <span className="date-value date-deadline">{formatDateTime(term.wholeScheduleSwapDeadline)}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+      <section className="admin-card existing-terms-section" aria-labelledby="terms-list-heading" aria-busy={loading}>
+        <div className="terms-list-header">
+          <div>
+            <h2 id="terms-list-heading">Academic calendar</h2>
+            <p>Open a term's details for every date and deadline.</p>
+          </div>
+          <span className="term-count">{terms.length} {terms.length === 1 ? "term" : "terms"}</span>
+        </div>
+        {loading ? (
+          <div className="loading-state" role="status">Loading academic terms...</div>
+        ) : loadError ? (
+          <div className="empty-state" role="alert">
+            <h3>Academic calendar unavailable</h3>
+            <p>{loadError}</p>
+            <button type="button" className="secondary-button" onClick={fetchTerms}>Retry academic terms</button>
+          </div>
+        ) : terms.length === 0 ? (
+          <div className="empty-state"><h3>No academic terms yet</h3><p>Add a term to set registration and advising dates.</p></div>
+        ) : (
+          <div className="terms-table-scroll" tabIndex={0} role="region" aria-label="Academic terms table">
+            <table className="terms-table">
+              <caption className="visually-hidden">Academic terms, teaching dates and deadlines. Details includes every configured date.</caption>
+              <thead><tr>
+                <th scope="col">Term</th>
+                <th scope="col">Teaching period</th>
+                <th scope="col">Advising deadline</th>
+                <th scope="col">Registration</th>
+                <th scope="col" className="actions-column">Actions</th>
+              </tr></thead>
+              <tbody>
+                {terms.map((term) => {
+                  const ds = term.deadlineStatus || {};
+                  const expanded = expandedTermId === term._id;
+                  const detailsId = `term-details-${term._id}`;
+                  return (
+                    <Fragment key={term._id}>
+                      <tr className={expanded ? "term-row-expanded" : ""}>
+                        <th scope="row"><span className="term-year">{term.academicYear}</span><span className="term-season">{term.season.charAt(0) + term.season.slice(1).toLowerCase()}</span></th>
+                        <td><span className="term-date-range">{formatDateOnly(term.teachingStartDate)}<span>to {formatDateOnly(term.teachingEndDate)}</span></span></td>
+                        <td><span className="term-date-range">{formatDateTime(term.advisingDeadline)}</span><span className="term-status">{ds.advising?.isOpen ? "Advising active" : ds.advising?.isPassed ? "Advising closed" : "Advising upcoming"}</span></td>
+                        <td><span className={`term-status ${ds.registration?.isOpen ? "term-status-active" : ""}`}>{ds.registration?.isOpen ? "Open" : ds.registration?.isPassed ? "Closed" : "Upcoming"}</span></td>
+                        <td className="actions-column"><div className="term-actions">
+                          <button type="button" className="term-details-btn" aria-expanded={expanded} aria-controls={detailsId}
+                            aria-label={`${term.season} ${term.academicYear} details`}
+                            onClick={() => setExpandedTermId(expanded ? null : term._id)}>{expanded ? "Close details" : "Details"}</button>
+                          <button type="button" className="edit-btn" onClick={() => startEdit(term)}
+                            aria-label={`Edit ${term.season} ${term.academicYear} dates`}>Edit dates</button>
+                          <button type="button" className="delete-btn"
+                            aria-label={`Delete ${term.season} ${term.academicYear}`}
+                            onClick={() => setDeleteConfirmation({ termId: term._id, termName: `${term.season} ${term.academicYear}` })}>Delete</button>
+                        </div></td>
+                      </tr>
+                      <tr id={detailsId} hidden={!expanded} className="term-detail-row">
+                        <td colSpan={5}>
+                          <div className="term-detail-content">
+                            <h3>{term.season.charAt(0) + term.season.slice(1).toLowerCase()} {term.academicYear} · dates and deadlines</h3>
+                            <dl className="term-date-list">
+                              <div><dt>Term duration</dt><dd>{formatDateOnly(term.termStartDate)} to {formatDateOnly(term.termEndDate)}</dd></div>
+                              <div><dt>Teaching period</dt><dd>{formatDateOnly(term.teachingStartDate)} to {formatDateOnly(term.teachingEndDate)}</dd></div>
+                              <div><dt>Registration window</dt><dd>{formatDateTime(term.registrationStartDate)} to {formatDateTime(term.registrationEndDate)}</dd></div>
+                              <div><dt>Advising start</dt><dd>{term.advisingStartDate ? formatDateTime(term.advisingStartDate) : "Not set"}</dd></div>
+                              <div><dt>Advising deadline</dt><dd>{formatDateTime(term.advisingDeadline)}</dd></div>
+                              <div><dt>Schedule swap deadline</dt><dd>{formatDateTime(term.wholeScheduleSwapDeadline)}<span className="term-status">{ds.wholeScheduleSwap?.isOpen ? "Swaps allowed" : "Swaps blocked"}</span></dd></div>
+                            </dl>
+                          </div>
+                        </td>
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
       </section>

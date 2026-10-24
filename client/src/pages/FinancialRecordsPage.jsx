@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { listFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
+import FilterPanel from "../components/FilterPanel";
 import { termLabel } from "./advisingFormat";
 import "./financialRecords.css";
 
@@ -16,25 +17,58 @@ const dateTime = (value) => value ? new Date(value).toLocaleString("en-GB", {
 const inputNames = ["search", "dateFrom", "dateTo", "settlementOption", "status"];
 
 function FinancialFilters({ params, onApply }) {
+  const formRef = useRef(null);
+  const query = params.toString();
+  const [previousQuery, setPreviousQuery] = useState(query);
   const [values, setValues] = useState(() => Object.fromEntries(inputNames.map((key) => [key, params.get(key) || ""])));
   const [error, setError] = useState("");
-  const change = (event) => setValues((current) => ({ ...current, [event.target.name]: event.target.value }));
-  return <form className="admin-panel financial-record-filters" aria-label="Financial record search and filters" onSubmit={(event) => {
-    event.preventDefault();
+  // Sync history navigation without remounting the focused search/filter controls.
+  if (previousQuery !== query) {
+    setPreviousQuery(query);
+    setValues(Object.fromEntries(inputNames.map((key) => [key, params.get(key) || ""])));
+    setError("");
+  }
+  const change = (event) => {
+    setValues((current) => ({ ...current, [event.target.name]: event.target.value }));
+    setError("");
+  };
+  const apply = () => {
     if (values.dateFrom && values.dateTo && values.dateFrom > values.dateTo) {
-      setError("The start date must not be after the end date."); return;
+      setError("The start date must not be after the end date.");
+      const panel = formRef.current?.querySelector("details");
+      if (panel) panel.open = true;
+      formRef.current?.querySelector("#financial-date-to")?.focus();
+      return false;
     }
     setError("");
     onApply(Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value)));
+    return true;
+  };
+  return <form ref={formRef} className="admin-panel financial-search-panel" aria-label="Financial record search and filters" onSubmit={(event) => {
+    event.preventDefault();
+    if (apply()) {
+      const panel = formRef.current?.querySelector("details");
+      if (panel?.open) {
+        panel.open = false;
+        panel.querySelector("summary").focus();
+      }
+    }
   }}>
-    <div className="financial-search-field"><label htmlFor="financial-search">Search financial records</label>
+    <div className="directory-toolbar financial-search-toolbar">
+    <div className="directory-search financial-search-field"><label htmlFor="financial-search">Search financial records
       <input id="financial-search" name="search" type="search" value={values.search} onChange={change} maxLength={160}
-        placeholder="Student ID, request ID, transaction or deferred-charge reference" />
-      <p className="financial-help">Search matches student IDs and references, or a complete request ID.</p></div>
+        aria-describedby="financial-search-help" placeholder="Student ID or payment reference" /></label></div>
+    <button className="primary-button" type="submit">Search</button>
+    <FilterPanel activeCount={inputNames.filter((name) => name !== "search" && params.get(name)).length} onApply={apply} onReset={() => {
+      const reset = Object.fromEntries(inputNames.map((name) => [name, name === "search" ? values.search : ""]));
+      setValues(reset); setError(""); onApply(reset.search.trim() ? { search: reset.search.trim() } : {});
+    }}>
+    <div className="financial-record-filters">
     <div><label htmlFor="financial-date-from">From date (Cairo)</label>
       <input id="financial-date-from" name="dateFrom" type="date" value={values.dateFrom} onChange={change} /></div>
     <div><label htmlFor="financial-date-to">To date (Cairo)</label>
-      <input id="financial-date-to" name="dateTo" type="date" value={values.dateTo} onChange={change} /></div>
+      <input id="financial-date-to" name="dateTo" type="date" value={values.dateTo} onChange={change}
+        aria-invalid={error ? true : undefined} aria-describedby={error ? "financial-date-error" : undefined} /></div>
     <div><label htmlFor="financial-option">Settlement option</label>
       <select id="financial-option" name="settlementOption" value={values.settlementOption} onChange={change}>
         <option value="">All settlement options</option>{OPTIONS.map((value) => <option key={value} value={value}>{label(value)}</option>)}
@@ -43,11 +77,11 @@ function FinancialFilters({ params, onApply }) {
       <select id="financial-status" name="status" value={values.status} onChange={change}>
         <option value="">All statuses</option>{STATUSES.map((value) => <option key={value} value={value}>{label(value)}</option>)}
       </select></div>
-    {error ? <p className="financial-inline-error" role="alert">{error}</p> : null}
-    <div className="financial-filter-actions"><button className="primary-button" type="submit">Search & filter</button>
-      <button className="secondary-button" type="button" onClick={() => {
-        setValues(Object.fromEntries(inputNames.map((name) => [name, ""]))); setError(""); onApply({});
-      }}>Reset</button></div>
+    </div>
+    {error ? <p id="financial-date-error" className="financial-inline-error" role="alert">{error}</p> : null}
+    </FilterPanel>
+    </div>
+    <p id="financial-search-help" className="financial-help">Search by student ID, transaction reference, deferred-charge reference or complete request ID.</p>
   </form>;
 }
 
@@ -76,7 +110,7 @@ function FinancialRecordsList() {
   return <AppPageShell eyebrow="FINANCIAL RECORDS" title="Extra-hours financial records"
     description="Search payments, deferred charges, refunds and reversals. Dates are shown and filtered in Cairo time."
     backTo="/home" backLabel="Home" wide>
-    <FinancialFilters key={query} params={params} onApply={(values) => {
+    <FinancialFilters params={params} onApply={(values) => {
       setParams(values); if (new URLSearchParams(values).toString() === query) setAttempt((current) => current + 1);
     }} />
     <section className="admin-panel" aria-busy={loading}>
@@ -85,19 +119,21 @@ function FinancialRecordsList() {
       {data ? <>
         <div className="panel-header"><h2 className="panel-title">Financial records</h2>
           <span className="section-meta">{data.total} record{data.total === 1 ? "" : "s"} · Newest first</span></div>
-        {data.records.length ? <div className="financial-table-scroll"><table className="group-table advising-table">
+        {data.records.length ? <div className="financial-table-scroll"><table className="group-table advising-table financial-records-table">
           <caption>Search and filter results</caption>
-          <thead><tr>{["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"].map((name) =>
+          <thead><tr>{["Student", "Payment", "Amount", "Reference", "Date & status (Cairo)", "Details"].map((name) =>
             <th scope="col" key={name}>{name}</th>)}</tr></thead>
           <tbody>{data.records.map((record) => <tr key={record.id}>
             <td><span className="cell-primary">{record.student?.fullName || "Unavailable"}</span>
               <span className="cell-secondary">{record.student?.studentId || "Unavailable"}</span></td>
-            <td className="financial-reference">{record.requestId}</td><td>{label(record.recordType)}</td>
-            <td className="financial-amount">{money(record.amount)}</td><td>{label(record.settlementOption)}</td>
+            <td><span className="cell-primary">{label(record.recordType)}</span>
+              <span className="cell-secondary">{label(record.settlementOption)}</span></td>
+            <td className="financial-amount">{money(record.amount)}</td>
             <td className="financial-reference">{record.transactionReference || record.deferredChargeReference || "—"}</td>
-            <td>{dateTime(record.relevantDate)}</td><td><span className="financial-status">{label(record.status)}</span></td>
-            <td><Link className="secondary-button" aria-label={`View details for ${record.transactionReference || record.deferredChargeReference || record.id}`}
-              to={`/financial-records/${record.id}${suffix}`}>View details</Link></td>
+            <td><span className="cell-primary">{dateTime(record.relevantDate)}</span>
+              <span className="financial-status">{label(record.status)}</span></td>
+            <td><Link className="secondary-button" aria-label={`Details for ${record.transactionReference || record.deferredChargeReference || record.id}`}
+              to={`/financial-records/${record.id}${suffix}`}>Details</Link></td>
           </tr>)}</tbody>
         </table></div> : <p className="admin-hint">{data.total ? "No financial records on this page." : "No financial records match your search and filters."}</p>}
         <div className="financial-pagination" aria-label="Results pagination">

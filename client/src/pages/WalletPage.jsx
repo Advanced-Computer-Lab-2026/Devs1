@@ -32,6 +32,7 @@ export default function WalletPage() {
   const [wallet, setWallet] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +53,7 @@ export default function WalletPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const student = wallet?.student;
   const totals = wallet?.totals;
@@ -62,14 +63,16 @@ export default function WalletPage() {
     <div className="wallet-page">
     <AppPageShell
       eyebrow={student ? `STUDENT WALLET · ${student.studentId}` : "STUDENT WALLET"}
-      title="My wallet."
+      title="My wallet"
       description="Review your current wallet balance, refund credits, and extra-hours payment debits."
       backTo="/home"
       backLabel="Home"
-      actions={<Link className="secondary-button" to="/my/payment-history">View payment history</Link>}
+      actions={<Link className="secondary-button" to="/my/payment-history">Payment history</Link>}
     >
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading wallet...</p> : null}
+      {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p>
+        <button className="secondary-button" type="button" onClick={() => { setMessage(""); setLoading(true); setAttempt((current) => current + 1); }}>Try again</button>
+      </div> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading wallet...</p> : null}
 
       {wallet ? (
         <>
@@ -111,7 +114,7 @@ export default function WalletPage() {
             {transactions.length === 0 ? (
               <p className="admin-hint">No wallet transactions have been recorded for your account yet.</p>
             ) : (
-              <table className="group-table advising-table">
+              <div className="coordinator-table-scroll"><table className="group-table advising-table">
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -143,6 +146,7 @@ export default function WalletPage() {
                                 ? `Extra-hours request (${req.totalRequestedHours} hrs)`
                                 : "Wallet transaction")}
                           </span>
+                          <details className="request-row-details"><summary>Details</summary>
                           {tx.reference ? (
                             <span className="cell-secondary mono">Ref: {tx.reference}</span>
                           ) : null}
@@ -154,6 +158,8 @@ export default function WalletPage() {
                               {req.courses.map((c) => `${c.code} (${c.requestedHours}h)`).join(", ")}
                             </span>
                           ) : null}
+                          {!tx.reference && !req ? <span className="cell-secondary">No related reference</span> : null}
+                          </details>
                         </td>
                         <td className="cell-nowrap">
                           <strong>
@@ -167,7 +173,7 @@ export default function WalletPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </section>
         </>

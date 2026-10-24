@@ -1,0 +1,103 @@
+.student-semester-line { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 24px; color: var(--ui-muted); font-size: .95rem; }
+.role-task-section { margin: 0 0 28px; }
+.role-task-section > .panel-header { margin: 0 0 16px; }
+.role-task-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; padding: 0; margin: 0; list-style: none; }
+.role-task-link { display: grid; grid-template-columns: 42px minmax(0,1fr); align-content: start; gap: 12px 16px; height: 100%; padding: 24px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel); color: var(--ui-text); text-decoration: none; transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease; }
+.role-task-link:hover { border-color: var(--ui-accent); background: var(--ui-panel-raised); box-shadow: var(--ui-shadow); }
+.role-task-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; background: var(--ui-accent-soft); color: var(--ui-accent); }
+.workspace-frame .role-task-link h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+.role-task-link p { max-width: 42ch; margin: 0; color: var(--ui-muted); font-size: 14px; line-height: 1.7; }
+.role-task-action { grid-column: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; color: var(--ui-accent); font-size: 13px; font-weight: 600; }
+.role-task-action svg { transition: transform 160ms ease; }
+.role-task-link:hover .role-task-action svg { transform: translateX(4px); }
+.role-task-section.is-compact .role-task-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.role-task-section.is-compact .role-task-link { display: flex; flex-direction: column; gap: 13px; padding: 20px; }
+.role-task-section.is-compact .role-task-link p { font-size: 13px; }
+.role-task-section.is-compact .role-task-action { margin-top: auto; }
+.workspace-frame .student-workflow { margin-bottom: 30px; border-radius: 12px; border-top: 3px solid var(--ui-accent); }
+@media (max-width: 1000px) { .role-task-section.is-compact .role-task-grid { grid-template-columns: 1fr; } .role-task-section.is-compact .role-task-link { display: grid; grid-template-columns: 42px minmax(0,1fr); } }
+@media (max-width: 650px) { .role-task-grid { grid-template-columns: 1fr; gap: 12px; } .role-task-link { padding: 20px; } }
+.workspace-task-list { list-style: none; margin: 0; padding: 0; }
+.workspace-task-list > li { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 20px 0; border-top: 1px solid var(--ui-line); }
+.workspace-task-list > li:first-child { border-top: 0; padding-top: 4px; }
+.workspace-task-list > li:last-child { padding-bottom: 0; }
+.workspace-task-list h3, .student-step-title h3 { margin: 0; font-size: 1rem; font-weight: 650; color: var(--ui-text); }
+.workspace-task-list p, .student-step-list p { margin: 6px 0 0; font-size: .94rem; line-height: 1.65; color: var(--ui-muted); }
+.workspace-task-list .text-link { flex-shrink: 0; }
+.student-workflow .panel-header { align-items: flex-start; }
+.student-step-list { list-style: none; margin: 26px 0 0; padding: 0; }
+.student-step-list > li { display: flex; gap: 18px; position: relative; padding: 0 0 26px; }
+.student-step-list > li:last-child { padding-bottom: 0; }
+.student-step-list > li:not(:last-child)::after { content: ""; position: absolute; top: 38px; bottom: 6px; left: 17px; width: 1px; background: var(--ui-line); }
+.student-step-number { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; border: 1px solid var(--ui-line); border-radius: 50%; color: var(--ui-muted); background: var(--ui-panel); font-weight: 650; }
+.student-step-list .is-current .student-step-number { background: var(--ui-accent); color: var(--ui-on-accent, #fff); border-color: var(--ui-accent); }
+.student-step-title { min-height: 36px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.student-step-marker { font-size: .78rem; font-weight: 650; color: var(--ui-accent); background: var(--ui-accent-soft); border-radius: 4px; padding: 3px 8px; }
+.student-step-list .text-link { display: inline-block; margin-top: 8px; }
+.directory-search-toolbar { display: flex; gap: 16px; align-items: end; margin-bottom: 20px; }
+.directory-search-toolbar > label { display: grid; gap: 8px; font-weight: 600; font-size: .95rem; flex: 1; }
+.directory-search-toolbar input { width: 100%; min-height: 46px; background: var(--ui-panel); color: var(--ui-text); border: 1px solid var(--ui-line); border-radius: 7px; padding: 10px 14px; font: inherit; }
+.directory-active-filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: -4px 0 20px; color: var(--ui-muted); font-size: .9rem; }
+.directory-active-filters button { border: 1px solid var(--ui-line); border-radius: 5px; background: var(--ui-panel); color: var(--ui-text); font: inherit; padding: 6px 10px; cursor: pointer; }
+.directory-membership { margin-bottom: 22px; border: 1px solid var(--ui-line); border-radius: 9px; background: var(--ui-panel); }
+.directory-membership > summary { cursor: pointer; padding: 18px 24px; color: var(--ui-text); font-weight: 650; }
+.directory-membership > .admin-panel { border: 0; margin: 0; box-shadow: none; }
+.directory-context-line { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-bottom: 20px; color: var(--ui-muted); font-size: .9rem; }
+.workspace-frame .coordinator-table { min-width: 820px; }
+.schedule-activity { position: relative; }
+.schedule-activity > .activity-slot { width: 100%; text-align: left; font: inherit; color: var(--ui-text); cursor: pointer; }
+.schedule-activity > .activity-slot:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 3px; }
+.schedule-course-preview { position: absolute; top: calc(100% + 5px); left: 0; z-index: 15; width: min(285px, 75vw); padding: 18px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); box-shadow: var(--ui-shadow); pointer-events: auto; }
+.schedule-course-preview::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.schedule-course-preview { top: 100%; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.schedule-course-preview[data-placement="above"] { top: auto; bottom: 100%; }
+.schedule-course-preview[data-placement="above"]::before { top: auto; bottom: -8px; }
+.schedule-course-preview strong { display: block; font-size: 1rem; }
+.schedule-course-preview p { margin: 6px 0 12px; line-height: 1.5; font-size: .9rem; color: var(--ui-soft); }
+.schedule-course-preview dl { display: grid; gap: 9px; margin: 0; font-size: .85rem; }
+.schedule-course-preview dl > div { display: flex; gap: 14px; justify-content: space-between; }
+.schedule-course-preview dt { color: var(--ui-muted); }
+.schedule-course-preview dd { margin: 0; text-align: right; font-weight: 600; }
+.schedule-course-preview small { display: block; color: var(--ui-muted); font-size: .8rem; margin-top: 14px; }
+.weekly-calendar.has-course-previews .calendar-day { overflow: visible; }
+.weekly-calendar.has-course-previews .calendar-day:last-child .schedule-course-preview { left: auto; right: 0; }
+.weekly-calendar.has-course-previews .calendar-day:focus-within, .weekly-calendar.has-course-previews .calendar-day:hover { z-index: 2; }
+.schedule-calendar-help { font-size: .9rem; color: var(--ui-muted); line-height: 1.6; margin: 8px 0 0; }
+.schedule-course-disclosure { margin: 0 0 24px; border: 1px solid var(--ui-line); border-radius: 9px; background: var(--ui-panel); }
+.schedule-course-disclosure > summary { padding: 20px 24px; font-size: 1rem; color: var(--ui-text); font-weight: 650; cursor: pointer; }
+.schedule-course-disclosure > summary > span { display: inline-block; margin-left: 16px; font-weight: 400; color: var(--ui-muted); font-size: .9rem; }
+.schedule-course-disclosure .course-summary-panel { margin: 0; border: 0; border-top: 1px solid var(--ui-line); box-shadow: none; }
+.workspace-disclosure { margin: 0 0 22px; border: 1px solid var(--ui-line); border-radius: 9px; background: var(--ui-panel); }
+.workspace-disclosure > summary { padding: 20px 24px; cursor: pointer; color: var(--ui-text); font-size: 1rem; font-weight: 650; line-height: 1.6; }
+.workspace-disclosure > summary > span { margin-left: 16px; color: var(--ui-muted); font-size: .88rem; font-weight: 400; }
+.workspace-disclosure > .admin-panel { margin: 0; border: 0; border-top: 1px solid var(--ui-line); box-shadow: none; border-radius: 0 0 9px 9px; overflow-x: auto; }
+.workspace-disclosure > .eligible-courses { padding: 24px; }
+.workspace-inline-disclosure > summary { cursor: pointer; color: var(--ui-text); font-size: .95rem; font-weight: 600; }
+.workspace-inline-disclosure[open] > summary { margin-bottom: 16px; }
+.student-workflow.is-compact .student-step-list { display: grid; grid-template-columns: repeat(var(--student-step-count, 3), minmax(0, 1fr)); gap: 22px; }
+.student-workflow.is-compact .student-step-list > li { padding-bottom: 0; gap: 12px; }
+.student-workflow.is-compact .student-step-list > li::after { display: none; }
+.student-workflow.is-compact .student-step-marker { display: none; }
+.student-workflow.is-compact .student-step-list p { font-size: .88rem; }
+.student-workflow .section-meta { font-size: 14px; line-height: 1.7; }
+.student-workflow-explainer { margin-top: 24px; border-top: 1px solid var(--ui-line); padding-top: 16px; font-size: 13px; }
+.student-workflow-explainer summary { width: fit-content; color: var(--ui-accent); cursor: pointer; }
+.student-workflow-explainer dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 28px; margin: 20px 0 0; }
+.student-workflow-explainer dt { font-weight: 600; color: var(--ui-text); margin-bottom: 6px; }
+.student-workflow-explainer dd { margin: 0; line-height: 1.7; color: var(--ui-muted); }
+.preference-form-fields { min-width: 0; padding: 0; border: 0; margin: 0; }
+.preference-policy-copy { padding: 0 24px 22px; color: var(--ui-soft); line-height: 1.7; }
+#preferences-list, #preferences-submit { scroll-margin-top: 28px; }
+@media (max-width: 1000px) { .student-workflow.is-compact .student-step-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) {
+  .workspace-task-list > li { align-items: flex-start; gap: 16px; }
+  .workspace-task-list .text-link { max-width: 35%; text-align: right; }
+  .directory-search-toolbar { align-items: stretch; flex-wrap: wrap; }
+  .directory-search-toolbar > label { flex-basis: 100%; }
+  .student-step-title { gap: 6px; }
+  .student-workflow.is-compact .student-step-list { grid-template-columns: 1fr; }
+  .student-workflow.is-compact .student-step-list { gap: 16px; }
+  .student-workflow-explainer dl { grid-template-columns: 1fr; }
+  .workspace-disclosure > summary > span { display: block; margin: 6px 0 0 18px; }
+}
+@media print { .schedule-course-preview, .schedule-calendar-help { display: none !important; } }

@@ -10,7 +10,9 @@ import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel from "./BachelorProjectPanel";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
+import { getStudentDirectoryReturn } from "./studentNavigation";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
+import "./studentWorkflow.css";
 
 const PREFERENCE_LABELS = {
   PREFERRED_DAY: "Preferred day",
@@ -113,7 +115,8 @@ function AdvisingStudentDetail({ studentId }) {
   }, [studentId]);
 
   // Return to the list with the same search and filters it was opened from.
-  const backTo = `/advising/students${location.state?.from || ""}`;
+  const backTo = getStudentDirectoryReturn(user?.role, location.state);
+  const navigationState = isCoordinator ? { fromDirectory: backTo } : { from: location.state?.from || "" };
   const student = details?.student;
   const labels = details?.labels;
   const term = details?.academicTerm;
@@ -236,18 +239,18 @@ function AdvisingStudentDetail({ studentId }) {
   return (
     <AppPageShell
       eyebrow={`ADVISING DETAILS · ${studentId}`}
-      title={student ? `${student.fullName}.` : "Advising details."}
+      title={student ? student.fullName : "Advising details"}
       backTo={backTo}
-      backLabel="Advising students"
+      backLabel={isCoordinator ? "Students" : "Advising students"}
       actions={
         student ? (
           <>
-            <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`}>
+            <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`} state={navigationState}>
               Academic history
             </Link>
             {student.schedule &&
             ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
-              <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`}>
+              <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`} state={navigationState}>
                 Schedule
               </Link>
             ) : null}
@@ -260,6 +263,8 @@ function AdvisingStudentDetail({ studentId }) {
 
       {student ? (
         <>
+          <details className="workspace-disclosure">
+          <summary>Student information <span>{student.studentId} · {student.major} · Semester {student.currentSemester}</span></summary>
           <section className="admin-panel" aria-label="Student profile">
             <div className="detail-header summary-grid">
               <div>
@@ -298,6 +303,7 @@ function AdvisingStudentDetail({ studentId }) {
               </div>
             </div>
           </section>
+          </details>
 
           <section className="admin-panel" aria-labelledby="advising-heading">
             <h2 className="panel-title" id="advising-heading">
@@ -345,8 +351,9 @@ function AdvisingStudentDetail({ studentId }) {
                     <CreditHourAllowance allowance={details.advisingSummary.creditHourAllowance} />
                   </div>
                   <div className="advising-overview-wide">
-                    <p className="detail-label">Bachelor project</p>
+                    <details className="workspace-inline-disclosure"><summary>Bachelor project eligibility</summary>
                     <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} />
+                    </details>
                   </div>
                 </>
               ) : null}
@@ -378,7 +385,7 @@ function AdvisingStudentDetail({ studentId }) {
               <p className="admin-hint">
                 A schedule already exists for this term.
                 {["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
-                  <> <Link to={`/advising/students/${studentId}/schedule`}>Open schedule</Link>.</>
+                  <> <Link to={`/advising/students/${studentId}/schedule`} state={navigationState}>Open schedule</Link>.</>
                 ) : null}
               </p>
             ) : (
@@ -396,9 +403,14 @@ function AdvisingStudentDetail({ studentId }) {
               shown while the draft schedule for this term is created or updated. */}
           {/* Requirement 60: a draft-level choice made before courses are selected,
               so it sits with the draft rather than inside the course list. */}
-          <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId}
-            bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} />
+          {details.bachelorProject ? <details className="workspace-disclosure" open={Boolean(details.bachelorProject.selected)}>
+            <summary>Bachelor project <span>{details.bachelorProject.selected ? "Included or planned" : details.bachelorProject.eligible ? "Eligible · choose a term" : "Eligibility and planning"}</span></summary>
+            <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId}
+              bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} />
+          </details> : null}
 
+          <details className="workspace-disclosure" open={Boolean(details.preferences?.items?.length || details.preferences?.note)}>
+          <summary>Scheduling preferences <span>{details.preferences?.items?.length || 0} ranked{details.preferences?.note ? " · note included" : ""}</span></summary>
           <section className="admin-panel" aria-labelledby="preferences-heading">
             <div className="panel-header">
               <h2 className="panel-title" id="preferences-heading">
@@ -443,9 +455,12 @@ function AdvisingStudentDetail({ studentId }) {
               extra-hour approvals.
             </p>
           </section>
+          </details>
 
           {/* Requirement 61: failed and unattended courses as mandatory-course
               candidates; an approved removal takes a course off the list. */}
+          <details className="workspace-disclosure" open={details.mandatoryCourses.candidates.length > 0}>
+          <summary>Mandatory courses <span>{details.mandatoryCourses.candidates.length} to review</span></summary>
           <section className="admin-panel" aria-labelledby="mandatory-heading">
             <div className="panel-header">
               <h2 className="panel-title" id="mandatory-heading">Mandatory-course candidates</h2>
@@ -550,11 +565,17 @@ function AdvisingStudentDetail({ studentId }) {
               </div>
             ) : null}
           </section>
+          </details>
 
           {/* Requirement 70: refresh eligibility when the student's details change. */}
-          <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
-            onCourseAdded={handleCourseAdded} canRequestExtraHours={user?.role === "ADVISOR"} />
+          <details className="workspace-disclosure" open={student.schedule?.status === "DRAFT"}>
+            <summary>Course selection <span>Draft courses, eligible courses and extra hours</span></summary>
+            <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
+              onCourseAdded={handleCourseAdded} canRequestExtraHours={user?.role === "ADVISOR"} />
+          </details>
 
+          <details className="workspace-disclosure" open={student.pendingRequests.length > 0 || Boolean(decisionFeedback.text)}>
+          <summary>Pending requests <span>{student.pendingRequests.length} pending</span></summary>
           <section className="admin-panel" aria-labelledby="requests-heading">
             <div className="panel-header">
               <h2 className="panel-title" id="requests-heading">Pending requests</h2>
@@ -612,6 +633,7 @@ function AdvisingStudentDetail({ studentId }) {
               </table>
             )}
           </section>
+          </details>
         </>
       ) : null}
     </AppPageShell>

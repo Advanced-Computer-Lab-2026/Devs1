@@ -17,14 +17,12 @@
 
 .profile-field dt {
   color: var(--muted);
-  font: 600 11px/1.4 "Avenir Next", "Trebuchet MS", sans-serif;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font: 600 14px/1.5 var(--font-body, "Segoe UI", sans-serif);
 }
 
 .profile-field dd {
   margin: 5px 0 0;
   color: var(--ink);
-  font: 500 15px/1.5 "Avenir Next", "Trebuchet MS", sans-serif;
+  font: 500 17px/1.5 var(--font-body, "Segoe UI", sans-serif);
   overflow-wrap: anywhere;
 }

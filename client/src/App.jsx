@@ -1,41 +1,62 @@
-import { useEffect, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/auth/AuthPages";
 import HomePage from "./pages/HomePage";
 import { AdminRoute, ProtectedRoute, RoleRoute } from "./app/routeGuards";
-import CourseOfferingListPage from "./pages/CourseOfferingListPage";
-import NotificationsPage from "./pages/NotificationsPage";
-import CourseOfferingFormPage from "./pages/CourseOfferingFormPage";
-import CourseOfferingDetailPage from "./pages/CourseOfferingDetailPage";
-import AcademicTermsPage from "./pages/AcademicTermsPage";
-import CourseCataloguePage from "./pages/CourseCataloguePage";
-import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
-import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage";
-import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage";
-import AcademicHistoryPage from "./pages/AcademicHistoryPage";
-import WalletPage from "./pages/WalletPage";
-import ExtraHoursSettlementChoicePage from "./pages/ExtraHoursSettlementChoicePage";
-import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
-import CoordinatorExtraHoursRequestsPage from "./pages/CoordinatorExtraHoursRequestsPage";
-import CoordinatorMandatoryRemovalRequestsPage from "./pages/CoordinatorMandatoryRemovalRequestsPage";
-import BachelorCataloguePage from "./pages/BachelorCataloguePage";
-import BachelorOfferingsPage from "./pages/BachelorOfferingsPage";
-import StandardScheduleListPage from "./pages/StandardScheduleListPage";
-import StandardScheduleFormPage from "./pages/StandardScheduleFormPage";
-import SchedulePage from "./pages/SchedulePage";
-import EligibleSwapGroupsPage from "./pages/EligibleSwapGroupsPage";
-import SwapRequestsPage from "./pages/SwapRequestsPage";
-import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage";
-import ProfilePage from "./pages/ProfilePage";
 import "./App.css";
-import PaymentHistoryPage from "./pages/PaymentHistoryPage";
-import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
-import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
+import "./workspace.css";
+import "./pages/auth/auth.css";
+import "./portalShell.css";
+import WorkspaceLayout from "./components/WorkspaceLayout";
+import RouteErrorBoundary from "./components/RouteErrorBoundary";
+import { useAuth } from "./context/useAuth";
+
+// Download each workspace only when needed; preserve all established routes.
+const CourseOfferingListPage = lazy(() => import("./pages/CourseOfferingListPage"));
+const NotificationsPage = lazy(() => import("./pages/NotificationsPage"));
+const CourseOfferingFormPage = lazy(() => import("./pages/CourseOfferingFormPage"));
+const CourseOfferingDetailPage = lazy(() => import("./pages/CourseOfferingDetailPage"));
+const AcademicTermsPage = lazy(() => import("./pages/AcademicTermsPage"));
+const CourseCataloguePage = lazy(() => import("./pages/CourseCataloguePage"));
+const AdvisingStudentsPage = lazy(() => import("./pages/AdvisingStudentsPage"));
+const SlotChangeRequestsPage = lazy(() => import("./pages/SlotChangeRequestsPage"));
+const AdvisingStudentDetailPage = lazy(() => import("./pages/AdvisingStudentDetailPage"));
+const AcademicHistoryPage = lazy(() => import("./pages/AcademicHistoryPage"));
+const WalletPage = lazy(() => import("./pages/WalletPage"));
+const ExtraHoursSettlementChoicePage = lazy(() => import("./pages/ExtraHoursSettlementChoicePage"));
+const CoordinatorStudentsPage = lazy(() => import("./pages/CoordinatorStudentsPage"));
+const CoordinatorExtraHoursRequestsPage = lazy(() => import("./pages/CoordinatorExtraHoursRequestsPage"));
+const CoordinatorMandatoryRemovalRequestsPage = lazy(() => import("./pages/CoordinatorMandatoryRemovalRequestsPage"));
+const BachelorCataloguePage = lazy(() => import("./pages/BachelorCataloguePage"));
+const BachelorOfferingsPage = lazy(() => import("./pages/BachelorOfferingsPage"));
+const StandardScheduleListPage = lazy(() => import("./pages/StandardScheduleListPage"));
+const StandardScheduleFormPage = lazy(() => import("./pages/StandardScheduleFormPage"));
+const SchedulePage = lazy(() => import("./pages/SchedulePage"));
+const EligibleSwapGroupsPage = lazy(() => import("./pages/EligibleSwapGroupsPage"));
+const SwapRequestsPage = lazy(() => import("./pages/SwapRequestsPage"));
+const SchedulingPreferencesPage = lazy(() => import("./pages/SchedulingPreferencesPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const PaymentHistoryPage = lazy(() => import("./pages/PaymentHistoryPage"));
+const FinancialRecordsPage = lazy(() => import("./pages/FinancialRecordsPage"));
+const MySlotChangeRequestsPage = lazy(() => import("./pages/MySlotChangeRequestsPage"));
+
+function AdvisingDirectory() {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (user?.role === "COORDINATOR") {
+    const params = new URLSearchParams(location.search);
+    params.set("studentType", "ADVISING");
+    return <Navigate to={`/coordinator/students?${params}`} replace />;
+  }
+  return <AdvisingStudentsPage />;
+}
 
 function App() {
-  const [theme, setTheme] = useState(() => window.localStorage.getItem("guc-theme") || "dark");
+  const location = useLocation();
+  const { user } = useAuth();
+  const [theme, setTheme] = useState(() => window.localStorage.getItem("guc-theme") === "dark" ? "dark" : "light");
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -44,10 +65,13 @@ function App() {
 
   return (
     <div className={`app-root theme-${theme}`}>
+      <WorkspaceLayout key={user?.id || user?._id || user?.email || "signed-out"} theme={theme} setTheme={setTheme}>
+      <RouteErrorBoundary key={location.pathname}>
+      <Suspense fallback={<div className="route-loading" role="status"><span className="route-loading-spinner" aria-hidden="true" />Loading page…</div>}>
       <Routes>
         <Route path="/login" element={<LoginPage theme={theme} setTheme={setTheme} />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage theme={theme} setTheme={setTheme} />} />
+        <Route path="/reset-password" element={<ResetPasswordPage theme={theme} setTheme={setTheme} />} />
         <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
         <Route path="/my/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
@@ -59,7 +83,7 @@ function App() {
         <Route path="/admin/course-offerings/new" element={<AdminRoute><CourseOfferingFormPage /></AdminRoute>} />
         <Route path="/admin/course-offerings/:offeringId" element={<AdminRoute><CourseOfferingDetailPage /></AdminRoute>} />
         <Route path="/admin/course-offerings/:offeringId/edit" element={<AdminRoute><CourseOfferingFormPage /></AdminRoute>} />
-        <Route path="/advising/students" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentsPage /></RoleRoute>} />
+        <Route path="/advising/students" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingDirectory /></RoleRoute>} />
         <Route path="/advising/slot-change-requests" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SlotChangeRequestsPage /></RoleRoute>} />
         <Route path="/admin/students" element={<AdminRoute><CoordinatorStudentsPage /></AdminRoute>} />
         <Route path="/coordinator/students" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><CoordinatorStudentsPage /></RoleRoute>} />
@@ -87,6 +111,9 @@ function App() {
         <Route path="/my/slot-change-requests" element={<RoleRoute roles={["STUDENT"]}><MySlotChangeRequestsPage /></RoleRoute>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      </Suspense>
+      </RouteErrorBoundary>
+      </WorkspaceLayout>
     </div>
   );
 }

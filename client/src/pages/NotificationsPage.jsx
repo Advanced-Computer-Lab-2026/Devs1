@@ -20,6 +20,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [markingId, setMarkingId] = useState(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +44,7 @@ export default function NotificationsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const handleMarkAsRead = async (notificationId) => {
     setMarkingId(notificationId);
@@ -77,7 +78,7 @@ export default function NotificationsPage() {
   return (
     <AppPageShell
       eyebrow="ACCOUNT"
-      title="Notifications."
+      title="Notifications"
       description={`${unreadCount} unread notification${
         unreadCount === 1 ? "" : "s"
       }.`}
@@ -85,44 +86,42 @@ export default function NotificationsPage() {
       backLabel="Home"
     >
       {message ? (
-        <p className="feedback feedback-error" role="alert">
-          {message}
-        </p>
+        <div className="feedback feedback-error" role="alert"><p>{message}</p>
+          <button className="secondary-button" type="button" onClick={() => { setMessage(""); setLoading(true); setAttempt((current) => current + 1); }}>Try again</button>
+        </div>
       ) : null}
 
       {loading ? (
-        <p className="admin-hint loading-indicator">
+        <p className="admin-hint loading-indicator" role="status">
           Loading notifications...
         </p>
       ) : null}
 
-      {!loading && notifications.length === 0 ? (
+      {!loading && !message && notifications.length === 0 ? (
         <p className="admin-hint">You have no notifications.</p>
       ) : null}
 
       {!loading && notifications.length > 0 ? (
-        <section aria-label="Your notifications">
+        <section className="admin-panel" aria-label="Your notifications">
+          <div className="coordinator-table-scroll"><table className="group-table advising-table">
+            <thead><tr><th scope="col">Notification</th><th scope="col">Received</th><th scope="col">Action</th></tr></thead>
+            <tbody>
           {notifications.map((notification) => (
-            <article
-              className="admin-panel"
+            <tr
               key={notification._id}
               aria-label={
                 notification.isRead ? "Read notification" : "Unread notification"
               }
             >
-              <div className="panel-header">
-                <h2 className="panel-title">{notification.title}</h2>
-                <span>{notification.isRead ? "Read" : "Unread"}</span>
-              </div>
-
-              <p>{notification.message}</p>
-              <p className="admin-hint">
-                {notification.type} · {formatDate(notification.createdAt)}
-              </p>
-
+              <td><span className="cell-primary">{notification.title}</span>
+                <span className="cell-secondary">{notification.isRead ? "Read" : "Unread"}</span>
+                <details className="request-row-details"><summary>Details</summary><p>{notification.message}</p></details>
+              </td>
+              <td className="cell-nowrap">{formatDate(notification.createdAt)}</td>
+              <td>
               {!notification.isRead ? (
                 <button
-                  className="primary-button action-button"
+                  className="secondary-button"
                   type="button"
                   onClick={() => handleMarkAsRead(notification._id)}
                   disabled={markingId === notification._id}
@@ -132,8 +131,11 @@ export default function NotificationsPage() {
                     : "Mark as read"}
                 </button>
               ) : null}
-            </article>
+              </td>
+            </tr>
           ))}
+            </tbody>
+          </table></div>
         </section>
       ) : null}
     </AppPageShell>

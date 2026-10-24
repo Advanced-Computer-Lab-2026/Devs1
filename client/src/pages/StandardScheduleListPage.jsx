@@ -7,12 +7,16 @@ import {
   listStandardSchedules,
 } from "../api/standardScheduleApi";
 import AppPageShell from "./AppPageShell";
+import FilterPanel from "../components/FilterPanel";
+import { useAuth } from "../context/useAuth";
 import { MAJORS, statusLabel } from "./courseOfferingConstants";
 import "./coordinator.css";
 
 const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
 
 export default function StandardScheduleListPage() {
+  const { user } = useAuth();
+  const canManage = user?.role === "COORDINATOR";
   const location = useLocation();
   const [terms, setTerms] = useState([]);
   const [templates, setTemplates] = useState([]);
@@ -120,15 +124,15 @@ export default function StandardScheduleListPage() {
 
   return (
     <AppPageShell
-      eyebrow="COORDINATOR · SCHEDULE TEMPLATES"
-      title="Standard schedule templates."
-      description="Create and manage published standard schedule templates for normal students by major, semester, and study group."
+      eyebrow="SCHEDULE TEMPLATES"
+      title="Standard schedule templates"
+      description={canManage ? "Manage standard schedules for normal students by major, semester, and study group." : "Review standard schedules for normal students by major, semester, and study group."}
       backTo="/home"
       backLabel="Home"
       actions={
-        <Link to="/coordinator/standard-schedules/new" className="primary-button">
+        canManage ? <Link to="/coordinator/standard-schedules/new" className="primary-button">
           Create Template <span aria-hidden="true">+</span>
-        </Link>
+        </Link> : null
       }
       wide
     >
@@ -139,7 +143,10 @@ export default function StandardScheduleListPage() {
       ) : null}
 
       {/* Filter panel */}
-      <div className="coordinator-filters" style={{ marginBottom: 20 }}>
+      <div className="directory-toolbar">
+      <FilterPanel activeCount={Object.values(filters).filter(Boolean).length}
+        onReset={() => setFilters({ academicTerm: "", major: "", semester: "", publicationStatus: "" })}>
+      <div className="coordinator-filters">
         <label>
           Academic term
           <select
@@ -193,6 +200,8 @@ export default function StandardScheduleListPage() {
           </select>
         </label>
       </div>
+      </FilterPanel>
+      </div>
 
       {/* Templates list panel */}
       <section className="admin-panel coordinator-table-panel">
@@ -208,13 +217,13 @@ export default function StandardScheduleListPage() {
             <p className="admin-hint">
               No standard schedule templates found matching the current filters.
             </p>
-            <Link
+            {canManage ? <Link
               to="/coordinator/standard-schedules/new"
               className="secondary-button"
               style={{ marginTop: 12, display: "inline-block" }}
             >
               Create your first template
-            </Link>
+            </Link> : null}
           </div>
         ) : (
           <div className="coordinator-table-scroll">
@@ -264,18 +273,6 @@ export default function StandardScheduleListPage() {
                         className={`status-badge ${
                           tmpl.publicationStatus === "PUBLISHED" ? "is-published" : "is-draft"
                         }`}
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: "4px",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          background:
-                            tmpl.publicationStatus === "PUBLISHED"
-                              ? "rgba(86, 199, 160, 0.16)"
-                              : "rgba(255, 193, 7, 0.16)",
-                          color:
-                            tmpl.publicationStatus === "PUBLISHED" ? "#56c7a0" : "#ffc107",
-                        }}
                       >
                         {tmpl.publicationStatus}
                       </span>
@@ -286,12 +283,19 @@ export default function StandardScheduleListPage() {
                     </td>
                     <td>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <Link
+                        <details className="request-row-details">
+                          <summary>Details</summary>
+                          {tmpl.courses?.length ? <ul>{tmpl.courses.map((entry, index) => <li key={entry.course?._id || index}>
+                            <strong>{entry.course?.code || "Course unavailable"}</strong> {entry.course?.name}
+                            <span className="cell-secondary">{entry.creditHours} hours · Lecture {entry.lectureGroupNumber || "—"} · Tutorial {entry.tutorialGroupNumber || "—"} · Lab {entry.labGroupNumber || "—"}</span>
+                          </li>)}</ul> : <p>No courses have been added.</p>}
+                        </details>
+                        {canManage ? <><Link
                           to={`/coordinator/standard-schedules/${tmpl._id}/edit`}
                           className="secondary-button directory-detail-button"
                           style={{ padding: "5px 12px", fontSize: "0.85rem" }}
                         >
-                          Edit / View
+                          Edit
                         </Link>
                         <button
                           type="button"
@@ -303,6 +307,7 @@ export default function StandardScheduleListPage() {
                         >
                           {deletingTemplateId === tmpl._id ? "Deleting..." : "Delete"}
                         </button>
+                        </> : null}
                       </div>
                     </td>
                   </tr>

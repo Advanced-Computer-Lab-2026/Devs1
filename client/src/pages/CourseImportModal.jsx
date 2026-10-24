@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { importCourses } from "../api/courseApi";
+import useDialogFocus from "../components/useDialogFocus";
 
 const SAMPLE_CSV = `code,name,creditHours,courseType,faculty,majors,recommendedSemester,offeringSeason,prerequisites,lectureHours,tutorialHours,labHours
 CSEN 601,Advanced Topic,3,CORE,MET,CS;DMET,7,WINTER;SUMMER,MATH 103,4,2,0`;
@@ -34,18 +35,33 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState(null);
   const [failure, setFailure] = useState("");
+  const [copyFeedback, setCopyFeedback] = useState(null);
+  const [copying, setCopying] = useState(false);
+  const copyRequestRef = useRef(0);
   const fileInputRef = useRef(null);
+  const dialogRef = useDialogFocus(isOpen);
 
-  if (!isOpen) return null;
-
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
+    if (busy) return;
     setFileName("");
     setOutcome(null);
     setFailure("");
+    copyRequestRef.current += 1;
+    setCopyFeedback(null);
+    setCopying(false);
     setBusy(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
     onClose();
-  };
+  }, [busy, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKeyDown = (event) => { if (event.key === "Escape") handleClose(); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, handleClose]);
+
+  if (!isOpen) return null;
 
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
@@ -84,13 +100,32 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
     }
   };
 
+  const handleCopySample = async () => {
+    const requestId = ++copyRequestRef.current;
+    setCopying(true);
+    setCopyFeedback(null);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(SAMPLE_CSV);
+      if (copyRequestRef.current === requestId) {
+        setCopyFeedback({ type: "success", text: "Sample CSV copied to the clipboard." });
+      }
+    } catch {
+      if (copyRequestRef.current === requestId) {
+        setCopyFeedback({ type: "error", text: "Could not copy the sample. Allow clipboard access in your browser and try again." });
+      }
+    } finally {
+      if (copyRequestRef.current === requestId) setCopying(false);
+    }
+  };
+
   const result = outcome?.result;
   const rowErrors = result?.errors || [];
   const blocked = rowErrors.length > 0;
 
   return (
     <div className="modal-overlay" onClick={handleClose} role="dialog" aria-modal="true" aria-label="Import courses from CSV">
-      <div className="modal-content import-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-content import-modal" ref={dialogRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <div>
             <h3 className="modal-title">Import courses from a CSV file</h3>
@@ -105,6 +140,7 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
           <input
             ref={fileInputRef}
             type="file"
+            disabled={busy}
             accept=".csv,text/csv"
             onChange={handleFileChange}
             className="import-file-input"
@@ -185,18 +221,21 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
             <button
               type="button"
               className="import-sample-btn"
-              onClick={() => {
-                navigator.clipboard?.writeText(SAMPLE_CSV);
-                setFailure("Sample CSV copied to the clipboard.");
-              }}
+              onClick={handleCopySample}
+              disabled={copying}
             >
-              Copy a sample header row
+              {copying ? "Copying sample..." : "Copy sample CSV"}
             </button>
+            {copyFeedback ? (
+              <p className={`import-copy-feedback is-${copyFeedback.type}`} role={copyFeedback.type === "error" ? "alert" : "status"}>
+                {copyFeedback.text}
+              </p>
+            ) : null}
           </div>
         </details>
 
         <div className="modal-footer">
-          <button type="button" className="primary-button modal-close-btn" onClick={handleClose}>
+          <button type="button" className="primary-button modal-close-btn" onClick={handleClose} disabled={busy}>
             Close
           </button>
           <button

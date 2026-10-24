@@ -134,7 +134,7 @@
   height: 34px;
   border-radius: 8px;
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
   font: 700 14px "Avenir Next", "Trebuchet MS", sans-serif;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
@@ -286,7 +286,7 @@
 
 .reorder-btn:hover:not(:disabled) {
   background: var(--ui-accent);
-  color: white;
+  color: var(--ui-on-accent);
   border-color: var(--ui-accent);
 }
 

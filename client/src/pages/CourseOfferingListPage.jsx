@@ -1,492 +1,156 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getAcademicTerms } from "../api/academicTermApi";
-import { listCatalogueCourses } from "../api/catalogueApi";
-import {
-  COURSE_OFFERING_REQUEST_TIMEOUT_MS,
-  deleteCourseOffering,
-  getCourseOfferingErrorMessage,
-  listCourseOfferings,
-} from "../api/courseOfferingApi";
+import { COURSE_OFFERING_REQUEST_TIMEOUT_MS, deleteCourseOffering, getCourseOfferingErrorMessage, listCourseOfferings } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
 import ConfirmDialog from "./ConfirmDialog";
 import DuplicateOfferingsModal from "./DuplicateOfferingsModal";
+import FilterPanel from "../components/FilterPanel";
+import UiIcon from "../components/UiIcon";
+import "./offeringWorkspace.css";
 import { MAJORS, PUBLICATION_STATUSES, statusLabel } from "./courseOfferingConstants";
 
-const EMPTY_FILTERS = {
-  academicTerm: "",
-  course: "",
-  publicationStatus: "",
-  major: "",
-  semester: "",
-  studyGroup: "",
-  schedulableOnly: false,
-};
-
-// Requirement 23 scopes viewing to a single academic term, so the term is
-// resolved before any offering is requested.
+const EMPTY_FILTERS = { academicTerm: "", publicationStatus: "", major: "", semester: "", studyGroup: "", schedulableOnly: false };
 const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
-
-const countsSummary = (curriculum) => {
-  if (!curriculum) return "Curriculum counts unavailable";
-
-  const { requiredSlotCounts: requiredSlots, actualGroupCounts: actual } = curriculum;
-  return ["LECTURE", "TUTORIAL", "LAB"]
-    .map((type) => `${actual[type]} ${type.toLowerCase()} group(s), ${requiredSlots[type]} slot(s)/group`)
-    .join(" · ");
-};
 
 export default function CourseOfferingListPage() {
   const location = useLocation();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState(null);
+  const previewTrigger = useRef(null);
   const [offerings, setOfferings] = useState([]);
-  const [courses, setCourses] = useState([]);
   const [terms, setTerms] = useState([]);
-  const [selectedTermLabel, setSelectedTermLabel] = useState("");
   const [termResolved, setTermResolved] = useState(false);
   const [message, setMessage] = useState(location.state?.message || "");
-  // Messages handed over via navigation state are success confirmations.
   const [messageType, setMessageType] = useState("success");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
-  // Starts true because the first load runs on mount.
   const [loading, setLoading] = useState(true);
-
-  // Reference data for the filter dropdowns, plus resolving which term the page
-  // opens on. The offerings request waits for this to finish.
-  useEffect(() => {
-    let cancelled = false;
-
-    listCatalogueCourses()
-      .then((response) => {
-        if (!cancelled) setCourses(response.data.courses);
-      })
-      .catch(() => {
-        if (!cancelled) setCourses([]);
-      });
-
-    const resolveTerm = async () => {
-      let availableTerms;
-      let termLoadFailed = false;
-
-      try {
-        const response = await getAcademicTerms({
-          timeout: COURSE_OFFERING_REQUEST_TIMEOUT_MS,
-        });
-        availableTerms = response.data.terms || [];
-      } catch (error) {
-        availableTerms = [];
-        termLoadFailed = true;
-        setMessageType("error");
-        setMessage(
-          getCourseOfferingErrorMessage(error, "Unable to load academic terms.")
-        );
-      }
-
-      if (cancelled) return;
-
-      setTerms(availableTerms);
-
-      // An empty term filter means all academic terms. A term is selected only
-      // when navigation explicitly asks to focus on one after creation.
-      let defaultTerm = null;
-      const createdTerm = location.state?.academicTerm
-        ? availableTerms.find((term) => String(term._id) === String(location.state.academicTerm))
-        : null;
-      if (createdTerm) defaultTerm = createdTerm;
-
-      if (cancelled) return;
-
-      if (defaultTerm) {
-        const id = String(defaultTerm._id);
-        setFilters((current) => ({ ...current, academicTerm: id }));
-        setSelectedTermLabel(termLabel(defaultTerm));
-      } else if (availableTerms.length === 0 && !termLoadFailed) {
-        setMessageType("error");
-        setMessage(
-          "No academic term exists yet. Create one before viewing course offerings."
-        );
-        setLoading(false);
-      }
-
-      setTermResolved(true);
-    };
-
-    Promise.resolve().then(resolveTerm);
-
-    return () => {
-      cancelled = true;
-    };
-  }, [location.state?.academicTerm]);
-
-  // Serialises the in-flight request so a stale response can be ignored without
-  // any synchronous setState in the effect body.
+  const [attempt, setAttempt] = useState(0);
+  const [termAttempt, setTermAttempt] = useState(0);
+  const [termError, setTermError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const requestSerial = useRef(0);
 
   useEffect(() => {
-    // An empty term filter requests offerings across all academic terms.
+    let cancelled = false;
+    getAcademicTerms({ timeout: COURSE_OFFERING_REQUEST_TIMEOUT_MS }).then(({ data }) => {
+      if (cancelled) return;
+      const available = data.terms || [];
+      setTerms(available);
+      setTermError("");
+      const created = available.find((term) => String(term._id) === String(location.state?.academicTerm));
+      if (created) setFilters((current) => ({ ...current, academicTerm: String(created._id) }));
+    }).catch((error) => {
+      if (cancelled) return;
+      setTermError(getCourseOfferingErrorMessage(error, "Unable to load academic terms."));
+    }).finally(() => { if (!cancelled) setTermResolved(true); });
+    return () => { cancelled = true; };
+  }, [location.state?.academicTerm, termAttempt]);
+
+  useEffect(() => {
     if (!termResolved) return undefined;
-
-    const serial = requestSerial.current + 1;
-    requestSerial.current = serial;
-
-    const params = Object.fromEntries(
-      Object.entries(filters).filter(
-        ([, value]) => value !== "" && value !== false
-      )
-    );
-
-    listCourseOfferings(params)
-      .then((response) => {
-        if (requestSerial.current !== serial) return;
-        setOfferings(response.data.offerings);
-        setLoading(false);
-      })
-      .catch((error) => {
-        if (requestSerial.current !== serial) return;
-        setMessageType("error");
-        setMessage(getCourseOfferingErrorMessage(error, "Unable to load course offerings."));
-        setLoading(false);
-      });
-
-    return () => undefined;
-  }, [filters, termResolved]);
+    const serial = ++requestSerial.current;
+    const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== "" && value !== false));
+    listCourseOfferings(params).then(({ data }) => {
+      if (requestSerial.current === serial) { setOfferings(data.offerings); setLoadError(""); setLoading(false); }
+    }).catch((error) => {
+      if (requestSerial.current !== serial) return;
+      setLoadError(getCourseOfferingErrorMessage(error, "Unable to load course offerings."));
+      setLoading(false);
+    });
+    return () => { requestSerial.current += 1; };
+  }, [filters, termResolved, attempt]);
 
   const update = (event) => {
     const { name, value, type, checked } = event.target;
-    setMessage("");
-    // Loading is set from the event handler, not from the effect, so React
-    // never sees a synchronous state update while the effect runs.
-    setLoading(true);
-    setFilters((current) => ({
-      ...current,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+    requestSerial.current += 1;
+    setMessage(""); setLoading(true);
+    setFilters((current) => ({ ...current, [name]: type === "checkbox" ? checked : value }));
   };
-
-  // The selected term is the headline of requirement 23, so its label is kept
-  // for the heading and the empty state.
-  const handleTermChange = (event) => {
-    const termId = event.target.value;
-    const term = terms.find((item) => String(item._id) === termId);
-
-    setMessage("");
-    setLoading(true);
-    setSelectedTermLabel(term ? termLabel(term) : "");
-    setFilters((current) => ({ ...current, academicTerm: termId }));
+  const resetFilters = () => {
+    requestSerial.current += 1;
+    setMessage(""); setLoading(true); setFilters({ ...EMPTY_FILTERS });
   };
-
-  // The server refuses to delete an offering that still has students assigned,
-  // and its message explains what to move first.
   const confirmDelete = async () => {
-    if (!pendingDelete) return;
+    if (!pendingDelete || deleting) return;
     setDeleting(true);
     try {
       const response = await deleteCourseOffering(pendingDelete.id);
       setOfferings((current) => current.filter((offering) => offering.id !== pendingDelete.id));
-      setMessageType("success");
-      setMessage(response.data?.message || "Course offering deleted successfully.");
+      setMessageType("success"); setMessage(response.data?.message || "Course offering deleted successfully.");
     } catch (error) {
-      setMessageType("error");
-      setMessage(getCourseOfferingErrorMessage(error, "Unable to delete the course offering."));
-    } finally {
-      setDeleting(false);
-      setPendingDelete(null);
-    }
+      setMessageType("error"); setMessage(getCourseOfferingErrorMessage(error, "Unable to delete the course offering."));
+    } finally { setDeleting(false); setPendingDelete(null); }
   };
+  const visibleOfferings = offerings.filter((offering) => `${offering.courseDetails?.code || ""} ${offering.courseDetails?.name || ""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const activeCount = Object.values(filters).filter((value) => value !== "" && value !== false).length;
+  const selected = visibleOfferings.find((entry) => entry.id === selectedId);
+  const preview = (offering, event) => {
+    previewTrigger.current = event.currentTarget;
+    setSelectedId(offering.id);
+    requestAnimationFrame(() => {
+      document.getElementById("offering-preview-title")?.focus({ preventScroll: true });
+      if (window.innerWidth < 1100) document.getElementById("offering-preview")?.scrollIntoView({ behavior: "instant", block: "start" });
+    });
+  };
+  const closePreview = () => { setSelectedId(null); previewTrigger.current?.focus(); };
 
   return (
-    <AdminPageShell
-      eyebrow="COURSE OFFERINGS"
-      title={selectedTermLabel ? `${selectedTermLabel} offerings.` : "Course offerings."}
-      description="Every catalogue course delivered in the selected academic term, with its instructors, eligible groups and lecture, tutorial and lab slots."
-    >
-      <div className="offering-hero-action">
-        <button
-          type="button"
-          className="offering-duplicate-button"
-          onClick={() => setShowDuplicateModal(true)}
-          title="Duplicate course offerings from a previous term"
-        >
-          <span>Duplicate offerings</span>
-          <span aria-hidden="true">📋</span>
-        </button>
-        <Link
-          className="primary-button offering-new-button"
-          to="/admin/course-offerings/new"
-        >
-          New offering <span aria-hidden="true">+</span>
-        </Link>
+    <AdminPageShell eyebrow="ACADEMIC RECORDS" title="Course offerings" description="Find a course offering, check its capacity and publication status, then open its teaching groups and details." actions={<><button type="button" className="secondary-button" onClick={() => setShowDuplicateModal(true)}>Duplicate offerings</button><Link className="primary-button" to="/admin/course-offerings/new">New offering <span aria-hidden="true">+</span></Link></>}>
+      {showDuplicateModal && <DuplicateOfferingsModal isOpen onClose={() => setShowDuplicateModal(false)} terms={terms} currentTermId={filters.academicTerm} onDuplicated={({ targetTermId, result }) => {
+        requestSerial.current += 1;
+        setFilters((current) => ({ ...current, academicTerm: targetTermId }));
+        setMessageType((result.copied || []).some((copy) => copy.conflictFlags?.length > 0) ? "info" : "success");
+        setMessage(result.message); setLoading(true);
+      }} />}
+      <ConfirmDialog isOpen={Boolean(pendingDelete)} title={`Delete ${pendingDelete?.label || "this offering"}?`} description="This permanently removes the offering and all its lecture, tutorial and lab slots. This action cannot be undone." confirmLabel="Delete offering" busy={deleting} onConfirm={confirmDelete} onCancel={() => setPendingDelete(null)} />
+      {message && <div className={`feedback feedback-${messageType}`} role={messageType === "error" ? "alert" : "status"}>{message}</div>}
+      {termError && <div className="feedback feedback-error" role="alert">{termError} <button type="button" className="ghost-button" onClick={() => { setTermError(""); setTermAttempt((value) => value + 1); }}>Retry academic terms</button></div>}
+      {loadError && <div className="feedback feedback-error" role="alert">{loadError} <button type="button" className="ghost-button" onClick={() => { setLoading(true); setAttempt((value) => value + 1); }}>Try again</button></div>}
+      <div className="offering-workbench">
+      <section className="offering-results-surface" aria-label="Find course offerings">
+      <div className="offering-search-toolbar">
+        <div className="offering-search"><label htmlFor="offering-search">Find a course offering</label><div className="offering-search-input"><UiIcon name="search" size={19} /><input id="offering-search" type="search" placeholder="Course code or name" value={search} onChange={(event) => setSearch(event.target.value)} />{search && <button type="button" aria-label="Clear course search" onClick={() => { setSearch(""); document.getElementById("offering-search")?.focus(); }}>×</button>}</div></div>
+        <FilterPanel activeCount={activeCount} onReset={resetFilters}>
+          <div className="offering-filter-fields">
+            <label>Academic term<select name="academicTerm" value={filters.academicTerm} onChange={update}><option value="">All academic terms</option>{terms.map((term) => <option key={term._id} value={term._id}>{termLabel(term)}</option>)}</select></label>
+            <label>Publication status<select name="publicationStatus" value={filters.publicationStatus} onChange={update}><option value="">Any status</option>{PUBLICATION_STATUSES.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></label>
+            <label>Eligible major<select name="major" value={filters.major} onChange={update}><option value="">Any major</option>{MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}</select></label>
+            <label>Eligible semester<input name="semester" type="number" min="1" max="10" value={filters.semester} onChange={update} /></label>
+            <label>Eligible study group<input name="studyGroup" value={filters.studyGroup} onChange={update} /></label>
+            <label className="checkbox-label"><input type="checkbox" name="schedulableOnly" checked={filters.schedulableOnly} onChange={update} />Published offerings only</label>
+          </div>
+        </FilterPanel>
       </div>
-
-      <DuplicateOfferingsModal
-        isOpen={showDuplicateModal}
-        onClose={() => setShowDuplicateModal(false)}
-        terms={terms}
-        currentTermId={filters.academicTerm}
-        onDuplicated={({ targetTermId, result }) => {
-          const targetTerm = terms.find((t) => String(t._id) === String(targetTermId));
-          if (targetTerm) {
-            setSelectedTermLabel(termLabel(targetTerm));
-          }
-          setFilters((current) => ({
-            ...current,
-            academicTerm: targetTermId,
-          }));
-          const hasConflicts = (result.copied || []).some(
-            (c) => c.conflictFlags && c.conflictFlags.length > 0
-          );
-          setMessageType(hasConflicts ? "info" : "success");
-          setMessage(result.message);
-          setLoading(true);
-        }}
-      />
-
-      <ConfirmDialog
-        isOpen={Boolean(pendingDelete)}
-        title={`Delete ${pendingDelete?.label || "this offering"}?`}
-        description="This permanently removes the offering and all of its lecture, tutorial and lab slots. It cannot be undone."
-        confirmLabel="Delete offering"
-        busy={deleting}
-        onConfirm={confirmDelete}
-        onCancel={() => setPendingDelete(null)}
-      />
-
-      {message ? (
-        <p
-          className={`feedback feedback-${messageType}`}
-          role={messageType === "error" ? "alert" : "status"}
-        >
-          {message}
-        </p>
-      ) : null}
-
-      <section className="admin-panel">
-        <div className="filter-grid">
-          <label htmlFor="academicTerm">
-            Academic term <span className="required-marker">*</span>
-          </label>
-          <select
-            id="academicTerm"
-            name="academicTerm"
-            value={filters.academicTerm}
-            onChange={handleTermChange}
-            required
-          >
-            <option value="" disabled>
-              Select an academic term
-            </option>
-            {terms.map((term) => (
-              <option key={term._id} value={term._id}>
-                {termLabel(term)}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="course">Course</label>
-          <select id="course" name="course" value={filters.course} onChange={update}>
-            <option value="">All courses in this term</option>
-            {courses.map((course) => (
-              <option key={course.id} value={course.id}>
-                {course.code} — {course.name}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="publicationStatus">Publication status</label>
-          <select id="publicationStatus" name="publicationStatus" value={filters.publicationStatus} onChange={update}>
-            <option value="">Any status</option>
-            {PUBLICATION_STATUSES.map((status) => (
-              <option key={status} value={status}>{statusLabel(status)}</option>
-            ))}
-          </select>
-
-          <label htmlFor="major">Eligible major</label>
-          <select id="major" name="major" value={filters.major} onChange={update}>
-            <option value="">Any major</option>
-            {MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}
-          </select>
-
-          <label htmlFor="semester">Eligible semester</label>
-          <input id="semester" name="semester" type="number" min="1" max="10" value={filters.semester} onChange={update} />
-
-          <label htmlFor="studyGroup">Eligible study group</label>
-          <input id="studyGroup" name="studyGroup" value={filters.studyGroup} onChange={update} />
-        </div>
-
-        <div className="filter-actions">
-          <label className="checkbox-label">
-            <input type="checkbox" name="schedulableOnly" checked={filters.schedulableOnly} onChange={update} />
-            Only published (schedulable) offerings
-          </label>
-          <button
-            className="ghost-button"
-            type="button"
-            onClick={() => {
-              setMessage("");
-              setSelectedTermLabel("");
-              const hasActiveFilters = Object.values(filters).some(
-                (value) => value !== "" && value !== false
-              );
-              if (hasActiveFilters) setLoading(true);
-              setFilters(EMPTY_FILTERS);
-            }}
-          >
-            Reset filters
-          </button>
-        </div>
+      <div className="list-caption" aria-live="polite"><span>{loading ? "Loading offerings…" : loadError ? "Offerings unavailable" : `${visibleOfferings.length} offering${visibleOfferings.length === 1 ? "" : "s"}${search ? ` matching “${search}”` : ""}`}</span>{activeCount > 0 && <span>{activeCount} active filter{activeCount === 1 ? "" : "s"}</span>}</div>
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading course offerings…</p> : loadError ? null : <section className="workspace-section"><div className="table-scroll"><table className="offerings-table"><caption className="visually-hidden">Course offerings and publication status. Details opens an adjacent preview.</caption><thead><tr><th scope="col">Course</th><th scope="col">Academic term</th><th scope="col">Status</th><th scope="col">Places available</th><th scope="col" className="actions-column">Details</th></tr></thead><tbody>
+        {visibleOfferings.map((offering) => {
+          const warningCount = (offering.curriculumWarnings?.length || 0) + (offering.conflictFlags?.length || 0);
+          return <tr key={offering.id} className={selectedId === offering.id ? "is-selected" : ""}><th scope="row"><strong className="offering-course-code">{offering.courseDetails?.code || "Course"}</strong><span className="cell-secondary">{offering.courseDetails?.name || "Course name unavailable"}</span></th><td>{offering.academicTermDetails ? termLabel(offering.academicTermDetails) : "Term unavailable"}</td><td><span className={`status-badge status-${offering.publicationStatus.toLowerCase()}`}>{statusLabel(offering.publicationStatus)}</span>{warningCount > 0 && <span className="offering-note">Needs review</span>}</td><td><strong>{offering.totalRemainingCapacity ?? "—"}</strong><span className="cell-secondary">of {offering.totalCapacity ?? "—"} places</span></td><td className="actions-column"><button className="offering-preview-button" type="button" aria-controls="offering-preview" aria-expanded={selected?.id === offering.id} aria-label={`Details for ${offering.courseDetails?.code || "course offering"}`} onClick={(event) => preview(offering, event)}>Details<UiIcon name="arrow" size={15} /></button></td></tr>;
+        })}
+        {visibleOfferings.length === 0 && <tr><td colSpan="5"><div className="table-empty-state"><strong>{offerings.length === 0 && !activeCount && !search ? "No course offerings yet" : "No matching offerings"}</strong><p>{search || activeCount ? "Try another search or reset the filters." : "Create an offering to assign instructors, groups and teaching slots."}</p>{(search || activeCount > 0) && <button type="button" className="ghost-button" onClick={() => { setSearch(""); resetFilters(); }}>Clear search and filters</button>}</div></td></tr>}
+      </tbody></table></div></section>}
       </section>
-
-      {loading ? <p className="admin-hint loading-indicator">Loading course offerings...</p> : null}
-
-      {!loading && !filters.academicTerm && offerings.length === 0 ? (
-        <p className="admin-hint">
-          No course offerings are available yet.
-        </p>
-      ) : null}
-
-      {!loading && offerings.length === 0 && filters.academicTerm ? (
-        <p className="admin-hint">
-          No course offering has been created for {selectedTermLabel} yet. Use
-          &ldquo;New offering&rdquo; to add the first one.
-        </p>
-      ) : null}
-
-      <div className="offering-list">
-        {offerings.map((offering) => (
-          <article className="offering-card" key={offering.id}>
-            <header className="offering-card-header">
-              <div>
-                <h2>
-                  <Link
-                    className="detail-list-name"
-                    to={`/admin/course-offerings/${offering.id}`}
-                  >
-                    {offering.courseDetails?.code || "Course"}
-                  </Link>
-                </h2>
-                <p className="offering-subtitle">
-                  {offering.courseDetails?.name || "Course name unavailable"}
-                </p>
-              </div>
-              <div className="offering-header-meta">
-                <span className={`status-badge status-${offering.publicationStatus.toLowerCase()}`}>
-                  {statusLabel(offering.publicationStatus)}
-                </span>
-                <span className="term-badge">
-                  {offering.academicTermDetails
-                    ? `${offering.academicTermDetails.academicYear} · ${statusLabel(offering.academicTermDetails.season)}`
-                    : "Term unavailable"}
-                </span>
-              </div>
-            </header>
-
-            <p
-              className={`curriculum-note${offering.curriculum?.isComplete ? "" : " is-incomplete"}`}
-            >
-              <strong>Curriculum sheet</strong>
-              {countsSummary(offering.curriculum)}
-            </p>
-
-            <p className="offering-fact">
-              <strong>Instructors</strong>{" "}
-              {offering.instructors.length > 0
-                ? offering.instructors.map((instructor) => instructor.fullName).join(", ")
-                : "None assigned"}
-            </p>
-            <p className="offering-fact">
-              <strong>Eligible groups</strong>{" "}
-              {offering.eligibleGroups.length > 0
-                ? offering.eligibleGroups
-                    .map((group) => `${group.major} S${group.semester} / ${group.studyGroup}`)
-                    .join(" · ")
-                : "None listed"}
-            </p>
-            <p className="offering-fact">
-              <strong>Capacity</strong>{" "}
-              {offering.totalAssignedStudents} / {offering.totalCapacity} assigned ·{" "}
-              {offering.totalRemainingCapacity} remaining
-            </p>
-
-            {offering.curriculumWarnings.map((warning) => (
-              <p className="offering-fact" key={warning}>{warning}</p>
-            ))}
-
-            {offering.conflictFlags.length > 0 ? (
-              <p className="offering-conflicts">
-                {offering.conflictFlags.map((flag) => (
-                  <span className="conflict-badge" key={flag}>
-                    {flag.replace(/_/g, " ")}
-                  </span>
-                ))}
-              </p>
-            ) : null}
-
-            <table className="group-table">
-              <caption className="visually-hidden">Lecture, tutorial and lab slots</caption>
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Frequency</th>
-                  <th>Major</th>
-                  <th>Group</th>
-                  <th>Day</th>
-                  <th>Time</th>
-                  <th>Room</th>
-                  <th>Max</th>
-                  <th>Assigned</th>
-                  <th>Remaining</th>
-                </tr>
-              </thead>
-              <tbody>
-                {offering.groups.map((group) => (
-                  <tr key={group.id}>
-                    <td>{statusLabel(group.type)}</td>
-                    <td>{group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}</td>
-                    <td>{group.major || "—"}</td>
-                    <td>{group.groupNumber}</td>
-                    <td>{statusLabel(group.day)}</td>
-                    <td>{group.startTime} – {group.endTime}</td>
-                    <td>{group.room}</td>
-                    <td>{group.maximumCapacity}</td>
-                    <td>{group.assignedStudentCount}</td>
-                    <td>{group.remainingCapacity}</td>
-                  </tr>
-                ))}
-                {offering.groups.length === 0 ? (
-                  <tr>
-                    <td colSpan="10" className="group-empty">No slots recorded yet.</td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-
-            <footer className="offering-card-footer">
-              <Link className="text-link" to={`/admin/course-offerings/${offering.id}`}>
-                View all details and slots
-              </Link>
-              <Link
-                className="text-link"
-                to={`/admin/course-offerings/${offering.id}/edit`}
-              >
-                Edit offering
-              </Link>
-              <button
-                className="text-link danger-link"
-                type="button"
-                onClick={() =>
-                  setPendingDelete({
-                    id: offering.id,
-                    label: offering.courseDetails?.code || "this offering",
-                  })
-                }
-              >
-                Delete offering
-              </button>
-            </footer>
-          </article>
-        ))}
+      <aside className="offering-preview" id="offering-preview" aria-label="Offering preview" onKeyDown={(event) => { if (event.key === "Escape" && selected) { event.preventDefault(); closePreview(); } }}>
+        {selected && !loading && !loadError ? <>
+          <div className="offering-preview-top"><span>Selected offering</span><button type="button" aria-label="Close offering preview" onClick={closePreview}>×</button></div>
+          <span className="offering-preview-icon"><UiIcon name="book" size={25} /></span>
+          <h2 id="offering-preview-title" tabIndex={-1}>{selected.courseDetails?.code}</h2>
+          <p className="offering-preview-name">{selected.courseDetails?.name}</p>
+          <p className="offering-preview-term">{selected.academicTermDetails ? termLabel(selected.academicTermDetails) : "Term unavailable"}</p>
+          <dl className="offering-preview-facts">
+            <div><dt>Publication</dt><dd>{statusLabel(selected.publicationStatus)}</dd></div>
+            <div><dt>Setup</dt><dd>{selected.curriculum?.isComplete ? "Complete" : "Needs attention"}</dd></div>
+            <div><dt>Students assigned</dt><dd>{selected.totalAssignedStudents ?? "—"}</dd></div>
+            <div><dt>Places available</dt><dd>{selected.totalRemainingCapacity ?? "—"} / {selected.totalCapacity ?? "—"}</dd></div>
+          </dl>
+          {((selected.curriculumWarnings?.length || 0) + (selected.conflictFlags?.length || 0)) > 0 && <p className="offering-preview-notice">This offering has setup notices. Open it to review the affected groups.</p>}
+          <div className="offering-preview-actions"><Link className="primary-button" to={`/admin/course-offerings/${selected.id}`}>Open offering<UiIcon name="arrow" size={16} /></Link><Link className="secondary-button" to={`/admin/course-offerings/${selected.id}/edit`}>Edit offering</Link><button className="text-link danger-link" type="button" onClick={() => setPendingDelete({ id: selected.id, label: selected.courseDetails?.code || "this offering" })}>Delete offering</button></div>
+        </> : <div className="offering-preview-empty"><span className="offering-preview-icon"><UiIcon name="book" size={25} /></span><h2>Keep your place.</h2><p>Select Details on a course to check its setup and available places here.</p><div className="offering-preview-tip"><UiIcon name="search" size={17} /><span>Search by code or name. Use Filters for a specific term or major.</span></div></div>}
+      </aside>
       </div>
     </AdminPageShell>
   );

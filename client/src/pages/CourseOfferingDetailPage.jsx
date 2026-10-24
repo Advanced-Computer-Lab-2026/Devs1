@@ -136,6 +136,8 @@ export default function CourseOfferingDetailPage() {
   return (
     <AdminPageShell
       eyebrow="OFFERING DETAIL"
+      backTo="/admin/course-offerings"
+      backLabel="Back to offerings"
       title={`${offering.courseDetails?.code || "Course offering"}.`}
       description={`${offering.courseDetails?.name || ""}${
         offering.courseDetails?.creditHours
@@ -340,50 +342,36 @@ export default function CourseOfferingDetailPage() {
           </div>
         </div>
 
-        <table className="group-table">
+        <div className="table-scroll"><table className="group-table">
           <caption className="visually-hidden">All lecture, tutorial and lab slots</caption>
           <thead>
             <tr>
-              <th>Type</th>
-              <th>Frequency</th>
-              <th>Major</th>
-              <th>Slot number</th>
-              <th>Lecture number</th>
-              <th>Day</th>
-              <th>Start</th>
-              <th>End</th>
+              <th scope="col">Session</th>
+              <th scope="col">Group</th>
+              <th scope="col">Day and time</th>
               <th>Room</th>
-              <th>Max capacity</th>
-              <th>Assigned</th>
-              <th>Remaining</th>
+              <th scope="col">Capacity</th>
             </tr>
           </thead>
           <tbody>
             {offering.groups.map((group) => (
               <tr key={group.id}>
-                <td>{statusLabel(group.type)}</td>
-                <td>{group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}</td>
-                <td>{group.major || "—"}</td>
-                <td>{group.groupNumber}</td>
-                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "—"}</td>
-                <td>{statusLabel(group.day)}</td>
-                <td>{group.startTime}</td>
-                <td>{group.endTime}</td>
+                <td>{statusLabel(group.type)}<span className="cell-secondary">{group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}</span></td>
+                <td>Group {group.groupNumber}<span className="cell-secondary">{group.major || "All majors"}{group.type === "TUTORIAL" ? ` · Lecture ${group.lectureGroupNumber}` : ""}</span></td>
+                <td>{statusLabel(group.day)}<span className="cell-secondary">{group.startTime} – {group.endTime}</span></td>
                 <td>{group.room}</td>
-                <td>{group.maximumCapacity}</td>
-                <td>{group.assignedStudentCount}</td>
-                <td>{group.remainingCapacity}</td>
+                <td>{group.assignedStudentCount} / {group.maximumCapacity}<span className="cell-secondary">{group.remainingCapacity} available</span></td>
               </tr>
             ))}
             {offering.groups.length === 0 ? (
               <tr>
-                <td colSpan="12" className="group-empty">
+                <td colSpan="5" className="group-empty">
                   No slots recorded for this offering yet.
                 </td>
               </tr>
             ) : null}
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <p className="detail-note">

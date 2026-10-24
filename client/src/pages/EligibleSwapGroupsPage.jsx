@@ -108,6 +108,7 @@ export default function EligibleSwapGroupsPage() {
   const [selectedGroups, setSelectedGroups] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState({ text: "", type: "" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,7 +130,7 @@ export default function EligibleSwapGroupsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const toggleGroupExpanded = (groupId) => {
     const newExpanded = new Set(expandedGroups);
@@ -171,7 +172,7 @@ export default function EligibleSwapGroupsPage() {
         backLabel="Home"
       >
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator">Loading eligible swap groups...</p>
+          <p className="admin-hint loading-indicator" role="status">Loading eligible swap groups...</p>
         </div>
       </AppPageShell>
     );
@@ -186,7 +187,8 @@ export default function EligibleSwapGroupsPage() {
         backLabel="Home"
       >
         <div className="admin-panel error-panel">
-          <p className="error-message">{message}</p>
+          <p className="error-message" role="alert">{message}</p>
+          <button className="secondary-button" type="button" onClick={() => { setMessage(""); setLoading(true); setAttempt((current) => current + 1); }}>Try again</button>
         </div>
       </AppPageShell>
     );
@@ -214,9 +216,9 @@ export default function EligibleSwapGroupsPage() {
     <AppPageShell
       eyebrow="SCHEDULE SWAP"
       title="Eligible destination groups"
-      backTo="/home"
-      backLabel="Home"
-      actions={<Link className="secondary-button" to="/schedule/swap-requests">View swap requests</Link>}
+      backTo="/my/schedule"
+      backLabel="My schedule"
+      actions={<Link className="secondary-button" to="/schedule/swap-requests">Swap requests</Link>}
     >
       {/* Current Schedule Info */}
       {swapData.currentGroupNumber && (
@@ -239,7 +241,9 @@ export default function EligibleSwapGroupsPage() {
             </div>
           </div>
           {currentSchedule?.weeklyActivities?.length > 0 && (
-            <WeeklyScheduleView activities={currentSchedule.weeklyActivities} title="Complete current schedule (used for the request)" />
+            <details className="request-row-details"><summary>Current weekly schedule</summary>
+              <WeeklyScheduleView activities={currentSchedule.weeklyActivities} title="Complete current schedule (used for the request)" />
+            </details>
           )}
         </div>
       )}
@@ -252,7 +256,7 @@ export default function EligibleSwapGroupsPage() {
           </div>
           {activeRequest ? (
             <p className="admin-hint" role="status">
-              You already have an open request for group{activeRequest.desiredGroupNumbers?.length === 1 ? "" : "s"} {activeRequest.desiredGroupNumbers?.join(", ")}. <Link to="/schedule/swap-requests">View or withdraw it</Link>.
+              You already have an open request for group{activeRequest.desiredGroupNumbers?.length === 1 ? "" : "s"} {activeRequest.desiredGroupNumbers?.join(", ")}. <Link to="/schedule/swap-requests">Manage request</Link>.
             </p>
           ) : (
             <>
@@ -303,6 +307,8 @@ export default function EligibleSwapGroupsPage() {
                   className="group-card-header"
                   onClick={() => toggleGroupExpanded(groupId)}
                   type="button"
+                  aria-expanded={expandedGroups.has(groupId)}
+                  aria-controls={`swap-group-${encodeURIComponent(groupId)}`}
                 >
                   <div className="group-header-content">
                     <div className="group-number-badge">
@@ -331,14 +337,12 @@ export default function EligibleSwapGroupsPage() {
                   </div>
                 </button>
 
-                {expandedGroups.has(groupId) && (
-                  <div className="group-card-content">
-                    <WeeklyScheduleView
+                  <div className="group-card-content" id={`swap-group-${encodeURIComponent(groupId)}`} hidden={!expandedGroups.has(groupId)}>
+                    {expandedGroups.has(groupId) ? <WeeklyScheduleView
                       activities={group.weeklyActivities}
                       title="Weekly Schedule"
-                    />
+                    /> : null}
                   </div>
-                )}
               </div>
               );
             })}

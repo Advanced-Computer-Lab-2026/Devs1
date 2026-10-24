@@ -6,6 +6,7 @@ import {
   listCoordinatorExtraHoursRequests,
 } from "../api/coordinatorApi";
 import AppPageShell from "./AppPageShell";
+import FilterPanel from "../components/FilterPanel";
 import "./coordinator.css";
 
 const initialFilters = {
@@ -30,6 +31,32 @@ export default function CoordinatorExtraHoursRequestsPage() {
   const [savingDecision, setSavingDecision] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    if (!decisionRequest) return undefined;
+    const previouslyFocused = document.activeElement;
+    const dialog = dialogRef.current;
+    const closeButton = dialog.querySelector("[data-close-dialog]");
+    closeButton.focus();
+    const handleDialogKey = (event) => {
+      if (event.key === "Escape" && !closeButton.disabled) {
+        setDecisionRequest(null);
+        setDecisionNote("");
+      }
+      if (event.key !== "Tab") return;
+      const controls = [...dialog.querySelectorAll("button:not(:disabled), textarea:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)")];
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener("keydown", handleDialogKey);
+    return () => {
+      document.removeEventListener("keydown", handleDialogKey);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [decisionRequest]);
 
   useEffect(() => {
     const id = ++requestId.current;
@@ -97,23 +124,27 @@ export default function CoordinatorExtraHoursRequestsPage() {
   return (
     <AppPageShell
       eyebrow="COORDINATOR WORKSPACE"
-      title="Extra-hours requests."
-      description="Review advising-student requests and filter by the Advisor who submitted them, Coordinator decision, settlement option, or settlement status."
+      title="Extra-hours requests"
+      description="Review requested hours and costs, record a decision, and follow settlement progress."
       backTo="/home"
       backLabel="Home"
       wide
     >
-      <section className="admin-panel extra-hours-filters" aria-label="Extra-hours request filters">
-        <label>
-          Requesting Advisor
+      <div className="directory-toolbar">
+        <div className="directory-search"><label>
+          Search requesting advisor
           <input
+            type="search"
             name="requestingAdvisor"
             value={filters.requestingAdvisor}
             onChange={updateFilter}
             placeholder="Search name or GUC email"
             maxLength={120}
           />
-        </label>
+        </label></div>
+        <FilterPanel activeCount={[filters.decisionStatus, filters.settlementOption, filters.settlementStatus].filter(Boolean).length}
+          onReset={() => setFilters((current) => ({ ...initialFilters, requestingAdvisor: current.requestingAdvisor }))}>
+        <div className="coordinator-filters">
         <label>
           Coordinator decision
           <select name="decisionStatus" value={filters.decisionStatus} onChange={updateFilter}>
@@ -146,10 +177,9 @@ export default function CoordinatorExtraHoursRequestsPage() {
             <option value="REFUNDED">Refunded</option>
           </select>
         </label>
-        <button className="secondary-button extra-hours-reset" type="button" onClick={() => setFilters(initialFilters)}>
-          Clear filters
-        </button>
-      </section>
+        </div>
+        </FilterPanel>
+      </div>
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
       {feedback ? (
@@ -174,10 +204,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                 <tr>
                   <th>Student</th>
                   <th>Requesting Advisor</th>
-                  <th>Term</th>
-                  <th>Requested courses</th>
-                  <th>Eligibility</th>
-                  <th>Cost</th>
+                  <th>Request</th>
                   <th>Decision</th>
                   <th>Settlement</th>
                   <th>Submitted</th>
@@ -199,37 +226,15 @@ export default function CoordinatorExtraHoursRequestsPage() {
                     </td>
                     <td>
                       <span className="cell-primary">{request.requestingAdvisor?.fullName || "Advisor unavailable"}</span>
-                      {request.requestingAdvisor?.email ? <span className="cell-secondary">{request.requestingAdvisor.email}</span> : null}
                     </td>
-                    <td>{request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "—"}</td>
                     <td>
-                      {request.requestedItems.map((item, index) => (
-                        <span className="cell-secondary extra-hours-course-detail" key={`${item.courseCode}-${index}`}>
-                          <strong>{item.courseCode}</strong> · {item.requestedHours} hrs × EGP {item.pricePerHour.toLocaleString()}/hr = EGP {item.subtotal.toLocaleString()}
-                        </span>
-                      ))}
                       <span className="cell-primary">{request.totalRequestedHours} hours total</span>
+                      <span className="cell-secondary">EGP {request.totalCost.toLocaleString()}</span>
                     </td>
-                    <td>
-                      {request.eligibility ? (
-                        <>
-                          <span className="cell-primary">{request.eligibility.eligible ? "Eligible" : "Ineligible"}</span>
-                          {request.bachelorProjectCompanion ? (
-                            <span className="cell-secondary">With bachelor project (max 2 core + 2 humanities)</span>
-                          ) : null}
-                          <span className="cell-secondary">{request.eligibility.currentCreditHours} → {request.eligibility.resultingCreditHours} / {request.eligibility.maximumCreditHours} hours</span>
-                          <span className="cell-secondary">{request.eligibility.probationStudent ? "Probation" : "Not on probation"}</span>
-                          <span className="cell-secondary">{request.eligibility.graduatingWithinOneYear ? "Graduating within one year" : "Not graduating within one year"}</span>
-                          {request.eligibility.reasons.map((reason) => <span className="cell-secondary" key={reason}>{formatStatus(reason)}</span>)}
-                        </>
-                      ) : <span className="cell-muted">Unavailable</span>}
-                    </td>
-                    <td>EGP {request.totalCost.toLocaleString()}</td>
                     <td>
                       <span className={`status-badge workflow-${request.decisionStatus.toLowerCase()}`}>
                         {formatStatus(request.decisionStatus)}
                       </span>
-                      {request.decisionNote ? <span className="cell-secondary">{request.decisionNote}</span> : null}
                     </td>
                     <td>
                       <span className="cell-primary">{formatStatus(request.settlementStatus)}</span>
@@ -237,11 +242,9 @@ export default function CoordinatorExtraHoursRequestsPage() {
                     </td>
                     <td className="cell-nowrap">{formatDate(request.submittedAt)}</td>
                     <td>
-                      {request.decisionStatus === "PENDING" ? (
-                        <button className="secondary-button extra-hours-review-button" type="button" onClick={() => openDecisionDialog(request)}>
-                          Review
-                        </button>
-                      ) : <span className="cell-muted">Decision recorded</span>}
+                      <button className="secondary-button extra-hours-review-button" type="button" onClick={() => openDecisionDialog(request)}>
+                        {request.decisionStatus === "PENDING" ? "Review" : "Details"}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -254,6 +257,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
       {decisionRequest ? (
         <div className="extra-hours-decision-overlay" onClick={closeDecisionDialog}>
           <section
+            ref={dialogRef}
             className="admin-panel extra-hours-decision-dialog"
             role="dialog"
             aria-modal="true"
@@ -261,14 +265,31 @@ export default function CoordinatorExtraHoursRequestsPage() {
             onClick={(event) => event.stopPropagation()}
           >
             <div className="panel-header">
-              <h2 className="panel-title" id="extra-hours-decision-title">Review extra-hours request</h2>
-              <button className="secondary-button" type="button" onClick={closeDecisionDialog} disabled={savingDecision}>
+              <h2 className="panel-title" id="extra-hours-decision-title">{decisionRequest.decisionStatus === "PENDING" ? "Review extra-hours request" : "Extra-hours request details"}</h2>
+              <button className="secondary-button" type="button" data-close-dialog onClick={closeDecisionDialog} disabled={savingDecision}>
                 Close
               </button>
             </div>
             <p className="admin-hint">
               {decisionRequest.student?.fullName || "Student"} · {decisionRequest.totalRequestedHours} requested hours · EGP {decisionRequest.totalCost.toLocaleString()}
             </p>
+            <p className="admin-hint">{decisionRequest.requestingAdvisor?.fullName || "Advisor unavailable"}{decisionRequest.requestingAdvisor?.email ? ` · ${decisionRequest.requestingAdvisor.email}` : ""}
+              {decisionRequest.academicTerm ? ` · ${formatStatus(decisionRequest.academicTerm.season)} ${decisionRequest.academicTerm.academicYear}` : ""}</p>
+            <div className="coordinator-table-scroll">
+              <table className="group-table"><caption>Requested courses and costs</caption>
+                <thead><tr><th scope="col">Course</th><th scope="col">Hours</th><th scope="col">Price per hour</th><th scope="col">Subtotal</th></tr></thead>
+                <tbody>{decisionRequest.requestedItems.map((item, index) => <tr key={`${item.courseCode}-${index}`}>
+                  <td>{item.courseCode}</td><td>{item.requestedHours}</td><td>EGP {item.pricePerHour.toLocaleString()}</td><td>EGP {item.subtotal.toLocaleString()}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+            {decisionRequest.eligibility ? <div className="request-eligibility-summary">
+              <p><strong>{decisionRequest.eligibility.eligible ? "Eligible" : "Ineligible"}</strong> · {decisionRequest.eligibility.currentCreditHours} → {decisionRequest.eligibility.resultingCreditHours} / {decisionRequest.eligibility.maximumCreditHours} hours</p>
+              <p>{decisionRequest.eligibility.probationStudent ? "Probation" : "Not on probation"} · {decisionRequest.eligibility.graduatingWithinOneYear ? "Graduating within one year" : "Not graduating within one year"}</p>
+              {decisionRequest.bachelorProjectCompanion ? <p>With bachelor project: up to two core and two humanities courses.</p> : null}
+              {decisionRequest.eligibility.reasons.map((reason) => <p key={reason}>{formatStatus(reason)}</p>)}
+            </div> : <p className="admin-hint">Eligibility information is unavailable.</p>}
+            {decisionRequest.decisionStatus === "PENDING" ? <>
             <p className="admin-hint">
               Approval confirms the displayed eligibility and itemized cost, then lets the student choose how to settle. It does not add courses to the schedule.
             </p>
@@ -302,6 +323,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                 {savingDecision ? "Saving…" : "Approve request"}
               </button>
             </div>
+            </> : <p className="admin-hint"><strong>{formatStatus(decisionRequest.decisionStatus)}</strong>{decisionRequest.decisionNote ? ` · ${decisionRequest.decisionNote}` : ""}</p>}
           </section>
         </div>
       ) : null}

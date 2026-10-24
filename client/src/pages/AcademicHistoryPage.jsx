@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import TranscriptByYear from "./TranscriptByYear";
 import "./academicHistory.css";
+import "./studentWorkflow.css";
 import {
   ATTEMPT_LABELS,
   COURSE_TYPE_LABELS,
@@ -36,6 +37,12 @@ function SectionHeader({ title, count, hours, suffix = "" }) {
 // page without an ID and always sees their own record.
 export default function AcademicHistoryPage() {
   const { studentId } = useParams();
+  return <AcademicHistory key={studentId || "me"} studentId={studentId} />;
+}
+
+function AcademicHistory({ studentId }) {
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
 
@@ -95,9 +102,10 @@ export default function AcademicHistoryPage() {
     <div className="academic-history-page">
     <AppPageShell
       eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
-      title={student ? `${student.fullName}.` : isStudent ? "My academic history." : "Academic history."}
-      backTo={isStudent ? "/home" : "/advising/students"}
-      backLabel={isStudent ? "Home" : "Advising students"}
+      title={isStudent ? "My academic history" : student ? `${student.fullName}'s academic history` : "Academic history"}
+      backTo={isStudent ? "/home" : `/advising/students/${studentId}`}
+      backState={location.state}
+      backLabel={isStudent ? "Home" : "Advising details"}
       actions={
         history ? (
           <button
@@ -153,8 +161,13 @@ export default function AcademicHistoryPage() {
             <p className="detail-note">{student.email}</p>
           </section>
 
-          <TranscriptByYear studentId={isStudent ? undefined : studentId} />
+          <details className="workspace-disclosure" open={Boolean(searchParams.get("year"))}>
+            <summary>Transcript by academic year <span>Results, makeup exams and yearly totals</span></summary>
+            <TranscriptByYear studentId={isStudent ? undefined : studentId} />
+          </details>
 
+          <details className="workspace-disclosure">
+          <summary>Completed semesters <span>{totals.completedCourses} courses passed · {formatHours(totals.completedHours)} credit hours</span></summary>
           <section className="admin-panel" aria-labelledby="completed-heading">
             <SectionHeader
               title={<span id="completed-heading">Completed semesters</span>}
@@ -218,6 +231,7 @@ export default function AcademicHistoryPage() {
               </div>
             ))}
           </section>
+          </details>
 
           <section className="admin-panel" aria-labelledby="current-heading">
             <SectionHeader
@@ -257,6 +271,8 @@ export default function AcademicHistoryPage() {
             )}
           </section>
 
+          <details className="workspace-disclosure">
+          <summary>Remaining courses <span>{totals.remainingCourses} courses · {formatHours(totals.remainingHours)} credit hours</span></summary>
           <section className="admin-panel" aria-labelledby="remaining-heading">
             <SectionHeader
               title={<span id="remaining-heading">Remaining courses</span>}
@@ -333,6 +349,7 @@ export default function AcademicHistoryPage() {
               </table>
             )}
           </section>
+          </details>
         </>
       ) : null}
     </AppPageShell>

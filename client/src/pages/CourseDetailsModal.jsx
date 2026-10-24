@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getStudentCourseDetails } from "../api/scheduleApi";
+import useDialogFocus from "../components/useDialogFocus";
 
 // Requirement 33: Modal for displaying course details (lecture, tutorial, lab)
 export default function CourseDetailsModal({ courseId, courseCode, courseName, studentId, onClose }) {
+  const dialogRef = useDialogFocus();
   const [courseDetails, setCourseDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -88,13 +90,13 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
 
   return (
     <div
-      className="modal-overlay"
+      className="modal-overlay schedule-course-overlay"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="course-modal-title"
     >
-      <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-dialog schedule-course-dialog" ref={dialogRef} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-title-section">
             <h2 className="modal-title" id="course-modal-title">{courseCode}</h2>
@@ -110,7 +112,7 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
           </button>
         </div>
 
-        <div className="modal-content">
+        <div className="schedule-course-body" aria-busy={loading}>
           {loading ? (
             <div className="admin-panel">
               <p className="admin-hint loading-indicator">Loading course details...</p>

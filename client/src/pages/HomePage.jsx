@@ -1,97 +1,74 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { getMyProfile } from "../api/profileApi";
+import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { getRoleStartPath } from "../app/roleNavigation";
+import AppPageShell from "./AppPageShell";
+import StudentWorkflow from "./StudentWorkflow";
+import UiIcon from "../components/UiIcon";
 import AdminHomePage from "./AdminHomePage";
-import BrandMark from "../components/BrandMark";
+import "./studentWorkflow.css";
+
+function TaskList({ title, tasks, compact = false }) {
+  return (
+    <section className={`role-task-section${compact ? " is-compact" : ""}`} aria-label={title}>
+      <div className="panel-header"><h2 className="panel-title">{title}</h2></div>
+      <ul className="role-task-grid">
+        {tasks.map((task) => (
+          <li key={task.to}>
+            <Link className="role-task-link" to={task.to}>
+              <span className="role-task-icon"><UiIcon name={task.to.includes("student") ? "users" : task.to.includes("schedule") || task.to.includes("swap") ? "calendar" : task.to.includes("histor") ? "book" : task.to.includes("wallet") || task.to.includes("financial") ? "wallet" : "requests"} size={22} /></span>
+              <div><h3>{task.label}</h3><p>{task.description}</p></div>
+              <span className="role-task-action">{task.action || "Open"}<UiIcon name="arrow" size={17} /></span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export default function HomePage() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [studentType, setStudentType] = useState(user?.studentType || null);
+  const { user, studentProfile: profile, studentProfileLoading: loading, studentProfileError: message, refreshStudentProfile } = useAuth();
+  const startPath = getRoleStartPath(user?.role);
+  if (user?.role === "ADMINISTRATOR") return <AdminHomePage />;
+  if (startPath !== "/home") return <Navigate to={startPath} replace />;
 
-  useEffect(() => {
-    if (user?.role === "STUDENT" && !user?.studentType) {
-      getMyProfile()
-        .then((res) => {
-          const type = res?.data?.student?.studentType;
-          if (type) setStudentType(type);
-        })
-        .catch(() => {});
-    }
-  }, [user]);
-
-  const effectiveStudentType = user?.studentType || studentType;
-  const isAdministrator = user.role === "ADMINISTRATOR";
-  const isAdvisingStaff = user.role === "ADVISOR" || user.role === "COORDINATOR";
-  const isCoordinator = user.role === "COORDINATOR";
-  const isStudent = user.role === "STUDENT";
-
-  const handleLogout = async () => {
-    setLoading(true);
-    await logout();
-    navigate("/login", { replace: true });
-  };
-
-  if (isAdministrator) return <AdminHomePage />;
+  const student = profile?.student;
+  const studentType = student?.studentType || user?.studentType;
+  const isAdvising = studentType === "ADVISING";
+  const firstName = user?.fullName?.split(" ")[0] || "there";
+  const studentTasks = [
+    { to: "/my/schedule", label: "Weekly schedule", description: "Check your classes, course details and available schedule actions.", action: "My schedule" },
+    ...(isAdvising ? [
+      { to: "/my/academic-history", label: "Academic history", description: "Completed courses, grades, remaining courses and your transcript.", action: "History" },
+      { to: "/my/scheduling-preferences", label: "Scheduling preferences", description: "Rank the days, times and groups you prefer for your advisor.", action: "Preferences" },
+      { to: "/my/slot-change-requests", label: "Slot-change requests", description: "Track your requests and read your advisor's response.", action: "Requests" },
+    ] : []),
+    ...(studentType === "NORMAL" && student?.scheduleStatus === "PROCESSED" ? [
+      { to: "/schedule/swap-groups", label: "Schedule swaps", description: "Compare eligible groups before requesting a different timetable.", action: "Swap options" },
+      { to: "/schedule/swap-requests", label: "Your swap requests", description: "Track an open request, complete a match or withdraw a request.", action: "Requests" },
+    ] : []),
+  ];
 
   return (
-    <main className="home-shell">
-      <header className="home-header">
-        <button className={`primary-button logout-button${loading ? " loading-button" : ""}`} type="button" onClick={handleLogout} disabled={loading}>
-          <span aria-hidden="true">←</span>{loading ? "Logging out..." : "Log out"}
-        </button>
-        <div className="home-brand">
-          <BrandMark />
-          <span>University Schedule<br /><strong>Management System</strong></span>
-        </div>
-      </header>
-
-      <section className="home-content">
-        <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
-        <h1>Welcome, {user.fullName.split(" ")[0]}.</h1>
-        <p className="home-intro">Your account is ready. More of your university workspace will appear here as you move through the system.</p>
-        {(isAdministrator || isCoordinator) ? (
-          <div className="admin-action-card">
-            <div><h3>Student Directory</h3><p>Search students, review their scheduling workflow, and manage advisor membership.</p></div>
-            <Link to={isAdministrator ? "/admin/students" : "/coordinator/students"} className="admin-nav-button">View Students <span>→</span></Link>
-          </div>
-        ) : null}
-        {isCoordinator ? (
-          <div className="admin-action-card">
-            <div><h3>Extra-hours requests</h3><p>Review requests and filter them by requesting Advisor, decision, settlement option, and settlement status.</p></div>
-            <Link to="/coordinator/extra-hours-requests" className="admin-nav-button">View Requests <span>→</span></Link>
-          </div>
-        ) : null}
-        {isCoordinator ? (
-          <div className="admin-action-card">
-            <div><h3>Mandatory-course removals</h3><p>Review removal requests and search or filter them by student, course, Advisor, status, and submission date.</p></div>
-            <Link to="/coordinator/mandatory-course-removal-requests" className="admin-nav-button">View Requests <span>→</span></Link>
-          </div>
-        ) : null}
-        {(isAdministrator || isCoordinator) ? (
-          <div className="admin-action-card">
-            <div><h3>Standard Schedule Templates</h3><p>Configure standard weekly schedule templates, course offerings, and assign normal students.</p></div>
-            <Link to="/coordinator/standard-schedules" className="admin-nav-button">Manage Templates <span>→</span></Link>
-          </div>
-        ) : null}
-        <div className="identity-card"><div className="avatar">{user.fullName.charAt(0)}</div><div><p className="identity-name">{user.fullName}</p><p className="identity-email">{user.email}</p></div></div>
-        {isCoordinator && <div className="admin-action-card"><div><h3>Extra-hours Financial Records</h3><p>Search payments and deferred charges, filter financial records, and open their details.</p></div><Link to="/financial-records" className="admin-nav-button">View Financial Records <span>→</span></Link></div>}
-        <div className="admin-action-card"><div><h3>My Profile</h3><p>View your account information and role-specific details.</p></div><Link to="/my/profile" className="admin-nav-button">View Profile <span>→</span></Link></div>
-        <div className="admin-action-card"><div><h3>My Notifications</h3><p>View your in-app notifications and mark them as read.</p></div><Link to="/notifications" className="admin-nav-button">View Notifications <span>→</span></Link></div>
-        {isAdministrator && <div className="admin-action-card"><div><h3>Academic Terms & Deadlines</h3><p>Create new terms, adjust teaching dates, and configure advising/schedule-swap deadlines.</p></div><Link to="/admin/terms" className="admin-nav-button">Manage Terms <span>→</span></Link></div>}
-        {isAdvisingStaff && <div className="admin-action-card"><div><h3>Advising Students</h3><p>See every advising student with their assigned advisor, workflow status and what is blocking their schedule.</p></div><Link to="/advising/students" className="admin-nav-button">View Students <span>→</span></Link></div>}
-        {isAdvisingStaff && <div className="admin-action-card"><div><h3>Slot-Change Requests</h3><p>Search and review advising-student slot-change requests by student ID, full name, or course code.</p></div><Link to="/advising/slot-change-requests" className="admin-nav-button">View Requests <span>→</span></Link></div>}
-        {isStudent && <div className="admin-action-card"><div><h3>My Academic History</h3><p>Review your completed courses and grades, current courses and remaining courses, and download your transcript as a PDF.</p></div><Link to="/my/academic-history" className="admin-nav-button">View History <span>→</span></Link></div>}
-        {isStudent && effectiveStudentType === "ADVISING" && <div className="admin-action-card"><div><h3>My Wallet</h3><p>View your wallet balance, refund credits, payment debits, and transaction history.</p></div><Link to="/my/wallet" className="admin-nav-button">View Wallet <span>→</span></Link></div>}
-        {isStudent && effectiveStudentType === "ADVISING" && <div className="admin-action-card"><div><h3>Payments & Deferred Charges</h3><p>Review extra-hours payments and deferred charges, including settlement options and statuses.</p></div><Link to="/my/payment-history" className="admin-nav-button">View History <span>→</span></Link></div>}
-        {isStudent && effectiveStudentType === "ADVISING" && <div className="admin-action-card"><div><h3>Extra-hours requests</h3><p>Review approved extra-hours requests and choose your intended settlement path.</p></div><Link to="/my/extra-hours-requests" className="admin-nav-button">Review Requests <span>→</span></Link></div>}
-        {isStudent && effectiveStudentType === "ADVISING" && <div className="admin-action-card"><div><h3>Scheduling Preferences</h3><p>Submit your scheduling preferences including preferred days, times, and groups for your advisor to consider.</p></div><Link to="/my/scheduling-preferences" className="admin-nav-button">Set Preferences <span>→</span></Link></div>}
-        {isStudent && <div className="admin-action-card"><div><h3>My Schedule</h3><p>View your current weekly schedule including course times, locations, and days off.</p></div><Link to="/my/schedule" className="admin-nav-button">View Schedule <span>→</span></Link></div>}
-        {isAdministrator && <div className="admin-action-card"><div><h3>Course Catalogue</h3><p>Browse, search, and manage the university's complete catalogue of core, elective, and humanities courses.</p></div><Link to="/courses" className="admin-nav-button">View Catalogue <span>→</span></Link></div>}
-        {isStudent && effectiveStudentType === "ADVISING" && <div className="admin-action-card"><div><h3>My slot-change requests</h3><p>Review your submitted slot-change requests, current status, advisor response, and any approved replacement slot.</p></div><Link to="/my/slot-change-requests" className="admin-nav-button">View Requests <span>→</span></Link></div>}
-      </section>
-    </main>
+    <AppPageShell
+      eyebrow="YOUR STUDIES"
+      title={`Your semester, ${firstName}`}
+      description="A clear next step. Everything you need for the semester."
+      actions={<Link className="primary-button" to="/my/schedule">My schedule<UiIcon name="arrow" size={17} /></Link>}
+      wide hideBack
+    >
+      <>
+          {loading ? <p className="admin-hint loading-indicator" role="status">Loading your semester…</p> : null}
+          {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p><button className="secondary-button" type="button" onClick={refreshStudentProfile}>Try again</button></div> : null}
+          {student ? <div className="student-semester-line"><span>{student.studentId}</span><span>{student.major} · Semester {student.currentSemester}</span>{student.advisor ? <span>Advisor: {student.advisor.fullName}</span> : isAdvising ? <span>Advisor not assigned yet</span> : null}</div> : null}
+          {student ? <StudentWorkflow compact studentType={studentType} status={student.scheduleStatus} /> : null}
+          <TaskList title="Academic tasks" tasks={studentTasks} />
+          {isAdvising ? <TaskList compact title="Payments and wallet" tasks={[
+            { to: "/my/extra-hours-requests", label: "Extra-hours settlement", description: "Choose a settlement path when an extra-hours request is approved.", action: "Requests" },
+            { to: "/my/wallet", label: "Wallet", description: "Your balance, refund credits and payment debits.", action: "Wallet" },
+            { to: "/my/payment-history", label: "Payments and deferred charges", description: "Payment records, settlement options and current statuses.", action: "History" },
+          ]} /> : null}
+        </>
+    </AppPageShell>
   );
 }

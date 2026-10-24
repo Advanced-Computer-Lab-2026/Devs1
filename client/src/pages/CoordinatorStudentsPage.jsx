@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
   addAdvisor,
@@ -15,8 +15,15 @@ import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import AdvisingSummary from "./AdvisingSummary";
+import FilterPanel from "../components/FilterPanel";
 import "./coordinator.css";
+import "./studentWorkflow.css";
 
+const FILTER_LABELS = {
+  studentType: "Student type", advisor: "Assigned advisor", major: "Major",
+  currentSemester: "Semester", academicStanding: "Academic standing",
+  workflowStatus: "Workflow status", blockingStep: "Blocking step", accountStatus: "Account status",
+};
 
 // Requirement 6: display every GUC student with a workflow status derived from recorded actions.
 // Requirement 7: search by student ID, full name, or GUC email.
@@ -28,19 +35,14 @@ import "./coordinator.css";
 // Requirement 30: coordinators assign or reassign normal students to standard schedule groups.
 export default function CoordinatorStudentsPage() {
   const { user } = useAuth();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isAdministrator = user?.role === "ADMINISTRATOR";
   const isCoordinator = user?.role === "COORDINATOR";
-  const [filters, setFilters] = useState({
-    search: "",
-    studentType: "",
-    advisor: "",
-    major: "",
-    currentSemester: "",
-    academicStanding: "",
-    workflowStatus: "",
-    blockingStep: "",
-    accountStatus: "",
-  });
+  const filters = useMemo(() => Object.fromEntries(
+    ["search", ...Object.keys(FILTER_LABELS)].map((key) => [key, searchParams.get(key) || ""])
+  ), [searchParams]);
+  const [filterOptions, setFilterOptions] = useState({ advisors: [], blockers: [] });
   const [students, setStudents] = useState([]);
   const [selected, setSelected] = useState(null);
   const [advisorEmail, setAdvisorEmail] = useState("");
@@ -60,6 +62,9 @@ export default function CoordinatorStudentsPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const studentListRequestId = useRef(0);
+  const studentDetailRequestId = useRef(0);
+  const studentModal = useRef(null);
+  const detailsTrigger = useRef(null);
 
   const loadStudents = useCallback(async (showLoading = false) => {
     const requestId = ++studentListRequestId.current;
@@ -71,6 +76,13 @@ export default function CoordinatorStudentsPage() {
       const response = await listCoordinatorStudents(params);
       if (requestId === studentListRequestId.current) {
         setStudents(response.data.students);
+        setFilterOptions((previous) => ({
+          advisors: [...new Map([
+            ...previous.advisors,
+            ...response.data.students.filter((student) => student.advisor).map((student) => student.advisor),
+          ].map((advisor) => [advisor.email, advisor])).values()].sort((a, b) => a.fullName.localeCompare(b.fullName)),
+          blockers: [...new Set([...previous.blockers, ...response.data.students.map((student) => student.workflow.blockingStep).filter(Boolean)])].sort(),
+        }));
         setMessage("");
       }
     } catch (error) {
@@ -89,16 +101,41 @@ export default function CoordinatorStudentsPage() {
     return () => window.clearTimeout(loadTimer);
   }, [loadStudents]);
 
-  const updateFilter = (event) => {
+  const setFilter = (name, value) => {
+    if (filters[name] === value) return;
     studentListRequestId.current += 1;
     setLoading(true);
-    setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(name, value); else next.delete(name);
+      return next;
+    }, { replace: true });
+  };
+  const updateFilter = (event) => setFilter(event.target.name, event.target.value);
+  const clearFilters = () => {
+    if (!Object.entries(filters).some(([key, value]) => key !== "search" && value)) return;
+    studentListRequestId.current += 1;
+    setLoading(true);
+    setSearchParams(filters.search ? { search: filters.search } : {}, { replace: true });
+  };
+  const activeFilters = Object.entries(filters).filter(([key, value]) => key !== "search" && value);
+  const filterValueLabel = (key, value) => {
+    if (key === "major") return value.toUpperCase();
+    if (key === "advisor") {
+      return filterOptions.advisors.find((advisor) => advisor.email === value || advisor.id === value)?.fullName || value;
+    }
+    if (key === "academicStanding" && value === "GOOD_ACADEMIC_STANDING") return "Good standing";
+    if (key === "workflowStatus" || key === "blockingStep") return value;
+    return value.replaceAll("_", " ").toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
   };
 
   // Requirement 9: load the selected row's student summary.
   const selectStudent = async (studentId) => {
+    const requestId = ++studentDetailRequestId.current;
+    detailsTrigger.current = document.activeElement;
     try {
       const response = await getCoordinatorStudent(studentId);
+      if (studentDetailRequestId.current !== requestId) return;
       setSelected(response.data);
       setAssignmentAdvisorEmail("");
       setAssignmentFeedback(null);
@@ -108,11 +145,14 @@ export default function CoordinatorStudentsPage() {
       setTemplateFeedback(null);
       setMessage("");
     } catch (error) {
-      setMessage(getApiErrorMessage(error, "Unable to load student details."));
+      if (studentDetailRequestId.current === requestId) setMessage(getApiErrorMessage(error, "Unable to load student details."));
     }
   };
 
-  const closeStudentModal = useCallback(() => setSelected(null), []);
+  const closeStudentModal = useCallback(() => {
+    studentDetailRequestId.current += 1;
+    setSelected(null);
+  }, []);
 
   // Close the details modal with Escape and keep the page behind it from scrolling.
   const modalOpen = Boolean(selected);
@@ -120,13 +160,22 @@ export default function CoordinatorStudentsPage() {
     if (!modalOpen) return undefined;
     const handleKeyDown = (event) => {
       if (event.key === "Escape") closeStudentModal();
+      if (event.key !== "Tab") return;
+      const controls = [...studentModal.current.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
+        .filter((element) => element.getClientRects().length > 0);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    studentModal.current?.querySelector("button")?.focus();
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
+      if (detailsTrigger.current?.isConnected) detailsTrigger.current.focus();
     };
   }, [modalOpen, closeStudentModal]);
 
@@ -177,7 +226,7 @@ export default function CoordinatorStudentsPage() {
         selectedTemplateId
       );
       const result = response.data.result;
-      setSelected((current) => ({
+      setSelected((current) => current?.studentId === selected.studentId ? ({
         ...current,
         studyGroup: result.studyGroup,
         schedule: {
@@ -191,7 +240,7 @@ export default function CoordinatorStudentsPage() {
           label: "Schedule Assigned",
           blockingStep: null,
         },
-      }));
+      }) : current);
       await loadStudents(true);
       setTemplateFeedback({
         type: "success",
@@ -217,7 +266,7 @@ export default function CoordinatorStudentsPage() {
     setAssignmentFeedback(null);
     try {
       const response = await assignAdvisorToStudent(selected.studentId, assignmentAdvisorEmail);
-      setSelected((current) => ({ ...current, advisor: response.data.advisor }));
+      setSelected((current) => current?.studentId === selected.studentId ? { ...current, advisor: response.data.advisor } : current);
       setAssignmentAdvisorEmail("");
       await loadStudents(true);
       setAssignmentFeedback({
@@ -242,7 +291,7 @@ export default function CoordinatorStudentsPage() {
     setMessage("");
     try {
       await updateAccountStatus(selected.userId, accountStatus);
-      setSelected((current) => ({ ...current, accountStatus }));
+      setSelected((current) => current?.studentId === selected.studentId ? { ...current, accountStatus } : current);
       await loadStudents(true);
       setAccountFeedback({
         type: "success",
@@ -328,26 +377,28 @@ export default function CoordinatorStudentsPage() {
   return (
     <AppPageShell
       eyebrow={isAdministrator ? "ADMIN WORKSPACE" : "COORDINATOR WORKSPACE"}
-      title="Student directory."
-      description="Review each student's current scheduling workflow, search and filter the directory, and open student details."
+      title="Students"
+      description="Find a student, check their next step and open their details. All students share this directory; use the student type filter for advising students."
       backTo="/home"
       backLabel="Home"
       wide
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
 
-      <section className="admin-panel coordinator-filters" aria-label="Student search and filters">
+      <div className="directory-search-toolbar" aria-label="Student search and filters">
         {/* Requirement 7: search by student ID, full name, or GUC email. */}
         <label className="coordinator-search">
           Search students
           <input
+            type="search"
             name="search"
             value={filters.search}
             onChange={updateFilter}
-            placeholder="Student ID, name, or GUC email"
+            placeholder="Student ID, name or email"
           />
         </label>
-
+        <FilterPanel activeCount={activeFilters.length} onReset={clearFilters}>
+        <div className="coordinator-filters">
         {/* Requirement 8: filter by type, advisor, major, semester, standing, workflow, blocker, or account status. */}
         <label>
           Student type
@@ -359,12 +410,11 @@ export default function CoordinatorStudentsPage() {
         </label>
         <label>
           Assigned advisor
-          <input
-            name="advisor"
-            value={filters.advisor}
-            onChange={updateFilter}
-            placeholder="Name or GUC email"
-          />
+          <select name="advisor" value={filters.advisor} onChange={updateFilter}>
+            <option value="">All advisors</option>
+            {filters.advisor && !filterOptions.advisors.some((advisor) => advisor.email === filters.advisor) ? <option value={filters.advisor}>{filters.advisor}</option> : null}
+            {filterOptions.advisors.map((advisor) => <option key={advisor.email} value={advisor.email}>{advisor.fullName}</option>)}
+          </select>
         </label>
         <label>
           Major
@@ -400,12 +450,11 @@ export default function CoordinatorStudentsPage() {
         </label>
         <label>
           Blocking step
-          <input
-            name="blockingStep"
-            value={filters.blockingStep}
-            onChange={updateFilter}
-            placeholder="Search blocking action"
-          />
+          <select name="blockingStep" value={filters.blockingStep} onChange={updateFilter}>
+            <option value="">Any blocking step</option>
+            {filters.blockingStep && !filterOptions.blockers.includes(filters.blockingStep) ? <option value={filters.blockingStep}>{filters.blockingStep}</option> : null}
+            {filterOptions.blockers.map((blocker) => <option key={blocker} value={blocker}>{blocker}</option>)}
+          </select>
         </label>
         <label>
           Account status
@@ -415,9 +464,14 @@ export default function CoordinatorStudentsPage() {
             <option value="INACTIVE">Inactive</option>
           </select>
         </label>
-      </section>
+        </div>
+        </FilterPanel>
+      </div>
+      {activeFilters.length ? <div className="directory-active-filters" aria-label="Applied filters"><span>Filtered by</span>{activeFilters.map(([key, value]) => <button key={key} type="button" onClick={() => setFilter(key, "")} aria-label={`Remove ${FILTER_LABELS[key]} filter`}>{FILTER_LABELS[key]}: {filterValueLabel(key, value)} <span aria-hidden="true">×</span></button>)}</div> : null}
 
       {isCoordinator ? (
+        <details className="directory-membership">
+        <summary>Advisor membership</summary>
         <section className="admin-panel advisor-membership-panel">
           <div>
             <h2>Advisor membership</h2>
@@ -466,11 +520,13 @@ export default function CoordinatorStudentsPage() {
             </p>
           ) : null}
         </section>
+        </details>
       ) : null}
 
       {selected ? (
         <div className="modal-overlay" onClick={closeStudentModal}>
         <section
+          ref={studentModal}
           className="admin-panel student-detail-panel student-detail-modal"
           role="dialog"
           aria-modal="true"
@@ -489,7 +545,7 @@ export default function CoordinatorStudentsPage() {
           </div>
           {isCoordinator && selected.studentType === "ADVISING" ? (
             <div className="student-detail-actions">
-              <Link className="secondary-button" to={`/advising/students/${selected.studentId}`}>
+              <Link className="secondary-button" to={`/advising/students/${selected.studentId}`} state={{ fromDirectory: `${location.pathname}${location.search}` }}>
                 Manage advising draft
               </Link>
             </div>
@@ -655,7 +711,7 @@ export default function CoordinatorStudentsPage() {
                 }
                 style={{ display: "inline-block", marginBottom: 10 }}
               >
-                View schedule →
+                Schedule →
               </Link>
             </div>
           ) : null}
@@ -678,12 +734,9 @@ export default function CoordinatorStudentsPage() {
               <thead>
                 <tr>
                   <th>Student</th>
-                  <th>Type / major</th>
-                  <th>Semester / standing</th>
+                  <th>Academic details</th>
                   <th>Advisor</th>
                   <th>Workflow status</th>
-                  <th>Blocking step</th>
-                  <th>Last update</th>
                   <th>Account</th>
                   <th>Details</th>
                 </tr>
@@ -694,21 +747,15 @@ export default function CoordinatorStudentsPage() {
                     <td>
                       <span className="cell-primary">{student.fullName}</span>
                       <span className="cell-secondary mono">{student.studentId}</span>
-                      <span className="cell-secondary">{student.email}</span>
                     </td>
                     <td>
-                      {student.studentType}
-                      <span className="cell-secondary">{student.major}</span>
-                    </td>
-                    <td>
-                      {student.currentSemester}
-                      <span className="cell-secondary">{student.academicStanding.replaceAll("_", " ")}</span>
+                      {student.major} · Semester {student.currentSemester}
+                      <span className="cell-secondary">{student.studentType === "ADVISING" ? "Advising" : "Normal"}</span>
                     </td>
                     <td>
                       {student.advisor ? (
                         <>
                           <span className="cell-primary">{student.advisor.fullName}</span>
-                          <span className="cell-secondary">{student.advisor.email}</span>
                         </>
                       ) : (
                         <span className="cell-muted">Not assigned</span>
@@ -718,23 +765,19 @@ export default function CoordinatorStudentsPage() {
                       <span className={`status-badge workflow-${student.workflow.status.toLowerCase()}`}>
                         {student.workflow.label}
                       </span>
+                      {student.workflow.blockingStep ? <span className="cell-secondary">{student.workflow.blockingStep}</span> : null}
                     </td>
-                    <td>
-                      {student.workflow.blockingStep || <span className="cell-muted">Nothing blocking</span>}
-                    </td>
-                    <td className="cell-nowrap">
-                      {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString() : "—"}
-                    </td>
-                    <td>{student.accountStatus}</td>
-                    <td>
+                    <td>{student.accountStatus === "ACTIVE" ? "Active" : "Inactive"}</td>
+                    <td className="directory-row-actions">
                       <button
                         className="text-link directory-detail-button"
                         type="button"
-                        aria-label={`View details for ${student.fullName}`}
+                        aria-label={`Details for ${student.fullName}`}
                         onClick={() => selectStudent(student.studentId)}
                       >
-                        View details →
+                        Details →
                       </button>
+                      {isCoordinator && student.studentType === "ADVISING" ? <Link className="text-link" to={`/advising/students/${student.studentId}`} state={{ fromDirectory: `${location.pathname}${location.search}` }}>Advising →</Link> : null}
                       {student.schedule &&
                       ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
                         <Link
@@ -745,9 +788,10 @@ export default function CoordinatorStudentsPage() {
                               ? `/admin/students/${student.studentId}/schedule`
                               : `/coordinator/students/${student.studentId}/schedule`
                           }
-                          aria-label={`View schedule for ${student.fullName}`}
+                          state={{ fromDirectory: `${location.pathname}${location.search}` }}
+                          aria-label={`Schedule for ${student.fullName}`}
                         >
-                          View schedule →
+                          Schedule →
                         </Link>
                       ) : null}
                     </td>

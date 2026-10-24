@@ -3,8 +3,10 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { listAdvisingStudents } from "../api/advisingApi";
 import AppPageShell from "./AppPageShell";
-import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
+import { seasonLabel } from "./advisingFormat";
+import FilterPanel from "../components/FilterPanel";
 import "./coordinator.css";
+import "./studentWorkflow.css";
 
 const WAITING_ON_LABELS = {
   ADVISOR: "Advisor",
@@ -14,7 +16,11 @@ const WAITING_ON_LABELS = {
 
 // The search and filters live in the page address, so the advising details page
 // (requirement 53) can link back to exactly the same results.
-const FILTER_KEYS = ["advisor", "major", "advisingReason", "scheduleStatus", "pendingRequestType"];
+const FILTER_LABELS = {
+  advisor: "Advisor", major: "Major", advisingReason: "Advising reason",
+  scheduleStatus: "Schedule status", pendingRequestType: "Pending request",
+};
+const FILTER_KEYS = Object.keys(FILTER_LABELS);
 const SEARCH_DELAY_MS = 300;
 
 const readParams = (searchParams) =>
@@ -34,14 +40,23 @@ const readParams = (searchParams) =>
 export default function AdvisingStudentsPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [searchText, setSearchText] = useState(searchParams.get("search") || "");
+  const [searchDraft, setSearchDraft] = useState({ locationKey: location.key, value: searchParams.get("search") || "" });
   const [result, setResult] = useState(null);
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [completedQuery, setCompletedQuery] = useState(null);
   const searchTimer = useRef(null);
   const requestSerial = useRef(0);
 
   const queryString = searchParams.toString();
+  // A draft belongs to one address. Back/forward navigation immediately shows
+  // that address's search value, without a stale draft being written over it.
+  // Discard it on navigation so revisiting an older history key cannot revive it.
+  if (searchDraft.locationKey !== location.key) {
+    setSearchDraft({ locationKey: location.key, value: searchParams.get("search") || "" });
+  }
+  const searchText = searchDraft.locationKey === location.key
+    ? searchDraft.value : searchParams.get("search") || "";
+  const loading = completedQuery !== queryString;
 
   useEffect(() => {
     const serial = requestSerial.current + 1;
@@ -59,35 +74,49 @@ export default function AdvisingStudentsPage() {
         }
       })
       .finally(() => {
-        if (requestSerial.current === serial) setLoading(false);
+        if (requestSerial.current === serial) setCompletedQuery(queryString);
       });
+    return () => { requestSerial.current += 1; };
   }, [queryString]);
 
-  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  useEffect(() => () => clearTimeout(searchTimer.current), [location.key]);
 
   const updateParam = (key, value) => {
-    setLoading(true);
     // Start from the address as it is right now, not from the render this
     // function came from: the delayed search update runs from an older render
     // and would otherwise overwrite a filter chosen in the meantime.
     const next = new URLSearchParams(window.location.search);
+    const previous = next.toString();
+    clearTimeout(searchTimer.current);
+    // A filter selection also commits pending typing, so closing the debounce
+    // on this navigation does not silently discard the user's search.
+    const search = key === "search" ? value : searchText.trim();
+    if (search) next.set("search", search);
+    else next.delete("search");
     if (value) next.set(key, value);
     else next.delete(key);
+    if (next.toString() === previous) return;
+    requestSerial.current += 1;
     setSearchParams(next, { replace: true });
   };
 
   const handleSearchChange = (event) => {
     const value = event.target.value;
-    setSearchText(value);
+    setSearchDraft({ locationKey: location.key, value });
     clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => updateParam("search", value.trim()), SEARCH_DELAY_MS);
+    const address = `${window.location.pathname}${window.location.search}`;
+    searchTimer.current = setTimeout(() => {
+      if (`${window.location.pathname}${window.location.search}` !== address) return;
+      updateParam("search", value.trim());
+    }, SEARCH_DELAY_MS);
   };
 
   const clearFilters = () => {
+    if (!FILTER_KEYS.some((key) => searchParams.get(key))) return;
     clearTimeout(searchTimer.current);
-    setSearchText("");
-    setLoading(true);
-    setSearchParams({}, { replace: true });
+    requestSerial.current += 1;
+    const search = searchText.trim();
+    setSearchParams(search ? { search } : {}, { replace: true });
   };
 
   const active = readParams(searchParams);
@@ -97,58 +126,50 @@ export default function AdvisingStudentsPage() {
   const me = options?.advisors.find((advisor) => advisor.isMe);
   const academicTerm = result?.academicTerm;
   const summary = result?.summary;
+  const activeFilters = FILTER_KEYS.filter((key) => active[key]);
+  const filterValueLabel = (key) => {
+    const value = active[key];
+    if (key === "major") return value.toUpperCase();
+    if (key === "advisor") {
+      if (value === "me") return "My assigned students";
+      if (value === "unassigned") return "Not assigned";
+      return options?.advisors.find((advisor) => advisor.id === value)?.fullName || "Selected advisor";
+    }
+    if (key === "pendingRequestType" && value === "NONE") return "No pending requests";
+    const optionGroups = {
+      advisingReason: options?.advisingReasons,
+      scheduleStatus: options?.scheduleStatuses,
+      pendingRequestType: options?.pendingRequestTypes,
+    };
+    return optionGroups[key]?.find((option) => option.value === value)?.label
+      || value.replaceAll("_", " ").toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  };
 
   return (
     <AppPageShell
       eyebrow="ADVISING"
-      title="Advising students."
-      description="All advising students, including those assigned to other Advisors. Workflow status is calculated from each student's schedule and pending requests for the current term. Search and filter the list, then open a student to see their advising details."
+      title="Advising students"
+      description="Find an advising student and continue their schedule. Filter to your assigned students when you want to focus on your own caseload."
       backTo="/home"
       backLabel="Home"
       wide
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
 
-      {summary ? (
-        <div className="stat-row" aria-label="Summary">
-          <div className="stat-tile">
-            <p className="detail-label">Advising students</p>
-            <p className="detail-value">{result.total}</p>
-          </div>
-          {summary.assignedToMe > 0 ? (
-            <div className="stat-tile">
-              <p className="detail-label">Assigned to me</p>
-              <p className="detail-value">{summary.assignedToMe}</p>
-            </div>
-          ) : null}
-          <div className="stat-tile">
-            <p className="detail-label">Waiting on a step</p>
-            <p className="detail-value">{summary.waitingOnStep}</p>
-          </div>
-          <div className="stat-tile">
-            <p className="detail-label">Without an advisor</p>
-            <p className="detail-value">{summary.withoutAdvisor}</p>
-          </div>
-          <div className="stat-tile">
-            <p className="detail-label">Current term</p>
-            <p className="detail-value">
-              {academicTerm ? `${seasonLabel(academicTerm.season)} ${academicTerm.academicYear}` : "None"}
-            </p>
-          </div>
-        </div>
-      ) : null}
+      {summary ? <div className="directory-context-line"><span>{result.total} advising students</span><span>{summary.assignedToMe} assigned to you</span><span>{summary.waitingOnStep} awaiting a step</span>{academicTerm ? <span>{seasonLabel(academicTerm.season)} {academicTerm.academicYear}</span> : null}</div> : null}
 
-      <section className="admin-panel coordinator-filters" aria-label="Search and filter advising students">
+      <div className="directory-search-toolbar" aria-label="Search and filter advising students">
         <label className="coordinator-search">
           Search students
           <input
             type="search"
             value={searchText}
             onChange={handleSearchChange}
-            placeholder="Student ID (e.g. 61-10004), full name or GUC email"
+            placeholder="Student ID, name or email"
           />
         </label>
-
+        <FilterPanel activeCount={activeFilters.length} onReset={clearFilters}>
+        <div className="coordinator-filters">
         <label>
           Advisor
           <select value={active.advisor || ""} onChange={(event) => updateParam("advisor", event.target.value)}>
@@ -214,12 +235,10 @@ export default function AdvisingStudentsPage() {
           </select>
         </label>
 
-        <div className="filter-clear">
-          <button className="secondary-button" type="button" onClick={clearFilters} disabled={!hasFilters}>
-            Clear filters
-          </button>
         </div>
-      </section>
+        </FilterPanel>
+      </div>
+      {activeFilters.length ? <div className="directory-active-filters" aria-label="Applied filters"><span>Filtered by</span>{activeFilters.map((key) => <button key={key} type="button" onClick={() => updateParam(key, "")} aria-label={`Remove ${FILTER_LABELS[key]} filter`}>{FILTER_LABELS[key]}: {filterValueLabel(key)} <span aria-hidden="true">×</span></button>)}</div> : null}
 
       <section className="admin-panel table-panel coordinator-table-panel">
         <div className="directory-summary">
@@ -255,8 +274,6 @@ export default function AdvisingStudentsPage() {
                   <th scope="col">Major</th>
                   <th scope="col">Assigned advisor</th>
                   <th scope="col">Workflow status</th>
-                  <th scope="col">Blocking step</th>
-                  <th scope="col">Last update</th>
                   <th scope="col"><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
@@ -272,7 +289,6 @@ export default function AdvisingStudentsPage() {
                           {student.fullName}
                         </Link>
                         <span className="cell-secondary mono">{student.studentId}</span>
-                        <span className="cell-secondary">{student.email}</span>
                       </td>
                       <td className="cell-nowrap">
                         <span className="cell-primary">{student.major}</span>
@@ -285,7 +301,6 @@ export default function AdvisingStudentsPage() {
                               {student.advisor.fullName}
                               {student.isMyStudent ? <span className="mine-badge">You</span> : null}
                             </span>
-                            <span className="cell-secondary">{student.advisor.email}</span>
                           </>
                         ) : (
                           <span className="cell-muted">Not assigned</span>
@@ -295,38 +310,17 @@ export default function AdvisingStudentsPage() {
                         <span className={`status-badge workflow-${student.workflow.status.toLowerCase()}`}>
                           {student.workflow.label}
                         </span>
-                      </td>
-                      <td>
                         {student.workflow.blockingStep ? (
                           <>
-                            <span className="waiting-on">
+                            <span className="cell-secondary waiting-on">
                               Waiting on {WAITING_ON_LABELS[student.workflow.waitingOn] || "—"}
                             </span>
-                            <span className="cell-secondary">{student.workflow.blockingStep}</span>
                           </>
-                        ) : (
-                          <span className="cell-muted">Nothing blocking</span>
-                        )}
-                      </td>
-                      <td className="cell-nowrap">
-                        {student.lastUpdatedAt ? (
-                          <time dateTime={student.lastUpdatedAt} title={formatDateTime(student.lastUpdatedAt)}>
-                            <span className="cell-primary">{formatRelative(student.lastUpdatedAt)}</span>
-                            <span className="cell-secondary">{formatDateTime(student.lastUpdatedAt)}</span>
-                          </time>
-                        ) : (
-                          <span className="cell-muted">—</span>
-                        )}
+                        ) : null}
                       </td>
                       <td className="cell-action">
                         <Link className="text-link" to={detailsLink} state={{ from: location.search }}>
-                          Open details <span aria-hidden="true">→</span>
-                        </Link>
-                        <Link
-                          className="text-link"
-                          to={`/advising/students/${student.studentId}/academic-history`}
-                        >
-                          Academic history <span aria-hidden="true">→</span>
+                          Details <span aria-hidden="true">→</span>
                         </Link>
                         {student.schedule &&
                         ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (

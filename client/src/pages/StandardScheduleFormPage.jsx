@@ -341,7 +341,7 @@ export default function StandardScheduleFormPage() {
       {feedback ? <div className={`feedback feedback-${feedback.type}`} role="alert" style={{ marginBottom: 18 }}>{feedback.text}</div> : null}
 
       {isEditing && assignedStudentsCount > 0 ? (
-        <div className="admin-panel" style={{ marginBottom: 18, borderLeft: "4px solid #ffc107" }}>
+        <div className="admin-panel" style={{ marginBottom: 18, borderLeft: "4px solid var(--ui-accent)" }}>
           <strong>Assigned to {assignedStudentsCount} student(s).</strong>
           <p className="admin-hint" style={{ marginBottom: 0 }}>
             The academic term, cohort, publication status, selected offerings, and group numbers are locked while these schedules exist. The title may still be changed.
@@ -390,7 +390,7 @@ export default function StandardScheduleFormPage() {
             <div>
               <h2 style={{ fontSize: "1.1rem", margin: 0 }}>Selected course offerings</h2>
               <p className="admin-hint" style={{ margin: "4px 0 0" }}>
-                {resolvedSelectedCourses.length} selected · {totalCreditHours} credit hours. Each course is identified by its course offering ID.
+                {resolvedSelectedCourses.length} selected · {totalCreditHours} credit hours. Choose the teaching groups for each course below.
               </p>
             </div>
           </div>
@@ -419,7 +419,7 @@ export default function StandardScheduleFormPage() {
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
                     <div>
                       <strong>{courseName}</strong>{course.name ? " · " + course.name : ""}
-                      <div className="admin-hint">Course offering ID: {entry.courseOfferingId} · {entry.creditHours} credit hours</div>
+                      <div className="admin-hint">{entry.creditHours} credit hours</div>
                     </div>
                     <button type="button" className="secondary-button" onClick={() => setSelectedCourses((current) => current.filter((item) => item.courseOfferingId !== entry.courseOfferingId))}>Remove</button>
                   </div>
@@ -481,7 +481,7 @@ export default function StandardScheduleFormPage() {
                   <span style={{ flex: 1 }}>
                     <strong>{course.code || "Unknown course"}</strong>{course.name ? " · " + course.name : ""}
                     <span className="admin-hint" style={{ display: "block" }}>
-                      Offering ID {id} · {course.creditHours || 0} credit hours
+                      {course.creditHours || 0} credit hours · Study group {form.groupNumber}
                       {needsLecture && !lectureExists ? " · No lecture group matching study group " + form.groupNumber : ""}
                     </span>
                   </span>
@@ -493,11 +493,11 @@ export default function StandardScheduleFormPage() {
         </section>
 
         {formError ? <div className="admin-hint" style={{ marginBottom: 16 }}>Before saving: {formError}</div> : null}
-        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <div className="form-actions">
+          <button type="button" className="secondary-button" onClick={() => navigate("/coordinator/standard-schedules")}>Cancel</button>
           <button type="submit" className="primary-button" disabled={submitting || loadingOfferings || !offeringsReady || clashes.length > 0 || Boolean(formError)}>
             {submitting ? "Saving template…" : isEditing ? "Save changes" : "Create standard template"}
           </button>
-          <button type="button" className="secondary-button" onClick={() => navigate("/coordinator/standard-schedules")}>Cancel</button>
         </div>
       </form>
     </AppPageShell>

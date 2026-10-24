@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "test:req22": "node testSuiteCourseOfferingGroups.mjs",
+    "test:workspace": "node testSuiteWorkspaceUi.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
