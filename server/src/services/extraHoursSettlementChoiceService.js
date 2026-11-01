@@ -8,17 +8,21 @@ const httpError = (statusCode, message) => {
   return error;
 };
 
-const getActiveAdvisingStudent = async (viewer) => {
+const getActiveAdvisingStudent = async (viewer, session = null) => {
   if (viewer?.role !== "STUDENT") {
     throw httpError(403, "Only an Advising Student can choose an extra-hours settlement path.");
   }
 
-  const user = await User.findById(viewer.id).select("role accountStatus").lean();
+  let userQuery = User.findById(viewer.id).select("role accountStatus");
+  if (session) userQuery = userQuery.session(session);
+  const user = await userQuery.lean();
   if (!user || user.role !== "STUDENT" || user.accountStatus !== "ACTIVE") {
     throw httpError(403, "An active Student account is required.");
   }
 
-  const student = await Student.findOne({ user: user._id }).select("_id studentType").lean();
+  let studentQuery = Student.findOne({ user: user._id }).select("_id studentType");
+  if (session) studentQuery = studentQuery.session(session);
+  const student = await studentQuery.lean();
   if (!student) throw httpError(404, "No student profile is linked to this account.");
   if (student.studentType !== "ADVISING") {
     throw httpError(403, "Extra-hours settlement choices are available to Advising Students only.");
@@ -96,6 +100,7 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
 };
 
 module.exports = {
+  getActiveAdvisingStudent,
   getMyExtraHoursRequestsAwaitingChoice,
   chooseExtraHoursSettlementIntent,
 };

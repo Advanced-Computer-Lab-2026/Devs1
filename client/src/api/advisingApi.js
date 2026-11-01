@@ -134,6 +134,12 @@ export const saveMyExtraHoursSettlementChoice = (requestId, settlementIntent) =>
     settlementIntent,
   });
 
+// Requirement 91: execute an approved pay-now request with the wallet or sandbox gateway.
+export const payMyExtraHoursRequest = (requestId, method) =>
+  api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/payment`, {
+    method,
+  });
+
 // Requirement 57. Without a student ID the signed-in advising student's own
 // preferences are returned; the server rejects any other combination.
 const preferencesPath = (studentId) =>

@@ -2,6 +2,7 @@ const {
   getMyExtraHoursRequestsAwaitingChoice,
   chooseExtraHoursSettlementIntent,
 } = require("../services/extraHoursSettlementChoiceService");
+const { payForExtraHoursRequest } = require("../services/extraHoursPaymentService");
 
 const listMyExtraHoursRequestsAwaitingChoice = async (req, res) => {
   try {
@@ -34,7 +35,29 @@ const saveMyExtraHoursSettlementChoice = async (req, res) => {
   }
 };
 
+const payMyExtraHoursRequest = async (req, res) => {
+  try {
+    const payment = await payForExtraHoursRequest(
+      req.user,
+      req.params.requestId,
+      req.body.method
+    );
+    return res.status(200).json({
+      message: payment.method === "WALLET"
+        ? "The approved extra-hours request was paid from your wallet."
+        : "The sandbox gateway confirmed payment. No payment credentials were collected or stored.",
+      payment,
+    });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to pay extra-hours request:", error);
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to complete the extra-hours payment.",
+    });
+  }
+};
+
 module.exports = {
   listMyExtraHoursRequestsAwaitingChoice,
   saveMyExtraHoursSettlementChoice,
+  payMyExtraHoursRequest,
 };

@@ -164,6 +164,13 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 91: accept only the payment method; payment data is server-owned.
+  validateExtraHoursPaymentBody: runValidation(
+    Joi.object({
+      method: Joi.string().valid("WALLET", "GATEWAY").required(),
+    }).required(),
+    "body"
+  ),
   validateAdvisingCourseParams: runValidation(
     Joi.object({
       studentId: studentId.required(),

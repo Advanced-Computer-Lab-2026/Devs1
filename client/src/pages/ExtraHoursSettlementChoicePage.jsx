@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   getMyExtraHoursRequestsAwaitingChoice,
+  payMyExtraHoursRequest,
   saveMyExtraHoursSettlementChoice,
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -24,6 +25,7 @@ export default function ExtraHoursSettlementChoicePage() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingRequestId, setSavingRequestId] = useState("");
+  const [processingPaymentRequestId, setProcessingPaymentRequestId] = useState("");
   const [message, setMessage] = useState("");
   const [feedback, setFeedback] = useState(null);
 
@@ -43,7 +45,7 @@ export default function ExtraHoursSettlementChoicePage() {
   }, []);
 
   const handleChoose = async (request, settlementIntent) => {
-    if (savingRequestId) return;
+    if (savingRequestId || processingPaymentRequestId) return;
     setSavingRequestId(request.requestId);
     setFeedback(null);
     try {
@@ -62,6 +64,24 @@ export default function ExtraHoursSettlementChoicePage() {
       });
     } finally {
       setSavingRequestId("");
+    }
+  };
+
+  const handlePayment = async (request, method) => {
+    if (savingRequestId || processingPaymentRequestId) return;
+    setProcessingPaymentRequestId(request.requestId);
+    setFeedback(null);
+    try {
+      const response = await payMyExtraHoursRequest(request.requestId, method);
+      setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
+      setFeedback({ type: "success", text: response.data.message });
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to complete the extra-hours payment."),
+      });
+    } finally {
+      setProcessingPaymentRequestId("");
     }
   };
 
@@ -89,6 +109,8 @@ export default function ExtraHoursSettlementChoicePage() {
         {requests.map((request) => {
           const term = request.academicTerm;
           const saving = savingRequestId === request.requestId;
+          const processingPayment = processingPaymentRequestId === request.requestId;
+          const busy = Boolean(savingRequestId || processingPaymentRequestId);
           return (
             <section className="admin-panel extra-hours-choice-card" key={request.requestId}>
               <div className="panel-header">
@@ -122,7 +144,7 @@ export default function ExtraHoursSettlementChoicePage() {
                     className={request.settlementIntent === choice.value ? "primary-button" : "secondary-button"}
                     type="button"
                     key={choice.value}
-                    disabled={Boolean(savingRequestId)}
+                    disabled={busy}
                     aria-pressed={request.settlementIntent === choice.value}
                     onClick={() => handleChoose(request, choice.value)}
                   >
@@ -130,6 +152,29 @@ export default function ExtraHoursSettlementChoicePage() {
                   </button>
                 ))}
               </div>
+              {request.settlementIntent === "PAY_NOW" ? (
+                <div className="extra-hours-payment-methods" aria-label="Pay approved extra-hours request">
+                  <p className="detail-note">Choose how to pay {formatCurrency(request.totalCost)}. The sandbox gateway does not request or store card numbers, CVVs, or gateway passwords.</p>
+                  <div className="extra-hours-payment-method-actions">
+                    <button
+                      className="primary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handlePayment(request, "WALLET")}
+                    >
+                      {processingPayment ? "Processing payment..." : "Pay from wallet"}
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handlePayment(request, "GATEWAY")}
+                    >
+                      {processingPayment ? "Processing payment..." : "Pay via sandbox gateway"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <p className="detail-note extra-hours-choice-note">
                 Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses.
               </p>

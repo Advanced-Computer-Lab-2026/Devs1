@@ -28,6 +28,7 @@ const { createRemovalRequest } = require("../controllers/mandatoryCourseRemovalC
 const {
   listMyExtraHoursRequestsAwaitingChoice,
   saveMyExtraHoursSettlementChoice,
+  payMyExtraHoursRequest,
 } = require("../controllers/extraHoursSettlementChoiceController");
 const {
   validateAdvisingListQuery,
@@ -47,6 +48,7 @@ const {
   validateAddBachelorOfferingBody,
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
+  validateExtraHoursPaymentBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -98,6 +100,15 @@ router.patch(
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
   saveMyExtraHoursSettlementChoice
+);
+// Requirement 91: execute a wallet or sandbox-gateway payment only for the
+// signed-in Advising Student's approved pay-now request.
+router.post(
+  "/me/extra-hours-requests/:requestId/payment",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validateExtraHoursPaymentBody,
+  payMyExtraHoursRequest
 );
 
 // Requirement 57: signed-in advising student views/submits their scheduling preferences.
