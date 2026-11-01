@@ -21,6 +21,19 @@
 }
 .extra-hours-choice-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .extra-hours-choice-actions button { min-height: 42px; }
+.extra-hours-choice-actions .extra-hours-pay-now-choice,
+.extra-hours-choice-actions .extra-hours-installment-choice {
+  flex: 1 1 260px; min-height: 44px; margin: 0; padding: 11px 16px; border: 1px solid transparent;
+  border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; transition: filter .15s ease, box-shadow .15s ease;
+}
+.extra-hours-choice-actions .extra-hours-pay-now-choice { background: #a6c9ce; color: #071719; }
+.extra-hours-choice-actions .extra-hours-installment-choice { border-color: #d7dfe3; background: #fff; color: #1d292d; }
+.extra-hours-choice-actions .extra-hours-pay-now-choice:hover:not(:disabled) { filter: none; }
+.extra-hours-choice-actions .extra-hours-installment-choice:hover:not(:disabled) { filter: brightness(.94); }
+.extra-hours-choice-actions .extra-hours-pay-now-choice:focus-visible,
+.extra-hours-choice-actions .extra-hours-installment-choice:focus-visible { outline: 3px solid var(--ui-accent, #28bdd2); outline-offset: 2px; }
+.extra-hours-choice-actions .extra-hours-pay-now-choice:disabled,
+.extra-hours-choice-actions .extra-hours-installment-choice:disabled { cursor: wait; opacity: .65; }
 .extra-hours-payment-methods { display: grid; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .extra-hours-payment-methods > p { margin: 0; }
 .extra-hours-payment-method-actions { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -165,14 +165,14 @@ export default function ExtraHoursSettlementChoicePage() {
               <div className="extra-hours-choice-actions" aria-label="Choose a settlement path">
                 {CHOICES.map((choice) => (
                   <button
-                    className={request.settlementIntent === choice.value ? "primary-button" : "secondary-button"}
+                    className={choice.value === "PAY_NOW" ? "extra-hours-pay-now-choice" : "extra-hours-installment-choice"}
                     type="button"
                     key={choice.value}
                     disabled={busy}
                     aria-pressed={request.settlementIntent === choice.value}
                     onClick={() => handleChoose(request, choice.value)}
                   >
-                    {saving ? "Saving choice..." : request.settlementIntent === choice.value ? `Selected: ${choice.label}` : choice.label}
+                    {saving ? "Saving choice..." : choice.label}
                   </button>
                 ))}
               </div>
