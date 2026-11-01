@@ -7,6 +7,7 @@ import {
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
+import ExtraHoursPaymentWindow from "./ExtraHoursPaymentWindow";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./extraHoursSettlement.css";
 
@@ -26,6 +27,8 @@ export default function ExtraHoursSettlementChoicePage() {
   const [loading, setLoading] = useState(true);
   const [savingRequestId, setSavingRequestId] = useState("");
   const [processingPaymentRequestId, setProcessingPaymentRequestId] = useState("");
+  const [payNowRequest, setPayNowRequest] = useState(null);
+  const [paymentFailureOpen, setPaymentFailureOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [feedback, setFeedback] = useState(null);
 
@@ -46,6 +49,11 @@ export default function ExtraHoursSettlementChoicePage() {
 
   const handleChoose = async (request, settlementIntent) => {
     if (savingRequestId || processingPaymentRequestId) return;
+    if (settlementIntent === "PAY_NOW" && request.settlementIntent === "PAY_NOW") {
+      setPayNowRequest(request);
+      setPaymentFailureOpen(false);
+      return;
+    }
     setSavingRequestId(request.requestId);
     setFeedback(null);
     try {
@@ -53,6 +61,10 @@ export default function ExtraHoursSettlementChoicePage() {
       setRequests((current) => current.map((item) =>
         item.requestId === request.requestId ? response.data.request : item
       ));
+      if (settlementIntent === "PAY_NOW") {
+        setPayNowRequest(response.data.request);
+        setPaymentFailureOpen(false);
+      }
       setFeedback({
         type: "success",
         text: `${response.data.message} This records your preferred path only; it does not process a payment or add a charge.`,
@@ -74,8 +86,13 @@ export default function ExtraHoursSettlementChoicePage() {
     try {
       const response = await payMyExtraHoursRequest(request.requestId, method);
       setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
+      setPayNowRequest(null);
       setFeedback({ type: "success", text: response.data.message });
     } catch (error) {
+      if (method === "WALLET" && error.response?.status === 402) {
+        setPaymentFailureOpen(true);
+        return;
+      }
       setFeedback({
         type: "error",
         text: getApiErrorMessage(error, "Unable to complete the extra-hours payment."),
@@ -83,6 +100,14 @@ export default function ExtraHoursSettlementChoicePage() {
     } finally {
       setProcessingPaymentRequestId("");
     }
+  };
+
+  const openCardCheckout = (request) => {
+    window.open(
+      `/my/extra-hours-payment/${encodeURIComponent(request.requestId)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
   return (
@@ -109,8 +134,13 @@ export default function ExtraHoursSettlementChoicePage() {
         {requests.map((request) => {
           const term = request.academicTerm;
           const saving = savingRequestId === request.requestId;
-          const processingPayment = processingPaymentRequestId === request.requestId;
           const busy = Boolean(savingRequestId || processingPaymentRequestId);
+          const retryableGateway = ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
+            request.settlementOption === "GATEWAY" &&
+            ["FAILED", "CANCELLED"].includes(request.lastPaymentAttempt?.status);
+          const statusLabel = retryableGateway
+            ? `Gateway payment ${request.settlementStatus.toLowerCase()}`
+            : "Awaiting payment choice";
           return (
             <section className="admin-panel extra-hours-choice-card" key={request.requestId}>
               <div className="panel-header">
@@ -121,7 +151,9 @@ export default function ExtraHoursSettlementChoicePage() {
                     {request.decidedAt ? ` · Approved ${formatDateTime(request.decidedAt)}` : ""}
                   </p>
                 </div>
-                <span className="status-badge workflow-awaiting_payment_choice">Awaiting payment choice</span>
+                <span className={`status-badge ${retryableGateway ? `workflow-${request.settlementStatus.toLowerCase()}` : "workflow-awaiting_payment_choice"}`}>
+                  {statusLabel}
+                </span>
               </div>
               <div className="extra-hours-choice-items">
                 {request.requestedItems.map((item, index) => (
@@ -138,50 +170,56 @@ export default function ExtraHoursSettlementChoicePage() {
                 <span>{request.totalRequestedHours} extra hours</span>
                 <strong>{formatCurrency(request.totalCost)}</strong>
               </div>
-              <div className="extra-hours-choice-actions" aria-label="Choose a settlement path">
-                {CHOICES.map((choice) => (
+              {retryableGateway ? (
+                <div className="extra-hours-choice-actions" aria-label="Retry gateway payment">
                   <button
-                    className={request.settlementIntent === choice.value ? "primary-button" : "secondary-button"}
+                    className="extra-hours-pay-now-choice"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => openCardCheckout(request)}
+                  >
+                    Retry gateway payment
+                  </button>
+                </div>
+              ) : (
+                <div className="extra-hours-choice-actions" aria-label="Choose a settlement path">
+                  {CHOICES.map((choice) => (
+                  <button
+                    className={choice.value === "PAY_NOW" ? "extra-hours-pay-now-choice" : "extra-hours-installment-choice"}
                     type="button"
                     key={choice.value}
                     disabled={busy}
                     aria-pressed={request.settlementIntent === choice.value}
                     onClick={() => handleChoose(request, choice.value)}
                   >
-                    {saving ? "Saving choice..." : request.settlementIntent === choice.value ? `Selected: ${choice.label}` : choice.label}
+                    {saving ? "Saving choice..." : choice.label}
                   </button>
-                ))}
-              </div>
-              {request.settlementIntent === "PAY_NOW" ? (
-                <div className="extra-hours-payment-methods" aria-label="Pay approved extra-hours request">
-                  <p className="detail-note">Choose how to pay {formatCurrency(request.totalCost)}. The sandbox gateway does not request or store card numbers, CVVs, or gateway passwords.</p>
-                  <div className="extra-hours-payment-method-actions">
-                    <button
-                      className="primary-button"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handlePayment(request, "WALLET")}
-                    >
-                      {processingPayment ? "Processing payment..." : "Pay from wallet"}
-                    </button>
-                    <button
-                      className="secondary-button"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handlePayment(request, "GATEWAY")}
-                    >
-                      {processingPayment ? "Processing payment..." : "Pay via sandbox gateway"}
-                    </button>
-                  </div>
+                  ))}
                 </div>
-              ) : null}
+              )}
               <p className="detail-note extra-hours-choice-note">
-                Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses.
+                {retryableGateway
+                  ? "The previous local gateway attempt did not complete. Retry it from the sandbox checkout; no card details are sent or stored."
+                  : "Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses."}
               </p>
             </section>
           );
         })}
       </div>
+      {payNowRequest ? (
+        <ExtraHoursPaymentWindow
+          request={payNowRequest}
+          onClose={() => {
+            setPayNowRequest(null);
+            setPaymentFailureOpen(false);
+          }}
+          onPayWithWallet={() => handlePayment(payNowRequest, "WALLET")}
+          onPayWithCard={() => openCardCheckout(payNowRequest)}
+          busy={processingPaymentRequestId === payNowRequest.requestId}
+          insufficientBalance={paymentFailureOpen}
+          onCloseInsufficientBalance={() => setPaymentFailureOpen(false)}
+        />
+      ) : null}
     </AppPageShell>
   );
 }

@@ -49,7 +49,19 @@ const toChoiceRequest = (request) => ({
   decisionNote: request.decisionNote || "",
   decidedAt: request.decidedAt || null,
   settlementStatus: request.settlementStatus,
+  settlementOption: request.settlementOption || null,
   settlementIntent: request.settlementIntent || null,
+  lastPaymentAttempt: (request.paymentAttempts || []).length
+    ? (() => {
+      const attempt = request.paymentAttempts[request.paymentAttempts.length - 1];
+      return {
+        method: attempt.method,
+        status: attempt.status,
+        transactionReference: attempt.transactionReference || null,
+        attemptedAt: attempt.attemptedAt || null,
+      };
+    })()
+    : null,
 });
 
 const getMyExtraHoursRequestsAwaitingChoice = async (viewer) => {
@@ -58,7 +70,13 @@ const getMyExtraHoursRequestsAwaitingChoice = async (viewer) => {
     student: student._id,
     requestStatus: "OPEN",
     decisionStatus: "APPROVED",
-    settlementStatus: "AWAITING_PAYMENT_CHOICE",
+    $or: [
+      { settlementStatus: "AWAITING_PAYMENT_CHOICE" },
+      {
+        settlementStatus: { $in: ["FAILED", "CANCELLED"] },
+        settlementOption: "GATEWAY",
+      },
+    ],
   })
     .populate("academicTerm", "academicYear season")
     .populate("requestedItems.course", "code name")

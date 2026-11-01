@@ -21,15 +21,93 @@
 }
 .extra-hours-choice-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .extra-hours-choice-actions button { min-height: 42px; }
+.extra-hours-choice-actions .extra-hours-pay-now-choice,
+.extra-hours-choice-actions .extra-hours-installment-choice {
+  flex: 1 1 260px; min-height: 44px; margin: 0; padding: 11px 16px; border: 1px solid transparent;
+  border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer; transition: filter .15s ease, box-shadow .15s ease;
+}
+.extra-hours-choice-actions .extra-hours-pay-now-choice { background: #a6c9ce; color: #071719; }
+.extra-hours-choice-actions .extra-hours-installment-choice { border-color: #d7dfe3; background: #fff; color: #1d292d; }
+.extra-hours-choice-actions .extra-hours-pay-now-choice:hover:not(:disabled) { filter: none; }
+.extra-hours-choice-actions .extra-hours-installment-choice:hover:not(:disabled) { filter: brightness(.94); }
+.extra-hours-choice-actions .extra-hours-pay-now-choice:focus-visible,
+.extra-hours-choice-actions .extra-hours-installment-choice:focus-visible { outline: 3px solid var(--ui-accent, #28bdd2); outline-offset: 2px; }
+.extra-hours-choice-actions .extra-hours-pay-now-choice:disabled,
+.extra-hours-choice-actions .extra-hours-installment-choice:disabled { cursor: wait; opacity: .65; }
 .extra-hours-payment-methods { display: grid; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .extra-hours-payment-methods > p { margin: 0; }
 .extra-hours-payment-method-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .extra-hours-payment-method-actions button { min-height: 42px; }
 .extra-hours-choice-note { margin: 0; }
+.extra-hours-choice-card .workflow-failed,
+.extra-hours-choice-card .workflow-cancelled,
+.extra-hours-card-demo-summary .workflow-failed,
+.extra-hours-card-demo-summary .workflow-cancelled { background: #fce8e8; color: #b42318; }
+.extra-hours-pay-window-backdrop { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 16px; background: rgba(5, 20, 22, .62); }
+.extra-hours-pay-window {
+  position: relative; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; margin: 0;
+  border: 1px solid var(--ui-line); background: var(--ui-panel); color: var(--ui-text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .35);
+}
+.extra-hours-pay-window .panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.extra-hours-pay-window .panel-title { margin: 0; }
+.extra-hours-pay-request-summary { margin-top: 18px; }
+.extra-hours-pay-request-summary h3,
+.extra-hours-payment-choice h3 { margin: 0 0 12px; font-size: 1rem; }
+.extra-hours-pay-course-list { display: grid; gap: 9px; }
+.extra-hours-pay-course { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px; border: 1px solid var(--ui-line); border-radius: 10px; background: var(--ui-panel-raised); }
+.extra-hours-pay-course > div:first-child { display: grid; gap: 3px; }
+.extra-hours-pay-course-name { color: var(--ui-muted); font-size: .86rem; }
+.extra-hours-pay-course-costs { display: flex; align-items: center; justify-content: flex-end; gap: 16px; text-align: right; }
+.extra-hours-pay-total { display: flex; justify-content: space-between; gap: 16px; margin-top: 12px; padding: 14px 12px; border-top: 1px solid var(--ui-line); font-size: 1.05rem; }
+.extra-hours-payment-choice { margin-top: 20px; }
+.extra-hours-payment-method-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.extra-hours-payment-method-card { display: flex; align-items: center; gap: 14px; min-height: 82px; padding: 15px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel-raised); color: var(--ui-text); text-align: left; cursor: pointer; font: inherit; }
+.extra-hours-payment-method-card:hover:not(:disabled) { border-color: var(--ui-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-accent) 18%, transparent); }
+.extra-hours-payment-method-card:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 2px; }
+.extra-hours-payment-method-card:disabled { opacity: .65; cursor: wait; }
+.extra-hours-payment-method-card > span { display: grid; gap: 4px; }
+.extra-hours-payment-method-card small { color: var(--ui-muted); }
+.extra-hours-payment-icon { flex: 0 0 36px; width: 36px; height: 36px; color: var(--ui-accent); }
+.extra-hours-payment-result-backdrop { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px; border-radius: inherit; background: rgba(5, 20, 22, .68); }
+.extra-hours-payment-result { display: grid; justify-items: center; gap: 14px; width: min(420px, 100%); padding: 28px; border-radius: 14px; background: var(--ui-panel); color: var(--ui-text); text-align: center; box-shadow: 0 20px 55px rgba(0, 0, 0, .35); }
+.extra-hours-payment-failed-icon { width: 54px; height: 54px; color: #dc2626; }
+.extra-hours-payment-result h3 { margin: 0; color: #c62828; font-size: 1.05rem; }
+.extra-hours-card-demo-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, .9fr); gap: 18px; align-items: start; }
+.extra-hours-card-demo-summary,
+.extra-hours-card-demo-checkout { min-width: 0; }
+.extra-hours-card-demo-item { display: flex; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--ui-line); }
+.extra-hours-card-demo-item > div:first-child { display: grid; gap: 3px; }
+.extra-hours-card-demo-brand { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--ui-line); }
+.extra-hours-card-demo-brand > div { display: grid; gap: 3px; }
+.extra-hours-card-demo-brand span { color: var(--ui-muted); font-size: .85rem; }
+.extra-hours-card-demo-form { display: grid; gap: 14px; margin-top: 16px; }
+.extra-hours-card-demo-form label { display: grid; gap: 7px; color: var(--ui-text); font-size: .85rem; font-weight: 650; }
+.extra-hours-card-demo-form input,
+.extra-hours-card-demo-form select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); font: inherit; }
+.extra-hours-card-demo-form input:focus-visible,
+.extra-hours-card-demo-form select:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 1px; }
+.extra-hours-card-demo-notice { margin: 0; padding: 11px 12px; border: 1px solid var(--ui-line); border-radius: 8px; color: var(--ui-muted); font-size: .82rem; line-height: 1.45; }
+.extra-hours-card-demo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.extra-hours-card-demo-submit { min-height: 46px; margin-top: 4px; }
+.extra-hours-card-demo-complete { display: grid; justify-items: center; gap: 12px; margin-top: 20px; text-align: center; }
+.extra-hours-card-demo-result-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; font-size: 1.8rem; font-weight: 800; }
+.extra-hours-card-demo-result-icon.is-success { background: #e7f7ed; color: #188344; }
+.extra-hours-card-demo-result-icon.is-failure { background: #fce8e8; color: #c62828; }
+.extra-hours-card-demo-complete button { min-height: 42px; padding: 9px 14px; border: 0; border-radius: 8px; cursor: pointer; }
+.extra-hours-card-demo-complete h2,
+.extra-hours-card-demo-complete p { margin: 0; }
+.extra-hours-card-demo-complete p { color: var(--ui-muted); line-height: 1.5; }
+.extra-hours-card-demo-complete .primary-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 14px; border-radius: 8px; text-decoration: none; }
 @media (max-width: 720px) {
   .extra-hours-choice-item { grid-template-columns: 1fr auto; }
   .extra-hours-choice-item > :nth-child(3) { grid-column: 1; }
   .extra-hours-choice-item > :nth-child(4) { grid-column: 2; grid-row: 2; }
   .extra-hours-choice-card > .panel-header { align-items: flex-start; flex-direction: column; }
   .extra-hours-payment-method-actions { align-items: stretch; flex-direction: column; }
+  .extra-hours-pay-course { align-items: flex-start; flex-direction: column; }
+  .extra-hours-pay-course-costs { width: 100%; justify-content: space-between; flex-wrap: wrap; text-align: left; }
+  .extra-hours-payment-method-grid,
+  .extra-hours-card-demo-layout { grid-template-columns: 1fr; }
 }
+@media (max-width: 480px) { .extra-hours-card-demo-row { grid-template-columns: 1fr; } }

@@ -2,7 +2,10 @@ const {
   getMyExtraHoursRequestsAwaitingChoice,
   chooseExtraHoursSettlementIntent,
 } = require("../services/extraHoursSettlementChoiceService");
-const { payForExtraHoursRequest } = require("../services/extraHoursPaymentService");
+const {
+  payForExtraHoursRequest,
+  simulateSandboxGatewayOutcome,
+} = require("../services/extraHoursPaymentService");
 
 const listMyExtraHoursRequestsAwaitingChoice = async (req, res) => {
   try {
@@ -56,8 +59,33 @@ const payMyExtraHoursRequest = async (req, res) => {
   }
 };
 
+const simulateMyExtraHoursGatewayOutcome = async (req, res) => {
+  try {
+    const payment = await simulateSandboxGatewayOutcome(
+      req.user,
+      req.params.requestId,
+      req.body.outcome,
+      req.body.previousAttemptReference || null
+    );
+    return res.status(200).json({
+      message: payment.outcome === "SUCCESS"
+        ? "Local sandbox simulation succeeded. No card data was sent or stored."
+        : payment.outcome === "FAILED"
+          ? "Local sandbox simulation failed. You can retry this gateway payment."
+          : "Local sandbox simulation was cancelled. You can retry this gateway payment.",
+      payment,
+    });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to simulate extra-hours gateway outcome:", error);
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to simulate the gateway payment.",
+    });
+  }
+};
+
 module.exports = {
   listMyExtraHoursRequestsAwaitingChoice,
   saveMyExtraHoursSettlementChoice,
   payMyExtraHoursRequest,
+  simulateMyExtraHoursGatewayOutcome,
 };

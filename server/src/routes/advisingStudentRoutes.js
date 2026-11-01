@@ -29,6 +29,7 @@ const {
   listMyExtraHoursRequestsAwaitingChoice,
   saveMyExtraHoursSettlementChoice,
   payMyExtraHoursRequest,
+  simulateMyExtraHoursGatewayOutcome,
 } = require("../controllers/extraHoursSettlementChoiceController");
 const {
   validateAdvisingListQuery,
@@ -49,6 +50,7 @@ const {
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
   validateExtraHoursPaymentBody,
+  validateSandboxGatewayOutcomeBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -109,6 +111,14 @@ router.post(
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursPaymentBody,
   payMyExtraHoursRequest
+);
+// Requirement 93: local-only simulator for failed/cancelled gateway retries.
+router.post(
+  "/me/extra-hours-requests/:requestId/gateway-sandbox-attempts",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validateSandboxGatewayOutcomeBody,
+  simulateMyExtraHoursGatewayOutcome
 );
 
 // Requirement 57: signed-in advising student views/submits their scheduling preferences.
