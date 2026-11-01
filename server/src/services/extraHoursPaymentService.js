@@ -66,9 +66,9 @@ const payForExtraHoursRequest = async (viewer, requestId, method) => {
         }
         walletBalance = updatedStudent.walletBalance;
       } else {
-        const charge = createSandboxCharge({ amount });
-        if (charge.status !== "SUCCESS" || charge.amount !== amount) {
-          throw httpError(502, "The sandbox gateway could not confirm this payment.");
+        const charge = await createSandboxCharge({ amount, requestId: String(request._id) });
+        if (charge.status !== "SUCCESS" || charge.amount !== amount || !charge.transactionReference) {
+          throw httpError(503, "A verified sandbox gateway is not configured. You can pay from your wallet instead.");
         }
         reference = charge.transactionReference;
       }
