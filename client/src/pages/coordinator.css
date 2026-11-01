@@ -225,3 +225,15 @@
   .slot-change-request-actions { justify-content: stretch; }
   .slot-change-request-actions button { width: 100%; }
 }
+
+/* Requirements 81 and 82: processing and reopening an advising schedule. */
+.schedule-processing-blockers,
+.schedule-processing-note,
+.schedule-processing-confirm {
+  display: grid; gap: 6px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--ui-line);
+  border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text);
+}
+.schedule-processing-blockers ul,
+.schedule-processing-panel .feedback ul { margin: 4px 0 0; padding-left: 18px; }
+.schedule-processing-blockers { border-color: rgba(234, 179, 8, .45); }
+.schedule-processing-confirm p { margin: 0; }

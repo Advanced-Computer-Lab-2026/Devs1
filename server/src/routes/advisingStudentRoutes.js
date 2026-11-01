@@ -26,6 +26,11 @@ const {
 } = require("../controllers/advisingStudentController");
 const { createRemovalRequest } = require("../controllers/mandatoryCourseRemovalController");
 const {
+  getProcessingStatus,
+  processSchedule,
+  reopenSchedule,
+} = require("../controllers/advisingScheduleProcessingController");
+const {
   listMyExtraHoursRequestsAwaitingChoice,
   saveMyExtraHoursSettlementChoice,
 } = require("../controllers/extraHoursSettlementChoiceController");
@@ -47,6 +52,8 @@ const {
   validateAddBachelorOfferingBody,
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
+  validateProcessScheduleBody,
+  validateReopenScheduleBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -148,6 +155,32 @@ router.post(
   validateAdvisingStudentParams,
   validateCreateAdvisingDraftBody,
   createStudentDraft
+);
+
+// Requirements 81 and 82: the current term's advising schedule can be processed
+// once nothing blocks it, and a processed schedule can be reopened with a reason.
+router.get(
+  "/:studentId/schedule/processing",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  getProcessingStatus
+);
+router.post(
+  "/:studentId/schedule/process",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateProcessScheduleBody,
+  processSchedule
+);
+router.post(
+  "/:studentId/schedule/reopen",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateReopenScheduleBody,
+  reopenSchedule
 );
 
 // Requirement 71: add a course without assigning or reserving activity slots.

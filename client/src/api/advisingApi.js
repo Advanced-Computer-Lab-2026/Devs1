@@ -149,3 +149,16 @@ export const submitSchedulingPreferences = (preferences, note, studentId) =>
 
 export const updateSchedulingPreferences = (preferences, note, studentId) =>
   api.put(preferencesPath(studentId), { preferences, note });
+
+// Requirements 81 and 82: the current term's advising schedule state, and what
+// blocks processing it.
+export const getScheduleProcessingStatus = (studentId) =>
+  api.get(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/processing`);
+
+// Requirement 81: finalize the schedule at the version that was reviewed.
+export const processAdvisingSchedule = (studentId, academicTerm, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/process`, { academicTerm, version });
+
+// Requirement 82: return a processed schedule to Draft with a required reason.
+export const reopenAdvisingSchedule = (studentId, academicTerm, version, reason) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/reopen`, { academicTerm, version, reason });

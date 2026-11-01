@@ -9,6 +9,7 @@ import AppPageShell from "./AppPageShell";
 import CourseDetailsModal from "./CourseDetailsModal";
 import ActivityGroupLabels from "./ActivityGroupLabels";
 import SlotChangeRequestForm from "./SlotChangeRequestForm";
+import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
 import "./schedule.css";
 import "./coordinator.css";
 
@@ -192,6 +193,8 @@ export default function SchedulePage() {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+  // Requirements 81 and 82: reload after the schedule is processed or reopened.
+  const [scheduleReload, setScheduleReload] = useState(0);
 
   useEffect(() => {
     if (!isStudent || user?.studentType) return undefined;
@@ -272,7 +275,7 @@ export default function SchedulePage() {
     return () => {
       cancelled = true;
     };
-  }, [isStudent, studentId]);
+  }, [isStudent, studentId, scheduleReload]);
 
   // Course details come from the course catalogue; the bachelor project has
   // its details in the summary row instead.
@@ -437,6 +440,13 @@ export default function SchedulePage() {
       )}
 
       {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
+
+      {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
+        <AdvisingScheduleProcessingPanel
+          studentId={studentId}
+          onChanged={() => setScheduleReload((value) => value + 1)}
+        />
+      )}
 
       {/* No Schedule Message */}
       {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
