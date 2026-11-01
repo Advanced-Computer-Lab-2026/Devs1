@@ -178,3 +178,50 @@
 .slot-comparison td div + div { margin-top: 6px; }
 .slot-comparison-error { margin-top: 16px; padding: 14px; border: 1px solid #be2d39; border-radius: 8px; }
 .slot-comparison .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border-color: var(--ui-line); }
+
+/* Requirement 40: the Advising Student's slot-change request form. */
+.slot-change-request-panel .panel-header { align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.slot-change-request-form,
+.slot-change-decision-form { display: grid; gap: 8px; margin-top: 12px; }
+.slot-change-request-form label,
+.slot-change-decision-form > label,
+.slot-change-decision-form legend { color: var(--ui-soft, #b9c1c1); font-size: 13px; font-weight: 650; }
+.slot-change-request-form select,
+.slot-change-request-form textarea,
+.slot-change-decision-form textarea {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 8px;
+  background: var(--ui-panel-raised); color: var(--ui-text); font: inherit;
+}
+.slot-change-request-form textarea,
+.slot-change-decision-form textarea { resize: vertical; }
+.slot-change-current {
+  display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--ui-line); border-radius: 8px;
+  background: var(--ui-panel-raised);
+}
+.slot-change-current ul { margin: 4px 0 0; padding-left: 18px; }
+.slot-change-note-count { justify-self: end; color: var(--ui-muted); font-size: 12px; }
+.slot-change-note-count.is-over { color: #fca5a5; }
+.slot-change-request-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.slot-change-request-actions .primary-button { width: auto; margin-top: 0; }
+/* Requirements 46 and 48: request details and the decision form. */
+.slot-change-details { width: min(820px, 100%); }
+.slot-change-details .slot-comparison { margin: 12px 0; padding: 14px; }
+.slot-change-details .slot-comparison table { min-width: 640px; }
+.slot-change-decision-form { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ui-line); }
+.slot-change-decision-form fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.slot-change-choice {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--ui-line);
+  border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); cursor: pointer;
+}
+.slot-change-choice input { margin-top: 3px; }
+.slot-change-choice .cell-secondary { display: block; }
+.slot-change-choice.is-unavailable { cursor: not-allowed; opacity: .6; }
+.slot-change-status-pending { background: rgba(234, 179, 8, .15); color: #ca8a04; }
+.slot-change-status-approved { background: rgba(86, 199, 160, .15); color: #2f9e7a; }
+.slot-change-status-rejected { background: rgba(239, 68, 68, .15); color: #dc4a4a; }
+.slot-change-status-withdrawn { background: rgba(148, 163, 184, .15); color: #7b8794; }
+.slot-change-open-button { width: auto; margin-top: 0; padding: 8px 14px; white-space: nowrap; }
+@media (max-width: 560px) {
+  .slot-change-request-actions { justify-content: stretch; }
+  .slot-change-request-actions button { width: 100%; }
+}

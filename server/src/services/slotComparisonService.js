@@ -1,21 +1,18 @@
 const SlotChangeRequest = require("../models/SlotChangeRequest");
 const Student = require("../models/Student");
-const Advisor = require("../models/Advisor");
-const AdvisorAssignment = require("../models/AdvisorAssignment");
 const Schedule = require("../models/Schedule");
 const CourseOffering = require("../models/CourseOffering");
 const BachelorOffering = require("../models/BachelorOffering");
-const { SlotChangeError } = require("./slotChangeService");
+const {
+  SlotChangeError,
+  COMPONENT_FIELDS,
+  assertAdvisorAssignedToStudent,
+} = require("./slotChangeService");
 const { mapOfferingGroup } = require("./courseOfferingService");
 const { timeToMinutes, overlaps } = require("../utils/timetable");
 
-const COMPONENT_FIELDS = {
-  LECTURE: "lectureGroupNumber",
-  TUTORIAL: "tutorialGroupNumber",
-  LAB: "labGroupNumber",
-};
-
 const fail = (message, status = 409) => { throw new SlotChangeError(message, status); };
+const withSession = (query, session) => (session ? query.session(session) : query);
 const mapGroups = (offering, major) => (offering.groups || [])
   .map((group) => mapOfferingGroup(group, offering.groups, offering.eligibleGroups))
   .filter((group) => !group.major || group.major === major);
@@ -24,39 +21,35 @@ const meetingsOverlap = (left, right) => left.day === right.day && overlaps(
   { start: timeToMinutes(right.startTime), end: timeToMinutes(right.endTime) }
 );
 
-// Comparison only: all rows of a logical group move together; no seats are reserved.
-const compareSlotChangeRequest = async (viewer, requestId) => {
-  if (!viewer || !["ADVISOR", "COORDINATOR"].includes(viewer.role) || !(viewer.id || viewer._id)) {
-    fail("Only advisors and coordinators can compare slots.", 403);
-  }
-  if (typeof requestId !== "string" || !/^[0-9a-fA-F]{24}$/.test(requestId)) {
-    fail("Must be a valid 24 character identifier.", 400);
-  }
-  const request = await SlotChangeRequest.findById(requestId).lean();
-  if (!request) fail("Slot-change request not found.", 404);
-  if (viewer.role === "ADVISOR") {
-    const advisor = await Advisor.findOne({ user: viewer.id || viewer._id }).lean();
-    const assignment = advisor && await AdvisorAssignment.findOne({
-      advisor: advisor._id, student: request.student, status: "ACTIVE",
-    }).lean();
-    if (!assignment) fail("You are not assigned to this student.", 403);
-  }
-  const [student, schedule] = await Promise.all([
-    Student.findById(request.student).populate("user", "fullName").lean(),
-    Schedule.findById(request.schedule).lean(),
-  ]);
+// Loads everything needed to judge a request's alternatives. Pass a session to
+// read inside a transaction (Requirement 48 approvals).
+const loadSlotRequestContext = async (request, session = null) => {
+  const student = await withSession(
+    Student.findById(request.student).populate("user", "fullName"), session
+  ).lean();
   if (!student) fail("Student not found.", 404);
+  const schedule = await withSession(Schedule.findById(request.schedule), session).lean();
   if (!schedule || String(schedule.student) !== String(student._id)) {
     fail("The request's schedule is missing or no longer belongs to this student.");
   }
+  const offerings = await withSession(CourseOffering.find({
+    _id: { $in: schedule.entries.map((item) => item.courseOffering) },
+  }).populate("course", "code name lectureHours tutorialHours labHours"), session).lean();
+  const bachelor = schedule.bachelorProject?.offering
+    ? await withSession(BachelorOffering.findById(schedule.bachelorProject.offering), session).lean()
+    : null;
+  return { request, student, schedule, offerings, bachelor };
+};
+
+// Groups the requested component's rows by group number (all rows of a group
+// move together) and returns `describe`, which reports seats, clashes with the
+// rest of the timetable and pairing restrictions for one group.
+const analyzeSlotRequest = ({ request, student, schedule, offerings, bachelor }) => {
   const entry = schedule.entries.find((item) => String(item.course) === String(request.course));
   const field = COMPONENT_FIELDS[request.componentType];
   if (!entry || !field || entry[field] == null) {
     fail("The requested component is no longer in the student's schedule.");
   }
-  const offerings = await CourseOffering.find({
-    _id: { $in: schedule.entries.map((item) => item.courseOffering) },
-  }).populate("course", "code name lectureHours tutorialHours labHours").lean();
   const byId = new Map(offerings.map((offering) => [String(offering._id), offering]));
   const timetable = [];
   for (const item of schedule.entries) {
@@ -75,7 +68,6 @@ const compareSlotChangeRequest = async (viewer, requestId) => {
     }
   }
   if (schedule.bachelorProject?.offering) {
-    const bachelor = await BachelorOffering.findById(schedule.bachelorProject.offering).lean();
     if (!bachelor || String(bachelor.academicTerm) !== String(schedule.academicTerm)) {
       fail("The bachelor offering is missing or belongs to another term.");
     }
@@ -123,7 +115,23 @@ const compareSlotChangeRequest = async (viewer, requestId) => {
         request.requestedReplacementSlot?.groupNumber === groupNumber,
     };
   };
-  const currentNumber = entry[field];
+  return { entry, field, offering, currentNumber: entry[field], buckets, describe };
+};
+
+// Comparison only: all rows of a logical group move together; no seats are reserved.
+const compareSlotChangeRequest = async (viewer, requestId) => {
+  if (!viewer || !["ADVISOR", "COORDINATOR"].includes(viewer.role) || !(viewer.id || viewer._id)) {
+    fail("Only advisors and coordinators can compare slots.", 403);
+  }
+  if (typeof requestId !== "string" || !/^[0-9a-fA-F]{24}$/.test(requestId)) {
+    fail("Must be a valid 24 character identifier.", 400);
+  }
+  const request = await SlotChangeRequest.findById(requestId).lean();
+  if (!request) fail("Slot-change request not found.", 404);
+  await assertAdvisorAssignedToStudent(viewer, request.student);
+  const context = await loadSlotRequestContext(request);
+  const { offering, currentNumber, buckets, describe } = analyzeSlotRequest(context);
+  const { student, schedule } = context;
   const current = describe(currentNumber, buckets.get(currentNumber));
   const snapshot = request.currentSlot;
   const snapshotChanged = String(snapshot.courseOffering) !== String(offering._id) ||
@@ -140,4 +148,4 @@ const compareSlotChangeRequest = async (viewer, requestId) => {
   };
 };
 
-module.exports = { compareSlotChangeRequest };
+module.exports = { compareSlotChangeRequest, loadSlotRequestContext, analyzeSlotRequest };

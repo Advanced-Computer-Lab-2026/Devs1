@@ -8,7 +8,9 @@ import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import CourseDetailsModal from "./CourseDetailsModal";
 import ActivityGroupLabels from "./ActivityGroupLabels";
+import SlotChangeRequestForm from "./SlotChangeRequestForm";
 import "./schedule.css";
+import "./coordinator.css";
 
 // Status display labels for different schedule states
 const STATUS_LABELS = {
@@ -347,6 +349,11 @@ export default function SchedulePage() {
     (isAdvisor || isCoordinator) &&
     schedule.type === "ADVISING" &&
     schedule.status === "DRAFT";
+  // Requirement 40: slot-change requests are open only while the completed
+  // advising schedule awaits the student's review (the server also enforces
+  // the advising deadline).
+  const canRequestSlotChange = isStudent && !studentId && studentType === "ADVISING" &&
+    schedule.type === "ADVISING" && schedule.status === "READY_FOR_STUDENT_REVIEW";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
@@ -428,6 +435,8 @@ export default function SchedulePage() {
           </Link>
         </div>
       )}
+
+      {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
 
       {/* No Schedule Message */}
       {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
