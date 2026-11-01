@@ -237,3 +237,27 @@
 .schedule-processing-panel .feedback ul { margin: 4px 0 0; padding-left: 18px; }
 .schedule-processing-blockers { border-color: rgba(234, 179, 8, .45); }
 .schedule-processing-confirm p { margin: 0; }
+
+/* Requirement 122: the Coordinator's pending-work dashboard. */
+.pending-work-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.pending-work-summary .admin-panel { display: grid; gap: 4px; margin: 0; padding: 14px 16px; }
+.pending-work-summary strong { font-size: 1.6rem; }
+.pending-work-groupings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 18px; }
+.pending-work-groupings .primary-button,
+.pending-work-groupings .secondary-button { width: auto; margin-top: 0; padding: 8px 14px; }
+.pending-work-table { min-width: 860px; }
+.pending-work-requests { margin: 0; padding-left: 16px; }
+.pending-work-requests .cell-secondary { display: block; }
+.pending-work-status-counts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pending-work-chip {
+  padding: 3px 8px; border: 1px solid var(--ui-line); border-radius: 999px;
+  background: var(--ui-panel-raised); color: var(--ui-soft); font-size: 12px;
+}
+
+/* Requirement 123: schedule processing and reopening history. */
+.schedule-history-table { min-width: 820px; }
+.schedule-history-table .cell-secondary { display: block; }
+.schedule-history-reason { max-width: 320px; white-space: normal; overflow-wrap: anywhere; }
+.schedule-history-processed { background: rgba(86, 199, 160, .15); color: #2f9e7a; }
+.schedule-history-reopened { background: rgba(234, 179, 8, .15); color: #ca8a04; }
+.student-schedule-history { margin-top: 18px; }

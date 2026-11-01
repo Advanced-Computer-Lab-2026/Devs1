@@ -9,6 +9,7 @@ const BachelorOffering = require("../models/BachelorOffering");
 const SlotChangeRequest = require("../models/SlotChangeRequest");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const ScheduleActivity = require("../models/ScheduleActivity");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { mapOfferingGroup } = require("./courseOfferingService");
 const { timeToMinutes, overlaps } = require("../utils/timetable");
@@ -46,7 +47,7 @@ const loadStaffAndStudent = async (viewer, studentId) => {
   if (!STUDENT_ID_PATTERN.test(studentId || "")) {
     throw httpError(400, "Student IDs use the XX-XXXXX format, for example 64-12345.");
   }
-  const staff = await User.findById(viewer.id).select("role accountStatus fullName").lean();
+  const staff = await User.findById(viewer.id).select("role accountStatus fullName email").lean();
   if (!staff || staff.accountStatus !== "ACTIVE" || staff.role !== viewer.role) {
     throw httpError(403, "An active Advisor or Coordinator account is required.");
   }
@@ -190,6 +191,20 @@ const findValidationIssues = async (schedule, student, session = null) => {
   return issues;
 };
 
+// Requirement 123: every processing and reopening is recorded automatically in
+// the same transaction as the schedule change, with a snapshot of the staff
+// member and the schedule version that resulted from the action.
+const recordActivity = (session, { schedule, action, staff, occurredAt, reason }) =>
+  ScheduleActivity.create([{
+    student: schedule.student,
+    schedule: schedule._id,
+    action,
+    scheduleVersion: schedule.version,
+    staff: { user: staff._id, fullName: staff.fullName, email: staff.email, role: staff.role },
+    ...(reason ? { reopeningReason: reason } : {}),
+    occurredAt,
+  }], { session });
+
 const scheduleSummary = (schedule) => ({
   id: String(schedule._id),
   academicTerm: String(schedule.academicTerm),
@@ -273,6 +288,7 @@ const processAdvisingSchedule = async (viewer, studentId, input = {}) => {
         { session, returnDocument: "after", runValidators: true }
       ).lean();
       if (!processed) throw httpError(409, "The schedule has changed. Reload it before processing.");
+      await recordActivity(session, { schedule: processed, action: "PROCESSED", staff, occurredAt: processed.processedAt });
     });
   } finally {
     await session.endSession();
@@ -298,16 +314,25 @@ const reopenAdvisingSchedule = async (viewer, studentId, input = {}) => {
   if (schedule.status !== "PROCESSED") throw httpError(409, "Only a processed schedule can be reopened.");
   if (schedule.version !== version) throw httpError(409, "The schedule has changed. Reload it before reopening.");
 
-  const reopened = await Schedule.findOneAndUpdate(
-    { _id: schedule._id, status: "PROCESSED", version },
-    {
-      $set: { status: "DRAFT", reopenedAt: new Date(), reopenReason: reason, lastUpdatedBy: staff._id },
-      $unset: { readyForStudentReviewAt: "" },
-      $inc: { version: 1 },
-    },
-    { returnDocument: "after", runValidators: true }
-  ).lean();
-  if (!reopened) throw httpError(409, "The schedule has changed. Reload it before reopening.");
+  const session = await mongoose.startSession();
+  let reopened;
+  try {
+    await session.withTransaction(async () => {
+      reopened = await Schedule.findOneAndUpdate(
+        { _id: schedule._id, status: "PROCESSED", version },
+        {
+          $set: { status: "DRAFT", reopenedAt: new Date(), reopenReason: reason, lastUpdatedBy: staff._id },
+          $unset: { readyForStudentReviewAt: "" },
+          $inc: { version: 1 },
+        },
+        { session, returnDocument: "after", runValidators: true }
+      ).lean();
+      if (!reopened) throw httpError(409, "The schedule has changed. Reload it before reopening.");
+      await recordActivity(session, { schedule: reopened, action: "REOPENED", staff, occurredAt: reopened.reopenedAt, reason });
+    });
+  } finally {
+    await session.endSession();
+  }
   return { message: "The schedule has been reopened and returned to Draft.", schedule: scheduleSummary(reopened) };
 };
 

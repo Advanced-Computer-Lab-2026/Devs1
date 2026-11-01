@@ -33,6 +33,16 @@ const stopDb = async () => {
   if (replSet) await replSet.stop();
 };
 
+// The in-memory database's address, for other processes in a test.
+const getDbUri = () => replSet.getUri("slot_change_suite");
+
+// Drops this process's connection and connects again to the same database,
+// as a restarted server would.
+const reconnectDb = async () => {
+  await mongoose.disconnect();
+  await mongoose.connect(getDbUri());
+};
+
 const buildApp = () => {
   const app = express();
   app.use(express.json());
@@ -190,7 +200,7 @@ const createRunner = (title) => {
 };
 
 module.exports = {
-  startDb, stopDb, buildApp, bearer, seed, counts, createRunner,
+  startDb, stopDb, getDbUri, reconnectDb, buildApp, bearer, seed, counts, createRunner,
   lectureRequestBody, tutorialRequestBody, multiRowRequestBody,
   models: { AcademicTerm, Course, CourseOffering, User, Student, Advisor, AdvisorAssignment, Schedule, SlotChangeRequest },
   DAY,
