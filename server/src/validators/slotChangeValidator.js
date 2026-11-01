@@ -28,6 +28,30 @@ const schemas = {
   requestIdParams: Joi.object({
     requestId: identifierSchema.required(),
   }).required(),
+  createSlotChangeBody: Joi.object({
+    courseId: identifierSchema.required(),
+    componentType: Joi.string()
+      .uppercase()
+      .valid("LECTURE", "TUTORIAL", "LAB")
+      .required(),
+    currentSlot: Joi.object({
+      courseOffering: identifierSchema.required(),
+      groupNumber: Joi.number().integer().min(1).required(),
+      day: Joi.string().required(),
+      startTime: Joi.string().required(),
+      endTime: Joi.string().required(),
+      room: Joi.string().required(),
+    }).required(),
+    requestedReplacementSlot: Joi.object({
+      courseOffering: identifierSchema.optional(),
+      groupNumber: Joi.number().integer().min(1).optional(),
+      day: Joi.string().optional(),
+      startTime: Joi.string().optional(),
+      endTime: Joi.string().optional(),
+      room: Joi.string().optional(),
+    }).optional(),
+    preferenceNote: Joi.string().trim().max(1000).allow("").optional(),
+  }).required(),
 };
 
 const runValidation = (schema, source) => (req, res, next) => {
@@ -61,8 +85,14 @@ const validateSlotChangeRequestIdParams = runValidation(
   "params"
 );
 
+const validateCreateSlotChangeBody = runValidation(
+  schemas.createSlotChangeBody,
+  "body"
+);
+
 module.exports = {
   validateSlotChangeRequestIdParams,
   validateListSlotChangesQuery,
+  validateCreateSlotChangeBody,
 };
 

@@ -76,6 +76,12 @@ export default function HomePage() {
             <Link to="/coordinator/standard-schedules" className="admin-nav-button">Manage Templates <span>→</span></Link>
           </div>
         ) : null}
+        {(isAdministrator || isCoordinator) ? (
+          <div className="admin-action-card">
+            <div><h3>Schedule Activity History</h3><p>View, filter, search, and export the audit history of schedule processing and reopening actions.</p></div>
+            <Link to={isAdministrator ? "/admin/schedule-history" : "/coordinator/schedule-history"} className="admin-nav-button">View History <span>→</span></Link>
+          </div>
+        ) : null}
         <div className="identity-card"><div className="avatar">{user.fullName.charAt(0)}</div><div><p className="identity-name">{user.fullName}</p><p className="identity-email">{user.email}</p></div></div>
         {isCoordinator && <div className="admin-action-card"><div><h3>Extra-hours Financial Records</h3><p>Search payments and deferred charges, filter financial records, and open their details.</p></div><Link to="/financial-records" className="admin-nav-button">View Financial Records <span>→</span></Link></div>}
         <div className="admin-action-card"><div><h3>My Profile</h3><p>View your account information and role-specific details.</p></div><Link to="/my/profile" className="admin-nav-button">View Profile <span>→</span></Link></div>

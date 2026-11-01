@@ -8,6 +8,7 @@ const AcademicRecord = require("../models/AcademicRecord");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const { getMandatoryCourseCandidates } = require("./advisingStudentService");
 const { compareAttempts, isPassingGrade } = require("./gpaService");
+const { notifyCoordinatorsOnMandatoryCourseRemoval } = require("./notificationService");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -141,6 +142,18 @@ const submitMandatoryCourseRemoval = async (viewer, studentId, input) => {
       status: "PENDING",
       submittedAt: new Date(),
     });
+
+    // Requirement 120: Notify coordinators when a mandatory-course removal request requires action
+    try {
+      await notifyCoordinatorsOnMandatoryCourseRemoval({
+        studentId: student.studentId,
+        studentName: student.user?.fullName,
+        courseCode: candidate.code,
+        requestId: request._id,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify coordinators on removal request:", notifErr);
+    }
   } catch (error) {
     if (error?.code === 11000) {
       throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");

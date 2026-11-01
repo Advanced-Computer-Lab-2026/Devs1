@@ -33,6 +33,7 @@ import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
 import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
+import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 
 function App() {
   const [theme, setTheme] = useState(() => window.localStorage.getItem("guc-theme") || "dark");
@@ -75,6 +76,8 @@ function App() {
         <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />
         <Route path="/financial-records" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/financial-records/:recordId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
+        <Route path="/coordinator/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
+        <Route path="/admin/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursSettlementChoicePage /></RoleRoute>} />
         <Route path="/my/scheduling-preferences" element={<RoleRoute roles={["STUDENT"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/scheduling-preferences" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulingPreferencesPage /></RoleRoute>} />

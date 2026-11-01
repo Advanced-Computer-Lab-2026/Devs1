@@ -16,6 +16,7 @@ const BachelorOffering = require("../models/BachelorOffering");
 const { getCurrentActiveAcademicTerm, getAcademicTermById } = require("./academicTermService");
 const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
 const { verifyAdvisingDeadline, getDeadlineStatus } = require("./deadlineService");
+const { notifyCoordinatorsOnExtraHoursRequest } = require("./notificationService");
 const { semesterForMajor } = require("./curriculumService");
 const { buildCurriculumWarnings, mapOfferingGroup } = require("./courseOfferingService");
 const {
@@ -1429,6 +1430,17 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
   });
   if (!request.requestingAdvisor) throw httpError(403, "You are not currently part of the advising system.");
   await request.save();
+
+  // Requirement 120: Notify coordinators when an extra-hours request requires action
+  try {
+    await notifyCoordinatorsOnExtraHoursRequest({
+      studentId: student.studentId,
+      studentName: student.user?.fullName,
+      requestId: request._id,
+    });
+  } catch (notifErr) {
+    console.error("Failed to notify coordinators on extra-hours request:", notifErr);
+  }
 
   return {
     request: {

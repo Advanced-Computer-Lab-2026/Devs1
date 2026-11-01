@@ -1,8 +1,9 @@
 const express = require("express");
-const { list, listMy, withdraw, compare } = require("../controllers/slotChangeController");
+const { list, listMy, withdraw, compare, create } = require("../controllers/slotChangeController");
 const {
   validateListSlotChangesQuery,
   validateSlotChangeRequestIdParams,
+  validateCreateSlotChangeBody,
 } = require("../validators/slotChangeValidator");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
@@ -12,6 +13,13 @@ const router = express.Router();
 const staffOnly = requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR");
 
 router.get("/", authMiddleware, staffOnly, validateListSlotChangesQuery, list);
+router.post(
+  "/",
+  authMiddleware,
+  requireRole("STUDENT"),
+  validateCreateSlotChangeBody,
+  create
+);
 router.get("/me", authMiddleware, requireRole("STUDENT"), listMy);
 router.get(
   "/:requestId/comparison",

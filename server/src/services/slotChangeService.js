@@ -5,6 +5,12 @@ const User = require("../models/User");
 const Course = require("../models/Course");
 const Advisor = require("../models/Advisor");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
+const Schedule = require("../models/Schedule");
+const {
+  notifyAdvisorOnSlotChangeSubmission,
+  notifyAdvisorOnSlotChangeWithdrawal,
+} = require("./notificationService");
+const { verifyAdvisingDeadline } = require("./deadlineService");
 
 class SlotChangeError extends Error {
   constructor(message, status = 400) {
@@ -377,6 +383,17 @@ const withdrawSlotChangeRequest = async (viewer, requestId) => {
   request.withdrawnAt = new Date();
   await request.save();
 
+  // Requirement 119: Advisor receives notification when an assigned student withdraws a slot-change request
+  try {
+    await notifyAdvisorOnSlotChangeWithdrawal({
+      studentObjectId: student._id,
+      requestId: request._id,
+      courseId: request.course,
+    });
+  } catch (notifErr) {
+    console.error("Failed to notify advisor on slot-change withdrawal:", notifErr);
+  }
+
   return {
     message: "Slot-change request withdrawn successfully.",
     request: {
@@ -387,8 +404,98 @@ const withdrawSlotChangeRequest = async (viewer, requestId) => {
   };
 };
 
+const createSlotChangeRequest = async (viewer, data) => {
+  if (!viewer || viewer.role !== "STUDENT") {
+    throw new SlotChangeError("Only advising students can request slot changes.", 403);
+  }
+
+  const student = await Student.findOne({ user: viewer.id }).select("_id studentId studentType user").lean();
+  if (!student) {
+    throw new SlotChangeError("No student profile is linked to this account.", 404);
+  }
+
+  if (student.studentType !== "ADVISING") {
+    throw new SlotChangeError("Only advising students can submit slot-change requests.", 403);
+  }
+
+  const schedule = await Schedule.findOne({
+    student: student._id,
+    scheduleType: "ADVISING",
+  });
+
+  if (!schedule) {
+    throw new SlotChangeError("No advising schedule found for this student.", 404);
+  }
+
+  if (schedule.status !== "READY_FOR_STUDENT_REVIEW") {
+    throw new SlotChangeError(
+      "Slot-change requests can only be submitted while your schedule is Ready for Student Review.",
+      400
+    );
+  }
+
+  if (schedule.academicTerm) {
+    try {
+      await verifyAdvisingDeadline(schedule.academicTerm);
+    } catch (deadlineErr) {
+      throw new SlotChangeError(deadlineErr.message || "The advising deadline has passed.", 400);
+    }
+  }
+
+  const existingPending = await SlotChangeRequest.findOne({
+    student: student._id,
+    course: data.courseId,
+    componentType: data.componentType,
+    status: "PENDING",
+  });
+
+  if (existingPending) {
+    throw new SlotChangeError(
+      `You already have a pending slot-change request for this course ${data.componentType.toLowerCase()}.`,
+      400
+    );
+  }
+
+  const newRequest = new SlotChangeRequest({
+    student: student._id,
+    schedule: schedule._id,
+    course: data.courseId,
+    componentType: data.componentType,
+    currentSlot: data.currentSlot,
+    requestedReplacementSlot: data.requestedReplacementSlot,
+    preferenceNote: data.preferenceNote,
+    status: "PENDING",
+    submittedAt: new Date(),
+  });
+
+  await newRequest.save();
+
+  // Requirement 119: Advisor receives notification when an assigned student submits a slot-change request
+  try {
+    await notifyAdvisorOnSlotChangeSubmission({
+      studentObjectId: student._id,
+      requestId: newRequest._id,
+      courseId: data.courseId,
+    });
+  } catch (notifErr) {
+    console.error("Failed to notify advisor on slot-change submission:", notifErr);
+  }
+
+  return {
+    message: "Slot-change request submitted successfully.",
+    request: {
+      id: String(newRequest._id),
+      componentType: newRequest.componentType,
+      status: newRequest.status,
+      preferenceNote: newRequest.preferenceNote,
+      submittedAt: newRequest.submittedAt,
+    },
+  };
+};
+
 module.exports = {
   withdrawSlotChangeRequest,
+  createSlotChangeRequest,
   SlotChangeError,
   listSlotChangeRequests,
   getMySlotChangeRequests,
