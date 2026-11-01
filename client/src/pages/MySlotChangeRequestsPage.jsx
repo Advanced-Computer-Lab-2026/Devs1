@@ -243,9 +243,7 @@ export default function MySlotChangeRequestsPage() {
         </div>
       )}
 
-      <div style={{ marginTop: "18px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
-        {/* Requirement 40: new requests are made from the schedule under review. */}
-        <Link className="secondary-button" to="/my/schedule">Request a slot change from my schedule</Link>
+      <div style={{ marginTop: "18px" }}>
         <Link className="secondary-button" to="/home">Back to home</Link>
       </div>
     </AppPageShell>

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAdvisingSummary } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
-import StudentScheduleHistory from "./StudentScheduleHistory";
 import "./advising.css";
 
 // Requirement 59: the system-calculated credit-hour allowance. Probation gives
@@ -103,8 +102,6 @@ export default function AdvisingSummary({ studentId }) {
           </div>
         </div>
       ) : null}
-      {/* Requirement 123: shown with the selected student's advising details. */}
-      <StudentScheduleHistory studentId={studentId} />
     </section>
   );
 }

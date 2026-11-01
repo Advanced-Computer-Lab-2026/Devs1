@@ -4,7 +4,6 @@ import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotCh
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import SlotComparison from "./SlotComparison";
-import SlotChangeRequestDetails from "./SlotChangeRequestDetails";
 import "./coordinator.css";
 
 const STATUS_BADGE_STYLES = {
@@ -40,9 +39,6 @@ export default function SlotChangeRequestsPage() {
   const advisorParam = searchParams.get("advisor") || "";
   const courseParam = searchParams.get("course") || "";
   const submissionDateParam = searchParams.get("submissionDate") || "";
-  // Requirement 46: the request opened from the results, kept with the filters.
-  const selectedRequestId = searchParams.get("request") || "";
-  const [listReload, setListReload] = useState(0);
 
   const [searchText, setSearchText] = useState(searchParam);
   const [requests, setRequests] = useState([]);
@@ -92,7 +88,7 @@ export default function SlotChangeRequestsPage() {
     return () => {
       cancelled = true;
     };
-  }, [searchParam, statusParam, advisorParam, courseParam, submissionDateParam, listReload]);
+  }, [searchParam, statusParam, advisorParam, courseParam, submissionDateParam]);
 
   const updateParam = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
@@ -118,12 +114,6 @@ export default function SlotChangeRequestsPage() {
     setSearchText("");
     setSearchParams(new URLSearchParams());
   };
-
-  const openDetails = (requestId) => {
-    setComparisonId(null);
-    updateParam("request", requestId);
-  };
-  const closeDetails = () => updateParam("request", "");
 
   const hasActiveFilters = Boolean(
     searchParam || statusParam || advisorParam || courseParam || submissionDateParam
@@ -353,14 +343,6 @@ export default function SlotChangeRequestsPage() {
 
       {comparisonId && <SlotComparison key={comparisonId} requestId={comparisonId} onClose={() => setComparisonId(null)} />}
 
-      {canCompare && selectedRequestId ? (
-        <SlotChangeRequestDetails
-          requestId={selectedRequestId}
-          onClose={closeDetails}
-          onDecided={() => setListReload((value) => value + 1)}
-        />
-      ) : null}
-
       {error ? (
         <div className="feedback feedback-error" role="alert" style={{ marginBottom: "20px" }}>
           {error}
@@ -405,7 +387,6 @@ export default function SlotChangeRequestsPage() {
                   <th style={{ padding: "14px 18px" }}>Status</th>
                   <th style={{ padding: "14px 18px" }}>Submitted</th>
                   {canCompare && <th style={{ padding: "14px 18px" }}>Comparison</th>}
-                  {canCompare && <th style={{ padding: "14px 18px" }}>Details</th>}
                 </tr>
               </thead>
               <tbody>
@@ -417,12 +398,9 @@ export default function SlotChangeRequestsPage() {
                   return (
                     <tr
                       key={r.id}
-                      className={r.id === selectedRequestId ? "is-selected" : undefined}
-                      aria-selected={r.id === selectedRequestId}
                       style={{
                         borderBottom: "1px solid var(--ui-line)",
                         transition: "background 150ms ease",
-                        background: r.id === selectedRequestId ? "var(--ui-panel-raised, rgba(71, 114, 217, .08))" : undefined,
                       }}
                     >
                       <td style={{ padding: "14px 18px" }}>
@@ -530,13 +508,6 @@ export default function SlotChangeRequestsPage() {
                         <button type="button" className="secondary-button" onClick={() => setComparisonId(r.id)}
                           aria-label={`Compare alternatives for ${r.student.studentId} ${r.course.code} ${r.componentType}`}>
                           Compare alternatives
-                        </button>
-                      </td>}
-                      {canCompare && <td style={{ padding: "14px 18px" }}>
-                        <button type="button" className={r.status === "PENDING" ? "primary-button slot-change-open-button" : "secondary-button"}
-                          onClick={() => openDetails(r.id)}
-                          aria-label={`Open details for ${r.student.studentId} ${r.course.code} ${r.componentType} request`}>
-                          {r.status === "PENDING" ? "Review" : "View details"}
                         </button>
                       </td>}
                     </tr>

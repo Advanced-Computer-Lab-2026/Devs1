@@ -140,13 +140,6 @@ const quickActions = [
     to: "/admin/students",
     icon: "users",
   },
-  // Requirement 123: processing and reopening history of advising schedules.
-  {
-    label: "Schedule history",
-    desc: "Processed & reopened schedules",
-    to: "/schedule-history",
-    icon: "document",
-  },
   {
     label: "Course catalogue",
     desc: "Browse the full catalogue",

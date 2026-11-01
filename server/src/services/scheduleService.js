@@ -248,8 +248,6 @@ const buildWeeklySchedule = async (schedule) => {
     // Add course summary
     coursesData.push({
       courseId: String(entry.course),
-      // Requirement 40: a slot-change request identifies the assigned offering.
-      courseOfferingId: String(entry.courseOffering),
       code: course.code,
       name: course.name,
       creditHours: entry.creditHours,

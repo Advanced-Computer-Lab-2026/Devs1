@@ -41,12 +41,3 @@ export const assignAdvisorToStudent = (studentId, email) =>
 // Requirement 30: coordinators assign or reassign a standard schedule template to a normal student.
 export const assignStandardScheduleToStudent = (studentId, templateId) =>
   api.put(`/api/coordinator/students/${encodeURIComponent(studentId)}/standard-schedule`, { templateId });
-
-// Requirement 122: read-only pending-work dashboard for the Coordinator.
-export const getPendingWorkDashboard = () => api.get("/api/coordinator/pending-work");
-
-// Requirement 123: automatically recorded schedule processing and reopening history.
-export const getScheduleHistory = () => api.get("/api/coordinator/schedule-history");
-
-export const getStudentScheduleHistory = (studentId) =>
-  api.get(`/api/coordinator/students/${encodeURIComponent(studentId)}/schedule-history`);

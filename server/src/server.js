@@ -7,7 +7,6 @@ const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/database");
 const mountApiRoutes = require("./routes");
-const { startDeadlineReminderJob } = require("./services/advisingDeadlineReminderService");
 const app = express();
 
 
@@ -22,8 +21,6 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   await connectDB();
-  // Requirement 121: hourly advising-deadline reminders for open schedules.
-  startDeadlineReminderJob();
 
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

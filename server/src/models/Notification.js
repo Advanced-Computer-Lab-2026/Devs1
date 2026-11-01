@@ -59,25 +59,10 @@ const notificationSchema = new mongoose.Schema(
         type: mongoose.Schema.Types.ObjectId,
       },
     },
-
-    // Requirement 121: identifies one automatic delivery (reminder round,
-    // schedule or term, deadline and recipient). The unique index below makes
-    // the database reject a second copy, across restarts and server instances.
-    // Not returned by default; notifications without it are unaffected.
-    dedupeKey: {
-      type: String,
-      trim: true,
-      select: false,
-    },
   },
   {
     timestamps: true,
   }
-);
-
-notificationSchema.index(
-  { dedupeKey: 1 },
-  { unique: true, partialFilterExpression: { dedupeKey: { $exists: true } } }
 );
 
 notificationSchema.index({

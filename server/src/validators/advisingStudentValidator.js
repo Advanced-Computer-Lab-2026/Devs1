@@ -140,27 +140,6 @@ module.exports = {
     }).required(),
     "body"
   ),
-  // Requirement 81: process the current term's advising schedule at a known version.
-  validateProcessScheduleBody: runValidation(
-    Joi.object({
-      academicTerm: objectId.required(),
-      version: Joi.number().integer().min(1).strict().required(),
-    }).required(),
-    "body"
-  ),
-  // Requirement 82: reopening a processed schedule requires a reason.
-  validateReopenScheduleBody: runValidation(
-    Joi.object({
-      academicTerm: objectId.required(),
-      version: Joi.number().integer().min(1).strict().required(),
-      reason: Joi.string().trim().min(1).max(1000).required().messages({
-        "string.empty": "A reason is required to reopen the schedule.",
-        "any.required": "A reason is required to reopen the schedule.",
-        "string.max": "The reason must be at most 1000 characters.",
-      }),
-    }).required(),
-    "body"
-  ),
   // Requirement 83: course identity and price category are resolved by the server.
   validateExtraHoursRequestBody: runValidation(
     Joi.object({

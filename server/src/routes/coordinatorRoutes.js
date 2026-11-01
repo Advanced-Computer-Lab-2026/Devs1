@@ -33,11 +33,7 @@ const {
   validateExtraHoursRequestListQuery,
   validateExtraHoursRequestParams,
   validateExtraHoursDecisionBody,
-  validatePendingWorkQuery,
-  validateScheduleHistoryQuery,
 } = require("../validators/coordinatorValidator");
-const { getDashboard } = require("../controllers/pendingWorkDashboardController");
-const { getScheduleHistory, getStudentHistory } = require("../controllers/scheduleActivityController");
 
 const router = express.Router();
 
@@ -91,30 +87,6 @@ router.get(
   requireRole("COORDINATOR", "ADMINISTRATOR"),
   validateStudentListQuery,
   getStudents
-);
-
-// Requirement 122: Coordinator-only, read-only pending-work dashboard.
-router.get(
-  "/pending-work",
-  requireRole("COORDINATOR"),
-  validatePendingWorkQuery,
-  getDashboard
-);
-
-// Requirement 123: read-only history of schedule processing and reopening,
-// for all advising students or the selected one. Entries are only ever
-// written by the process and reopen actions themselves.
-router.get(
-  "/schedule-history",
-  requireRole("COORDINATOR", "ADMINISTRATOR"),
-  validateScheduleHistoryQuery,
-  getScheduleHistory
-);
-router.get(
-  "/students/:studentId/schedule-history",
-  requireRole("COORDINATOR", "ADMINISTRATOR"),
-  validateStudentParams,
-  getStudentHistory
 );
 
 // Requirement 9: select a student from the searched or filtered directory.

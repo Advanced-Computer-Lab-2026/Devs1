@@ -8,10 +8,7 @@ import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import CourseDetailsModal from "./CourseDetailsModal";
 import ActivityGroupLabels from "./ActivityGroupLabels";
-import SlotChangeRequestForm from "./SlotChangeRequestForm";
-import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
 import "./schedule.css";
-import "./coordinator.css";
 
 // Status display labels for different schedule states
 const STATUS_LABELS = {
@@ -193,8 +190,6 @@ export default function SchedulePage() {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
-  // Requirements 81 and 82: reload after the schedule is processed or reopened.
-  const [scheduleReload, setScheduleReload] = useState(0);
 
   useEffect(() => {
     if (!isStudent || user?.studentType) return undefined;
@@ -275,7 +270,7 @@ export default function SchedulePage() {
     return () => {
       cancelled = true;
     };
-  }, [isStudent, studentId, scheduleReload]);
+  }, [isStudent, studentId]);
 
   // Course details come from the course catalogue; the bachelor project has
   // its details in the summary row instead.
@@ -352,11 +347,6 @@ export default function SchedulePage() {
     (isAdvisor || isCoordinator) &&
     schedule.type === "ADVISING" &&
     schedule.status === "DRAFT";
-  // Requirement 40: slot-change requests are open only while the completed
-  // advising schedule awaits the student's review (the server also enforces
-  // the advising deadline).
-  const canRequestSlotChange = isStudent && !studentId && studentType === "ADVISING" &&
-    schedule.type === "ADVISING" && schedule.status === "READY_FOR_STUDENT_REVIEW";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
@@ -437,15 +427,6 @@ export default function SchedulePage() {
             View swap requests
           </Link>
         </div>
-      )}
-
-      {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
-
-      {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
-        <AdvisingScheduleProcessingPanel
-          studentId={studentId}
-          onChanged={() => setScheduleReload((value) => value + 1)}
-        />
       )}
 
       {/* No Schedule Message */}
