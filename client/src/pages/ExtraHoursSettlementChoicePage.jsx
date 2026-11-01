@@ -135,6 +135,12 @@ export default function ExtraHoursSettlementChoicePage() {
           const term = request.academicTerm;
           const saving = savingRequestId === request.requestId;
           const busy = Boolean(savingRequestId || processingPaymentRequestId);
+          const retryableGateway = ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
+            request.settlementOption === "GATEWAY" &&
+            ["FAILED", "CANCELLED"].includes(request.lastPaymentAttempt?.status);
+          const statusLabel = retryableGateway
+            ? `Gateway payment ${request.settlementStatus.toLowerCase()}`
+            : "Awaiting payment choice";
           return (
             <section className="admin-panel extra-hours-choice-card" key={request.requestId}>
               <div className="panel-header">
@@ -145,7 +151,9 @@ export default function ExtraHoursSettlementChoicePage() {
                     {request.decidedAt ? ` · Approved ${formatDateTime(request.decidedAt)}` : ""}
                   </p>
                 </div>
-                <span className="status-badge workflow-awaiting_payment_choice">Awaiting payment choice</span>
+                <span className={`status-badge ${retryableGateway ? `workflow-${request.settlementStatus.toLowerCase()}` : "workflow-awaiting_payment_choice"}`}>
+                  {statusLabel}
+                </span>
               </div>
               <div className="extra-hours-choice-items">
                 {request.requestedItems.map((item, index) => (
@@ -162,8 +170,20 @@ export default function ExtraHoursSettlementChoicePage() {
                 <span>{request.totalRequestedHours} extra hours</span>
                 <strong>{formatCurrency(request.totalCost)}</strong>
               </div>
-              <div className="extra-hours-choice-actions" aria-label="Choose a settlement path">
-                {CHOICES.map((choice) => (
+              {retryableGateway ? (
+                <div className="extra-hours-choice-actions" aria-label="Retry gateway payment">
+                  <button
+                    className="extra-hours-pay-now-choice"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => openCardCheckout(request)}
+                  >
+                    Retry gateway payment
+                  </button>
+                </div>
+              ) : (
+                <div className="extra-hours-choice-actions" aria-label="Choose a settlement path">
+                  {CHOICES.map((choice) => (
                   <button
                     className={choice.value === "PAY_NOW" ? "extra-hours-pay-now-choice" : "extra-hours-installment-choice"}
                     type="button"
@@ -174,10 +194,13 @@ export default function ExtraHoursSettlementChoicePage() {
                   >
                     {saving ? "Saving choice..." : choice.label}
                   </button>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
               <p className="detail-note extra-hours-choice-note">
-                Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses.
+                {retryableGateway
+                  ? "The previous local gateway attempt did not complete. Retry it from the sandbox checkout; no card details are sent or stored."
+                  : "Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses."}
               </p>
             </section>
           );

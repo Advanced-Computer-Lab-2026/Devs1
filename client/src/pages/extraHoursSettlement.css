@@ -39,6 +39,10 @@
 .extra-hours-payment-method-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .extra-hours-payment-method-actions button { min-height: 42px; }
 .extra-hours-choice-note { margin: 0; }
+.extra-hours-choice-card .workflow-failed,
+.extra-hours-choice-card .workflow-cancelled,
+.extra-hours-card-demo-summary .workflow-failed,
+.extra-hours-card-demo-summary .workflow-cancelled { background: #fce8e8; color: #b42318; }
 .extra-hours-pay-window-backdrop { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 16px; background: rgba(5, 20, 22, .62); }
 .extra-hours-pay-window {
   position: relative; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; margin: 0;
@@ -79,13 +83,18 @@
 .extra-hours-card-demo-brand span { color: var(--ui-muted); font-size: .85rem; }
 .extra-hours-card-demo-form { display: grid; gap: 14px; margin-top: 16px; }
 .extra-hours-card-demo-form label { display: grid; gap: 7px; color: var(--ui-text); font-size: .85rem; font-weight: 650; }
-.extra-hours-card-demo-form input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); font: inherit; }
-.extra-hours-card-demo-form input:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 1px; }
+.extra-hours-card-demo-form input,
+.extra-hours-card-demo-form select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); font: inherit; }
+.extra-hours-card-demo-form input:focus-visible,
+.extra-hours-card-demo-form select:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 1px; }
 .extra-hours-card-demo-notice { margin: 0; padding: 11px 12px; border: 1px solid var(--ui-line); border-radius: 8px; color: var(--ui-muted); font-size: .82rem; line-height: 1.45; }
 .extra-hours-card-demo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .extra-hours-card-demo-submit { min-height: 46px; margin-top: 4px; }
 .extra-hours-card-demo-complete { display: grid; justify-items: center; gap: 12px; margin-top: 20px; text-align: center; }
-.extra-hours-card-demo-complete > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #e7f7ed; color: #188344; font-size: 1.8rem; }
+.extra-hours-card-demo-result-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; font-size: 1.8rem; font-weight: 800; }
+.extra-hours-card-demo-result-icon.is-success { background: #e7f7ed; color: #188344; }
+.extra-hours-card-demo-result-icon.is-failure { background: #fce8e8; color: #c62828; }
+.extra-hours-card-demo-complete button { min-height: 42px; padding: 9px 14px; border: 0; border-radius: 8px; cursor: pointer; }
 .extra-hours-card-demo-complete h2,
 .extra-hours-card-demo-complete p { margin: 0; }
 .extra-hours-card-demo-complete p { color: var(--ui-muted); line-height: 1.5; }

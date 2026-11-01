@@ -171,6 +171,14 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 93: accept only the simulator result and retry reference. Card fields are never accepted.
+  validateSandboxGatewayOutcomeBody: runValidation(
+    Joi.object({
+      outcome: Joi.string().valid("SUCCESS", "FAILED", "CANCELLED").required(),
+      previousAttemptReference: Joi.string().max(120).allow(null, "").optional(),
+    }).required(),
+    "body"
+  ),
   validateAdvisingCourseParams: runValidation(
     Joi.object({
       studentId: studentId.required(),

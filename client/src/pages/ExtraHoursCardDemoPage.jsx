@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getMyExtraHoursRequestsAwaitingChoice } from "../api/advisingApi";
+import { getMyExtraHoursRequestsAwaitingChoice, simulateSandboxGatewayAttempt } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
 import { seasonLabel } from "./advisingFormat";
@@ -22,6 +22,9 @@ export default function ExtraHoursCardDemoPage() {
   const [expiry, setExpiry] = useState("");
   const [cvv, setCvv] = useState("");
   const [demoComplete, setDemoComplete] = useState(false);
+  const [outcome, setOutcome] = useState("SUCCESS");
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -29,7 +32,11 @@ export default function ExtraHoursCardDemoPage() {
       .then((response) => {
         if (cancelled) return;
         const found = (response.data.requests || []).find((item) => item.requestId === requestId);
-        if (!found || found.settlementIntent !== "PAY_NOW") {
+        const retryable = found && ["FAILED", "CANCELLED"].includes(found.settlementStatus) &&
+          found.settlementOption === "GATEWAY" &&
+          ["FAILED", "CANCELLED"].includes(found.lastPaymentAttempt?.status);
+        if (!found || found.settlementIntent !== "PAY_NOW" ||
+            (!retryable && found.settlementStatus !== "AWAITING_PAYMENT_CHOICE")) {
           setMessage("This request is not available for the card checkout demo.");
           return;
         }
@@ -44,13 +51,50 @@ export default function ExtraHoursCardDemoPage() {
     return () => { cancelled = true; };
   }, [requestId]);
 
-  const completeDemo = (event) => {
+  const completeDemo = async (event) => {
     event.preventDefault();
+    if (!request || submitting) return;
+    setSubmitting(true);
+    setMessage("");
+    const previousAttemptReference = ["FAILED", "CANCELLED"].includes(request.settlementStatus)
+      ? request.lastPaymentAttempt?.transactionReference
+      : null;
     setCardName("");
     setCardNumber("");
     setExpiry("");
     setCvv("");
-    setDemoComplete(true);
+    try {
+      const response = await simulateSandboxGatewayAttempt(request.requestId, outcome, previousAttemptReference);
+      const payment = response.data.payment;
+      const nextRequest = {
+        ...request,
+        settlementStatus: payment.status,
+        settlementOption: "GATEWAY",
+        lastPaymentAttempt: {
+          method: "GATEWAY",
+          status: payment.outcome,
+          transactionReference: payment.transactionReference,
+          attemptedAt: new Date().toISOString(),
+        },
+      };
+      setRequest(nextRequest);
+      setResult({ outcome: payment.outcome, message: response.data.message });
+      setDemoComplete(true);
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to simulate the gateway payment."));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const startRetry = () => {
+    setCardName("");
+    setCardNumber("");
+    setExpiry("");
+    setCvv("");
+    setOutcome("SUCCESS");
+    setResult(null);
+    setDemoComplete(false);
   };
 
   const term = request?.academicTerm
@@ -61,7 +105,7 @@ export default function ExtraHoursCardDemoPage() {
     <AppPageShell
       eyebrow="SANDBOX CHECKOUT DEMO"
       title="Credit/Debit checkout."
-      description="This is a visual test only. No payment is sent to a gateway, and this demo does not mark the request as paid."
+      description="Local sandbox simulation only. Card details stay in this tab and are never sent or stored. Choose an outcome to test success, failure, cancellation, and retry."
       backTo="/my/extra-hours-requests"
       backLabel="Extra-hours requests"
     >
@@ -75,7 +119,11 @@ export default function ExtraHoursCardDemoPage() {
                 <h2 className="panel-title">Extra-hours request</h2>
                 <p className="section-meta">{term}</p>
               </div>
-              <span className="status-badge workflow-awaiting_payment_choice">Awaiting payment choice</span>
+              <span className={`status-badge workflow-${request.settlementStatus.toLowerCase()}`}>
+                {request.settlementStatus === "AWAITING_PAYMENT_CHOICE"
+                  ? "Awaiting payment choice"
+                  : `Gateway payment ${request.settlementStatus.toLowerCase()}`}
+              </span>
             </div>
             {request.requestedItems.map((item, index) => (
               <div className="extra-hours-card-demo-item" key={`${request.requestId}-${item.courseId || index}`}>
@@ -103,16 +151,28 @@ export default function ExtraHoursCardDemoPage() {
             </div>
             {demoComplete ? (
               <div className="extra-hours-card-demo-complete" role="status">
-                <span aria-hidden="true">✓</span>
-                <h2>Demo payment complete</h2>
-                <p>No payment was processed, the request remains unpaid, and the card fields were cleared without being sent or saved.</p>
-                <Link className="primary-button" to="/my/extra-hours-requests">Return to requests</Link>
+                <span className={`extra-hours-card-demo-result-icon ${result?.outcome === "SUCCESS" ? "is-success" : "is-failure"}`} aria-hidden="true">{result?.outcome === "SUCCESS" ? "✓" : result?.outcome === "FAILED" ? "×" : "↺"}</span>
+                <h2>{result?.outcome === "SUCCESS" ? "Sandbox payment succeeded" : result?.outcome === "FAILED" ? "Sandbox payment failed" : "Sandbox payment cancelled"}</h2>
+                <p>{result?.message} The card fields were cleared before the simulator request.</p>
+                {result?.outcome === "SUCCESS" ? (
+                  <Link className="primary-button" to="/my/extra-hours-requests">Return to requests</Link>
+                ) : (
+                  <button className="primary-button" type="button" onClick={startRetry}>Retry payment</button>
+                )}
               </div>
             ) : (
               <form className="extra-hours-card-demo-form" onSubmit={completeDemo} autoComplete="off">
                 <p className="extra-hours-card-demo-notice" id="extra-hours-card-demo-notice">
-                  Test form only. Entered values stay in this tab and are never sent to the application or stored.
+                  Local test form only. These fields are cleared before the request; only the selected simulated outcome and retry reference are sent.
                 </p>
+                <label>
+                  Simulated gateway result
+                  <select value={outcome} onChange={(event) => setOutcome(event.target.value)}>
+                    <option value="SUCCESS">Payment succeeds</option>
+                    <option value="FAILED">Payment fails</option>
+                    <option value="CANCELLED">Payment is cancelled</option>
+                  </select>
+                </label>
                 <label>
                   Name on card
                   <input type="text" value={cardName} onChange={(event) => setCardName(event.target.value)} maxLength={100} required autoComplete="off" />
@@ -131,8 +191,8 @@ export default function ExtraHoursCardDemoPage() {
                     <input type="password" inputMode="numeric" value={cvv} onChange={(event) => setCvv(event.target.value)} minLength={3} maxLength={4} pattern="[0-9]{3,4}" required autoComplete="new-password" />
                   </label>
                 </div>
-                <button className="primary-button extra-hours-card-demo-submit" type="submit">
-                  Simulate payment · {formatCurrency(request.totalCost)}
+                <button className="primary-button extra-hours-card-demo-submit" type="submit" disabled={submitting}>
+                  {submitting ? "Simulating..." : `Simulate payment · ${formatCurrency(request.totalCost)}`}
                 </button>
               </form>
             )}
