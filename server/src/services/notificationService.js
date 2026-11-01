@@ -301,10 +301,421 @@ const notifyCoordinatorsOnFinancialReversal = async ({
   });
 };
 
+/**
+ * Requirement 117: Resolve valid active student user recipient
+ * Only events relevant to the student's type and own requests are sent.
+ */
+const resolveStudentRecipient = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  requiredStudentType,
+}) => {
+  let recipientUserId = studentUserId;
+  if (!recipientUserId && (studentObjectId || studentId)) {
+    const query = studentObjectId ? { _id: studentObjectId } : { studentId };
+    const student = await Student.findOne(query).select("user studentType").lean();
+    if (!student) return null;
+    if (requiredStudentType && student.studentType !== requiredStudentType) {
+      return null;
+    }
+    recipientUserId = student.user;
+  }
+  if (!recipientUserId) return null;
+
+  const user = await User.findById(recipientUserId).select("role accountStatus").lean();
+  if (!user || user.role !== "STUDENT" || user.accountStatus !== "ACTIVE") {
+    return null;
+  }
+  return user._id;
+};
+
+/**
+ * Requirement 117: Student receives notification when a group schedule swap request is opened.
+ */
+const notifyStudentOnOpenSwap = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  requestId,
+  groupNumber,
+  desiredGroups = [],
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+    requiredStudentType: "NORMAL",
+  });
+  if (!recipient) return null;
+
+  const desiredStr = Array.isArray(desiredGroups) ? desiredGroups.join(", ") : desiredGroups;
+  return createNotification({
+    recipient,
+    type: "SWAP_REQUEST_OPEN",
+    title: "Group Schedule Swap Request Opened",
+    message: `Your schedule swap request from group ${groupNumber} to group(s) ${desiredStr} is now open.`,
+    channels: ["IN_APP"],
+    relatedEntity: requestId
+      ? { entityType: "WholeScheduleSwapRequest", entityId: requestId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Student receives notification when a group schedule swap is completed.
+ */
+const notifyStudentOnCompletedSwap = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  oldGroupNumber,
+  newGroupNumber,
+  requestId,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+    requiredStudentType: "NORMAL",
+  });
+  if (!recipient) return null;
+
+  return createNotification({
+    recipient,
+    type: "SWAP_REQUEST_COMPLETED",
+    title: "Group Schedule Swap Completed",
+    message: `Your group schedule swap has been completed! Your assigned group changed from ${oldGroupNumber} to ${newGroupNumber}.`,
+    channels: ["IN_APP"],
+    relatedEntity: requestId
+      ? { entityType: "WholeScheduleSwapRequest", entityId: requestId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Advising student receives notification when advising schedule is ready for review.
+ */
+const notifyStudentOnAdvisingReview = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  termSeason,
+  scheduleId,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+    requiredStudentType: "ADVISING",
+  });
+  if (!recipient) return null;
+
+  return createNotification({
+    recipient,
+    type: "ADVISING_SCHEDULE_REVIEW",
+    title: "Advising Schedule Ready for Review",
+    message: `Your advising schedule draft for ${termSeason || "the upcoming semester"} has been reviewed and is ready for your review.`,
+    channels: ["IN_APP"],
+    relatedEntity: scheduleId
+      ? { entityType: "Schedule", entityId: scheduleId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Advising student receives notification on slot-change decision.
+ */
+const notifyStudentOnSlotChangeDecision = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  requestId,
+  courseCode,
+  status,
+  responseNote,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+    requiredStudentType: "ADVISING",
+  });
+  if (!recipient) return null;
+
+  const isApproved = status === "APPROVED";
+  const noteStr = responseNote ? ` Note: ${responseNote}` : "";
+  return createNotification({
+    recipient,
+    type: isApproved ? "SLOT_CHANGE_APPROVED" : "SLOT_CHANGE_REJECTED",
+    title: isApproved ? "Slot-Change Request Approved" : "Slot-Change Request Rejected",
+    message: `Your slot-change request for ${courseCode || "your course"} has been ${status.toLowerCase()}.${noteStr}`,
+    channels: ["IN_APP"],
+    relatedEntity: requestId
+      ? { entityType: "SlotChangeRequest", entityId: requestId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Student receives notification on schedule processing.
+ */
+const notifyStudentOnScheduleProcessed = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  scheduleId,
+  termSeason,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+  });
+  if (!recipient) return null;
+
+  return createNotification({
+    recipient,
+    type: "SCHEDULE_PROCESSED",
+    title: "Schedule Processed",
+    message: `Your schedule for ${termSeason || "the upcoming semester"} has been finalized and processed.`,
+    channels: ["IN_APP"],
+    relatedEntity: scheduleId
+      ? { entityType: "Schedule", entityId: scheduleId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Student receives notification on schedule reopening.
+ */
+const notifyStudentOnScheduleReopened = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  scheduleId,
+  reason,
+  termSeason,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+  });
+  if (!recipient) return null;
+
+  const reasonStr = reason ? ` Reason: ${reason}` : "";
+  return createNotification({
+    recipient,
+    type: "SCHEDULE_REOPENED",
+    title: "Schedule Reopened",
+    message: `Your processed schedule for ${termSeason || "the upcoming semester"} has been reopened.${reasonStr}`,
+    channels: ["IN_APP"],
+    relatedEntity: scheduleId
+      ? { entityType: "Schedule", entityId: scheduleId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Advising student receives notification on extra-hours decision.
+ */
+const notifyStudentOnExtraHoursDecision = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  requestId,
+  status,
+  requestedHours,
+  decisionNote,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+    requiredStudentType: "ADVISING",
+  });
+  if (!recipient) return null;
+
+  const isApproved = status === "APPROVED";
+  const hoursStr = requestedHours ? ` for ${requestedHours} credit hour(s)` : "";
+  const noteStr = decisionNote ? ` Note: ${decisionNote}` : "";
+  return createNotification({
+    recipient,
+    type: isApproved ? "EXTRA_HOURS_APPROVED" : "EXTRA_HOURS_REJECTED",
+    title: isApproved ? "Extra-Hours Request Approved" : "Extra-Hours Request Rejected",
+    message: `Your extra-hours request${hoursStr} has been ${status.toLowerCase()}.${noteStr}`,
+    channels: ["IN_APP"],
+    relatedEntity: requestId
+      ? { entityType: "ExtraHoursRequest", entityId: requestId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Student receives notification on payment.
+ */
+const notifyStudentOnPayment = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  amount,
+  transactionReference,
+  recordId,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+  });
+  if (!recipient) return null;
+
+  const refStr = transactionReference ? ` (Ref: ${transactionReference})` : "";
+  return createNotification({
+    recipient,
+    type: "PAYMENT_RECORDED",
+    title: "Payment Recorded",
+    message: `A payment of ${amount} EUR has been recorded to your student account${refStr}.`,
+    channels: ["IN_APP"],
+    relatedEntity: recordId
+      ? { entityType: "FinancialRecord", entityId: recordId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Advising student receives notification on deferred charge.
+ */
+const notifyStudentOnDeferredCharge = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  amount,
+  deferredChargeReference,
+  recordId,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+    requiredStudentType: "ADVISING",
+  });
+  if (!recipient) return null;
+
+  const refStr = deferredChargeReference ? ` (Ref: ${deferredChargeReference})` : "";
+  return createNotification({
+    recipient,
+    type: "DEFERRED_CHARGE_RECORDED",
+    title: "Deferred Charge Recorded",
+    message: `A deferred charge of ${amount} EUR has been added to your next installment${refStr}.`,
+    channels: ["IN_APP"],
+    relatedEntity: recordId
+      ? { entityType: "FinancialRecord", entityId: recordId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Student receives notification on refund.
+ */
+const notifyStudentOnRefund = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  amount,
+  recordId,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+  });
+  if (!recipient) return null;
+
+  return createNotification({
+    recipient,
+    type: "REFUND_RECORDED",
+    title: "Refund Processed",
+    message: `A refund of ${amount} EUR has been credited to your account.`,
+    channels: ["IN_APP"],
+    relatedEntity: recordId
+      ? { entityType: "FinancialRecord", entityId: recordId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Student receives notification on graduation plan decision.
+ */
+const notifyStudentOnGraduationPlanDecision = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  planId,
+  status,
+  responseNote,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+  });
+  if (!recipient) return null;
+
+  const isAccepted = status === "ACCEPTED";
+  const noteStr = responseNote ? ` Note: ${responseNote}` : "";
+  return createNotification({
+    recipient,
+    type: isAccepted ? "GRADUATION_PLAN_ACCEPTED" : "GRADUATION_PLAN_REJECTED",
+    title: isAccepted ? "Graduation Plan Accepted" : "Graduation Plan Rejected",
+    message: `Your graduation plan has been ${status.toLowerCase()}.${noteStr}`,
+    channels: ["IN_APP"],
+    relatedEntity: planId
+      ? { entityType: "GraduationPlan", entityId: planId }
+      : undefined,
+  });
+};
+
+/**
+ * Requirement 117: Advising student receives notification on exit-exam decision.
+ */
+const notifyStudentOnExitExamDecision = async ({
+  studentUserId,
+  studentObjectId,
+  studentId,
+  requestId,
+  courseCode,
+  status,
+  responseNote,
+}) => {
+  const recipient = await resolveStudentRecipient({
+    studentUserId,
+    studentObjectId,
+    studentId,
+    requiredStudentType: "ADVISING",
+  });
+  if (!recipient) return null;
+
+  const isApproved = status === "APPROVED";
+  const courseStr = courseCode ? ` for ${courseCode}` : "";
+  const noteStr = responseNote ? ` Note: ${responseNote}` : "";
+  return createNotification({
+    recipient,
+    type: isApproved ? "EXIT_EXAM_APPROVED" : "EXIT_EXAM_REJECTED",
+    title: isApproved ? "Exit-Exam Request Approved" : "Exit-Exam Request Rejected",
+    message: `Your exit-exam request${courseStr} has been ${status.toLowerCase()}.${noteStr}`,
+    channels: ["IN_APP"],
+    relatedEntity: requestId
+      ? { entityType: "ExitExamRequest", entityId: requestId }
+      : undefined,
+  });
+};
+
 module.exports = {
   getMyNotifications,
   markNotificationAsRead,
   createNotification,
+  resolveStudentRecipient,
   notifyAdvisorOnStudentAssignment,
   notifyAdvisorOnSlotChangeSubmission,
   notifyAdvisorOnSlotChangeWithdrawal,
@@ -314,4 +725,16 @@ module.exports = {
   notifyCoordinatorsOnMandatoryCourseRemoval,
   notifyCoordinatorsOnExtraHoursRequest,
   notifyCoordinatorsOnFinancialReversal,
+  notifyStudentOnOpenSwap,
+  notifyStudentOnCompletedSwap,
+  notifyStudentOnAdvisingReview,
+  notifyStudentOnSlotChangeDecision,
+  notifyStudentOnScheduleProcessed,
+  notifyStudentOnScheduleReopened,
+  notifyStudentOnExtraHoursDecision,
+  notifyStudentOnPayment,
+  notifyStudentOnDeferredCharge,
+  notifyStudentOnRefund,
+  notifyStudentOnGraduationPlanDecision,
+  notifyStudentOnExitExamDecision,
 };

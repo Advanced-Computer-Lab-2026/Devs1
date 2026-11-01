@@ -15,6 +15,9 @@ export const getSlotChangeComparison = (requestId) =>
 export const withdrawSlotChangeRequest = (requestId) =>
   api.post(`/api/slot-change-requests/${requestId}/withdraw`);
 
+export const decideSlotChangeRequest = (requestId, data) =>
+  api.patch(`/api/slot-change-requests/${requestId}/decision`, data);
+
 export const getSlotChangeErrorMessage = (error, fallback) => {
   return (
     error.response?.data?.message ||

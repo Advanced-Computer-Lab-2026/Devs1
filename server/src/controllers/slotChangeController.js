@@ -4,6 +4,7 @@ const {
   getMySlotChangeRequests,
   withdrawSlotChangeRequest,
   createSlotChangeRequest,
+  decideSlotChangeRequest,
 } = require("../services/slotChangeService");
 const { compareSlotChangeRequest } = require("../services/slotComparisonService");
 
@@ -69,10 +70,25 @@ const create = async (req, res) => {
   }
 };
 
+const decide = async (req, res) => {
+  try {
+    const requestId = req.validated?.params?.requestId || req.params.requestId;
+    const result = await decideSlotChangeRequest(
+      req.user,
+      requestId,
+      req.validated?.body || req.body
+    );
+    res.status(200).json(result);
+  } catch (error) {
+    respondWithError(res, error);
+  }
+};
+
 module.exports = {
   compare,
   withdraw,
   create,
+  decide,
   list,
   listMy,
 };

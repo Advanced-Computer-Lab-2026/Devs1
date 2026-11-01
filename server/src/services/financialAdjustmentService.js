@@ -7,6 +7,7 @@ const WalletTransaction = require("../models/WalletTransaction");
 const { requireActiveFinancialStaff } = require("./financialRecordService");
 const { availableFinancialActions } = require("./financialAdjustmentRules");
 const { activatedExtraHoursByCourse } = require("./advisingStudentService");
+const { notifyStudentOnRefund } = require("./notificationService");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
 const removeUnappliedAdditions = async (request, actorId, session) => {
@@ -52,11 +53,13 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
   }
   const session = await mongoose.startSession();
   let outcome;
+  let studentId = null;
   try {
     await session.withTransaction(async () => {
       await requireActiveFinancialStaff(viewer, session);
       const record = await FinancialRecord.findById(recordId).session(session).lean();
       if (!record) throw httpError(404, "Financial record not found.");
+      studentId = record.student;
       const request = await ExtraHoursRequest.findById(record.extraHoursRequest).session(session).lean();
       if (!availableFinancialActions(record, request).includes(action)) {
         throw httpError(409, "This record is already adjusted or its settlement details do not support this action.");
@@ -96,8 +99,24 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
         walletBalance: balance, removedCourseIds,
         message: refund ? "The charge was refunded to the student's wallet." : "The unpaid deferred charge was removed from the next installment." };
     });
-    return outcome;
-  } finally { await session.endSession(); }
+  } finally {
+    await session.endSession();
+  }
+
+  // Requirement 117: Student receives notification on refund
+  if (outcome && action === "REFUND" && studentId) {
+    try {
+      await notifyStudentOnRefund({
+        studentObjectId: studentId,
+        amount: outcome.amount,
+        recordId: outcome.adjustmentId,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify student on refund:", notifErr);
+    }
+  }
+
+  return outcome;
 };
 
 module.exports = { adjustFinancialRecord };

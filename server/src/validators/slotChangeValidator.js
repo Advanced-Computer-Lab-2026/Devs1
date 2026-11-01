@@ -52,6 +52,11 @@ const schemas = {
     }).optional(),
     preferenceNote: Joi.string().trim().max(1000).allow("").optional(),
   }).required(),
+  decideSlotChangeBody: Joi.object({
+    status: Joi.string().uppercase().valid("APPROVED", "REJECTED").required(),
+    responseNote: Joi.string().trim().max(1000).allow("").optional(),
+    approvedReplacementSlot: Joi.object().optional(),
+  }).required(),
 };
 
 const runValidation = (schema, source) => (req, res, next) => {
@@ -90,9 +95,15 @@ const validateCreateSlotChangeBody = runValidation(
   "body"
 );
 
+const validateDecideSlotChangeBody = runValidation(
+  schemas.decideSlotChangeBody,
+  "body"
+);
+
 module.exports = {
   validateSlotChangeRequestIdParams,
   validateListSlotChangesQuery,
   validateCreateSlotChangeBody,
+  validateDecideSlotChangeBody,
 };
 

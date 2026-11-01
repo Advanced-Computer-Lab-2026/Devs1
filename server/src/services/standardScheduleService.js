@@ -2,8 +2,11 @@ const mongoose = require("mongoose");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const Schedule = require("../models/Schedule");
 const Student = require("../models/Student");
+const User = require("../models/User");
 const CourseOffering = require("../models/CourseOffering");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
+const { notifyStudentOnScheduleProcessed } = require("./notificationService");
+const { recordScheduleActivity } = require("./scheduleActivityService");
 const {
   validateStandardScheduleTemplateData,
   httpError,
@@ -613,12 +616,49 @@ const assignNormalStudent = async (coordinatorUser, studentId, templateId) => {
         scheduleId: String(assignedSchedule._id),
         status: assignedSchedule.status,
         registeredCreditHours: assignedSchedule.registeredCreditHours,
+        version: assignedSchedule.version || 1,
         templateId: String(template._id),
         templateName: template.name,
       };
     });
   } finally {
     await session.endSession();
+  }
+
+  // Requirement 126: Record schedule activity log for audit and CSV export
+  if (result && student) {
+    try {
+      const staffDoc = await User.findById(coordinatorUser.id || coordinatorUser._id)
+        .select("fullName email role")
+        .lean();
+      await recordScheduleActivity({
+        student: student._id,
+        schedule: result.scheduleId,
+        action: "PROCESSED",
+        scheduleVersion: result.version || 1,
+        staff: {
+          id: coordinatorUser.id || coordinatorUser._id,
+          fullName: staffDoc?.fullName || coordinatorUser.fullName || "System Coordinator",
+          email: staffDoc?.email || coordinatorUser.email || "coordinator@guc.edu.eg",
+          role: coordinatorUser.role || "COORDINATOR",
+        },
+      });
+    } catch (actErr) {
+      console.error("Failed to record schedule activity:", actErr);
+    }
+  }
+
+  // Requirement 117: Student receives notification when their schedule is processed
+  if (result && student) {
+    try {
+      await notifyStudentOnScheduleProcessed({
+        studentObjectId: student._id,
+        scheduleId: result.scheduleId,
+        termSeason: currentTerm?.season,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify student on processed schedule:", notifErr);
+    }
   }
 
   return result;

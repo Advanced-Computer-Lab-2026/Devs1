@@ -9,6 +9,7 @@ const Schedule = require("../models/Schedule");
 const {
   notifyAdvisorOnSlotChangeSubmission,
   notifyAdvisorOnSlotChangeWithdrawal,
+  notifyStudentOnSlotChangeDecision,
 } = require("./notificationService");
 const { verifyAdvisingDeadline } = require("./deadlineService");
 
@@ -493,9 +494,66 @@ const createSlotChangeRequest = async (viewer, data) => {
   };
 };
 
+/**
+ * Requirement 49 & 117: Advisor or Coordinator decides an advising student's slot-change request.
+ * Dispatches in-app notification to the advising student with the decision.
+ */
+const decideSlotChangeRequest = async (viewer, requestId, { status, responseNote, approvedReplacementSlot }) => {
+  if (!viewer || !["ADVISOR", "COORDINATOR"].includes(viewer.role)) {
+    throw new SlotChangeError("Only Advisors and Coordinators can decide slot-change requests.", 403);
+  }
+
+  if (!["APPROVED", "REJECTED"].includes(status)) {
+    throw new SlotChangeError("Decision status must be either APPROVED or REJECTED.", 400);
+  }
+
+  const request = await SlotChangeRequest.findById(requestId).populate("course", "code name");
+  if (!request) {
+    throw new SlotChangeError("Slot-change request not found.", 404);
+  }
+
+  if (request.status !== "PENDING") {
+    throw new SlotChangeError(`Cannot decide a slot-change request with status ${request.status}.`, 409);
+  }
+
+  request.status = status;
+  request.responseNote = responseNote ? responseNote.trim() : "";
+  request.decidedAt = new Date();
+  request.decidedBy = viewer.id || viewer._id;
+  if (status === "APPROVED" && approvedReplacementSlot) {
+    request.requestedReplacementSlot = approvedReplacementSlot;
+  }
+
+  await request.save();
+
+  // Requirement 117: Advising student receives notification on slot-change decision
+  try {
+    await notifyStudentOnSlotChangeDecision({
+      studentObjectId: request.student,
+      requestId: request._id,
+      courseCode: request.course?.code,
+      status: request.status,
+      responseNote: request.responseNote,
+    });
+  } catch (notifErr) {
+    console.error("Failed to notify student on slot-change decision:", notifErr);
+  }
+
+  return {
+    message: `Slot-change request ${status.toLowerCase()} successfully.`,
+    request: {
+      id: String(request._id),
+      status: request.status,
+      responseNote: request.responseNote,
+      decidedAt: request.decidedAt,
+    },
+  };
+};
+
 module.exports = {
   withdrawSlotChangeRequest,
   createSlotChangeRequest,
+  decideSlotChangeRequest,
   SlotChangeError,
   listSlotChangeRequests,
   getMySlotChangeRequests,

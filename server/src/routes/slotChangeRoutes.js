@@ -1,9 +1,10 @@
 const express = require("express");
-const { list, listMy, withdraw, compare, create } = require("../controllers/slotChangeController");
+const { list, listMy, withdraw, compare, create, decide } = require("../controllers/slotChangeController");
 const {
   validateListSlotChangesQuery,
   validateSlotChangeRequestIdParams,
   validateCreateSlotChangeBody,
+  validateDecideSlotChangeBody,
 } = require("../validators/slotChangeValidator");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
@@ -27,6 +28,22 @@ router.get(
   requireRole("ADVISOR", "COORDINATOR"),
   validateSlotChangeRequestIdParams,
   compare
+);
+router.patch(
+  "/:requestId/decision",
+  authMiddleware,
+  requireRole("ADVISOR", "COORDINATOR"),
+  validateSlotChangeRequestIdParams,
+  validateDecideSlotChangeBody,
+  decide
+);
+router.post(
+  "/:requestId/decision",
+  authMiddleware,
+  requireRole("ADVISOR", "COORDINATOR"),
+  validateSlotChangeRequestIdParams,
+  validateDecideSlotChangeBody,
+  decide
 );
 router.post(
   "/:requestId/withdraw",
