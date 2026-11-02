@@ -54,3 +54,41 @@ One current-term request was submitted and withdrawn through the live service
 during setup. It is retained as a verified `Withdrawn` example and does not leave
 a request awaiting a Coordinator decision, so another live submission can be
 demonstrated in the UI.
+
+## Showcase using existing accounts
+
+To make the same requirements demonstrable with pre-existing accounts, run this
+separate additive seed from `server`:
+
+```powershell
+node scripts/seeds/seedExistingExtraHoursShowcase.js
+node scripts/seeds/seedExistingExtraHoursShowcase.js --apply
+```
+
+It adds 18 request-history fixtures, six linked financial records, and one
+installment to the configured `devs1` database. It creates no users and does not
+change user profiles, Advisor assignments, schedules, wallet balances, or
+existing requests. Synthetic decisions and transaction references are marked
+with the `TA-EXTRA-HOURS-EXISTING-USERS-94-96-V1` prefix so they can be
+identified in history and financial records. No real payment or refund is made.
+The seed is insert-only and safe to rerun.
+
+All 10 pre-existing active Advising Student accounts now have request history.
+Student `61-10007` (`kareem.wahby@student.guc.edu.eg`) has all required
+settlement outcomes and receipt examples. The current Coordinator account is
+`coordinator@guc.edu.eg`; its password is unchanged. Existing student and staff
+passwords are unchanged too.
+
+Each active existing Advisor has a pending request that they can withdraw:
+
+| Existing Advisor | Student page with a withdrawable request |
+|---|---|
+| `ahmed.advisor@guc.edu.eg` | `/advising/students/61-10006` |
+| `sara.advisor@guc.edu.eg` | `/advising/students/61-10003` |
+| `mohamed.advisor@guc.edu.eg` | `/advising/students/61-10007` |
+| `noha.hamid@guc.edu.eg` | `/advising/students/61-10004` |
+| `khaled.advisor@guc.edu.eg` | `/advising/students/61-10007` |
+
+Use each account's existing password. The Coordinator can search for
+`61-10007` in `/coordinator/extra-hours-requests` to review the Coordinator
+decisions and settlement history.
