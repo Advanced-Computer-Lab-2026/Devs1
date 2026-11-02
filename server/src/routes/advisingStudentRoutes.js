@@ -35,6 +35,7 @@ const {
   listMyExtraHoursRequestsAwaitingChoice,
   getMyExtraHoursRequestForCheckoutPage,
   saveMyExtraHoursSettlementChoice,
+  confirmMyExtraHoursDeferredCharge,
   payMyExtraHoursRequest,
   simulateMyExtraHoursGatewayOutcome,
 } = require("../controllers/extraHoursSettlementChoiceController");
@@ -151,6 +152,14 @@ router.patch(
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
   saveMyExtraHoursSettlementChoice
+);
+// Requirement 93: confirm the deferred charge as a single transaction, linked
+// to the next installment and made available to schedule eligibility checks.
+router.post(
+  "/me/extra-hours-requests/:requestId/deferred-charge/confirm",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  confirmMyExtraHoursDeferredCharge
 );
 // Requirement 91: execute a wallet or sandbox-gateway payment only for the
 // signed-in Advising Student's approved pay-now request.

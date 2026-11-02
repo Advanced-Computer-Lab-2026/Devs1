@@ -1,6 +1,9 @@
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const FinancialRecord = require("../models/FinancialRecord");
+const Installment = require("../models/Installment");
 const Student = require("../models/Student");
 const User = require("../models/User");
+const mongoose = require("mongoose");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -157,9 +160,108 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
   throw httpError(409, "This request is no longer awaiting a settlement choice.");
 };
 
+const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
+  if (typeof requestId !== "string" || !/^[0-9a-fA-F]{24}$/.test(requestId)) {
+    throw httpError(400, "A valid extra-hours request identifier is required.");
+  }
+
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const student = await getActiveAdvisingStudent(viewer, session);
+      const request = await ExtraHoursRequest.findOne({ _id: requestId, student: student._id }).session(session);
+      if (!request) throw httpError(404, "Extra-hours request not found.");
+      if (request.requestStatus !== "OPEN" || request.decisionStatus !== "APPROVED" ||
+          request.settlementStatus !== "AWAITING_PAYMENT_CHOICE" || request.settlementIntent !== "NEXT_INSTALLMENT") {
+        throw httpError(409, "Choose the next installment for an approved request before confirming its deferred charge.");
+      }
+
+      const amount = request.totalCost;
+      const items = request.requestedItems || [];
+      const calculatedTotal = items.reduce((sum, item) => {
+        const expectedPrice = item.pricingCategory === "REPEATED_COURSE" ? 1000
+          : item.pricingCategory === "NEW_COURSE" ? 800 : null;
+        if (!Number.isSafeInteger(item.requestedHours) || item.requestedHours < 1 ||
+            expectedPrice === null || item.pricePerHour !== expectedPrice ||
+            item.subtotal !== item.requestedHours * expectedPrice) {
+          throw httpError(409, "The approved request contains an invalid itemized deferred charge.");
+        }
+        return sum + item.subtotal;
+      }, 0);
+      if (!Number.isSafeInteger(amount) || amount <= 0 || !items.length || calculatedTotal !== amount) {
+        throw httpError(409, "The approved request total does not match its itemized deferred charge.");
+      }
+
+      const now = new Date();
+      const installment = await Installment.findOne({ student: student._id, dueDate: { $gt: now } })
+        .sort({ dueDate: 1, _id: 1 }).session(session);
+      if (!installment) throw httpError(409, "No upcoming university installment is available for this deferred charge.");
+
+      const financialRecord = new FinancialRecord({
+        student: student._id,
+        extraHoursRequest: request._id,
+        recordType: "DEFERRED_CHARGE",
+        amount,
+        settlementOption: "DEFERRED",
+        deferredChargeReference: installment.reference,
+        status: "OUTSTANDING",
+        relevantDate: now,
+        createdBy: viewer.id,
+      });
+      await financialRecord.save({ session });
+
+      installment.deferredCharges.push({
+        financialRecord: financialRecord._id,
+        extraHoursRequest: request._id,
+        amount,
+        addedAt: now,
+      });
+      await installment.save({ session });
+
+      const updated = await ExtraHoursRequest.updateOne({
+        _id: request._id,
+        student: student._id,
+        requestStatus: "OPEN",
+        decisionStatus: "APPROVED",
+        settlementStatus: "AWAITING_PAYMENT_CHOICE",
+        settlementIntent: "NEXT_INSTALLMENT",
+      }, {
+        $set: {
+          settlementStatus: "DEFERRED_TO_NEXT_INSTALLMENT",
+          settlementOption: "DEFERRED",
+          deferredCharge: {
+            installmentReference: installment.reference,
+            amount,
+            confirmedAt: now,
+            status: "OUTSTANDING",
+          },
+        },
+        $inc: { __v: 1 },
+      }, { session, runValidators: true });
+      if (updated.modifiedCount !== 1) {
+        throw httpError(409, "This request was already settled. Refresh your requests and try again.");
+      }
+
+      result = {
+        requestId: String(request._id),
+        status: "DEFERRED_TO_NEXT_INSTALLMENT",
+        amount,
+        installment: { reference: installment.reference, dueDate: installment.dueDate, totalAmount: installment.totalAmount },
+        confirmedAt: now,
+        financialRecordId: String(financialRecord._id),
+      };
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+};
+
 module.exports = {
   getActiveAdvisingStudent,
   getMyExtraHoursRequestsAwaitingChoice,
   getMyExtraHoursRequestForCheckout,
   chooseExtraHoursSettlementIntent,
+  confirmExtraHoursDeferredCharge,
 };

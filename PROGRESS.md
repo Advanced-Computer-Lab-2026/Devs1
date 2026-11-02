@@ -4,7 +4,7 @@ Updated: 2026-11-02 (Africa/Cairo).
 
 ## Requirement 94-96 integration audit (2026-11-02)
 
-The user authorized an audit and integration fixes for requirements94,95,96. I reviewed the repository Markdown context and traced these workflows beyond the `Depends on` cells: Req88 decisions, Req90 settlement intent, Req91/92 payment, Req93 deferred confirmation, Req81 schedule processing, Req98 student payment history, Req99-103 financial records/adjustments, and Req119 student notifications.
+The user authorized an audit and integration fixes for requirements94,95,96. I reviewed the repository Markdown context and traced these workflows beyond the `Depends on` cells: Req88 decisions, Req90 settlement intent, Req91/92 payment, Req93 deferred confirmation, Req81 schedule processing, Req98 student payment history, Req99-103 financial records/adjustments, and Req117 student notifications.
 
 ### Findings and changes
 
@@ -12,6 +12,10 @@ The user authorized an audit and integration fixes for requirements94,95,96. I r
 - Req94 retries append to the request's payment attempts; a successful retry creates one gateway CHARGE. Req95 receipt and Req96 history then read the persisted transaction reference/status. Request history also reads Req103 REFUND/REVERSAL records.
 - Extended the Req90, Req94-96 and Req81-82 suites. The new browser journey retries a failed payment, confirms card fields are not included in the request payload, then finds the receipt in request history.
 - Corrected the retry route/client comments to identify Req94 (and Req92's initial local sandbox outcomes), not Req93.
+- After the user asked to close the remaining integration gaps, implemented Req93's explicit deferred-charge confirmation. It selects the student's nearest future installment and atomically writes the outstanding FinancialRecord, installment entry/totals, and request settlement state. The existing approved-course activation logic now recognizes the confirmed deferred state.
+- Req103 deferred cancellation now verifies and removes its exact linked installment entry and recalculates installment totals in the same transaction. Missing or mismatched links fail safely instead of leaving stale installment totals.
+- Req117 spans multiple student workflows and was reserved for another team. Its notification functionality was not implemented as part of this change.
+- Added the student confirmation button and refreshed request history so the Req93 confirmation is visible as a deferred-payment confirmation.
 
 ### Verification
 
@@ -21,6 +25,13 @@ The user authorized an audit and integration fixes for requirements94,95,96. I r
 | `node scripts/tests/testReq90.js` | Passed; invalid/missing/non-PAY_NOW retry intents are excluded |
 | `node scripts/tests/testSuiteReq81_82.js` | 33 passed; failed gateway state blocks schedule processing and successful Req94 retry clears the blocker |
 | `node scripts/tests/testPaymentHistory.js` | 7 controlled-model checks passed |
+| `node scripts/tests/testReq93DeferredSettlement.js --ui` | 6 passed against an in-memory replica set and headless Edge: ownership/role/intent checks, missing installment, atomic deferred charge, activation, Req81 blocker release, Req95 receipt, Req98 payment history, concurrency and student UI |
+| `node scripts/tests/testFinancialAdjustments.js --integration --memory` | 11 passed against an isolated in-memory replica set, including installment charge removal/recalculation, single adjustment, course revocation and rollback |
+| `node scripts/tests/testReq94_95_96.js --integration --ui` | 11 passed against an in-memory replica set and headless Edge, including gateway retry and receipt/history journey |
+| `node scripts/tests/testReq94_95_96.js` | 9 controlled-model checks passed |
+| Client targeted ESLint (`advisingApi.js`, `ExtraHoursSettlementChoicePage.jsx`, `testSuiteDeferredSettlement.mjs`) | Passed |
+| `node --check` for changed server JavaScript and deferred browser test | Passed |
+| `git diff --check` | Passed |
 | `node --check` for changed server test files | Passed |
 | Client targeted ESLint for changed UI/test files | Passed |
 | Client `npm run build` | Passed; existing large-bundle warning remains |
@@ -31,11 +42,8 @@ No shared or configured database was used for this audit; MongoDB integration ra
 
 ### Remaining integration gaps
 
-- Requirement93's production path that confirms and creates a deferred charge is absent. Req95 can display/download a valid existing deferred confirmation, but the application has no workflow that creates one end to end.
-- `sandboxPaymentGateway.js` has no configured provider and returns `UNAVAILABLE`; the real gateway payment endpoint fails closed, and the result simulator is disabled in production. Req94's retry is verified through the non-production local simulator, not a real third-party sandbox.
-- Requirement119's extra-hours decision/payment/deferred-charge/refund notifications are not emitted by these write services. The request/financial history paths work, but this notification integration remains missing.
-- The connected Req103 deferred-charge cancellation service updates the request and financial records but does not update `Installment.deferredCharges`; the installment total can retain a cancelled amount. Req96 can display the reversal event, but this Req103 consistency gap remains outside the code changes made here.
-- The full lint command remains blocked by existing unrelated client errors. Real external gateway behavior and production database persistence were not tested.
+- Req117's notifications across the other student workflows remain for the other team; no partial Req117 implementation was retained here. Req92 specifies a sandbox and the user confirmed no live third-party integration is expected. Req94 retries were tested through the local non-production sandbox simulator; the separate payment adapter fails closed in production.
+- The full client lint command remains blocked by three existing errors in `DuplicateOfferingsModal.jsx` and `SlotChangeRequestsPage.jsx`; changed client files pass targeted lint. Production database persistence was not tested. MongoDB integration used disposable in-memory replica sets only.
 
 ## Current checkpoint
 

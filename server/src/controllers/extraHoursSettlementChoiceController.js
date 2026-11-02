@@ -2,6 +2,7 @@ const {
   getMyExtraHoursRequestsAwaitingChoice,
   getMyExtraHoursRequestForCheckout,
   chooseExtraHoursSettlementIntent,
+  confirmExtraHoursDeferredCharge,
 } = require("../services/extraHoursSettlementChoiceService");
 const {
   payForExtraHoursRequest,
@@ -47,6 +48,21 @@ const saveMyExtraHoursSettlementChoice = async (req, res) => {
     if (!error.statusCode) console.error("Failed to save extra-hours settlement choice:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to save your settlement choice.",
+    });
+  }
+};
+
+const confirmMyExtraHoursDeferredCharge = async (req, res) => {
+  try {
+    const deferredCharge = await confirmExtraHoursDeferredCharge(req.user, req.params.requestId);
+    return res.status(200).json({
+      message: "The deferred charge was added to your next university installment and your approved extra hours are active.",
+      deferredCharge,
+    });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to confirm extra-hours deferred charge:", error);
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to add this charge to your next installment.",
     });
   }
 };
@@ -100,6 +116,7 @@ module.exports = {
   listMyExtraHoursRequestsAwaitingChoice,
   getMyExtraHoursRequestForCheckoutPage,
   saveMyExtraHoursSettlementChoice,
+  confirmMyExtraHoursDeferredCharge,
   payMyExtraHoursRequest,
   simulateMyExtraHoursGatewayOutcome,
 };

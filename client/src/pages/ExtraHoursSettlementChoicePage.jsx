@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   getMyExtraHoursRequestsAwaitingChoice,
+  confirmMyExtraHoursDeferredCharge,
   payMyExtraHoursRequest,
   saveMyExtraHoursSettlementChoice,
 } from "../api/advisingApi";
@@ -28,6 +29,8 @@ export default function ExtraHoursSettlementChoicePage() {
   const [loading, setLoading] = useState(true);
   const [savingRequestId, setSavingRequestId] = useState("");
   const [processingPaymentRequestId, setProcessingPaymentRequestId] = useState("");
+  const [confirmingDeferredRequestId, setConfirmingDeferredRequestId] = useState("");
+  const [historyRefreshVersion, setHistoryRefreshVersion] = useState(0);
   const [payNowRequest, setPayNowRequest] = useState(null);
   const [paymentFailureOpen, setPaymentFailureOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -130,6 +133,29 @@ export default function ExtraHoursSettlementChoicePage() {
     }
   };
 
+  const handleConfirmDeferredCharge = async (request) => {
+    if (savingRequestId || processingPaymentRequestId || confirmingDeferredRequestId) return;
+    setConfirmingDeferredRequestId(request.requestId);
+    setFeedback(null);
+    try {
+      const response = await confirmMyExtraHoursDeferredCharge(request.requestId);
+      const { installment, amount } = response.data.deferredCharge;
+      setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
+      setHistoryRefreshVersion((current) => current + 1);
+      setFeedback({
+        type: "success",
+        text: `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`,
+      });
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to add this charge to your next installment."),
+      });
+    } finally {
+      setConfirmingDeferredRequestId("");
+    }
+  };
+
   const openCardCheckout = (request) => {
     window.open(
       `/my/extra-hours-payment/${encodeURIComponent(request.requestId)}`,
@@ -162,7 +188,7 @@ export default function ExtraHoursSettlementChoicePage() {
         {requests.map((request) => {
           const term = request.academicTerm;
           const saving = savingRequestId === request.requestId;
-          const busy = Boolean(savingRequestId || processingPaymentRequestId);
+          const busy = Boolean(savingRequestId || processingPaymentRequestId || confirmingDeferredRequestId);
           const retryableGateway = ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
             request.settlementOption === "GATEWAY" && request.settlementIntent === "PAY_NOW" &&
             ["FAILED", "CANCELLED"].includes(request.lastPaymentAttempt?.status);
@@ -225,16 +251,32 @@ export default function ExtraHoursSettlementChoicePage() {
                   ))}
                 </div>
               )}
+              {!retryableGateway && request.settlementIntent === "NEXT_INSTALLMENT" ? (
+                <div className="extra-hours-choice-actions" aria-label="Confirm deferred charge">
+                  <button
+                    className="extra-hours-installment-choice"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleConfirmDeferredCharge(request)}
+                  >
+                    {confirmingDeferredRequestId === request.requestId
+                      ? "Adding to installment..."
+                      : `Confirm EGP ${Number(request.totalCost).toLocaleString("en-US")} on next installment`}
+                  </button>
+                </div>
+              ) : null}
               <p className="detail-note extra-hours-choice-note">
                 {retryableGateway
                   ? "The previous local gateway attempt did not complete. Retry it from the sandbox checkout; no card details are sent or stored."
-                  : "Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses."}
+                  : request.settlementIntent === "NEXT_INSTALLMENT"
+                    ? "Your request stays Awaiting Payment Choice until you confirm. Confirmation adds one outstanding charge to the next installment and activates the approved courses; it does not charge your wallet or gateway."
+                    : "Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses."}
               </p>
             </section>
           );
         })}
       </div>
-      <ExtraHoursRequestHistory />
+      <ExtraHoursRequestHistory key={historyRefreshVersion} />
       {payNowRequest ? (
         <ExtraHoursPaymentWindow
           request={payNowRequest}

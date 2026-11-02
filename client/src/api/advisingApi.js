@@ -154,6 +154,10 @@ export const saveMyExtraHoursSettlementChoice = (requestId, settlementIntent) =>
     settlementIntent,
   });
 
+// Requirement 93: confirm the selected next-installment path and activate the approved grant.
+export const confirmMyExtraHoursDeferredCharge = (requestId) =>
+  api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/deferred-charge/confirm`);
+
 // Requirement 91: execute an approved pay-now request with the wallet or sandbox gateway.
 export const payMyExtraHoursRequest = (requestId, method) =>
   api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/payment`, {
