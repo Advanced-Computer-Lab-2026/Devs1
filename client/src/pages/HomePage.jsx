@@ -60,6 +60,18 @@ export default function HomePage() {
         ) : null}
         {isCoordinator ? (
           <div className="admin-action-card">
+            <div><h3>Schedule history</h3><p>See every advising schedule that was processed or reopened, by whom, when and why.</p></div>
+            <Link to="/schedule-history" className="admin-nav-button">View History <span>→</span></Link>
+          </div>
+        ) : null}
+        {isCoordinator ? (
+          <div className="admin-action-card">
+            <div><h3>Pending work</h3><p>See every student's workflow status, blocking step and requests awaiting action, grouped by student type, request type and Advisor.</p></div>
+            <Link to="/coordinator/pending-work" className="admin-nav-button">View Dashboard <span>→</span></Link>
+          </div>
+        ) : null}
+        {isCoordinator ? (
+          <div className="admin-action-card">
             <div><h3>Extra-hours requests</h3><p>Review requests and filter them by requesting Advisor, decision, settlement option, and settlement status.</p></div>
             <Link to="/coordinator/extra-hours-requests" className="admin-nav-button">View Requests <span>→</span></Link>
           </div>

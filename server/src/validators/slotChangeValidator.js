@@ -6,8 +6,42 @@ const identifierSchema = Joi.string()
     "string.pattern.base": "Must be a valid 24 character identifier.",
   });
 
+const slotSnapshotSchema = Joi.object({
+  courseOffering: identifierSchema.required(),
+  groupNumber: Joi.number().integer().min(1).required(),
+  day: Joi.string().trim().uppercase().required(),
+  startTime: Joi.string().trim().required(),
+  endTime: Joi.string().trim().required(),
+  room: Joi.string().trim().required(),
+});
+
 const schemas = {
+  createRequestBody: Joi.object({
+    course: identifierSchema.required(),
+    componentType: Joi.string().valid("LECTURE", "TUTORIAL", "LAB").required(),
+    currentSlot: slotSnapshotSchema.required(),
+    preferenceNote: Joi.string().trim().max(500).allow(""),
+  }).required(),
+  decideRequestBody: Joi.object({
+    decision: Joi.string().valid("APPROVED", "REJECTED").required(),
+    // The server reads the group's day, time and room from the offering; if a
+    // client sends them, all four must be present and are checked.
+    replacementSlot: Joi.when("decision", {
+      is: "APPROVED",
+      then: Joi.object({
+        courseOffering: identifierSchema.required(),
+        groupNumber: Joi.number().integer().min(1).required(),
+        day: Joi.string().trim().uppercase(),
+        startTime: Joi.string().trim(),
+        endTime: Joi.string().trim(),
+        room: Joi.string().trim(),
+      }).and("day", "startTime", "endTime", "room").required(),
+      otherwise: Joi.forbidden(),
+    }),
+    responseNote: Joi.string().trim().max(500).allow(""),
+  }).required(),
   listSlotChangesQuery: Joi.object({
+
     search: Joi.string().trim().max(100).allow(""),
     q: Joi.string().trim().max(100).allow(""),
     status: Joi.string()
@@ -61,8 +95,20 @@ const validateSlotChangeRequestIdParams = runValidation(
   "params"
 );
 
+const validateSlotChangeCreateBody = runValidation(
+  schemas.createRequestBody,
+  "body"
+);
+
+const validateSlotChangeDecideBody = runValidation(
+  schemas.decideRequestBody,
+  "body"
+);
+
 module.exports = {
   validateSlotChangeRequestIdParams,
   validateListSlotChangesQuery,
+  validateSlotChangeCreateBody,
+  validateSlotChangeDecideBody,
 };
 
