@@ -160,7 +160,7 @@ export const payMyExtraHoursRequest = (requestId, method) =>
     method,
   });
 
-// Requirement 93: send only the local simulator outcome and retry reference, never card fields.
+// Requirements 92 and 94: send only the sandbox outcome and retry reference, never card fields.
 export const simulateSandboxGatewayAttempt = (requestId, outcome, previousAttemptReference = null) =>
   api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/gateway-sandbox-attempts`, {
     outcome,

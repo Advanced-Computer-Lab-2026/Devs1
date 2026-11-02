@@ -67,7 +67,8 @@ const toChoiceRequest = (request) => ({
 const isRetryableGatewayRequest = (request) => {
   const lastAttempt = request.paymentAttempts?.[request.paymentAttempts.length - 1] || null;
   return ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
-    request.settlementOption === "GATEWAY" && lastAttempt?.method === "GATEWAY" &&
+    request.settlementOption === "GATEWAY" && request.settlementIntent === "PAY_NOW" &&
+    lastAttempt?.method === "GATEWAY" &&
     ["FAILED", "CANCELLED"].includes(lastAttempt.status);
 };
 
@@ -82,6 +83,7 @@ const getMyExtraHoursRequestsAwaitingChoice = async (viewer) => {
       {
         settlementStatus: { $in: ["FAILED", "CANCELLED"] },
         settlementOption: "GATEWAY",
+        settlementIntent: "PAY_NOW",
       },
     ],
   })

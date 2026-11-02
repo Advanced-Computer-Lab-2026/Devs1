@@ -2,6 +2,41 @@
 
 Updated: 2026-11-02 (Africa/Cairo).
 
+## Requirement 94-96 integration audit (2026-11-02)
+
+The user authorized an audit and integration fixes for requirements94,95,96. I reviewed the repository Markdown context and traced these workflows beyond the `Depends on` cells: Req88 decisions, Req90 settlement intent, Req91/92 payment, Req93 deferred confirmation, Req81 schedule processing, Req98 student payment history, Req99-103 financial records/adjustments, and Req119 student notifications.
+
+### Findings and changes
+
+- Gateway retry listing allowed failed/cancelled records without a `PAY_NOW` intent, even though checkout rejected them. The server retry predicate/query and student UI now require that same intent.
+- Req94 retries append to the request's payment attempts; a successful retry creates one gateway CHARGE. Req95 receipt and Req96 history then read the persisted transaction reference/status. Request history also reads Req103 REFUND/REVERSAL records.
+- Extended the Req90, Req94-96 and Req81-82 suites. The new browser journey retries a failed payment, confirms card fields are not included in the request payload, then finds the receipt in request history.
+- Corrected the retry route/client comments to identify Req94 (and Req92's initial local sandbox outcomes), not Req93.
+
+### Verification
+
+| Command | Actual result |
+|---|---|
+| `node scripts/tests/testReq94_95_96.js --integration --ui` | 11 passed against an in-memory MongoDB replica set and headless Edge, including both failed/cancelled retry paths, receipt/history, access controls and browser retry journey |
+| `node scripts/tests/testReq90.js` | Passed; invalid/missing/non-PAY_NOW retry intents are excluded |
+| `node scripts/tests/testSuiteReq81_82.js` | 33 passed; failed gateway state blocks schedule processing and successful Req94 retry clears the blocker |
+| `node scripts/tests/testPaymentHistory.js` | 7 controlled-model checks passed |
+| `node --check` for changed server test files | Passed |
+| Client targeted ESLint for changed UI/test files | Passed |
+| Client `npm run build` | Passed; existing large-bundle warning remains |
+| Client `npm run lint` | Failed on the same three unrelated pre-existing set-state-in-effect errors in `DuplicateOfferingsModal.jsx` and `SlotChangeRequestsPage.jsx` |
+| `git diff --check` | Passed |
+
+No shared or configured database was used for this audit; MongoDB integration ran only in `mongodb-memory-server` and closed after the suite. No production fixtures, migrations or external payments were created.
+
+### Remaining integration gaps
+
+- Requirement93's production path that confirms and creates a deferred charge is absent. Req95 can display/download a valid existing deferred confirmation, but the application has no workflow that creates one end to end.
+- `sandboxPaymentGateway.js` has no configured provider and returns `UNAVAILABLE`; the real gateway payment endpoint fails closed, and the result simulator is disabled in production. Req94's retry is verified through the non-production local simulator, not a real third-party sandbox.
+- Requirement119's extra-hours decision/payment/deferred-charge/refund notifications are not emitted by these write services. The request/financial history paths work, but this notification integration remains missing.
+- The connected Req103 deferred-charge cancellation service updates the request and financial records but does not update `Installment.deferredCharges`; the installment total can retain a cancelled amount. Req96 can display the reversal event, but this Req103 consistency gap remains outside the code changes made here.
+- The full lint command remains blocked by existing unrelated client errors. Real external gateway behavior and production database persistence were not tested.
+
 ## Current checkpoint
 
 - **Only requirement73 transferred onto main; checks finished, ready to commit/push.** User committed the original work on exp2 as `470c31e`, then requested only that requirement on main. Target baseline is `801c970`, initially clean and aligned with origin/main. No exp2 merge or experimental UI transfer.

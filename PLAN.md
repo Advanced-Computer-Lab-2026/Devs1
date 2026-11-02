@@ -4,6 +4,8 @@ Updated: 2026-11-02 (Africa/Cairo). Current target: **main**, baseline `801c970`
 
 Current checkpoint: **only** requirement73 from `470c31e` is applied to main, as requested by the user. No exp2 branch merge or experimental UI transfer. Target-main regression/API/browser checks and build passed; pre-existing full-lint and req90-test failures are recorded in PROGRESS.md. Transfer changes are ready for their main commit. Do not start80 automatically.
 
+Latest continuation: on 2026-11-02 the user separately authorized an integration audit and fixes for requirements94,95,96. That new scope is recorded in PROGRESS.md; the earlier instruction not to start80 remains in effect after this task.
+
 Migration rule: preserve main's direct course-panel rendering and its newer payment/processing/request/history work. The one cherry-pick conflict is resolved by adding only the requirement73 refresh prop to main's existing component. Preserve main's unrelated CSS colors. The full map below is historical evidence from exp2, **not a current-main inventory**; reinvestigate dependencies on main before later requirements.
 
 ## Authorized scope and workflow
@@ -64,7 +66,7 @@ Migration rule: preserve main's direct course-panel rendering and its newer paym
 - 114: `GraduationPlan` exists; student accepted-plan API/UI absent. Acceptance gates student visibility; do not assume only one accepted plan.
 - 115: `ExitExamRequest` exists; student own-request API/UI absent. Resolve student through authenticated identity, not a client-selected student ID.
 
-Main migration discovery: `origin/main` at801c970 includes restored40/46/48,81/82,121–123 workflows, extra-hours student search85 and actualpayment/deferred workflows91–93. Do not interpret their absence on the old exp2 baseline as absence on main. This transfer does not change or re-certify those requirements.
+Main migration discovery: `origin/main` at801c970 includes restored40/46/48,81/82,121–123 workflows, extra-hours student search85, payment choice and a local sandbox payment/retry path. The latest audit found no production Req93 deferred-charge creation path and no configured third-party gateway; see PROGRESS.md. Do not interpret their absence on the old exp2 baseline as absence on main. This transfer does not change or re-certify those requirements.
 
 ## Resume protocol
 

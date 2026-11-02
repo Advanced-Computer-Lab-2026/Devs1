@@ -122,7 +122,7 @@ const testOwnAwaitingRequests = async () => {
       decisionStatus: "APPROVED",
       $or: [
         { settlementStatus: "AWAITING_PAYMENT_CHOICE" },
-        { settlementStatus: { $in: ["FAILED", "CANCELLED"] }, settlementOption: "GATEWAY" },
+        { settlementStatus: { $in: ["FAILED", "CANCELLED"] }, settlementOption: "GATEWAY", settlementIntent: "PAY_NOW" },
       ],
     });
     assert.equal(rows[0].requestId, ids.request);
@@ -153,8 +153,21 @@ const testOnlyAwaitingOrRetryableGatewayRequestsAreListed = async () => {
     settlementIntent: "PAY_NOW",
     paymentAttempts: [{ method: "GATEWAY", status: "CANCELLED" }],
   });
+  const noPayNowIntent = sampleRequest({
+    _id: "64a000000000000000000008",
+    settlementStatus: "FAILED",
+    settlementOption: "GATEWAY",
+    paymentAttempts: [{ method: "GATEWAY", status: "FAILED" }],
+  });
+  const installmentIntent = sampleRequest({
+    _id: "64a000000000000000000009",
+    settlementStatus: "FAILED",
+    settlementOption: "GATEWAY",
+    settlementIntent: "NEXT_INSTALLMENT",
+    paymentAttempts: [{ method: "GATEWAY", status: "FAILED" }],
+  });
 
-  await withMocks({ requests: [sampleRequest(), paid, reversed, retryable] }, async () => {
+  await withMocks({ requests: [sampleRequest(), paid, reversed, retryable, noPayNowIntent, installmentIntent] }, async () => {
     const rows = await getMyExtraHoursRequestsAwaitingChoice({ id: ids.user, role: "STUDENT" });
     assert.deepEqual(rows.map((row) => row.requestId), [ids.request, retryable._id]);
   });

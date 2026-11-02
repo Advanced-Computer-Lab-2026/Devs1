@@ -164,7 +164,7 @@ export default function ExtraHoursSettlementChoicePage() {
           const saving = savingRequestId === request.requestId;
           const busy = Boolean(savingRequestId || processingPaymentRequestId);
           const retryableGateway = ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
-            request.settlementOption === "GATEWAY" &&
+            request.settlementOption === "GATEWAY" && request.settlementIntent === "PAY_NOW" &&
             ["FAILED", "CANCELLED"].includes(request.lastPaymentAttempt?.status);
           const statusLabel = retryableGateway
             ? `Gateway payment ${request.settlementStatus.toLowerCase()}`

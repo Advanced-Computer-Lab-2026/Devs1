@@ -6,6 +6,8 @@ const express = require("express");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const { MongoMemoryReplSet } = require("mongodb-memory-server");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 const User = require("../../src/models/User");
 const Student = require("../../src/models/Student");
 const Advisor = require("../../src/models/Advisor");
@@ -31,7 +33,9 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
   let replSet;
   const integration = process.argv.includes("--integration");
   const originalSecret = process.env.JWT_SECRET;
+  const originalNodeEnv = process.env.NODE_ENV;
   process.env.JWT_SECRET = randomUUID();
+  process.env.NODE_ENV = "test";
   try {
     if (integration) {
       replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
@@ -131,6 +135,18 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
     const deferredRecord = await makeRecord(deferred, {
       recordType: "DEFERRED_CHARGE", settlementOption: "DEFERRED", status: "OUTSTANDING", deferredChargeReference: "INST-R94-1",
     });
+    const deferredCancelled = await makeRequest(owner, {
+      decisionStatus: "APPROVED", settlementStatus: "CANCELLED", settlementOption: "DEFERRED",
+      deferredCharge: { installmentReference: "INST-R94-CANCEL", amount: 1600, confirmedAt: new Date("2026-10-04T13:00:00Z"), status: "REMOVED" },
+      ...decision,
+    });
+    const cancelledDeferredRecord = await makeRecord(deferredCancelled, {
+      recordType: "DEFERRED_CHARGE", settlementOption: "DEFERRED", status: "CANCELLED", deferredChargeReference: "INST-R94-CANCEL",
+    });
+    await makeRecord(deferredCancelled, {
+      recordType: "REVERSAL", settlementOption: "DEFERRED", status: "CANCELLED", transactionReference: "CANCEL-R94-DEFERRED",
+      deferredChargeReference: "INST-R94-CANCEL", reversedFrom: cancelledDeferredRecord._id, reversalReason: "Coordinator cancelled the extra-hours charge.",
+    });
     const inconsistentDeferred = await makeRequest(owner, {
       decisionStatus: "APPROVED", settlementStatus: "DEFERRED_TO_NEXT_INSTALLMENT", settlementOption: "DEFERRED",
       deferredCharge: { installmentReference: "INST-R94-BAD", amount: 1600, confirmedAt: new Date("2026-10-04T13:00:00Z"), status: "OUTSTANDING" },
@@ -159,11 +175,13 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
     });
     const failed = await makeRequest(owner, {
       decisionStatus: "APPROVED", settlementStatus: "FAILED", settlementOption: "GATEWAY",
+      settlementIntent: "PAY_NOW",
       paymentAttempts: [{ method: "GATEWAY", status: "FAILED", transactionReference: "GATEWAY-FAIL-9401", attemptedAt: new Date("2026-10-05T12:00:00Z") }],
       ...decision,
     });
     const cancelled = await makeRequest(owner, {
       decisionStatus: "APPROVED", settlementStatus: "CANCELLED", settlementOption: "GATEWAY",
+      settlementIntent: "PAY_NOW",
       paymentAttempts: [{ method: "GATEWAY", status: "CANCELLED", transactionReference: "GATEWAY-CANCEL-9401", attemptedAt: new Date("2026-10-06T12:00:00Z") }],
       ...decision,
     });
@@ -210,7 +228,7 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
     await check("student history returns the Coordinator decision and every required settlement status", async () => {
       const response = await call(ownerUser, "/me/extra-hours-requests/history");
       assert.equal(response.status, 200);
-      assert.equal(response.data.count, 12);
+      assert.equal(response.data.count, 13);
       const byId = new Map(response.data.requests.map((request) => [request.requestId, request]));
       assert.equal(byId.get(String(awaiting._id)).decision.status, "APPROVED");
       assert.equal(byId.get(String(awaiting._id)).decision.coordinator, "Coordinator User");
@@ -225,6 +243,8 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
       assert.equal(byId.get(String(orphanDeferred._id)).receiptType, null);
       assert.ok(byId.get(String(failed._id)).statusHistory.some((entry) => entry.status === "FAILED"));
       assert.ok(byId.get(String(rejected._id)).statusHistory.some((entry) => entry.type === "COORDINATOR_DECISION" && entry.status === "REJECTED"));
+      assert.ok(byId.get(String(refunded._id)).statusHistory.some((entry) => entry.type === "FINANCIAL_ADJUSTMENT" && entry.label === "Refund recorded"));
+      assert.ok(byId.get(String(deferredCancelled._id)).statusHistory.some((entry) => entry.type === "FINANCIAL_ADJUSTMENT" && entry.label === "Deferred charge cancelled"));
       const legacyDecision = byId.get(String(legacyAdvisorDecision._id));
       assert.equal(legacyDecision.decision.actorRole, "ADVISOR");
       assert.equal(legacyDecision.decision.coordinator, null);
@@ -280,6 +300,79 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
       assert.equal((await call(ownerUser, `/me/extra-hours-requests/${orphanDeferred._id}/receipt`)).status, 409);
     });
 
+    await check("failed and cancelled gateway retries update Req94, receipt and Req96 history together", async () => {
+      const attemptPath = (requestId) => `/me/extra-hours-requests/${requestId}/gateway-sandbox-attempts`;
+      const initialList = await call(ownerUser, "/me/extra-hours-requests");
+      assert.equal(initialList.status, 200);
+      const retryIds = new Set(initialList.data.requests.map((request) => request.requestId));
+      assert.ok(retryIds.has(String(failed._id)));
+      assert.ok(retryIds.has(String(cancelled._id)));
+
+      const originalFailedReference = failed.paymentAttempts[0].transactionReference;
+      assert.equal((await call(otherUser, attemptPath(failed._id), {
+        method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalFailedReference }),
+      })).status, 404);
+      assert.equal((await call(advisorUser, attemptPath(failed._id), {
+        method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalFailedReference }),
+      })).status, 403);
+      assert.equal((await call(normalUser, attemptPath(failed._id), {
+        method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalFailedReference }),
+      })).status, 403);
+      assert.equal((await call(ownerUser, attemptPath(failed._id), {
+        method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: "stale-reference" }),
+      })).status, 409);
+      assert.equal((await call(ownerUser, attemptPath(failed._id), {
+        method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalFailedReference, cardNumber: "4111111111111111" }),
+      })).status, 400);
+
+      const failedRetry = await call(ownerUser, attemptPath(failed._id), {
+        method: "POST", body: JSON.stringify({ outcome: "FAILED", previousAttemptReference: originalFailedReference }),
+      });
+      assert.equal(failedRetry.status, 200);
+      assert.equal(failedRetry.data.payment.status, "FAILED");
+      assert.notEqual(failedRetry.data.payment.transactionReference, originalFailedReference);
+      const failedHistory = await call(ownerUser, "/me/extra-hours-requests/history");
+      const failedRow = failedHistory.data.requests.find((request) => request.requestId === String(failed._id));
+      assert.deepEqual(failedRow.statusHistory.filter((event) => event.type === "PAYMENT_ATTEMPT").map((event) => event.status), ["FAILED", "FAILED"]);
+      assert.equal((await FinancialRecord.find({ extraHoursRequest: failed._id }).lean()).length, 0);
+
+      const staleAfterRetry = await call(ownerUser, attemptPath(failed._id), {
+        method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalFailedReference }),
+      });
+      assert.equal(staleAfterRetry.status, 409);
+
+      const originalCancelledReference = cancelled.paymentAttempts[0].transactionReference;
+      const successfulRetry = await call(ownerUser, attemptPath(cancelled._id), {
+        method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalCancelledReference }),
+      });
+      assert.equal(successfulRetry.status, 200);
+      assert.equal(successfulRetry.data.payment.status, "PAID");
+      const saved = await ExtraHoursRequest.findById(cancelled._id).lean();
+      assert.equal(saved.settlementStatus, "PAID");
+      assert.deepEqual(saved.paymentAttempts.map((attempt) => attempt.status), ["CANCELLED", "SUCCESS"]);
+      const charges = await FinancialRecord.find({ extraHoursRequest: cancelled._id, recordType: "CHARGE" }).lean();
+      assert.equal(charges.length, 1);
+      assert.equal(charges[0].transactionReference, successfulRetry.data.payment.transactionReference);
+      const paymentHistory = await call(ownerUser, "/me/payment-history");
+      assert.equal(paymentHistory.status, 200);
+      const paidHistoryRecord = paymentHistory.data.payments.find((record) => record.relatedRequest?.id === String(cancelled._id));
+      assert.equal(paidHistoryRecord?.settlementOption, "GATEWAY");
+      assert.equal(paidHistoryRecord?.status, "PAID");
+
+      const history = await call(ownerUser, "/me/extra-hours-requests/history");
+      const row = history.data.requests.find((request) => request.requestId === String(cancelled._id));
+      assert.equal(row.settlement.status, "PAID");
+      assert.deepEqual(row.statusHistory.filter((event) => event.type === "PAYMENT_ATTEMPT").map((event) => event.status), ["CANCELLED", "SUCCESS"]);
+      assert.equal(row.receiptType, "PAYMENT_RECEIPT");
+      const receipt = await call(ownerUser, `/me/extra-hours-requests/${cancelled._id}/receipt`);
+      assert.equal(receipt.status, 200);
+      assert.equal(receipt.data.receipt.paymentMethod, "GATEWAY");
+      assert.equal(receipt.data.receipt.transactionReference, successfulRetry.data.payment.transactionReference);
+      assert.equal((await call(ownerUser, attemptPath(cancelled._id), {
+        method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalCancelledReference }),
+      })).status, 409);
+    });
+
     await check("Advisor withdrawal is allowed only for its own pending request and is recorded", async () => {
       const path = (requestId) => `/students/${owner.studentId}/extra-hours-requests/${requestId}/withdraw`;
       const withdrawn = await call(advisorUser, path(pending._id), { method: "POST" });
@@ -317,6 +410,19 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
       assert.equal((await call(inactiveProfileUser, `/students/${owner.studentId}/extra-hours-requests`)).status, 403);
       assert.equal((await call(noProfileUser, `/students/${owner.studentId}/extra-hours-requests`)).status, 403);
     });
+
+    if (process.argv.includes("--ui")) {
+      const { runExtraHoursGatewayRetryUi } = await import(pathToFileURL(path.resolve(
+        __dirname, "../../../client/testSuiteExtraHoursGatewayRetry.mjs"
+      )).href);
+      await runExtraHoursGatewayRetryUi({
+        baseUrl,
+        user: ownerUser,
+        token: token(ownerUser),
+        requestId: String(failed._id),
+        check,
+      });
+    }
 
     if (integration) await check("withdrawal and Coordinator approval race to one final state", async () => {
       const raceRequest = await makeRequest(owner, {
@@ -358,6 +464,8 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
       if (replSet) await replSet.stop();
     }
     process.env.JWT_SECRET = originalSecret;
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
   }
 })().catch((error) => {
   console.error(error);

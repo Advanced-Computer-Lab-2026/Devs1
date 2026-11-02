@@ -154,6 +154,38 @@ const base = `/api/advising-students/${STUDENT}/schedule`;
       assert.equal((await process(f.viewers.coordinator)).status, 200, "a settled payment no longer blocks");
     });
 
+    await test("a failed gateway payment blocks processing until a successful Req94 retry", async () => {
+      f = await seed();
+      const previousAttemptReference = "GATEWAY-FAILED-REQ94";
+      const req = await extraHours({
+        decisionStatus: "APPROVED",
+        settlementStatus: "FAILED",
+        settlementOption: "GATEWAY",
+        settlementIntent: "PAY_NOW",
+        paymentAttempts: [{ method: "GATEWAY", status: "FAILED", transactionReference: previousAttemptReference }],
+      });
+      const blocked = await process(f.viewers.coordinator);
+      assert.equal(blocked.status, 409);
+      assert.deepEqual(blocked.body.blockers.map((item) => item.type), ["GATEWAY_PAYMENT_PENDING"]);
+
+      const originalNodeEnv = globalThis.process.env.NODE_ENV;
+      globalThis.process.env.NODE_ENV = "test";
+      try {
+        const retried = await call("post",
+          `/api/advising-students/me/extra-hours-requests/${req._id}/gateway-sandbox-attempts`,
+          f.viewers.student1,
+          { outcome: "SUCCESS", previousAttemptReference }
+        );
+        assert.equal(retried.status, 200, JSON.stringify(retried.body));
+        assert.equal(retried.body.payment.status, "PAID");
+      } finally {
+        if (originalNodeEnv === undefined) delete globalThis.process.env.NODE_ENV;
+        else globalThis.process.env.NODE_ENV = originalNodeEnv;
+      }
+
+      assert.equal((await process(f.viewers.coordinator)).status, 200, "the completed gateway retry clears the blocker");
+    });
+
     await test("resolved or withdrawn requests do not block", async () => {
       f = await seed();
       await extraHours({ decisionStatus: "REJECTED" });

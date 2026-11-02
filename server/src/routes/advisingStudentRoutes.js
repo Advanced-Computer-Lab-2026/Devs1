@@ -161,7 +161,8 @@ router.post(
   validateExtraHoursPaymentBody,
   payMyExtraHoursRequest
 );
-// Requirement 93: local-only simulator for failed/cancelled gateway retries.
+// Requirements 92 and 94: local-only sandbox outcomes for initial gateway
+// payments and retries after failed/cancelled attempts.
 router.post(
   "/me/extra-hours-requests/:requestId/gateway-sandbox-attempts",
   requireRole("STUDENT"),
