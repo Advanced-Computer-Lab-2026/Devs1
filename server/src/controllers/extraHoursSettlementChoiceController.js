@@ -1,5 +1,6 @@
 const {
   getMyExtraHoursRequestsAwaitingChoice,
+  getMyExtraHoursRequestForCheckout,
   chooseExtraHoursSettlementIntent,
 } = require("../services/extraHoursSettlementChoiceService");
 const {
@@ -15,6 +16,18 @@ const listMyExtraHoursRequestsAwaitingChoice = async (req, res) => {
     if (!error.statusCode) console.error("Failed to load extra-hours requests awaiting student choice:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to load extra-hours requests awaiting your choice.",
+    });
+  }
+};
+
+const getMyExtraHoursRequestForCheckoutPage = async (req, res) => {
+  try {
+    const request = await getMyExtraHoursRequestForCheckout(req.user, req.params.requestId);
+    return res.status(200).json({ request });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load extra-hours checkout request:", error);
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load this request for checkout.",
     });
   }
 };
@@ -85,6 +98,7 @@ const simulateMyExtraHoursGatewayOutcome = async (req, res) => {
 
 module.exports = {
   listMyExtraHoursRequestsAwaitingChoice,
+  getMyExtraHoursRequestForCheckoutPage,
   saveMyExtraHoursSettlementChoice,
   payMyExtraHoursRequest,
   simulateMyExtraHoursGatewayOutcome,

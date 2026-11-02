@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getMyExtraHoursRequestsAwaitingChoice, simulateSandboxGatewayAttempt } from "../api/advisingApi";
+import { getMyExtraHoursRequestForCheckout, simulateSandboxGatewayAttempt } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
 import { seasonLabel } from "./advisingFormat";
@@ -28,19 +28,10 @@ export default function ExtraHoursCardDemoPage() {
 
   useEffect(() => {
     let cancelled = false;
-    getMyExtraHoursRequestsAwaitingChoice()
+    getMyExtraHoursRequestForCheckout(requestId)
       .then((response) => {
         if (cancelled) return;
-        const found = (response.data.requests || []).find((item) => item.requestId === requestId);
-        const retryable = found && ["FAILED", "CANCELLED"].includes(found.settlementStatus) &&
-          found.settlementOption === "GATEWAY" &&
-          ["FAILED", "CANCELLED"].includes(found.lastPaymentAttempt?.status);
-        if (!found || found.settlementIntent !== "PAY_NOW" ||
-            (!retryable && found.settlementStatus !== "AWAITING_PAYMENT_CHOICE")) {
-          setMessage("This request is not available for the card checkout demo.");
-          return;
-        }
-        setRequest(found);
+        setRequest(response.data.request);
       })
       .catch((error) => {
         if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to load this extra-hours request."));

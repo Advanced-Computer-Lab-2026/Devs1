@@ -32,6 +32,7 @@ const {
 } = require("../controllers/advisingScheduleProcessingController");
 const {
   listMyExtraHoursRequestsAwaitingChoice,
+  getMyExtraHoursRequestForCheckoutPage,
   saveMyExtraHoursSettlementChoice,
   payMyExtraHoursRequest,
   simulateMyExtraHoursGatewayOutcome,
@@ -102,6 +103,12 @@ router.get(
   "/me/extra-hours-requests",
   requireRole("STUDENT"),
   listMyExtraHoursRequestsAwaitingChoice
+);
+router.get(
+  "/me/extra-hours-requests/:requestId/checkout",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  getMyExtraHoursRequestForCheckoutPage
 );
 router.patch(
   "/me/extra-hours-requests/:requestId/settlement-choice",

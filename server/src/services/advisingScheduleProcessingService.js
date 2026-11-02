@@ -108,6 +108,12 @@ const findProcessingBlockers = async (student, term, session = null) => {
     blockers.push({ type: "PAYMENT_CHOICE_PENDING",
       message: `The student must choose how to settle ${plural(awaitingChoice, "approved extra-hours request")} first.` });
   }
+  const retryableGatewayPayments = openExtraHours.filter((request) => request.decisionStatus === "APPROVED" &&
+    request.settlementOption === "GATEWAY" && ["FAILED", "CANCELLED"].includes(request.settlementStatus)).length;
+  if (retryableGatewayPayments) {
+    blockers.push({ type: "GATEWAY_PAYMENT_PENDING",
+      message: `The student must retry or otherwise resolve ${plural(retryableGatewayPayments, "failed or cancelled gateway payment")} first.` });
+  }
   return blockers;
 };
 

@@ -64,6 +64,13 @@ const toChoiceRequest = (request) => ({
     : null,
 });
 
+const isRetryableGatewayRequest = (request) => {
+  const lastAttempt = request.paymentAttempts?.[request.paymentAttempts.length - 1] || null;
+  return ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
+    request.settlementOption === "GATEWAY" && lastAttempt?.method === "GATEWAY" &&
+    ["FAILED", "CANCELLED"].includes(lastAttempt.status);
+};
+
 const getMyExtraHoursRequestsAwaitingChoice = async (viewer) => {
   const student = await getActiveAdvisingStudent(viewer);
   const requests = await ExtraHoursRequest.find({
@@ -83,7 +90,38 @@ const getMyExtraHoursRequestsAwaitingChoice = async (viewer) => {
     .sort({ decidedAt: -1, _id: -1 })
     .lean();
 
-  return requests.map(toChoiceRequest);
+  return requests
+    .filter((request) =>
+      request.settlementStatus === "AWAITING_PAYMENT_CHOICE" || isRetryableGatewayRequest(request)
+    )
+    .map(toChoiceRequest);
+};
+
+const getMyExtraHoursRequestForCheckout = async (viewer, requestId) => {
+  const student = await getActiveAdvisingStudent(viewer);
+  if (typeof requestId !== "string" || !/^[0-9a-fA-F]{24}$/.test(requestId)) {
+    throw httpError(400, "A valid extra-hours request identifier is required.");
+  }
+  const request = await ExtraHoursRequest.findOne({
+    _id: requestId,
+    student: student._id,
+    requestStatus: "OPEN",
+    decisionStatus: "APPROVED",
+  })
+    .populate("academicTerm", "academicYear season")
+    .populate("requestedItems.course", "code name")
+    .lean();
+
+  if (!request) throw httpError(404, "This approved extra-hours request was not found for your account.");
+  if (request.settlementIntent !== "PAY_NOW") {
+    throw httpError(409, "Choose Pay now for this request before opening card checkout.");
+  }
+  const retryableGateway = isRetryableGatewayRequest(request);
+  if (request.settlementStatus !== "AWAITING_PAYMENT_CHOICE" && !retryableGateway) {
+    throw httpError(409, "This request is no longer awaiting a gateway payment or eligible retry.");
+  }
+
+  return toChoiceRequest(request);
 };
 
 const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementIntent) => {
@@ -120,5 +158,6 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
 module.exports = {
   getActiveAdvisingStudent,
   getMyExtraHoursRequestsAwaitingChoice,
+  getMyExtraHoursRequestForCheckout,
   chooseExtraHoursSettlementIntent,
 };

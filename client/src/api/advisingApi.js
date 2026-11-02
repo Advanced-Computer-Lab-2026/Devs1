@@ -129,6 +129,10 @@ export const getMyPaymentHistory = () => api.get("/api/advising-students/me/paym
 export const getMyExtraHoursRequestsAwaitingChoice = () =>
   api.get("/api/advising-students/me/extra-hours-requests");
 
+// Requirement 91/93: load the selected checkout request directly by ID.
+export const getMyExtraHoursRequestForCheckout = (requestId) =>
+  api.get(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/checkout`);
+
 export const saveMyExtraHoursSettlementChoice = (requestId, settlementIntent) =>
   api.patch(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/settlement-choice`, {
     settlementIntent,

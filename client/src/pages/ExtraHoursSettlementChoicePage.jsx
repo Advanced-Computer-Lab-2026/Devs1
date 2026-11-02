@@ -34,17 +34,44 @@ export default function ExtraHoursSettlementChoicePage() {
 
   useEffect(() => {
     let cancelled = false;
-    getMyExtraHoursRequestsAwaitingChoice()
+    let latestLoad = 0;
+    const refreshRequests = (showLoading = false) => {
+      const loadId = ++latestLoad;
+      if (showLoading) setLoading(true);
+      getMyExtraHoursRequestsAwaitingChoice()
       .then((response) => {
-        if (!cancelled) setRequests(response.data.requests || []);
+        if (cancelled || loadId !== latestLoad) return;
+        const refreshedRequests = response.data.requests || [];
+        setRequests(refreshedRequests);
+        setMessage("");
+        setPayNowRequest((current) => {
+          if (!current) return null;
+          return refreshedRequests.find((item) => item.requestId === current.requestId &&
+            item.settlementStatus === "AWAITING_PAYMENT_CHOICE") || null;
+        });
       })
       .catch((error) => {
-        if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to load your approved extra-hours requests."));
+        if (!cancelled && loadId === latestLoad) {
+          setMessage(getApiErrorMessage(error, "Unable to load your approved extra-hours requests."));
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && loadId === latestLoad) setLoading(false);
       });
-    return () => { cancelled = true; };
+    };
+
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible") refreshRequests();
+    };
+
+    refreshRequests(true);
+    window.addEventListener("focus", refreshOnReturn);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshOnReturn);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+    };
   }, []);
 
   const handleChoose = async (request, settlementIntent) => {
