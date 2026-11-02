@@ -8,6 +8,7 @@ const cors = require("cors");
 const connectDB = require("./config/database");
 const mountApiRoutes = require("./routes");
 const { startDeadlineReminderJob } = require("./services/advisingDeadlineReminderService");
+const { startProbationWarningJob } = require("./services/probationWarningService");
 const app = express();
 
 
@@ -24,6 +25,8 @@ const startServer = async () => {
   await connectDB();
   // Requirement 121: hourly advising-deadline reminders for open schedules.
   startDeadlineReminderJob();
+  // Requirement 118: send a warning after two completed probation semesters.
+  startProbationWarningJob();
 
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

@@ -69,7 +69,28 @@ const sendAdvisorMembershipNotification = async (email, action) => {
   }
 };
 
+// Requirement 118: the caller persists and retries a warning before invoking
+// this function, so transport errors must propagate to the outbox worker.
+const sendProbationWarningEmail = async (email, text) => {
+  const subject = "GUC Academic Probation Warning";
+  if ((process.env.EMAIL_MODE || "console").toLowerCase() === "console") {
+    console.log(`Probation warning email for ${email}: ${text}`);
+    return;
+  }
+
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_APP_PASSWORD,
+    },
+  });
+
+  await transporter.sendMail({ from: process.env.EMAIL_USER, to: email, subject, text });
+};
+
 module.exports = {
   sendPasswordResetOTP,
   sendAdvisorMembershipNotification,
+  sendProbationWarningEmail,
 };

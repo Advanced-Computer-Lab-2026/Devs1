@@ -36,6 +36,58 @@ const followingDate = (date) => {
   return value.toISOString().split("T")[0];
 };
 
+const FILTER_FIELDS = ["search", "dateFrom", "dateTo", "settlementOption", "status"];
+
+const buildFinancialRecordQuery = async (filters) => {
+  const query = {};
+  if (filters.search) {
+    const expression = new RegExp(escapeRegex(filters.search), "i");
+    const students = await Student.find({ studentId: expression }).select("_id").lean();
+    query.$or = [
+      { student: { $in: students.map((student) => student._id) } },
+      { transactionReference: expression }, { deferredChargeReference: expression },
+      ...(/^[a-fA-F0-9]{24}$/.test(filters.search) ? [{ extraHoursRequest: filters.search }] : []),
+    ];
+  }
+  if (filters.settlementOption) query.settlementOption = filters.settlementOption;
+  if (filters.status) query.status = filters.status;
+  if (filters.dateFrom || filters.dateTo) {
+    query.relevantDate = {
+      ...(filters.dateFrom ? { $gte: startOfCairoDay(filters.dateFrom) } : {}),
+      ...(filters.dateTo ? { $lt: startOfCairoDay(followingDate(filters.dateTo)) } : {}),
+    };
+  }
+  return query;
+};
+
+const csvCell = (value) => {
+  let text = value == null ? "" : String(value);
+  if (/^[\u0000-\u0020]*[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+};
+
+const FINANCIAL_RECORD_CSV_HEADERS = [
+  "Record ID", "Student name", "Student ID", "Request ID", "Record type", "Amount (EGP)",
+  "Settlement option", "Transaction reference", "Deferred-charge reference", "Relevant date (UTC)", "Status",
+];
+
+const toFinancialRecordCsv = (records) => [
+  FINANCIAL_RECORD_CSV_HEADERS.map(csvCell).join(","),
+  ...records.map((record) => [
+    record.id,
+    record.student?.fullName,
+    record.student?.studentId,
+    record.requestId,
+    record.recordType,
+    Number(record.amount).toFixed(2),
+    record.settlementOption,
+    record.transactionReference,
+    record.deferredChargeReference,
+    record.relevantDate ? new Date(record.relevantDate).toISOString() : "",
+    record.status,
+  ].map(csvCell).join(",")),
+].join("\r\n");
+
 const requireActiveFinancialStaff = async (viewer, session) => {
   const roles = ["COORDINATOR", "ADMINISTRATOR"];
   if (!roles.includes(viewer?.role)) throw httpError(403, "Financial records are available to Coordinators and Administrators only.");
@@ -96,30 +148,23 @@ const enrichRecords = async (records, includeDetails = false) => {
 
 const listFinancialRecords = async (viewer, filters) => {
   await requireActiveFinancialStaff(viewer);
-  const query = {};
-  if (filters.search) {
-    const expression = new RegExp(escapeRegex(filters.search), "i");
-    const students = await Student.find({ studentId: expression }).select("_id").lean();
-    query.$or = [
-      { student: { $in: students.map((student) => student._id) } },
-      { transactionReference: expression }, { deferredChargeReference: expression },
-      ...(/^[a-fA-F0-9]{24}$/.test(filters.search) ? [{ extraHoursRequest: filters.search }] : []),
-    ];
-  }
-  if (filters.settlementOption) query.settlementOption = filters.settlementOption;
-  if (filters.status) query.status = filters.status;
-  if (filters.dateFrom || filters.dateTo) {
-    query.relevantDate = {
-      ...(filters.dateFrom ? { $gte: startOfCairoDay(filters.dateFrom) } : {}),
-      ...(filters.dateTo ? { $lt: startOfCairoDay(followingDate(filters.dateTo)) } : {}),
-    };
-  }
+  const query = await buildFinancialRecordQuery(filters);
   const { page, pageSize } = filters;
   const [records, total] = await Promise.all([
     FinancialRecord.find(query).sort({ relevantDate: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).lean(),
     FinancialRecord.countDocuments(query),
   ]);
   return { records: await enrichRecords(records), total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
+};
+
+const exportFinancialRecords = async (viewer, filters) => {
+  await requireActiveFinancialStaff(viewer);
+  const queryFilters = Object.fromEntries(FILTER_FIELDS.filter((field) => filters[field] !== undefined)
+    .map((field) => [field, filters[field]]));
+  const query = await buildFinancialRecordQuery(queryFilters);
+  const records = await FinancialRecord.find(query).sort({ relevantDate: -1, _id: -1 }).lean();
+  const enriched = await enrichRecords(records);
+  return toFinancialRecordCsv(enriched);
 };
 
 const getFinancialRecord = async (viewer, recordId) => {
@@ -143,4 +188,11 @@ const getFinancialRecord = async (viewer, recordId) => {
       amount: reversedFrom.amount, status: reversedFrom.status } : null };
 };
 
-module.exports = { listFinancialRecords, getFinancialRecord, startOfCairoDay, requireActiveFinancialStaff };
+module.exports = {
+  listFinancialRecords,
+  exportFinancialRecords,
+  getFinancialRecord,
+  startOfCairoDay,
+  requireActiveFinancialStaff,
+  toFinancialRecordCsv,
+};

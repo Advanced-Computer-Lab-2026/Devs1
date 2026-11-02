@@ -43,8 +43,27 @@ const notificationSchema = new mongoose.Schema(
 
     emailDeliveryStatus: {
       type: String,
-      enum: ["NOT_REQUIRED", "PENDING", "SENT", "FAILED"],
+      enum: ["NOT_REQUIRED", "PENDING", "SENDING", "SENT", "FAILED"],
       default: "NOT_REQUIRED",
+    },
+
+    // Requirement 118: a durable email outbox claim supports retries without
+    // allowing two server processes to send the same warning concurrently.
+    emailDeliveryAttempts: {
+      type: Number,
+      min: 0,
+      default: 0,
+      select: false,
+    },
+
+    emailDeliveryLockExpiresAt: {
+      type: Date,
+      select: false,
+    },
+
+    emailDeliveryRetryAt: {
+      type: Date,
+      select: false,
     },
 
     emailSentAt: {
