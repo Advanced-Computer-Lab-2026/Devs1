@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/auth/AuthPages";
 import HomePage from "./pages/HomePage";
@@ -15,6 +15,7 @@ import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import WalletPage from "./pages/WalletPage";
 import ExtraHoursSettlementChoicePage from "./pages/ExtraHoursSettlementChoicePage";
+import ExtraHoursReceiptPage from "./pages/ExtraHoursReceiptPage";
 import ExtraHoursCardDemoPage from "./pages/ExtraHoursCardDemoPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
 import CoordinatorExtraHoursRequestsPage from "./pages/CoordinatorExtraHoursRequestsPage";
@@ -38,17 +39,15 @@ import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";
 import ScheduleHistoryPage from "./pages/ScheduleHistoryPage";
 
 function App() {
-  const [theme, setTheme] = useState(() => window.localStorage.getItem("guc-theme") || "dark");
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("guc-theme", theme);
-  }, [theme]);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = "light";
+    window.localStorage.setItem("guc-theme", "light");
+  }, []);
 
   return (
-    <div className={`app-root theme-${theme}`}>
+    <div className="app-root theme-light">
       <Routes>
-        <Route path="/login" element={<LoginPage theme={theme} setTheme={setTheme} />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
@@ -81,6 +80,7 @@ function App() {
         <Route path="/financial-records" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/financial-records/:recordId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursSettlementChoicePage /></RoleRoute>} />
+        <Route path="/my/extra-hours-requests/:requestId/receipt" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursReceiptPage /></RoleRoute>} />
         <Route path="/my/extra-hours-payment/:requestId" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursCardDemoPage /></RoleRoute>} />
         <Route path="/my/scheduling-preferences" element={<RoleRoute roles={["STUDENT"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/scheduling-preferences" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulingPreferencesPage /></RoleRoute>} />

@@ -43,7 +43,10 @@ export default function PaymentHistoryPage() {
     <AppPageShell eyebrow="ADVISING STUDENT" title="Payments & Deferred Charges"
       description="Review your extra-hours payment records and deferred charges, with their recorded settlement options and current statuses."
       backTo="/home" backLabel="Home" wide
-      actions={<Link className="secondary-button" to="/my/wallet">My wallet</Link>}>
+      actions={<>
+        <Link className="secondary-button" to="/my/wallet">My wallet</Link>
+        <Link className="secondary-button" to="/my/extra-hours-requests">Request history</Link>
+      </>}>
       <section className="admin-panel payment-history-panel" aria-busy={loading}>
         <div className="payment-history-tabs" role="tablist" aria-label="History type" onKeyDown={(event) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;

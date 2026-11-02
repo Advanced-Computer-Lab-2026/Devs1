@@ -129,6 +129,22 @@ export const getMyPaymentHistory = () => api.get("/api/advising-students/me/paym
 export const getMyExtraHoursRequestsAwaitingChoice = () =>
   api.get("/api/advising-students/me/extra-hours-requests");
 
+// Requirements 94-96: full decision and settlement history for the owner or advising staff.
+export const getMyExtraHoursRequestHistory = () =>
+  api.get("/api/advising-students/me/extra-hours-requests/history");
+
+export const getAdvisingStudentExtraHoursRequestHistory = (studentId) =>
+  api.get(`/api/advising-students/students/${encodeURIComponent(studentId)}/extra-hours-requests`);
+
+export const withdrawExtraHoursRequest = (studentId, requestId) =>
+  api.post(`/api/advising-students/students/${encodeURIComponent(studentId)}/extra-hours-requests/${encodeURIComponent(requestId)}/withdraw`);
+
+export const getMyExtraHoursReceipt = (requestId) =>
+  api.get(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/receipt`);
+
+export const downloadMyExtraHoursReceipt = (requestId) =>
+  api.get(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/receipt/pdf`, { responseType: "blob" });
+
 // Requirement 91/93: load the selected checkout request directly by ID.
 export const getMyExtraHoursRequestForCheckout = (requestId) =>
   api.get(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/checkout`);

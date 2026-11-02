@@ -8,6 +8,7 @@ import {
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
 import ExtraHoursPaymentWindow from "./ExtraHoursPaymentWindow";
+import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./extraHoursSettlement.css";
 
@@ -233,6 +234,7 @@ export default function ExtraHoursSettlementChoicePage() {
           );
         })}
       </div>
+      <ExtraHoursRequestHistory />
       {payNowRequest ? (
         <ExtraHoursPaymentWindow
           request={payNowRequest}

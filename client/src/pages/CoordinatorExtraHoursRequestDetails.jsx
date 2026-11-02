@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+import { getAdvisingStudentExtraHoursRequestHistory } from "../api/advisingApi";
+import { getApiErrorMessage } from "../api/authApi";
+
 const formatStatus = (value) => value
   ? value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())
   : "Not selected";
@@ -5,7 +9,30 @@ const formatStatus = (value) => value
 const formatDate = (value) => value ? new Date(value).toLocaleString() : "—";
 
 export default function CoordinatorExtraHoursRequestDetails({ request, onClose }) {
+  const [historyState, setHistoryState] = useState({ requestId: null, events: [], message: "" });
+
+  useEffect(() => {
+    if (!request?.id || !request.student?.studentId) return undefined;
+    let cancelled = false;
+    getAdvisingStudentExtraHoursRequestHistory(request.student.studentId)
+      .then((response) => {
+        if (!cancelled) {
+          const current = (response.data.requests || []).find((item) => item.requestId === request.id);
+          setHistoryState({ requestId: request.id, events: current?.statusHistory || [], message: "" });
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) setHistoryState({
+          requestId: request.id,
+          events: [],
+          message: getApiErrorMessage(error, "Unable to load the request history."),
+        });
+      });
+    return () => { cancelled = true; };
+  }, [request?.id, request?.student?.studentId]);
+
   if (!request) return null;
+  const currentHistory = historyState.requestId === request.id ? historyState : null;
 
   return (
     <div className="extra-hours-decision-overlay" onClick={onClose}>
@@ -57,6 +84,25 @@ export default function CoordinatorExtraHoursRequestDetails({ request, onClose }
         <p className="extra-hours-request-detail-total">
           {request.totalRequestedHours} requested hours · Total EGP {(request.totalCost || 0).toLocaleString()}
         </p>
+
+        <h3 className="extra-hours-request-detail-heading">Decision and settlement history</h3>
+        {!currentHistory ? <p className="admin-hint" role="status">Loading request history...</p> : null}
+        {currentHistory?.message ? <p className="feedback feedback-error" role="alert">{currentHistory.message}</p> : null}
+        {currentHistory?.events.length ? <ol className="extra-hours-history-timeline">
+          {currentHistory.events.map((event, index) => (
+            <li key={`${event.type}-${event.date || "undated"}-${index}`}>
+              <span className="extra-hours-history-event">
+                {["COORDINATOR_DECISION", "RECORDED_DECISION"].includes(event.type)
+                  ? `${event.label}: ${event.statusLabel}${event.actor || event.coordinator ? ` by ${event.actor || event.coordinator}` : ""}`
+                  : `${event.label}${event.method ? ` · ${formatStatus(event.method)}` : ""}`}
+              </span>
+              {event.date ? <time dateTime={new Date(event.date).toISOString()}>{formatDate(event.date)}</time> : <span className="cell-muted">Date unavailable</span>}
+              {event.note ? <p>{event.note}</p> : null}
+            </li>
+          ))}
+        </ol> : null}
+        {currentHistory && !currentHistory.message && currentHistory.events.length === 0
+          ? <p className="admin-hint">No decision or settlement events have been recorded.</p> : null}
 
         <h3 className="extra-hours-request-detail-heading">Eligibility checks</h3>
         {request.eligibility ? (
