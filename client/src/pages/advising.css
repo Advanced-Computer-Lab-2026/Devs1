@@ -335,6 +335,18 @@
 
 /* Requirement 70: keep the eligibility list consistent with advising tables. */
 .eligible-courses-intro { margin-top: 10px; }
+
+/* Requirement 73: keep course credit totals beside the draft controls. */
+.advising-credit-hours { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.advising-credit-hours .detail-label { margin: 0; }
+.advising-credit-hours-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 16px 0; }
+.advising-credit-hours-totals dt { color: var(--muted); font-size: 0.85rem; }
+.advising-credit-hours-totals dd { margin: 4px 0 0; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.advising-credit-hours .detail-note { margin-bottom: 0; }
+
+@media (max-width: 600px) {
+  .advising-credit-hours-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .eligible-courses-summary { display: block; margin-top: 14px; }
 /* Eligibility errors stay beside Retry until resolved, independently of the
    theme's temporary operation-result notifications. */
