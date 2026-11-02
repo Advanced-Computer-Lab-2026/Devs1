@@ -140,6 +140,15 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 80: accept only the displayed term and a safe persisted version.
+  validateReviewReadinessQuery: runValidation(Joi.object({}).required(), "query"),
+  validateMarkReadyForReviewBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).max(Number.MAX_SAFE_INTEGER).strict().required(),
+    }).required(),
+    "body"
+  ),
   // Requirement 81: process the current term's advising schedule at a known version.
   validateProcessScheduleBody: runValidation(
     Joi.object({

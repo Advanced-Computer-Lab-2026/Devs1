@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
@@ -181,6 +181,14 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
 export default function SchedulePage() {
   const { studentId } = useParams();
   const { user } = useAuth();
+  // Requirement 80: each viewed student has its own read/mutation lifecycle,
+  // including when navigation returns to a previously viewed student.
+  return <ScheduleView key={`${user?.id || ""}:${user?.role || ""}:${studentId || "me"}`} />;
+}
+
+function ScheduleView() {
+  const { studentId } = useParams();
+  const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
   const [studentType, setStudentType] = useState(user?.studentType || null);
   const isAdvisor = user?.role === "ADVISOR";
@@ -193,8 +201,9 @@ export default function SchedulePage() {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
-  // Requirements 81 and 82: reload after the schedule is processed or reopened.
-  const [scheduleReload, setScheduleReload] = useState(0);
+  // Requirement 80: keep a confirmed status even if its separate view refresh
+  // fails, and prevent late refreshes from replacing another student's view.
+  const scheduleChangeRef = useRef(0);
 
   useEffect(() => {
     if (!isStudent || user?.studentType) return undefined;
@@ -275,7 +284,21 @@ export default function SchedulePage() {
     return () => {
       cancelled = true;
     };
-  }, [isStudent, studentId, scheduleReload]);
+  }, [isStudent, studentId]);
+
+  const handleScheduleChanged = async (saved) => {
+    const change = ++scheduleChangeRef.current;
+    const matchesSchedule = (current) => current && saved && current.studentGucId === studentId &&
+      current.scheduleId === saved.id && current.academicTermId === saved.academicTerm;
+    const isNewer = (current) => Number.isSafeInteger(current.version) && current.version > saved.version;
+    setSchedule((current) => matchesSchedule(current) && !isNewer(current)
+      ? { ...current, status: saved.status, version: saved.version } : current);
+    const response = await getStudentSchedule(studentId);
+    if (scheduleChangeRef.current !== change) return;
+    if (!matchesSchedule(response.data)) throw new Error("The refreshed schedule no longer matches the saved schedule.");
+    setSchedule((current) => matchesSchedule(current) && !isNewer(current)
+      ? { ...response.data, version: saved.version } : current);
+  };
 
   // Course details come from the course catalogue; the bachelor project has
   // its details in the summary row instead.
@@ -443,8 +466,9 @@ export default function SchedulePage() {
 
       {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
         <AdvisingScheduleProcessingPanel
+          key={studentId}
           studentId={studentId}
-          onChanged={() => setScheduleReload((value) => value + 1)}
+          onChanged={handleScheduleChanged}
         />
       )}
 

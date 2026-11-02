@@ -130,22 +130,38 @@ const submitMandatoryCourseRemoval = async (viewer, studentId, input) => {
   }
   if (problem) throw httpError(409, problem);
 
+  const session = await mongoose.startSession();
   let request;
   try {
-    request = await MandatoryCourseRemovalRequest.create({
-      student: student._id,
-      advisor: advisor._id,
-      course: candidate.courseId,
-      reasonType,
-      reason: reason.trim(),
-      status: "PENDING",
-      submittedAt: new Date(),
+    await session.withTransaction(async () => {
+      // Requirement 80: share the readiness action's student lock so a new
+      // pending removal is ordered before or after its blocking-request check.
+      // Removal requests retain their existing scope, regardless of draft status.
+      const locked = await Student.updateOne({ _id: student._id, studentType: "ADVISING", enrollmentStatus: "ACTIVE" },
+        { $inc: { __v: 1 } }, { session, timestamps: false, runValidators: true });
+      if (locked.matchedCount !== 1) {
+        throw httpError(409, "The student's advising data has changed. Reload before requesting a mandatory-course removal.");
+      }
+      const pending = await MandatoryCourseRemovalRequest.exists({ student: student._id,
+        course: candidate.courseId, status: "PENDING" }).session(session);
+      if (pending) throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");
+      [request] = await MandatoryCourseRemovalRequest.create([{
+        student: student._id,
+        advisor: advisor._id,
+        course: candidate.courseId,
+        reasonType,
+        reason: reason.trim(),
+        status: "PENDING",
+        submittedAt: new Date(),
+      }], { session });
     });
   } catch (error) {
     if (error?.code === 11000) {
       throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");
     }
     throw error;
+  } finally {
+    await session.endSession();
   }
   return {
     requestId: String(request._id),

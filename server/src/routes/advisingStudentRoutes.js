@@ -30,6 +30,7 @@ const {
   processSchedule,
   reopenSchedule,
 } = require("../controllers/advisingScheduleProcessingController");
+const { getReviewReadiness, markReadyForReview } = require("../controllers/advisingScheduleReviewController");
 const {
   listMyExtraHoursRequestsAwaitingChoice,
   getMyExtraHoursRequestForCheckoutPage,
@@ -59,6 +60,8 @@ const {
   validateSandboxGatewayOutcomeBody,
   validateProcessScheduleBody,
   validateReopenScheduleBody,
+  validateReviewReadinessQuery,
+  validateMarkReadyForReviewBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
@@ -183,6 +186,24 @@ router.post(
   validateAdvisingStudentParams,
   validateCreateAdvisingDraftBody,
   createStudentDraft
+);
+
+// Requirement 80: validate a completed draft before sharing it with the student.
+router.get(
+  "/:studentId/schedule/review-readiness",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateReviewReadinessQuery,
+  getReviewReadiness
+);
+router.post(
+  "/:studentId/schedule/ready-for-review",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateMarkReadyForReviewBody,
+  markReadyForReview
 );
 
 // Requirements 81 and 82: the current term's advising schedule can be processed

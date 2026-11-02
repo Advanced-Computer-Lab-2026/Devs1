@@ -301,6 +301,17 @@
 .schedule-processing-blockers { border-color: rgba(234, 179, 8, .45); }
 .schedule-processing-confirm p { margin: 0; }
 
+/* Requirement 80: review actions use the existing theme in both modes. */
+.schedule-processing-panel .secondary-button {
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  border-color: var(--ui-line);
+}
+.schedule-processing-panel .secondary-button:not(:disabled):hover {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+
 /* Requirement 122: the Coordinator's pending-work dashboard. */
 .pending-work-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
 .pending-work-summary .admin-panel { display: grid; gap: 4px; margin: 0; padding: 14px 16px; }

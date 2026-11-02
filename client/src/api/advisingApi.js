@@ -172,6 +172,13 @@ export const updateSchedulingPreferences = (preferences, note, studentId) =>
 export const getScheduleProcessingStatus = (studentId) =>
   api.get(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/processing`);
 
+// Requirement 80: readiness is checked independently from final processing.
+export const getScheduleReviewReadiness = (studentId) =>
+  api.get(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/review-readiness`);
+
+export const markAdvisingScheduleReady = (studentId, academicTerm, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/ready-for-review`, { academicTerm, version });
+
 // Requirement 81: finalize the schedule at the version that was reviewed.
 export const processAdvisingSchedule = (studentId, academicTerm, version) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/process`, { academicTerm, version });

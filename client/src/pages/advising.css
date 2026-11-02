@@ -233,6 +233,7 @@
 .filter-clear .secondary-button,
 .page-heading-actions .secondary-button,
 .bachelor-project .secondary-button,
+.advising-credit-hours .secondary-button,
 .eligible-courses-table .secondary-button,
 .mandatory-table .secondary-button {
   border: 1px solid var(--line);
@@ -242,6 +243,7 @@
 .filter-clear .secondary-button:not(:disabled):hover,
 .page-heading-actions .secondary-button:hover,
 .bachelor-project .secondary-button:not(:disabled):hover,
+.advising-credit-hours .secondary-button:not(:disabled):hover,
 .eligible-courses-table .secondary-button:not(:disabled):hover,
 .mandatory-table .secondary-button:not(:disabled):hover {
   border-color: var(--blue);

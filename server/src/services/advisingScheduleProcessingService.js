@@ -86,7 +86,7 @@ const findProcessingBlockers = async (student, term, session = null) => {
     .select("_id"), session).lean();
   const openExtraHours = await withSession(ExtraHoursRequest.find({
     student: student._id, academicTerm: term._id, requestStatus: "OPEN",
-  }).select("decisionStatus settlementStatus"), session).lean();
+  }).select("decisionStatus settlementStatus settlementOption"), session).lean();
 
   const blockers = [];
   if (pendingSlotChanges.length) {
