@@ -8,6 +8,7 @@ import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel from "./BachelorProjectPanel";
+import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
@@ -619,6 +620,7 @@ function AdvisingStudentDetail({ studentId }) {
               </table>
             )}
           </section>
+          <ExtraHoursRequestHistory key={`extra-hours-history-${studentId}`} studentId={studentId} canWithdraw={isAdvisor} />
         </>
       ) : null}
     </AppPageShell>

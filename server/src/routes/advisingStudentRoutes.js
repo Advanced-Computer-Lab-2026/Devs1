@@ -41,6 +41,8 @@ const {
 const {
   validateAdvisingListQuery,
   validateAdvisingStudentParams,
+  validateAdvisingStudentExtraHoursRequestParams,
+  validateExtraHoursWithdrawalBody,
   validateTranscriptQuery,
   validateSchedulingPreferencesBody,
   validateCreateAdvisingDraftBody,
@@ -67,6 +69,13 @@ const {
 const router = express.Router();
 const { listMyPaymentHistory } = require("../controllers/paymentHistoryController");
 const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
+const {
+  listMyExtraHoursRequestHistory,
+  listAdvisingStudentExtraHoursRequestHistory,
+  withdrawExtraHoursRequest,
+  getMyExtraHoursReceiptPage,
+  downloadMyExtraHoursReceipt,
+} = require("../controllers/extraHoursRequestController");
 
 router.use(authMiddleware);
 
@@ -99,6 +108,29 @@ router.get(
 router.get("/me/wallet", requireRole("STUDENT"), getMyWallet);
 
 router.get("/me/payment-history", requireRole("STUDENT"), validatePaymentHistoryQuery, listMyPaymentHistory);
+
+// Requirements 94-95: Advising Students can review their own request history
+// and view or download the matching receipt or deferred-payment confirmation.
+router.get(
+  "/me/extra-hours-requests/history",
+  requireRole("STUDENT"),
+  validatePaymentHistoryQuery,
+  listMyExtraHoursRequestHistory
+);
+router.get(
+  "/me/extra-hours-requests/:requestId/receipt",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validatePaymentHistoryQuery,
+  getMyExtraHoursReceiptPage
+);
+router.get(
+  "/me/extra-hours-requests/:requestId/receipt/pdf",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validatePaymentHistoryQuery,
+  downloadMyExtraHoursReceipt
+);
 
 // Requirement 90: an Advising Student sees and records their own high-level
 // settlement intent without completing a payment or deferred charge.
@@ -322,6 +354,25 @@ router.post(
   validateAdvisingStudentParams,
   validateExtraHoursRequestBody,
   createExtraHoursRequest
+);
+
+// Requirements 95-96: Advising staff can view a student's complete request
+// history; only the submitting Advisor may withdraw a request before approval.
+router.get(
+  "/students/:studentId/extra-hours-requests",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validatePaymentHistoryQuery,
+  listAdvisingStudentExtraHoursRequestHistory
+);
+router.post(
+  "/students/:studentId/extra-hours-requests/:requestId/withdraw",
+  requireRole("ADVISOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentExtraHoursRequestParams,
+  validateExtraHoursWithdrawalBody,
+  withdrawExtraHoursRequest
 );
 
 // Requirement 70: view the selected term's eligible non-mandatory courses.

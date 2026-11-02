@@ -60,6 +60,19 @@ module.exports = {
     "params",
     "Invalid advising student identifier."
   ),
+  // Requirement 95: read request history for one advising student; route IDs are validated separately.
+  validateAdvisingStudentExtraHoursRequestParams: runValidation(
+    Joi.object({ studentId: studentId.required(), requestId: objectId.required() }).required(),
+    "params",
+    "Invalid advising student or extra-hours request identifier."
+  ),
+  // Requirement 96: withdrawal has no client-owned fields; reject a supplied body.
+  validateExtraHoursWithdrawalBody: runValidation(
+    Joi.object({}).optional().messages({
+      "object.unknown": "Extra-hours withdrawal does not accept request fields.",
+    }),
+    "body"
+  ),
   // Requirement 75: the offering is scoped to the student and selected term by the service.
   validateAdvisingCourseOfferingParams: runValidation(
     Joi.object({
