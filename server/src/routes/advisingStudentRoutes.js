@@ -70,6 +70,8 @@ const {
 const router = express.Router();
 const { listMyPaymentHistory } = require("../controllers/paymentHistoryController");
 const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
+const { listMyAcceptedGraduationPlans } = require("../controllers/graduationPlanController");
+const { validateMyGraduationPlansQuery } = require("../validators/graduationPlanValidator");
 const {
   listMyExtraHoursRequestHistory,
   listAdvisingStudentExtraHoursRequestHistory,
@@ -79,6 +81,9 @@ const {
 } = require("../controllers/extraHoursRequestController");
 
 router.use(authMiddleware);
+
+// Requirement 114: registered before student-ID routes; no student selector is accepted.
+router.get("/me/graduation-plans", requireRole("STUDENT"), validateMyGraduationPlansQuery, listMyAcceptedGraduationPlans);
 
 // Requirements 50-52: every Advisor sees every advising student, including
 // those assigned to other Advisors, narrowed by optional search and filters
