@@ -32,6 +32,7 @@ import ProfilePage from "./pages/ProfilePage";
 import "./App.css";
 import PaymentHistoryPage from "./pages/PaymentHistoryPage";
 import GraduationPlansPage from "./pages/GraduationPlansPage";
+import ExitExamRequestsPage from "./pages/ExitExamRequestsPage";
 import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
@@ -79,6 +80,7 @@ function App() {
         <Route path="/my/wallet" element={<RoleRoute roles={["STUDENT"]}><WalletPage /></RoleRoute>} />
         <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />
         <Route path="/my/graduation-plans" element={<RoleRoute roles={["STUDENT"]}><GraduationPlansPage /></RoleRoute>} />
+        <Route path="/my/exit-exam-requests" element={<RoleRoute roles={["STUDENT"]}><ExitExamRequestsPage /></RoleRoute>} />
         <Route path="/financial-records" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/financial-records/:recordId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursSettlementChoicePage /></RoleRoute>} />

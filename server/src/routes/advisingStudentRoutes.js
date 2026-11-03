@@ -72,6 +72,8 @@ const { listMyPaymentHistory } = require("../controllers/paymentHistoryControlle
 const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
 const { listMyAcceptedGraduationPlans } = require("../controllers/graduationPlanController");
 const { validateMyGraduationPlansQuery } = require("../validators/graduationPlanValidator");
+const { listMyExitExamRequests } = require("../controllers/exitExamRequestController");
+const { validateMyExitExamRequestsQuery } = require("../validators/exitExamRequestValidator");
 const {
   listMyExtraHoursRequestHistory,
   listAdvisingStudentExtraHoursRequestHistory,
@@ -84,6 +86,9 @@ router.use(authMiddleware);
 
 // Requirement 114: registered before student-ID routes; no student selector is accepted.
 router.get("/me/graduation-plans", requireRole("STUDENT"), validateMyGraduationPlansQuery, listMyAcceptedGraduationPlans);
+
+// Requirement 115: own history only, before the student-ID routes.
+router.get("/me/exit-exam-requests", requireRole("STUDENT"), validateMyExitExamRequestsQuery, listMyExitExamRequests);
 
 // Requirements 50-52: every Advisor sees every advising student, including
 // those assigned to other Advisors, narrowed by optional search and filters
