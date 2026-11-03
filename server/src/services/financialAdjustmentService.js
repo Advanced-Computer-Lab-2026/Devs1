@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const FinancialRecord = require("../models/FinancialRecord");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const Installment = require("../models/Installment");
 const Student = require("../models/Student");
 const Schedule = require("../models/Schedule");
 const WalletTransaction = require("../models/WalletTransaction");
@@ -88,6 +89,23 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
           balanceAfterTransaction: balance, extraHoursRequest: request._id, reference,
           description: `Extra-hours refund: ${reason.trim()}`, transactionDate: now });
         await transaction.save({ session });
+      } else {
+        const installment = await Installment.findOne({
+          student: student._id,
+          reference: record.deferredChargeReference,
+          "deferredCharges.financialRecord": record._id,
+        }).session(session);
+        if (!installment) {
+          throw httpError(409, "The outstanding deferred charge is not linked to its installment and cannot be cancelled safely.");
+        }
+        const linkedIndex = installment.deferredCharges.findIndex((charge) =>
+          String(charge.financialRecord) === String(record._id));
+        const linkedCharge = installment.deferredCharges[linkedIndex];
+        if (!linkedCharge || String(linkedCharge.extraHoursRequest) !== String(request._id) || linkedCharge.amount !== record.amount) {
+          throw httpError(409, "The installment entry does not match this deferred financial record.");
+        }
+        installment.deferredCharges.splice(linkedIndex, 1);
+        await installment.save({ session });
       }
       const audit = new FinancialRecord({ student: student._id, extraHoursRequest: request._id,
         recordType: refund ? "REFUND" : "REVERSAL", amount: record.amount, settlementOption: refund ? "WALLET" : "DEFERRED",

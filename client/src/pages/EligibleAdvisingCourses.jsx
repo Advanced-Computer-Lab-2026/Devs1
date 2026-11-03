@@ -72,7 +72,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry }) {
 
 // Requirement 70: keep course eligibility separate from the existing details
 // flow, and discard responses for a previous student, term or details snapshot.
-export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, onCourseAdded, canRequestExtraHours }) {
+export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, refreshVersion = 0, onCourseAdded, canRequestExtraHours }) {
   const [termsState, setTermsState] = useState(null);
   const [termsRetry, setTermsRetry] = useState(0);
   const [selectedTerm, setSelectedTerm] = useState("");
@@ -117,7 +117,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   useEffect(() => {
     if (!selectedTermId) return;
     let cancelled = false;
-    const context = { studentId, academicTermId: selectedTermId, refreshKey, retry: coursesRetry };
+    const context = { studentId, academicTermId: selectedTermId, refreshKey, refreshVersion, retry: coursesRetry };
     getEligibleAdvisingCourses(studentId, selectedTermId)
       .then((response) => {
         if (!cancelled) setCoursesState({ ...context, data: response.data, message: "" });
@@ -130,7 +130,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         });
       });
     return () => { cancelled = true; };
-  }, [studentId, selectedTermId, refreshKey, coursesRetry]);
+  }, [studentId, selectedTermId, refreshKey, refreshVersion, coursesRetry]);
 
   useEffect(() => {
     if (!selectedSlotsOfferingId) return undefined;
@@ -161,12 +161,18 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
 
   const currentCourses = coursesState?.studentId === studentId &&
     coursesState.academicTermId === selectedTermId &&
-    coursesState.refreshKey === refreshKey && coursesState.retry === coursesRetry
+    coursesState.refreshKey === refreshKey && coursesState.refreshVersion === refreshVersion && coursesState.retry === coursesRetry
     ? coursesState : null;
   const loadingCourses = Boolean(selectedTermId && !currentCourses);
   const data = currentCourses?.data;
   const termsMessage = termsReady ? termsState.message : "";
   const selection = data?.selection;
+  // Requirement 73: only display a summary for the matching persisted draft.
+  // A mutation invalidates the summary until a fresh server read arrives.
+  const creditHours = data?.creditHourSummary;
+  const creditHoursMatch = creditHours && creditHours.draftVersion === (selection?.draft?.version ?? null);
+  const creditHoursAvailable = creditHoursMatch && creditHours.available &&
+    [creditHours.selected, creditHours.allowed, creditHours.extra, creditHours.remaining].every(Number.isFinite);
   const feedback = additionFeedback?.academicTermId === selectedTermId ? additionFeedback : null;
   const currentSlotsView = slotsView?.studentId === studentId &&
     slotsView.academicTermId === selectedTermId &&
@@ -234,9 +240,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             mandatoryCourses: (current.data.mandatoryCourses || []).map((item) =>
               item.courseId === course.courseId ? { ...item, inDraft: true } : item),
             selection: { ...current.data.selection, draft: response.data.draft },
+            creditHourSummary: null,
           },
         };
       });
+      setCoursesRetry((retry) => retry + 1);
       let text = response.data.message;
       try {
         if (onCourseAdded) await onCourseAdded();
@@ -278,9 +286,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             selectedCourses: (current.data.selectedCourses || [])
               .filter((item) => item.courseId !== course.courseId),
             selection: { ...current.data.selection, draft: response.data.draft },
+            creditHourSummary: null,
           },
         };
       });
+      setCoursesRetry((retry) => retry + 1);
       let text = response.data.message;
       try {
         if (onCourseAdded) await onCourseAdded();
@@ -355,6 +365,48 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       ) : null}
       {data ? (
         <>
+          {/* Requirement 73: course-only totals use the current server allowance,
+              including activated itemized approvals rather than request limits. */}
+          <section className="advising-credit-hours" aria-label="Credit hours for the selected term">
+            <div className="panel-header">
+              <h3 className="detail-label">Credit hours</h3>
+              <button className="secondary-button" type="button"
+                disabled={Boolean(addingCourse || removingCourse)}
+                onClick={() => setCoursesRetry((retry) => retry + 1)}>
+                Refresh credit hours
+              </button>
+            </div>
+            <dl className="advising-credit-hours-totals">
+              <div><dt>Selected</dt><dd>{creditHoursMatch && Number.isFinite(creditHours.selected) ? formatHours(creditHours.selected) : "—"}</dd></div>
+              <div><dt>Allowed</dt><dd>{creditHoursAvailable ? formatHours(creditHours.allowed) : "—"}</dd></div>
+              <div><dt>Extra</dt><dd>{creditHoursAvailable ? formatHours(creditHours.extra) : "—"}</dd></div>
+              <div><dt>Remaining</dt><dd>{creditHoursAvailable ? formatHours(creditHours.remaining) : "—"}</dd></div>
+            </dl>
+            {!creditHoursAvailable ? (
+              <p className="eligible-courses-error" role="alert">
+                {creditHoursMatch && creditHours.message ? creditHours.message : "Credit hours are unavailable. Refresh to load the current totals."}
+              </p>
+            ) : (
+              <>
+                <p className="detail-note">
+                  Totals count course credits only. Extra hours include approved and settled requests;
+                  each extra course still needs its own valid approval. Refresh after an approval or settlement changes.
+                </p>
+                {creditHours.reservedForBachelor > 0 ? (
+                  <p className="detail-note">
+                    The bachelor project reserves all {formatHours(creditHours.reservedForBachelor)} standard credit hours separately.
+                    Its reservation is excluded from these totals; companion courses require activated extra hours.
+                  </p>
+                ) : null}
+                {creditHours.remaining < 0 ? (
+                  <p className="eligible-courses-error" role="alert">
+                    Selected course credits exceed the current allowance by {formatHours(-creditHours.remaining)} hours.
+                    Review the draft and its extra-hours approvals before continuing.
+                  </p>
+                ) : null}
+              </>
+            )}
+          </section>
           {/* Requirement 71: course selection does not assign timetable slots. */}
           {selection?.message ? <p className="admin-hint">{selection.message}</p> : null}
           {data.bachelorProject?.selected?.takenThisTerm ? (

@@ -129,9 +129,46 @@ export const getMyPaymentHistory = () => api.get("/api/advising-students/me/paym
 export const getMyExtraHoursRequestsAwaitingChoice = () =>
   api.get("/api/advising-students/me/extra-hours-requests");
 
+// Requirements 94-96: full decision and settlement history for the owner or advising staff.
+export const getMyExtraHoursRequestHistory = () =>
+  api.get("/api/advising-students/me/extra-hours-requests/history");
+
+export const getAdvisingStudentExtraHoursRequestHistory = (studentId) =>
+  api.get(`/api/advising-students/students/${encodeURIComponent(studentId)}/extra-hours-requests`);
+
+export const withdrawExtraHoursRequest = (studentId, requestId) =>
+  api.post(`/api/advising-students/students/${encodeURIComponent(studentId)}/extra-hours-requests/${encodeURIComponent(requestId)}/withdraw`);
+
+export const getMyExtraHoursReceipt = (requestId) =>
+  api.get(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/receipt`);
+
+export const downloadMyExtraHoursReceipt = (requestId) =>
+  api.get(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/receipt/pdf`, { responseType: "blob" });
+
+// Requirement 91/93: load the selected checkout request directly by ID.
+export const getMyExtraHoursRequestForCheckout = (requestId) =>
+  api.get(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/checkout`);
+
 export const saveMyExtraHoursSettlementChoice = (requestId, settlementIntent) =>
   api.patch(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/settlement-choice`, {
     settlementIntent,
+  });
+
+// Requirement 93: confirm the selected next-installment path and activate the approved grant.
+export const confirmMyExtraHoursDeferredCharge = (requestId) =>
+  api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/deferred-charge/confirm`);
+
+// Requirement 91: execute an approved pay-now request with the wallet or sandbox gateway.
+export const payMyExtraHoursRequest = (requestId, method) =>
+  api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/payment`, {
+    method,
+  });
+
+// Requirements 92 and 94: send only the sandbox outcome and retry reference, never card fields.
+export const simulateSandboxGatewayAttempt = (requestId, outcome, previousAttemptReference = null) =>
+  api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/gateway-sandbox-attempts`, {
+    outcome,
+    ...(previousAttemptReference ? { previousAttemptReference } : {}),
   });
 
 // Requirement 57. Without a student ID the signed-in advising student's own
@@ -149,3 +186,23 @@ export const submitSchedulingPreferences = (preferences, note, studentId) =>
 
 export const updateSchedulingPreferences = (preferences, note, studentId) =>
   api.put(preferencesPath(studentId), { preferences, note });
+
+// Requirements 81 and 82: the current term's advising schedule state, and what
+// blocks processing it.
+export const getScheduleProcessingStatus = (studentId) =>
+  api.get(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/processing`);
+
+// Requirement 80: readiness is checked independently from final processing.
+export const getScheduleReviewReadiness = (studentId) =>
+  api.get(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/review-readiness`);
+
+export const markAdvisingScheduleReady = (studentId, academicTerm, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/ready-for-review`, { academicTerm, version });
+
+// Requirement 81: finalize the schedule at the version that was reviewed.
+export const processAdvisingSchedule = (studentId, academicTerm, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/process`, { academicTerm, version });
+
+// Requirement 82: return a processed schedule to Draft with a required reason.
+export const reopenAdvisingSchedule = (studentId, academicTerm, version, reason) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/reopen`, { academicTerm, version, reason });

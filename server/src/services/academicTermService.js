@@ -35,23 +35,26 @@ const getAcademicTermById = async (termId) => {
   return term;
 };
 
-const getCurrentActiveAcademicTerm = async (referenceDate = new Date()) => {
+const getCurrentActiveAcademicTerm = async (referenceDate = new Date(), session = null) => {
+  // Requirement 80: readiness resolves the current term in its transaction;
+  // existing readers continue using the same date-based selection without a session.
+  const read = (query) => session ? query.session(session) : query;
   // First attempt: currently active by term start and end date
-  let activeTerm = await AcademicTerm.findOne({
+  let activeTerm = await read(AcademicTerm.findOne({
     termStartDate: { $lte: referenceDate },
     termEndDate: { $gte: referenceDate },
-  });
+  }));
 
   // Second attempt: if no term currently in session, pick the nearest upcoming term
   if (!activeTerm) {
-    activeTerm = await AcademicTerm.findOne({
+    activeTerm = await read(AcademicTerm.findOne({
       termStartDate: { $gte: referenceDate },
-    }).sort({ termStartDate: 1 });
+    }).sort({ termStartDate: 1 }));
   }
 
   // Fallback: most recent term
   if (!activeTerm) {
-    activeTerm = await AcademicTerm.findOne().sort({ termEndDate: -1 });
+    activeTerm = await read(AcademicTerm.findOne().sort({ termEndDate: -1 }));
   }
 
   return activeTerm;

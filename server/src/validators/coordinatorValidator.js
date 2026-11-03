@@ -115,7 +115,14 @@ const validateExtraHoursDecisionBody = runValidation(
   "body"
 );
 
+// Requirement 122: the pending-work dashboard takes no query parameters.
+const validatePendingWorkQuery = runValidation(Joi.object({}).required(), "query");
+// Requirement 123: the global schedule history takes no query parameters.
+const validateScheduleHistoryQuery = runValidation(Joi.object({}).required(), "query");
+
 module.exports = {
+  validatePendingWorkQuery,
+  validateScheduleHistoryQuery,
   validateStudentListQuery,
   validateStudentParams,
   validateUserParams,

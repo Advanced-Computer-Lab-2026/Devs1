@@ -2,10 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   getMyExtraHoursRequestsAwaitingChoice,
+  confirmMyExtraHoursDeferredCharge,
+  payMyExtraHoursRequest,
   saveMyExtraHoursSettlementChoice,
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
+import ExtraHoursPaymentWindow from "./ExtraHoursPaymentWindow";
+import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./extraHoursSettlement.css";
 
@@ -24,26 +28,63 @@ export default function ExtraHoursSettlementChoicePage() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingRequestId, setSavingRequestId] = useState("");
+  const [processingPaymentRequestId, setProcessingPaymentRequestId] = useState("");
+  const [confirmingDeferredRequestId, setConfirmingDeferredRequestId] = useState("");
+  const [historyRefreshVersion, setHistoryRefreshVersion] = useState(0);
+  const [payNowRequest, setPayNowRequest] = useState(null);
+  const [paymentFailureOpen, setPaymentFailureOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
-    getMyExtraHoursRequestsAwaitingChoice()
+    let latestLoad = 0;
+    const refreshRequests = (showLoading = false) => {
+      const loadId = ++latestLoad;
+      if (showLoading) setLoading(true);
+      getMyExtraHoursRequestsAwaitingChoice()
       .then((response) => {
-        if (!cancelled) setRequests(response.data.requests || []);
+        if (cancelled || loadId !== latestLoad) return;
+        const refreshedRequests = response.data.requests || [];
+        setRequests(refreshedRequests);
+        setMessage("");
+        setPayNowRequest((current) => {
+          if (!current) return null;
+          return refreshedRequests.find((item) => item.requestId === current.requestId &&
+            item.settlementStatus === "AWAITING_PAYMENT_CHOICE") || null;
+        });
       })
       .catch((error) => {
-        if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to load your approved extra-hours requests."));
+        if (!cancelled && loadId === latestLoad) {
+          setMessage(getApiErrorMessage(error, "Unable to load your approved extra-hours requests."));
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && loadId === latestLoad) setLoading(false);
       });
-    return () => { cancelled = true; };
+    };
+
+    const refreshOnReturn = () => {
+      if (document.visibilityState === "visible") refreshRequests();
+    };
+
+    refreshRequests(true);
+    window.addEventListener("focus", refreshOnReturn);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshOnReturn);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+    };
   }, []);
 
   const handleChoose = async (request, settlementIntent) => {
-    if (savingRequestId) return;
+    if (savingRequestId || processingPaymentRequestId) return;
+    if (settlementIntent === "PAY_NOW" && request.settlementIntent === "PAY_NOW") {
+      setPayNowRequest(request);
+      setPaymentFailureOpen(false);
+      return;
+    }
     setSavingRequestId(request.requestId);
     setFeedback(null);
     try {
@@ -51,6 +92,10 @@ export default function ExtraHoursSettlementChoicePage() {
       setRequests((current) => current.map((item) =>
         item.requestId === request.requestId ? response.data.request : item
       ));
+      if (settlementIntent === "PAY_NOW") {
+        setPayNowRequest(response.data.request);
+        setPaymentFailureOpen(false);
+      }
       setFeedback({
         type: "success",
         text: `${response.data.message} This records your preferred path only; it does not process a payment or add a charge.`,
@@ -63,6 +108,60 @@ export default function ExtraHoursSettlementChoicePage() {
     } finally {
       setSavingRequestId("");
     }
+  };
+
+  const handlePayment = async (request, method) => {
+    if (savingRequestId || processingPaymentRequestId) return;
+    setProcessingPaymentRequestId(request.requestId);
+    setFeedback(null);
+    try {
+      const response = await payMyExtraHoursRequest(request.requestId, method);
+      setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
+      setPayNowRequest(null);
+      setFeedback({ type: "success", text: response.data.message });
+    } catch (error) {
+      if (method === "WALLET" && error.response?.status === 402) {
+        setPaymentFailureOpen(true);
+        return;
+      }
+      setFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to complete the extra-hours payment."),
+      });
+    } finally {
+      setProcessingPaymentRequestId("");
+    }
+  };
+
+  const handleConfirmDeferredCharge = async (request) => {
+    if (savingRequestId || processingPaymentRequestId || confirmingDeferredRequestId) return;
+    setConfirmingDeferredRequestId(request.requestId);
+    setFeedback(null);
+    try {
+      const response = await confirmMyExtraHoursDeferredCharge(request.requestId);
+      const { installment, amount } = response.data.deferredCharge;
+      setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
+      setHistoryRefreshVersion((current) => current + 1);
+      setFeedback({
+        type: "success",
+        text: `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`,
+      });
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to add this charge to your next installment."),
+      });
+    } finally {
+      setConfirmingDeferredRequestId("");
+    }
+  };
+
+  const openCardCheckout = (request) => {
+    window.open(
+      `/my/extra-hours-payment/${encodeURIComponent(request.requestId)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
   return (
@@ -89,6 +188,13 @@ export default function ExtraHoursSettlementChoicePage() {
         {requests.map((request) => {
           const term = request.academicTerm;
           const saving = savingRequestId === request.requestId;
+          const busy = Boolean(savingRequestId || processingPaymentRequestId || confirmingDeferredRequestId);
+          const retryableGateway = ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
+            request.settlementOption === "GATEWAY" && request.settlementIntent === "PAY_NOW" &&
+            ["FAILED", "CANCELLED"].includes(request.lastPaymentAttempt?.status);
+          const statusLabel = retryableGateway
+            ? `Gateway payment ${request.settlementStatus.toLowerCase()}`
+            : "Awaiting payment choice";
           return (
             <section className="admin-panel extra-hours-choice-card" key={request.requestId}>
               <div className="panel-header">
@@ -99,7 +205,9 @@ export default function ExtraHoursSettlementChoicePage() {
                     {request.decidedAt ? ` · Approved ${formatDateTime(request.decidedAt)}` : ""}
                   </p>
                 </div>
-                <span className="status-badge workflow-awaiting_payment_choice">Awaiting payment choice</span>
+                <span className={`status-badge ${retryableGateway ? `workflow-${request.settlementStatus.toLowerCase()}` : "workflow-awaiting_payment_choice"}`}>
+                  {statusLabel}
+                </span>
               </div>
               <div className="extra-hours-choice-items">
                 {request.requestedItems.map((item, index) => (
@@ -116,27 +224,73 @@ export default function ExtraHoursSettlementChoicePage() {
                 <span>{request.totalRequestedHours} extra hours</span>
                 <strong>{formatCurrency(request.totalCost)}</strong>
               </div>
-              <div className="extra-hours-choice-actions" aria-label="Choose a settlement path">
-                {CHOICES.map((choice) => (
+              {retryableGateway ? (
+                <div className="extra-hours-choice-actions" aria-label="Retry gateway payment">
                   <button
-                    className={request.settlementIntent === choice.value ? "primary-button" : "secondary-button"}
+                    className="extra-hours-pay-now-choice"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => openCardCheckout(request)}
+                  >
+                    Retry gateway payment
+                  </button>
+                </div>
+              ) : (
+                <div className="extra-hours-choice-actions" aria-label="Choose a settlement path">
+                  {CHOICES.map((choice) => (
+                  <button
+                    className={choice.value === "PAY_NOW" ? "extra-hours-pay-now-choice" : "extra-hours-installment-choice"}
                     type="button"
                     key={choice.value}
-                    disabled={Boolean(savingRequestId)}
+                    disabled={busy}
                     aria-pressed={request.settlementIntent === choice.value}
                     onClick={() => handleChoose(request, choice.value)}
                   >
-                    {saving ? "Saving choice..." : request.settlementIntent === choice.value ? `Selected: ${choice.label}` : choice.label}
+                    {saving ? "Saving choice..." : choice.label}
                   </button>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
+              {!retryableGateway && request.settlementIntent === "NEXT_INSTALLMENT" ? (
+                <div className="extra-hours-choice-actions" aria-label="Confirm deferred charge">
+                  <button
+                    className="extra-hours-installment-choice"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleConfirmDeferredCharge(request)}
+                  >
+                    {confirmingDeferredRequestId === request.requestId
+                      ? "Adding to installment..."
+                      : `Confirm EGP ${Number(request.totalCost).toLocaleString("en-US")} on next installment`}
+                  </button>
+                </div>
+              ) : null}
               <p className="detail-note extra-hours-choice-note">
-                Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses.
+                {retryableGateway
+                  ? "The previous local gateway attempt did not complete. Retry it from the sandbox checkout; no card details are sent or stored."
+                  : request.settlementIntent === "NEXT_INSTALLMENT"
+                    ? "Your request stays Awaiting Payment Choice until you confirm. Confirmation adds one outstanding charge to the next installment and activates the approved courses; it does not charge your wallet or gateway."
+                    : "Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses."}
               </p>
             </section>
           );
         })}
       </div>
+      <ExtraHoursRequestHistory key={historyRefreshVersion} />
+      {payNowRequest ? (
+        <ExtraHoursPaymentWindow
+          request={payNowRequest}
+          onClose={() => {
+            setPayNowRequest(null);
+            setPaymentFailureOpen(false);
+          }}
+          onPayWithWallet={() => handlePayment(payNowRequest, "WALLET")}
+          onPayWithCard={() => openCardCheckout(payNowRequest)}
+          busy={processingPaymentRequestId === payNowRequest.requestId}
+          insufficientBalance={paymentFailureOpen}
+          onCloseInsufficientBalance={() => setPaymentFailureOpen(false)}
+        />
+      ) : null}
     </AppPageShell>
   );
 }

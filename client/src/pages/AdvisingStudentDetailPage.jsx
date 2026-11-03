@@ -8,6 +8,7 @@ import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel from "./BachelorProjectPanel";
+import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
@@ -79,6 +80,9 @@ function AdvisingStudentDetail({ studentId }) {
   const isCoordinator = user?.role === "COORDINATOR";
   const isAdvisor = user?.role === "ADVISOR";
   const [details, setDetails] = useState(null);
+  // Requirement 73: sibling mutations refresh course totals even when the
+  // separate student-details read fails after a committed change.
+  const [courseRefreshVersion, setCourseRefreshVersion] = useState(0);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   // Requirement 62: keep creation feedback separate from the existing read flow.
@@ -169,6 +173,7 @@ function AdvisingStudentDetail({ studentId }) {
     setDecisionFeedback({ text: "", type: "" });
     try {
       const response = await decideMandatoryCourseRemoval(requestId, status, responseNote);
+      setCourseRefreshVersion((version) => version + 1);
       setDecisionFeedback({ text: response.data.message, type: "success" });
       try {
         const refreshed = await getAdvisingStudent(studentId);
@@ -184,6 +189,7 @@ function AdvisingStudentDetail({ studentId }) {
       // Another Coordinator, or a retry after a lost success response, may
       // already have decided this request. Reconcile the list and draft.
       if (error.response?.status === 409) {
+        setCourseRefreshVersion((version) => version + 1);
         try {
           const refreshed = await getAdvisingStudent(studentId);
           setDetails(refreshed.data);
@@ -229,6 +235,7 @@ function AdvisingStudentDetail({ studentId }) {
   // Requirement 71: the add response confirms persistence; refresh the shared
   // student details independently to update the draft summary.
   const handleCourseAdded = async () => {
+    setCourseRefreshVersion((version) => version + 1);
     const response = await getAdvisingStudent(studentId);
     setDetails((current) => current?.student?.studentId === studentId ? response.data : current);
   };
@@ -553,6 +560,7 @@ function AdvisingStudentDetail({ studentId }) {
 
           {/* Requirement 70: refresh eligibility when the student's details change. */}
           <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
+            refreshVersion={courseRefreshVersion}
             onCourseAdded={handleCourseAdded} canRequestExtraHours={user?.role === "ADVISOR"} />
 
           <section className="admin-panel" aria-labelledby="requests-heading">
@@ -612,6 +620,7 @@ function AdvisingStudentDetail({ studentId }) {
               </table>
             )}
           </section>
+          <ExtraHoursRequestHistory key={`extra-hours-history-${studentId}`} studentId={studentId} canWithdraw={isAdvisor} />
         </>
       ) : null}
     </AppPageShell>

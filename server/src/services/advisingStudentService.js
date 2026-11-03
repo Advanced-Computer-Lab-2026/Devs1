@@ -1068,10 +1068,14 @@ const getDraftBachelorProject = async ({ student, term, records }) => {
 const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => {
   const context = await loadAdvisingCourseContext(viewer, studentId, academicTermId);
   const result = buildEligibleAdvisingCourses(context);
-  const selectedEntries = context.schedule?.entries || [];
+  const selectedEntries = Array.isArray(context.schedule?.entries) ? context.schedule.entries.filter(Boolean) : [];
+  // Requirement 73: legacy malformed arrays must reach the unavailable summary
+  // without breaking the existing read-only course/project projections.
+  const readContext = { ...context, schedule: context.schedule ? { ...context.schedule, entries: selectedEntries } : null };
   const selectedCourses = selectedEntries.length
-    ? await Course.find({ _id: { $in: selectedEntries.map((entry) => entry.course) } })
-      .select("code name courseType").lean()
+    ? await Course.find({ _id: { $in: selectedEntries.map((entry) => entry.course)
+      .filter((id) => /^[0-9a-fA-F]{24}$/.test(String(id))) } })
+      .select("code name courseType creditHours").lean()
     : [];
   const selectedById = new Map(selectedCourses.map((course) => [String(course._id), course]));
   const mandatoryCourseIds = new Set(getMandatoryCourseCandidates(context.records, context.removals, context.term)
@@ -1090,11 +1094,12 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
         isMandatory: Boolean(entry.isMandatory || mandatoryCourseIds.has(String(entry.course))),
       }] : [];
     }),
-    mandatoryCourses: buildMandatoryCourseSelection(context),
-    selection: courseSelectionSummary(context),
-    extraHours: await getExtraHoursEligibility(context),
-    bachelorProject: await getBachelorProjectSummary(context, selectedCourses),
-    bachelorOfferings: await listDraftBachelorOfferings(context),
+    mandatoryCourses: buildMandatoryCourseSelection(readContext),
+    selection: courseSelectionSummary(readContext),
+    creditHourSummary: await getDraftCreditHourSummary(context, selectedCourses),
+    extraHours: await getExtraHoursEligibility(readContext),
+    bachelorProject: await getBachelorProjectSummary(readContext, selectedCourses),
+    bachelorOfferings: await listDraftBachelorOfferings(readContext),
   };
 };
 
@@ -1403,9 +1408,12 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
   if (existingPending) throw httpError(409, "An extra-hours request is already awaiting a Coordinator decision for this term.");
 
   const totalCost = requestItems.reduce((total, item) => total + item.subtotal, 0);
-  const request = new ExtraHoursRequest({
+  const requestingAdvisor = await Advisor.findOne({ user: staff._id, advisingSystemStatus: "ACTIVE" })
+    .then((advisor) => advisor?._id);
+  if (!requestingAdvisor) throw httpError(403, "You are not currently part of the advising system.");
+  const requestData = {
     student: student._id,
-    requestingAdvisor: await Advisor.findOne({ user: staff._id, advisingSystemStatus: "ACTIVE" }).then((advisor) => advisor?._id),
+    requestingAdvisor,
     academicTerm: term._id,
     requestedItems: requestItems,
     totalRequestedHours,
@@ -1427,9 +1435,30 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
     decisionStatus: "PENDING",
     settlementStatus: "NONE",
     submittedAt: new Date(),
-  });
-  if (!request.requestingAdvisor) throw httpError(403, "You are not currently part of the advising system.");
-  await request.save();
+  };
+  const session = await mongoose.startSession();
+  let request;
+  try {
+    await session.withTransaction(async () => {
+      // Requirement 80: serialize pending-request creation with the transition
+      // out of Draft. A stale submission cannot appear after review validation.
+      const locked = await Schedule.updateOne({ _id: schedule._id, student: student._id, academicTerm: term._id,
+        scheduleType: "ADVISING", status: "DRAFT", version },
+      { $inc: { __v: 1 } }, { session, timestamps: false, runValidators: true });
+      if (locked.matchedCount !== 1) {
+        throw httpError(409, "The draft has changed. Reload the eligible courses before requesting extra hours.");
+      }
+      const pending = await ExtraHoursRequest.exists({ student: student._id, academicTerm: term._id,
+        requestStatus: "OPEN", decisionStatus: "PENDING" }).session(session);
+      if (pending) throw httpError(409, "An extra-hours request is already awaiting a Coordinator decision for this term.");
+      // Each transaction retry must save a new document rather than reuse a
+      // Mongoose instance whose first insertion may have been rolled back.
+      request = new ExtraHoursRequest(requestData);
+      await request.save({ session });
+    });
+  } finally {
+    await session.endSession();
+  }
 
   // Requirement 120: Notify coordinators when an extra-hours request requires action
   try {
@@ -1486,6 +1515,187 @@ const activatedExtraHoursByCourse = (requests, allowance) => {
     }
   }
   return hours;
+};
+
+// Requirement 80: readiness checks use the same reads in their transaction.
+const withAdvisingSession = (query, session) => (session ? query.session(session) : query);
+
+// Requirement 73: share the same approval relationships with course addition.
+// Invalid legacy records cannot activate hours or break a read-only summary.
+const loadValidatedExtraHoursApprovals = async ({ student, term, session }) => {
+  const requests = await withAdvisingSession(ExtraHoursRequest.find({ student: student._id, academicTerm: term._id,
+    requestStatus: "OPEN", decisionStatus: "APPROVED" }), session).lean();
+  const approvals = requests.filter((request) =>
+    /^[0-9a-fA-F]{24}$/.test(String(request.decidedBy)) &&
+    /^[0-9a-fA-F]{24}$/.test(String(request.requestingAdvisor)) &&
+    Number.isFinite(request.standardCreditHourAllowance) && request.standardCreditHourAllowance >= 0 &&
+    Number.isFinite(request.totalAllowedCreditHours) && request.totalAllowedCreditHours >= 0 &&
+    Number.isFinite(request.totalRequestedHours) && request.totalRequestedHours > 0 &&
+    Array.isArray(request.requestedItems) && request.requestedItems.length > 0 &&
+    new Set(request.requestedItems.map((item) => String(item?.course))).size === request.requestedItems.length &&
+    request.requestedItems.every((item) => item && /^[0-9a-fA-F]{24}$/.test(String(item.course)) &&
+      Number.isFinite(item.requestedHours) && item.requestedHours > 0 && item.requestedHours <= 8));
+  if (!approvals.length) return [];
+  const referenceQueries = [
+    withAdvisingSession(User.find({ _id: { $in: approvals.map((request) => request.decidedBy).filter(Boolean) }, role: "COORDINATOR" })
+      .select("_id"), session).lean(),
+    withAdvisingSession(Advisor.find({ _id: { $in: approvals.map((request) => request.requestingAdvisor) } })
+      .populate("user", "role"), session).lean(),
+    withAdvisingSession(Course.find({ _id: { $in: approvals.flatMap((request) => request.requestedItems.map((item) => item.course)) } })
+      .select("_id"), session).lean(),
+  ];
+  // Requirement 80: MongoDB transaction operations run sequentially on their
+  // session; ordinary eligibility and addition reads retain parallel lookups.
+  const [coordinators, advisors, courses] = session
+    ? [await referenceQueries[0], await referenceQueries[1], await referenceQueries[2]]
+    : await Promise.all(referenceQueries);
+  const coordinatorIds = new Set(coordinators.map((user) => String(user._id)));
+  const advisorIds = new Set(advisors.filter((advisor) => advisor.user?.role === "ADVISOR").map((advisor) => String(advisor._id)));
+  const courseIds = new Set(courses.map((course) => String(course._id)));
+  return approvals.filter((request) => request.decidedAt && coordinatorIds.has(String(request.decidedBy)) &&
+    advisorIds.has(String(request.requestingAdvisor)) && request.requestedItems.every((item) => courseIds.has(String(item.course))));
+};
+
+// Requirement 73: totals count course entries only. The bachelor project's
+// reservation is separate, and activated grants remain specific to their courses.
+const getDraftCreditHourSummary = async (context, courses, preloadedApprovals) => {
+  const { student, records, schedule, term, session } = context;
+  const standard = calculateCreditHourAllowance(student, records).hours;
+  const bachelorProject = bachelorProjectTakenInTerm(schedule, term);
+  const summary = {
+    available: false,
+    selected: null,
+    allowed: null,
+    extra: null,
+    remaining: null,
+    standard,
+    standardForCourses: standard === null ? null : bachelorProject ? 0 : standard,
+    reservedForBachelor: bachelorProject ? standard : 0,
+    draftVersion: schedule?.version ?? null,
+    message: "",
+  };
+  const entries = schedule ? schedule.entries : [];
+  const courseById = new Map(courses.map((course) => [String(course._id), course]));
+  const seen = new Set();
+  if (!Array.isArray(entries) || entries.some((entry) => {
+    if (!entry || !Number.isFinite(entry.creditHours) || entry.creditHours < 0 ||
+        seen.has(String(entry.course)) || !/^[0-9a-fA-F]{24}$/.test(String(entry.courseOffering))) return true;
+    seen.add(String(entry.course));
+    const course = courseById.get(String(entry.course));
+    return !course || course.creditHours !== entry.creditHours;
+  })) {
+    return { ...summary, message: "Credit hours are unavailable because the schedule contains an invalid course entry." };
+  }
+  summary.selected = entries.reduce((total, entry) => total + entry.creditHours, 0);
+  if (schedule && (schedule.scheduleType !== "ADVISING" || !Number.isSafeInteger(schedule.version) || schedule.version < 1 ||
+      !Number.isFinite(schedule.registeredCreditHours) || schedule.registeredCreditHours !== summary.selected)) {
+    return { ...summary, message: "Credit hours are unavailable because the stored schedule totals are inconsistent. Reload or correct the schedule." };
+  }
+  if (entries.length) {
+    const offerings = await withAdvisingSession(CourseOffering.find({ _id: { $in: entries.map((entry) => entry.courseOffering) } })
+      .select("course academicTerm"), session).lean();
+    const offeringById = new Map(offerings.map((offering) => [String(offering._id), offering]));
+    if (entries.some((entry) => {
+      const offering = offeringById.get(String(entry.courseOffering));
+      return !offering || String(offering.course) !== String(entry.course) || String(offering.academicTerm) !== String(term._id);
+    })) {
+      return { ...summary, message: "Credit hours are unavailable because a selected course offering no longer matches this schedule." };
+    }
+  }
+  if (records.some((record) => !record.course || !record.academicTerm) ||
+      (schedule?.bachelorProject && !["WINTER", "SPRING"].includes(schedule.bachelorProject.season))) {
+    return { ...summary, message: "Credit hours are unavailable because the academic history or bachelor-project record needs correction." };
+  }
+  if (standard === null) {
+    return { ...summary, message: "An advising credit-hour allowance is defined only from semester 3 onward." };
+  }
+  const allowance = draftCourseAllowance(context);
+  const approvals = allowance.probation ? [] : preloadedApprovals ?? await loadValidatedExtraHoursApprovals(context);
+  const grants = activatedExtraHoursByCourse(approvals, allowance);
+  let allowed = allowance.hours;
+  for (const courseGrants of grants.values()) {
+    for (const grant of courseGrants) allowed = Math.max(allowed, grant.totalAllowed);
+  }
+  return {
+    ...summary,
+    available: true,
+    allowed,
+    extra: allowed - allowance.hours,
+    remaining: allowed - summary.selected,
+  };
+};
+
+// Requirement 80: recheck the draft's academics using the same eligibility,
+// mandatory selection and itemized allowance rules as course addition. Slot
+// assignment and bachelor-offering validation remain with the review action.
+const validateDraftCoursesForReview = async (context) => {
+  const { schedule, records, student, session } = context;
+  const issues = [];
+  const extraHoursRequestIds = new Set();
+  const result = (courses = []) => ({ issues, extraHoursRequestIds: [...extraHoursRequestIds], courses });
+  const entries = schedule?.entries;
+  if (!Array.isArray(entries) || entries.some((entry) => !entry ||
+      !/^[0-9a-fA-F]{24}$/.test(String(entry.course)) ||
+      !/^[0-9a-fA-F]{24}$/.test(String(entry.courseOffering)))) {
+    issues.push({ type: "INVALID_COURSE_ENTRY", message: "The draft contains an invalid course entry and must be corrected before student review." });
+    return result();
+  }
+  if (!Array.isArray(records) || records.some((record) => !record?.course || !record.academicTerm)) {
+    issues.push({ type: "INVALID_ACADEMIC_HISTORY", message: "The academic history contains an invalid course or term reference and must be corrected before student review." });
+    return result();
+  }
+
+  const courses = entries.length
+    ? await withAdvisingSession(Course.find({ _id: { $in: entries.map((entry) => entry.course) } }), session).lean()
+    : [];
+  const standard = calculateCreditHourAllowance(student, records);
+  const approvals = standard.hours !== null && !standard.probation
+    ? await loadValidatedExtraHoursApprovals(context) : [];
+  const creditHours = await getDraftCreditHourSummary(context, courses, approvals);
+  if (!creditHours.available) {
+    issues.push({ type: "CREDIT_HOURS", message: creditHours.message });
+    return result(courses);
+  }
+
+  const mandatoryCourses = buildMandatoryCourseSelection(context);
+  for (const course of mandatoryCourses) {
+    if (course.selectable && !course.inDraft) {
+      issues.push({ type: "MANDATORY_COURSE_MISSING", message: `${course.code}: the mandatory course must be included before student review.` });
+    }
+  }
+  const selectable = new Set([
+    ...buildEligibleAdvisingCourses(context).courses,
+    ...mandatoryCourses.filter((course) => course.selectable),
+  ].map((course) => `${course.courseId}:${course.courseOfferingId}`));
+  const courseById = new Map(courses.map((course) => [String(course._id), course]));
+  for (const entry of entries) {
+    if (!selectable.has(`${entry.course}:${entry.courseOffering}`)) {
+      const code = courseById.get(String(entry.course))?.code || "A selected course";
+      issues.push({ type: "INELIGIBLE_COURSE", message: `${code}: the selected course is no longer eligible for the student in this term.` });
+    }
+  }
+
+  const allowance = draftCourseAllowance(context);
+  if (allowance.bachelorProject) {
+    const message = companionLimitMessage(countCompanions(courses));
+    if (message) issues.push({ type: "BACHELOR_COMPANION_LIMIT", message });
+  }
+  const extraHours = activatedExtraHoursByCourse(approvals, allowance);
+  let total = 0;
+  for (const entry of entries) {
+    const before = Math.max(0, total - allowance.hours);
+    total += entry.creditHours;
+    const needed = Math.max(0, total - allowance.hours) - before;
+    const approved = (extraHours.get(String(entry.course)) || [])
+      .find((grant) => grant.hours >= needed && grant.totalAllowed >= total);
+    if ((needed > 0 && !approved) || total > 34) {
+      const code = courseById.get(String(entry.course))?.code || "A selected course";
+      issues.push({ type: "EXTRA_HOURS", message: `${code}: the selected credits exceed the allowance or require an activated extra-hours approval for this course.` });
+    } else if (needed > 0) {
+      extraHoursRequestIds.add(approved.requestId);
+    }
+  }
+  return result(courses);
 };
 
 // Requirements 63 and 71: persist one mandatory or other selection after
@@ -1560,23 +1770,7 @@ const addDraftCourse = async (viewer, studentId, input, { mandatory }) => {
   let approvals = [];
   const resultingHours = schedule.entries.reduce((total, entry) => total + entry.creditHours, course.creditHours);
   if (!allowance.probation && resultingHours > allowance.hours) {
-    approvals = await ExtraHoursRequest.find({ student: student._id, academicTerm: term._id,
-      requestStatus: "OPEN", decisionStatus: "APPROVED" }).lean();
-    if (approvals.length) {
-      const [coordinators, advisors, courses] = await Promise.all([
-        User.find({ _id: { $in: approvals.map((request) => request.decidedBy).filter(Boolean) }, role: "COORDINATOR" })
-          .select("_id").lean(),
-        Advisor.find({ _id: { $in: approvals.map((request) => request.requestingAdvisor) } })
-          .populate("user", "role").lean(),
-        Course.find({ _id: { $in: approvals.flatMap((request) => request.requestedItems.map((item) => item.course)) } })
-          .select("_id").lean(),
-      ]);
-      const coordinatorIds = new Set(coordinators.map((user) => String(user._id)));
-      const advisorIds = new Set(advisors.filter((advisor) => advisor.user?.role === "ADVISOR").map((advisor) => String(advisor._id)));
-      const courseIds = new Set(courses.map((course) => String(course._id)));
-      approvals = approvals.filter((request) => request.decidedAt && coordinatorIds.has(String(request.decidedBy)) &&
-        advisorIds.has(String(request.requestingAdvisor)) && request.requestedItems.every((item) => courseIds.has(String(item.course))));
-    }
+    approvals = await loadValidatedExtraHoursApprovals(context);
   }
   const extraHours = activatedExtraHoursByCourse(approvals, allowance);
   let total = 0;
@@ -1938,6 +2132,7 @@ const removeBachelorProject = (viewer, studentId, input) =>
 
 module.exports = {
   activatedExtraHoursByCourse,
+  validateDraftCoursesForReview,
   getMandatoryCourseCandidates,
   listAdvisingStudents,
   getAdvisingStudentDetails,

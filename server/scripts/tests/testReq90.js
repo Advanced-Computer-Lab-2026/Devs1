@@ -120,11 +120,56 @@ const testOwnAwaitingRequests = async () => {
       student: ids.student,
       requestStatus: "OPEN",
       decisionStatus: "APPROVED",
-      settlementStatus: "AWAITING_PAYMENT_CHOICE",
+      $or: [
+        { settlementStatus: "AWAITING_PAYMENT_CHOICE" },
+        { settlementStatus: { $in: ["FAILED", "CANCELLED"] }, settlementOption: "GATEWAY", settlementIntent: "PAY_NOW" },
+      ],
     });
     assert.equal(rows[0].requestId, ids.request);
     assert.equal(rows[0].totalCost, 1600);
     assert.equal(rows[0].requestedItems[0].pricePerHour, 800);
+  });
+};
+
+const testOnlyAwaitingOrRetryableGatewayRequestsAreListed = async () => {
+  const paid = sampleRequest({
+    _id: "64a000000000000000000005",
+    settlementStatus: "PAID",
+    settlementOption: "GATEWAY",
+    settlementIntent: "PAY_NOW",
+    paymentAttempts: [{ method: "GATEWAY", status: "SUCCESS" }],
+  });
+  const reversed = sampleRequest({
+    _id: "64a000000000000000000006",
+    settlementStatus: "CANCELLED",
+    settlementOption: "GATEWAY",
+    settlementIntent: "PAY_NOW",
+    paymentAttempts: [{ method: "GATEWAY", status: "SUCCESS" }],
+  });
+  const retryable = sampleRequest({
+    _id: "64a000000000000000000007",
+    settlementStatus: "CANCELLED",
+    settlementOption: "GATEWAY",
+    settlementIntent: "PAY_NOW",
+    paymentAttempts: [{ method: "GATEWAY", status: "CANCELLED" }],
+  });
+  const noPayNowIntent = sampleRequest({
+    _id: "64a000000000000000000008",
+    settlementStatus: "FAILED",
+    settlementOption: "GATEWAY",
+    paymentAttempts: [{ method: "GATEWAY", status: "FAILED" }],
+  });
+  const installmentIntent = sampleRequest({
+    _id: "64a000000000000000000009",
+    settlementStatus: "FAILED",
+    settlementOption: "GATEWAY",
+    settlementIntent: "NEXT_INSTALLMENT",
+    paymentAttempts: [{ method: "GATEWAY", status: "FAILED" }],
+  });
+
+  await withMocks({ requests: [sampleRequest(), paid, reversed, retryable, noPayNowIntent, installmentIntent] }, async () => {
+    const rows = await getMyExtraHoursRequestsAwaitingChoice({ id: ids.user, role: "STUDENT" });
+    assert.deepEqual(rows.map((row) => row.requestId), [ids.request, retryable._id]);
   });
 };
 
@@ -172,6 +217,7 @@ const testForbiddenAndStaleRequests = async () => {
 const run = async () => {
   testValidation();
   await testOwnAwaitingRequests();
+  await testOnlyAwaitingOrRetryableGatewayRequestsAreListed();
   await testSaveChoiceWithoutSettlement();
   await testForbiddenAndStaleRequests();
   console.log("Requirement 90 checks passed.");

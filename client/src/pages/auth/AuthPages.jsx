@@ -8,7 +8,7 @@ import {
 import { useAuth } from "../../context/useAuth";
 import BrandMark from "../../components/BrandMark";
 
-function AuthLayout({ children, title, description, descriptionAction }) {
+function AuthLayout({ children, title, description }) {
   return (
     <main className="auth-shell">
       <section className="auth-visual" aria-label="University Schedule Management System">
@@ -33,7 +33,6 @@ function AuthLayout({ children, title, description, descriptionAction }) {
           <h2>{title}</h2>
           <div className="form-description-row">
             <p className="form-description">{description}</p>
-            {descriptionAction}
           </div>
           {children}
         </div>
@@ -48,16 +47,7 @@ function Feedback({ message, type = "error" }) {
   ) : null;
 }
 
-function ThemeControl({ theme, onChange }) {
-  return (
-    <div className="theme-control auth-theme-control" aria-label="Choose interface theme">
-      <button type="button" className={theme === "light" ? "active" : ""} onClick={() => onChange("light")} aria-label="Use light theme">☼</button>
-      <button type="button" className={theme === "dark" ? "active" : ""} onClick={() => onChange("dark")} aria-label="Use dark theme">☾</button>
-    </div>
-  );
-}
-
-export function LoginPage({ theme, setTheme }) {
+export function LoginPage() {
   const { login, isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -88,7 +78,6 @@ export function LoginPage({ theme, setTheme }) {
     <AuthLayout
       title="Welcome back."
       description="Sign in with your GUC credentials to continue."
-      descriptionAction={<ThemeControl theme={theme} onChange={setTheme} />}
     >
       <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>

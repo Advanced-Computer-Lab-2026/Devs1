@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
@@ -8,7 +8,10 @@ import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import CourseDetailsModal from "./CourseDetailsModal";
 import ActivityGroupLabels from "./ActivityGroupLabels";
+import SlotChangeRequestForm from "./SlotChangeRequestForm";
+import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
 import "./schedule.css";
+import "./coordinator.css";
 
 // Status display labels for different schedule states
 const STATUS_LABELS = {
@@ -178,6 +181,14 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
 export default function SchedulePage() {
   const { studentId } = useParams();
   const { user } = useAuth();
+  // Requirement 80: each viewed student has its own read/mutation lifecycle,
+  // including when navigation returns to a previously viewed student.
+  return <ScheduleView key={`${user?.id || ""}:${user?.role || ""}:${studentId || "me"}`} />;
+}
+
+function ScheduleView() {
+  const { studentId } = useParams();
+  const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
   const [studentType, setStudentType] = useState(user?.studentType || null);
   const isAdvisor = user?.role === "ADVISOR";
@@ -190,6 +201,9 @@ export default function SchedulePage() {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+  // Requirement 80: keep a confirmed status even if its separate view refresh
+  // fails, and prevent late refreshes from replacing another student's view.
+  const scheduleChangeRef = useRef(0);
 
   useEffect(() => {
     if (!isStudent || user?.studentType) return undefined;
@@ -272,6 +286,20 @@ export default function SchedulePage() {
     };
   }, [isStudent, studentId]);
 
+  const handleScheduleChanged = async (saved) => {
+    const change = ++scheduleChangeRef.current;
+    const matchesSchedule = (current) => current && saved && current.studentGucId === studentId &&
+      current.scheduleId === saved.id && current.academicTermId === saved.academicTerm;
+    const isNewer = (current) => Number.isSafeInteger(current.version) && current.version > saved.version;
+    setSchedule((current) => matchesSchedule(current) && !isNewer(current)
+      ? { ...current, status: saved.status, version: saved.version } : current);
+    const response = await getStudentSchedule(studentId);
+    if (scheduleChangeRef.current !== change) return;
+    if (!matchesSchedule(response.data)) throw new Error("The refreshed schedule no longer matches the saved schedule.");
+    setSchedule((current) => matchesSchedule(current) && !isNewer(current)
+      ? { ...response.data, version: saved.version } : current);
+  };
+
   // Course details come from the course catalogue; the bachelor project has
   // its details in the summary row instead.
   const handleCourseClick = (course) => {
@@ -347,6 +375,11 @@ export default function SchedulePage() {
     (isAdvisor || isCoordinator) &&
     schedule.type === "ADVISING" &&
     schedule.status === "DRAFT";
+  // Requirement 40: slot-change requests are open only while the completed
+  // advising schedule awaits the student's review (the server also enforces
+  // the advising deadline).
+  const canRequestSlotChange = isStudent && !studentId && studentType === "ADVISING" &&
+    schedule.type === "ADVISING" && schedule.status === "READY_FOR_STUDENT_REVIEW";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
@@ -427,6 +460,16 @@ export default function SchedulePage() {
             View swap requests
           </Link>
         </div>
+      )}
+
+      {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
+
+      {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
+        <AdvisingScheduleProcessingPanel
+          key={studentId}
+          studentId={studentId}
+          onChanged={handleScheduleChanged}
+        />
       )}
 
       {/* No Schedule Message */}

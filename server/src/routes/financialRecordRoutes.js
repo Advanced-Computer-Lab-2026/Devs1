@@ -1,10 +1,11 @@
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const { requireRole } = require("../middleware/roleMiddleware");
-const { validateFinancialRecordQuery, validateFinancialRecordParams, validateFinancialAdjustmentBody } = require("../validators/financialRecordValidator");
-const { listFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } = require("../controllers/financialRecordController");
+const { validateFinancialRecordQuery, validateFinancialRecordExportQuery, validateFinancialRecordParams, validateFinancialAdjustmentBody } = require("../validators/financialRecordValidator");
+const { listFinancialRecords, getFinancialRecord, exportFinancialRecords, refundFinancialRecord, cancelDeferredCharge } = require("../controllers/financialRecordController");
 const router = express.Router();
 router.use(authMiddleware, requireRole("COORDINATOR", "ADMINISTRATOR"));
+router.get("/export.csv", validateFinancialRecordExportQuery, exportFinancialRecords);
 router.get("/", validateFinancialRecordQuery, listFinancialRecords);
 router.get("/:recordId", validateFinancialRecordParams, getFinancialRecord);
 router.post("/:recordId/refund", validateFinancialRecordParams, validateFinancialAdjustmentBody, refundFinancialRecord);

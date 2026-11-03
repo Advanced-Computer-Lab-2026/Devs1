@@ -2,14 +2,18 @@ const {
   ScheduleActivityError,
   listScheduleActivities,
   exportScheduleActivitiesCsv,
+  listScheduleHistory,
+  getStudentScheduleHistory,
 } = require("../services/scheduleActivityService");
 
 const respondWithError = (res, error) => {
-  if (!(error instanceof ScheduleActivityError)) {
-    console.error("Schedule activity request failed:", error);
-    return res.status(500).json({ message: "Something went wrong." });
+  if (error instanceof ScheduleActivityError) {
+    return res.status(error.status).json({ message: error.message });
   }
-  return res.status(error.status).json({ message: error.message });
+  if (!error.statusCode) console.error("Schedule activity request failed:", error);
+  return res.status(error.statusCode || 500).json({
+    message: error.statusCode ? error.message : "Unable to load the schedule history.",
+  });
 };
 
 const list = async (req, res) => {
@@ -41,8 +45,27 @@ const exportCsv = async (req, res) => {
   }
 };
 
+// Requirement 123: all advising students' processing and reopening history.
+const getScheduleHistory = async (req, res) => {
+  try {
+    res.status(200).json(await listScheduleHistory());
+  } catch (error) {
+    respondWithError(res, error);
+  }
+};
+
+// Requirement 123: one advising student's history.
+const getStudentHistory = async (req, res) => {
+  try {
+    res.status(200).json(await getStudentScheduleHistory(req.params.studentId));
+  } catch (error) {
+    respondWithError(res, error);
+  }
+};
+
 module.exports = {
   list,
   exportCsv,
+  getScheduleHistory,
+  getStudentHistory,
 };
-

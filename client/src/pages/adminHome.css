@@ -313,7 +313,17 @@
 .admin-home-page .quick-actions {
   grid-area: actions;
   padding: 24px;
+  /* The list is longer than the panel on most screens: scroll inside the
+     panel instead of clipping the last actions (e.g. Schedule history). */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 55%, transparent) transparent;
 }
+
+.admin-home-page .quick-actions::-webkit-scrollbar { width: 6px; }
+.admin-home-page .quick-actions::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.admin-home-page .quick-actions::-webkit-scrollbar-track { background: transparent; }
 
 .admin-home-page .section-heading {
   display: flex;

@@ -15,12 +15,23 @@ export const getSlotChangeComparison = (requestId) =>
 export const withdrawSlotChangeRequest = (requestId) =>
   api.post(`/api/slot-change-requests/${requestId}/withdraw`);
 
-export const decideSlotChangeRequest = (requestId, data) =>
-  api.patch(`/api/slot-change-requests/${requestId}/decision`, data);
+// Requirement 46: one request's full details (Advisor/Coordinator).
+export const getSlotChangeRequestDetails = (requestId) =>
+  api.get(`/api/slot-change-requests/${encodeURIComponent(requestId)}`);
+
+// Requirement 48: { decision: "APPROVED", replacementSlot: { courseOffering, groupNumber }, responseNote? }
+// or { decision: "REJECTED", responseNote? }.
+export const decideSlotChangeRequest = (requestId, body) =>
+  api.patch(`/api/slot-change-requests/${encodeURIComponent(requestId)}/decide`, body);
 
 export const getSlotChangeErrorMessage = (error, fallback) => {
+  const data = error.response?.data;
+  // Joi failures carry field-level details; show them instead of the generic message.
+  if (Array.isArray(data?.errors) && data.errors.length) {
+    return data.errors.map((item) => item.message).join(" ");
+  }
   return (
-    error.response?.data?.message ||
+    data?.message ||
     (error.response
       ? fallback
       : "Unable to connect to the server. Please try again.")
