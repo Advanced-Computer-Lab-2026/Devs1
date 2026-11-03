@@ -55,8 +55,11 @@ function GraduationPlans() {
         setView({ page, attempt, data: response.data, message: "" });
       })
       .catch((error) => {
+        // Requirement 114: malformed server errors must remain recoverable text.
+        const fallback = "Unable to load your graduation plans.";
+        const message = getApiErrorMessage(error, fallback);
         if (!cancelled) setView({ page, attempt, data: null,
-          message: getApiErrorMessage(error, "Unable to load your graduation plans.") });
+          message: typeof message === "string" ? message : fallback });
       });
     return () => { cancelled = true; };
   }, [page, attempt]);
