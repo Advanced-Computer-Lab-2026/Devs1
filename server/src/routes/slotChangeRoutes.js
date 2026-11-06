@@ -24,7 +24,6 @@ router.post(
   create
 );
 router.get("/me", authMiddleware, requireRole("STUDENT"), listMy);
-router.post("/", authMiddleware, requireRole("STUDENT"), validateSlotChangeCreateBody, create);
 router.get(
   "/:requestId/comparison",
   authMiddleware,

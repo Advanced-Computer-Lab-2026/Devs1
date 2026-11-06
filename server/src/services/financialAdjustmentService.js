@@ -8,7 +8,7 @@ const WalletTransaction = require("../models/WalletTransaction");
 const { requireActiveFinancialStaff } = require("./financialRecordService");
 const { availableFinancialActions } = require("./financialAdjustmentRules");
 const { activatedExtraHoursByCourse } = require("./advisingStudentService");
-const { notifyStudentOnRefund } = require("./notificationService");
+const { notifyStudentOnRefund, notifyCoordinatorsOnFinancialReversal } = require("./notificationService");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
 const removeUnappliedAdditions = async (request, actorId, session) => {
@@ -131,6 +131,20 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
       });
     } catch (notifErr) {
       console.error("Failed to notify student on refund:", notifErr);
+    }
+  }
+
+  // Requirement 120: Coordinator receives notification on financial reversal / refund
+  if (outcome && studentId) {
+    try {
+      const studentDoc = await Student.findById(studentId).populate("user", "fullName").lean();
+      await notifyCoordinatorsOnFinancialReversal({
+        studentId: studentDoc?.studentId || "Student",
+        studentName: studentDoc?.user?.fullName,
+        recordId: outcome.adjustmentId || outcome.recordId,
+      });
+    } catch (coordErr) {
+      console.error("Failed to notify coordinators on financial reversal:", coordErr);
     }
   }
 

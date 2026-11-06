@@ -17,11 +17,12 @@ const slotSnapshotSchema = Joi.object({
 
 const schemas = {
   createRequestBody: Joi.object({
-    course: identifierSchema.required(),
+    course: identifierSchema,
+    courseId: identifierSchema,
     componentType: Joi.string().valid("LECTURE", "TUTORIAL", "LAB").required(),
     currentSlot: slotSnapshotSchema.required(),
     preferenceNote: Joi.string().trim().max(500).allow(""),
-  }).required(),
+  }).or("course", "courseId").required(),
   decideRequestBody: Joi.object({
     decision: Joi.string().valid("APPROVED", "REJECTED").required(),
     // The server reads the group's day, time and room from the offering; if a
@@ -63,7 +64,8 @@ const schemas = {
     requestId: identifierSchema.required(),
   }).required(),
   createSlotChangeBody: Joi.object({
-    courseId: identifierSchema.required(),
+    course: identifierSchema,
+    courseId: identifierSchema,
     componentType: Joi.string()
       .uppercase()
       .valid("LECTURE", "TUTORIAL", "LAB")
@@ -85,7 +87,7 @@ const schemas = {
       room: Joi.string().optional(),
     }).optional(),
     preferenceNote: Joi.string().trim().max(1000).allow("").optional(),
-  }).required(),
+  }).or("course", "courseId").required(),
   decideSlotChangeBody: Joi.object({
     status: Joi.string().uppercase().valid("APPROVED", "REJECTED").required(),
     responseNote: Joi.string().trim().max(1000).allow("").optional(),
