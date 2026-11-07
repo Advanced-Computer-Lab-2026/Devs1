@@ -39,7 +39,7 @@ function StudentTable({ students, onDelete }) {
       </tr></thead>
       <tbody>{students.map((student) => <tr key={student.id}>
         <td className="advisor-plans-id">{student.studentId}</td>
-        <td><strong className="advisor-plans-name">{student.studentName}</strong><small>Student ID {student.studentId}{student.major ? ` · ${student.major}` : ""}</small></td>
+        <td><strong className="advisor-plans-name">{student.studentName}</strong></td>
         <td className="advisor-plans-date" title={student.draft ? formatDateTime(student.draft.updatedAt) : "No draft saved"}>
           {student.draft ? formatRelative(student.draft.updatedAt) : "No draft"}
         </td>
@@ -61,7 +61,7 @@ function SubmittedPlanTable({ plans }) {
       <thead><tr><th scope="col">ID</th><th scope="col">Student</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
       <tbody>{plans.map((plan) => <tr key={plan.id}>
         <td className="advisor-plans-id">{plan.studentId}</td>
-        <td><strong className="advisor-plans-name">{plan.studentName}</strong><small>{plan.major || "Advising student"}</small></td>
+        <td><strong className="advisor-plans-name">{plan.studentName}</strong></td>
         <td className="advisor-plans-date" title={formatDateTime(plan.submittedAt || plan.updatedAt)}>{formatRelative(plan.submittedAt || plan.updatedAt)}</td>
         <td><span className={`advisor-plan-status is-${statusClass(plan.status)}`}>{statusText(plan.status)}</span></td>
         <td><Link className="advisor-plan-view-button" to={`/advising/graduation-plans/${encodeURIComponent(plan.id)}`}>View</Link></td>
