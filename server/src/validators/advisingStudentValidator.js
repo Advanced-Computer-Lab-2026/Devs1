@@ -234,6 +234,16 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 78: component type is explicit so one activity group is removed at a time.
+  validateRemoveAdvisingCourseSlotParams: runValidation(
+    Joi.object({
+      studentId: studentId.required(),
+      courseId: objectId.required(),
+      componentType: Joi.string().valid("LECTURE", "TUTORIAL", "LAB").required(),
+    }).required(),
+    "params",
+    "Invalid advising course slot identifier."
+  ),
   validateAdvisingCourseParams: runValidation(
     Joi.object({
       studentId: studentId.required(),

@@ -4,6 +4,7 @@ import {
   addAdvisingDraftMandatoryCourse,
   getAdvisingCourseSlots,
   saveAdvisingCourseSlots,
+  removeAdvisingCourseSlot,
   getEligibleAdvisingCourses,
   removeAdvisingDraftCourse,
   requestAdvisingExtraHours,
@@ -28,7 +29,7 @@ const displayMessage = (message, fallback) =>
 const loadingErrorMessage = (error, fallback) =>
   displayMessage(getApiErrorMessage(error, fallback), fallback);
 
-function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isInDraft, draftVersion, saving, onSave }) {
+function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isInDraft, draftVersion, saving, onSave, onRemove }) {
   const [selection, setSelection] = useState(() => ({
     lectureGroupNumber: view?.data?.assignment?.lectureGroupNumber ?? "",
     tutorialGroupNumber: view?.data?.assignment?.tutorialGroupNumber ?? "",
@@ -114,6 +115,15 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
             <button className="secondary-button" type="submit" disabled={!selectionComplete || saving || !draftVersion}>
               {saving ? "Saving slots..." : hasAssignment ? "Save slot changes" : "Assign selected slots"}
             </button>
+            {components.filter((component) => assignment[component.field] != null).map((component) => (
+              <button key={`remove-${component.field}`} className="secondary-button" type="button"
+                aria-label={`Remove assigned ${component.label.toLowerCase()} group ${assignment[component.field]} from ${course.code}`}
+                disabled={saving || !draftVersion}
+                onClick={() => onRemove?.(course, component.type)}>
+                {saving ? `Removing ${component.label.toLowerCase()} slot...` :
+                  `Remove ${component.label.toLowerCase()} slot (group ${assignment[component.field]})`}
+              </button>
+            ))}
           </fieldset>
         </form>
       ) : null}
@@ -388,6 +398,41 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     }
   };
 
+  const handleRemoveCourseSlot = async (course, componentType) => {
+    if (courseMutationRef.current || !selection?.canAddCourses || !selection.draft?.version) return;
+    courseMutationRef.current = true;
+    setSavingSlotsCourseId(course.courseId);
+    setAdditionFeedback(null);
+    try {
+      const response = await removeAdvisingCourseSlot(
+        studentId,
+        selectedTermId,
+        course.courseId,
+        componentType,
+        selection.draft.version
+      );
+      setCoursesRetry((retry) => retry + 1);
+      setSlotsRetry((retry) => retry + 1);
+      let message = response.data.message;
+      try {
+        if (onCourseAdded) await onCourseAdded();
+      } catch {
+        message += " Reload the student's details to see the latest state.";
+      }
+      setAdditionFeedback({ academicTermId: selectedTermId, text: message, type: "success" });
+    } catch (error) {
+      setAdditionFeedback({ academicTermId: selectedTermId,
+        text: getApiErrorMessage(error, "Unable to remove the assigned course slot."), type: "error" });
+      if (error.response?.status === 409) {
+        setCoursesRetry((retry) => retry + 1);
+        setSlotsRetry((retry) => retry + 1);
+      }
+    } finally {
+      courseMutationRef.current = false;
+      setSavingSlotsCourseId("");
+    }
+  };
+
   const handleRemoveCourse = async (course) => {
     if (courseMutationRef.current || !selection?.canAddCourses || course.isMandatory) return;
     courseMutationRef.current = true;
@@ -631,7 +676,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                                 course={course} view={currentSlotsView} loading={loadingSlots} onRetry={retryCourseSlots}
                                 canEdit={Boolean(selection?.draft?.status === "DRAFT" && selection.canAddCourses)}
                                 isInDraft={Boolean(course.inDraft)} draftVersion={selection?.draft?.version}
-                                saving={savingSlotsCourseId === course.courseId} onSave={handleSaveCourseSlots} />
+                                saving={savingSlotsCourseId === course.courseId} onSave={handleSaveCourseSlots} onRemove={handleRemoveCourseSlot} />
                             </td>
                           </tr>
                         ) : null}
@@ -719,7 +764,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                               canEdit={Boolean(selection?.draft?.status === "DRAFT" && selection.canAddCourses)}
                               isInDraft={Boolean(selection?.draft?.courseIds?.includes(course.courseId))}
                               draftVersion={selection?.draft?.version}
-                              saving={savingSlotsCourseId === course.courseId} onSave={handleSaveCourseSlots} />
+                              saving={savingSlotsCourseId === course.courseId} onSave={handleSaveCourseSlots} onRemove={handleRemoveCourseSlot} />
                           </td>
                         </tr>
                       ) : null}

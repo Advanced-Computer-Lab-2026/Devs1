@@ -7,6 +7,7 @@ const {
   getEligibleAdvisingCourses,
   getAdvisingCourseSlots,
   assignAdvisingCourseSlots,
+  removeAdvisingCourseSlot,
   addEligibleAdvisingCourse,
   addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,
@@ -159,6 +160,25 @@ const saveStudentDraftCourseSlots = async (req, res) => {
     if (!error.statusCode) console.error("Failed to assign advising course slots:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to assign course slots.",
+    });
+  }
+};
+
+// Requirement 78: acknowledge removal after the draft and capacity update commit.
+const removeStudentDraftCourseSlot = async (req, res) => {
+  try {
+    const result = await removeAdvisingCourseSlot(
+      req.user,
+      req.params.studentId,
+      req.params.courseId,
+      req.params.componentType,
+      req.body
+    );
+    res.status(200).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to remove an advising course slot:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to remove the assigned course slot.",
     });
   }
 };
@@ -401,6 +421,7 @@ module.exports = {
   createStudentDraft,
   getStudentAdvisingCourseSlots,
   saveStudentDraftCourseSlots,
+  removeStudentDraftCourseSlot,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,

@@ -1994,6 +1994,88 @@ const assignAdvisingCourseSlots = async (viewer, studentId, courseId, input = {}
   return result;
 };
 
+// Requirement 78: remove one assigned activity group from an open advising draft.
+// The draft version and all repeated meeting-row capacity releases commit together.
+const removeAdvisingCourseSlot = async (viewer, studentId, courseId, componentType, input = {}) => {
+  const { academicTerm, version } = input || {};
+  const component = SLOT_COMPONENTS.find((item) => item.type === componentType);
+  if (!component || typeof courseId !== "string" || !/^[0-9a-fA-F]{24}$/.test(courseId) ||
+      typeof academicTerm !== "string" || !/^[0-9a-fA-F]{24}$/.test(academicTerm) ||
+      !Number.isSafeInteger(version) || version < 1 || !Number.isSafeInteger(version + 1)) {
+    throw httpError(400, "A valid course, slot type, academic term and draft version are required.");
+  }
+
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm, session);
+      const { student, term, schedule, staff } = context;
+      if (!schedule || schedule.scheduleType !== "ADVISING") throw httpError(404, "The advising draft was not found.");
+      const selection = courseSelectionSummary(context);
+      if (!selection.canAddCourses) throw httpError(409, selection.message);
+      if (schedule.version !== version) {
+        throw httpError(409, "The draft has changed. Reload the eligible courses before removing a slot.");
+      }
+
+      const courseKey = courseId.toLowerCase();
+      const index = schedule.entries.findIndex((entry) => String(entry.course) === courseKey);
+      if (index < 0) throw httpError(404, "This course is not in the draft schedule.");
+      const currentEntry = schedule.entries[index];
+      const groupNumber = currentEntry[component.field];
+      if (groupNumber == null) {
+        throw httpError(409, `No ${component.type.toLowerCase()} slot is assigned to this course.`);
+      }
+
+      const entries = schedule.entries.map((entry, entryIndex) => entryIndex === index
+        ? { ...entry, [component.field]: undefined }
+        : entry);
+      await new Schedule({
+        ...schedule,
+        entries,
+        version: version + 1,
+        lastUpdatedBy: staff._id,
+      }).validate();
+
+      const updated = await Schedule.findOneAndUpdate({
+        _id: schedule._id,
+        student: student._id,
+        academicTerm: term._id,
+        scheduleType: "ADVISING",
+        status: "DRAFT",
+        version,
+      }, {
+        $set: { entries, lastUpdatedBy: staff._id },
+        $inc: { version: 1 },
+      }, { new: true, runValidators: true, session });
+      if (!updated) {
+        throw httpError(409, "The draft has changed. Reload the eligible courses before removing a slot.");
+      }
+
+      await releaseEntrySeatCounts({
+        entries: [{ courseOffering: currentEntry.courseOffering, [component.field]: groupNumber }],
+        major: student.major,
+        session,
+      });
+      const course = await withAdvisingSession(Course.findById(currentEntry.course).select("code name"), session).lean();
+      if (!course) throw httpError(409, "The selected course no longer exists and must be corrected.");
+
+      result = {
+        message: `${component.type.charAt(0)}${component.type.slice(1).toLowerCase()} slot removed successfully.`,
+        course: { courseId: courseKey, code: course.code, name: course.name },
+        removedSlot: { componentType: component.type, groupNumber: Number(groupNumber) },
+        draft: {
+          ...courseSelectionSummary({ ...context, schedule: updated }).draft,
+          registeredCreditHours: updated.registeredCreditHours,
+        },
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
+};
+
 // Requirement 72: remove only a selected non-mandatory course from an open
 // advising draft, then recalculate hours and advance its optimistic version.
 const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
@@ -2303,6 +2385,7 @@ module.exports = {
   getEligibleAdvisingCourses,
   getAdvisingCourseSlots,
   assignAdvisingCourseSlots,
+  removeAdvisingCourseSlot,
   addEligibleAdvisingCourse,
   addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,

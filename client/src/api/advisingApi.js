@@ -47,6 +47,13 @@ export const requestMandatoryCourseRemoval = (studentId, courseId, reasonType, r
     courseId, reasonType, reason,
   });
 
+// Requirement 78: remove one assigned activity group from the current draft version.
+export const removeAdvisingCourseSlot = (studentId, academicTerm, courseId, componentType, version) =>
+  api.delete(
+    `/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/courses/${encodeURIComponent(courseId)}/slots/${encodeURIComponent(componentType)}`,
+    { data: { academicTerm, version } }
+  );
+
 // Requirement 72: draft version protects removals from overwriting concurrent edits.
 export const removeAdvisingDraftCourse = (studentId, academicTerm, courseId, version) =>
   api.delete(
