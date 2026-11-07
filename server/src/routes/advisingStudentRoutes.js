@@ -70,8 +70,8 @@ const {
 const router = express.Router();
 const { listMyPaymentHistory } = require("../controllers/paymentHistoryController");
 const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
-const { listMyAcceptedGraduationPlans } = require("../controllers/graduationPlanController");
-const { validateMyGraduationPlansQuery } = require("../validators/graduationPlanValidator");
+const { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan } = require("../controllers/graduationPlanController");
+const { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody } = require("../validators/graduationPlanValidator");
 const { listMyExitExamRequests } = require("../controllers/exitExamRequestController");
 const { validateMyExitExamRequestsQuery } = require("../validators/exitExamRequestValidator");
 const {
@@ -86,6 +86,17 @@ router.use(authMiddleware);
 
 // Requirement 114: registered before student-ID routes; no student selector is accepted.
 router.get("/me/graduation-plans", requireRole("STUDENT"), validateMyGraduationPlansQuery, listMyAcceptedGraduationPlans);
+
+// Requirement 103: Advisors build and privately save plans for advising students.
+router.get(
+  "/:studentId/graduation-plan",
+  requireRole("ADVISOR"), requireActiveAdvisor, validateAdvisingStudentParams, getBuilder
+);
+router.put(
+  "/:studentId/graduation-plan",
+  requireRole("ADVISOR"), requireActiveAdvisor, validateAdvisingStudentParams,
+  validateSaveGraduationPlanBody, saveBuilderPlan
+);
 
 // Requirement 115: own history only, before the student-ID routes.
 router.get("/me/exit-exam-requests", requireRole("STUDENT"), validateMyExitExamRequestsQuery, listMyExitExamRequests);
