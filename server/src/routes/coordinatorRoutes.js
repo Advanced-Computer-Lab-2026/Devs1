@@ -38,10 +38,41 @@ const {
 } = require("../validators/coordinatorValidator");
 const { getDashboard } = require("../controllers/pendingWorkDashboardController");
 const { getScheduleHistory, getStudentHistory } = require("../controllers/scheduleActivityController");
+const {
+  listCoordinatorPlans,
+  getCoordinatorPlan,
+  decideCoordinatorPlan,
+} = require("../controllers/graduationPlanController");
+const {
+  validateCoordinatorGraduationPlansQuery,
+  validateGraduationPlanIdParams,
+  validateCoordinatorGraduationDecisionBody,
+} = require("../validators/graduationPlanValidator");
 
 const router = express.Router();
 
 router.use(authMiddleware);
+
+// Requirements 110-113: submitted graduation plans, filtering, search and decisions.
+router.get(
+  "/graduation-plans",
+  requireRole("COORDINATOR"),
+  validateCoordinatorGraduationPlansQuery,
+  listCoordinatorPlans
+);
+router.get(
+  "/graduation-plans/:planId",
+  requireRole("COORDINATOR"),
+  validateGraduationPlanIdParams,
+  getCoordinatorPlan
+);
+router.patch(
+  "/graduation-plans/:planId/decision",
+  requireRole("COORDINATOR"),
+  validateGraduationPlanIdParams,
+  validateCoordinatorGraduationDecisionBody,
+  decideCoordinatorPlan
+);
 
 // Requirements 85-86: Coordinators search/filter requests created under Requirement 83.
 router.get(

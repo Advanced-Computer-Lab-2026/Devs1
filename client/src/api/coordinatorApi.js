@@ -48,5 +48,13 @@ export const getPendingWorkDashboard = () => api.get("/api/coordinator/pending-w
 // Requirement 123: automatically recorded schedule processing and reopening history.
 export const getScheduleHistory = () => api.get("/api/coordinator/schedule-history");
 
+// Requirements 110-113: list, view and decide submitted graduation plans.
+export const listCoordinatorGraduationPlans = (filters = {}) =>
+  api.get("/api/coordinator/graduation-plans", { params: filters });
+export const getCoordinatorGraduationPlan = (planId) =>
+  api.get(`/api/coordinator/graduation-plans/${encodeURIComponent(planId)}`);
+export const decideCoordinatorGraduationPlan = (planId, status, responseNote) =>
+  api.patch(`/api/coordinator/graduation-plans/${encodeURIComponent(planId)}/decision`, { status, responseNote });
+
 export const getStudentScheduleHistory = (studentId) =>
   api.get(`/api/coordinator/students/${encodeURIComponent(studentId)}/schedule-history`);

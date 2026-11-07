@@ -24,6 +24,7 @@ const acceptanceDate = (value) => {
   const date = value instanceof Date ? value : typeof value === "string" && value.trim() ? new Date(value) : null;
   return date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
 };
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const normalAllowance = (semester) =>
   semester >= 8 ? 24 : semester === 7 ? 28 : semester >= 5 ? 30 : semester >= 3 ? 34 : 0;
@@ -55,6 +56,13 @@ const creditLimitFor = (semester, probation, approvals) => {
   const approved = approvals.reduce((highest, request) =>
     Math.max(highest, Number(request.totalAllowedCreditHours) || 0), 0);
   return { standardCreditHourLimit, creditHourLimit: Math.max(standardCreditHourLimit, approved), approvedCreditHourLimit: approved };
+};
+
+const completesWithinOneYear = (submittedAt, terms) => {
+  if (!submittedAt || !terms.length || terms.some((term) => !(term.termEndDate instanceof Date) || !Number.isFinite(term.termEndDate.getTime()))) return false;
+  const deadline = new Date(submittedAt);
+  deadline.setUTCFullYear(deadline.getUTCFullYear() + 1);
+  return terms.every((term) => term.termEndDate <= deadline);
 };
 
 const getGraduationPlanBuilder = async (viewer, studentId) => {
@@ -116,7 +124,7 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
     approvedExitExams: approvedExams.map((request) => ({
       requestId: String(request._id), courseId: String(request.failedCourse),
     })),
-    plan: draft ? { id: String(draft._id), status: draft.status, terms: plans } : null,
+    plan: draft ? { id: String(draft._id), status: draft.status, responseNote: draft.responseNote || "", terms: plans } : null,
   };
 };
 
@@ -205,6 +213,7 @@ const saveGraduationPlan = async (viewer, studentId, body) => {
   if (body.action === "SUBMIT") {
     plan.status = "SUBMITTED";
     plan.submittedAt = new Date();
+    plan.responseNote = "";
   }
   await plan.save();
   return { id: String(plan._id), status: plan.status, message: body.action === "SUBMIT" ? "Graduation plan submitted." : "Graduation plan saved as a private draft." };
@@ -303,6 +312,158 @@ const getMyAdvisorSubmittedPlan = async (viewer, planId) => {
     },
     ...planSummary(plan, new Map(courses.map((course) => [String(course._id), course])),
       new Map(terms.map((term) => [String(term._id), term]))),
+  };
+};
+
+const getCoordinatorGraduationPlans = async (filters = {}) => {
+  const query = { status: filters.status || { $in: ["SUBMITTED", "ACCEPTED", "REJECTED"] } };
+  if (filters.advisor) query.createdByAdvisor = filters.advisor;
+  if (filters.submittedFrom || filters.submittedTo) {
+    query.submittedAt = {};
+    if (filters.submittedFrom) {
+      const from = new Date(filters.submittedFrom);
+      from.setUTCHours(0, 0, 0, 0);
+      query.submittedAt.$gte = from;
+    }
+    if (filters.submittedTo) {
+      const to = new Date(filters.submittedTo);
+      to.setUTCHours(23, 59, 59, 999);
+      query.submittedAt.$lte = to;
+    }
+  }
+  if (filters.search?.trim()) {
+    const pattern = new RegExp(escapeRegex(filters.search.trim()), "i");
+    const [students, matchingUsers] = await Promise.all([
+      Student.find({ studentType: "ADVISING", studentId: pattern }).select("_id").lean(),
+      User.find({ role: "ADVISOR", $or: [{ fullName: pattern }, { email: pattern }] }).select("_id").lean(),
+    ]);
+    const matchingAdvisors = matchingUsers.length
+      ? await Advisor.find({ user: { $in: matchingUsers.map((user) => user._id) } }).select("_id").lean()
+      : [];
+    const advisorIds = matchingAdvisors.map((advisor) => advisor._id);
+    const alternatives = [];
+    if (students.length) alternatives.push({ student: { $in: students.map((student) => student._id) } });
+    if (advisorIds.length) alternatives.push({ createdByAdvisor: { $in: advisorIds } });
+    query.$or = alternatives.length ? alternatives : [{ _id: { $exists: false } }];
+  }
+  const [plans, allAdvisorIds] = await Promise.all([
+    GraduationPlan.find(query)
+      .select("student createdByAdvisor status terms submittedAt updatedAt")
+      .populate({ path: "student", select: "studentId user", populate: { path: "user", select: "fullName" } })
+      .populate({ path: "createdByAdvisor", select: "user", populate: { path: "user", select: "fullName email" } })
+      .sort({ submittedAt: -1, _id: -1 }).lean(),
+    GraduationPlan.distinct("createdByAdvisor", { status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED"] } }),
+  ]);
+  const advisors = allAdvisorIds.length
+    ? await Advisor.find({ _id: { $in: allAdvisorIds } }).select("user")
+      .populate("user", "fullName email").sort({ _id: 1 }).lean()
+    : [];
+  return {
+    plans: plans.map((plan) => ({
+      id: String(plan._id),
+      studentId: plan.student?.studentId || "Unavailable",
+      studentName: plan.student?.user?.fullName || "Student unavailable",
+      advisor: {
+        name: plan.createdByAdvisor?.user?.fullName || "Advisor unavailable",
+        email: plan.createdByAdvisor?.user?.email || "",
+      },
+      submittedAt: acceptanceDate(plan.submittedAt),
+      status: plan.status,
+    })),
+    advisors: advisors.filter((advisor) => advisor.user).map((advisor) => ({
+      id: String(advisor._id),
+      name: advisor.user.fullName || advisor.user.email,
+      email: advisor.user.email || "",
+    })),
+    total: plans.length,
+  };
+};
+
+const getCoordinatorGraduationPlan = async (planId) => {
+  if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
+  const plan = await GraduationPlan.findOne({ _id: planId, status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED"] } })
+    .select("student createdByAdvisor status terms responseNote submittedAt decidedAt createdAt")
+    .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
+    .populate({ path: "createdByAdvisor", select: "user", populate: { path: "user", select: "fullName email" } })
+    .lean();
+  if (!plan) throw httpError(404, "Submitted graduation plan not found.");
+  const courseIds = new Set();
+  const termIds = new Set();
+  for (const term of Array.isArray(plan.terms) ? plan.terms : []) {
+    const termId = referenceId(term?.academicTerm);
+    if (termId) termIds.add(termId);
+    for (const item of Array.isArray(term?.courses) ? term.courses : []) {
+      const courseId = referenceId(item?.course);
+      if (courseId) courseIds.add(courseId);
+    }
+  }
+  const [courses, terms] = await Promise.all([
+    courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name").lean() : [],
+    termIds.size ? AcademicTerm.find({ _id: { $in: [...termIds] } }).select("academicYear season termEndDate").lean() : [],
+  ]);
+  const student = plan.student;
+  const advisor = plan.createdByAdvisor?.user;
+  return {
+    status: plan.status,
+    submittedAt: acceptanceDate(plan.submittedAt),
+    student: {
+      studentId: student?.studentId || "Unavailable",
+      fullName: student?.user?.fullName || "Student unavailable",
+      major: student?.major || "",
+    },
+    advisor: { name: advisor?.fullName || "Advisor unavailable", email: advisor?.email || "" },
+    completionWithinOneYear: completesWithinOneYear(plan.submittedAt || plan.createdAt, terms),
+    ...planSummary(plan, new Map(courses.map((course) => [String(course._id), course])),
+      new Map(terms.map((term) => [String(term._id), term]))),
+  };
+};
+
+const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
+  if (viewer?.role !== "COORDINATOR" || !referenceId(viewer.id)) {
+    throw httpError(403, "Only Coordinators can decide graduation plans.");
+  }
+  const coordinator = await User.findById(viewer.id).select("role accountStatus").lean();
+  if (!coordinator || coordinator.role !== "COORDINATOR" || coordinator.accountStatus !== "ACTIVE") {
+    throw httpError(403, "An active Coordinator account is required.");
+  }
+  if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
+  if (decision.status === "ACCEPTED") {
+    const submittedPlan = await GraduationPlan.findOne({ _id: planId, status: "SUBMITTED" }).select("terms submittedAt createdAt").lean();
+    if (!submittedPlan) {
+      const exists = await GraduationPlan.exists({ _id: planId });
+      if (!exists) throw httpError(404, "Submitted graduation plan not found.");
+      throw httpError(409, "This graduation plan is no longer awaiting a Coordinator decision.");
+    }
+    const termIds = [...new Set((submittedPlan.terms || []).map((term) => referenceId(term.academicTerm)).filter(Boolean))];
+    const terms = termIds.length ? await AcademicTerm.find({ _id: { $in: termIds } }).select("termEndDate").lean() : [];
+    if (!completesWithinOneYear(submittedPlan.submittedAt || submittedPlan.createdAt, terms)) {
+      throw httpError(409, "This plan cannot be accepted because its planned terms do not confirm completion within one year. Reject it with a note so the Advisor can revise it.");
+    }
+  }
+  const nextStatus = decision.status === "REJECTED" ? "DRAFT" : "ACCEPTED";
+  const update = {
+    $set: {
+      status: nextStatus,
+      responseNote: decision.responseNote.trim(),
+      decidedAt: new Date(),
+      decidedBy: coordinator._id,
+    },
+    ...(decision.status === "REJECTED" ? { $inc: { rejectionCount: 1 } } : {}),
+  };
+  const saved = await GraduationPlan.findOneAndUpdate(
+    { _id: planId, status: "SUBMITTED" }, update, { new: true, runValidators: true }
+  ).select("_id status").lean();
+  if (!saved) {
+    const exists = await GraduationPlan.exists({ _id: planId });
+    if (!exists) throw httpError(404, "Submitted graduation plan not found.");
+    throw httpError(409, "This graduation plan is no longer awaiting a Coordinator decision.");
+  }
+  return {
+    id: String(saved._id),
+    status: saved.status,
+    message: decision.status === "REJECTED"
+      ? "Plan rejected and returned to the Advisor as a private draft."
+      : "Graduation plan accepted.",
   };
 };
 
@@ -445,5 +606,8 @@ module.exports = {
   saveGraduationPlan,
   getMyAdvisorGraduationPlans,
   getMyAdvisorSubmittedPlan,
+  getCoordinatorGraduationPlans,
+  getCoordinatorGraduationPlan,
+  decideCoordinatorGraduationPlan,
   deleteMyDraftGraduationPlan,
 };

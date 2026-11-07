@@ -149,6 +149,7 @@ export default function GraduationPlanBuilderPage() {
       >
         <p className="graduation-builder-intro">Drag each remaining course into a future term. Terms dim when the course is not offered then or would exceed the credit-hour limit.</p>
         {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
+        {workspace?.plan?.responseNote ? <p className="graduation-builder-response-note"><strong>Coordinator response</strong><span>{workspace.plan.responseNote}</span></p> : null}
         {loading ? <p className="admin-hint loading-indicator">Loading courses and future terms…</p> : null}
         {!loading && workspace ? <div className="graduation-builder-layout">
           <section className="admin-panel graduation-builder-plan" aria-labelledby="graduation-plan-heading">

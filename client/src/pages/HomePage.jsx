@@ -73,6 +73,12 @@ export default function HomePage() {
         ) : null}
         {isCoordinator ? (
           <div className="admin-action-card">
+            <div><h3>Graduation Plans</h3><p>Search and review submitted plans, then accept them or return them to the Advisor with a response note.</p></div>
+            <Link to="/coordinator/graduation-plans" className="admin-nav-button">View Plans <span>→</span></Link>
+          </div>
+        ) : null}
+        {isCoordinator ? (
+          <div className="admin-action-card">
             <div><h3>Extra-hours requests</h3><p>Review requests and filter them by requesting Advisor, decision, settlement option, and settlement status.</p></div>
             <Link to="/coordinator/extra-hours-requests" className="admin-nav-button">View Requests <span>→</span></Link>
           </div>

@@ -1,6 +1,8 @@
 .graduation-builder-page .admin-content.is-wide { width: min(100%, 1500px); }
 .graduation-builder-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .graduation-builder-intro { margin: 8px 0 22px; color: var(--ui-muted); line-height: 1.55; }
+.graduation-builder-response-note { display: flex; flex-direction: column; gap: 5px; margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--ui-line); border-left: 3px solid var(--ui-accent); border-radius: 9px; background: var(--ui-panel); color: var(--ui-text); font-size: .85rem; }
+.graduation-builder-response-note strong { color: var(--ui-accent); font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; }
 .graduation-builder-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, .85fr); gap: 20px; align-items: start; }
 .graduation-builder-plan, .graduation-builder-remaining { min-width: 0; }
 .graduation-builder-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }

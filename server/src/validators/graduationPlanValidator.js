@@ -1,5 +1,5 @@
 const Joi = require("joi");
-const { runValidation } = require("./commonValidator");
+const { objectId, runValidation } = require("./commonValidator");
 
 // Requirement 114: identity and acceptance status are always server-owned.
 const validateMyGraduationPlansQuery = runValidation(Joi.object({
@@ -22,4 +22,28 @@ const validateGraduationPlanIdParams = runValidation(Joi.object({
   planId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
 }).required(), "params");
 
-module.exports = { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody, validateGraduationPlanIdParams };
+const validateCoordinatorGraduationPlansQuery = runValidation(Joi.object({
+  search: Joi.string().trim().max(100).allow(""),
+  status: Joi.string().valid("SUBMITTED", "ACCEPTED", "REJECTED"),
+  advisor: objectId,
+  submittedFrom: Joi.date().iso(),
+  submittedTo: Joi.date().iso().when("submittedFrom", {
+    is: Joi.exist(),
+    then: Joi.date().min(Joi.ref("submittedFrom")).messages({
+      "date.min": "The submission end date must not be before the start date.",
+    }),
+  }),
+}).required(), "query");
+
+const validateCoordinatorGraduationDecisionBody = runValidation(Joi.object({
+  status: Joi.string().valid("ACCEPTED", "REJECTED").required(),
+  responseNote: Joi.string().trim().min(1).max(2000).required(),
+}).required(), "body");
+
+module.exports = {
+  validateMyGraduationPlansQuery,
+  validateSaveGraduationPlanBody,
+  validateGraduationPlanIdParams,
+  validateCoordinatorGraduationPlansQuery,
+  validateCoordinatorGraduationDecisionBody,
+};

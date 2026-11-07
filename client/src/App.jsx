@@ -20,6 +20,7 @@ import ExtraHoursCardDemoPage from "./pages/ExtraHoursCardDemoPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
 import CoordinatorExtraHoursRequestsPage from "./pages/CoordinatorExtraHoursRequestsPage";
 import CoordinatorMandatoryRemovalRequestsPage from "./pages/CoordinatorMandatoryRemovalRequestsPage";
+import CoordinatorGraduationPlansPage from "./pages/CoordinatorGraduationPlansPage";
 import BachelorCataloguePage from "./pages/BachelorCataloguePage";
 import BachelorOfferingsPage from "./pages/BachelorOfferingsPage";
 import StandardScheduleListPage from "./pages/StandardScheduleListPage";
@@ -74,6 +75,8 @@ function App() {
         <Route path="/coordinator/pending-work" element={<RoleRoute roles={["COORDINATOR"]}><PendingWorkDashboardPage /></RoleRoute>} />
         <Route path="/coordinator/extra-hours-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorExtraHoursRequestsPage /></RoleRoute>} />
         <Route path="/coordinator/mandatory-course-removal-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorMandatoryRemovalRequestsPage /></RoleRoute>} />
+        <Route path="/coordinator/graduation-plans" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorGraduationPlansPage /></RoleRoute>} />
+        <Route path="/coordinator/graduation-plans/:planId" element={<RoleRoute roles={["COORDINATOR"]}><AdvisorGraduationPlanViewPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><StandardScheduleListPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules/new" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules/:templateId/edit" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />

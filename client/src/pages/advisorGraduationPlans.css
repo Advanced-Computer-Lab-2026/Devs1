@@ -29,7 +29,7 @@
 .advisor-plan-status.is-default { border-color: var(--ui-line); background: var(--ui-panel-raised); color: var(--ui-muted); }
 .advisor-plans-empty, .advisor-plans-top-empty { padding: 18px; border: 1px dashed var(--ui-line); border-radius: 12px; color: var(--ui-muted); font-size: .86rem; }
 .advisor-plans-top-empty { margin: 24px 0 0; }
-.advisor-plan-view-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 24px 0; }
+.advisor-plan-view-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; margin: 24px 0; }
 .advisor-plan-view-summary > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .advisor-plan-view-label { color: var(--ui-muted); font-size: .69rem; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
 .advisor-plan-view-summary strong { color: var(--ui-text); font-size: .92rem; }

@@ -5,6 +5,9 @@ const {
   getMyAdvisorGraduationPlans,
   getMyAdvisorSubmittedPlan,
   deleteMyDraftGraduationPlan,
+  getCoordinatorGraduationPlans,
+  getCoordinatorGraduationPlan,
+  decideCoordinatorGraduationPlan,
 } = require("../services/graduationPlanService");
 
 // Requirement 114: only the authenticated student's accepted plan projection.
@@ -80,4 +83,50 @@ const deleteDraft = async (req, res) => {
   }
 };
 
-module.exports = { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, listMyAdvisorPlans, getAdvisorPlanDetail, deleteDraft };
+const listCoordinatorPlans = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.status(200).json(await getCoordinatorGraduationPlans(req.validated.query));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load Coordinator graduation plans:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load submitted graduation plans.",
+    });
+  }
+};
+
+const getCoordinatorPlan = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.status(200).json(await getCoordinatorGraduationPlan(req.params.planId));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load Coordinator graduation plan:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the submitted graduation plan.",
+    });
+  }
+};
+
+const decideCoordinatorPlan = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.status(200).json(await decideCoordinatorGraduationPlan(req.user, req.params.planId, req.validated.body));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to decide Coordinator graduation plan:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to save the graduation-plan decision.",
+    });
+  }
+};
+
+module.exports = {
+  listMyAcceptedGraduationPlans,
+  getBuilder,
+  saveBuilderPlan,
+  listMyAdvisorPlans,
+  getAdvisorPlanDetail,
+  deleteDraft,
+  listCoordinatorPlans,
+  getCoordinatorPlan,
+  decideCoordinatorPlan,
+};

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyAdvisorSubmittedPlan } from "../api/graduationPlanApi";
+import { decideCoordinatorGraduationPlan, getCoordinatorGraduationPlan } from "../api/coordinatorApi";
+import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, termLabel } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
@@ -9,47 +11,83 @@ import "./graduationPlanBuilder.css";
 
 const hours = (value) => Number.isInteger(value) ? String(value) : Number(value || 0).toFixed(1);
 
-const statusText = (status) => ({ SUBMITTED: "Pending", ACCEPTED: "Accepted", REJECTED: "Rejected" })[status] || status;
-const statusClass = (status) => ({ SUBMITTED: "pending", ACCEPTED: "accepted", REJECTED: "rejected" })[status] || "default";
-
 export default function AdvisorGraduationPlanViewPage() {
   const { planId } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const isCoordinator = user?.role === "COORDINATOR";
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [decisionNote, setDecisionNote] = useState("");
+  const [decisionFeedback, setDecisionFeedback] = useState({ text: "", type: "" });
+  const [savingDecision, setSavingDecision] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setPlan(null);
     setMessage("");
-    getMyAdvisorSubmittedPlan(planId)
+    (isCoordinator ? getCoordinatorGraduationPlan(planId) : getMyAdvisorSubmittedPlan(planId))
       .then((response) => { if (!cancelled) setPlan(response.data); })
       .catch((error) => { if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to load the submitted plan.")); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [planId]);
+  }, [planId, isCoordinator]);
+
+  const saveDecision = async (status) => {
+    if (!plan || savingDecision || !decisionNote.trim()) {
+      setDecisionFeedback({ text: "Enter a response note before deciding this plan.", type: "error" });
+      return;
+    }
+    setSavingDecision(true);
+    setDecisionFeedback({ text: "", type: "" });
+    try {
+      const response = await decideCoordinatorGraduationPlan(planId, status, decisionNote.trim());
+      setPlan((current) => current ? { ...current, status: response.data.status, coordinatorNote: decisionNote.trim() } : current);
+      setDecisionFeedback({ text: response.data.message, type: "success" });
+      setDecisionNote("");
+      if (status === "REJECTED") {
+        window.setTimeout(() => navigate("/coordinator/graduation-plans", { replace: true }), 900);
+      }
+    } catch (error) {
+      setDecisionFeedback({ text: getApiErrorMessage(error, "Unable to save the plan decision."), type: "error" });
+    } finally {
+      setSavingDecision(false);
+    }
+  };
 
   const exitExamCourses = (plan?.terms || []).flatMap((term) => term.courses || []).filter((course) => course.viaExitExam);
   const plannedCourseCount = (plan?.terms || []).reduce((count, term) => count + (term.courses || []).length, 0);
 
   return <div className="advisor-graduation-plans-page">
     <AppPageShell
-      eyebrow={plan?.id || "SUBMITTED GRADUATION PLAN"}
+      eyebrow="SUBMITTED GRADUATION PLAN"
       title={plan?.student?.fullName ? `${plan.student.fullName}'s plan.` : "Submitted plan."}
-      backTo="/advising/graduation-plans"
+      backTo={isCoordinator ? "/coordinator/graduation-plans" : "/advising/graduation-plans"}
       backLabel="All plans"
       wide
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+      {decisionFeedback.text ? <p className={`feedback feedback-${decisionFeedback.type}`} role={decisionFeedback.type === "error" ? "alert" : "status"}>{decisionFeedback.text}</p> : null}
       {loading ? <p className="admin-hint loading-indicator">Loading submitted plan…</p> : null}
       {plan ? <>
         <section className="admin-panel advisor-plan-view-summary">
           <div><span className="advisor-plan-view-label">Student</span><strong>{plan.student.fullName}</strong><small>{plan.student.studentId} · {plan.student.major}</small></div>
           <div><span className="advisor-plan-view-label">Submitted</span><strong>{plan.submittedAt ? formatDateTime(plan.submittedAt) : "Date unavailable"}</strong></div>
-          <div><span className="advisor-plan-view-label">Status</span><span className={`advisor-plan-status is-${statusClass(plan.status)}`}>{statusText(plan.status)}</span></div>
+          {plan.advisor ? <div><span className="advisor-plan-view-label">Advisor</span><strong>{plan.advisor.name}</strong><small>{plan.advisor.email}</small></div> : null}
+          {isCoordinator ? <div><span className="advisor-plan-view-label">Completion window</span><strong>{plan.completionWithinOneYear ? "Within one year" : "Needs revision"}</strong></div> : null}
           {plan.coordinatorNote ? <div className="advisor-plan-view-note"><span className="advisor-plan-view-label">Coordinator note</span><p>{plan.coordinatorNote}</p></div> : null}
         </section>
+        {isCoordinator && plan.status === "SUBMITTED" ? <section className="admin-panel coordinator-plan-decision" aria-label="Coordinator decision">
+          <label htmlFor="graduation-plan-response-note">Response note <span className="required-marker">*</span></label>
+          <textarea id="graduation-plan-response-note" value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} maxLength={2000} rows={4} placeholder="Explain the Coordinator decision" />
+          {!plan.completionWithinOneYear ? <p className="coordinator-plan-decision-hint">Acceptance is unavailable because the plan does not show completion within one year. Reject it with a note so the Advisor can revise it.</p> : null}
+          <div className="coordinator-plan-decision-actions">
+            <button className="secondary-button coordinator-plan-reject" type="button" onClick={() => saveDecision("REJECTED")} disabled={savingDecision || !decisionNote.trim()}>{savingDecision ? "Saving…" : "Reject and return as draft"}</button>
+            <button className="primary-button" type="button" onClick={() => saveDecision("ACCEPTED")} disabled={savingDecision || !decisionNote.trim() || !plan.completionWithinOneYear}>{savingDecision ? "Saving…" : "Accept plan"}</button>
+          </div>
+        </section> : null}
         {!plan.detailsAvailable ? <p className="feedback feedback-error" role="alert">{plan.message || "Plan details are unavailable."}</p> : <div className="graduation-builder-layout advisor-plan-view-layout">
           <section className="admin-panel graduation-builder-plan" aria-labelledby="advisor-plan-terms-heading">
             <div className="graduation-builder-panel-heading">
