@@ -9,11 +9,23 @@ import {
 } from "../api/advisingApi";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
-import { COURSE_TYPE_LABELS, formatHours, termLabel } from "./advisingFormat";
+import { COURSE_TYPE_LABELS, termLabel } from "./advisingFormat";
 import BachelorOfferingChoices from "./BachelorOfferingChoices";
 
 const MANDATORY_REASON_LABELS = { FAILED: "Failed", UNATTENDED: "Unattended" };
 const SLOT_TYPE_LABELS = { LECTURE: "Lecture", TUTORIAL: "Tutorial", LAB: "Lab" };
+const CREDIT_HOURS_UNAVAILABLE_MESSAGE = "Credit hours are unavailable. Refresh to load the current totals.";
+
+// Preserve precise stored course hours here without changing other pages'
+// formatting or the catalogue's input rules.
+const formatHours = (hours) => Number.isFinite(hours) ? String(hours) : "—";
+
+// Requirement 73: malformed error/summary messages must not become React
+// children or hide the controls needed to retry the read.
+const displayMessage = (message, fallback) =>
+  typeof message === "string" && message.trim() ? message : fallback;
+const loadingErrorMessage = (error, fallback) =>
+  displayMessage(getApiErrorMessage(error, fallback), fallback);
 
 function AdvisingCourseSlotsPanel({ course, view, loading, onRetry }) {
   if (loading) {
@@ -99,7 +111,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           studentId,
           retry: termsRetry,
           terms: [],
-          message: getApiErrorMessage(error, "Unable to load academic terms."),
+          message: loadingErrorMessage(error, "Unable to load academic terms."),
         });
       });
     return () => { cancelled = true; };
@@ -126,7 +138,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         if (!cancelled) setCoursesState({
           ...context,
           data: null,
-          message: getApiErrorMessage(error, "Unable to load eligible courses."),
+          message: loadingErrorMessage(error, "Unable to load eligible courses."),
         });
       });
     return () => { cancelled = true; };
@@ -171,7 +183,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // A mutation invalidates the summary until a fresh server read arrives.
   const creditHours = data?.creditHourSummary;
   const creditHoursMatch = creditHours && creditHours.draftVersion === (selection?.draft?.version ?? null);
-  const creditHoursAvailable = creditHoursMatch && creditHours.available &&
+  const creditHoursAvailable = creditHoursMatch && creditHours.available === true &&
+    Number.isFinite(creditHours.reservedForBachelor) && creditHours.reservedForBachelor >= 0 &&
     [creditHours.selected, creditHours.allowed, creditHours.extra, creditHours.remaining].every(Number.isFinite);
   const feedback = additionFeedback?.academicTermId === selectedTermId ? additionFeedback : null;
   const currentSlotsView = slotsView?.studentId === studentId &&
@@ -384,7 +397,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             </dl>
             {!creditHoursAvailable ? (
               <p className="eligible-courses-error" role="alert">
-                {creditHoursMatch && creditHours.message ? creditHours.message : "Credit hours are unavailable. Refresh to load the current totals."}
+                {displayMessage(creditHoursMatch ? creditHours.message : null, CREDIT_HOURS_UNAVAILABLE_MESSAGE)}
               </p>
             ) : (
               <>
