@@ -238,6 +238,7 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
     const draft = draftByStudent.get(String(student._id));
     return {
       id: String(student._id),
+      userId: student.user?._id ? String(student.user._id) : "Unavailable",
       studentId: student.studentId,
       studentName: student.user?.fullName || "Student unavailable",
       major: student.major,
@@ -252,6 +253,7 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
     return {
       id: String(plan._id),
       studentId: student?.studentId || "Unavailable",
+      userId: student?.user?._id ? String(student.user._id) : "Unavailable",
       studentName: student?.user?.fullName || "Student unavailable",
       major: student?.major || "",
       status: plan.status,

@@ -38,8 +38,8 @@ function StudentTable({ students, onDelete }) {
         <th scope="col" className="advisor-plans-actions-heading">Actions</th>
       </tr></thead>
       <tbody>{students.map((student) => <tr key={student.id}>
-        <td className="advisor-plans-id">{student.studentId}</td>
-        <td><strong className="advisor-plans-name">{student.studentName}</strong><small>{student.major || "Advising student"}</small></td>
+        <td className="advisor-plans-id">{student.userId}</td>
+        <td><strong className="advisor-plans-name">{student.studentName}</strong><small>Student ID {student.studentId}{student.major ? ` · ${student.major}` : ""}</small></td>
         <td className="advisor-plans-date" title={student.draft ? formatDateTime(student.draft.updatedAt) : "No draft saved"}>
           {student.draft ? formatRelative(student.draft.updatedAt) : "No draft"}
         </td>
@@ -61,7 +61,7 @@ function SubmittedPlanTable({ plans }) {
       <thead><tr><th scope="col">ID</th><th scope="col">Student</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
       <tbody>{plans.map((plan) => <tr key={plan.id}>
         <td className="advisor-plans-id">{plan.id}</td>
-        <td><strong className="advisor-plans-name">{plan.studentName}</strong><small>{plan.studentId}{plan.major ? ` · ${plan.major}` : ""}</small></td>
+        <td><strong className="advisor-plans-name">{plan.studentName}</strong><small>User ID {plan.userId} · Student ID {plan.studentId}{plan.major ? ` · ${plan.major}` : ""}</small></td>
         <td className="advisor-plans-date" title={formatDateTime(plan.submittedAt || plan.updatedAt)}>{formatRelative(plan.submittedAt || plan.updatedAt)}</td>
         <td><span className={`advisor-plan-status is-${statusClass(plan.status)}`}>{statusText(plan.status)}</span></td>
         <td><Link className="advisor-plan-view-button" to={`/advising/graduation-plans/${encodeURIComponent(plan.id)}`}>View</Link></td>
@@ -115,7 +115,6 @@ export default function AdvisorGraduationPlansPage() {
       backTo="/home"
       backLabel="Home"
       wide
-      actions={<Link className="primary-button" to="/advising/students">Create a plan</Link>}
     >
       {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
       {loading ? <p className="admin-hint loading-indicator">Loading your graduation plans…</p> : null}
