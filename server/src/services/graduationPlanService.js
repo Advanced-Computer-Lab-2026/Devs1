@@ -5,6 +5,7 @@ const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
 const AcademicRecord = require("../models/AcademicRecord");
 const Advisor = require("../models/Advisor");
+const AdvisorAssignment = require("../models/AdvisorAssignment");
 const ExitExamRequest = require("../models/ExitExamRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { getAcademicHistory } = require("./academicHistoryService");
@@ -225,18 +226,23 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
   }
   const advisor = await Advisor.findOne({ user: viewer.id, advisingSystemStatus: "ACTIVE" }).select("_id").lean();
   if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
-  const students = await Student.find({ studentType: "ADVISING" })
+  const assignments = await AdvisorAssignment.find({ advisor: advisor._id, status: "ACTIVE" })
+    .select("student").lean();
+  const studentIds = assignments.map((assignment) => assignment.student);
+  const students = studentIds.length ? await Student.find({
+    _id: { $in: studentIds },
+    studentType: "ADVISING",
+  })
     .select("studentId major user")
     .populate("user", "fullName")
-    .sort({ studentId: 1 }).lean();
-  const studentIds = students.map((student) => student._id);
+    .sort({ studentId: 1 }).lean() : [];
   const [drafts, plans] = await Promise.all([
     studentIds.length ? GraduationPlan.find({ createdByAdvisor: advisor._id, student: { $in: studentIds }, status: "DRAFT" })
       .select("_id student updatedAt createdAt").sort({ updatedAt: -1, _id: -1 }).lean() : [],
-    GraduationPlan.find({ createdByAdvisor: advisor._id, status: { $ne: "DRAFT" } })
+    studentIds.length ? GraduationPlan.find({ createdByAdvisor: advisor._id, student: { $in: studentIds }, status: { $ne: "DRAFT" } })
       .select("student status terms submittedAt updatedAt createdAt")
       .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
-      .sort({ updatedAt: -1, _id: -1 }).lean(),
+      .sort({ updatedAt: -1, _id: -1 }).lean() : [],
   ]);
   const draftByStudent = new Map();
   for (const draft of drafts) {

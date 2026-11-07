@@ -28,7 +28,7 @@ function TrashIcon() {
 }
 
 function StudentTable({ students, onDelete }) {
-  if (!students.length) return <p className="advisor-plans-empty">No advising students are available.</p>;
+  if (!students.length) return <p className="advisor-plans-empty">No advising students are currently assigned to you.</p>;
   return <div className="advisor-plans-table-wrap">
     <table className="advisor-plans-table">
       <thead><tr>
