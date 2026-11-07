@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
 import "./courseOffering.css";
 import "./advising.css";
 
@@ -12,9 +13,9 @@ export default function AppPageShell({ eyebrow, title, description, backTo, back
   return (
     <main className="home-shell">
       <header className="home-header">
-        <Link className="page-back-button" to={backTo || "/home"}>
+        <HistoryBackLink className="page-back-button" to={backTo || "/home"}>
           <span aria-hidden="true">←</span>{backLabel || "Back"}
-        </Link>
+        </HistoryBackLink>
         <Link className="home-brand" to="/home">
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>

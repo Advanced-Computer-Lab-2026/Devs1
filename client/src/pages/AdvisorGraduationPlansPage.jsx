@@ -60,7 +60,7 @@ function SubmittedPlanTable({ plans }) {
     <table className="advisor-plans-table advisor-submitted-plans-table">
       <thead><tr><th scope="col">ID</th><th scope="col">Student</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
       <tbody>{plans.map((plan) => <tr key={plan.id}>
-        <td className="advisor-plans-id">{plan.displayId}</td>
+        <td className="advisor-plans-id">{plan.id}</td>
         <td><strong className="advisor-plans-name">{plan.studentName}</strong><small>{plan.studentId}{plan.major ? ` · ${plan.major}` : ""}</small></td>
         <td className="advisor-plans-date" title={formatDateTime(plan.submittedAt || plan.updatedAt)}>{formatRelative(plan.submittedAt || plan.updatedAt)}</td>
         <td><span className={`advisor-plan-status is-${statusClass(plan.status)}`}>{statusText(plan.status)}</span></td>
@@ -139,7 +139,7 @@ export default function AdvisorGraduationPlansPage() {
     <ConfirmDialog
       isOpen={Boolean(pendingDelete)}
       title="Delete this graduation draft?"
-      description={pendingDelete ? `Delete ${pendingDelete.displayId} for ${pendingDelete.studentName}? This cannot be undone.` : ""}
+      description={pendingDelete ? `Delete plan ${pendingDelete.id} for ${pendingDelete.studentName}? This cannot be undone.` : ""}
       confirmLabel="Delete draft"
       busy={deleting}
       onConfirm={confirmDelete}

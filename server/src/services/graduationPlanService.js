@@ -243,7 +243,6 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
       major: student.major,
       draft: draft ? {
         id: String(draft._id),
-        displayId: `GP-${String(draft._id).slice(-6).toUpperCase()}`,
         updatedAt: draft.updatedAt || draft.createdAt || null,
       } : null,
     };
@@ -252,7 +251,6 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
     const student = plan.student;
     return {
       id: String(plan._id),
-      displayId: `GP-${String(plan._id).slice(-6).toUpperCase()}`,
       studentId: student?.studentId || "Unavailable",
       studentName: student?.user?.fullName || "Student unavailable",
       major: student?.major || "",
@@ -295,7 +293,6 @@ const getMyAdvisorSubmittedPlan = async (viewer, planId) => {
   const student = plan.student;
   return {
     id: String(plan._id),
-    displayId: `GP-${String(plan._id).slice(-6).toUpperCase()}`,
     status: plan.status,
     submittedAt: acceptanceDate(plan.submittedAt),
     student: {

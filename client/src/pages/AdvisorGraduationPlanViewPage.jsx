@@ -5,6 +5,7 @@ import { getMyAdvisorSubmittedPlan } from "../api/graduationPlanApi";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, termLabel } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
+import "./graduationPlanBuilder.css";
 
 const hours = (value) => Number.isInteger(value) ? String(value) : Number(value || 0).toFixed(1);
 
@@ -20,6 +21,8 @@ export default function AdvisorGraduationPlanViewPage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setPlan(null);
+    setMessage("");
     getMyAdvisorSubmittedPlan(planId)
       .then((response) => { if (!cancelled) setPlan(response.data); })
       .catch((error) => { if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to load the submitted plan.")); })
@@ -27,9 +30,12 @@ export default function AdvisorGraduationPlanViewPage() {
     return () => { cancelled = true; };
   }, [planId]);
 
+  const exitExamCourses = (plan?.terms || []).flatMap((term) => term.courses || []).filter((course) => course.viaExitExam);
+  const plannedCourseCount = (plan?.terms || []).reduce((count, term) => count + (term.courses || []).length, 0);
+
   return <div className="advisor-graduation-plans-page">
     <AppPageShell
-      eyebrow={plan?.displayId || "SUBMITTED GRADUATION PLAN"}
+      eyebrow={plan?.id || "SUBMITTED GRADUATION PLAN"}
       title={plan?.student?.fullName ? `${plan.student.fullName}'s plan.` : "Submitted plan."}
       backTo="/advising/graduation-plans"
       backLabel="All plans"
@@ -44,15 +50,34 @@ export default function AdvisorGraduationPlanViewPage() {
           <div><span className="advisor-plan-view-label">Status</span><span className={`advisor-plan-status is-${statusClass(plan.status)}`}>{statusText(plan.status)}</span></div>
           {plan.coordinatorNote ? <div className="advisor-plan-view-note"><span className="advisor-plan-view-label">Coordinator note</span><p>{plan.coordinatorNote}</p></div> : null}
         </section>
-        {!plan.detailsAvailable ? <p className="feedback feedback-error" role="alert">{plan.message || "Plan details are unavailable."}</p> : <section className="advisor-plan-view-terms" aria-label="Planned academic terms">
-          {plan.terms.map((term, index) => <article className="admin-panel advisor-plan-view-term" key={`${term.academicTerm.id}-${index}`}>
-            <header><div><span className="advisor-plan-view-label">Term {index + 1}</span><h2>{termLabel(term.academicTerm)}</h2></div><strong>{hours(term.totalCreditHours)} credit hours</strong></header>
-            {term.courses.length ? <div className="advisor-plan-view-table-wrap"><table className="advisor-plan-view-table">
-              <thead><tr><th>Course</th><th>Credit hours</th><th>Completion</th></tr></thead>
-              <tbody>{term.courses.map((course) => <tr key={course.courseId}><td><strong>{course.code}</strong><small>{course.name}</small></td><td>{hours(course.creditHours)}</td><td>{course.viaExitExam ? "Exit exam" : "Course"}</td></tr>)}</tbody>
-            </table></div> : <p className="advisor-plans-empty">No courses planned in this term.</p>}
-          </article>)}
-        </section>}
+        {!plan.detailsAvailable ? <p className="feedback feedback-error" role="alert">{plan.message || "Plan details are unavailable."}</p> : <div className="graduation-builder-layout advisor-plan-view-layout">
+          <section className="admin-panel graduation-builder-plan" aria-labelledby="advisor-plan-terms-heading">
+            <div className="graduation-builder-panel-heading">
+              <div><span className="graduation-builder-kicker">PLANNED TERMS</span><h2 id="advisor-plan-terms-heading">Graduation plan</h2></div>
+              <span>{plannedCourseCount} courses planned</span>
+            </div>
+            <div className="graduation-builder-term-list">
+              {plan.terms.map((term, index) => {
+                const termCourses = term.courses.filter((course) => !course.viaExitExam);
+                return <section className="graduation-builder-term" key={`${term.academicTerm.id}-${index}`}>
+                <div className="graduation-builder-season"><span>{term.academicTerm.season}</span><strong>{term.academicTerm.academicYear}</strong></div>
+                <div className="graduation-builder-course-area">
+                  {termCourses.length ? <div className="graduation-builder-placed-grid">{termCourses.map((course) => <article className="graduation-course-card is-placed is-read-only" key={course.courseId}>
+                    <strong>{course.code}</strong><span>{course.name}</span><small>{hours(course.creditHours)} credit hours</small>
+                  </article>)}</div> : <p className="graduation-builder-drop-hint">No courses planned</p>}
+                  <div className="graduation-builder-hours">{hours(term.totalCreditHours)} hrs planned</div>
+                </div>
+              </section>;
+              })}
+            </div>
+          </section>
+          <aside className="admin-panel graduation-builder-remaining" aria-labelledby="advisor-plan-exams-heading">
+            <div className="graduation-builder-panel-heading"><div><span className="graduation-builder-kicker">COURSE CATALOGUE</span><h2 id="advisor-plan-exams-heading">Remaining courses</h2></div><span>{exitExamCourses.length}</span></div>
+            {exitExamCourses.length ? <div className="graduation-builder-course-list">{exitExamCourses.map((course) => <article className="graduation-course-card is-placed is-read-only" key={course.courseId}>
+              <strong>{course.code}</strong><span>{course.name}</span><small>Approved exit exam</small>
+            </article>)}</div> : <p className="graduation-builder-empty">All remaining courses are assigned to a term.</p>}
+          </aside>
+        </div>}
       </> : null}
     </AppPageShell>
   </div>;

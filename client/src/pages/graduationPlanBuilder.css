@@ -23,6 +23,7 @@
 .graduation-course-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 5px; padding: 13px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel-raised); color: var(--ui-text); overflow-wrap: anywhere; }
 .graduation-course-card.is-remaining { cursor: grab; }
 .graduation-course-card.is-remaining:active { cursor: grabbing; }
+.graduation-course-card.is-read-only { cursor: default; }
 .graduation-course-card > strong { padding-right: 20px; font-size: .87rem; letter-spacing: .015em; }
 .graduation-course-card > span { font-size: .79rem; line-height: 1.35; }
 .graduation-course-card > small { color: var(--ui-muted); font-size: .68rem; line-height: 1.35; }
