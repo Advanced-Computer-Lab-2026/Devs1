@@ -296,8 +296,11 @@ function ScheduleView() {
     const response = await getStudentSchedule(studentId);
     if (scheduleChangeRef.current !== change) return;
     if (!matchesSchedule(response.data)) throw new Error("The refreshed schedule no longer matches the saved schedule.");
+    // The weekly view can come from an older read and does not always carry a
+    // version. Keep the confirmed transition until a newer version is known.
     setSchedule((current) => matchesSchedule(current) && !isNewer(current)
-      ? { ...response.data, version: saved.version } : current);
+      ? isNewer(response.data) ? response.data : { ...response.data, status: saved.status, version: saved.version }
+      : current);
   };
 
   // Course details come from the course catalogue; the bachelor project has

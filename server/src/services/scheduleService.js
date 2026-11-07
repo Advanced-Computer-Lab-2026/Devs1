@@ -427,6 +427,8 @@ const getStudentSchedule = async (viewer, studentId) => {
 
   return {
     ...weeklySchedule,
+    // Requirement 80: order refreshed views against confirmed transitions.
+    version: schedule.version,
     studentGucId: student.studentId,
     studentName: student.user.fullName,
   };

@@ -10,6 +10,17 @@ import {
 
 const REASON_LIMIT = 1000;
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : "—");
+const messageText = (value, fallback) => typeof value === "string" && value.trim() ? value : fallback;
+const errorMessage = (error, fallback) => messageText(getApiErrorMessage(error, fallback), fallback);
+const validSummary = (schedule) => schedule && typeof schedule.id === "string" && /^[a-f\d]{24}$/i.test(schedule.id) &&
+  typeof schedule.academicTerm === "string" && /^[a-f\d]{24}$/i.test(schedule.academicTerm) &&
+  typeof schedule.status === "string" && Number.isSafeInteger(schedule.version) && schedule.version >= 1;
+const issueList = (value) => {
+  const unavailable = { message: "Validation details are unavailable. Refresh validation before continuing." };
+  return Array.isArray(value)
+    ? value.map((item) => typeof item?.message === "string" && item.message.trim() ? item : unavailable)
+    : [unavailable];
+};
 
 // Requirements 80-82: staff release a valid draft for student review, process
 // a review-ready schedule, or reopen a processed schedule with a reason.
@@ -20,12 +31,24 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const activeStudentRef = useRef(studentId);
   const [feedback, setFeedback] = useState({ text: "", type: "", blockers: [], validationIssues: [] });
+
+  useEffect(() => {
+    activeStudentRef.current = studentId;
+    return () => { activeStudentRef.current = null; };
+  }, [studentId]);
 
   useEffect(() => {
     let cancelled = false;
     getScheduleProcessingStatus(studentId)
       .then(async (response) => {
+        if (!response.data || typeof response.data !== "object" || Array.isArray(response.data) ||
+            !(response.data.schedule === null || validSummary(response.data.schedule))) {
+          if (!cancelled) setState({ studentId, reload, data: null,
+            message: "Unable to load the schedule processing status." });
+          return;
+        }
         let readiness = null;
         let readinessMessage = "";
         if (response.data.schedule?.status === "DRAFT") {
@@ -33,14 +56,14 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
             const checked = await getScheduleReviewReadiness(studentId);
             readiness = checked.data;
           } catch (error) {
-            readinessMessage = getApiErrorMessage(error, "Unable to validate the draft for student review.");
+            readinessMessage = errorMessage(error, "Unable to validate the draft for student review.");
           }
         }
         if (!cancelled) setState({ studentId, reload, data: response.data, readiness, readinessMessage, message: "" });
       })
       .catch((error) => {
         if (!cancelled) setState({ studentId, reload, data: null,
-          message: getApiErrorMessage(error, "Unable to load the schedule processing status.") });
+          message: errorMessage(error, "Unable to load the schedule processing status.") });
       });
     return () => { cancelled = true; };
   }, [studentId, reload]);
@@ -53,11 +76,15 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
   const readiness = loaded?.readiness;
   // Requirement 80: two reads must describe the same persisted draft before
   // readiness can enable an action. Refreshing never reuses an older result.
-  const readinessMatches = schedule?.status === "DRAFT" && readiness?.schedule?.status === "DRAFT" &&
+  const readinessMatches = validSummary(schedule) && schedule.version < Number.MAX_SAFE_INTEGER &&
+    validSummary(readiness?.schedule) && schedule.status === "DRAFT" && readiness.schedule.status === "DRAFT" &&
     readiness.schedule.id === schedule.id && readiness.schedule.academicTerm === schedule.academicTerm &&
     readiness.schedule.version === schedule.version;
-  const readinessIssues = [...(readiness?.blockers || []), ...(readiness?.validationIssues || [])];
-  const canMarkReady = readinessMatches && readiness.canMarkReady && readinessIssues.length === 0;
+  const readinessIssues = readiness ? [...issueList(readiness.blockers), ...issueList(readiness.validationIssues)] : [];
+  const canMarkReady = readinessMatches && readiness.canMarkReady === true && readinessIssues.length === 0;
+  const reviewIssues = data ? [...issueList(data.blockers), ...issueList(data.validationIssues)] : [];
+  const canProcess = validSummary(schedule) && data.canProcess === true && reviewIssues.length === 0;
+  const canReopen = validSummary(schedule) && data.canReopen === true;
 
   const refreshValidation = () => {
     if (savingRef.current) return;
@@ -68,38 +95,57 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
   const run = async (action) => {
     if (savingRef.current || !loaded || !schedule ||
         (action === "ready" && !canMarkReady) ||
-        (action === "process" && !data.canProcess) ||
-        (action === "reopen" && (!data.canReopen || !trimmedReason || reasonTooLong))) return;
+        (action === "process" && !canProcess) ||
+        (action === "reopen" && (!canReopen || !trimmedReason || reasonTooLong))) return;
     savingRef.current = true;
     setSaving(true);
     setFeedback({ text: "", type: "", blockers: [], validationIssues: [] });
+    const unconfirmedResponse = new Error("The server did not confirm the schedule change. Refresh validation before trying again.");
     try {
       const response = action === "ready"
         ? await markAdvisingScheduleReady(studentId, schedule.academicTerm, schedule.version)
         : action === "process"
           ? await processAdvisingSchedule(studentId, schedule.academicTerm, schedule.version)
           : await reopenAdvisingSchedule(studentId, schedule.academicTerm, schedule.version, trimmedReason);
-      setFeedback({ text: response.data.message, type: "success", blockers: [], validationIssues: [] });
+      const saved = response.data?.schedule;
+      const expectedStatus = action === "ready" ? "READY_FOR_STUDENT_REVIEW" : action === "process" ? "PROCESSED" : "DRAFT";
+      if (!validSummary(saved) || saved.id !== schedule.id || saved.academicTerm !== schedule.academicTerm ||
+          saved.status !== expectedStatus || saved.version !== schedule.version + 1) throw unconfirmedResponse;
+      const successMessage = messageText(response.data?.message, action === "ready"
+        ? "The schedule is Ready for Student Review." : action === "process"
+          ? "The schedule has been processed and is now final." : "The schedule has been reopened and returned to Draft.");
+      setFeedback({ text: successMessage, type: "success", blockers: [], validationIssues: [] });
       setReason("");
       setConfirming(null);
       // Requirement 80: a failed read after persistence must not imply that
       // the status transition failed or permit a duplicate submission.
       try {
-        await onChanged?.(response.data.schedule);
+        if (activeStudentRef.current === studentId && validSummary(response.data?.schedule)) {
+          await onChanged?.(response.data.schedule);
+        }
       } catch {
-        setFeedback({ text: `${response.data.message} Reload the schedule to see its latest details.`,
+        setFeedback({ text: `${successMessage} Reload the schedule to see its latest details.`,
           type: "success", blockers: [], validationIssues: [] });
       }
     } catch (error) {
       const body = error.response?.data || {};
       setFeedback({
-        text: getApiErrorMessage(error, action === "ready" ? "Unable to mark the schedule ready for student review."
+        text: error === unconfirmedResponse ? error.message : errorMessage(error, action === "ready" ? "Unable to mark the schedule ready for student review."
           : action === "process" ? "Unable to process the schedule." : "Unable to reopen the schedule."),
         type: "error",
-        blockers: body.blockers || [],
-        validationIssues: body.validationIssues || [],
+        blockers: body.blockers === undefined ? [] : issueList(body.blockers),
+        validationIssues: body.validationIssues === undefined ? [] : issueList(body.validationIssues),
       });
       setConfirming(null);
+      // A lost acknowledgement can follow a committed write. Reconcile from a
+      // fresh server read without retrying the mutation or claiming it succeeded.
+      try {
+        const current = (await getScheduleProcessingStatus(studentId)).data?.schedule;
+        if (activeStudentRef.current === studentId && validSummary(current) && current.id === schedule.id &&
+            current.academicTerm === schedule.academicTerm && current.version > schedule.version) {
+          await onChanged?.(current);
+        }
+      } catch { /* Keep the original failure and allow an explicit refresh. */ }
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -137,7 +183,6 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
   if (!schedule) return null;
 
   const isProcessed = schedule.status === "PROCESSED";
-  const reviewIssues = [...data.blockers, ...data.validationIssues];
 
   return (
     <section className="admin-panel schedule-processing-panel no-print" aria-labelledby="schedule-processing-title"
@@ -187,7 +232,7 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
           ) : canMarkReady ? (
             <p className="admin-hint">The completed draft has no blocking validation issues.</p>
           ) : (
-            <p className="admin-hint">{readiness.message || "This draft cannot be marked ready for student review yet."}</p>
+            <p className="admin-hint">{messageText(readiness.message, "This draft cannot be marked ready for student review yet.")}</p>
           )}
           {confirming === "ready" ? (
             <div className="schedule-processing-confirm" role="alertdialog" aria-label="Confirm student review">
@@ -218,7 +263,7 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
               <strong>Resolve before processing</strong>
               <ul>{reviewIssues.map((item) => <li key={item.message}>{item.message}</li>)}</ul>
             </div>
-          ) : data.canProcess ? (
+          ) : canProcess ? (
             <p className="admin-hint">No pending requests or validation issues block processing.</p>
           ) : (
             <p className="admin-hint">Only a completed schedule that is Ready for Student Review can be processed.</p>
@@ -228,14 +273,14 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
               <p>Process this schedule? It becomes final, and the student can no longer request slot changes.</p>
               <div className="slot-change-request-actions">
                 <button type="button" className="secondary-button" onClick={() => setConfirming(null)} disabled={saving}>Cancel</button>
-                <button type="button" className="primary-button" onClick={() => run("process")} disabled={saving}>
+                <button type="button" className="primary-button" onClick={() => run("process")} disabled={!canProcess || saving}>
                   {saving ? "Processing..." : "Confirm processing"}
                 </button>
               </div>
             </div>
           ) : (
             <div className="slot-change-request-actions">
-              <button type="button" className="primary-button" disabled={!data.canProcess || !loaded || saving}
+              <button type="button" className="primary-button" disabled={!canProcess || !loaded || saving}
                 onClick={() => setConfirming("process")}>
                 Process schedule
               </button>
@@ -259,14 +304,14 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
               <p>Reopen this schedule? It returns to Draft and is hidden from the student until it is ready for review again.</p>
               <div className="slot-change-request-actions">
                 <button type="button" className="secondary-button" onClick={() => setConfirming(null)} disabled={saving}>Cancel</button>
-                <button type="button" className="primary-button" onClick={() => run("reopen")} disabled={saving}>
+                <button type="button" className="primary-button" onClick={() => run("reopen")} disabled={!canReopen || saving}>
                   {saving ? "Reopening..." : "Confirm reopening"}
                 </button>
               </div>
             </div>
           ) : (
             <div className="slot-change-request-actions">
-              <button type="submit" className="secondary-button" disabled={!trimmedReason || reasonTooLong || !loaded || saving}>
+              <button type="submit" className="secondary-button" disabled={!canReopen || !trimmedReason || reasonTooLong || !loaded || saving}>
                 Reopen schedule
               </button>
             </div>

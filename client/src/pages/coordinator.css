@@ -302,6 +302,7 @@
 .schedule-processing-confirm p { margin: 0; }
 
 /* Requirement 80: review actions use the existing theme in both modes. */
+.schedule-processing-panel { overflow-wrap: anywhere; }
 .schedule-processing-panel .secondary-button {
   background: var(--ui-panel-raised);
   color: var(--ui-text);

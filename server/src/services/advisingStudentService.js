@@ -1658,8 +1658,14 @@ const validateDraftCoursesForReview = async (context) => {
   }
 
   const mandatoryCourses = buildMandatoryCourseSelection(context);
+  // Requirement 80: an unavailable offering does not waive a mandatory
+  // current-season course. Keep selection-order rules separate from final
+  // completeness, excluding courses already being repeated in registration.
+  const requiredMandatoryIds = new Set(getMandatoryCourseCandidates(records, context.removals, context.term)
+    .candidates.filter((course) => course.offeredThisTerm && !course.inCurrentRegistration)
+    .map((course) => course.courseId));
   for (const course of mandatoryCourses) {
-    if (course.selectable && !course.inDraft) {
+    if ((course.selectable || requiredMandatoryIds.has(course.courseId)) && !course.inDraft) {
       issues.push({ type: "MANDATORY_COURSE_MISSING", message: `${course.code}: the mandatory course must be included before student review.` });
     }
   }
