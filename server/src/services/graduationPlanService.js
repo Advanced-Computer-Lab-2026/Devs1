@@ -234,7 +234,8 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
     const key = String(draft.student);
     if (!draftByStudent.has(key)) draftByStudent.set(key, draft);
   }
-  const studentRows = students.map((student) => {
+  const submittedStudentIds = new Set(plans.map((plan) => referenceId(plan.student?._id)).filter(Boolean));
+  const studentRows = students.filter((student) => !submittedStudentIds.has(String(student._id))).map((student) => {
     const draft = draftByStudent.get(String(student._id));
     return {
       id: String(student._id),
