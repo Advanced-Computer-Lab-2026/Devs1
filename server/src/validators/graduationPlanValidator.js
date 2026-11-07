@@ -18,4 +18,8 @@ const validateSaveGraduationPlanBody = runValidation(Joi.object({
   }).unknown(false)).required(),
 }).unknown(false).required(), "body");
 
-module.exports = { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody };
+const validateGraduationPlanIdParams = runValidation(Joi.object({
+  planId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
+}).required(), "params");
+
+module.exports = { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody, validateGraduationPlanIdParams };

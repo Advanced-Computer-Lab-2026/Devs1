@@ -212,6 +212,52 @@ const saveGraduationPlan = async (viewer, studentId, body) => {
   return { id: String(plan._id), status: plan.status, message: body.action === "SUBMIT" ? "Graduation plan submitted." : "Graduation plan saved as a private draft." };
 };
 
+const getMyAdvisorGraduationPlans = async (viewer) => {
+  if (viewer?.role !== "ADVISOR" || !referenceId(viewer.id)) {
+    throw httpError(403, "Only Advisors can view their graduation plans.");
+  }
+  const advisor = await Advisor.findOne({ user: viewer.id, advisingSystemStatus: "ACTIVE" }).select("_id").lean();
+  if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
+  const plans = await GraduationPlan.find({ createdByAdvisor: advisor._id })
+    .select("student status terms submittedAt updatedAt createdAt")
+    .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
+    .sort({ updatedAt: -1, _id: -1 }).lean();
+  const mapped = plans.map((plan) => {
+    const student = plan.student;
+    return {
+      id: String(plan._id),
+      displayId: `GP-${String(plan._id).slice(-6).toUpperCase()}`,
+      studentId: student?.studentId || "Unavailable",
+      studentName: student?.user?.fullName || "Student unavailable",
+      major: student?.major || "",
+      status: plan.status,
+      updatedAt: plan.updatedAt || plan.createdAt || null,
+      submittedAt: plan.submittedAt || null,
+      courseCount: (plan.terms || []).reduce((sum, term) => sum + (term.courses || []).length, 0),
+      termCount: (plan.terms || []).length,
+    };
+  });
+  return {
+    drafts: mapped.filter((plan) => plan.status === "DRAFT"),
+    submitted: mapped.filter((plan) => plan.status !== "DRAFT"),
+    total: mapped.length,
+  };
+};
+
+const deleteMyDraftGraduationPlan = async (viewer, planId) => {
+  if (viewer?.role !== "ADVISOR" || !referenceId(viewer.id)) {
+    throw httpError(403, "Only Advisors can delete their graduation plans.");
+  }
+  if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
+  const advisor = await Advisor.findOne({ user: viewer.id, advisingSystemStatus: "ACTIVE" }).select("_id").lean();
+  if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
+  const plan = await GraduationPlan.findOne({ _id: planId, createdByAdvisor: advisor._id });
+  if (!plan) throw httpError(404, "Graduation plan not found.");
+  if (plan.status !== "DRAFT") throw httpError(409, "Only an unsubmitted draft can be deleted.");
+  await plan.deleteOne();
+  return { message: "Graduation draft deleted." };
+};
+
 // Requirement 114: identity comes from the persisted account/profile, never a
 // student identifier or student-type claim supplied by the client.
 const requireAdvisingStudent = async (viewer) => {
@@ -331,4 +377,10 @@ const getMyAcceptedGraduationPlans = async (viewer, options = {}) => {
   };
 };
 
-module.exports = { getMyAcceptedGraduationPlans, getGraduationPlanBuilder, saveGraduationPlan };
+module.exports = {
+  getMyAcceptedGraduationPlans,
+  getGraduationPlanBuilder,
+  saveGraduationPlan,
+  getMyAdvisorGraduationPlans,
+  deleteMyDraftGraduationPlan,
+};

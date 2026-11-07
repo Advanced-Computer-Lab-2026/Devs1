@@ -31,10 +31,8 @@
 .graduation-course-remove:hover { background: color-mix(in srgb, var(--ui-text) 10%, transparent); color: var(--ui-text); }
 .graduation-course-card.is-prerequisite-invalid { border: 2px solid #e15b62; }
 .graduation-course-card .graduation-prereq-warning { color: #ff858b; font-weight: 700; }
-.graduation-course-actions { display: flex; gap: 5px; margin-top: 5px; }
-.graduation-course-actions select { min-width: 0; flex: 1; padding: 5px 4px; border: 1px solid var(--ui-line); border-radius: 6px; background: var(--ui-panel); color: var(--ui-text); font-size: .67rem; }
-.graduation-course-actions button, .graduation-exam-button { padding: 6px 8px; border: 1px solid var(--ui-line); border-radius: 6px; background: var(--ui-panel); color: var(--ui-text); font-size: .68rem; cursor: pointer; }
-.graduation-course-actions button:disabled, .graduation-exam-button:disabled { opacity: .45; cursor: not-allowed; }
+.graduation-exam-button { padding: 6px 8px; border: 1px solid var(--ui-line); border-radius: 6px; background: var(--ui-panel); color: var(--ui-text); font-size: .68rem; cursor: pointer; }
+.graduation-exam-button:disabled { opacity: .45; cursor: not-allowed; }
 .graduation-exam-button { margin-top: 5px; border-color: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-line)); color: var(--ui-accent); }
 .graduation-exam-selection { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px; border: 1px solid var(--ui-accent); border-radius: 8px; color: var(--ui-text); font-size: .78rem; }
 .graduation-exam-selection button { border: 0; background: none; color: var(--ui-accent); cursor: pointer; }

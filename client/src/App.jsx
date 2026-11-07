@@ -33,6 +33,7 @@ import "./App.css";
 import PaymentHistoryPage from "./pages/PaymentHistoryPage";
 import GraduationPlansPage from "./pages/GraduationPlansPage";
 import GraduationPlanBuilderPage from "./pages/GraduationPlanBuilderPage";
+import AdvisorGraduationPlansPage from "./pages/AdvisorGraduationPlansPage";
 import ExitExamRequestsPage from "./pages/ExitExamRequestsPage";
 import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
@@ -78,6 +79,7 @@ function App() {
         <Route path="/advising/students/:studentId" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentDetailPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/academic-history" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AcademicHistoryPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/graduation-plan" element={<RoleRoute roles={["ADVISOR"]}><GraduationPlanBuilderPage /></RoleRoute>} />
+        <Route path="/advising/graduation-plans" element={<RoleRoute roles={["ADVISOR"]}><AdvisorGraduationPlansPage /></RoleRoute>} />
         <Route path="/my/academic-history" element={<RoleRoute roles={["STUDENT"]}><AcademicHistoryPage /></RoleRoute>} />
         <Route path="/my/wallet" element={<RoleRoute roles={["STUDENT"]}><WalletPage /></RoleRoute>} />
         <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />

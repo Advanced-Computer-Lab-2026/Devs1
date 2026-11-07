@@ -14,7 +14,6 @@ export default function GraduationPlanBuilderPage() {
   const [assignments, setAssignments] = useState({});
   const [exitExamCourse, setExitExamCourse] = useState("");
   const [draggingId, setDraggingId] = useState("");
-  const [placementChoice, setPlacementChoice] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
@@ -199,12 +198,6 @@ export default function GraduationPlanBuilderPage() {
                   <strong>{course.code}</strong><span>{course.name}</span><small>{hours(course.creditHours)} credit hours</small>
                   <small>Offered: {course.offeringSeasons.length ? course.offeringSeasons.join(" · ") : "All seasons"}</small>
                   {course.prerequisites.length ? <small>Prerequisites: {course.prerequisites.map((item) => item.code).join(", ")}</small> : null}
-                  {!readOnly ? <div className="graduation-course-actions">
-                    <select aria-label={`Choose a term for ${course.code}`} value={placementChoice[course.courseId] || validIds[0] || ""} onChange={(event) => setPlacementChoice((current) => ({ ...current, [course.courseId]: event.target.value }))} disabled={!validIds.length}>
-                      {validIds.length ? validIds.map((id) => { const term = termById.get(id); return <option value={id} key={id}>{term.season} {term.academicYear}</option>; }) : <option value="">No valid term</option>}
-                    </select>
-                    <button type="button" onClick={() => placeCourse(course.courseId, placementChoice[course.courseId] || validIds[0])} disabled={!validIds.length}>Place</button>
-                  </div> : null}
                   {canChooseExam ? <button className="graduation-exam-button" type="button" onClick={() => setExitExamCourse(course.courseId)}>Use approved exit exam</button> : null}
                 </article>;
               })}
