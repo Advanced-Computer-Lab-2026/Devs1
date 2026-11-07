@@ -6,6 +6,7 @@ const {
   createAdvisingDraft,
   getEligibleAdvisingCourses,
   getAdvisingCourseSlots,
+  assignAdvisingCourseSlots,
   addEligibleAdvisingCourse,
   addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,
@@ -140,6 +141,24 @@ const getStudentAdvisingCourseSlots = async (req, res) => {
     if (!error.statusCode) console.error("Failed to load advising course slots:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to load available course slots.",
+    });
+  }
+};
+
+// Requirements 76 and 77: return the committed slot selection and updated draft version.
+const saveStudentDraftCourseSlots = async (req, res) => {
+  try {
+    const result = await assignAdvisingCourseSlots(
+      req.user,
+      req.params.studentId,
+      req.params.courseId,
+      req.body
+    );
+    res.status(200).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to assign advising course slots:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to assign course slots.",
     });
   }
 };
@@ -381,6 +400,7 @@ module.exports = {
   getAdvisingSummary,
   createStudentDraft,
   getStudentAdvisingCourseSlots,
+  saveStudentDraftCourseSlots,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,

@@ -7,6 +7,7 @@ const {
   getAdvisingSummary,
   createStudentDraft,
   getStudentAdvisingCourseSlots,
+  saveStudentDraftCourseSlots,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,
@@ -51,6 +52,7 @@ const {
   validateEligibleAdvisingCoursesQuery,
   validateAddAdvisingCourseBody,
   validateRemoveAdvisingCourseBody,
+  validateAdvisingCourseSlotsBody,
   validateMandatoryRemovalRequestBody,
   validateAdvisingCourseParams,
   validateExtraHoursRequestBody,
@@ -330,6 +332,16 @@ router.post(
   validateAdvisingStudentParams,
   validateMandatoryRemovalRequestBody,
   createRemovalRequest
+);
+
+// Requirements 76 and 77: assign or change the selected course's slot groups.
+router.patch(
+  "/:studentId/draft-schedule/courses/:courseId/slots",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingCourseParams,
+  validateAdvisingCourseSlotsBody,
+  saveStudentDraftCourseSlots
 );
 
 // Requirement 72: remove only a selected non-mandatory course from a draft.
