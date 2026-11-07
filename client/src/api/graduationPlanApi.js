@@ -12,5 +12,8 @@ export const saveGraduationPlan = (studentId, action, terms) =>
 
 export const getMyAdvisorGraduationPlans = () => api.get("/api/advising-students/graduation-plans");
 
+export const getMyAdvisorSubmittedPlan = (planId) =>
+  api.get(`/api/advising-students/graduation-plans/${encodeURIComponent(planId)}`);
+
 export const deleteMyDraftGraduationPlan = (planId) =>
   api.delete(`/api/advising-students/graduation-plans/${encodeURIComponent(planId)}`);

@@ -3,6 +3,7 @@ const {
   getGraduationPlanBuilder,
   saveGraduationPlan,
   getMyAdvisorGraduationPlans,
+  getMyAdvisorSubmittedPlan,
   deleteMyDraftGraduationPlan,
 } = require("../services/graduationPlanService");
 
@@ -55,6 +56,18 @@ const listMyAdvisorPlans = async (req, res) => {
   }
 };
 
+const getAdvisorPlanDetail = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.status(200).json(await getMyAdvisorSubmittedPlan(req.user, req.params.planId));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to load submitted graduation plan:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to load the submitted graduation plan.",
+    });
+  }
+};
+
 const deleteDraft = async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
@@ -67,4 +80,4 @@ const deleteDraft = async (req, res) => {
   }
 };
 
-module.exports = { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, listMyAdvisorPlans, deleteDraft };
+module.exports = { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, listMyAdvisorPlans, getAdvisorPlanDetail, deleteDraft };

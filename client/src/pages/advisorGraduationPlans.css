@@ -20,6 +20,8 @@
 .advisor-plan-icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
 .advisor-plan-icon-button:hover { border-color: var(--ui-line); background: var(--ui-panel-raised); color: var(--ui-accent); }
 .advisor-plan-icon-button.is-delete:hover { color: #d64e5a; }
+.advisor-plan-create-button, .advisor-plan-view-button { display: inline-block; padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--ui-accent) 34%, var(--ui-line)); border-radius: 8px; color: var(--ui-accent); font-size: .76rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.advisor-plan-create-button:hover, .advisor-plan-view-button:hover { background: var(--ui-accent-soft); }
 .advisor-plan-status { display: inline-flex; padding: 6px 10px; border: 1px solid transparent; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .advisor-plan-status.is-pending { border-color: color-mix(in srgb, #d18a31 22%, var(--ui-line)); background: color-mix(in srgb, #d18a31 9%, var(--ui-panel)); color: #a56213; }
 .advisor-plan-status.is-accepted { border-color: color-mix(in srgb, #248968 24%, var(--ui-line)); background: color-mix(in srgb, #248968 9%, var(--ui-panel)); color: #187654; }
@@ -27,6 +29,23 @@
 .advisor-plan-status.is-default { border-color: var(--ui-line); background: var(--ui-panel-raised); color: var(--ui-muted); }
 .advisor-plans-empty, .advisor-plans-top-empty { padding: 18px; border: 1px dashed var(--ui-line); border-radius: 12px; color: var(--ui-muted); font-size: .86rem; }
 .advisor-plans-top-empty { margin: 24px 0 0; }
+.advisor-plan-view-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 24px 0; }
+.advisor-plan-view-summary > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.advisor-plan-view-label { color: var(--ui-muted); font-size: .69rem; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
+.advisor-plan-view-summary strong { color: var(--ui-text); font-size: .92rem; }
+.advisor-plan-view-summary small { color: var(--ui-muted); font-size: .77rem; }
+.advisor-plan-view-note { grid-column: 1 / -1; padding-top: 14px; border-top: 1px solid var(--ui-line); }
+.advisor-plan-view-note p { margin: 5px 0 0; color: var(--ui-text); white-space: pre-wrap; }
+.advisor-plan-view-terms { display: grid; gap: 16px; }
+.advisor-plan-view-term { min-width: 0; }
+.advisor-plan-view-term > header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+.advisor-plan-view-term h2 { margin: 4px 0 0; color: var(--ui-text); font-size: 1.15rem; }
+.advisor-plan-view-term > header > strong { color: var(--ui-accent); font-size: .82rem; white-space: nowrap; }
+.advisor-plan-view-table-wrap { overflow-x: auto; }
+.advisor-plan-view-table { width: 100%; border-collapse: collapse; text-align: left; }
+.advisor-plan-view-table th { padding: 11px 10px; color: var(--ui-muted); font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; }
+.advisor-plan-view-table td { padding: 12px 10px; border-top: 1px solid var(--ui-line); color: var(--ui-text); font-size: .82rem; }
+.advisor-plan-view-table td small { display: block; margin-top: 4px; color: var(--ui-muted); font-size: .74rem; }
 
 @media (max-width: 1050px) {
   .advisor-plans-grid { grid-template-columns: 1fr; }
@@ -34,4 +53,6 @@
 @media (max-width: 600px) {
   .advisor-plans-panel { padding: 20px 14px; }
   .advisor-plans-table { min-width: 520px; }
+  .advisor-plan-view-summary { grid-template-columns: 1fr; }
+  .advisor-plan-view-note { grid-column: 1; }
 }

@@ -66,7 +66,7 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
   const remainingIds = history.remainingCourses.map((course) => course.courseId);
   const [records, draft, approvedExams, remainingCourseDocs] = await Promise.all([
     AcademicRecord.find({ student: student._id, status: "COMPLETED" }).select("course").lean(),
-    GraduationPlan.findOne({ student: student._id, createdByAdvisor: advisor._id, status: { $in: ["DRAFT", "SUBMITTED"] } })
+    GraduationPlan.findOne({ student: student._id, createdByAdvisor: advisor._id, status: "DRAFT" })
       .sort({ updatedAt: -1 }).lean(),
     ExitExamRequest.find({ student: student._id, status: "APPROVED" }).select("_id failedCourse").lean(),
     remainingIds.length ? Course.find({ _id: { $in: remainingIds } }).populate("prerequisites", "code name")
@@ -199,8 +199,6 @@ const saveGraduationPlan = async (viewer, studentId, body) => {
   }
   let plan = await GraduationPlan.findOne({ student: student._id, createdByAdvisor: advisor._id, status: "DRAFT" });
   if (!plan) {
-    const pending = await GraduationPlan.findOne({ student: student._id, createdByAdvisor: advisor._id, status: "SUBMITTED" }).select("_id").lean();
-    if (pending) throw httpError(409, "This submitted plan is read-only while awaiting the Coordinator's decision.");
     plan = new GraduationPlan({ student: student._id, createdByAdvisor: advisor._id, status: "DRAFT" });
   }
   plan.terms = normalizedTerms;
@@ -218,11 +216,39 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
   }
   const advisor = await Advisor.findOne({ user: viewer.id, advisingSystemStatus: "ACTIVE" }).select("_id").lean();
   if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
-  const plans = await GraduationPlan.find({ createdByAdvisor: advisor._id })
-    .select("student status terms submittedAt updatedAt createdAt")
-    .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
-    .sort({ updatedAt: -1, _id: -1 }).lean();
-  const mapped = plans.map((plan) => {
+  const students = await Student.find({ studentType: "ADVISING" })
+    .select("studentId major user")
+    .populate("user", "fullName")
+    .sort({ studentId: 1 }).lean();
+  const studentIds = students.map((student) => student._id);
+  const [drafts, plans] = await Promise.all([
+    studentIds.length ? GraduationPlan.find({ createdByAdvisor: advisor._id, student: { $in: studentIds }, status: "DRAFT" })
+      .select("_id student updatedAt createdAt").sort({ updatedAt: -1, _id: -1 }).lean() : [],
+    GraduationPlan.find({ createdByAdvisor: advisor._id, status: { $ne: "DRAFT" } })
+      .select("student status terms submittedAt updatedAt createdAt")
+      .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
+      .sort({ updatedAt: -1, _id: -1 }).lean(),
+  ]);
+  const draftByStudent = new Map();
+  for (const draft of drafts) {
+    const key = String(draft.student);
+    if (!draftByStudent.has(key)) draftByStudent.set(key, draft);
+  }
+  const studentRows = students.map((student) => {
+    const draft = draftByStudent.get(String(student._id));
+    return {
+      id: String(student._id),
+      studentId: student.studentId,
+      studentName: student.user?.fullName || "Student unavailable",
+      major: student.major,
+      draft: draft ? {
+        id: String(draft._id),
+        displayId: `GP-${String(draft._id).slice(-6).toUpperCase()}`,
+        updatedAt: draft.updatedAt || draft.createdAt || null,
+      } : null,
+    };
+  });
+  const submittedRows = plans.map((plan) => {
     const student = plan.student;
     return {
       id: String(plan._id),
@@ -237,10 +263,48 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
       termCount: (plan.terms || []).length,
     };
   });
+  return { students: studentRows, submitted: submittedRows };
+};
+
+const getMyAdvisorSubmittedPlan = async (viewer, planId) => {
+  if (viewer?.role !== "ADVISOR" || !referenceId(viewer.id)) {
+    throw httpError(403, "Only Advisors can view submitted graduation plans.");
+  }
+  if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
+  const advisor = await Advisor.findOne({ user: viewer.id, advisingSystemStatus: "ACTIVE" }).select("_id").lean();
+  if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
+  const plan = await GraduationPlan.findOne({ _id: planId, createdByAdvisor: advisor._id, status: { $ne: "DRAFT" } })
+    .select("student status terms responseNote submittedAt decidedAt")
+    .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
+    .lean();
+  if (!plan) throw httpError(404, "Submitted graduation plan not found.");
+  const courseIds = new Set();
+  const termIds = new Set();
+  for (const term of Array.isArray(plan.terms) ? plan.terms : []) {
+    const termId = referenceId(term?.academicTerm);
+    if (termId) termIds.add(termId);
+    for (const item of Array.isArray(term?.courses) ? term.courses : []) {
+      const courseId = referenceId(item?.course);
+      if (courseId) courseIds.add(courseId);
+    }
+  }
+  const [courses, terms] = await Promise.all([
+    courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name").lean() : [],
+    termIds.size ? AcademicTerm.find({ _id: { $in: [...termIds] } }).select("academicYear season").lean() : [],
+  ]);
+  const student = plan.student;
   return {
-    drafts: mapped.filter((plan) => plan.status === "DRAFT"),
-    submitted: mapped.filter((plan) => plan.status !== "DRAFT"),
-    total: mapped.length,
+    id: String(plan._id),
+    displayId: `GP-${String(plan._id).slice(-6).toUpperCase()}`,
+    status: plan.status,
+    submittedAt: acceptanceDate(plan.submittedAt),
+    student: {
+      studentId: student?.studentId || "Unavailable",
+      fullName: student?.user?.fullName || "Student unavailable",
+      major: student?.major || "",
+    },
+    ...planSummary(plan, new Map(courses.map((course) => [String(course._id), course])),
+      new Map(terms.map((term) => [String(term._id), term]))),
   };
 };
 
@@ -382,5 +446,6 @@ module.exports = {
   getGraduationPlanBuilder,
   saveGraduationPlan,
   getMyAdvisorGraduationPlans,
+  getMyAdvisorSubmittedPlan,
   deleteMyDraftGraduationPlan,
 };

@@ -70,7 +70,7 @@ const {
 const router = express.Router();
 const { listMyPaymentHistory } = require("../controllers/paymentHistoryController");
 const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
-const { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, listMyAdvisorPlans, deleteDraft } = require("../controllers/graduationPlanController");
+const { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, listMyAdvisorPlans, getAdvisorPlanDetail, deleteDraft } = require("../controllers/graduationPlanController");
 const { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody, validateGraduationPlanIdParams } = require("../validators/graduationPlanValidator");
 const { listMyExitExamRequests } = require("../controllers/exitExamRequestController");
 const { validateMyExitExamRequestsQuery } = require("../validators/exitExamRequestValidator");
@@ -89,6 +89,7 @@ router.get("/me/graduation-plans", requireRole("STUDENT"), validateMyGraduationP
 
 // Advisors can see all of their own drafts and submitted graduation plans.
 router.get("/graduation-plans", requireRole("ADVISOR"), requireActiveAdvisor, listMyAdvisorPlans);
+router.get("/graduation-plans/:planId", requireRole("ADVISOR"), requireActiveAdvisor, validateGraduationPlanIdParams, getAdvisorPlanDetail);
 router.delete("/graduation-plans/:planId", requireRole("ADVISOR"), requireActiveAdvisor, validateGraduationPlanIdParams, deleteDraft);
 
 // Requirement 103: Advisors build and privately save plans for advising students.
