@@ -125,6 +125,8 @@ const historyDate = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, h
 }).messages({ "any.invalid": "Enter a valid calendar date in YYYY-MM-DD format." });
 
 const validateScheduleHistoryQuery = runValidation(Joi.object({
+  search: Joi.string().trim().max(100).pattern(/^[^\u0000]*$/).allow("")
+    .messages({ "string.pattern.base": "Search must not contain null characters." }),
   action: Joi.string().valid("PROCESSED", "REOPENED"),
   occurredFrom: historyDate,
   occurredTo: historyDate,

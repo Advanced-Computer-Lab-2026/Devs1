@@ -32,7 +32,7 @@ export default function ScheduleHistoryPage() {
     <AppPageShell
       eyebrow="ADVISING RECORDS"
       title="Schedule history."
-      description="Every advising schedule that was processed or reopened, recorded automatically when the action happened. Newest first."
+      description="Search by student ID or staff name/email, and filter automatically recorded processing and reopening actions. Newest first."
       backTo="/home"
       backLabel={user?.role === "ADMINISTRATOR" ? "Back to dashboard" : "Back to overview"}
       actions={(

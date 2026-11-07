@@ -34,8 +34,20 @@ const findEntries = (filter) => ScheduleActivity.find(filter)
   .sort({ occurredAt: -1, _id: -1 })
   .lean();
 
-const historyFilter = ({ action, occurredFrom, occurredTo } = {}) => {
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const historyFilter = async ({ search, action, occurredFrom, occurredTo } = {}) => {
   const filter = {};
+  if (search?.trim()) {
+    const expression = new RegExp(escapeRegex(search.trim()), "i");
+    const students = await Student.find({ studentId: expression }).select("_id").lean();
+    // Staff details are immutable activity snapshots, not the account's current name/email.
+    filter.$or = [
+      { student: { $in: students.map((student) => student._id) } },
+      { "staff.fullName": expression },
+      { "staff.email": expression },
+    ];
+  }
   if (action) filter.action = action;
   if (occurredFrom || occurredTo) {
     filter.occurredAt = {};
@@ -49,9 +61,9 @@ const historyFilter = ({ action, occurredFrom, occurredTo } = {}) => {
   return filter;
 };
 
-// Requirements 123-124: filter recorded actions while retaining newest-first order.
+// Requirements 123-125: search/filter recorded actions while retaining newest-first order.
 const listScheduleHistory = async (filters = {}) => {
-  const entries = (await findEntries(historyFilter(filters))).map(toEntry);
+  const entries = (await findEntries(await historyFilter(filters))).map(toEntry);
   return { count: entries.length, entries };
 };
 
@@ -60,7 +72,8 @@ const getStudentScheduleHistory = async (studentId, filters = {}) => {
   const student = await Student.findOne({ studentId, studentType: "ADVISING" })
     .populate("user", "fullName").lean();
   if (!student) throw httpError(404, `No advising student with ID ${studentId} was found.`);
-  const entries = (await findEntries({ ...historyFilter(filters), student: student._id })).map(toEntry);
+  const filter = await historyFilter(filters);
+  const entries = (await findEntries({ ...filter, student: student._id })).map(toEntry);
   return {
     student: { studentId: student.studentId, fullName: student.user?.fullName || "Unknown student" },
     count: entries.length,

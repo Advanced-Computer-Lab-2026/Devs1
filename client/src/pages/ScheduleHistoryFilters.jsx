@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const emptyFilters = { action: "", occurredFrom: "", occurredTo: "" };
+const emptyFilters = { search: "", action: "", occurredFrom: "", occurredTo: "" };
 
 export default function ScheduleHistoryFilters({ onApply }) {
   const [draft, setDraft] = useState(emptyFilters);
@@ -17,8 +17,12 @@ export default function ScheduleHistoryFilters({ onApply }) {
         return;
       }
       setError("");
-      onApply(Object.fromEntries(Object.entries(draft).filter(([, value]) => value !== "")));
+      onApply(Object.fromEntries(Object.entries({ ...draft, search: draft.search.trim() }).filter(([, value]) => value !== "")));
     }}>
+      <label className="schedule-history-search">Search history
+        <input type="search" name="search" value={draft.search} onChange={update}
+          placeholder="Student ID, staff name or GUC email" maxLength={100} />
+      </label>
       <label>Action type
         <select name="action" value={draft.action} onChange={update}>
           <option value="">All actions</option>
