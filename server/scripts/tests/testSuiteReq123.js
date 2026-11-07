@@ -176,7 +176,7 @@ const studentHistory = (studentId) => `/api/coordinator/students/${studentId}/sc
     });
 
     await test("invalid requests are rejected", async () => {
-      assert.equal((await call("get", `${HISTORY}?action=PROCESSED`, f.viewers.coordinator)).status, 400);
+      assert.equal((await call("get", `${HISTORY}?action=DELETED`, f.viewers.coordinator)).status, 400);
       assert.equal((await call("get", studentHistory("bad-id"), f.viewers.coordinator)).status, 400);
       assert.equal((await call("get", studentHistory("99-99999"), f.viewers.coordinator)).status, 404);
       assert.equal((await call("get", studentHistory("61-00003"), f.viewers.coordinator)).status, 404, "normal student");

@@ -39,7 +39,7 @@ const check = async (name, fn) => { await fn(); passed += 1; console.log(`PASS $
 try {
   await vite.listen();
   const url = `http://127.0.0.1:${vite.httpServer.address().port}`;
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ channel: process.env.HISTORY_BROWSER_CHANNEL, headless: true });
   const page = await (await browser.newContext()).newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
@@ -97,7 +97,7 @@ try {
     for (const text of ["61-00002", "Processed", "Version 2", "Sara Advisor", "sara.advisor@guc.edu.eg", "Advisor", "Not applicable"]) {
       await second.getByText(text, { exact: true }).first().waitFor();
     }
-    assert.equal(await page.locator("main input, main select, main textarea").count(), 0, "read-only page");
+    assert.equal(await page.getByRole("button", { name: /process schedule|reopen schedule/i }).count(), 0, "history offers no schedule mutations");
   });
 
   await check("refresh reloads the history; empty history explains itself", async () => {

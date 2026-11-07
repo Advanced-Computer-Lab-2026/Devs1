@@ -34,18 +34,33 @@ const findEntries = (filter) => ScheduleActivity.find(filter)
   .sort({ occurredAt: -1, _id: -1 })
   .lean();
 
-// Requirement 123: the global history of every advising student, newest first.
-const listScheduleHistory = async () => {
-  const entries = (await findEntries({})).map(toEntry);
+const historyFilter = ({ action, occurredFrom, occurredTo } = {}) => {
+  const filter = {};
+  if (action) filter.action = action;
+  if (occurredFrom || occurredTo) {
+    filter.occurredAt = {};
+    if (occurredFrom) filter.occurredAt.$gte = new Date(`${occurredFrom}T00:00:00.000Z`);
+    if (occurredTo) {
+      const nextDay = new Date(`${occurredTo}T00:00:00.000Z`);
+      nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+      filter.occurredAt.$lt = nextDay;
+    }
+  }
+  return filter;
+};
+
+// Requirements 123-124: filter recorded actions while retaining newest-first order.
+const listScheduleHistory = async (filters = {}) => {
+  const entries = (await findEntries(historyFilter(filters))).map(toEntry);
   return { count: entries.length, entries };
 };
 
 // Requirement 123: the history of the student selected in the advising details.
-const getStudentScheduleHistory = async (studentId) => {
+const getStudentScheduleHistory = async (studentId, filters = {}) => {
   const student = await Student.findOne({ studentId, studentType: "ADVISING" })
     .populate("user", "fullName").lean();
   if (!student) throw httpError(404, `No advising student with ID ${studentId} was found.`);
-  const entries = (await findEntries({ student: student._id })).map(toEntry);
+  const entries = (await findEntries({ ...historyFilter(filters), student: student._id })).map(toEntry);
   return {
     student: { studentId: student.studentId, fullName: student.user?.fullName || "Unknown student" },
     count: entries.length,

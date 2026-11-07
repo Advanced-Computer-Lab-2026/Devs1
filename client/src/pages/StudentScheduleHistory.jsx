@@ -2,28 +2,31 @@ import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getStudentScheduleHistory } from "../api/coordinatorApi";
 import ScheduleHistoryTable from "./ScheduleHistoryTable";
+import ScheduleHistoryFilters from "./ScheduleHistoryFilters";
 
 // Requirement 123: the selected advising student's processing and reopening history.
 export default function StudentScheduleHistory({ studentId }) {
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
+  const [filters, setFilters] = useState({});
 
   useEffect(() => {
     let cancelled = false;
-    getStudentScheduleHistory(studentId)
-      .then((response) => { if (!cancelled) setState({ studentId, retry, data: response.data, message: "" }); })
+    getStudentScheduleHistory(studentId, filters)
+      .then((response) => { if (!cancelled) setState({ studentId, retry, filters, data: response.data, message: "" }); })
       .catch((error) => {
-        if (!cancelled) setState({ studentId, retry, data: null,
+        if (!cancelled) setState({ studentId, retry, filters, data: null,
           message: getApiErrorMessage(error, "Unable to load the schedule history.") });
       });
     return () => { cancelled = true; };
-  }, [studentId, retry]);
+  }, [studentId, retry, filters]);
 
-  const current = state?.studentId === studentId && state.retry === retry ? state : null;
+  const current = state?.studentId === studentId && state.retry === retry && state.filters === filters ? state : null;
 
   return (
     <section className="student-schedule-history" aria-label="Schedule history">
       <h3 className="panel-title">Schedule history</h3>
+      <ScheduleHistoryFilters onApply={setFilters} />
       {!current ? <p className="admin-hint loading-indicator" role="status">Loading schedule history...</p> : null}
       {current && !current.data ? (
         <>
@@ -35,7 +38,7 @@ export default function StudentScheduleHistory({ studentId }) {
       ) : null}
       {current?.data ? (
         <ScheduleHistoryTable entries={current.data.entries} showStudent={false}
-          emptyText="This student's schedule has not been processed or reopened yet." />
+          emptyText={Object.keys(filters).length ? "No schedule activity matches these filters." : "This student's schedule has not been processed or reopened yet."} />
       ) : null}
     </section>
   );

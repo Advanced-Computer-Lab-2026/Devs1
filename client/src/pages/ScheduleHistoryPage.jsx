@@ -4,6 +4,7 @@ import { getScheduleHistory } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import ScheduleHistoryTable from "./ScheduleHistoryTable";
+import ScheduleHistoryFilters from "./ScheduleHistoryFilters";
 import "./coordinator.css";
 
 // Requirement 123: the global history page shows every advising student's
@@ -12,18 +13,20 @@ export default function ScheduleHistoryPage() {
   const { user } = useAuth();
   const [state, setState] = useState(null);
   const [reload, setReload] = useState(0);
+  const [filters, setFilters] = useState({});
 
   useEffect(() => {
     let cancelled = false;
-    getScheduleHistory()
-      .then((response) => { if (!cancelled) setState({ reload, data: response.data, message: "" }); })
+    getScheduleHistory(filters)
+      .then((response) => { if (!cancelled) setState({ reload, filters, data: response.data, message: "" }); })
       .catch((error) => {
-        if (!cancelled) setState({ reload, data: null, message: getApiErrorMessage(error, "Unable to load the schedule history.") });
+        if (!cancelled) setState({ reload, filters, data: null, message: getApiErrorMessage(error, "Unable to load the schedule history.") });
       });
     return () => { cancelled = true; };
-  }, [reload]);
+  }, [reload, filters]);
 
-  const loading = !state || state.reload !== reload;
+  const current = state?.reload === reload && state.filters === filters ? state : null;
+  const loading = !current;
 
   return (
     <AppPageShell
@@ -38,17 +41,19 @@ export default function ScheduleHistoryPage() {
         </button>
       )}
     >
-      {!state ? <p className="admin-hint loading-indicator" role="status">Loading schedule history...</p> : null}
-      {state && !state.data ? (
+      <ScheduleHistoryFilters onApply={setFilters} />
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading schedule history...</p> : null}
+      {current && !current.data ? (
         <div className="admin-panel">
-          <p className="feedback feedback-error" role="alert">{state.message}</p>
+          <p className="eligible-courses-error" role="alert">{current.message}</p>
           <button type="button" className="secondary-button" onClick={() => setReload((value) => value + 1)}>Retry</button>
         </div>
       ) : null}
-      {state?.data ? (
+      {current?.data ? (
         <section className="admin-panel table-panel coordinator-table-panel" aria-label="Schedule history">
-          <p className="admin-hint">{state.data.count} recorded action{state.data.count === 1 ? "" : "s"}</p>
-          <ScheduleHistoryTable entries={state.data.entries} />
+          <p className="admin-hint">{current.data.count} recorded action{current.data.count === 1 ? "" : "s"}</p>
+          <ScheduleHistoryTable entries={current.data.entries}
+            emptyText={Object.keys(filters).length ? "No schedule activity matches these filters." : undefined} />
         </section>
       ) : null}
     </AppPageShell>

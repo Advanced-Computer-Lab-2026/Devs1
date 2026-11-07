@@ -46,7 +46,7 @@ export const assignStandardScheduleToStudent = (studentId, templateId) =>
 export const getPendingWorkDashboard = () => api.get("/api/coordinator/pending-work");
 
 // Requirement 123: automatically recorded schedule processing and reopening history.
-export const getScheduleHistory = () => api.get("/api/coordinator/schedule-history");
+export const getScheduleHistory = (filters = {}) => api.get("/api/coordinator/schedule-history", { params: filters });
 
 // Requirements 110-113: list, view and decide submitted graduation plans.
 export const listCoordinatorGraduationPlans = (filters = {}) =>
@@ -56,5 +56,5 @@ export const getCoordinatorGraduationPlan = (planId) =>
 export const decideCoordinatorGraduationPlan = (planId, status, responseNote) =>
   api.patch(`/api/coordinator/graduation-plans/${encodeURIComponent(planId)}/decision`, { status, responseNote });
 
-export const getStudentScheduleHistory = (studentId) =>
-  api.get(`/api/coordinator/students/${encodeURIComponent(studentId)}/schedule-history`);
+export const getStudentScheduleHistory = (studentId, filters = {}) =>
+  api.get(`/api/coordinator/students/${encodeURIComponent(studentId)}/schedule-history`, { params: filters });

@@ -117,8 +117,21 @@ const validateExtraHoursDecisionBody = runValidation(
 
 // Requirement 122: the pending-work dashboard takes no query parameters.
 const validatePendingWorkQuery = runValidation(Joi.object({}).required(), "query");
-// Requirement 123: the global schedule history takes no query parameters.
-const validateScheduleHistoryQuery = runValidation(Joi.object({}).required(), "query");
+// Requirement 124: inclusive UTC calendar dates, not timestamps or rolled-over dates.
+const historyDate = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+    ? value : helpers.error("any.invalid");
+}).messages({ "any.invalid": "Enter a valid calendar date in YYYY-MM-DD format." });
+
+const validateScheduleHistoryQuery = runValidation(Joi.object({
+  action: Joi.string().valid("PROCESSED", "REOPENED"),
+  occurredFrom: historyDate,
+  occurredTo: historyDate,
+}).custom((value, helpers) => (
+  value.occurredFrom && value.occurredTo && value.occurredTo < value.occurredFrom
+    ? helpers.error("dateRange.order") : value
+)).messages({ "dateRange.order": "The end date must be on or after the start date." }).required(), "query");
 
 module.exports = {
   validatePendingWorkQuery,
