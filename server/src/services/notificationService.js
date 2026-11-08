@@ -312,14 +312,23 @@ const resolveStudentRecipient = async ({
   requiredStudentType,
 }) => {
   let recipientUserId = studentUserId;
-  if (!recipientUserId && (studentObjectId || studentId)) {
-    const query = studentObjectId ? { _id: studentObjectId } : { studentId };
-    const student = await Student.findOne(query).select("user studentType").lean();
-    if (!student) return null;
-    if (requiredStudentType && student.studentType !== requiredStudentType) {
-      return null;
+  if (studentObjectId || studentId || requiredStudentType) {
+    let query;
+    if (studentObjectId) {
+      query = { _id: studentObjectId };
+    } else if (studentId) {
+      query = { studentId };
+    } else if (recipientUserId) {
+      query = { user: recipientUserId };
     }
-    recipientUserId = student.user;
+    if (query) {
+      const student = await Student.findOne(query).select("user studentType").lean();
+      if (!student) return null;
+      if (requiredStudentType && student.studentType !== requiredStudentType) {
+        return null;
+      }
+      recipientUserId = student.user;
+    }
   }
   if (!recipientUserId) return null;
 
