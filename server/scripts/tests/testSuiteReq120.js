@@ -333,9 +333,12 @@ const runAllTests = async () => {
     const origUserFind = User.find;
     const origAdvisorFindOne = Advisor.findOne;
     const origStudentFindOne = Student.findOne;
+    const origStudentUpdateOne = Student.updateOne;
     const origAcademicFind = AcademicRecord.find;
     const origRemovalFind = MandatoryCourseRemovalRequest.find;
+    const origRemovalExists = MandatoryCourseRemovalRequest.exists;
     const origRemovalCreate = MandatoryCourseRemovalRequest.create;
+    const origStartSession = mongoose.startSession;
     const origNotifCreate = Notification.create;
 
     const advisorUserId = new mongoose.Types.ObjectId();
@@ -343,6 +346,16 @@ const runAllTests = async () => {
     const studentDocId = new mongoose.Types.ObjectId();
     const coordUserId = new mongoose.Types.ObjectId();
     const courseId = new mongoose.Types.ObjectId();
+
+    mongoose.startSession = async () => ({
+      withTransaction: async (cb) => cb(),
+      endSession: async () => {},
+    });
+
+    Student.updateOne = async () => ({ matchedCount: 1 });
+    MandatoryCourseRemovalRequest.exists = () => ({
+      session: async () => false,
+    });
 
     User.findById = () => ({
       select: () => ({
@@ -400,10 +413,10 @@ const runAllTests = async () => {
       }),
     });
 
-    MandatoryCourseRemovalRequest.create = async (doc) => ({
-      _id: new mongoose.Types.ObjectId(),
-      ...doc,
-    });
+    MandatoryCourseRemovalRequest.create = async (docs) => {
+      const list = Array.isArray(docs) ? docs : [docs];
+      return list.map((d) => ({ _id: new mongoose.Types.ObjectId(), ...d }));
+    };
 
     User.find = () => ({
       select: () => ({
@@ -434,12 +447,15 @@ const runAllTests = async () => {
       assert.equal(notifCreated.type, "MANDATORY_COURSE_REMOVAL_ACTION_REQUIRED");
       assert.match(notifCreated.message, /61-10002/);
     } finally {
+      mongoose.startSession = origStartSession;
       User.findById = origUserFindById;
       User.find = origUserFind;
       Advisor.findOne = origAdvisorFindOne;
       Student.findOne = origStudentFindOne;
+      Student.updateOne = origStudentUpdateOne;
       AcademicRecord.find = origAcademicFind;
       MandatoryCourseRemovalRequest.find = origRemovalFind;
+      MandatoryCourseRemovalRequest.exists = origRemovalExists;
       MandatoryCourseRemovalRequest.create = origRemovalCreate;
       Notification.create = origNotifCreate;
     }

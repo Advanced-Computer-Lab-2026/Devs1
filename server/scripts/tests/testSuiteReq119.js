@@ -10,6 +10,8 @@ const AdvisorAssignment = require("../../src/models/AdvisorAssignment");
 const SlotChangeRequest = require("../../src/models/SlotChangeRequest");
 const Course = require("../../src/models/Course");
 const Schedule = require("../../src/models/Schedule");
+const CourseOffering = require("../../src/models/CourseOffering");
+const AcademicTerm = require("../../src/models/AcademicTerm");
 const User = require("../../src/models/User");
 
 const {
@@ -434,15 +436,40 @@ const runAllTests = async () => {
     const origStudentFindById = Student.findById;
     const origCourseFind = Course.findById;
     const origScheduleFindOne = Schedule.findOne;
-    const origSlotFindOne = SlotChangeRequest.findOne;
-    const origSlotSave = SlotChangeRequest.prototype.save;
+    const origScheduleUpdateOne = Schedule.updateOne;
+    const origOfferingFindById = CourseOffering.findById;
+    const origTermFindOne = AcademicTerm.findOne;
+    const origTermFindById = AcademicTerm.findById;
+    const origSlotExists = SlotChangeRequest.exists;
+    const origSlotCreate = SlotChangeRequest.create;
     const origAssignmentFind = AdvisorAssignment.findOne;
+    const origStartSession = mongoose.startSession;
     const origNotifCreate = Notification.create;
 
     const studentObjectId = new mongoose.Types.ObjectId();
     const advisorUserId = new mongoose.Types.ObjectId();
     const courseId = new mongoose.Types.ObjectId();
     const scheduleId = new mongoose.Types.ObjectId();
+    const termId = new mongoose.Types.ObjectId();
+    const offeringId = new mongoose.Types.ObjectId();
+
+    AcademicTerm.findOne = () => ({
+      session: () => Promise.resolve({
+        _id: termId,
+        advisingStartDate: new Date(Date.now() - 86400000),
+        advisingDeadline: new Date(Date.now() + 86400000),
+      }),
+      then: (resolve) => resolve({
+        _id: termId,
+        advisingStartDate: new Date(Date.now() - 86400000),
+        advisingDeadline: new Date(Date.now() + 86400000),
+      }),
+    });
+    AcademicTerm.findById = () => Promise.resolve({
+      _id: termId,
+      advisingStartDate: new Date(Date.now() - 86400000),
+      advisingDeadline: new Date(Date.now() + 86400000),
+    });
 
     Student.findOne = () => ({
       select: () => ({
@@ -450,6 +477,7 @@ const runAllTests = async () => {
           _id: studentObjectId,
           studentId: "61-10005",
           studentType: "ADVISING",
+          major: "CS",
         }),
       }),
     });
@@ -471,17 +499,52 @@ const runAllTests = async () => {
       }),
     });
 
-    Schedule.findOne = async () => ({
-      _id: scheduleId,
-      status: "READY_FOR_STUDENT_REVIEW",
-      academicTerm: null,
+    Schedule.findOne = () => ({
+      lean: async () => ({
+        _id: scheduleId,
+        status: "READY_FOR_STUDENT_REVIEW",
+        academicTerm: termId,
+        entries: [
+          {
+            course: courseId,
+            courseOffering: offeringId,
+            tutorialGroupNumber: 1,
+          },
+        ],
+      }),
     });
 
-    SlotChangeRequest.findOne = async () => null; // no duplicate
+    CourseOffering.findById = () => ({
+      lean: async () => ({
+        _id: offeringId,
+        groups: [
+          {
+            type: "TUTORIAL",
+            groupNumber: 1,
+            day: "MONDAY",
+            startTime: "08:30",
+            endTime: "10:00",
+            room: "C5.201",
+          },
+        ],
+      }),
+    });
 
-    SlotChangeRequest.prototype.save = async function () {
-      this._id = new mongoose.Types.ObjectId();
-      return this;
+    mongoose.startSession = async () => ({
+      withTransaction: async (cb) => cb(),
+      endSession: async () => {},
+    });
+
+    Schedule.updateOne = async () => ({ matchedCount: 1 });
+    SlotChangeRequest.exists = () => ({ session: async () => false });
+
+    SlotChangeRequest.create = async (docs) => {
+      const list = Array.isArray(docs) ? docs : [docs];
+      return list.map((d) => ({
+        _id: new mongoose.Types.ObjectId(),
+        ...d,
+        toObject: () => d,
+      }));
     };
 
     AdvisorAssignment.findOne = () => ({
@@ -505,7 +568,7 @@ const runAllTests = async () => {
           courseId,
           componentType: "TUTORIAL",
           currentSlot: {
-            courseOffering: new mongoose.Types.ObjectId(),
+            courseOffering: offeringId.toHexString(),
             groupNumber: 1,
             day: "MONDAY",
             startTime: "08:30",
@@ -516,7 +579,7 @@ const runAllTests = async () => {
         }
       );
 
-      assert.equal(res.request.componentType, "TUTORIAL");
+      assert.equal(res.request.status, "PENDING");
       assert.ok(notifCreated, "Notification must be dispatched on submission");
       assert.ok(notifCreated.recipient.equals(advisorUserId));
       assert.equal(notifCreated.type, "SLOT_CHANGE_SUBMITTED");
@@ -525,10 +588,15 @@ const runAllTests = async () => {
       Student.findOne = origStudentFindOne;
       Student.findById = origStudentFindById;
       Course.findById = origCourseFind;
+      CourseOffering.findById = origOfferingFindById;
+      AcademicTerm.findOne = origTermFindOne;
+      AcademicTerm.findById = origTermFindById;
       Schedule.findOne = origScheduleFindOne;
-      SlotChangeRequest.findOne = origSlotFindOne;
-      SlotChangeRequest.prototype.save = origSlotSave;
+      Schedule.updateOne = origScheduleUpdateOne;
+      SlotChangeRequest.exists = origSlotExists;
+      SlotChangeRequest.create = origSlotCreate;
       AdvisorAssignment.findOne = origAssignmentFind;
+      mongoose.startSession = origStartSession;
       Notification.create = origNotifCreate;
     }
   });

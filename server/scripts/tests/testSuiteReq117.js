@@ -619,11 +619,12 @@ const runAllTests = async () => {
 
   await asyncTest("decideSlotChangeRequest in slotChangeService updates status and notifies student", async () => {
     const origSlotFindById = SlotChangeRequest.findById;
+    const origSlotFindOneAndUpdate = SlotChangeRequest.findOneAndUpdate;
     const origNotifCreate = Notification.create;
     const origStudentFindOne = Student.findOne;
     const origUserFindById = User.findById;
 
-    const advisorUserId = new mongoose.Types.ObjectId();
+    const coordUserId = new mongoose.Types.ObjectId();
     const studentDocId = new mongoose.Types.ObjectId();
     const studentUserId = new mongoose.Types.ObjectId();
     const requestId = new mongoose.Types.ObjectId();
@@ -637,7 +638,15 @@ const runAllTests = async () => {
     };
 
     SlotChangeRequest.findById = () => ({
-      populate: async () => mockRequest,
+      lean: async () => mockRequest,
+    });
+
+    SlotChangeRequest.findOneAndUpdate = () => ({
+      lean: async () => ({
+        ...mockRequest,
+        status: "REJECTED",
+        responseNote: "Class is full",
+      }),
     });
 
     Student.findOne = () => ({
@@ -668,23 +677,22 @@ const runAllTests = async () => {
 
     try {
       const res = await decideSlotChangeRequest(
-        { id: advisorUserId.toHexString(), role: "ADVISOR" },
+        { id: coordUserId.toHexString(), role: "COORDINATOR" },
         requestId.toHexString(),
         {
-          status: "APPROVED",
-          responseNote: "Approved for Lab slot",
+          status: "REJECTED",
+          responseNote: "Class is full",
         }
       );
 
       assert.ok(res);
-      assert.equal(mockRequest.status, "APPROVED");
-      assert.equal(mockRequest.responseNote, "Approved for Lab slot");
       assert.ok(notifDoc, "Notification must be created");
       assert.ok(notifDoc.recipient.equals(studentUserId));
-      assert.equal(notifDoc.type, "SLOT_CHANGE_APPROVED");
+      assert.equal(notifDoc.type, "SLOT_CHANGE_REJECTED");
       assert.match(notifDoc.message, /CSEN 102/);
     } finally {
       SlotChangeRequest.findById = origSlotFindById;
+      SlotChangeRequest.findOneAndUpdate = origSlotFindOneAndUpdate;
       Notification.create = origNotifCreate;
       Student.findOne = origStudentFindOne;
       User.findById = origUserFindById;
