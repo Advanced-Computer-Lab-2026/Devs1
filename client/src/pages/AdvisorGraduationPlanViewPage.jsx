@@ -5,7 +5,7 @@ import { getMyAdvisorSubmittedPlan } from "../api/graduationPlanApi";
 import { decideCoordinatorGraduationPlan, getCoordinatorGraduationPlan } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
-import { formatDateTime, termLabel } from "./advisingFormat";
+import { exitExamPlanLabel, formatDateTime } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
 import "./graduationPlanBuilder.css";
 
@@ -83,9 +83,10 @@ export default function AdvisorGraduationPlanViewPage() {
           <label htmlFor="graduation-plan-response-note">Response note <span className="required-marker">*</span></label>
           <textarea id="graduation-plan-response-note" value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} maxLength={2000} rows={4} placeholder="Explain the Coordinator decision" />
           {!plan.completionWithinOneYear ? <p className="coordinator-plan-decision-hint">Acceptance is unavailable because the plan does not show completion within one year. Reject it with a note so the Advisor can revise it.</p> : null}
+          {plan.exitExamNeedsApproval ? <p className="coordinator-plan-decision-hint">The linked exit exam request must be approved before this plan can be accepted.</p> : null}
           <div className="coordinator-plan-decision-actions">
             <button className="secondary-button coordinator-plan-reject" type="button" onClick={() => saveDecision("REJECTED")} disabled={savingDecision || !decisionNote.trim()}>{savingDecision ? "Saving…" : "Reject and return as draft"}</button>
-            <button className="primary-button" type="button" onClick={() => saveDecision("ACCEPTED")} disabled={savingDecision || !decisionNote.trim() || !plan.completionWithinOneYear}>{savingDecision ? "Saving…" : "Accept plan"}</button>
+            <button className="primary-button" type="button" onClick={() => saveDecision("ACCEPTED")} disabled={savingDecision || !decisionNote.trim() || !plan.completionWithinOneYear || plan.exitExamNeedsApproval}>{savingDecision ? "Saving…" : "Accept plan"}</button>
           </div>
         </section> : null}
         {!plan.detailsAvailable ? <p className="feedback feedback-error" role="alert">{plan.message || "Plan details are unavailable."}</p> : <div className="graduation-builder-layout advisor-plan-view-layout">
@@ -112,7 +113,7 @@ export default function AdvisorGraduationPlanViewPage() {
           <aside className="admin-panel graduation-builder-remaining" aria-labelledby="advisor-plan-exams-heading">
             <div className="graduation-builder-panel-heading"><div><span className="graduation-builder-kicker">COURSE CATALOGUE</span><h2 id="advisor-plan-exams-heading">Remaining courses</h2></div><span>{exitExamCourses.length}</span></div>
             {exitExamCourses.length ? <div className="graduation-builder-course-list">{exitExamCourses.map((course) => <article className="graduation-course-card is-placed is-read-only" key={course.courseId}>
-              <strong>{course.code}</strong><span>{course.name}</span><small>Approved exit exam</small>
+              <strong>{course.code}</strong><span>{course.name}</span><small>{exitExamPlanLabel(course.exitExamStatus)}</small>
             </article>)}</div> : <p className="graduation-builder-empty">All remaining courses are assigned to a term.</p>}
           </aside>
         </div>}

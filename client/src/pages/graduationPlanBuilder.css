@@ -602,9 +602,40 @@
 }
 
 .graduation-plan-preview-exam {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 14px;
   border-radius: var(--editor-radius);
   background: var(--ui-panel);
+}
+
+.graduation-plan-preview-exam-courses {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.graduation-plan-preview-exam-courses .graduation-course-card {
+  gap: 1px;
+}
+
+.graduation-plan-preview-exam-reason {
+  margin: 8px 0 0;
+  color: var(--ui-soft);
+  font-size: .79rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.graduation-plan-preview-exam-reason strong {
+  display: block;
+}
+
+.graduation-plan-preview-exam .advisor-plan-status {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 2px 7px;
 }
 
 .graduation-plan-preview-dialog .graduation-editor-body {

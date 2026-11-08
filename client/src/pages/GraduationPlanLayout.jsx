@@ -128,9 +128,11 @@ export function GraduationPlanCourseCard({ course, className, onRemove, prerequi
     <article className={`graduation-course-card ${className}${onRemove ? " is-editable" : ""}${prerequisiteWarning ? " is-prerequisite-invalid" : ""}`} {...dragHandlers}>
       <div className="graduation-course-card-heading">
         <strong>{course.code}</strong>
-        <span className="graduation-course-credits" title="Credit hours">
-          {formatHours(course.creditHours)}<span className="visually-hidden"> credit hours</span>
-        </span>
+        {Number.isFinite(course.creditHours) ? (
+          <span className="graduation-course-credits" title="Credit hours">
+            {formatHours(course.creditHours)}<span className="visually-hidden"> credit hours</span>
+          </span>
+        ) : null}
       </div>
       {onRemove ? (
         <>

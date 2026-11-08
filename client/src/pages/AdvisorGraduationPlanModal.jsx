@@ -5,6 +5,12 @@ import { getMyAdvisorSubmittedPlan } from "../api/graduationPlanApi";
 import { formatDateTime, formatHours } from "./advisingFormat";
 import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanSeason } from "./GraduationPlanLayout";
 
+const exitExamStatuses = {
+  PENDING: { label: "Pending", color: "is-pending" },
+  APPROVED: { label: "Accepted", color: "is-accepted" },
+  REJECTED: { label: "Rejected", color: "is-rejected" },
+};
+
 export default function AdvisorGraduationPlanModal() {
   const { planId } = useParams();
   return <SubmittedPlanModal key={planId} planId={planId} />;
@@ -40,7 +46,12 @@ function SubmittedPlanModal({ planId }) {
 
   const plan = result?.plan;
   const terms = plan?.detailsAvailable ? plan.terms : [];
-  const courseCount = terms.reduce((total, term) => total + term.courses.length, 0);
+  const exitExamCourses = terms.flatMap((term) => term.courses.filter((course) => course.viaExitExam));
+  const scheduledTerms = terms.map((term) => ({
+    ...term,
+    courses: term.courses.filter((course) => !course.viaExitExam),
+  }));
+  const courseCount = scheduledTerms.reduce((total, term) => total + term.courses.length, 0);
 
   return (
     <dialog
@@ -73,6 +84,29 @@ function SubmittedPlanModal({ planId }) {
           </aside>
           <section className="graduation-plan-preview-exam" aria-labelledby="submitted-plan-exam-heading">
             <h2 id="submitted-plan-exam-heading">Exit exam</h2>
+            {exitExamCourses.length ? (
+              <div className="graduation-editor-scroll graduation-plan-preview-exam-courses" role="group" aria-label="Exit exam courses" tabIndex={0}>
+                {exitExamCourses.map((course) => {
+                  const status = exitExamStatuses[course.exitExamStatus];
+                  return (
+                    <GraduationPlanCourseCard
+                      key={course.courseId}
+                      course={{ ...course, creditHours: course.catalogCreditHours }}
+                      className="is-read-only"
+                    >
+                      {course.catalogCreditHours == null ? <small>Credit hours unavailable</small> : null}
+                      {course.exitExamReason ? (
+                        <p className="graduation-plan-preview-exam-reason">
+                          <strong>Reason</strong>
+                          <span>{course.exitExamReason}</span>
+                        </p>
+                      ) : null}
+                      {status ? <div className={`advisor-plan-status ${status.color}`}>{status.label}</div> : null}
+                    </GraduationPlanCourseCard>
+                  );
+                })}
+              </div>
+            ) : null}
           </section>
         </div>
 
@@ -83,10 +117,10 @@ function SubmittedPlanModal({ planId }) {
             {plan && !plan.detailsAvailable ? <p className="feedback feedback-error" role="alert">{plan.message || "Plan details are unavailable."}</p> : null}
             {plan?.detailsAvailable ? (
               <GraduationPlanGrid
-                summary={`${courseCount} / ${courseCount} placed`}
+                summary={`${courseCount} / ${courseCount + exitExamCourses.length} placed`}
                 emptyMessage={!terms.length ? "No academic terms are recorded in this plan." : ""}
               >
-                {terms.map((term, index) => (
+                {scheduledTerms.map((term, index) => (
                   <GraduationPlanSeason
                     key={`${term.academicTerm.id}-${index}`}
                     term={term.academicTerm}
@@ -94,9 +128,7 @@ function SubmittedPlanModal({ planId }) {
                     emptyLabel="No courses planned"
                   >
                     {term.courses.map((course, courseIndex) => (
-                      <GraduationPlanCourseCard key={`${course.courseId}-${courseIndex}`} course={course} className="is-placed is-read-only">
-                        {course.viaExitExam ? <small>Approved exit exam</small> : null}
-                      </GraduationPlanCourseCard>
+                      <GraduationPlanCourseCard key={`${course.courseId}-${courseIndex}`} course={course} className="is-placed is-read-only" />
                     ))}
                   </GraduationPlanSeason>
                 ))}

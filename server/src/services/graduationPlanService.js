@@ -102,12 +102,14 @@ const loadGraduationWorkspace = async (viewer, advisor, student) => {
   const probation = history.student.academicStanding === "PROBATION";
   const courseIds = new Set(history.remainingCourses.map((course) => course.courseId));
   const completedIds = new Set(records.map((record) => String(record.course)));
+  const inProgressIds = new Set(history.currentCourses.map((course) => course.courseId));
   const prerequisiteByCourseId = new Map(remainingCourseDocs.map((course) => [String(course._id),
     (course.prerequisites || []).filter(Boolean).map((prerequisite) => ({
       courseId: String(prerequisite._id),
       code: prerequisite.code,
       name: prerequisite.name,
       completed: completedIds.has(String(prerequisite._id)),
+      inProgress: inProgressIds.has(String(prerequisite._id)),
       isRemaining: courseIds.has(String(prerequisite._id)),
     })),
   ]));
@@ -117,7 +119,10 @@ const loadGraduationWorkspace = async (viewer, advisor, student) => {
   }));
   const plans = (draft?.terms || []).map((term) => ({
     academicTerm: String(term.academicTerm),
-    courses: (term.courses || []).map((item) => ({ courseId: String(item.course), viaExitExam: Boolean(item.viaExitExam) })),
+    courses: (term.courses || [])
+      .filter((item) => !inProgressIds.has(String(item.course)) && (!item.viaExitExam ||
+        exitExams.some((exam) => exam.status === "APPROVED" && String(exam.failedCourse) === String(item.course))))
+      .map((item) => ({ courseId: String(item.course), viaExitExam: Boolean(item.viaExitExam) })),
   }));
   return {
     student: history.student,
@@ -135,8 +140,9 @@ const loadGraduationWorkspace = async (viewer, advisor, student) => {
 };
 
 const missingPrerequisite = (course, termIndex, assignments) => course.prerequisites.find((prerequisite) => {
+  if (prerequisite.completed || prerequisite.inProgress) return false;
   const planned = assignments.get(prerequisite.courseId);
-  return !prerequisite.completed && (!planned || planned.viaExitExam || planned.termIndex >= termIndex);
+  return !planned || planned.viaExitExam || planned.termIndex >= termIndex;
 });
 
 const normalizePlan = (workspace, terms, enforcePrerequisites) => {
@@ -204,20 +210,25 @@ const saveGraduationPlan = async (viewer, studentId, body) => {
   const { assignments, normalizedTerms, approvedExams } = normalizePlan(workspace, body.terms, body.action === "SUBMIT");
   if (body.action === "SUBMIT") {
     const unassigned = workspace.remainingCourses.filter((course) => !assignments.has(course.courseId));
-    if (unassigned.length > 1 || unassigned.some((course) => !approvedExams.has(course.courseId))) {
-      throw httpError(409, "Assign every remaining course before submitting, or leave only one course covered by an approved exit-exam request.");
+    const incompletePlanMessage = "Assign every remaining course before submitting, or leave one failed course with a pending or approved exit exam request.";
+    if (unassigned.length > 1) {
+      throw httpError(409, incompletePlanMessage);
     }
     const exitExamCount = [...assignments.values()].filter((assignment) => assignment.viaExitExam).length;
     if (exitExamCount + unassigned.length > 1) {
-      throw httpError(409, "Only one approved exit exam may replace a remaining course.");
+      throw httpError(409, "Only one exit exam may replace a remaining course.");
     }
     if (unassigned.length === 1) {
       const course = unassigned[0];
       if (course.status !== "FAILED") throw httpError(409, "An exit exam can only replace a failed course.");
+      const requestId = approvedExams.get(course.courseId) || (await ExitExamRequest.findOne({
+        student: student._id, failedCourse: course.courseId, status: { $in: ["PENDING", "APPROVED"] },
+      }).select("_id").lean())?._id;
+      if (!requestId) throw httpError(409, incompletePlanMessage);
       const finalTerm = normalizedTerms[normalizedTerms.length - 1];
       if (!finalTerm) throw httpError(409, "Add at least one future term before submitting the plan.");
       finalTerm.courses.push({ course: course.courseId, academicTerm: finalTerm.academicTerm, creditHours: 0,
-        viaExitExam: true, exitExamRequest: approvedExams.get(course.courseId) });
+        viaExitExam: true, exitExamRequest: requestId });
     }
   }
   let plan = await GraduationPlan.findOne({ student: student._id, createdByAdvisor: advisor._id, status: "DRAFT" });
@@ -342,6 +353,7 @@ const getMyAdvisorSubmittedPlan = async (viewer, planId) => {
   const plan = await GraduationPlan.findOne({ _id: planId, createdByAdvisor: advisor._id, status: { $ne: "DRAFT" } })
     .select("student status terms responseNote submittedAt decidedAt")
     .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
+    .populate("terms.courses.exitExamRequest", "status reason")
     .lean();
   if (!plan) throw httpError(404, "Submitted graduation plan not found.");
   const courseIds = new Set();
@@ -355,7 +367,7 @@ const getMyAdvisorSubmittedPlan = async (viewer, planId) => {
     }
   }
   const [courses, terms] = await Promise.all([
-    courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name").lean() : [],
+    courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name creditHours").lean() : [],
     termIds.size ? AcademicTerm.find({ _id: { $in: [...termIds] } }).select("academicYear season").lean() : [],
   ]);
   const student = plan.student;
@@ -437,12 +449,17 @@ const getCoordinatorGraduationPlans = async (filters = {}) => {
   };
 };
 
+const exitExamNeedsApproval = (plan) => (plan.terms || []).some((term) =>
+  (term.courses || []).some((item) => item.viaExitExam && item.exitExamRequest !== undefined &&
+    item.exitExamRequest?.status !== "APPROVED"));
+
 const getCoordinatorGraduationPlan = async (planId) => {
   if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
   const plan = await GraduationPlan.findOne({ _id: planId, status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED"] } })
     .select("student createdByAdvisor status terms responseNote submittedAt decidedAt createdAt")
     .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
     .populate({ path: "createdByAdvisor", select: "user", populate: { path: "user", select: "fullName email" } })
+    .populate("terms.courses.exitExamRequest", "status")
     .lean();
   if (!plan) throw httpError(404, "Submitted graduation plan not found.");
   const courseIds = new Set();
@@ -471,6 +488,7 @@ const getCoordinatorGraduationPlan = async (planId) => {
     },
     advisor: { name: advisor?.fullName || "Advisor unavailable", email: advisor?.email || "" },
     completionWithinOneYear: completesWithinOneYear(plan.submittedAt || plan.createdAt, terms),
+    exitExamNeedsApproval: exitExamNeedsApproval(plan),
     ...planSummary(plan, new Map(courses.map((course) => [String(course._id), course])),
       new Map(terms.map((term) => [String(term._id), term]))),
   };
@@ -486,11 +504,15 @@ const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
   }
   if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
   if (decision.status === "ACCEPTED") {
-    const submittedPlan = await GraduationPlan.findOne({ _id: planId, status: "SUBMITTED" }).select("terms submittedAt createdAt").lean();
+    const submittedPlan = await GraduationPlan.findOne({ _id: planId, status: "SUBMITTED" })
+      .select("terms submittedAt createdAt").populate("terms.courses.exitExamRequest", "status").lean();
     if (!submittedPlan) {
       const exists = await GraduationPlan.exists({ _id: planId });
       if (!exists) throw httpError(404, "Submitted graduation plan not found.");
       throw httpError(409, "This graduation plan is no longer awaiting a Coordinator decision.");
+    }
+    if (exitExamNeedsApproval(submittedPlan)) {
+      throw httpError(409, "This plan can be accepted once its linked exit exam request is approved.");
     }
     const termIds = [...new Set((submittedPlan.terms || []).map((term) => referenceId(term.academicTerm)).filter(Boolean))];
     const terms = termIds.length ? await AcademicTerm.find({ _id: { $in: termIds } }).select("termEndDate").lean() : [];
@@ -609,7 +631,10 @@ const planSummary = (plan, courses, academicTerms) => {
       }
       courseHours += item.creditHours;
       plannedCourses.push({ courseId, code: course.code, name: course.name,
-        creditHours: item.creditHours, viaExitExam: item.viaExitExam === true });
+        creditHours: item.creditHours, viaExitExam: item.viaExitExam === true,
+        ...(item.viaExitExam && validHours(course.creditHours) ? { catalogCreditHours: course.creditHours } : {}),
+        ...(item.viaExitExam && typeof item.exitExamRequest?.reason === "string" ? { exitExamReason: item.exitExamRequest.reason } : {}),
+        ...(item.exitExamRequest?.status ? { exitExamStatus: item.exitExamRequest.status } : {}) });
     }
     if (!validHours(courseHours) || !sameHours(courseHours, term.totalCreditHours)) return unavailablePlan(summary);
     totalCreditHours += term.totalCreditHours;

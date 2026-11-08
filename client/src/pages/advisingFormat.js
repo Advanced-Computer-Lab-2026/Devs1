@@ -19,6 +19,12 @@ export const COURSE_TYPE_LABELS = {
   HUMA: "Humanities",
 };
 
+export const exitExamPlanLabel = (status) => ({
+  PENDING: "Exit exam requested · Pending review",
+  APPROVED: "Approved exit exam",
+  REJECTED: "Exit exam request rejected",
+})[status] || "Exit exam";
+
 export const formatHours = (hours) =>
   Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
 
