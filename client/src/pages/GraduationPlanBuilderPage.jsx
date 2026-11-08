@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
-import AppPageShell from "./AppPageShell";
-import "./graduationPlanBuilder.css";
+import ConfirmDialog from "./ConfirmDialog";
+import { formatHours } from "./advisingFormat";
+import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanHeader, GraduationPlanSeason } from "./GraduationPlanLayout";
 
-const hours = (value) => Number.isInteger(value) ? String(value) : Number(value || 0).toFixed(1);
 const isSeasonEligible = (course, term) => !course.offeringSeasons?.length || course.offeringSeasons.includes(term.season);
 
 export default function GraduationPlanBuilderPage() {
@@ -14,11 +14,16 @@ export default function GraduationPlanBuilderPage() {
   const [assignments, setAssignments] = useState({});
   const [exitExamCourse, setExitExamCourse] = useState("");
   const [draggingId, setDraggingId] = useState("");
+  const [hoveredTermId, setHoveredTermId] = useState("");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [pendingAction, setPendingAction] = useState(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
+  const exitExamDialog = useRef(null);
+  const saving = pendingAction !== null;
+  const saveDraftLabel = pendingAction === "DRAFT" ? "Saving draft…" : "Save draft";
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (successMessage = "") => {
     setLoading(true);
     try {
       const response = await getGraduationPlanBuilder(studentId);
@@ -34,7 +39,7 @@ export default function GraduationPlanBuilderPage() {
       setWorkspace(data);
       setAssignments(loaded);
       setExitExamCourse(examCourse);
-      setFeedback({ text: "", type: "" });
+      setFeedback({ text: successMessage, type: successMessage ? "success" : "" });
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to load the graduation plan."), type: "error" });
     } finally {
@@ -114,16 +119,23 @@ export default function GraduationPlanBuilderPage() {
       setFeedback({ text: "Resolve the prerequisite order warnings before submitting.", type: "error" });
       return;
     }
-    setSaving(true);
+    setPendingAction(action);
     setFeedback({ text: "", type: "" });
     try {
       const response = await saveGraduationPlan(studentId, action, buildPayload());
-      setFeedback({ text: response.data.message, type: "success" });
-      await load();
+      if (action === "SUBMIT") {
+        setWorkspace((current) => ({
+          ...current,
+          plan: { id: response.data.id, status: response.data.status },
+        }));
+        setFeedback({ text: response.data.message, type: "success" });
+      } else {
+        await load(response.data.message);
+      }
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to save the graduation plan."), type: "error" });
     } finally {
-      setSaving(false);
+      setPendingAction(null);
     }
   };
 
@@ -131,82 +143,173 @@ export default function GraduationPlanBuilderPage() {
     !assignments[course.courseId] && course.courseId !== exitExamCourse
   );
   const readOnly = workspace?.plan?.status === "SUBMITTED";
+  const placedCount = Object.keys(assignments).length + (exitExamCourse ? 1 : 0);
+  const draggedCourse = coursesById.get(draggingId);
+  const dropTermIds = draggedCourse ? validTermIds(draggedCourse) : null;
+  const examCandidate = remainingCourses.length === 1 && !exitExamCourse ? remainingCourses[0] : null;
+  const canUseExam = Boolean(examCandidate?.status === "FAILED" && workspace.terms.length &&
+    workspace.approvedExitExams.some((exam) => exam.courseId === examCandidate.courseId));
+
+  const endCourseDrag = () => {
+    setDraggingId("");
+    setHoveredTermId("");
+  };
+
+  const clearPlan = () => {
+    setAssignments({});
+    setExitExamCourse("");
+    setFeedback({ text: "", type: "" });
+    setConfirmClear(false);
+  };
+
+  const useApprovedExam = () => {
+    if (!canUseExam || readOnly || saving) return;
+    setExitExamCourse(examCandidate.courseId);
+    setFeedback({ text: "", type: "" });
+    exitExamDialog.current.close();
+  };
 
   return (
-    <div className="graduation-builder-page">
-      <AppPageShell
-        eyebrow={`GRADUATION PLAN · ${studentId}`}
-        title={workspace?.student ? `${workspace.student.fullName}'s graduation plan.` : "Graduation plan."}
-        backTo={`/advising/students/${encodeURIComponent(studentId)}`}
-        backLabel="Student details"
-        wide
-        actions={<div className="graduation-builder-actions">
-          {!readOnly ? <>
-            <button className="secondary-button" type="button" disabled={saving || loading} onClick={() => handleSave("DRAFT")}>{saving ? "Saving…" : "Save draft"}</button>
-            <button className="primary-button" type="button" disabled={saving || loading} onClick={() => handleSave("SUBMIT")}>{saving ? "Submitting…" : "Submit plan"}</button>
-          </> : <span className="graduation-builder-status">Submitted · read only</span>}
-        </div>}
-      >
-        <p className="graduation-builder-intro">Drag each remaining course into a future term. Terms dim when the course is not offered then or would exceed the credit-hour limit.</p>
-        {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
-        {workspace?.plan?.responseNote ? <p className="graduation-builder-response-note"><strong>Coordinator response</strong><span>{workspace.plan.responseNote}</span></p> : null}
-        {loading ? <p className="admin-hint loading-indicator">Loading courses and future terms…</p> : null}
-        {!loading && workspace ? <div className="graduation-builder-layout">
-          <section className="admin-panel graduation-builder-plan" aria-labelledby="graduation-plan-heading">
-            <div className="graduation-builder-panel-heading">
-              <div><span className="graduation-builder-kicker">PLANNED TERMS</span><h2 id="graduation-plan-heading">Graduation plan</h2></div>
-              <span>{Object.keys(assignments).length + (exitExamCourse ? 1 : 0)} / {workspace.remainingCourses.length} courses placed</span>
-            </div>
-            {!workspace.terms.length ? <p className="graduation-builder-empty">No future academic terms are configured yet.</p> : null}
-            <div className="graduation-builder-term-list">
-              {workspace.terms.map((term) => {
-                const disabled = Boolean(draggingId && !validTermIds(coursesById.get(draggingId))?.includes(term.id));
-                const termCourses = Object.entries(assignments).filter(([, assignedTerm]) => assignedTerm === term.id)
-                  .map(([courseId]) => coursesById.get(courseId)).filter(Boolean);
-                return <section
-                  className={`graduation-builder-term${disabled ? " is-locked" : ""}${draggingId && !disabled ? " is-drop-valid" : ""}`}
-                  key={term.id}
-                  onDragOver={(event) => { if (!disabled && !readOnly) event.preventDefault(); }}
-                  onDrop={(event) => { event.preventDefault(); if (!readOnly) placeCourse(event.dataTransfer.getData("text/plain") || draggingId, term.id); setDraggingId(""); }}
-                  aria-label={`${term.season} ${term.academicYear}`}
-                >
-                  <div className="graduation-builder-season"><span>{term.season}</span><strong>{term.academicYear}</strong></div>
-                  <div className="graduation-builder-course-area">
-                    {termCourses.length ? <div className="graduation-builder-placed-grid">{termCourses.map((course) => <article className={`graduation-course-card is-placed${isPrerequisiteInvalid(course) ? " is-prerequisite-invalid" : ""}`} key={course.courseId}>
-                      {!readOnly ? <button className="graduation-course-remove" type="button" aria-label={`Remove ${course.code} from plan`} onClick={() => removeCourse(course.courseId)}>×</button> : null}
-                      <strong>{course.code}</strong><span>{course.name}</span><small>{hours(course.creditHours)} credit hours</small>
-                      {isPrerequisiteInvalid(course) ? <small className="graduation-prereq-warning">Prerequisite must be planned earlier</small> : null}
-                    </article>)}</div> : <p className="graduation-builder-drop-hint">Drop courses here</p>}
-                    <div className="graduation-builder-hours">{hours(Math.max(0, term.creditHourLimit - (totalsByTerm[term.id] || 0)))} hrs remaining <span>of {term.creditHourLimit}</span></div>
-                  </div>
-                </section>;
-              })}
-            </div>
-          </section>
+    <main className="graduation-builder-page">
+      <div className="graduation-builder-layout graduation-editor-layout">
+        <section className="graduation-editor-plan" aria-labelledby="graduation-plan-heading" aria-busy={loading}>
+          <GraduationPlanHeader
+            titleId="graduation-plan-heading"
+            title={workspace?.student ? `${workspace.student.fullName}'s graduation plan` : "Graduation plan"}
+            back={<Link className="page-back-button" to="/advising/graduation-plans"><span aria-hidden="true">←</span> Graduation plans</Link>}
+            action={readOnly ? <span className="graduation-builder-status">Submitted · read only</span> : (
+              <button
+                className="secondary-button graduation-editor-save"
+                type="button"
+                aria-label={saveDraftLabel}
+                title={saveDraftLabel}
+                disabled={!workspace || saving || loading}
+                onClick={() => handleSave("DRAFT")}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6" />
+                </svg>
+              </button>
+            )}
+          />
 
-          <aside className="admin-panel graduation-builder-remaining" aria-labelledby="graduation-remaining-heading">
-            <div className="graduation-builder-panel-heading"><div><span className="graduation-builder-kicker">COURSE CATALOGUE</span><h2 id="graduation-remaining-heading">Remaining courses</h2></div><span>{remainingCourses.length} left</span></div>
-            {exitExamCourse ? <div className="graduation-exam-selection"><span>Exit exam selected: <strong>{coursesById.get(exitExamCourse)?.code}</strong></span>{!readOnly ? <button type="button" onClick={() => setExitExamCourse("")}>Undo</button> : null}</div> : null}
-            <div className="graduation-builder-course-list">
-              {remainingCourses.map((course) => {
-                const validIds = validTermIds(course);
-                const examAvailable = workspace.approvedExitExams.some((exam) => exam.courseId === course.courseId);
-                const canChooseExam = examAvailable && !exitExamCourse && course.status === "FAILED";
-                return <article className="graduation-course-card is-remaining" key={course.courseId} draggable={!readOnly}
-                  onDragStart={(event) => { setDraggingId(course.courseId); event.dataTransfer.setData("text/plain", course.courseId); event.dataTransfer.effectAllowed = "move"; }}
-                  onDragEnd={() => setDraggingId("")}
+          <div className="graduation-editor-body">
+            <div className="graduation-editor-scroll graduation-editor-plan-content" role="group" aria-label="Plan contents" tabIndex={0}>
+              {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
+              {workspace?.plan?.responseNote ? <p className="graduation-builder-response-note"><strong>Coordinator response</strong><span>{workspace.plan.responseNote}</span></p> : null}
+              {loading ? <p className="admin-hint loading-indicator" role="status">Loading courses and future terms…</p> : null}
+              {!loading && workspace ? (
+                <GraduationPlanGrid
+                  summary={`${placedCount} / ${workspace.remainingCourses.length} placed`}
+                  emptyMessage={!workspace.terms.length ? "No future academic terms are configured yet." : ""}
                 >
-                  <strong>{course.code}</strong><span>{course.name}</span><small>{hours(course.creditHours)} credit hours</small>
+                  {workspace.terms.map((term) => {
+                    const canDrop = !readOnly && dropTermIds?.includes(term.id);
+                    const locked = dropTermIds && !canDrop;
+                    const hovered = canDrop && hoveredTermId === term.id;
+                    const termCourses = Object.entries(assignments).filter(([, assignedTerm]) => assignedTerm === term.id)
+                      .map(([courseId]) => coursesById.get(courseId)).filter(Boolean);
+                    const remainingHours = Math.max(0, term.creditHourLimit - (totalsByTerm[term.id] || 0));
+                    return (
+                      <GraduationPlanSeason
+                        key={term.id}
+                        term={term}
+                        className={`${locked ? "is-locked" : ""}${canDrop ? " is-drop-valid" : ""}${hovered ? " is-drop-hovered" : ""}`}
+                        dropLabel={canDrop ? (hovered ? "Drop now" : "Available") : ""}
+                        creditSummary={<>{formatHours(remainingHours)} hrs remaining <span>of {term.creditHourLimit}</span></>}
+                        emptyLabel={readOnly ? "No courses planned" : "Drop courses here"}
+                        onDragOver={(event) => {
+                          if (!canDrop) return;
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                          setHoveredTermId(term.id);
+                        }}
+                        onDragLeave={(event) => {
+                          if (event.currentTarget.contains(event.relatedTarget)) return;
+                          setHoveredTermId((current) => current === term.id ? "" : current);
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          if (canDrop) placeCourse(event.dataTransfer.getData("text/plain") || draggingId, term.id);
+                          endCourseDrag();
+                        }}
+                      >
+                        {termCourses.map((course) => (
+                          <GraduationPlanCourseCard
+                            key={course.courseId}
+                            course={course}
+                            className="is-placed"
+                            onRemove={readOnly ? undefined : () => removeCourse(course.courseId)}
+                            invalid={isPrerequisiteInvalid(course)}
+                          />
+                        ))}
+                      </GraduationPlanSeason>
+                    );
+                  })}
+                </GraduationPlanGrid>
+              ) : null}
+            </div>
+            {!loading && workspace && !readOnly ? <footer className="graduation-builder-actions graduation-editor-actions">
+              <button className="secondary-button" type="button" disabled={saving || !placedCount} onClick={() => setConfirmClear(true)}>Clear plan</button>
+              <button className="primary-button" type="button" disabled={saving} onClick={() => handleSave("SUBMIT")}>{pendingAction === "SUBMIT" ? "Submitting…" : "Submit plan"}</button>
+            </footer> : null}
+          </div>
+        </section>
+
+        <aside className="graduation-editor-remaining" aria-labelledby="graduation-remaining-heading" aria-busy={loading}>
+          <div className="graduation-builder-panel-heading">
+            <h2 id="graduation-remaining-heading">Remaining courses</h2>
+            {!loading && workspace ? <span>{remainingCourses.length} left</span> : null}
+          </div>
+          {!loading && workspace ? <>
+            {exitExamCourse ? <div className="graduation-exam-selection">
+              <span>Exit exam selected: <strong>{coursesById.get(exitExamCourse)?.code}</strong></span>
+              {!readOnly ? <button type="button" onClick={() => setExitExamCourse("")}>Undo</button> : null}
+            </div> : null}
+            <div className="graduation-builder-course-list graduation-editor-scroll" role="group" aria-label="Remaining course cards" tabIndex={0}>
+              {remainingCourses.map((course) => (
+                <GraduationPlanCourseCard className={readOnly ? "is-read-only" : "is-remaining"} key={course.courseId} course={course} draggable={!readOnly}
+                  onDragStart={(event) => {
+                    setDraggingId(course.courseId);
+                    event.dataTransfer.setData("text/plain", course.courseId);
+                    event.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={endCourseDrag}
+                >
                   <small>Offered: {course.offeringSeasons.length ? course.offeringSeasons.join(" · ") : "All seasons"}</small>
                   {course.prerequisites.length ? <small>Prerequisites: {course.prerequisites.map((item) => item.code).join(", ")}</small> : null}
-                  {canChooseExam ? <button className="graduation-exam-button" type="button" onClick={() => setExitExamCourse(course.courseId)}>Use approved exit exam</button> : null}
-                </article>;
-              })}
+                </GraduationPlanCourseCard>
+              ))}
               {!remainingCourses.length ? <p className="graduation-builder-empty">Every remaining course is placed.</p> : null}
             </div>
-          </aside>
-        </div> : null}
-      </AppPageShell>
-    </div>
+            {!readOnly ? <footer className="graduation-editor-exam-action">
+              <button className="secondary-button" type="button" disabled={!examCandidate || saving} onClick={() => exitExamDialog.current.showModal()}>
+                Use approved exit exam <span aria-hidden="true">→</span>
+              </button>
+            </footer> : null}
+          </> : null}
+        </aside>
+      </div>
+
+      <ConfirmDialog
+        isOpen={confirmClear}
+        title="Clear this graduation plan?"
+        description="This returns all courses to the remaining list. Save the draft to keep the cleared plan."
+        confirmLabel="Clear plan"
+        onConfirm={clearPlan}
+        onCancel={() => setConfirmClear(false)}
+      />
+      <dialog className="modal-content graduation-editor-exam-dialog" ref={exitExamDialog} aria-labelledby="graduation-exam-heading">
+        <h2 className="modal-title" id="graduation-exam-heading">Use an approved exit exam</h2>
+        {examCandidate ? <p><strong>{examCandidate.code}</strong> · {examCandidate.name}</p> : null}
+        <p className="modal-description">
+          {canUseExam ? "Use the approved exit exam for this remaining course." : "An approved exam for a failed course and a future academic term are required."}
+        </p>
+        <div className="modal-footer">
+          <button className="secondary-button" type="button" onClick={() => exitExamDialog.current.close()}>Cancel</button>
+          <button className="primary-button" type="button" disabled={!canUseExam || readOnly || saving} onClick={useApprovedExam}>Use approved exam</button>
+        </div>
+      </dialog>
+    </main>
   );
 }

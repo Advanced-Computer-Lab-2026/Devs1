@@ -48,6 +48,13 @@
   --canvas: var(--ui-bg);
 }
 
+.advisor-plan-block .advisor-plans-table-wrap,
+.graduation-editor-scroll,
+.graduation-course-strip-viewport {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ui-accent) 80%, var(--ui-panel-raised)) var(--ui-panel);
+}
+
 /* Fallback marker for required controls whose label has no explicit marker. */
 body:not(:has(.academic-terms-page, .course-catalogue-page)) label:not(:has(.required-marker)):has(+ input[required])::after,
 body:not(:has(.academic-terms-page, .course-catalogue-page)) label:not(:has(.required-marker)):has(+ select[required])::after,
