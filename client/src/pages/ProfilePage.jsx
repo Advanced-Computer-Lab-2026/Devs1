@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyProfile } from "../api/profileApi";
 import AppPageShell from "./AppPageShell";
+import CalendarConnectionPanel from "./CalendarConnectionPanel";
 import "./profile.css";
 
 const ROLE_LABELS = {
@@ -123,6 +124,7 @@ export default function ProfilePage() {
               </dl>
             </section>
           ) : null}
+          {profile.role === "STUDENT" && student && <CalendarConnectionPanel />}
         </>
       ) : null}
     </AppPageShell>

@@ -627,11 +627,31 @@ const getMyAcceptedGraduationPlans = async (viewer, options = {}) => {
   // authoritative state used by the existing graduation/extra-hours reader;
   // optional legacy decision metadata does not invent a different visibility rule.
   const filter = { student: student._id, status: "ACCEPTED" };
-  const [plans, total] = await Promise.all([
-    GraduationPlan.find(filter).select("terms responseNote decidedAt")
-      .sort({ decidedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
-    GraduationPlan.countDocuments(filter),
-  ]);
+  // Requirement 114: page IDs and count must use the same accepted set even
+  // when the Coordinator accepts another plan during this read. Keep the
+  // facet small; full plan documents can exceed one aggregate result's limit.
+  let snapshot;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const [selection] = await GraduationPlan.aggregate([
+      { $match: filter },
+      { $project: { _id: 1, decidedAt: 1 } },
+      { $facet: {
+        rows: [{ $sort: { decidedAt: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit }],
+        total: [{ $count: "count" }],
+      } },
+    ]);
+    const ids = (selection?.rows || []).map((row) => row._id);
+    const selected = ids.length ? await GraduationPlan.find({ ...filter, _id: { $in: ids } })
+      .select("terms responseNote decidedAt").lean() : [];
+    // An external deletion/status change must not leak a private plan or leave
+    // a contradictory page. Retry once, then let the student refresh safely.
+    if (selected.length !== ids.length) continue;
+    const byId = new Map(selected.map((plan) => [String(plan._id), plan]));
+    snapshot = { plans: ids.map((id) => byId.get(String(id))), total: selection?.total?.[0]?.count || 0 };
+    break;
+  }
+  if (!snapshot) throw httpError(409, "Your accepted plans changed while loading. Refresh to see the latest plans.");
+  const { plans, total } = snapshot;
   const courseIds = new Set();
   const termIds = new Set();
   for (const plan of plans) {

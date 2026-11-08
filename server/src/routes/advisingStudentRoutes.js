@@ -7,6 +7,8 @@ const {
   getAdvisingSummary,
   createStudentDraft,
   getStudentAdvisingCourseSlots,
+  saveStudentDraftCourseSlots,
+  removeStudentDraftCourseSlot,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,
@@ -51,6 +53,8 @@ const {
   validateEligibleAdvisingCoursesQuery,
   validateAddAdvisingCourseBody,
   validateRemoveAdvisingCourseBody,
+  validateRemoveAdvisingCourseSlotParams,
+  validateAdvisingCourseSlotsBody,
   validateMandatoryRemovalRequestBody,
   validateAdvisingCourseParams,
   validateExtraHoursRequestBody,
@@ -335,6 +339,26 @@ router.post(
   validateAdvisingStudentParams,
   validateMandatoryRemovalRequestBody,
   createRemovalRequest
+);
+
+// Requirements 76 and 77: assign or change the selected course's slot groups.
+router.patch(
+  "/:studentId/draft-schedule/courses/:courseId/slots",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingCourseParams,
+  validateAdvisingCourseSlotsBody,
+  saveStudentDraftCourseSlots
+);
+
+// Requirement 78: remove one assigned lecture, tutorial or lab group from a draft.
+router.delete(
+  "/:studentId/draft-schedule/courses/:courseId/slots/:componentType",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateRemoveAdvisingCourseSlotParams,
+  validateRemoveAdvisingCourseBody,
+  removeStudentDraftCourseSlot
 );
 
 // Requirement 72: remove only a selected non-mandatory course from a draft.

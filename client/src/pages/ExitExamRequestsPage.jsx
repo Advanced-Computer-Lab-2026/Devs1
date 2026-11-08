@@ -17,7 +17,11 @@ const validRequest = (request) => request && typeof request.id === "string" &&
 const validPage = (data, page) => Array.isArray(data?.requests) && data.requests.length <= PAGE_SIZE &&
   data.requests.every(validRequest) && data.pagination?.page === page && data.pagination.limit === PAGE_SIZE &&
   Number.isSafeInteger(data.pagination.total) && data.pagination.total >= 0 &&
-  data.pagination.totalPages === Math.ceil(data.pagination.total / PAGE_SIZE);
+  data.pagination.totalPages === Math.ceil(data.pagination.total / PAGE_SIZE) &&
+  // Requirement 115: inconsistent pages must not hide submitted requests or
+  // display duplicate records after concurrent changes.
+  data.requests.length === Math.min(PAGE_SIZE, Math.max(0, data.pagination.total - (page - 1) * PAGE_SIZE)) &&
+  new Set(data.requests.map((request) => request.id)).size === data.requests.length;
 
 // Requirement 115: isolate each account's reads and discard late page/account
 // responses so another student's request history cannot replace the current view.
@@ -33,10 +37,11 @@ function ExitExamRequests() {
 
   useEffect(() => {
     let cancelled = false;
+    const invalidResponse = new Error("Invalid exit-exam request response.");
     getMyExitExamRequests(page, PAGE_SIZE)
       .then((response) => {
         if (cancelled) return;
-        if (!validPage(response.data, page)) throw new Error("Invalid exit-exam request response.");
+        if (!validPage(response.data, page)) throw invalidResponse;
         const lastPage = Math.max(1, response.data.pagination.totalPages);
         if (page > lastPage) {
           setAttempt((value) => value + 1);
@@ -47,7 +52,7 @@ function ExitExamRequests() {
       })
       .catch((error) => {
         const fallback = "Unable to load your exit-exam requests.";
-        const message = getApiErrorMessage(error, fallback);
+        const message = error === invalidResponse ? fallback : getApiErrorMessage(error, fallback);
         if (!cancelled) setView({ page, attempt, data: null,
           message: typeof message === "string" ? message : fallback });
       });
@@ -104,7 +109,7 @@ function ExitExamRequests() {
                   </dl>
                   <div className="exit-exam-response">
                     <h4 className="detail-label">Coordinator response</h4>
-                    <p>{request.responseNote || (request.status === "PENDING" ? "No Coordinator response yet." : "No Coordinator response recorded.")}</p>
+                    <p>{request.responseNote.trim() ? request.responseNote : (request.status === "PENDING" ? "No Coordinator response yet." : "No Coordinator response recorded.")}</p>
                   </div>
                 </article>
               ))}

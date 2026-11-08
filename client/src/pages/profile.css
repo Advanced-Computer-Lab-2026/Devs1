@@ -28,3 +28,6 @@
   font: 500 15px/1.5 "Avenir Next", "Trebuchet MS", sans-serif;
   overflow-wrap: anywhere;
 }
+.calendar-connection-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.calendar-connection .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border-color: var(--ui-line); }
+.calendar-connection p { overflow-wrap: anywhere; }

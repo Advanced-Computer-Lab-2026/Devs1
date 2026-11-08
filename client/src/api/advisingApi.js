@@ -22,6 +22,13 @@ export const getAdvisingCourseSlots = (studentId, academicTerm, courseOfferingId
     { params: { academicTerm } }
   );
 
+// Requirements 76 and 77: save selected activity groups against the displayed draft version.
+export const saveAdvisingCourseSlots = (studentId, academicTerm, courseId, version, groups) =>
+  api.patch(
+    `/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/courses/${encodeURIComponent(courseId)}/slots`,
+    { academicTerm, version, ...groups }
+  );
+
 // Requirement 71: the draft version protects against concurrent course edits.
 export const addAdvisingDraftCourse = (studentId, academicTerm, courseOffering, version) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/courses`, {
@@ -39,6 +46,13 @@ export const requestMandatoryCourseRemoval = (studentId, courseId, reasonType, r
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/mandatory-course-removal-requests`, {
     courseId, reasonType, reason,
   });
+
+// Requirement 78: remove one assigned activity group from the current draft version.
+export const removeAdvisingCourseSlot = (studentId, academicTerm, courseId, componentType, version) =>
+  api.delete(
+    `/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/courses/${encodeURIComponent(courseId)}/slots/${encodeURIComponent(componentType)}`,
+    { data: { academicTerm, version } }
+  );
 
 // Requirement 72: draft version protects removals from overwriting concurrent edits.
 export const removeAdvisingDraftCourse = (studentId, academicTerm, courseId, version) =>

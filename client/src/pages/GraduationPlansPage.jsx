@@ -24,7 +24,11 @@ const validPage = (data, page) => Array.isArray(data?.plans) &&
   data.plans.every(validPlan) &&
   data.pagination?.page === page && data.pagination.limit === PAGE_SIZE &&
   Number.isSafeInteger(data.pagination.total) && data.pagination.total >= 0 &&
-  data.pagination.totalPages === Math.ceil(data.pagination.total / PAGE_SIZE);
+  data.pagination.totalPages === Math.ceil(data.pagination.total / PAGE_SIZE) &&
+  // Requirement 114: inconsistent counts must not masquerade as an empty or
+  // complete collection, including after an acceptance changes between reads.
+  data.plans.length === Math.min(PAGE_SIZE, Math.max(0, data.pagination.total - (page - 1) * PAGE_SIZE)) &&
+  new Set(data.plans.map((plan) => plan.id)).size === data.plans.length;
 
 // Requirement 114: each account owns a separate request lifecycle. A late
 // response from another account must never replace the current student's plans.
@@ -40,10 +44,11 @@ function GraduationPlans() {
 
   useEffect(() => {
     let cancelled = false;
+    const invalidResponse = new Error("Invalid graduation-plan response.");
     getMyGraduationPlans(page, PAGE_SIZE)
       .then((response) => {
         if (cancelled) return;
-        if (!validPage(response.data, page)) throw new Error("Invalid graduation-plan response.");
+        if (!validPage(response.data, page)) throw invalidResponse;
         // Acceptance can change between visits. Return to an available page
         // instead of showing an empty page as an empty collection.
         const lastPage = Math.max(1, response.data.pagination.totalPages);
@@ -57,7 +62,7 @@ function GraduationPlans() {
       .catch((error) => {
         // Requirement 114: malformed server errors must remain recoverable text.
         const fallback = "Unable to load your graduation plans.";
-        const message = getApiErrorMessage(error, fallback);
+        const message = error === invalidResponse ? fallback : getApiErrorMessage(error, fallback);
         if (!cancelled) setView({ page, attempt, data: null,
           message: typeof message === "string" ? message : fallback });
       });

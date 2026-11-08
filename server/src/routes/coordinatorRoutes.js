@@ -145,6 +145,7 @@ router.get(
   "/students/:studentId/schedule-history",
   requireRole("COORDINATOR", "ADMINISTRATOR"),
   validateStudentParams,
+  validateScheduleHistoryQuery,
   getStudentHistory
 );
 
