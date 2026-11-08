@@ -14,9 +14,11 @@ const getExtraHoursRequests = async (filters = {}) => {
   const query = {};
 
   if (filters.studentId) {
-    const student = await Student.findOne({ studentId: filters.studentId }).select("_id").lean();
-    if (!student) return [];
-    query.student = student._id;
+    const students = await Student.find({
+      studentId: new RegExp(escapeRegex(filters.studentId)),
+    }).select("_id").lean();
+    if (!students.length) return [];
+    query.student = { $in: students.map((student) => student._id) };
   }
 
   if (filters.requestingAdvisor) {

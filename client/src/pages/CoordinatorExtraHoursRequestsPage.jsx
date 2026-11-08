@@ -105,7 +105,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
     <AppPageShell
       eyebrow="COORDINATOR WORKSPACE"
       title="Extra-hours requests."
-      description="Search requests by a full student ID, and filter by the Advisor who submitted them, Coordinator decision, settlement option, or settlement status."
+      description="Search requests by all or part of a student ID, and filter by the Advisor who submitted them, Coordinator decision, settlement option, or settlement status."
       backTo="/home"
       backLabel="Home"
       wide
@@ -129,9 +129,9 @@ export default function CoordinatorExtraHoursRequestsPage() {
               setStudentIdSearch(event.target.value.trim());
               setSearchFeedback("");
             }}
-            placeholder="e.g. 64-12345"
-            pattern="[0-9]{2}-[0-9]{5}"
-            title="Enter a full student ID in XX-XXXXX format."
+            placeholder="e.g. 61- or 61-12345"
+            pattern="[0-9\-]+"
+            title="Enter all or part of a student ID using digits and hyphens."
             maxLength={8}
           />
         </label>
