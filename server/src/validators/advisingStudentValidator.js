@@ -127,6 +127,18 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirements 76 and 77: group numbers are optional so one component can
+  // change independently; the service validates the final complete selection.
+  validateAdvisingCourseSlotsBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).max(Number.MAX_SAFE_INTEGER).strict().required(),
+      lectureGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
+      tutorialGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
+      labGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
+    }).or("lectureGroupNumber", "tutorialGroupNumber", "labGroupNumber").required(),
+    "body"
+  ),
   // Requirement 60: the season is checked against the draft term by the server;
   // who added the project and when are server-owned.
   validateAddBachelorProjectBody: runValidation(
@@ -221,6 +233,16 @@ module.exports = {
       previousAttemptReference: Joi.string().max(120).allow(null, "").optional(),
     }).required(),
     "body"
+  ),
+  // Requirement 78: component type is explicit so one activity group is removed at a time.
+  validateRemoveAdvisingCourseSlotParams: runValidation(
+    Joi.object({
+      studentId: studentId.required(),
+      courseId: objectId.required(),
+      componentType: Joi.string().valid("LECTURE", "TUTORIAL", "LAB").required(),
+    }).required(),
+    "params",
+    "Invalid advising course slot identifier."
   ),
   validateAdvisingCourseParams: runValidation(
     Joi.object({

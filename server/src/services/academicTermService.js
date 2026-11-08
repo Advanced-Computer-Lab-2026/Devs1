@@ -25,8 +25,9 @@ const getAllAcademicTerms = async () => {
   return await AcademicTerm.find().sort({ termStartDate: -1 });
 };
 
-const getAcademicTermById = async (termId) => {
-  const term = await AcademicTerm.findById(termId);
+const getAcademicTermById = async (termId, session = null) => {
+  const query = AcademicTerm.findById(termId);
+  const term = await (session ? query.session(session) : query);
   if (!term) {
     const error = new Error("Academic term not found.");
     error.statusCode = 404;

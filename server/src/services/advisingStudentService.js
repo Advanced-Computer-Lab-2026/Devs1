@@ -13,6 +13,9 @@ const SchedulingPreference = require("../models/SchedulingPreference");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
 const BachelorOffering = require("../models/BachelorOffering");
+const { findValidationIssues } = require("./advisingScheduleProcessingService");
+const { COMPONENTS: SLOT_COMPONENTS, rowsForGroup, updateGroupSeatCount, releaseEntrySeatCounts } = require("./advisingSlotCapacityService");
+const { timeToMinutes, overlaps } = require("../utils/timetable");
 const { getCurrentActiveAcademicTerm, getAcademicTermById } = require("./academicTermService");
 const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
 const { verifyAdvisingDeadline, getDeadlineStatus } = require("./deadlineService");
@@ -184,6 +187,7 @@ const ADVISING_REASONS = {
 };
 
 const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
+const withAdvisingSession = (query, session) => (session ? query.session(session) : query);
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -704,7 +708,7 @@ const createAdvisingDraft = async (viewer, studentId, academicTermId) => {
 // reserves capacity; course selection applies its own scheduling constraints.
 // Requirement 71: share the exact eligibility inputs with the add operation,
 // so selecting a displayed course still rechecks current server-side data.
-const loadAdvisingCourseContext = async (viewer, studentId, academicTermId) => {
+const loadAdvisingCourseContext = async (viewer, studentId, academicTermId, session = null) => {
   if (!["ADVISOR", "COORDINATOR"].includes(viewer?.role)) {
     throw httpError(403, "Only Advisors and Coordinators can view eligible advising courses.");
   }
@@ -715,33 +719,32 @@ const loadAdvisingCourseContext = async (viewer, studentId, academicTermId) => {
     throw httpError(400, "A valid academic term identifier is required.");
   }
 
-  const staff = await User.findById(viewer.id).select("role accountStatus").lean();
+  const staff = await withAdvisingSession(User.findById(viewer.id).select("role accountStatus"), session).lean();
   if (!staff || staff.accountStatus !== "ACTIVE" || staff.role !== viewer.role) {
     throw httpError(403, "An active Advisor or Coordinator account is required.");
   }
   if (viewer.role === "ADVISOR") {
-    const advisor = await Advisor.exists({ user: staff._id, advisingSystemStatus: "ACTIVE" });
+    const advisor = await withAdvisingSession(Advisor.exists({ user: staff._id, advisingSystemStatus: "ACTIVE" }), session);
     if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
   }
 
   // Reuse the advising directory's access scope: active staff may view any
   // advising student, including one assigned to another Advisor.
-  const student = await Student.findOne({ studentId, studentType: "ADVISING" })
-    .populate("user", "role accountStatus").lean();
+  const student = await withAdvisingSession(Student.findOne({ studentId, studentType: "ADVISING" })
+    .populate("user", "role accountStatus"), session).lean();
   if (!student || student.user?.role !== "STUDENT") {
     throw httpError(404, `No advising student with ID ${studentId} was found.`);
   }
-  const term = await getAcademicTermById(academicTermId);
+  const term = await getAcademicTermById(academicTermId, session);
   const [records, removals, offerings, schedule] = await Promise.all([
-    AcademicRecord.find({ student: student._id })
+    withAdvisingSession(AcademicRecord.find({ student: student._id })
       .populate("academicTerm", "academicYear season")
-      .populate("course", "code name courseType creditHours offeringSeasons")
-      .lean(),
-    MandatoryCourseRemovalRequest.find({ student: student._id, status: { $in: ["APPROVED", "PENDING"] } })
-      .sort({ decidedAt: 1, submittedAt: 1 }).lean(),
-    CourseOffering.find({ academicTerm: term._id, publicationStatus: "PUBLISHED" })
-      .populate("course").lean(),
-    Schedule.findOne({ student: student._id, academicTerm: term._id }).lean(),
+      .populate("course", "code name courseType creditHours offeringSeasons"), session).lean(),
+    withAdvisingSession(MandatoryCourseRemovalRequest.find({ student: student._id, status: { $in: ["APPROVED", "PENDING"] } })
+      .sort({ decidedAt: 1, submittedAt: 1 }), session).lean(),
+    withAdvisingSession(CourseOffering.find({ academicTerm: term._id, publicationStatus: "PUBLISHED" })
+      .populate("course"), session).lean(),
+    withAdvisingSession(Schedule.findOne({ student: student._id, academicTerm: term._id }), session).lean(),
   ]);
   return { staff, student, term, records, removals, offerings, schedule };
 };
@@ -1137,7 +1140,19 @@ const getAdvisingCourseSlots = async (viewer, studentId, academicTermId, courseO
       courseOfferingId: String(offering._id),
       code: offering.course.code,
       name: offering.course.name,
+      lectureHours: Number(offering.course.lectureHours || 0),
+      tutorialHours: Number(offering.course.tutorialHours || 0),
+      labHours: Number(offering.course.labHours || 0),
     },
+    draftVersion: context.schedule?.version ?? null,
+    assignment: (() => {
+      const entry = (context.schedule?.entries || []).find((candidate) => String(candidate.courseOffering) === normalizedOfferingId);
+      return entry ? {
+        lectureGroupNumber: entry.lectureGroupNumber ?? null,
+        tutorialGroupNumber: entry.tutorialGroupNumber ?? null,
+        labGroupNumber: entry.labGroupNumber ?? null,
+      } : null;
+    })(),
     groups: (offering.groups || [])
       .map((group) => mapOfferingGroup(group, offering.groups, offering.eligibleGroups))
       .filter((group) => group.major === context.student.major),
@@ -1517,9 +1532,6 @@ const activatedExtraHoursByCourse = (requests, allowance) => {
   return hours;
 };
 
-// Requirement 80: readiness checks use the same reads in their transaction.
-const withAdvisingSession = (query, session) => (session ? query.session(session) : query);
-
 // Requirement 73: share the same approval relationships with course addition.
 // Invalid legacy records cannot activate hours or break a read-only summary.
 const loadValidatedExtraHoursApprovals = async ({ student, term, session }) => {
@@ -1658,8 +1670,14 @@ const validateDraftCoursesForReview = async (context) => {
   }
 
   const mandatoryCourses = buildMandatoryCourseSelection(context);
+  // Requirement 80: an unavailable offering does not waive a mandatory
+  // current-season course. Keep selection-order rules separate from final
+  // completeness, excluding courses already being repeated in registration.
+  const requiredMandatoryIds = new Set(getMandatoryCourseCandidates(records, context.removals, context.term)
+    .candidates.filter((course) => course.offeredThisTerm && !course.inCurrentRegistration)
+    .map((course) => course.courseId));
   for (const course of mandatoryCourses) {
-    if (course.selectable && !course.inDraft) {
+    if ((course.selectable || requiredMandatoryIds.has(course.courseId)) && !course.inDraft) {
       issues.push({ type: "MANDATORY_COURSE_MISSING", message: `${course.code}: the mandatory course must be included before student review.` });
     }
   }
@@ -1856,6 +1874,226 @@ const addEligibleAdvisingCourse = (viewer, studentId, input) =>
 const addMandatoryAdvisingCourse = (viewer, studentId, input) =>
   addDraftCourse(viewer, studentId, input, { mandatory: true });
 
+// Requirements 76 and 77: assign or change a selected course's activity groups.
+// Schedule edits and every repeated meeting-row seat update commit together.
+const assignAdvisingCourseSlots = async (viewer, studentId, courseId, input = {}) => {
+  const { academicTerm, version } = input;
+  if (typeof courseId !== "string" || !/^[0-9a-fA-F]{24}$/.test(courseId) ||
+      typeof academicTerm !== "string" || !/^[0-9a-fA-F]{24}$/.test(academicTerm) ||
+      !Number.isSafeInteger(version) || version < 1 || !Number.isSafeInteger(version + 1)) {
+    throw httpError(400, "A valid course, academic term and draft version are required.");
+  }
+
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm, session);
+      const { student, term, schedule, staff } = context;
+      const selection = courseSelectionSummary(context);
+      if (!schedule || schedule.scheduleType !== "ADVISING") throw httpError(404, "The advising draft was not found.");
+      if (!selection.canAddCourses) throw httpError(409, selection.message);
+      if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload the eligible courses before changing course slots.");
+      const courseKey = courseId.toLowerCase();
+      const index = schedule.entries.findIndex((entry) => String(entry.course) === courseKey);
+      if (index < 0) throw httpError(404, "This course is not in the draft schedule.");
+      const currentEntry = schedule.entries[index];
+      const offering = context.offerings.find((candidate) => String(candidate._id) === String(currentEntry.courseOffering));
+      if (!offering?.course || String(offering.course._id) !== courseKey ||
+          String(offering.academicTerm) !== String(term._id) || offering.publicationStatus !== "PUBLISHED") {
+        throw httpError(409, "The selected course offering is no longer published for this academic term.");
+      }
+      const warnings = buildCurriculumWarnings(offering.course, offering.groups, offering.eligibleGroups);
+      if (warnings.length) throw httpError(409, `${offering.course.code} has an inconsistent offering. ${warnings.join(" ")}`);
+
+      const nextEntry = { ...currentEntry };
+      for (const { field } of SLOT_COMPONENTS) {
+        if (!Object.hasOwn(input, field)) continue;
+        nextEntry[field] = input[field] == null ? undefined : Number(input[field]);
+      }
+      const rowsByType = new Map();
+      for (const component of SLOT_COMPONENTS) {
+        const hours = Number(offering.course[`${component.type.toLowerCase()}Hours`] || 0);
+        const number = nextEntry[component.field];
+        if (!(hours > 0)) {
+          if (number != null) throw httpError(400, `${offering.course.code} has no ${component.type.toLowerCase()} hours, so that group must be empty.`);
+          rowsByType.set(component.type, []);
+          continue;
+        }
+        if (!Number.isInteger(Number(number)) || Number(number) < 1 || Number(number) > 999) {
+          throw httpError(400, `${offering.course.code} requires a valid ${component.type.toLowerCase()} group.`);
+        }
+        const rows = rowsForGroup(offering, student.major, component.type, number);
+        const expectedRows = Math.ceil(hours / 2);
+        if (!rows.length || rows.length < expectedRows) {
+          throw httpError(409, `${offering.course.code} ${component.type.toLowerCase()} group ${number} does not contain all required meetings.`);
+        }
+        rowsByType.set(component.type, rows);
+      }
+      const tutorialRows = rowsByType.get("TUTORIAL") || [];
+      if (tutorialRows.some((row) => Number(row.lectureGroupNumber) !== Number(nextEntry.lectureGroupNumber))) {
+        throw httpError(409, `${offering.course.code} tutorial group ${nextEntry.tutorialGroupNumber} must belong to lecture group ${nextEntry.lectureGroupNumber}.`);
+      }
+      if (Number(offering.course.tutorialHours || 0) > 0 && Number(offering.course.labHours || 0) > 0 &&
+          Number(nextEntry.tutorialGroupNumber) !== Number(nextEntry.labGroupNumber)) {
+        throw httpError(409, `${offering.course.code} tutorial and lab groups must be paired.`);
+      }
+
+      const candidateMeetings = [...rowsByType.values()].flat();
+      for (let first = 0; first < candidateMeetings.length; first += 1) {
+        const left = candidateMeetings[first];
+        const leftStart = timeToMinutes(left.startTime);
+        const leftEnd = timeToMinutes(left.endTime);
+        if (leftStart === null || leftEnd === null) throw httpError(409, `${offering.course.code} has a selected slot with invalid times.`);
+        for (const right of candidateMeetings.slice(first + 1)) {
+          if (String(left._id) === String(right._id) || String(left.day).toUpperCase() !== String(right.day).toUpperCase()) continue;
+          const rightStart = timeToMinutes(right.startTime);
+          const rightEnd = timeToMinutes(right.endTime);
+          if (rightStart === null || rightEnd === null) throw httpError(409, `${offering.course.code} has a selected slot with invalid times.`);
+          if (overlaps({ start: leftStart, end: leftEnd }, { start: rightStart, end: rightEnd })) {
+            throw httpError(409, `${offering.course.code} selected groups overlap on ${left.day}.`);
+          }
+        }
+      }
+
+      const entries = schedule.entries.map((entry, entryIndex) => entryIndex === index ? nextEntry : entry);
+      const proposedSchedule = { ...schedule, entries };
+      const scheduleForClashCheck = proposedSchedule.bachelorProject?.offering &&
+          !bachelorProjectTakenInTerm(proposedSchedule, term)
+        ? { ...proposedSchedule, bachelorProject: { ...proposedSchedule.bachelorProject, offering: undefined } }
+        : proposedSchedule;
+      const clashes = (await findValidationIssues(scheduleForClashCheck, student, session))
+        .filter((issue) => issue.type === "CLASH");
+      if (clashes.length) throw httpError(409, clashes.map((issue) => issue.message).join(" "));
+
+      for (const component of SLOT_COMPONENTS) {
+        const before = currentEntry[component.field] == null ? null : Number(currentEntry[component.field]);
+        const after = nextEntry[component.field] == null ? null : Number(nextEntry[component.field]);
+        if (before === after || after === null) continue;
+        for (const row of rowsByType.get(component.type) || []) {
+          const reserved = await updateGroupSeatCount({ offeringId: offering._id, row, session, delta: 1 });
+          if (!reserved) throw httpError(409, `The selected ${component.type.toLowerCase()} group is now full. Reload the available slots and try another group.`);
+        }
+      }
+      for (const component of SLOT_COMPONENTS) {
+        const before = currentEntry[component.field] == null ? null : Number(currentEntry[component.field]);
+        const after = nextEntry[component.field] == null ? null : Number(nextEntry[component.field]);
+        if (before === null || before === after) continue;
+        for (const row of rowsForGroup(offering, student.major, component.type, before)) {
+          await updateGroupSeatCount({ offeringId: offering._id, row, session, delta: -1 });
+        }
+      }
+
+      await new Schedule({ ...schedule, entries, version: version + 1, lastUpdatedBy: staff._id }).validate();
+      const updated = await Schedule.findOneAndUpdate({
+        _id: schedule._id, student: student._id, academicTerm: term._id,
+        scheduleType: "ADVISING", status: "DRAFT", version,
+      }, {
+        $set: { entries, lastUpdatedBy: staff._id },
+        $inc: { version: 1 },
+      }, { new: true, runValidators: true, session });
+      if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before changing course slots.");
+      result = {
+        course: { courseId: courseKey, code: offering.course.code, name: offering.course.name },
+        assignment: {
+          lectureGroupNumber: updated.entries[index].lectureGroupNumber ?? null,
+          tutorialGroupNumber: updated.entries[index].tutorialGroupNumber ?? null,
+          labGroupNumber: updated.entries[index].labGroupNumber ?? null,
+        },
+        draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
+        message: SLOT_COMPONENTS.some(({ field }) => currentEntry[field] != null)
+          ? "Course slot assignment updated successfully."
+          : "Course slots assigned successfully.",
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
+};
+
+// Requirement 78: remove one assigned activity group from an open advising draft.
+// The draft version and all repeated meeting-row capacity releases commit together.
+const removeAdvisingCourseSlot = async (viewer, studentId, courseId, componentType, input = {}) => {
+  const { academicTerm, version } = input || {};
+  const component = SLOT_COMPONENTS.find((item) => item.type === componentType);
+  if (!component || typeof courseId !== "string" || !/^[0-9a-fA-F]{24}$/.test(courseId) ||
+      typeof academicTerm !== "string" || !/^[0-9a-fA-F]{24}$/.test(academicTerm) ||
+      !Number.isSafeInteger(version) || version < 1 || !Number.isSafeInteger(version + 1)) {
+    throw httpError(400, "A valid course, slot type, academic term and draft version are required.");
+  }
+
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm, session);
+      const { student, term, schedule, staff } = context;
+      if (!schedule || schedule.scheduleType !== "ADVISING") throw httpError(404, "The advising draft was not found.");
+      const selection = courseSelectionSummary(context);
+      if (!selection.canAddCourses) throw httpError(409, selection.message);
+      if (schedule.version !== version) {
+        throw httpError(409, "The draft has changed. Reload the eligible courses before removing a slot.");
+      }
+
+      const courseKey = courseId.toLowerCase();
+      const index = schedule.entries.findIndex((entry) => String(entry.course) === courseKey);
+      if (index < 0) throw httpError(404, "This course is not in the draft schedule.");
+      const currentEntry = schedule.entries[index];
+      const groupNumber = currentEntry[component.field];
+      if (groupNumber == null) {
+        throw httpError(409, `No ${component.type.toLowerCase()} slot is assigned to this course.`);
+      }
+
+      const entries = schedule.entries.map((entry, entryIndex) => entryIndex === index
+        ? { ...entry, [component.field]: undefined }
+        : entry);
+      await new Schedule({
+        ...schedule,
+        entries,
+        version: version + 1,
+        lastUpdatedBy: staff._id,
+      }).validate();
+
+      const updated = await Schedule.findOneAndUpdate({
+        _id: schedule._id,
+        student: student._id,
+        academicTerm: term._id,
+        scheduleType: "ADVISING",
+        status: "DRAFT",
+        version,
+      }, {
+        $set: { entries, lastUpdatedBy: staff._id },
+        $inc: { version: 1 },
+      }, { new: true, runValidators: true, session });
+      if (!updated) {
+        throw httpError(409, "The draft has changed. Reload the eligible courses before removing a slot.");
+      }
+
+      await releaseEntrySeatCounts({
+        entries: [{ courseOffering: currentEntry.courseOffering, [component.field]: groupNumber }],
+        major: student.major,
+        session,
+      });
+      const course = await withAdvisingSession(Course.findById(currentEntry.course).select("code name"), session).lean();
+      if (!course) throw httpError(409, "The selected course no longer exists and must be corrected.");
+
+      result = {
+        message: `${component.type.charAt(0)}${component.type.slice(1).toLowerCase()} slot removed successfully.`,
+        course: { courseId: courseKey, code: course.code, name: course.name },
+        removedSlot: { componentType: component.type, groupNumber: Number(groupNumber) },
+        draft: {
+          ...courseSelectionSummary({ ...context, schedule: updated }).draft,
+          registeredCreditHours: updated.registeredCreditHours,
+        },
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
+};
+
 // Requirement 72: remove only a selected non-mandatory course from an open
 // advising draft, then recalculate hours and advance its optimistic version.
 const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
@@ -1912,19 +2150,42 @@ const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
     version: version + 1,
     lastUpdatedBy: staff._id,
   }).validate();
-  const updated = await Schedule.findOneAndUpdate({
-    _id: schedule._id,
-    student: student._id,
-    academicTerm: term._id,
-    scheduleType: "ADVISING",
-    status: "DRAFT",
-    version,
-  }, {
-    $set: { entries, registeredCreditHours, lastUpdatedBy: staff._id },
-    $inc: { version: 1 },
-  }, { new: true, runValidators: true });
-  if (!updated) {
-    throw httpError(409, "The draft has changed. Reload the eligible courses before removing a course.");
+  let updated;
+  const hasAssignedGroups = SLOT_COMPONENTS.some(({ field }) => entry[field] != null);
+  if (hasAssignedGroups) {
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        updated = await Schedule.findOneAndUpdate({
+          _id: schedule._id,
+          student: student._id,
+          academicTerm: term._id,
+          scheduleType: "ADVISING",
+          status: "DRAFT",
+          version,
+        }, {
+          $set: { entries, registeredCreditHours, lastUpdatedBy: staff._id },
+          $inc: { version: 1 },
+        }, { new: true, runValidators: true, session });
+        if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before removing a course.");
+        await releaseEntrySeatCounts({ entries: [entry], major: student.major, session });
+      });
+    } finally {
+      await session.endSession();
+    }
+  } else {
+    updated = await Schedule.findOneAndUpdate({
+      _id: schedule._id,
+      student: student._id,
+      academicTerm: term._id,
+      scheduleType: "ADVISING",
+      status: "DRAFT",
+      version,
+    }, {
+      $set: { entries, registeredCreditHours, lastUpdatedBy: staff._id },
+      $inc: { version: 1 },
+    }, { new: true, runValidators: true });
+    if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before removing a course.");
   }
   const removedCourse = courseById.get(courseId.toLowerCase());
   return {
@@ -2141,6 +2402,8 @@ module.exports = {
   createAdvisingDraft,
   getEligibleAdvisingCourses,
   getAdvisingCourseSlots,
+  assignAdvisingCourseSlots,
+  removeAdvisingCourseSlot,
   addEligibleAdvisingCourse,
   addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,

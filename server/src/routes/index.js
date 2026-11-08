@@ -17,6 +17,7 @@ const scheduleActivityRoutes = require("./scheduleActivityRoutes");
 
 const apiRoutes = [
   ["/api/schedule-activities", scheduleActivityRoutes],
+  ["/api/calendar", require("./calendarRoutes")],
   ["/api/slot-change-requests", slotChangeRoutes],
   ["/api/financial-records", financialRecordRoutes],
   ["/api/auth", authRoutes],

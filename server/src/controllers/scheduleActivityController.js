@@ -48,7 +48,7 @@ const exportCsv = async (req, res) => {
 // Requirement 123: all advising students' processing and reopening history.
 const getScheduleHistory = async (req, res) => {
   try {
-    res.status(200).json(await listScheduleHistory());
+    res.status(200).json(await listScheduleHistory(req.validated?.query || req.query));
   } catch (error) {
     respondWithError(res, error);
   }
@@ -57,7 +57,7 @@ const getScheduleHistory = async (req, res) => {
 // Requirement 123: one advising student's history.
 const getStudentHistory = async (req, res) => {
   try {
-    res.status(200).json(await getStudentScheduleHistory(req.params.studentId));
+    res.status(200).json(await getStudentScheduleHistory(req.params.studentId, req.validated?.query || req.query));
   } catch (error) {
     respondWithError(res, error);
   }

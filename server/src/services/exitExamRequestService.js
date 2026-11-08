@@ -52,11 +52,30 @@ const getMyExitExamRequests = async (viewer, options = {}) => {
   const student = await requireAdvisingStudent(viewer);
   const { page, limit } = paginationFor(options);
   const filter = { student: student._id };
-  const [requests, total] = await Promise.all([
-    ExitExamRequest.find(filter).select("status failedCourse responseNote submittedAt decidedAt")
-      .sort({ submittedAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit).lean(),
-    ExitExamRequest.countDocuments(filter),
-  ]);
+  // Requirement 115: page IDs and count share one input set while submissions
+  // arrive. Keep full responses outside the facet's combined result limit.
+  let snapshot;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const [selection] = await ExitExamRequest.aggregate([
+      { $match: filter },
+      { $project: { _id: 1, submittedAt: 1 } },
+      { $facet: {
+        rows: [{ $sort: { submittedAt: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit }],
+        total: [{ $count: "count" }],
+      } },
+    ]);
+    const ids = (selection?.rows || []).map((row) => row._id);
+    const selected = ids.length ? await ExitExamRequest.find({ ...filter, _id: { $in: ids } })
+      .select("status failedCourse responseNote submittedAt decidedAt").lean() : [];
+    // Retry an external deletion/ownership change without disclosing another
+    // student's request or returning a contradictory page.
+    if (selected.length !== ids.length) continue;
+    const byId = new Map(selected.map((request) => [String(request._id), request]));
+    snapshot = { requests: ids.map((id) => byId.get(String(id))), total: selection?.total?.[0]?.count || 0 };
+    break;
+  }
+  if (!snapshot) throw httpError(409, "Your exit-exam requests changed while loading. Refresh to see the latest requests.");
+  const { requests, total } = snapshot;
   const courseIds = [...new Set(requests.map((request) => referenceId(request.failedCourse)).filter(Boolean))];
   const courses = courseIds.length ? await Course.find({ _id: { $in: courseIds } }).select("code name").lean() : [];
   const courseById = new Map(courses.map((course) => [String(course._id), course]));

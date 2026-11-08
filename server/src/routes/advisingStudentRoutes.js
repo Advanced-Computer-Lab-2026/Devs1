@@ -7,6 +7,8 @@ const {
   getAdvisingSummary,
   createStudentDraft,
   getStudentAdvisingCourseSlots,
+  saveStudentDraftCourseSlots,
+  removeStudentDraftCourseSlot,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,
@@ -51,6 +53,8 @@ const {
   validateEligibleAdvisingCoursesQuery,
   validateAddAdvisingCourseBody,
   validateRemoveAdvisingCourseBody,
+  validateRemoveAdvisingCourseSlotParams,
+  validateAdvisingCourseSlotsBody,
   validateMandatoryRemovalRequestBody,
   validateAdvisingCourseParams,
   validateExtraHoursRequestBody,
@@ -70,8 +74,8 @@ const {
 const router = express.Router();
 const { listMyPaymentHistory } = require("../controllers/paymentHistoryController");
 const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
-const { listMyAcceptedGraduationPlans } = require("../controllers/graduationPlanController");
-const { validateMyGraduationPlansQuery } = require("../validators/graduationPlanValidator");
+const { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, listMyAdvisorPlans, getAdvisorPlanDetail, deleteDraft } = require("../controllers/graduationPlanController");
+const { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody, validateGraduationPlanIdParams } = require("../validators/graduationPlanValidator");
 const { listMyExitExamRequests } = require("../controllers/exitExamRequestController");
 const { validateMyExitExamRequestsQuery } = require("../validators/exitExamRequestValidator");
 const {
@@ -86,6 +90,22 @@ router.use(authMiddleware);
 
 // Requirement 114: registered before student-ID routes; no student selector is accepted.
 router.get("/me/graduation-plans", requireRole("STUDENT"), validateMyGraduationPlansQuery, listMyAcceptedGraduationPlans);
+
+// Advisors can see all of their own drafts and submitted graduation plans.
+router.get("/graduation-plans", requireRole("ADVISOR"), requireActiveAdvisor, listMyAdvisorPlans);
+router.get("/graduation-plans/:planId", requireRole("ADVISOR"), requireActiveAdvisor, validateGraduationPlanIdParams, getAdvisorPlanDetail);
+router.delete("/graduation-plans/:planId", requireRole("ADVISOR"), requireActiveAdvisor, validateGraduationPlanIdParams, deleteDraft);
+
+// Requirement 103: Advisors build and privately save plans for advising students.
+router.get(
+  "/:studentId/graduation-plan",
+  requireRole("ADVISOR"), requireActiveAdvisor, validateAdvisingStudentParams, getBuilder
+);
+router.put(
+  "/:studentId/graduation-plan",
+  requireRole("ADVISOR"), requireActiveAdvisor, validateAdvisingStudentParams,
+  validateSaveGraduationPlanBody, saveBuilderPlan
+);
 
 // Requirement 115: own history only, before the student-ID routes.
 router.get("/me/exit-exam-requests", requireRole("STUDENT"), validateMyExitExamRequestsQuery, listMyExitExamRequests);
@@ -314,6 +334,26 @@ router.post(
   validateAdvisingStudentParams,
   validateMandatoryRemovalRequestBody,
   createRemovalRequest
+);
+
+// Requirements 76 and 77: assign or change the selected course's slot groups.
+router.patch(
+  "/:studentId/draft-schedule/courses/:courseId/slots",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingCourseParams,
+  validateAdvisingCourseSlotsBody,
+  saveStudentDraftCourseSlots
+);
+
+// Requirement 78: remove one assigned lecture, tutorial or lab group from a draft.
+router.delete(
+  "/:studentId/draft-schedule/courses/:courseId/slots/:componentType",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateRemoveAdvisingCourseSlotParams,
+  validateRemoveAdvisingCourseBody,
+  removeStudentDraftCourseSlot
 );
 
 // Requirement 72: remove only a selected non-mandatory course from a draft.

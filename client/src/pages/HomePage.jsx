@@ -25,6 +25,7 @@ export default function HomePage() {
   const effectiveStudentType = user?.studentType || studentType;
   const isAdministrator = user.role === "ADMINISTRATOR";
   const isAdvisingStaff = user.role === "ADVISOR" || user.role === "COORDINATOR";
+  const isAdvisor = user.role === "ADVISOR";
   const isCoordinator = user.role === "COORDINATOR";
   const isStudent = user.role === "STUDENT";
 
@@ -72,6 +73,12 @@ export default function HomePage() {
         ) : null}
         {isCoordinator ? (
           <div className="admin-action-card">
+            <div><h3>Graduation Plans</h3><p>Search and review submitted plans, then accept them or return them to the Advisor with a response note.</p></div>
+            <Link to="/coordinator/graduation-plans" className="admin-nav-button">View Plans <span>→</span></Link>
+          </div>
+        ) : null}
+        {isCoordinator ? (
+          <div className="admin-action-card">
             <div><h3>Extra-hours requests</h3><p>Review requests and filter them by requesting Advisor, decision, settlement option, and settlement status.</p></div>
             <Link to="/coordinator/extra-hours-requests" className="admin-nav-button">View Requests <span>→</span></Link>
           </div>
@@ -100,6 +107,7 @@ export default function HomePage() {
         <div className="admin-action-card"><div><h3>My Notifications</h3><p>View your in-app notifications and mark them as read.</p></div><Link to="/notifications" className="admin-nav-button">View Notifications <span>→</span></Link></div>
         {isAdministrator && <div className="admin-action-card"><div><h3>Academic Terms & Deadlines</h3><p>Create new terms, adjust teaching dates, and configure advising/schedule-swap deadlines.</p></div><Link to="/admin/terms" className="admin-nav-button">Manage Terms <span>→</span></Link></div>}
         {isAdvisingStaff && <div className="admin-action-card"><div><h3>Advising Students</h3><p>See every advising student with their assigned advisor, workflow status and what is blocking their schedule.</p></div><Link to="/advising/students" className="admin-nav-button">View Students <span>→</span></Link></div>}
+        {isAdvisor && <div className="admin-action-card"><div><h3>Graduation Plans</h3><p>Manage your private drafts and track every plan you have submitted for review.</p></div><Link to="/advising/graduation-plans" className="admin-nav-button">View Plans <span>→</span></Link></div>}
         {isAdvisingStaff && <div className="admin-action-card"><div><h3>Slot-Change Requests</h3><p>Search and review advising-student slot-change requests by student ID, full name, or course code.</p></div><Link to="/advising/slot-change-requests" className="admin-nav-button">View Requests <span>→</span></Link></div>}
         {isStudent && <div className="admin-action-card"><div><h3>My Academic History</h3><p>Review your completed courses and grades, current courses and remaining courses, and download your transcript as a PDF.</p></div><Link to="/my/academic-history" className="admin-nav-button">View History <span>→</span></Link></div>}
         {isStudent && effectiveStudentType === "ADVISING" && <div className="admin-action-card"><div><h3>My Wallet</h3><p>View your wallet balance, refund credits, payment debits, and transaction history.</p></div><Link to="/my/wallet" className="admin-nav-button">View Wallet <span>→</span></Link></div>}

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import HistoryBackLink from "../components/HistoryBackLink";
 import { ADMIN_ROLE } from "./courseOfferingConstants";
 import "./courseOffering.css";
 
@@ -14,9 +15,9 @@ export default function AdminPageShell({ eyebrow, title, description, actions, b
     return (
       <main className="home-shell">
         <header className="home-header">
-          <Link className="page-back-button" to={backTo}>
+          <HistoryBackLink className="page-back-button" to={backTo}>
             <span aria-hidden="true">←</span>{backLabel}
-          </Link>
+          </HistoryBackLink>
           <Link className="home-brand" to="/home">
             <BrandMark />
             <span>University Schedule<br /><strong>Management System</strong></span>
@@ -36,9 +37,9 @@ export default function AdminPageShell({ eyebrow, title, description, actions, b
   return (
     <main className="home-shell">
       <header className="home-header">
-        <Link className="page-back-button" to={backTo}>
+        <HistoryBackLink className="page-back-button" to={backTo}>
           <span aria-hidden="true">←</span>{backLabel}
-        </Link>
+        </HistoryBackLink>
         <Link className="home-brand" to="/home">
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>

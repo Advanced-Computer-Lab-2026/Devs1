@@ -22,13 +22,15 @@ const calendarConnectionSchema = new mongoose.Schema(
 
     accessToken: {
       type: String,
-      required: true,
+      required() { return (this.status || this.get?.("status")) === "CONNECTED"; },
       select: false,
+      match: /^v1:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$/,
     },
 
     refreshToken: {
       type: String,
       select: false,
+      match: /^v1:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$/,
     },
 
     tokenExpiresAt: {
@@ -61,9 +63,19 @@ const calendarConnectionSchema = new mongoose.Schema(
     lastSynchronizedAt: {
       type: Date,
     },
+    authorizationVersion: { type: Number, default: 0, min: 0 },
+    syncOwner: { type: String, select: false },
+    syncLockUntil: { type: Date, select: false },
   },
   {
     timestamps: true,
+    toJSON: { transform(_doc, value) {
+      delete value.accessToken;
+      delete value.refreshToken;
+      delete value.syncOwner;
+      delete value.syncLockUntil;
+      return value;
+    } },
   }
 );
 

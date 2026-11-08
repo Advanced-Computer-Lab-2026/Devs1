@@ -135,6 +135,8 @@ body:not(:has(.academic-terms-page, .course-catalogue-page)) {
 .home-brand:visited {
   color: var(--ui-text);
   text-decoration: none;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .home-header-actions {

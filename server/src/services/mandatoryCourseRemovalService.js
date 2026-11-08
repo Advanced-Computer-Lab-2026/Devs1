@@ -6,6 +6,7 @@ const Course = require("../models/Course");
 const Schedule = require("../models/Schedule");
 const AcademicRecord = require("../models/AcademicRecord");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const { releaseEntrySeatCounts } = require("./advisingSlotCapacityService");
 const { getMandatoryCourseCandidates } = require("./advisingStudentService");
 const { compareAttempts, isPassingGrade } = require("./gpaService");
 const { notifyCoordinatorsOnMandatoryCourseRemoval } = require("./notificationService");
@@ -420,6 +421,8 @@ const decideMandatoryCourseRemoval = async (viewer, requestId, decision) => {
         }).session(session);
 
         for (const schedule of schedules) {
+          const removedEntries = schedule.entries.filter((entry) => String(entry.course) === String(request.course));
+          await releaseEntrySeatCounts({ entries: removedEntries, major: student.major, session });
           schedule.entries = schedule.entries.filter((entry) => String(entry.course) !== String(request.course));
           schedule.registeredCreditHours = schedule.entries.reduce((total, entry) => total + entry.creditHours, 0);
           schedule.status = "DRAFT";

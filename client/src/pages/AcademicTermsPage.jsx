@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
 import {
   getAcademicTerms,
   createAcademicTerm,
@@ -388,7 +388,7 @@ export default function AcademicTermsPage() {
 
       <div className="admin-header-row">
         <div>
-          <Link to="/home" className="back-link">← Back to Overview</Link>
+          <HistoryBackLink to="/home" className="back-link">← Back to Overview</HistoryBackLink>
           <h1 className="admin-title">Academic Term Management</h1>
           <p className="admin-subtitle">
             Define terms, teaching intervals, course registration windows, advising deadlines, and schedule swap deadlines.

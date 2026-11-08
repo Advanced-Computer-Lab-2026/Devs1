@@ -302,6 +302,7 @@
 .schedule-processing-confirm p { margin: 0; }
 
 /* Requirement 80: review actions use the existing theme in both modes. */
+.schedule-processing-panel { overflow-wrap: anywhere; }
 .schedule-processing-panel .secondary-button {
   background: var(--ui-panel-raised);
   color: var(--ui-text);
@@ -335,3 +336,9 @@
 .schedule-history-processed { background: rgba(86, 199, 160, .15); color: #2f9e7a; }
 .schedule-history-reopened { background: rgba(234, 179, 8, .15); color: #ca8a04; }
 .student-schedule-history { margin-top: 18px; }
+.schedule-history-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
+.schedule-history-filters label { display: grid; gap: 7px; min-width: 145px; color: var(--ui-text); }
+.schedule-history-filters input, .schedule-history-filters select { min-height: 42px; max-width: 100%; padding: 9px 11px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); font: inherit; }
+.schedule-history-filters p { flex-basis: 100%; margin: 0; }
+.schedule-history-filters .schedule-history-search { flex: 1 1 100%; min-width: 0; }
+.schedule-history-search input { width: 100%; }

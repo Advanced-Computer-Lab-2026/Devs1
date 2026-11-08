@@ -6,6 +6,8 @@ const {
   createAdvisingDraft,
   getEligibleAdvisingCourses,
   getAdvisingCourseSlots,
+  assignAdvisingCourseSlots,
+  removeAdvisingCourseSlot,
   addEligibleAdvisingCourse,
   addMandatoryAdvisingCourse,
   removeAdvisingDraftCourse,
@@ -140,6 +142,43 @@ const getStudentAdvisingCourseSlots = async (req, res) => {
     if (!error.statusCode) console.error("Failed to load advising course slots:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to load available course slots.",
+    });
+  }
+};
+
+// Requirements 76 and 77: return the committed slot selection and updated draft version.
+const saveStudentDraftCourseSlots = async (req, res) => {
+  try {
+    const result = await assignAdvisingCourseSlots(
+      req.user,
+      req.params.studentId,
+      req.params.courseId,
+      req.body
+    );
+    res.status(200).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to assign advising course slots:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to assign course slots.",
+    });
+  }
+};
+
+// Requirement 78: acknowledge removal after the draft and capacity update commit.
+const removeStudentDraftCourseSlot = async (req, res) => {
+  try {
+    const result = await removeAdvisingCourseSlot(
+      req.user,
+      req.params.studentId,
+      req.params.courseId,
+      req.params.componentType,
+      req.body
+    );
+    res.status(200).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to remove an advising course slot:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to remove the assigned course slot.",
     });
   }
 };
@@ -381,6 +420,8 @@ module.exports = {
   getAdvisingSummary,
   createStudentDraft,
   getStudentAdvisingCourseSlots,
+  saveStudentDraftCourseSlots,
+  removeStudentDraftCourseSlot,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,

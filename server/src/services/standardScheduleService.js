@@ -38,9 +38,9 @@ const assignedCountKey = (offeringId, type, major, groupNumber) =>
 const legacyAssignedCountKey = (offeringId, type, groupNumber) =>
   `${offeringId}|${type}|${Number(groupNumber)}`;
 
-// Rebuild the stored count from processed student schedules. A replacement is
-// supplied while assigning/reassigning one student, so the capacity check uses
-// the proposed schedule before any of the transaction's writes are committed.
+// Rebuild counts from every schedule that currently holds a group selection.
+// Advising drafts reserve their selected seats too, so a standard-schedule
+// assignment must preserve those reservations while checking the replacement.
 const synchronizeOfferingAssignedCounts = async ({
   academicTermId,
   offeringIds,
@@ -57,7 +57,6 @@ const synchronizeOfferingAssignedCounts = async ({
 
   let scheduleQuery = Schedule.find({
     academicTerm: academicTermId,
-    status: "PROCESSED",
     "entries.courseOffering": { $in: uniqueOfferingIds },
   }).select(
     "student entries.courseOffering entries.lectureGroupNumber entries.tutorialGroupNumber entries.labGroupNumber"
