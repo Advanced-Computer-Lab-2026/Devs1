@@ -26,6 +26,8 @@ let replSet;
 const startDb = async () => {
   replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
   await mongoose.connect(replSet.getUri("slot_change_suite"));
+  // Finish auto-index creation before seed() drops this disposable database.
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
 };
 
 const stopDb = async () => {

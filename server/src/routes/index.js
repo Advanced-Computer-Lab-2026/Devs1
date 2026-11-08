@@ -15,6 +15,7 @@ const bachelorOfferingRoutes = require("./bachelorOfferingRoutes");
 const slotChangeRoutes = require("./slotChangeRoutes");
 
 const apiRoutes = [
+  ["/api/calendar", require("./calendarRoutes")],
   ["/api/slot-change-requests", slotChangeRoutes],
   ["/api/financial-records", financialRecordRoutes],
   ["/api/auth", authRoutes],

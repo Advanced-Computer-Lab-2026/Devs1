@@ -13,7 +13,7 @@ const { startProbationWarningJob } = require("./services/probationWarningService
 const app = express();
 
 
-app.use(cors());
+app.use(cors(require("./middleware/corsOptions")));
 // The limit is raised above the 100kb default so a full course catalogue CSV
 // (requirement 128) can be uploaded. CSV is sent as a JSON string, so the body
 // is slightly larger than the file itself.
