@@ -7,15 +7,23 @@ const validateMyGraduationPlansQuery = runValidation(Joi.object({
   limit: Joi.number().integer().min(1).max(50).default(10),
 }).required(), "query");
 
+const planTerms = Joi.array().items(Joi.object({
+  academicTerm: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
+  courses: Joi.array().items(Joi.object({
+    courseId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
+    viaExitExam: Joi.boolean().default(false),
+  }).unknown(false)).required(),
+}).unknown(false)).required();
+
 const validateSaveGraduationPlanBody = runValidation(Joi.object({
   action: Joi.string().valid("DRAFT", "SUBMIT").required(),
-  terms: Joi.array().items(Joi.object({
-    academicTerm: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
-    courses: Joi.array().items(Joi.object({
-      courseId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
-      viaExitExam: Joi.boolean().default(false),
-    }).unknown(false)).required(),
-  }).unknown(false)).required(),
+  terms: planTerms,
+}).unknown(false).required(), "body");
+
+const validateGraduationExitExamBody = runValidation(Joi.object({
+  courseId: objectId.required(),
+  reason: Joi.string().trim().max(2000).required(),
+  terms: planTerms.max(3),
 }).unknown(false).required(), "body");
 
 const validateGraduationPlanIdParams = runValidation(Joi.object({
@@ -43,6 +51,7 @@ const validateCoordinatorGraduationDecisionBody = runValidation(Joi.object({
 module.exports = {
   validateMyGraduationPlansQuery,
   validateSaveGraduationPlanBody,
+  validateGraduationExitExamBody,
   validateGraduationPlanIdParams,
   validateCoordinatorGraduationPlansQuery,
   validateCoordinatorGraduationDecisionBody,

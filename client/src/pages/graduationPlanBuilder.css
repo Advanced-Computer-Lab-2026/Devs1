@@ -24,11 +24,11 @@
 .graduation-course-card.is-remaining:active { cursor: grabbing; }
 .graduation-course-card.is-read-only { cursor: default; }
 .graduation-course-card > strong { padding-right: 20px; font-size: .87rem; letter-spacing: .015em; }
-.graduation-course-card > span { font-size: .79rem; line-height: 1.35; }
-.graduation-course-card > small { color: var(--ui-muted); font-size: .68rem; line-height: 1.35; }
+.graduation-course-card > span, .graduation-course-card-details > span { font-size: .79rem; line-height: 1.35; }
+.graduation-course-card > small, .graduation-course-card-details > small { color: var(--ui-muted); font-size: .68rem; line-height: 1.35; }
 .graduation-course-card.is-placed { min-height: 102px; padding: 11px; }
-.graduation-course-remove { display: grid; flex: none; width: 24px; height: 24px; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ui-muted); font-size: 1.2rem; cursor: pointer; }
-.graduation-course-remove:hover { background: color-mix(in srgb, var(--ui-text) 10%, transparent); color: var(--ui-text); }
+.graduation-course-remove { display: grid; width: 24px; height: 24px; align-self: end; justify-self: end; padding: 0; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ui-muted); cursor: pointer; }
+.graduation-course-remove:hover { color: #b83342; }
 .graduation-course-card.is-prerequisite-invalid { border: 2px solid #e15b62; }
 .graduation-course-card .graduation-prereq-warning { color: #ff858b; font-weight: 700; }
 .graduation-exam-selection { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 10px; border: 1px solid var(--ui-accent); border-radius: 8px; color: var(--ui-text); font-size: .78rem; }
@@ -326,6 +326,16 @@
   scrollbar-width: none;
 }
 
+.graduation-course-strip:has(.is-editable),
+.graduation-course-strip-viewport:has(.is-editable) {
+  flex: 1;
+}
+
+.graduation-editor-table .graduation-builder-placed-grid:has(.is-editable) {
+  height: 100%;
+  align-items: stretch;
+}
+
 .graduation-editor-table .graduation-builder-placed-grid::-webkit-scrollbar {
   display: none;
 }
@@ -387,6 +397,25 @@
 
 .graduation-editor-table .graduation-course-card.is-placed > :not(.graduation-course-card-heading) {
   contain: inline-size;
+}
+
+.graduation-editor-table .graduation-course-card.is-editable {
+  display: grid;
+  min-width: min(124px, 100%);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.graduation-course-card.is-editable .graduation-course-card-heading {
+  grid-column: 1 / -1;
+}
+
+.graduation-course-card-details {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
 }
 
 .graduation-editor-table .graduation-builder-hours {
@@ -469,6 +498,27 @@
 
 .graduation-editor-exam-dialog .modal-footer {
   flex-wrap: wrap;
+}
+
+.graduation-exam-request-form {
+  display: grid;
+  gap: 10px;
+}
+
+.graduation-exam-request-form label {
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.graduation-exam-request-form textarea {
+  width: 100%;
+  padding: 10px;
+  resize: vertical;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  font: inherit;
 }
 
 .graduation-plan-preview-dialog {

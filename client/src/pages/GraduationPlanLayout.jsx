@@ -117,21 +117,31 @@ export function GraduationPlanSeason({ term, className = "", dropLabel, creditSu
   );
 }
 
-export function GraduationPlanCourseCard({ course, className, onRemove, invalid, children, ...dragHandlers }) {
+export function GraduationPlanCourseCard({ course, className, onRemove, prerequisiteWarning, children, ...dragHandlers }) {
+  const details = <>
+    <span>{course.name}</span>
+    {prerequisiteWarning ? <small className="graduation-prereq-warning">{prerequisiteWarning}</small> : null}
+    {children}
+  </>;
+
   return (
-    <article className={`graduation-course-card ${className}${invalid ? " is-prerequisite-invalid" : ""}`} {...dragHandlers}>
+    <article className={`graduation-course-card ${className}${onRemove ? " is-editable" : ""}${prerequisiteWarning ? " is-prerequisite-invalid" : ""}`} {...dragHandlers}>
       <div className="graduation-course-card-heading">
         <strong>{course.code}</strong>
-        {onRemove ? (
-          <button className="graduation-course-remove" type="button" aria-label={`Remove ${course.code} from plan`} onClick={onRemove}>×</button>
-        ) : null}
         <span className="graduation-course-credits" title="Credit hours">
           {formatHours(course.creditHours)}<span className="visually-hidden"> credit hours</span>
         </span>
       </div>
-      <span>{course.name}</span>
-      {invalid ? <small className="graduation-prereq-warning">Prerequisite must be planned earlier</small> : null}
-      {children}
+      {onRemove ? (
+        <>
+          <div className="graduation-course-card-details">{details}</div>
+          <button className="graduation-course-remove" type="button" aria-label={`Remove ${course.code} from plan`} onClick={onRemove}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7" />
+            </svg>
+          </button>
+        </>
+      ) : details}
     </article>
   );
 }

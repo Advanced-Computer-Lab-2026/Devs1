@@ -50,7 +50,8 @@
 
 .advisor-plan-block .advisor-plans-table-wrap,
 .graduation-editor-scroll,
-.graduation-course-strip-viewport {
+.graduation-course-strip-viewport,
+.graduation-course-card-details {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ui-accent) 80%, var(--ui-panel-raised)) var(--ui-panel);
 }

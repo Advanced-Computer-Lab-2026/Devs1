@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
-import { getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
+import { getGraduationPlanBuilder, requestGraduationExitExam, saveGraduationPlan } from "../api/graduationPlanApi";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatHours } from "./advisingFormat";
 import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanHeader, GraduationPlanSeason } from "./GraduationPlanLayout";
@@ -18,6 +18,9 @@ export default function GraduationPlanBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [pendingAction, setPendingAction] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [examReason, setExamReason] = useState("");
+  const [examRequestError, setExamRequestError] = useState("");
+  const [requestingExam, setRequestingExam] = useState(false);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
   const exitExamDialog = useRef(null);
   const saving = pendingAction !== null;
@@ -64,11 +67,10 @@ export default function GraduationPlanBuilderPage() {
     isSeasonEligible(course, term) && (totalsByTerm[term.id] || 0) + course.creditHours <= term.creditHourLimit
   ).map((term) => term.id);
 
-  const isPrerequisiteInvalid = (course) => {
-    const termId = assignments[course.courseId];
-    if (!termId) return false;
+  const unmetPrerequisites = (course, termId = assignments[course.courseId]) => {
+    if (!termId) return [];
     const courseTermIndex = workspace.terms.findIndex((term) => term.id === termId);
-    return course.prerequisites.some((prerequisite) => {
+    return course.prerequisites.filter((prerequisite) => {
       if (prerequisite.completed) return false;
       const prereqTermId = assignments[prerequisite.courseId];
       return !prereqTermId || workspace.terms.findIndex((term) => term.id === prereqTermId) >= courseTermIndex;
@@ -115,7 +117,7 @@ export default function GraduationPlanBuilderPage() {
       return;
     }
     if (action === "SUBMIT" && Object.values(assignments).some((termId) => !termId)) return;
-    if (action === "SUBMIT" && Object.keys(assignments).some((courseId) => isPrerequisiteInvalid(coursesById.get(courseId)))) {
+    if (action === "SUBMIT" && Object.keys(assignments).some((courseId) => unmetPrerequisites(coursesById.get(courseId)).length > 0)) {
       setFeedback({ text: "Resolve the prerequisite order warnings before submitting.", type: "error" });
       return;
     }
@@ -149,6 +151,12 @@ export default function GraduationPlanBuilderPage() {
   const examCandidate = remainingCourses.length === 1 && !exitExamCourse ? remainingCourses[0] : null;
   const canUseExam = Boolean(examCandidate?.status === "FAILED" && workspace.terms.length &&
     workspace.approvedExitExams.some((exam) => exam.courseId === examCandidate.courseId));
+  const examPending = examCandidate && workspace.pendingExitExamCourseIds?.includes(examCandidate.courseId);
+  const canRepeatExamCandidate = examCandidate && validTermIds(examCandidate).some((termId) =>
+    unmetPrerequisites(examCandidate, termId).length === 0
+  );
+  const canRequestExam = Boolean(examCandidate?.status === "FAILED" && workspace.terms.length &&
+    !canUseExam && !examPending && !canRepeatExamCandidate);
 
   const endCourseDrag = () => {
     setDraggingId("");
@@ -167,6 +175,33 @@ export default function GraduationPlanBuilderPage() {
     setExitExamCourse(examCandidate.courseId);
     setFeedback({ text: "", type: "" });
     exitExamDialog.current.close();
+  };
+
+  const openExitExamDialog = () => {
+    setExamReason("");
+    setExamRequestError("");
+    exitExamDialog.current.showModal();
+  };
+
+  const submitExitExamRequest = async (event) => {
+    event.preventDefault();
+    const reason = examReason.trim();
+    if (!canRequestExam || requestingExam || readOnly || saving || !reason) return;
+    setRequestingExam(true);
+    setExamRequestError("");
+    try {
+      const { data } = await requestGraduationExitExam(studentId, examCandidate.courseId, reason, buildPayload());
+      setWorkspace((current) => ({
+        ...current,
+        pendingExitExamCourseIds: [...(current.pendingExitExamCourseIds || []), data.courseId],
+      }));
+      setFeedback({ text: data.message, type: "success" });
+      exitExamDialog.current.close();
+    } catch (error) {
+      setExamRequestError(getApiErrorMessage(error, "Unable to submit the exit exam request."));
+    } finally {
+      setRequestingExam(false);
+    }
   };
 
   return (
@@ -234,15 +269,18 @@ export default function GraduationPlanBuilderPage() {
                           endCourseDrag();
                         }}
                       >
-                        {termCourses.map((course) => (
-                          <GraduationPlanCourseCard
-                            key={course.courseId}
-                            course={course}
-                            className="is-placed"
-                            onRemove={readOnly ? undefined : () => removeCourse(course.courseId)}
-                            invalid={isPrerequisiteInvalid(course)}
-                          />
-                        ))}
+                        {termCourses.map((course) => {
+                          const missing = unmetPrerequisites(course).map((prerequisite) => prerequisite.code).join(", ");
+                          return (
+                            <GraduationPlanCourseCard
+                              key={course.courseId}
+                              course={course}
+                              className="is-placed"
+                              onRemove={readOnly ? undefined : () => removeCourse(course.courseId)}
+                              prerequisiteWarning={missing ? `Required earlier: ${missing}` : ""}
+                            />
+                          );
+                        })}
                       </GraduationPlanSeason>
                     );
                   })}
@@ -283,8 +321,12 @@ export default function GraduationPlanBuilderPage() {
               {!remainingCourses.length ? <p className="graduation-builder-empty">Every remaining course is placed.</p> : null}
             </div>
             {!readOnly ? <footer className="graduation-editor-exam-action">
-              <button className="secondary-button" type="button" disabled={!examCandidate || saving} onClick={() => exitExamDialog.current.showModal()}>
-                Use approved exit exam <span aria-hidden="true">→</span>
+              {examPending ? <p className="graduation-builder-status">Exit exam request pending review.</p> : null}
+              {!canUseExam && !examPending && examCandidate?.status === "FAILED" && canRepeatExamCandidate ? (
+                <p className="graduation-builder-status">This course can still be repeated in a future term.</p>
+              ) : null}
+              <button className="secondary-button" type="button" disabled={(!canUseExam && !canRequestExam) || saving || requestingExam} onClick={openExitExamDialog}>
+                {canUseExam ? "Use approved exit exam" : "Request exit exam"} <span aria-hidden="true">→</span>
               </button>
             </footer> : null}
           </> : null}
@@ -299,16 +341,30 @@ export default function GraduationPlanBuilderPage() {
         onConfirm={clearPlan}
         onCancel={() => setConfirmClear(false)}
       />
-      <dialog className="modal-content graduation-editor-exam-dialog" ref={exitExamDialog} aria-labelledby="graduation-exam-heading">
-        <h2 className="modal-title" id="graduation-exam-heading">Use an approved exit exam</h2>
+      <dialog className="modal-content graduation-editor-exam-dialog" ref={exitExamDialog} aria-labelledby="graduation-exam-heading"
+        onCancel={(event) => { if (requestingExam) event.preventDefault(); }}>
+        <h2 className="modal-title" id="graduation-exam-heading">{canUseExam ? "Use an approved exit exam" : "Exit Exam Request Form"}</h2>
         {examCandidate ? <p><strong>{examCandidate.code}</strong> · {examCandidate.name}</p> : null}
-        <p className="modal-description">
-          {canUseExam ? "Use the approved exit exam for this remaining course." : "An approved exam for a failed course and a future academic term are required."}
-        </p>
-        <div className="modal-footer">
-          <button className="secondary-button" type="button" onClick={() => exitExamDialog.current.close()}>Cancel</button>
-          <button className="primary-button" type="button" disabled={!canUseExam || readOnly || saving} onClick={useApprovedExam}>Use approved exam</button>
-        </div>
+        {canUseExam ? <>
+          <p className="modal-description">Use the approved exit exam for this remaining course.</p>
+          <div className="modal-footer">
+            <button className="secondary-button" type="button" onClick={() => exitExamDialog.current.close()}>Cancel</button>
+            <button className="primary-button" type="button" onClick={useApprovedExam}>Use approved exam</button>
+          </div>
+        </> : (
+          <form className="graduation-exam-request-form" onSubmit={submitExitExamRequest}>
+            <label htmlFor="graduation-exam-reason">Reason for requesting the exit exam</label>
+            <textarea id="graduation-exam-reason" rows={4} maxLength={2000} required
+              value={examReason} onChange={(event) => setExamReason(event.target.value)} disabled={requestingExam} />
+            {examRequestError ? <p className="feedback feedback-error" role="alert">{examRequestError}</p> : null}
+            <div className="modal-footer">
+              <button className="secondary-button" type="button" disabled={requestingExam} onClick={() => exitExamDialog.current.close()}>Cancel</button>
+              <button className="primary-button" type="submit" disabled={!canRequestExam || !examReason.trim() || requestingExam}>
+                {requestingExam ? "Submitting…" : "Submit request"}
+              </button>
+            </div>
+          </form>
+        )}
       </dialog>
     </main>
   );
