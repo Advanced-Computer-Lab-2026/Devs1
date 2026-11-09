@@ -55,6 +55,8 @@ export const getCoordinatorGraduationPlan = (planId) =>
   api.get(`/api/coordinator/graduation-plans/${encodeURIComponent(planId)}`);
 export const decideCoordinatorGraduationPlan = (planId, status, responseNote) =>
   api.patch(`/api/coordinator/graduation-plans/${encodeURIComponent(planId)}/decision`, { status, responseNote });
+export const decideCoordinatorGraduationExitExam = (planId, decision) =>
+  api.patch(`/api/coordinator/graduation-plans/${encodeURIComponent(planId)}/exit-exam/decision`, decision);
 
 export const getStudentScheduleHistory = (studentId, filters = {}) =>
   api.get(`/api/coordinator/students/${encodeURIComponent(studentId)}/schedule-history`, { params: filters });

@@ -9,6 +9,7 @@ const {
   getCoordinatorGraduationPlans,
   getCoordinatorGraduationPlan,
   decideCoordinatorGraduationPlan,
+  decideCoordinatorGraduationExitExam,
 } = require("../services/graduationPlanService");
 
 // Requirement 114: only the authenticated student's accepted plan projection.
@@ -132,6 +133,18 @@ const decideCoordinatorPlan = async (req, res) => {
   }
 };
 
+const decideCoordinatorExitExam = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.status(200).json(await decideCoordinatorGraduationExitExam(req.user, req.params.planId, req.validated.body));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to decide graduation plan exit exam:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to save the exit exam decision.",
+    });
+  }
+};
+
 module.exports = {
   listMyAcceptedGraduationPlans,
   getBuilder,
@@ -143,4 +156,5 @@ module.exports = {
   listCoordinatorPlans,
   getCoordinatorPlan,
   decideCoordinatorPlan,
+  decideCoordinatorExitExam,
 };

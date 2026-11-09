@@ -51,7 +51,7 @@ function StudentTable({ students, onDelete, showEmpty }) {
     <PlanTable
       headingId="advisor-drafts-heading"
       columns={["ID", "Name", "Updated", "Operations"]}
-      emptyMessage={showEmpty && !students.length ? "No advising students are currently assigned to you." : ""}
+      emptyMessage={showEmpty && !students.length ? "No assigned advising students in semester 8 or above have an unsubmitted plan." : ""}
     >
       {students.map((student) => <tr key={student.id}>
         <td className="advisor-plans-id">{student.studentId}</td>

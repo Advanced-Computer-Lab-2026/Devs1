@@ -18,7 +18,12 @@
 .graduation-builder-drop-hint { align-self: center; margin: auto; padding: 8px; color: var(--ui-muted); font-size: .82rem; }
 .graduation-builder-hours { align-self: flex-end; margin-top: 9px; color: var(--ui-accent); font-size: .72rem; font-weight: 700; }
 .graduation-builder-hours span { color: var(--ui-muted); font-weight: 500; }
-.graduation-builder-course-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.graduation-builder-course-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 10px;
+}
 .graduation-course-card { position: relative; display: flex; min-width: 0; flex-direction: column; gap: 5px; padding: 13px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel-raised); color: var(--ui-text); overflow-wrap: anywhere; }
 .graduation-course-card.is-remaining { cursor: grab; }
 .graduation-course-card.is-remaining:active { cursor: grabbing; }
@@ -27,7 +32,7 @@
 .graduation-course-card > span, .graduation-course-card-details > span { font-size: .79rem; line-height: 1.35; }
 .graduation-course-card > small, .graduation-course-card-details > small { color: var(--ui-muted); font-size: .68rem; line-height: 1.35; }
 .graduation-course-card.is-placed { min-height: 102px; padding: 11px; }
-.graduation-course-remove { display: grid; width: 24px; height: 24px; align-self: end; justify-self: end; padding: 0; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ui-muted); cursor: pointer; }
+.graduation-course-remove { display: grid; flex: none; width: 24px; height: 24px; margin-inline-start: auto; padding: 0; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ui-muted); cursor: pointer; }
 .graduation-course-remove:hover { color: #b83342; }
 .graduation-course-card.is-prerequisite-invalid { border: 2px solid #e15b62; }
 .graduation-course-card .graduation-prereq-warning { color: #ff858b; font-weight: 700; }
@@ -61,6 +66,82 @@
   font-size: .7rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
+}
+
+:where(main.graduation-builder-page) .graduation-course-card {
+  --course-card-outline: #25bdd1;
+  border-color: var(--course-card-outline);
+  border-radius: 20px;
+  background: #fff;
+  color: #142426;
+}
+
+.graduation-builder-course-list .graduation-course-card {
+  gap: 1px;
+}
+
+.graduation-builder-course-list .graduation-course-card-heading > strong {
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+
+.graduation-course-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+
+.graduation-course-offering {
+  min-width: 0;
+  font-size: .68rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.graduation-course-prerequisites {
+  margin-top: 7px;
+  color: #436367;
+  font-size: .68rem;
+  line-height: 1.35;
+}
+
+.graduation-course-prerequisites ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graduation-course-offering,
+.graduation-course-prerequisites li {
+  padding: 2px 6px;
+  border: 1px solid var(--course-card-outline);
+  border-radius: 999px;
+  color: #12616f;
+}
+
+:where(main.graduation-builder-page) .graduation-course-card .graduation-prereq-warning {
+  color: #9c2838;
+}
+
+:where(main.graduation-builder-page) .graduation-course-credits {
+  border: 1px solid var(--course-card-outline);
+  color: #12616f;
+}
+
+.graduation-course-offering,
+:where(main.graduation-builder-page) .graduation-course-credits {
+  background: #c0eef57a;
+}
+
+:where(main.graduation-builder-page) .graduation-course-remove:hover {
+  /* border-color: #b83342;
+  background: #fbe9eb; */
+  color: #9c2838;
 }
 
 @media (max-width: 980px) {
@@ -266,6 +347,14 @@
   border-radius: 0;
 }
 
+main.graduation-builder-page .graduation-editor-table .graduation-builder-term {
+  --placed-card-min-height: 124px;
+  grid-template-rows: auto;
+  height: auto;
+  /* Include the course area's vertical padding and the row border. */
+  min-height: calc(var(--placed-card-min-height) + 13px);
+}
+
 .graduation-editor-table .graduation-builder-term.is-drop-valid {
   background: color-mix(in srgb, var(--ui-accent) 16%, var(--ui-panel-raised));
 }
@@ -326,13 +415,7 @@
   scrollbar-width: none;
 }
 
-.graduation-course-strip:has(.is-editable),
-.graduation-course-strip-viewport:has(.is-editable) {
-  flex: 1;
-}
-
-.graduation-editor-table .graduation-builder-placed-grid:has(.is-editable) {
-  height: 100%;
+main.graduation-builder-page .graduation-editor-table .graduation-builder-placed-grid {
   align-items: stretch;
 }
 
@@ -390,9 +473,15 @@
   width: max-content;
   min-width: min(100px, 100%);
   max-width: min(152px, 100%);
-  min-height: 0;
+  height: 70%;
   gap: 3px;
   padding: 6px 8px;
+  border-color: #25bdd1;
+}
+
+main.graduation-builder-page .graduation-editor-table .graduation-course-card.is-placed {
+  height: auto;
+  min-height: var(--placed-card-min-height);
 }
 
 .graduation-editor-table .graduation-course-card.is-placed > :not(.graduation-course-card-heading) {
@@ -400,22 +489,35 @@
 }
 
 .graduation-editor-table .graduation-course-card.is-editable {
-  display: grid;
   min-width: min(124px, 100%);
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1px;
 }
 
 .graduation-course-card.is-editable .graduation-course-card-heading {
-  grid-column: 1 / -1;
+  line-height: 1.15;
+}
+
+.graduation-course-card.is-editable .graduation-course-card-meta {
+  margin-bottom: 10px;
+}
+
+.graduation-course-card.is-editable .graduation-course-credits {
+  width: auto;
+  min-width: 22px;
+  height: 22px;
+  padding-inline: 2px;
+  font-size: .65rem;
 }
 
 .graduation-course-card-details {
   display: flex;
-  min-height: 0;
   flex-direction: column;
   gap: 3px;
-  overflow-y: auto;
+}
+
+.graduation-course-card.is-editable .graduation-course-card-details > span {
+  font-size: .74rem;
+  line-height: 1.15;
 }
 
 .graduation-editor-table .graduation-builder-hours {
@@ -531,7 +633,7 @@
   max-height: calc(100dvh - 2 * var(--editor-gutter));
   margin: auto;
   padding: 12px;
-  overflow: hidden;
+  overflow-y: auto;
   border: 1px solid var(--ui-line);
   border-radius: 22px;
   color: var(--ui-text);
@@ -547,17 +649,20 @@
   background: rgba(15, 27, 53, .68);
 }
 
-.graduation-plan-preview-dialog .graduation-editor-layout {
-  flex: 1;
+.graduation-editor-layout.submitted-graduation-plan-details {
   height: auto;
   min-height: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(215px, .36fr);
+  grid-template-columns: minmax(0, 1fr) var(--submitted-plan-sidebar-width, minmax(215px, .36fr));
   grid-template-rows: minmax(0, 1fr);
   grid-template-areas: "plan sidebar";
   gap: 10px;
 }
 
-.graduation-plan-preview-dialog .graduation-editor-plan {
+.graduation-plan-preview-dialog .submitted-graduation-plan-details {
+  flex: 1;
+}
+
+.submitted-graduation-plan-details .graduation-editor-plan {
   grid-area: plan;
 }
 
@@ -569,13 +674,23 @@
   gap: 10px;
 }
 
+.graduation-plan-preview-dialog .graduation-plan-preview-sidebar {
+  grid-template-rows: max-content minmax(max-content, 1fr);
+}
+
 .graduation-plan-preview-student {
   position: relative;
   isolation: isolate;
+  border-radius: var(--editor-radius);
+  background: var(--ui-panel);
+}
+
+.graduation-plan-preview-dialog .graduation-plan-preview-student {
+  background: transparent;
 }
 
 /* Draw the three curves as one path so their joins do not leave seams. */
-.graduation-plan-preview-student::before {
+.graduation-plan-preview-dialog .graduation-plan-preview-student::before {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -602,19 +717,96 @@
 }
 
 .graduation-plan-preview-exam {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 14px;
   border-radius: var(--editor-radius);
   background: var(--ui-panel);
 }
 
-.graduation-plan-preview-dialog .graduation-editor-body {
+.graduation-plan-preview-exam-courses {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.graduation-plan-preview-dialog .graduation-plan-preview-exam-courses {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+.graduation-plan-preview-exam-courses .graduation-course-card {
+  gap: 1px;
+}
+
+.graduation-plan-preview-exam-text {
+  margin: 8px 0 0;
+  color: var(--ui-soft);
+  font-size: .79rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.graduation-plan-preview-exam-text strong {
+  display: block;
+}
+
+.graduation-plan-preview-exam .advisor-plan-status {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 2px 7px;
+}
+
+.submitted-graduation-plan-details .graduation-editor-body {
   border-radius: var(--editor-radius);
 }
 
-.graduation-plan-preview-dialog .graduation-course-card.is-placed {
+.submitted-graduation-plan-details .graduation-editor-header + .graduation-editor-body {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.submitted-graduation-plan-details .graduation-course-card.is-placed {
   width: calc-size(max-content, size * 1.2);
   min-width: min(120px, 100%);
   max-width: min(182.4px, 100%);
+}
+
+.graduation-plan-preview-dialog .graduation-editor-table {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.graduation-plan-preview-dialog .graduation-builder-term-list {
+  flex: 1;
+  grid-auto-rows: minmax(108px, 1fr);
+}
+
+.graduation-plan-preview-dialog .graduation-editor-table .graduation-builder-term {
+  height: auto;
+}
+
+.graduation-plan-preview-dialog .graduation-course-strip,
+.graduation-plan-preview-dialog .graduation-course-strip-viewport {
+  flex: 1;
+}
+
+.graduation-plan-preview-dialog .graduation-course-strip-viewport {
+  display: flex;
+}
+
+.graduation-plan-preview-dialog .graduation-editor-table .graduation-builder-placed-grid {
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.graduation-plan-preview-dialog .graduation-editor-table .graduation-course-card.is-placed {
+  height: auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .graduation-plan-preview-dialog .graduation-editor-scroll {
@@ -652,14 +844,14 @@
 }
 
 @media (max-width: 680px) {
-  .graduation-plan-preview-dialog .graduation-editor-layout {
+  .graduation-editor-layout.submitted-graduation-plan-details {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "sidebar" "plan";
   }
 
-  .graduation-plan-preview-sidebar {
-    height: min(44dvh, 260px);
+  .graduation-plan-preview-dialog .submitted-graduation-plan-details {
+    grid-template-rows: auto minmax(180px, 1fr);
   }
 }
 

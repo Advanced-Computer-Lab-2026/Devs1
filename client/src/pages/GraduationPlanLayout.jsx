@@ -117,7 +117,12 @@ export function GraduationPlanSeason({ term, className = "", dropLabel, creditSu
   );
 }
 
-export function GraduationPlanCourseCard({ course, className, onRemove, prerequisiteWarning, children, ...dragHandlers }) {
+export function GraduationPlanCourseCard({ course, className, offeringLabel, onRemove, prerequisiteWarning, children, ...dragHandlers }) {
+  const credits = Number.isFinite(course.creditHours) ? (
+    <span className="graduation-course-credits" title="Credit hours">
+      {formatHours(course.creditHours)}<span className="visually-hidden"> credit hours</span>
+    </span>
+  ) : null;
   const details = <>
     <span>{course.name}</span>
     {prerequisiteWarning ? <small className="graduation-prereq-warning">{prerequisiteWarning}</small> : null}
@@ -126,21 +131,29 @@ export function GraduationPlanCourseCard({ course, className, onRemove, prerequi
 
   return (
     <article className={`graduation-course-card ${className}${onRemove ? " is-editable" : ""}${prerequisiteWarning ? " is-prerequisite-invalid" : ""}`} {...dragHandlers}>
+      {offeringLabel || onRemove ? (
+        <div className="graduation-course-card-meta">
+          {offeringLabel ? (
+            <small className="graduation-course-offering">
+              <span className="visually-hidden">Offered: </span>{offeringLabel}
+            </small>
+          ) : null}
+          {credits}
+          {onRemove ? (
+            <button className="graduation-course-remove" type="button" aria-label={`Remove ${course.code} from plan`} onClick={onRemove}>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="graduation-course-card-heading">
         <strong>{course.code}</strong>
-        <span className="graduation-course-credits" title="Credit hours">
-          {formatHours(course.creditHours)}<span className="visually-hidden"> credit hours</span>
-        </span>
+        {!offeringLabel && !onRemove ? credits : null}
       </div>
       {onRemove ? (
-        <>
-          <div className="graduation-course-card-details">{details}</div>
-          <button className="graduation-course-remove" type="button" aria-label={`Remove ${course.code} from plan`} onClick={onRemove}>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7" />
-            </svg>
-          </button>
-        </>
+        <div className="graduation-course-card-details">{details}</div>
       ) : details}
     </article>
   );

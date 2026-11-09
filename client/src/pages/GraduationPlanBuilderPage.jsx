@@ -71,7 +71,7 @@ export default function GraduationPlanBuilderPage() {
     if (!termId) return [];
     const courseTermIndex = workspace.terms.findIndex((term) => term.id === termId);
     return course.prerequisites.filter((prerequisite) => {
-      if (prerequisite.completed) return false;
+      if (prerequisite.completed || prerequisite.inProgress) return false;
       const prereqTermId = assignments[prerequisite.courseId];
       return !prereqTermId || workspace.terms.findIndex((term) => term.id === prereqTermId) >= courseTermIndex;
     });
@@ -107,13 +107,19 @@ export default function GraduationPlanBuilderPage() {
     return planned;
   };
 
+  const remainingCourses = (workspace?.remainingCourses || []).filter((course) =>
+    !assignments[course.courseId] && course.courseId !== exitExamCourse
+  );
+  const examCandidate = remainingCourses.length === 1 && !exitExamCourse ? remainingCourses[0] : null;
+  const canUseExam = Boolean(examCandidate?.status === "FAILED" && workspace.terms.length &&
+    workspace.approvedExitExams.some((exam) => exam.courseId === examCandidate.courseId));
+  const examPending = Boolean(examCandidate?.status === "FAILED" && workspace.terms.length &&
+    workspace.pendingExitExamCourseIds?.includes(examCandidate.courseId));
+
   const handleSave = async (action) => {
     if (saving || workspace?.plan?.status === "SUBMITTED") return;
-    const unassignedCount = (workspace?.remainingCourses || []).filter((course) =>
-      !assignments[course.courseId] && course.courseId !== exitExamCourse
-    ).length;
-    if (action === "SUBMIT" && unassignedCount > 0) {
-      setFeedback({ text: "Assign every remaining course before submitting, or select one approved exit exam.", type: "error" });
+    if (action === "SUBMIT" && remainingCourses.length && !examPending && !canUseExam) {
+      setFeedback({ text: "Assign every remaining course before submitting, or leave one failed course with a pending or approved exit exam request.", type: "error" });
       return;
     }
     if (action === "SUBMIT" && Object.values(assignments).some((termId) => !termId)) return;
@@ -141,17 +147,10 @@ export default function GraduationPlanBuilderPage() {
     }
   };
 
-  const remainingCourses = (workspace?.remainingCourses || []).filter((course) =>
-    !assignments[course.courseId] && course.courseId !== exitExamCourse
-  );
   const readOnly = workspace?.plan?.status === "SUBMITTED";
   const placedCount = Object.keys(assignments).length + (exitExamCourse ? 1 : 0);
   const draggedCourse = coursesById.get(draggingId);
   const dropTermIds = draggedCourse ? validTermIds(draggedCourse) : null;
-  const examCandidate = remainingCourses.length === 1 && !exitExamCourse ? remainingCourses[0] : null;
-  const canUseExam = Boolean(examCandidate?.status === "FAILED" && workspace.terms.length &&
-    workspace.approvedExitExams.some((exam) => exam.courseId === examCandidate.courseId));
-  const examPending = examCandidate && workspace.pendingExitExamCourseIds?.includes(examCandidate.courseId);
   const canRepeatExamCandidate = examCandidate && validTermIds(examCandidate).some((termId) =>
     unmetPrerequisites(examCandidate, termId).length === 0
   );
@@ -304,24 +303,33 @@ export default function GraduationPlanBuilderPage() {
               <span>Exit exam selected: <strong>{coursesById.get(exitExamCourse)?.code}</strong></span>
               {!readOnly ? <button type="button" onClick={() => setExitExamCourse("")}>Undo</button> : null}
             </div> : null}
-            <div className="graduation-builder-course-list graduation-editor-scroll" role="group" aria-label="Remaining course cards" tabIndex={0}>
-              {remainingCourses.map((course) => (
-                <GraduationPlanCourseCard className={readOnly ? "is-read-only" : "is-remaining"} key={course.courseId} course={course} draggable={!readOnly}
-                  onDragStart={(event) => {
-                    setDraggingId(course.courseId);
-                    event.dataTransfer.setData("text/plain", course.courseId);
-                    event.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragEnd={endCourseDrag}
-                >
-                  <small>Offered: {course.offeringSeasons.length ? course.offeringSeasons.join(" · ") : "All seasons"}</small>
-                  {course.prerequisites.length ? <small>Prerequisites: {course.prerequisites.map((item) => item.code).join(", ")}</small> : null}
-                </GraduationPlanCourseCard>
-              ))}
-              {!remainingCourses.length ? <p className="graduation-builder-empty">Every remaining course is placed.</p> : null}
+            <div className="graduation-editor-scroll" role="group" aria-label="Remaining course cards" tabIndex={0}>
+              <div className="graduation-builder-course-list">
+                {remainingCourses.map((course) => (
+                  <GraduationPlanCourseCard className={readOnly ? "is-read-only" : "is-remaining"} key={course.courseId} course={course} draggable={!readOnly}
+                    offeringLabel={course.offeringSeasons.length ? course.offeringSeasons.join(" · ") : "All seasons"}
+                    onDragStart={(event) => {
+                      setDraggingId(course.courseId);
+                      event.dataTransfer.setData("text/plain", course.courseId);
+                      event.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragEnd={endCourseDrag}
+                  >
+                    {course.prerequisites.length ? (
+                      <div className="graduation-course-prerequisites">
+                        <strong>Prerequisites:</strong>
+                        <ul role="list">
+                          {course.prerequisites.map((item) => <li key={item.courseId}>{item.code}</li>)}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </GraduationPlanCourseCard>
+                ))}
+                {!remainingCourses.length ? <p className="graduation-builder-empty">Every remaining course is placed.</p> : null}
+              </div>
             </div>
             {!readOnly ? <footer className="graduation-editor-exam-action">
-              {examPending ? <p className="graduation-builder-status">Exit exam request pending review.</p> : null}
+              {examPending ? <p className="graduation-builder-status">You can submit the plan while the exit exam request is under review.</p> : null}
               {!canUseExam && !examPending && examCandidate?.status === "FAILED" && canRepeatExamCandidate ? (
                 <p className="graduation-builder-status">This course can still be repeated in a future term.</p>
               ) : null}

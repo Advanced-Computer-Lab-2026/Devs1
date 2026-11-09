@@ -252,9 +252,6 @@ function AdvisingStudentDetail({ studentId }) {
             <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`}>
               Academic history
             </Link>
-            {isAdvisor ? <Link className="primary-button" to={`/advising/students/${studentId}/graduation-plan`}>
-              Graduation plan
-            </Link> : null}
             {student.schedule &&
             ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
               <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`}>
