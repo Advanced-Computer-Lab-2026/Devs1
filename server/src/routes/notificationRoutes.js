@@ -15,5 +15,10 @@ router.patch(
   validateNotificationParams,
   markNotificationAsReadController
 );
+router.post(
+  "/:notificationId/read",
+  validateNotificationParams,
+  markNotificationAsReadController
+);
 
 module.exports = router;

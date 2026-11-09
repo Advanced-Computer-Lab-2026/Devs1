@@ -186,7 +186,11 @@ export default function CoordinatorExtraHoursRequestsPage() {
             <option value="REFUNDED">Refunded</option>
           </select>
         </label>
-        <button className="extra-hours-clear-button" type="button" onClick={() => setFilters(initialFilters)}>
+        <button
+          className="extra-hours-clear-button"
+          type="button"
+          onClick={() => setFilters(initialFilters)}
+        >
           Clear filters
         </button>
       </div>
