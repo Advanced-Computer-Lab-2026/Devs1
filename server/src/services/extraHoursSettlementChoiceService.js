@@ -4,7 +4,6 @@ const Installment = require("../models/Installment");
 const Student = require("../models/Student");
 const User = require("../models/User");
 const mongoose = require("mongoose");
-const { notifyStudentOnDeferredCharge } = require("./notificationService");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -253,26 +252,10 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
         financialRecordId: String(financialRecord._id),
       };
     });
+    return result;
   } finally {
     await session.endSession();
   }
-
-  if (result && result.status === "DEFERRED_TO_NEXT_INSTALLMENT") {
-    try {
-      await notifyStudentOnDeferredCharge({
-        studentObjectId: student._id,
-        studentUserId: student.user,
-        studentId: student.studentId,
-        amount: result.amount,
-        deferredChargeReference: result.installment?.reference,
-        recordId: result.financialRecordId,
-      });
-    } catch (notifErr) {
-      console.error("Failed to notify student on deferred charge:", notifErr);
-    }
-  }
-
-  return result;
 };
 
 module.exports = {

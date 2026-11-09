@@ -6,14 +6,15 @@ export const listSlotChangeRequests = (params) =>
 export const getMySlotChangeRequests = () =>
   api.get("/api/slot-change-requests/me");
 
-export const createSlotChangeRequest = (data) =>
-  api.post("/api/slot-change-requests", data);
-
 export const getSlotChangeComparison = (requestId) =>
   api.get(`/api/slot-change-requests/${requestId}/comparison`);
 
 export const withdrawSlotChangeRequest = (requestId) =>
   api.post(`/api/slot-change-requests/${requestId}/withdraw`);
+
+// Requirement 40: { course, componentType, currentSlot, preferenceNote? }
+export const createSlotChangeRequest = (body) =>
+  api.post("/api/slot-change-requests", body);
 
 // Requirement 46: one request's full details (Advisor/Coordinator).
 export const getSlotChangeRequestDetails = (requestId) =>

@@ -10,7 +10,6 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { deriveWorkflow } = require("./advisingStudentService");
 const { sendAdvisorMembershipNotification } = require("./emailService");
-const { notifyAdvisorOnStudentAssignment } = require("./notificationService");
 const assignmentError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -254,8 +253,7 @@ const getAdvisorByEmail = async (email) => {
 const assignAdvisorToStudent = async (studentId, email, coordinatorId) => {
   const normalizedEmail = normalizeAdvisorEmail(email);
   const student = await Student.findOne({ studentId, studentType: "ADVISING" })
-    .select("_id studentId user")
-    .populate("user", "fullName");
+    .select("_id studentId");
   if (!student) {
     throw assignmentError(404, "Advising student not found.");
   }
@@ -279,7 +277,6 @@ const assignAdvisorToStudent = async (studentId, email, coordinatorId) => {
   // student never loses assignment history or ends up with two active advisors.
   const session = await AdvisorAssignment.startSession();
   let assignmentId;
-  let isNewAssignment = false;
   try {
     await session.withTransaction(async () => {
       const currentAssignment = await AdvisorAssignment.findOne({
@@ -313,24 +310,9 @@ const assignAdvisorToStudent = async (studentId, email, coordinatorId) => {
       });
       await newAssignment.save({ session });
       assignmentId = newAssignment._id;
-      isNewAssignment = true;
     });
   } finally {
     await session.endSession();
-  }
-
-  // Requirement 119: Advisor receives notification when assigned an advising student.
-  if (isNewAssignment) {
-    try {
-      await notifyAdvisorOnStudentAssignment({
-        advisorUserId: advisorUser._id,
-        studentId: student.studentId,
-        studentName: student.user?.fullName,
-        studentObjectId: student._id,
-      });
-    } catch (notifErr) {
-      console.error("Failed to dispatch advisor assignment notification:", notifErr);
-    }
   }
 
   return {

@@ -45,10 +45,7 @@ const listMy = async (req, res) => {
 
 const create = async (req, res) => {
   try {
-    const result = await createSlotChangeRequest(
-      req.user,
-      req.validated?.body || req.body
-    );
+    const result = await createSlotChangeRequest(req.user, req.validated.body);
     res.status(201).json(result);
   } catch (error) {
     respondWithError(res, error);
@@ -57,8 +54,7 @@ const create = async (req, res) => {
 
 const details = async (req, res) => {
   try {
-    const requestId = req.validated?.params?.requestId || req.params.requestId;
-    const result = await getSlotChangeRequestDetails(req.user, requestId);
+    const result = await getSlotChangeRequestDetails(req.user, req.validated.params.requestId);
     res.status(200).json(result);
   } catch (error) {
     respondWithError(res, error);
@@ -67,12 +63,8 @@ const details = async (req, res) => {
 
 const decide = async (req, res) => {
   try {
-    const requestId = req.validated?.params?.requestId || req.params.requestId;
-    const result = await decideSlotChangeRequest(
-      req.user,
-      requestId,
-      req.validated?.body || req.body
-    );
+    const requestId = req.validated.params.requestId;
+    const result = await decideSlotChangeRequest(req.user, requestId, req.validated.body);
     res.status(200).json(result);
   } catch (error) {
     respondWithError(res, error);
@@ -91,8 +83,7 @@ const withdraw = async (req, res) => {
 
 const compare = async (req, res) => {
   try {
-    const requestId = req.validated?.params?.requestId || req.params.requestId;
-    const result = await compareSlotChangeRequest(req.user, requestId);
+    const result = await compareSlotChangeRequest(req.user, req.validated.params.requestId);
     res.status(200).json(result);
   } catch (error) {
     respondWithError(res, error);
@@ -102,10 +93,10 @@ const compare = async (req, res) => {
 module.exports = {
   compare,
   withdraw,
-  create,
-  decide,
   list,
   listMy,
+  create,
+  decide,
   details,
 };
 

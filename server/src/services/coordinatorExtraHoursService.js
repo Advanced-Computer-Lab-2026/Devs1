@@ -4,7 +4,6 @@ const Course = require("../models/Course");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Student = require("../models/Student");
 const User = require("../models/User");
-const { notifyStudentOnExtraHoursDecision } = require("./notificationService");
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
@@ -14,11 +13,9 @@ const getExtraHoursRequests = async (filters = {}) => {
   const query = {};
 
   if (filters.studentId) {
-    const students = await Student.find({
-      studentId: new RegExp(escapeRegex(filters.studentId)),
-    }).select("_id").lean();
-    if (!students.length) return [];
-    query.student = { $in: students.map((student) => student._id) };
+    const student = await Student.findOne({ studentId: filters.studentId }).select("_id").lean();
+    if (!student) return [];
+    query.student = student._id;
   }
 
   if (filters.requestingAdvisor) {
@@ -192,10 +189,8 @@ const decideExtraHoursRequest = async (viewer, requestId, input = {}) => {
   }
 
   const session = await ExtraHoursRequest.startSession();
-  let studentObjectId = null;
-  let totalHours = null;
-  let result;
   try {
+    let result;
     await session.withTransaction(async () => {
       const coordinator = await User.findById(viewer.id)
         .select("role accountStatus")
@@ -210,8 +205,6 @@ const decideExtraHoursRequest = async (viewer, requestId, input = {}) => {
       if (request.requestStatus !== "OPEN" || request.decisionStatus !== "PENDING") {
         throw httpError(409, "This request has already been decided or withdrawn.");
       }
-      studentObjectId = request.student;
-      totalHours = request.totalRequestedHours;
 
       if (status === "APPROVED") await verifyExtraHoursRequestForApproval(request, session);
 
@@ -236,22 +229,6 @@ const decideExtraHoursRequest = async (viewer, requestId, input = {}) => {
         decidedAt: updated.decidedAt,
       };
     });
-
-    // Requirement 117: Advising student receives notification on extra-hours decision
-    if (result && studentObjectId) {
-      try {
-        await notifyStudentOnExtraHoursDecision({
-          studentObjectId,
-          requestId: result.requestId,
-          status: result.status,
-          requestedHours: totalHours,
-          decisionNote: result.responseNote,
-        });
-      } catch (notifErr) {
-        console.error("Failed to notify student on extra-hours decision:", notifErr);
-      }
-    }
-
     return result;
   } finally {
     await session.endSession();

@@ -84,9 +84,7 @@ const validateRemovalRequestListQuery = runValidation(
 // Requirements 85-86: search by student ID and filter using stored request state.
 const validateExtraHoursRequestListQuery = runValidation(
   Joi.object({
-    studentId: Joi.string().trim().max(8).pattern(/^[0-9-]+$/).allow("").messages({
-      "string.pattern.base": "Student ID search must contain only digits and hyphens.",
-    }),
+    studentId: studentId.trim().allow(""),
     requestingAdvisor: Joi.string().trim().min(1).max(120),
     decisionStatus: Joi.string().trim().uppercase().valid("PENDING", "APPROVED", "REJECTED"),
     settlementOption: Joi.string().trim().uppercase().valid("NOT_SELECTED", "WALLET", "GATEWAY", "DEFERRED"),

@@ -46,17 +46,17 @@ const main = async () => {
   const oldSecret = process.env.JWT_SECRET;
   const test = async (name, run) => { await run(); passed++; console.log(`PASS ${name}`); };
   try {
-    stub(Student, "find", (query) => {
+    stub(Student, "findOne", (query) => {
       studentQuery = query;
       if (lookupFails) throw new Error("Private database failure");
-      return queryResult(students.filter((student) => query.studentId.test(student.studentId)));
+      return queryResult(students.find((student) => student.studentId === query.studentId) || null);
     });
     stub(User, "find", () => queryResult([{ _id: "advisor-user" }]));
     stub(Advisor, "find", () => ({ distinct: async () => [ids.advisor] }));
     stub(ExtraHoursRequest, "find", (query) => {
       requestReads++;
       requestQuery = query;
-      const matches = rows.filter((row) => (!query.student || query.student.$in.includes(row.student)) &&
+      const matches = rows.filter((row) => (!query.student || row.student === query.student) &&
         (!query.decisionStatus || row.decisionStatus === query.decisionStatus) &&
         (!query.settlementStatus || row.settlementStatus === query.settlementStatus) &&
         (!query.settlementOption || row.settlementOption === query.settlementOption) &&
@@ -74,39 +74,23 @@ const main = async () => {
     await test("Joi accepts omitted, empty and whitespace-only search", () => {
       for (const query of [{}, { studentId: "" }, { studentId: "   " }]) assert.equal(validate(query).next, true);
     });
-    await test("Joi accepts trimmed prefixes, middle fragments and suffixes", () => {
-      for (const studentId of ["01-", "1-000", "00002", "01", " 01- "]) {
-        const result = validate({ studentId });
-        assert.equal(result.next, true);
-        assert.equal(result.req.validated.query.studentId, studentId.trim());
-      }
-    });
-    await test("Joi rejects oversized input, letters, regex, arrays, objects, null and numbers", () => {
-      for (const studentId of ["01-000001", "01-0000a", ".*", "01 00", 100001, null, ["01-00001"], { $ne: null }]) {
+    await test("Joi rejects malformed IDs, partial IDs, regex, arrays, objects, null and numbers", () => {
+      for (const studentId of ["1-00001", "01-0000", "01-000001", "01-0000a", ".*", "01", 100001, null, ["01-00001"], { $ne: null }]) {
         const result = validate({ studentId });
         assert.equal(result.status, 400); assert.equal(result.next, false);
         assert.equal(result.body.errors[0].field, "studentId");
       }
       assert.equal(validate({ studentId: "01-00001", injectedField: "bad" }).status, 400);
     });
-    await test("full student ID returns all that student's requests and excludes other students", async () => {
+    await test("exact student lookup returns all that student's requests and excludes other students", async () => {
       const result = await getExtraHoursRequests({ studentId: "01-00001" });
-      assert.deepEqual(studentQuery, { studentId: /01-00001/ });
-      assert.deepEqual(requestQuery, { student: { $in: [ids.first] } });
+      assert.deepEqual(studentQuery, { studentId: "01-00001" });
+      assert.deepEqual(requestQuery, { student: ids.first });
       assert.deepEqual(result.map((row) => row.id), ["request1", "request2"]);
       assert.ok(result.every((row) => row.student.studentId === "01-00001"));
     });
     await test("a different student returns only their requests", async () => {
       assert.deepEqual((await getExtraHoursRequests({ studentId: "01-00002" })).map((row) => row.id), ["request3"]);
-    });
-    await test("partial ID returns requests for every matching student", async () => {
-      assert.deepEqual((await getExtraHoursRequests({ studentId: "01-" })).map((row) => row.id), ["request1", "request2", "request3"]);
-      assert.deepEqual(requestQuery.student, { $in: students.map((student) => student._id) });
-      assert.equal(studentQuery.studentId.source, "01-");
-    });
-    await test("middle and suffix fragments match anywhere in the ID", async () => {
-      assert.equal((await getExtraHoursRequests({ studentId: "1-000" })).length, 3);
-      assert.deepEqual((await getExtraHoursRequests({ studentId: "00002" })).map((row) => row.id), ["request3"]);
     });
     await test("nonexistent student returns empty without an unscoped request query", async () => {
       const before = requestReads;
@@ -115,22 +99,18 @@ const main = async () => {
     });
     await test("an existing student with no extra-hours requests returns empty", async () => {
       assert.deepEqual(await getExtraHoursRequests({ studentId: "01-00003" }), []);
-      assert.deepEqual(requestQuery.student, { $in: ["64a000000000000000000004"] });
+      assert.equal(requestQuery.student, "64a000000000000000000004");
     });
     await test("student search intersects all existing filters including not-selected settlement", async () => {
       const result = await getExtraHoursRequests({ studentId: "01-00001", requestingAdvisor: "Advisor",
         decisionStatus: "PENDING", settlementStatus: "NONE", settlementOption: "NOT_SELECTED" });
       assert.deepEqual(result.map((row) => row.id), ["request1"]);
-      assert.deepEqual(requestQuery.student, { $in: [ids.first] });
+      assert.equal(requestQuery.student, ids.first);
       assert.deepEqual(requestQuery.requestingAdvisor, { $in: [ids.advisor] });
       assert.deepEqual(requestQuery.$or, [{ settlementOption: { $exists: false } }, { settlementOption: null }]);
     });
     await test("conflicting filters yield an empty result, never another student's request", async () => {
       assert.deepEqual(await getExtraHoursRequests({ studentId: "01-00002", decisionStatus: "APPROVED" }), []);
-    });
-    await test("partial ID intersects decision and settlement filters across matching students", async () => {
-      assert.deepEqual((await getExtraHoursRequests({ studentId: "01-", decisionStatus: "PENDING", settlementStatus: "NONE" })).map((row) => row.id), ["request1", "request3"]);
-      assert.deepEqual((await getExtraHoursRequests({ studentId: "01-", settlementOption: "WALLET" })).map((row) => row.id), ["request2"]);
     });
     await test("clearing search retains the existing unfiltered behavior", async () => {
       assert.equal((await getExtraHoursRequests({ studentId: "" })).length, 3);
@@ -161,14 +141,8 @@ const main = async () => {
       const response = await get(new URLSearchParams({ studentId: " 01-00001 ", decisionStatus: "pending", settlementStatus: "none", settlementOption: "not_selected", requestingAdvisor: " Advisor " }));
       assert.equal(response.status, 200);
       assert.deepEqual((await response.json()).requests.map((row) => row.id), ["request1"]);
-      assert.equal(studentQuery.studentId.source, "01-00001");
+      assert.equal(studentQuery.studentId, "01-00001");
       assert.equal(requestQuery.decisionStatus, "PENDING");
-    });
-    await test("HTTP partial ID is trimmed and returns multiple students' matching requests", async () => {
-      const response = await get(new URLSearchParams({ studentId: " 01- ", decisionStatus: "pending" }));
-      assert.equal(response.status, 200);
-      assert.deepEqual((await response.json()).requests.map((row) => row.id), ["request1", "request3"]);
-      assert.equal(studentQuery.studentId.source, "01-");
     });
     await test("HTTP no match and clearing search return the established response contract", async () => {
       assert.deepEqual(await (await get("studentId=99-99999")).json(), { requests: [] });
@@ -191,57 +165,4 @@ const main = async () => {
     if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret;
   }
 };
-const integration = async () => {
-  // This helper starts a disposable local replica set; it never uses Atlas.
-  const oldSecret = process.env.JWT_SECRET;
-  const { startDb, stopDb, seed, buildApp, bearer } = require("./helpers/slotChangeTestDb");
-  const request = require("supertest");
-  try {
-    await startDb();
-    const f = await seed();
-    const advisor = await Advisor.findOne({ user: f.viewers.advisor.id });
-    const studentIds = [f.students.s1.studentId, f.students.s2.studentId];
-    assert.ok(studentIds.every((id) => id.startsWith("61-")));
-    for (const [index, student] of [f.students.s1, f.students.s2].entries()) {
-      await ExtraHoursRequest.create({
-        student: student._id, requestingAdvisor: advisor._id, academicTerm: f.term._id,
-        requestedItems: [{ course: f.courses.cX._id, requestedHours: 2,
-          pricingCategory: "NEW_COURSE", pricePerHour: 800, subtotal: 1600 }],
-        totalRequestedHours: 2, standardCreditHourAllowance: 18, totalAllowedCreditHours: 20,
-        totalCost: 1600, decisionStatus: index ? "APPROVED" : "PENDING",
-        eligibilitySnapshot: { academicStanding: "GOOD_ACADEMIC_STANDING", probationStudent: false,
-          graduatingWithinOneYear: false, currentCreditHours: 18, resultingCreditHours: 20,
-          maximumCreditHours: 21, eligible: true },
-      });
-    }
-    const before = await ExtraHoursRequest.find().sort({ _id: 1 }).lean();
-    const app = buildApp();
-    const get = (query, viewer = f.viewers.coordinator) => request(app)
-      .get("/api/coordinator/extra-hours-requests").query(query).set("Authorization", bearer(viewer));
-    const prefix = await get({ studentId: " 61- " });
-    assert.equal(prefix.status, 200, JSON.stringify(prefix.body));
-    assert.deepEqual(prefix.body.requests.map((row) => row.student.studentId).sort(), studentIds.sort());
-    for (const studentId of studentIds) {
-      for (const fragment of [studentId, studentId.slice(-5)]) {
-        const response = await get({ studentId: fragment });
-        assert.equal(response.status, 200);
-        assert.deepEqual(response.body.requests.map((row) => row.student.studentId), [studentId]);
-      }
-    }
-    const filtered = await get({ studentId: "61-", decisionStatus: "PENDING", settlementStatus: "NONE" });
-    assert.equal(filtered.status, 200);
-    assert.deepEqual(filtered.body.requests.map((row) => row.student.studentId), [f.students.s1.studentId]);
-    assert.deepEqual((await get({ studentId: "99-" })).body, { requests: [] });
-    assert.equal((await get({ studentId: "61-" }, f.viewers.student1)).status, 403);
-    assert.equal((await get({ studentId: ".*" })).status, 400);
-    assert.equal((await get({ studentId: "" })).body.requests.length, 2);
-    assert.deepEqual(await ExtraHoursRequest.find().sort({ _id: 1 }).lean(), before);
-    console.log("PASS Req85 MongoDB integration: persisted relationships, 61- prefix, full ID, suffix, filters, no match, clear, validation, authorization and read-only behavior");
-  } finally {
-    await stopDb();
-    if (oldSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = oldSecret;
-  }
-};
-
-main().then(() => process.argv.includes("--integration") ? integration() : undefined)
-  .catch((error) => { console.error(error); process.exitCode = 1; });
+main().catch((error) => { console.error(error); process.exitCode = 1; });

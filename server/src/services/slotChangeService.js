@@ -7,13 +7,8 @@ const Advisor = require("../models/Advisor");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const Schedule = require("../models/Schedule");
 const CourseOffering = require("../models/CourseOffering");
-const { mapOfferingGroup } = require("./courseOfferingService");
-const {
-  notifyAdvisorOnSlotChangeSubmission,
-  notifyAdvisorOnSlotChangeWithdrawal,
-  notifyStudentOnSlotChangeDecision,
-} = require("./notificationService");
 const { verifyAdvisingDeadline } = require("./deadlineService");
+const { mapOfferingGroup } = require("./courseOfferingService");
 
 class SlotChangeError extends Error {
   constructor(message, status = 400, code) {
@@ -426,17 +421,6 @@ const withdrawSlotChangeRequest = async (viewer, requestId) => {
     throw error;
   }
 
-  // Requirement 119: Advisor receives notification when an assigned student withdraws a slot-change request
-  try {
-    await notifyAdvisorOnSlotChangeWithdrawal({
-      studentObjectId: student._id,
-      requestId: request._id,
-      courseId: request.course,
-    });
-  } catch (notifErr) {
-    console.error("Failed to notify advisor on slot-change withdrawal:", notifErr);
-  }
-
   return {
     message: "Slot-change request withdrawn successfully.",
     request: {
@@ -459,10 +443,9 @@ const createSlotChangeRequest = async (viewer, body) => {
     throw new SlotChangeError("Only advising students can request slot changes.", 403);
   }
 
-  const course = body?.course || body?.courseId;
-  const { componentType, currentSlot, preferenceNote } = body || {};
+  const { course, componentType, currentSlot, preferenceNote } = body || {};
   const field = COMPONENT_FIELDS[componentType];
-  if (!field || !currentSlot || !course) {
+  if (!field || !currentSlot) {
     throw new SlotChangeError("A course, component type and current slot are required.", 400);
   }
 
@@ -533,19 +516,6 @@ const createSlotChangeRequest = async (viewer, body) => {
     });
   } finally {
     await session.endSession();
-  }
-
-  // Requirement 119: Advisor receives notification when an assigned student submits a slot-change request
-  if (request) {
-    try {
-      await notifyAdvisorOnSlotChangeSubmission({
-        studentObjectId: student._id,
-        requestId: request._id,
-        courseId: entry.course,
-      });
-    } catch (notifErr) {
-      console.error("Failed to notify advisor on slot-change submission:", notifErr);
-    }
   }
 
   return {
@@ -622,9 +592,7 @@ const decideSlotChangeRequest = async (viewer, requestId, body) => {
     throw new SlotChangeError("Must be a valid 24 character identifier.", 400);
   }
 
-  const { decision: decisionInput, status: statusInput, replacementSlot: replInput, approvedReplacementSlot, responseNote } = body || {};
-  const decision = decisionInput || statusInput;
-  const replacementSlot = replInput || approvedReplacementSlot;
+  const { decision, replacementSlot, responseNote } = body || {};
   if (!["APPROVED", "REJECTED"].includes(decision)) {
     throw new SlotChangeError("Decision must be APPROVED or REJECTED.", 400);
   }
@@ -652,20 +620,6 @@ const decideSlotChangeRequest = async (viewer, requestId, body) => {
       { returnDocument: "after", runValidators: true }
     ).lean();
     if (!updated) throw raced();
-
-    // Requirement 117: Advising student receives notification on slot-change decision
-    try {
-      await notifyStudentOnSlotChangeDecision({
-        studentObjectId: request.student,
-        requestId: updated._id,
-        courseCode: request.course?.code,
-        status: "REJECTED",
-        responseNote: updated.responseNote,
-      });
-    } catch (notifErr) {
-      console.error("Failed to notify student on slot-change decision:", notifErr);
-    }
-
     return { message: "Slot-change request rejected successfully.", request: decisionResult(updated) };
   }
 
@@ -772,33 +726,18 @@ const decideSlotChangeRequest = async (viewer, requestId, body) => {
     await session.endSession();
   }
 
-  // Requirement 117: Advising student receives notification on slot-change decision
-  if (approved) {
-    try {
-      await notifyStudentOnSlotChangeDecision({
-        studentObjectId: approved.student,
-        requestId: approved._id,
-        courseCode: approved.course?.code,
-        status: "APPROVED",
-        responseNote: approved.responseNote,
-      });
-    } catch (notifErr) {
-      console.error("Failed to notify student on slot-change decision:", notifErr);
-    }
-  }
-
   return { message: "Slot-change request approved successfully.", request: decisionResult(approved) };
 };
 
 module.exports = {
   withdrawSlotChangeRequest,
-  createSlotChangeRequest,
-  decideSlotChangeRequest,
-  getSlotChangeRequestDetails,
   SlotChangeError,
   COMPONENT_FIELDS,
   assertAdvisorAssignedToStudent,
   listSlotChangeRequests,
   getMySlotChangeRequests,
+  createSlotChangeRequest,
+  getSlotChangeRequestDetails,
+  decideSlotChangeRequest,
   getFilterOptions,
 };

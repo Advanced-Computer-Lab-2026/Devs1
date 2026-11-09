@@ -180,6 +180,10 @@ export default function MySlotChangeRequestsPage() {
                     <p>{formatSlot(request.currentSlot)}</p>
                   </div>
                   <div>
+                    <strong>Requested slot</strong>
+                    <p>{formatSlot(request.requestedReplacementSlot)}</p>
+                  </div>
+                  <div>
                     <strong>Submitted</strong>
                     <p>{formatDateTime(request.submittedAt)}</p>
                   </div>

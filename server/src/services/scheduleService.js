@@ -10,10 +10,6 @@ const AdvisorAssignment = require("../models/AdvisorAssignment");
 const AcademicTerm = require("../models/AcademicTerm");
 const BachelorOffering = require("../models/BachelorOffering");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
-const {
-  notifyStudentOnOpenSwap,
-  notifyStudentOnCompletedSwap,
-} = require("./notificationService");
 
 const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
 
@@ -1181,20 +1177,6 @@ const createSwapRequest = async (viewer, data) => {
       status: "OPEN",
       submittedAt: new Date(),
     });
-
-    // Requirement 117: Student receives notification when a group schedule swap request is opened.
-    try {
-      await notifyStudentOnOpenSwap({
-        studentUserId: viewer.id,
-        studentObjectId: student._id,
-        requestId: request._id,
-        groupNumber: request.currentGroupNumber,
-        desiredGroups: request.desiredGroupNumbers,
-      });
-    } catch (notifErr) {
-      console.error("Failed to notify student on open swap:", notifErr);
-    }
-
     return {
       requestId: String(request._id),
       status: request.status,
@@ -1214,7 +1196,6 @@ const completeSwapRequest = async (viewer, requestId) => {
   const session = await mongoose.startSession();
   let result;
   let deadlineFailure = null;
-  let requesterStudentId = null;
   try {
     await session.withTransaction(async () => {
       const term = await getCurrentActiveAcademicTerm();
@@ -1222,7 +1203,6 @@ const completeSwapRequest = async (viewer, requestId) => {
       const now = new Date();
       const request = await WholeScheduleSwapRequest.findById(requestId).session(session);
       if (!request) throw httpError(404, "Whole-schedule swap request not found.");
-      requesterStudentId = request.requester;
       if (request.status !== "OPEN") throw httpError(409, `This swap request is ${request.status.toLowerCase()} and cannot be completed.`);
       if (now > new Date(term.wholeScheduleSwapDeadline)) {
         request.status = "EXPIRED";
@@ -1306,29 +1286,6 @@ const completeSwapRequest = async (viewer, requestId) => {
     await session.endSession();
   }
   if (deadlineFailure) throw deadlineFailure;
-
-  // Requirement 117: Student receives notification when a group schedule swap is completed
-  if (result) {
-    try {
-      await notifyStudentOnCompletedSwap({
-        studentUserId: viewer.id,
-        oldGroupNumber: result.yourPreviousGroupNumber,
-        newGroupNumber: result.yourNewGroupNumber,
-        requestId: result.requestId,
-      });
-      if (requesterStudentId) {
-        await notifyStudentOnCompletedSwap({
-          studentObjectId: requesterStudentId,
-          oldGroupNumber: result.yourNewGroupNumber,
-          newGroupNumber: result.requesterNewGroupNumber,
-          requestId: result.requestId,
-        });
-      }
-    } catch (notifErr) {
-      console.error("Failed to notify students on completed swap:", notifErr);
-    }
-  }
-
   return result;
 };
 

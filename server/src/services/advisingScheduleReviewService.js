@@ -16,7 +16,6 @@ const { findProcessingBlockers, findValidationIssues } = require("./advisingSche
 const { buildCurriculumWarnings, mapOfferingGroup } = require("./courseOfferingService");
 const { bachelorProjectTakenInTerm, evaluateBachelorEligibility } = require("./bachelorProjectService");
 const { overlaps, timeToMinutes } = require("../utils/timetable");
-const { notifyStudentOnAdvisingReview } = require("./notificationService");
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const COMPONENTS = [
@@ -259,21 +258,6 @@ const markAdvisingScheduleReady = async (viewer, studentId, input = {}) => {
   } finally {
     await session.endSession();
   }
-
-  if (ready && student) {
-    try {
-      await notifyStudentOnAdvisingReview({
-        studentObjectId: student._id,
-        studentUserId: student.user,
-        studentId: student.studentId,
-        termSeason: term.season,
-        scheduleId: ready._id,
-      });
-    } catch (notifErr) {
-      console.error("Failed to notify student on advising review:", notifErr);
-    }
-  }
-
   return { message: "The schedule is Ready for Student Review. The student can view it and request slot changes before processing.",
     schedule: scheduleSummary(ready) };
 };
