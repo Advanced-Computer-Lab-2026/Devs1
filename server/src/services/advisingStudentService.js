@@ -1232,7 +1232,21 @@ const graduatingWithinOneYear = async (studentId, referenceDate = new Date()) =>
   });
 };
 
-const extraHoursChoices = (context) => {
+const getApprovedExtraHoursCourseIds = async (studentId, academicTermId, session = null) => {
+  let query = ExtraHoursRequest.find({
+    student: studentId,
+    academicTerm: academicTermId,
+    requestStatus: "OPEN",
+    decisionStatus: "APPROVED",
+  }).select("requestedItems.course");
+  if (session) query = query.session(session);
+  const requests = await query.lean();
+  return new Set(requests.flatMap((request) =>
+    (request.requestedItems || []).map((item) => String(item.course).toLowerCase())
+  ));
+};
+
+const extraHoursChoices = (context, approvedCourseIds = new Set()) => {
   const selectedIds = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
   const currentRecordIds = new Set(context.records
     .filter((record) => record.status === "CURRENT" && record.course)
@@ -1244,7 +1258,7 @@ const extraHoursChoices = (context) => {
   ].map((course) => course.courseId));
   const choices = new Map();
   for (const course of buildEligibleAdvisingCourses(context).courses) {
-    if (selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) ||
+    if (selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) || approvedCourseIds.has(course.courseId) ||
         !Number.isInteger(course.creditHours) ||
         course.creditHours < 1 || course.creditHours > 8) continue;
     choices.set(course.courseId, {
@@ -1296,7 +1310,7 @@ const getExtraHoursEligibility = async (context) => {
     graduatingWithinOneYear: graduatingSoon,
     bachelorProject: allowance.bachelorProject,
     companionLimits: allowance.bachelorProject ? COMPANION_LIMITS : null,
-    options: extraHoursChoices(context),
+    options: extraHoursChoices(context, await getApprovedExtraHoursCourseIds(context.student._id, context.term._id)),
   };
 };
 
@@ -1324,7 +1338,8 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
   if (allowance.probation) throw httpError(409, "Probation students cannot receive extra hours.");
   const graduationWithinOneYear = await graduatingWithinOneYear(student._id);
   const maximumCreditHours = maximumExtraCreditHours(allowance, graduationWithinOneYear);
-  const allowedCourses = new Map(extraHoursChoices(context).map((course) => [course.courseId, course]));
+  const approvedCourseIds = await getApprovedExtraHoursCourseIds(student._id, term._id);
+  const allowedCourses = new Map(extraHoursChoices(context, approvedCourseIds).map((course) => [course.courseId, course]));
   const seen = new Set();
   const requestItems = [];
   let projectedHours = schedule.registeredCreditHours;
@@ -1358,6 +1373,9 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
     }
     const key = item.course.toLowerCase();
     const course = allowedCourses.get(key);
+    if (approvedCourseIds.has(key)) {
+      throw httpError(409, "A course with an approved extra-hours request cannot be requested again for this term.");
+    }
     if (seen.has(key) || !course || draftIds.has(key)) {
       throw httpError(409, "A selected course is duplicated, already in the draft, or no longer eligible for this term.");
     }
@@ -1466,6 +1484,10 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
       const pending = await ExtraHoursRequest.exists({ student: student._id, academicTerm: term._id,
         requestStatus: "OPEN", decisionStatus: "PENDING" }).session(session);
       if (pending) throw httpError(409, "An extra-hours request is already awaiting a Coordinator decision for this term.");
+      const approvedCourseIdsAtCommit = await getApprovedExtraHoursCourseIds(student._id, term._id, session);
+      if (requestItems.some((item) => approvedCourseIdsAtCommit.has(item.course))) {
+        throw httpError(409, "A course with an approved extra-hours request cannot be requested again for this term.");
+      }
       // Each transaction retry must save a new document rather than reuse a
       // Mongoose instance whose first insertion may have been rolled back.
       request = new ExtraHoursRequest(requestData);

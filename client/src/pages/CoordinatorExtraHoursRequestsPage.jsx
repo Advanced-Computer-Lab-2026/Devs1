@@ -19,6 +19,41 @@ const initialFilters = {
 
 const formatStatus = (value) => value ? value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Not selected";
 const formatDate = (value) => value ? new Date(value).toLocaleString() : "—";
+const requestDetailsKey = (request) => JSON.stringify({
+  student: request.student ? [request.student.studentId, request.student.fullName] : null,
+  requestingAdvisor: request.requestingAdvisor ? [request.requestingAdvisor.fullName, request.requestingAdvisor.email] : null,
+  academicTerm: request.academicTerm ? [request.academicTerm.season, request.academicTerm.academicYear] : null,
+  requestedItems: [...(request.requestedItems || [])]
+    .map((item) => [item.courseCode, item.courseName, item.requestedHours, item.pricingCategory, item.pricePerHour, item.subtotal])
+    .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right))),
+  totalRequestedHours: request.totalRequestedHours,
+  totalCost: request.totalCost,
+  bachelorProjectCompanion: request.bachelorProjectCompanion,
+  eligibility: request.eligibility ? {
+    academicStanding: request.eligibility.academicStanding,
+    probationStudent: request.eligibility.probationStudent,
+    graduatingWithinOneYear: request.eligibility.graduatingWithinOneYear,
+    currentCreditHours: request.eligibility.currentCreditHours,
+    resultingCreditHours: request.eligibility.resultingCreditHours,
+    maximumCreditHours: request.eligibility.maximumCreditHours,
+    eligible: request.eligibility.eligible,
+    reasons: [...(request.eligibility.reasons || [])].sort(),
+  } : null,
+  decisionStatus: request.decisionStatus,
+  decisionNote: request.decisionNote,
+  settlementOption: request.settlementOption,
+  settlementStatus: request.settlementStatus,
+});
+
+const deduplicateRequests = (requests) => {
+  const seen = new Set();
+  return requests.filter((request) => {
+    const key = requestDetailsKey(request);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 // Requirements 85-86: Coordinators search and filter Requirement 83 extra-hours requests.
 export default function CoordinatorExtraHoursRequestsPage() {
@@ -100,6 +135,8 @@ export default function CoordinatorExtraHoursRequestsPage() {
       setSavingDecision(false);
     }
   };
+
+  const displayedRequests = deduplicateRequests(requests);
 
   return (
     <AppPageShell
@@ -228,13 +265,13 @@ export default function CoordinatorExtraHoursRequestsPage() {
       <section className="admin-panel table-panel coordinator-table-panel">
         <div className="directory-summary">
           <h2>Extra-hours requests</h2>
-          <span>{loading ? "Loading…" : `${requests.length} requests`}</span>
+          <span>{loading ? "Loading…" : `${displayedRequests.length} requests`}</span>
         </div>
         {loading ? (
           <p className="admin-hint loading-indicator">Loading requests…</p>
         ) : message ? (
           <p className="admin-hint">Unable to display requests. Try searching again or clearing filters.</p>
-        ) : requests.length === 0 ? (
+        ) : displayedRequests.length === 0 ? (
           <p className="admin-hint">No extra-hours requests match these filters.</p>
         ) : (
           <div className="coordinator-table-scroll">
@@ -255,7 +292,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {requests.map((request) => (
+                {displayedRequests.map((request) => (
                   <tr key={request.id}>
                     <td>
                       {request.student ? (
@@ -329,17 +366,17 @@ export default function CoordinatorExtraHoursRequestsPage() {
       <section className="admin-panel table-panel coordinator-table-panel extra-hours-card-panel" aria-label="Extra-hours requests">
         <div className="directory-summary">
           <h2>Extra-hours requests</h2>
-          <span>{loading ? "Loading…" : `${requests.length} requests`}</span>
+          <span>{loading ? "Loading…" : `${displayedRequests.length} requests`}</span>
         </div>
         {loading ? (
           <p className="admin-hint loading-indicator">Loading requests…</p>
         ) : message ? (
           <p className="admin-hint">Unable to display requests. Try searching again or clearing filters.</p>
-        ) : requests.length === 0 ? (
+        ) : displayedRequests.length === 0 ? (
           <p className="admin-hint">No extra-hours requests match these filters.</p>
         ) : (
           <div className="extra-hours-request-card-grid">
-            {requests.map((request) => (
+            {displayedRequests.map((request) => (
               <button
                 className="extra-hours-request-card"
                 key={request.id}

@@ -252,6 +252,9 @@ function AdvisingStudentDetail({ studentId }) {
             <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`}>
               Academic history
             </Link>
+            {isAdvisor ? <a className="primary-button" href="#eligible-courses-heading">
+              Request extra hours
+            </a> : null}
             {isAdvisor ? <Link className="primary-button" to={`/advising/students/${studentId}/graduation-plan`}>
               Graduation plan
             </Link> : null}
