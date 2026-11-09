@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { listCoordinatorGraduationPlans } from "../api/coordinatorApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -6,7 +6,7 @@ import { formatDateTime, formatRelative } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
 
-const FILTER_NAMES = ["search", "status", "advisor", "submittedFrom", "submittedTo"];
+const FILTER_NAMES = ["search", "advisor", "submittedFrom", "submittedTo"];
 const COLUMNS = ["ID", "Name", "Advisor", "Advisor email", "Submitted", "Action"];
 
 export default function CoordinatorGraduationPlansPage() {
@@ -18,6 +18,16 @@ export default function CoordinatorGraduationPlansPage() {
   const [data, setData] = useState({ plans: [], advisors: [], total: 0 });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterToggleRef = useRef(null);
+  const filterCloseRef = useRef(null);
+
+  const toggleFilters = (open) => {
+    setFiltersOpen(open);
+    window.requestAnimationFrame(() => {
+      (open ? filterCloseRef : filterToggleRef).current?.focus();
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -55,10 +65,13 @@ export default function CoordinatorGraduationPlansPage() {
       <div className="advisor-plans-board">
         {/* <h1 className="advisor-plans-title">Graduation Plans</h1> */}
         {state?.notice ? <p className="feedback feedback-success coordinator-plan-notice" role="status">{state.notice}</p> : null}
-        <div className="coordinator-plan-list-layout">
-          <aside className="advisor-plan-block coordinator-filters-card" aria-labelledby="coordinator-filters-heading">
-            <header className="advisor-plan-block-heading">
+        <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
+          <aside id="coordinator-plan-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="coordinator-filters-heading" hidden={!filtersOpen}>
+            <header className="advisor-plan-block-heading coordinator-filters-heading">
               <h2 id="coordinator-filters-heading">Filters</h2>
+              <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
             </header>
             <div className="advisor-plan-block-body coordinator-graduation-filters">
               <label>Search student ID, advisor name or GUC email
@@ -67,15 +80,7 @@ export default function CoordinatorGraduationPlansPage() {
               <label>Advisor
                 <select name="advisor" value={filters.advisor} onChange={updateFilter}>
                   <option value="">All Advisors</option>
-                  {data.advisors.map((advisor) => <option value={advisor.id} key={advisor.id}>{advisor.name} · {advisor.email}</option>)}
-                </select>
-              </label>
-              <label>Status
-                <select name="status" value={filters.status} onChange={updateFilter}>
-                  <option value="">All statuses</option>
-                  <option value="SUBMITTED">Pending decision</option>
-                  <option value="ACCEPTED">Accepted</option>
-                  <option value="REJECTED">Rejected</option>
+                  {data.advisors.map((advisor) => <option value={advisor.id} key={advisor.id}>{advisor.name}</option>)}
                 </select>
               </label>
               <label>Submitted from<input type="date" name="submittedFrom" value={filters.submittedFrom} onChange={updateFilter} max={filters.submittedTo || undefined} /></label>
@@ -94,6 +99,24 @@ export default function CoordinatorGraduationPlansPage() {
                 </div>
               </div>
               <h2 id="coordinator-submitted-heading">Submitted graduation plans</h2>
+              {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">
+                <div className="advisor-plans-home-cutout coordinator-filter-cutout">
+                  <button
+                    className="page-back-button coordinator-filter-toggle"
+                    ref={filterToggleRef}
+                    type="button"
+                    aria-label="Open filters"
+                    aria-expanded={filtersOpen}
+                    aria-controls="coordinator-plan-filters"
+                    title="Open filters"
+                    onClick={() => toggleFilters(true)}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z" />
+                    </svg>
+                  </button>
+                </div>
+              </div> : null}
             </header>
             <div className="advisor-plan-block-body coordinator-plan-list">
               {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
