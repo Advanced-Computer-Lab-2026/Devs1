@@ -17,11 +17,12 @@ const slotSnapshotSchema = Joi.object({
 
 const schemas = {
   createRequestBody: Joi.object({
-    course: identifierSchema.required(),
+    course: identifierSchema,
+    courseId: identifierSchema,
     componentType: Joi.string().valid("LECTURE", "TUTORIAL", "LAB").required(),
     currentSlot: slotSnapshotSchema.required(),
     preferenceNote: Joi.string().trim().max(500).allow(""),
-  }).required(),
+  }).or("course", "courseId").required(),
   decideRequestBody: Joi.object({
     decision: Joi.string().valid("APPROVED", "REJECTED").required(),
     // The server reads the group's day, time and room from the offering; if a
@@ -62,6 +63,36 @@ const schemas = {
   requestIdParams: Joi.object({
     requestId: identifierSchema.required(),
   }).required(),
+  createSlotChangeBody: Joi.object({
+    course: identifierSchema,
+    courseId: identifierSchema,
+    componentType: Joi.string()
+      .uppercase()
+      .valid("LECTURE", "TUTORIAL", "LAB")
+      .required(),
+    currentSlot: Joi.object({
+      courseOffering: identifierSchema.required(),
+      groupNumber: Joi.number().integer().min(1).required(),
+      day: Joi.string().required(),
+      startTime: Joi.string().required(),
+      endTime: Joi.string().required(),
+      room: Joi.string().required(),
+    }).required(),
+    requestedReplacementSlot: Joi.object({
+      courseOffering: identifierSchema.optional(),
+      groupNumber: Joi.number().integer().min(1).optional(),
+      day: Joi.string().optional(),
+      startTime: Joi.string().optional(),
+      endTime: Joi.string().optional(),
+      room: Joi.string().optional(),
+    }).optional(),
+    preferenceNote: Joi.string().trim().max(1000).allow("").optional(),
+  }).or("course", "courseId").required(),
+  decideSlotChangeBody: Joi.object({
+    status: Joi.string().uppercase().valid("APPROVED", "REJECTED").required(),
+    responseNote: Joi.string().trim().max(1000).allow("").optional(),
+    approvedReplacementSlot: Joi.object().optional(),
+  }).required(),
 };
 
 const runValidation = (schema, source) => (req, res, next) => {
@@ -95,6 +126,16 @@ const validateSlotChangeRequestIdParams = runValidation(
   "params"
 );
 
+const validateCreateSlotChangeBody = runValidation(
+  schemas.createSlotChangeBody,
+  "body"
+);
+
+const validateDecideSlotChangeBody = runValidation(
+  schemas.decideSlotChangeBody,
+  "body"
+);
+
 const validateSlotChangeCreateBody = runValidation(
   schemas.createRequestBody,
   "body"
@@ -108,6 +149,8 @@ const validateSlotChangeDecideBody = runValidation(
 module.exports = {
   validateSlotChangeRequestIdParams,
   validateListSlotChangesQuery,
+  validateCreateSlotChangeBody,
+  validateDecideSlotChangeBody,
   validateSlotChangeCreateBody,
   validateSlotChangeDecideBody,
 };

@@ -160,6 +160,12 @@ const quickActions = [
     icon: "document",
   },
   {
+    label: "Schedule history",
+    desc: "Audit processing & reopening actions",
+    to: "/admin/schedule-history",
+    icon: "clock",
+  },
+  {
     label: "Bachelor offerings",
     desc: "Offer projects & set meetings",
     to: "/admin/bachelor-offerings",

@@ -41,6 +41,7 @@ import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
 import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
+import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";
 import ScheduleHistoryPage from "./pages/ScheduleHistoryPage";
 
@@ -92,6 +93,8 @@ function App() {
         <Route path="/my/exit-exam-requests" element={<RoleRoute roles={["STUDENT"]}><ExitExamRequestsPage /></RoleRoute>} />
         <Route path="/financial-records" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/financial-records/:recordId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
+        <Route path="/coordinator/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
+        <Route path="/admin/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursSettlementChoicePage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests/:requestId/receipt" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursReceiptPage /></RoleRoute>} />
         <Route path="/my/extra-hours-payment/:requestId" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursCardDemoPage /></RoleRoute>} />
