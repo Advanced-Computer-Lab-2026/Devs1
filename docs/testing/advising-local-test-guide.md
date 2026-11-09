@@ -2,6 +2,12 @@
 
 Covers requirements 40, 46, 48, 59, 60, 63–68, 81, 82 and 121–123. Everything runs on your machine. The database is an in-memory MongoDB that is created on start and discarded on stop. **Atlas and the team database are never touched.**
 
+## Before you start
+
+- Run `npm install` once in both `server` and `client`.
+- The first start downloads a local MongoDB binary, so it needs internet once.
+- The seeded advising deadline is 7 January 2027. After that date advising is closed and the draft steps are refused.
+
 ## Start
 
 ```bash
@@ -71,22 +77,6 @@ To test the deadline reminders (requirement 121), start with `DEADLINE_DAYS=2 no
 11. Open `/advising/students/61-10008`. It shows **Not eligible**, the missing semester 1–6 courses, and no add button.
 12. Sign in as `coordinator@guc.edu.eg`, open `/advising/students/61-10003`, choose **Spring** and click **Plan bachelor project for Spring**. The Winter draft keeps its normal allowance.
 
-**Humanities limit.** In Winter no humanities course is open to this student: German 1–4 are already passed, and Introduction to Management and Project Management run in Spring. The two-humanities and four-course limits are therefore covered by the automated suite below rather than by the walkthrough.
+**Humanities limit.** In Winter no humanities course is open to this student: German 1–4 are already passed, and Introduction to Management and Project Management run in Spring. So the two-humanities and four-course limits cannot be shown by hand with this data. The two-core limit (step 6) shows the same rule in action.
 
-## Automated checks
-
-Run these with the local environment started.
-
-```bash
-cd client
-node testE2EBachelorProject.mjs
-```
-
-This runs steps 1–12 in a real browser against the running app (12 checks). It changes the data, so restart `serveAdvisingLocal.js` before running it again.
-
-```bash
-cd server
-TEST_MONGODB_URI="mongodb://127.0.0.1:27999/?replicaSet=testset" MONGODB_URI="mongodb://127.0.0.1:27999/?replicaSet=testset" node scripts/tests/testSuiteReq60.js
-```
-
-This runs the API and database checks (19 checks), including the two-humanities and four-course limits. It uses its own temporary database on the local server and drops it afterwards. Set **both** variables, so the suite cannot fall back to the Atlas URI in `.env`.
+**Repeating the walkthrough.** The steps change the data. Stop the script (Ctrl+C) and start it again for a clean copy.
