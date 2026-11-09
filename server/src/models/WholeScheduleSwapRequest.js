@@ -24,6 +24,46 @@ const scheduleSnapshotEntrySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const desiredScheduleSnapshotSchema = new mongoose.Schema(
+  {
+    groupNumber: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 999,
+      validate: {
+        validator: Number.isInteger,
+        message: "Desired schedule group number must be an integer.",
+      },
+    },
+    template: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "StandardScheduleTemplate",
+      required: true,
+    },
+    // Multiple students (or legacy duplicate templates) can represent the same
+    // exact component assignment. Any listed template may complete this one
+    // visible destination option.
+    compatibleTemplates: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "StandardScheduleTemplate",
+    }],
+    entries: {
+      type: [scheduleSnapshotEntrySchema],
+      required: true,
+    },
+    status: {
+      type: String,
+      enum: ["OPEN", "COMPLETED", "WITHDRAWN", "EXPIRED"],
+      default: "OPEN",
+      required: true,
+    },
+    resolutionNote: { type: String, trim: true },
+    resolvedAt: Date,
+  },
+  { _id: false }
+);
+
 const wholeScheduleSwapRequestSchema = new mongoose.Schema(
   {
     requester: {
@@ -73,6 +113,14 @@ const wholeScheduleSwapRequestSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Captures every eligible destination template represented by the selected
+    // desired groups when the request is submitted. Older requests may not have
+    // this field and are handled by the read service's legacy fallback.
+    desiredScheduleSnapshots: {
+      type: [desiredScheduleSnapshotSchema],
+      default: [],
+    },
+
     status: {
       type: String,
       enum: ["OPEN", "COMPLETED", "WITHDRAWN", "EXPIRED"],
@@ -93,6 +141,17 @@ const wholeScheduleSwapRequestSchema = new mongoose.Schema(
         validator: Number.isInteger,
         message: "Resulting group number must be an integer.",
       },
+    },
+
+    resultingTemplate: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "StandardScheduleTemplate",
+    },
+
+    // The exact schedule received by the requester on completion.
+    resultingScheduleSnapshot: {
+      type: [scheduleSnapshotEntrySchema],
+      default: [],
     },
 
     submittedAt: {
@@ -128,6 +187,42 @@ wholeScheduleSwapRequestSchema.pre("validate", function () {
   }
   if (!this.currentScheduleSnapshot?.length) {
     this.invalidate("currentScheduleSnapshot", "A swap request must include the complete current schedule snapshot.");
+  }
+  if (this.desiredScheduleSnapshots?.length) {
+    const desiredGroups = new Set(this.desiredGroupNumbers.map(Number));
+    const representedGroups = new Set();
+    const templates = new Set();
+    for (const snapshot of this.desiredScheduleSnapshots) {
+      representedGroups.add(Number(snapshot.groupNumber));
+      const template = String(snapshot.template);
+      const compatibleTemplates = (snapshot.compatibleTemplates || []).map(String);
+      if (
+        !desiredGroups.has(Number(snapshot.groupNumber)) || templates.has(template) || !snapshot.entries?.length ||
+        new Set(compatibleTemplates).size !== compatibleTemplates.length ||
+        (compatibleTemplates.length && !compatibleTemplates.includes(template))
+      ) {
+        this.invalidate(
+          "desiredScheduleSnapshots",
+          "Desired schedule snapshots must be unique, complete and belong to selected desired groups."
+        );
+        break;
+      }
+      templates.add(template);
+    }
+    if ([...desiredGroups].some((group) => !representedGroups.has(group))) {
+      this.invalidate("desiredScheduleSnapshots", "Every desired group must include a destination schedule snapshot.");
+    }
+  }
+  if (this.status === "COMPLETED" && (
+    !this.resultingTemplate || !this.resultingScheduleSnapshot?.length || !this.resultingGroupNumber
+  )) {
+    this.invalidate("resultingScheduleSnapshot", "A completed swap must preserve the exact resulting schedule.");
+  }
+  if (this.desiredScheduleSnapshots?.length && this.status === "COMPLETED") {
+    const completedOptions = this.desiredScheduleSnapshots.filter((snapshot) => snapshot.status === "COMPLETED");
+    if (completedOptions.length !== 1 || Number(completedOptions[0]?.groupNumber) !== Number(this.resultingGroupNumber)) {
+      this.invalidate("desiredScheduleSnapshots", "A completed request must identify exactly one completed destination option.");
+    }
   }
   if (this.currentGroupNumber < 1 || this.currentGroupNumber > 999) {
     this.invalidate("currentGroupNumber", "Current group number must be between 1 and 999.");

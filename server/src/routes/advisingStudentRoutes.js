@@ -7,6 +7,8 @@ const {
   getAdvisingSummary,
   createStudentDraft,
   getStudentAdvisingCourseSlots,
+  saveStudentDraftCourseSlots,
+  removeStudentDraftCourseSlot,
   getStudentEligibleCourses,
   addStudentDraftCourse,
   addStudentDraftMandatoryCourse,
@@ -26,12 +28,24 @@ const {
 } = require("../controllers/advisingStudentController");
 const { createRemovalRequest } = require("../controllers/mandatoryCourseRemovalController");
 const {
+  getProcessingStatus,
+  processSchedule,
+  reopenSchedule,
+} = require("../controllers/advisingScheduleProcessingController");
+const { getReviewReadiness, markReadyForReview } = require("../controllers/advisingScheduleReviewController");
+const {
   listMyExtraHoursRequestsAwaitingChoice,
+  getMyExtraHoursRequestForCheckoutPage,
   saveMyExtraHoursSettlementChoice,
+  confirmMyExtraHoursDeferredCharge,
+  payMyExtraHoursRequest,
+  simulateMyExtraHoursGatewayOutcome,
 } = require("../controllers/extraHoursSettlementChoiceController");
 const {
   validateAdvisingListQuery,
   validateAdvisingStudentParams,
+  validateAdvisingStudentExtraHoursRequestParams,
+  validateExtraHoursWithdrawalBody,
   validateTranscriptQuery,
   validateSchedulingPreferencesBody,
   validateCreateAdvisingDraftBody,
@@ -39,6 +53,8 @@ const {
   validateEligibleAdvisingCoursesQuery,
   validateAddAdvisingCourseBody,
   validateRemoveAdvisingCourseBody,
+  validateRemoveAdvisingCourseSlotParams,
+  validateAdvisingCourseSlotsBody,
   validateMandatoryRemovalRequestBody,
   validateAdvisingCourseParams,
   validateExtraHoursRequestBody,
@@ -47,13 +63,52 @@ const {
   validateAddBachelorOfferingBody,
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
+  validateExtraHoursPaymentBody,
+  validateSandboxGatewayOutcomeBody,
+  validateProcessScheduleBody,
+  validateReopenScheduleBody,
+  validateReviewReadinessQuery,
+  validateMarkReadyForReviewBody,
 } = require("../validators/advisingStudentValidator");
 
 const router = express.Router();
 const { listMyPaymentHistory } = require("../controllers/paymentHistoryController");
 const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
+const { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, listMyAdvisorPlans, getAdvisorPlanDetail, deleteDraft } = require("../controllers/graduationPlanController");
+const { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody, validateGraduationPlanIdParams } = require("../validators/graduationPlanValidator");
+const { listMyExitExamRequests } = require("../controllers/exitExamRequestController");
+const { validateMyExitExamRequestsQuery } = require("../validators/exitExamRequestValidator");
+const {
+  listMyExtraHoursRequestHistory,
+  listAdvisingStudentExtraHoursRequestHistory,
+  withdrawExtraHoursRequest,
+  getMyExtraHoursReceiptPage,
+  downloadMyExtraHoursReceipt,
+} = require("../controllers/extraHoursRequestController");
 
 router.use(authMiddleware);
+
+// Requirement 114: registered before student-ID routes; no student selector is accepted.
+router.get("/me/graduation-plans", requireRole("STUDENT"), validateMyGraduationPlansQuery, listMyAcceptedGraduationPlans);
+
+// Advisors can see all of their own drafts and submitted graduation plans.
+router.get("/graduation-plans", requireRole("ADVISOR"), requireActiveAdvisor, listMyAdvisorPlans);
+router.get("/graduation-plans/:planId", requireRole("ADVISOR"), requireActiveAdvisor, validateGraduationPlanIdParams, getAdvisorPlanDetail);
+router.delete("/graduation-plans/:planId", requireRole("ADVISOR"), requireActiveAdvisor, validateGraduationPlanIdParams, deleteDraft);
+
+// Requirement 103: Advisors build and privately save plans for advising students.
+router.get(
+  "/:studentId/graduation-plan",
+  requireRole("ADVISOR"), requireActiveAdvisor, validateAdvisingStudentParams, getBuilder
+);
+router.put(
+  "/:studentId/graduation-plan",
+  requireRole("ADVISOR"), requireActiveAdvisor, validateAdvisingStudentParams,
+  validateSaveGraduationPlanBody, saveBuilderPlan
+);
+
+// Requirement 115: own history only, before the student-ID routes.
+router.get("/me/exit-exam-requests", requireRole("STUDENT"), validateMyExitExamRequestsQuery, listMyExitExamRequests);
 
 // Requirements 50-52: every Advisor sees every advising student, including
 // those assigned to other Advisors, narrowed by optional search and filters
@@ -85,6 +140,29 @@ router.get("/me/wallet", requireRole("STUDENT"), getMyWallet);
 
 router.get("/me/payment-history", requireRole("STUDENT"), validatePaymentHistoryQuery, listMyPaymentHistory);
 
+// Requirements 94-95: Advising Students can review their own request history
+// and view or download the matching receipt or deferred-payment confirmation.
+router.get(
+  "/me/extra-hours-requests/history",
+  requireRole("STUDENT"),
+  validatePaymentHistoryQuery,
+  listMyExtraHoursRequestHistory
+);
+router.get(
+  "/me/extra-hours-requests/:requestId/receipt",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validatePaymentHistoryQuery,
+  getMyExtraHoursReceiptPage
+);
+router.get(
+  "/me/extra-hours-requests/:requestId/receipt/pdf",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validatePaymentHistoryQuery,
+  downloadMyExtraHoursReceipt
+);
+
 // Requirement 90: an Advising Student sees and records their own high-level
 // settlement intent without completing a payment or deferred charge.
 router.get(
@@ -92,12 +170,44 @@ router.get(
   requireRole("STUDENT"),
   listMyExtraHoursRequestsAwaitingChoice
 );
+router.get(
+  "/me/extra-hours-requests/:requestId/checkout",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  getMyExtraHoursRequestForCheckoutPage
+);
 router.patch(
   "/me/extra-hours-requests/:requestId/settlement-choice",
   requireRole("STUDENT"),
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
   saveMyExtraHoursSettlementChoice
+);
+// Requirement 93: confirm the deferred charge as a single transaction, linked
+// to the next installment and made available to schedule eligibility checks.
+router.post(
+  "/me/extra-hours-requests/:requestId/deferred-charge/confirm",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  confirmMyExtraHoursDeferredCharge
+);
+// Requirement 91: execute a wallet or sandbox-gateway payment only for the
+// signed-in Advising Student's approved pay-now request.
+router.post(
+  "/me/extra-hours-requests/:requestId/payment",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validateExtraHoursPaymentBody,
+  payMyExtraHoursRequest
+);
+// Requirements 92 and 94: local-only sandbox outcomes for initial gateway
+// payments and retries after failed/cancelled attempts.
+router.post(
+  "/me/extra-hours-requests/:requestId/gateway-sandbox-attempts",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validateSandboxGatewayOutcomeBody,
+  simulateMyExtraHoursGatewayOutcome
 );
 
 // Requirement 57: signed-in advising student views/submits their scheduling preferences.
@@ -150,6 +260,50 @@ router.post(
   createStudentDraft
 );
 
+// Requirement 80: validate a completed draft before sharing it with the student.
+router.get(
+  "/:studentId/schedule/review-readiness",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateReviewReadinessQuery,
+  getReviewReadiness
+);
+router.post(
+  "/:studentId/schedule/ready-for-review",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateMarkReadyForReviewBody,
+  markReadyForReview
+);
+
+// Requirements 81 and 82: the current term's advising schedule can be processed
+// once nothing blocks it, and a processed schedule can be reopened with a reason.
+router.get(
+  "/:studentId/schedule/processing",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  getProcessingStatus
+);
+router.post(
+  "/:studentId/schedule/process",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateProcessScheduleBody,
+  processSchedule
+);
+router.post(
+  "/:studentId/schedule/reopen",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateReopenScheduleBody,
+  reopenSchedule
+);
+
 // Requirement 71: add a course without assigning or reserving activity slots.
 router.post(
   "/:studentId/draft-schedule/courses",
@@ -180,6 +334,26 @@ router.post(
   validateAdvisingStudentParams,
   validateMandatoryRemovalRequestBody,
   createRemovalRequest
+);
+
+// Requirements 76 and 77: assign or change the selected course's slot groups.
+router.patch(
+  "/:studentId/draft-schedule/courses/:courseId/slots",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingCourseParams,
+  validateAdvisingCourseSlotsBody,
+  saveStudentDraftCourseSlots
+);
+
+// Requirement 78: remove one assigned lecture, tutorial or lab group from a draft.
+router.delete(
+  "/:studentId/draft-schedule/courses/:courseId/slots/:componentType",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateRemoveAdvisingCourseSlotParams,
+  validateRemoveAdvisingCourseBody,
+  removeStudentDraftCourseSlot
 );
 
 // Requirement 72: remove only a selected non-mandatory course from a draft.
@@ -240,6 +414,25 @@ router.post(
   validateAdvisingStudentParams,
   validateExtraHoursRequestBody,
   createExtraHoursRequest
+);
+
+// Requirements 95-96: Advising staff can view a student's complete request
+// history; only the submitting Advisor may withdraw a request before approval.
+router.get(
+  "/students/:studentId/extra-hours-requests",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validatePaymentHistoryQuery,
+  listAdvisingStudentExtraHoursRequestHistory
+);
+router.post(
+  "/students/:studentId/extra-hours-requests/:requestId/withdraw",
+  requireRole("ADVISOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentExtraHoursRequestParams,
+  validateExtraHoursWithdrawalBody,
+  withdrawExtraHoursRequest
 );
 
 // Requirement 70: view the selected term's eligible non-mandatory courses.

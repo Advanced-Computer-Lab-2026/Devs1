@@ -1,0 +1,208 @@
+{
+  "baselineCommit": "470c31e3f0b8562b2edf43e886498a25973fc7d7",
+  "startedAt": "2026-11-09T21:54:15.939Z",
+  "node": "v24.16.0",
+  "mode": "Default controlled-model suites; no integration, UI or seed flags.",
+  "cwd": "C:\\Users\\omars\\Devs1\\server",
+  "results": [
+    {
+      "name": "testSuiteReq62.js",
+      "command": "node scripts/tests/testSuiteReq62.js",
+      "startedAt": "2026-11-09T21:54:15.941Z",
+      "endedAt": "2026-11-09T21:54:16.937Z",
+      "elapsedMs": 996,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnError": null,
+      "log": "docs/integration-2026-11-09/baseline-backend/testSuiteReq62.txt",
+      "passLines": 21,
+      "summaryLines": [
+        "21 requirement-62 checks passed."
+      ],
+      "reportedPassedChecks": 21,
+      "diagnosticLines": [],
+      "failures": [],
+      "status": "PASS"
+    },
+    {
+      "name": "testSuiteReq69.js",
+      "command": "node scripts/tests/testSuiteReq69.js",
+      "startedAt": "2026-11-09T21:54:15.946Z",
+      "endedAt": "2026-11-09T21:54:17.356Z",
+      "elapsedMs": 1410,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnError": null,
+      "log": "docs/integration-2026-11-09/baseline-backend/testSuiteReq69.txt",
+      "passLines": 33,
+      "summaryLines": [
+        "33 requirement-69 checks passed (controlled models)."
+      ],
+      "reportedPassedChecks": 33,
+      "diagnosticLines": [
+        "SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "SyntaxError: Unexpected token 'n', \"null\" is not valid JSON",
+        "SyntaxError: Unexpected token 't', \"true\" is not valid JSON",
+        "SyntaxError: Unexpected token '1', \"1\" is not valid JSON",
+        "SyntaxError: Unexpected token '\"', \"\"text\"\" is not valid JSON",
+        "PayloadTooLargeError: request entity too large"
+      ],
+      "failures": [],
+      "status": "PASS",
+      "diagnosticClassification": "Expected Express body-parser stderr during malformed-JSON and oversized-body negative tests. The suite continued and exited 0; these are not failing test assertions."
+    },
+    {
+      "name": "testSuiteReq70.js",
+      "command": "node scripts/tests/testSuiteReq70.js",
+      "startedAt": "2026-11-09T21:54:16.939Z",
+      "endedAt": "2026-11-09T21:54:18.786Z",
+      "elapsedMs": 1847,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnError": null,
+      "log": "docs/integration-2026-11-09/baseline-backend/testSuiteReq70.txt",
+      "passLines": 36,
+      "summaryLines": [
+        "36 requirement-70 checks passed (controlled models)."
+      ],
+      "reportedPassedChecks": 36,
+      "diagnosticLines": [],
+      "failures": [],
+      "status": "PASS"
+    },
+    {
+      "name": "testSuiteReq71.js",
+      "command": "node scripts/tests/testSuiteReq71.js",
+      "startedAt": "2026-11-09T21:54:17.356Z",
+      "endedAt": "2026-11-09T21:54:24.125Z",
+      "elapsedMs": 6769,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnError": null,
+      "log": "docs/integration-2026-11-09/baseline-backend/testSuiteReq71.txt",
+      "passLines": 49,
+      "summaryLines": [
+        "49 course-edit checks passed (requirements 71-72; controlled models)."
+      ],
+      "reportedPassedChecks": 49,
+      "diagnosticLines": [
+        "SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+        "SyntaxError: Unexpected token 'n', \"null\" is not valid JSON",
+        "SyntaxError: Unexpected token 't', \"true\" is not valid JSON",
+        "SyntaxError: Unexpected token '2', \"2\" is not valid JSON",
+        "SyntaxError: Unexpected token '\"', \"\"text\"\" is not valid JSON",
+        "PayloadTooLargeError: request entity too large"
+      ],
+      "failures": [],
+      "status": "PASS",
+      "diagnosticClassification": "Expected Express body-parser stderr during malformed-JSON and oversized-body negative tests. The suite continued and exited 0; these are not failing test assertions."
+    },
+    {
+      "name": "testPaymentHistory.js",
+      "command": "node scripts/tests/testPaymentHistory.js",
+      "startedAt": "2026-11-09T21:54:18.786Z",
+      "endedAt": "2026-11-09T21:54:19.514Z",
+      "elapsedMs": 728,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnError": null,
+      "log": "docs/integration-2026-11-09/baseline-backend/testPaymentHistory.txt",
+      "passLines": 7,
+      "summaryLines": [
+        "7 payment history checks passed (controlled models)."
+      ],
+      "reportedPassedChecks": 7,
+      "diagnosticLines": [],
+      "failures": [],
+      "status": "PASS"
+    },
+    {
+      "name": "testReq86.js",
+      "command": "node scripts/tests/testReq86.js",
+      "startedAt": "2026-11-09T21:54:19.515Z",
+      "endedAt": "2026-11-09T21:54:20.020Z",
+      "elapsedMs": 505,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnError": null,
+      "log": "docs/integration-2026-11-09/baseline-backend/testReq86.txt",
+      "passLines": 0,
+      "summaryLines": [
+        "Requirement 86 tests passed."
+      ],
+      "reportedPassedChecks": null,
+      "diagnosticLines": [],
+      "failures": [],
+      "status": "PASS",
+      "countNote": "This suite reports overall success but does not print a numeric test/assertion count; passLines counts literal PASS-prefixed log lines only."
+    },
+    {
+      "name": "testReq87.js",
+      "command": "node scripts/tests/testReq87.js",
+      "startedAt": "2026-11-09T21:54:20.023Z",
+      "endedAt": "2026-11-09T21:54:20.685Z",
+      "elapsedMs": 662,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnError": null,
+      "log": "docs/integration-2026-11-09/baseline-backend/testReq87.txt",
+      "passLines": 0,
+      "summaryLines": [
+        "Requirement 87 tests passed."
+      ],
+      "reportedPassedChecks": null,
+      "diagnosticLines": [],
+      "failures": [],
+      "status": "PASS",
+      "countNote": "This suite reports overall success but does not print a numeric test/assertion count; passLines counts literal PASS-prefixed log lines only."
+    },
+    {
+      "name": "testReq90.js",
+      "command": "node scripts/tests/testReq90.js",
+      "startedAt": "2026-11-09T21:54:20.686Z",
+      "endedAt": "2026-11-09T21:54:21.152Z",
+      "elapsedMs": 466,
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnError": null,
+      "log": "docs/integration-2026-11-09/baseline-backend/testReq90.txt",
+      "passLines": 0,
+      "summaryLines": [
+        "Requirement 90 checks passed."
+      ],
+      "reportedPassedChecks": null,
+      "diagnosticLines": [],
+      "failures": [],
+      "status": "PASS",
+      "countNote": "This suite reports overall success but does not print a numeric test/assertion count; passLines counts literal PASS-prefixed log lines only."
+    }
+  ],
+  "endedAt": "2026-11-09T21:54:24.126Z",
+  "finalCommit": "470c31e3f0b8562b2edf43e886498a25973fc7d7",
+  "completed": true,
+  "summary": {
+    "commands": 8,
+    "passedCommands": 8,
+    "failedCommands": 0,
+    "numberedChecksReported": 146,
+    "successfulSuitesWithoutNumericCount": [
+      "testReq86.js",
+      "testReq87.js",
+      "testReq90.js"
+    ],
+    "baselineCommitUnchanged": true
+  },
+  "reviewNotes": [
+    "No application source or existing audit document was modified by this baseline run.",
+    "Each command ran in default controlled-model mode, without integration, UI or seed flags.",
+    "No failing baseline assertion was found. Negative-test diagnostic stderr in requirement69 and71 was checked against their malformed JSON and payload-size tests."
+  ]
+}

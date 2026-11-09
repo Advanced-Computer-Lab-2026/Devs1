@@ -1,0 +1,15 @@
+=== REQUIREMENT 122: PENDING-WORK DASHBOARD ===
+
+  ✓ only Coordinators can open the dashboard; it takes no query parameters
+  ✓ every student appears with the same derived status and blocking step as the student list (Req 6)
+  ✓ each student's requests awaiting action are listed with who must act
+  ✓ grouped by student type with status counts, including open and completed swaps
+  ✓ grouped by request type, oldest first, with details
+  ✓ grouped by Advisor for advising students, with the unassigned group last
+  ✓ summary counts students with pending work and who it is waiting on
+  ✓ all advising states appear as derived: draft, review, change request, approval, settlement, processing
+  ✓ statuses follow recorded actions only: resolving a request updates the dashboard
+  ✓ the dashboard is read-only and offers no way to overwrite a status
+  ✓ slot-change requests on an old term's schedule are not shown as current work
+
+Requirement 122: 11 passed, 0 failed

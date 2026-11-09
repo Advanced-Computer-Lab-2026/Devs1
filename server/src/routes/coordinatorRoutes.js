@@ -33,13 +33,48 @@ const {
   validateExtraHoursRequestListQuery,
   validateExtraHoursRequestParams,
   validateExtraHoursDecisionBody,
+  validatePendingWorkQuery,
+  validateScheduleHistoryQuery,
 } = require("../validators/coordinatorValidator");
+const { getDashboard } = require("../controllers/pendingWorkDashboardController");
+const { getScheduleHistory, getStudentHistory } = require("../controllers/scheduleActivityController");
+const {
+  listCoordinatorPlans,
+  getCoordinatorPlan,
+  decideCoordinatorPlan,
+} = require("../controllers/graduationPlanController");
+const {
+  validateCoordinatorGraduationPlansQuery,
+  validateGraduationPlanIdParams,
+  validateCoordinatorGraduationDecisionBody,
+} = require("../validators/graduationPlanValidator");
 
 const router = express.Router();
 
 router.use(authMiddleware);
 
-// Requirement 86: Coordinators filter extra-hours requests created under Requirement 83.
+// Requirements 110-113: submitted graduation plans, filtering, search and decisions.
+router.get(
+  "/graduation-plans",
+  requireRole("COORDINATOR"),
+  validateCoordinatorGraduationPlansQuery,
+  listCoordinatorPlans
+);
+router.get(
+  "/graduation-plans/:planId",
+  requireRole("COORDINATOR"),
+  validateGraduationPlanIdParams,
+  getCoordinatorPlan
+);
+router.patch(
+  "/graduation-plans/:planId/decision",
+  requireRole("COORDINATOR"),
+  validateGraduationPlanIdParams,
+  validateCoordinatorGraduationDecisionBody,
+  decideCoordinatorPlan
+);
+
+// Requirements 85-86: Coordinators search/filter requests created under Requirement 83.
 router.get(
   "/extra-hours-requests",
   requireRole("COORDINATOR"),
@@ -87,6 +122,31 @@ router.get(
   requireRole("COORDINATOR", "ADMINISTRATOR"),
   validateStudentListQuery,
   getStudents
+);
+
+// Requirement 122: Coordinator-only, read-only pending-work dashboard.
+router.get(
+  "/pending-work",
+  requireRole("COORDINATOR"),
+  validatePendingWorkQuery,
+  getDashboard
+);
+
+// Requirement 123: read-only history of schedule processing and reopening,
+// for all advising students or the selected one. Entries are only ever
+// written by the process and reopen actions themselves.
+router.get(
+  "/schedule-history",
+  requireRole("COORDINATOR", "ADMINISTRATOR"),
+  validateScheduleHistoryQuery,
+  getScheduleHistory
+);
+router.get(
+  "/students/:studentId/schedule-history",
+  requireRole("COORDINATOR", "ADMINISTRATOR"),
+  validateStudentParams,
+  validateScheduleHistoryQuery,
+  getStudentHistory
 );
 
 // Requirement 9: select a student from the searched or filtered directory.

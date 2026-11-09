@@ -4,6 +4,8 @@ import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotCh
 import { useAuth } from "../context/useAuth";
 import FilterPanel from "../components/FilterPanel";
 import AppPageShell from "./AppPageShell";
+import SlotChangeRequestDetails from "./SlotChangeRequestDetails";
+import SlotComparison from "./SlotComparison";
 import "./coordinator.css";
 
 const filterKeys = ["status", "advisor", "course", "submissionDate"];
@@ -14,6 +16,9 @@ export default function SlotChangeRequestsPage() {
   const { user } = useAuth();
   const isCoordinator = user?.role === "COORDINATOR" || user?.role === "ADMINISTRATOR";
   const [searchParams, setSearchParams] = useSearchParams();
+  const selectedRequestId = searchParams.get("request") || "";
+  const [comparisonId, setComparisonId] = useState(null);
+  const canCompare = ["ADVISOR", "COORDINATOR"].includes(user?.role);
   const searchParam = searchParams.get("search") || "";
   const [searchDraft, setSearchDraft] = useState({ source: searchParam, value: searchParam });
   const searchText = searchDraft.source === searchParam ? searchDraft.value : searchParam;
@@ -45,6 +50,7 @@ export default function SlotChangeRequestsPage() {
 
   const updateParam = (name, value) => {
     const next = new URLSearchParams(searchParams);
+    if (name !== "request") next.delete("request");
     if (value.trim()) next.set(name, value.trim());
     else next.delete(name);
     setSearchParams(next);
@@ -130,16 +136,13 @@ export default function SlotChangeRequestsPage() {
                   <span className="cell-secondary">Group {request.currentSlot.groupNumber || "—"} · Room {request.currentSlot.room}</span></td>
                 <td><span className={`status-badge workflow-${request.status.toLowerCase()}`}>{statusLabel(request.status)}</span></td>
                 <td className="cell-nowrap">{request.submittedAt ? new Date(request.submittedAt).toLocaleDateString() : "—"}</td>
-                <td><details className="request-row-details"><summary>Details</summary>
-                  <p><strong>{request.course.name}</strong></p>
-                  <p>{request.student.major} · Semester {request.student.currentSemester}</p>
-                  <p><strong>Preference:</strong> {request.preferenceNote || "No preference note"}</p>
-                  {request.responseNote ? <p><strong>Staff response:</strong> {request.responseNote}</p> : null}
-                </details></td>
+                <td><div className="row-actions"><button className="secondary-button" type="button" onClick={() => updateParam("request", request.id)}>{request.status === "PENDING" ? "Review" : "Details"}</button>{canCompare && <button className="text-link" type="button" onClick={() => setComparisonId(request.id)}>Compare</button>}</div></td>
               </tr>)}</tbody>
             </table>
           </div>}
       </section>
+      {selectedRequestId && <SlotChangeRequestDetails requestId={selectedRequestId} onClose={() => updateParam("request", "")} onDecided={() => setAttempt(value => value + 1)} />}
+      {comparisonId && <SlotComparison requestId={comparisonId} onClose={() => setComparisonId(null)} />}
     </AppPageShell>
   );
 }

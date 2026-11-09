@@ -1,0 +1,14 @@
+  ✓ both staff roles search full and partial student IDs with newest-first results
+  ✓ staff names match partial text, case-insensitively, with surrounding whitespace trimmed
+  ✓ staff GUC email matches full and partial text case-insensitively
+  ✓ regex characters are literal, not patterns or wildcards
+  ✓ search intersects the existing action and inclusive date filters
+  ✓ student-scoped search cannot widen access to other student histories
+  ✓ unmatched searches return successful empty responses; clearing search restores history
+  ✓ staff search uses recorded snapshots even after account rename
+  ✓ Joi rejects overlong, array, object, null-byte and unknown query inputs before reads
+  ✓ anonymous, student and advisor users remain forbidden from search endpoints
+  ✓ search never changes stored activity records
+  ✓ student lookup failures retain the generic API error contract
+
+Requirement 125: 12 passed, 0 failed

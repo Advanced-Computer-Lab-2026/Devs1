@@ -1,0 +1,31 @@
+=== REQUIREMENT 117: TEST SUITE START ===
+
+--- 1. Student Recipient Resolution & Filtering ---
+  ✓ resolves active student user from Student document
+  ✓ rejects if student does not match required student type
+  ✓ rejects inactive student accounts
+
+--- 2. Twelve Specific Event Dispatchers ---
+  ✓ 1) notifyStudentOnOpenSwap creates SWAP_REQUEST_OPEN notification
+  ✓ 2) notifyStudentOnCompletedSwap creates SWAP_REQUEST_COMPLETED notification
+  ✓ 3) notifyStudentOnAdvisingReview creates ADVISING_SCHEDULE_REVIEW notification
+  ✓ 4) notifyStudentOnSlotChangeDecision creates SLOT_CHANGE_APPROVED or REJECTED
+  ✓ 5) notifyStudentOnScheduleProcessed creates SCHEDULE_PROCESSED notification
+  ✓ 6) notifyStudentOnScheduleReopened creates SCHEDULE_REOPENED notification
+  ✓ 7) notifyStudentOnExtraHoursDecision creates EXTRA_HOURS_APPROVED / REJECTED
+  ✓ 8) notifyStudentOnPayment creates PAYMENT_RECORDED notification
+  ✓ 9) notifyStudentOnDeferredCharge creates DEFERRED_CHARGE_RECORDED notification
+  ✓ 10) notifyStudentOnRefund creates REFUND_RECORDED notification
+  ✓ 11) notifyStudentOnGraduationPlanDecision creates GRADUATION_PLAN_ACCEPTED / REJECTED
+  ✓ 12) notifyStudentOnExitExamDecision creates EXIT_EXAM_APPROVED / REJECTED
+
+--- 3. Service Integration ---
+  ✓ decideSlotChangeRequest in slotChangeService updates status and notifies student
+
+--- 4. Student Notifications Consumption ---
+  ✓ student retrieves notifications and marks them as read
+
+========================================
+REQ 117 TEST RESULTS: 17 passed, 0 failed
+========================================
+

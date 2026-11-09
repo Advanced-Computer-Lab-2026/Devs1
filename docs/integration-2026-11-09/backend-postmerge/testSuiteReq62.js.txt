@@ -1,0 +1,24 @@
+PASS Joi accepts only the academic term and validates the GUC student ID
+PASS Joi rejects missing, null, malformed and unexpected draft inputs
+PASS Joi rejects adversarial types, operators, Unicode and every server-owned draft field
+PASS Mongoose validates empty drafts and rejects invalid schedule data
+PASS Mongoose rejects invalid ownership, versions and nested course entries before persistence
+Adversarial validation corpus: 27 invalid academic-term values and 18 server-owned field probes, each also exercised through the API.
+PASS controlled-model API enforces authentication, staff roles and active membership
+PASS controlled-model API rejects invalid tokens, forged roles, missing membership and disabled Advisors
+PASS controlled-model API rejects invalid input and ineligible student references
+PASS controlled-model API applies the adversarial Joi corpus on the actual route without writes
+PASS controlled-model API enforces configured term, stale-term protection and advising dates
+PASS controlled-model advising deadline is inclusive to the millisecond with optional start
+PASS controlled-model API creates the server-owned draft without requiring preferences
+PASS controlled-model API returns latest ranked preferences without changing them
+PASS controlled-model API handles duplicate-key errors without overwriting schedules
+PASS controlled-model API accepts uppercase current-term IDs without creating a new term
+PASS controlled-model API hides private read errors and writes nothing before a safe retry
+PASS controlled-model API hides internal write errors and permits a safe retry
+PASS controlled-model API acknowledges a saved draft when the details refresh fails
+PASS controlled-model API acknowledges the saved draft if the active term changes or disappears after saving
+PASS controlled-model API never returns a different student or schedule after a committed creation
+PASS controlled-model API preserves draft visibility and existing directory filters
+MongoDB tests not executed. Add --integration; browser checks also support --ui-offline.
+21 requirement-62 checks passed.

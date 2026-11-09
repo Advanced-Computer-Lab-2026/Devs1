@@ -55,7 +55,7 @@ export default function PaymentHistoryPage() {
     <AppPageShell eyebrow="ADVISING STUDENT" title="Payments & Deferred Charges"
       description="Review your extra-hours payment records and deferred charges, with their recorded settlement options and current statuses."
       backTo="/home" backLabel="Home" wide
-      actions={<Link className="secondary-button" to="/my/wallet">My wallet</Link>}>
+      actions={<><Link className="secondary-button" to="/my/wallet">My wallet</Link><Link className="secondary-button" to="/my/extra-hours-requests">Request history</Link></>}>
       <div className="directory-toolbar">
         <div className="directory-search"><label htmlFor="payment-history-search">Search records
           <input id="payment-history-search" type="search" placeholder="Payment reference or request ID" value={search} onChange={(event) => setSearch(event.target.value)} />

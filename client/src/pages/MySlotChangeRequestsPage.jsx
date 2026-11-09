@@ -69,7 +69,6 @@ export default function MySlotChangeRequestsPage() {
               <td>{formatDateTime(request.submittedAt)}</td>
               <td><details className="request-row-details"><summary>Details</summary>
                 <p><strong>{request.course?.name || request.course?.code || "Course"}</strong></p>
-                <p><strong>Requested slot:</strong> {formatSlot(request.requestedReplacementSlot)}</p>
                 {request.preferenceNote ? <p><strong>Preference note:</strong> {request.preferenceNote}</p> : null}
                 {request.responseNote ? <p><strong>Advisor or coordinator response:</strong> {request.responseNote}</p> : null}
                 {request.decidedAt ? <p>Decided {formatDateTime(request.decidedAt)}</p> : null}

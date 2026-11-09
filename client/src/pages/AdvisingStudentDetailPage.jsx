@@ -8,6 +8,7 @@ import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel from "./BachelorProjectPanel";
+import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import { getStudentDirectoryReturn } from "./studentNavigation";
@@ -254,6 +255,12 @@ function AdvisingStudentDetail({ studentId }) {
             <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`} state={navigationState}>
               Academic history
             </Link>
+            {isAdvisor ? <a className="primary-button" href="#eligible-courses-heading">
+              Request extra hours
+            </a> : null}
+            {isAdvisor ? <Link className="primary-button" to={`/advising/students/${studentId}/graduation-plan`}>
+              Graduation plan
+            </Link> : null}
             {student.schedule &&
             ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
               <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`} state={navigationState}>
@@ -641,6 +648,7 @@ function AdvisingStudentDetail({ studentId }) {
             )}
           </section>
           </details>
+          <ExtraHoursRequestHistory key={`extra-hours-history-${studentId}`} studentId={studentId} canWithdraw={isAdvisor} />
         </>
       ) : null}
     </AppPageShell>

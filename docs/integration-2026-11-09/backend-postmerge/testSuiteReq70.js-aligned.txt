@@ -1,0 +1,38 @@
+Using controlled model responses. Real MongoDB persistence requires --integration.
+PASS authentication and persisted staff roles guard the eligible-course endpoint
+PASS Joi rejects malformed student IDs, missing or malformed terms and unexpected query data
+PASS missing terms and missing, normal or orphaned advising students are rejected
+PASS the response contains sorted eligible courses for the selected published term and is read-only
+PASS Requirement 75 shows this student's eligible lecture, tutorial and lab slots with live remaining capacity
+PASS Requirement 75 restricts slot details to active advising staff and the student's eligible published offerings
+PASS Requirement 75 keeps slot details available for a course already selected in this student's draft
+PASS completed and passing courses are excluded while a current course remains academically eligible
+PASS all prerequisites require completed or passing attempts before the selected term
+PASS same-term, future, current and orphaned prerequisite attempts cannot unlock courses
+PASS earlier seasons and successful second makeups satisfy prerequisites for a later selected term
+PASS publication, season, faculty, major and complete offering data restrict eligibility
+PASS semester progression uses matching offering cohorts and major-specific curriculum overrides
+PASS mandatory candidates stay separate until an approved removal and rejected requests retain mandatory status
+PASS viewing courses does not impose credit limits, seat availability or draft duplicate restrictions
+PASS an empty result is successful and a database failure returns a generic error
+PASS expired, malformed, tampered and incorrectly prefixed tokens are rejected
+PASS direct service callers cannot bypass staff, student-ID or academic-term validation
+PASS query validation rejects coercion, operators and extra scheduling filters
+PASS both staff roles can view another Advisor's assigned student without altering assignments
+PASS all documented passing grades unlock prerequisites and completed courses remain excluded
+PASS inherited object property names and unknown grades never count as passing prerequisites or completed courses
+PASS all academic-record statuses distinguish current attempts from explicit completion or passing grades
+PASS same-term first and second makeup passes cannot satisfy a prerequisite for that same term
+PASS season order and academic-year boundaries use the selected term rather than fixture creation order
+PASS a later failed retake does not erase an earlier passing prerequisite
+PASS another student's pass or approved removal cannot affect this student's eligibility
+PASS semester progression includes exact and earlier curriculum semesters across every supported student semester
+PASS DMET curriculum overrides and shared offerings use the student's own major
+PASS selecting a future term never advances the recorded semester or borrows other-term offerings
+PASS duplicate cohort rows do not duplicate eligible courses and different study groups remain valid
+PASS each fresh eligibility read rechecks publication and persisted semester progression
+PASS all timetable components must be published consistently before a course is shown
+PASS parallel staff reads remain deterministic and leave every persisted collection unchanged
+PASS Mongoose rejects invalid academic records, course hours, semesters and offering status before persistence
+PASS failures in history and term lookups preserve generic API errors and recover on retry
+36 requirement-70 checks passed (controlled models).

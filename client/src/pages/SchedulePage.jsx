@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
@@ -8,8 +8,11 @@ import AppPageShell from "./AppPageShell";
 import CourseDetailsModal from "./CourseDetailsModal";
 import ActivityGroupLabels from "./ActivityGroupLabels";
 import { getStudentDirectoryReturn } from "./studentNavigation";
+import SlotChangeRequestForm from "./SlotChangeRequestForm";
+import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
 import "./schedule.css";
 import "./studentWorkflow.css";
+import "./coordinator.css";
 
 // Status display labels for different schedule states
 const STATUS_LABELS = {
@@ -219,7 +222,9 @@ function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
 // Requirement 31: Display a student's weekly schedule
 export default function SchedulePage() {
   const { studentId } = useParams();
-  return <StudentSchedule key={studentId || "me"} studentId={studentId} />;
+  const { user } = useAuth();
+  // Isolate reads and mutations for each authenticated viewer and student.
+  return <StudentSchedule key={`${user?.id || ""}:${user?.role || ""}:${studentId || "me"}`} studentId={studentId} />;
 }
 
 function StudentSchedule({ studentId }) {
@@ -237,6 +242,9 @@ function StudentSchedule({ studentId }) {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+  // Requirement 80: keep a confirmed status even if its separate view refresh
+  // fails, and prevent late refreshes from replacing another student's view.
+  const scheduleChangeRef = useRef(0);
 
   // Determine the back-navigation destination based on the viewer's role.
   const backTo = isStudent ? "/home" : getStudentDirectoryReturn(user?.role, location.state);
@@ -294,6 +302,23 @@ function StudentSchedule({ studentId }) {
       cancelled = true;
     };
   }, [isStudent, studentId]);
+
+  const handleScheduleChanged = async (saved) => {
+    const change = ++scheduleChangeRef.current;
+    const matchesSchedule = (current) => current && saved && current.studentGucId === studentId &&
+      current.scheduleId === saved.id && current.academicTermId === saved.academicTerm;
+    const isNewer = (current) => Number.isSafeInteger(current.version) && current.version > saved.version;
+    setSchedule((current) => matchesSchedule(current) && !isNewer(current)
+      ? { ...current, status: saved.status, version: saved.version } : current);
+    const response = await getStudentSchedule(studentId);
+    if (scheduleChangeRef.current !== change) return;
+    if (!matchesSchedule(response.data)) throw new Error("The refreshed schedule no longer matches the saved schedule.");
+    // The weekly view can come from an older read and does not always carry a
+    // version. Keep the confirmed transition until a newer version is known.
+    setSchedule((current) => matchesSchedule(current) && !isNewer(current)
+      ? isNewer(response.data) ? response.data : { ...response.data, status: saved.status, version: saved.version }
+      : current);
+  };
 
   // Course details come from the course catalogue; the bachelor project has
   // its details in the summary row instead.
@@ -370,6 +395,11 @@ function StudentSchedule({ studentId }) {
     (isAdvisor || isCoordinator) &&
     schedule.type === "ADVISING" &&
     schedule.status === "DRAFT";
+  // Requirement 40: slot-change requests are open only while the completed
+  // advising schedule awaits the student's review (the server also enforces
+  // the advising deadline).
+  const canRequestSlotChange = isStudent && !studentId && studentType === "ADVISING" &&
+    schedule.type === "ADVISING" && schedule.status === "READY_FOR_STUDENT_REVIEW";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
@@ -392,6 +422,7 @@ function StudentSchedule({ studentId }) {
               <Link
                 className="secondary-button schedule-export-button"
                 to={`/advising/students/${encodeURIComponent(studentId)}`}
+                state={location.state}
               >
                 Continue editing draft
               </Link>
@@ -450,6 +481,16 @@ function StudentSchedule({ studentId }) {
             Swap requests
           </Link>
         </div>
+      )}
+
+      {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
+
+      {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
+        <AdvisingScheduleProcessingPanel
+          key={studentId}
+          studentId={studentId}
+          onChanged={handleScheduleChanged}
+        />
       )}
 
       {/* No Schedule Message */}

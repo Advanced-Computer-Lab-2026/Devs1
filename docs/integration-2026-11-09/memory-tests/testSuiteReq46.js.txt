@@ -1,0 +1,13 @@
+=== REQUIREMENT 46: OPEN SLOT-CHANGE REQUEST DETAILS ===
+
+  ✓ Coordinator selects a request from the search results and opens its details
+  ✓ details open from filter results too (status + course filters)
+  ✓ the details contain every field shown in the list row
+  ✓ after a decision the details show the response note and who decided
+  ✓ an Advisor not assigned to the student cannot open the details (403)
+  ✓ Administrators, students and anonymous users cannot open staff details
+  ✓ malformed id returns 400 and unknown id returns 404
+  ✓ regression: GET /me still returns the student's own requests
+  ✓ regression (Req 43): the list stays scoped to an Advisor's assigned students
+
+Requirement 46: 9 passed, 0 failed

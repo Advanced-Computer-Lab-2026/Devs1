@@ -1,0 +1,8 @@
+PASS own history, all payment statuses and settlement methods, newest first
+PASS deferred statuses, withdrawn history, no duplicate ledger charges, missing data
+PASS authentication, roles, inactive accounts, normal students, missing profiles
+PASS student isolation, empty history, client-supplied identifiers rejected
+PASS repeated reads do not change financial records, requests, or wallet balances
+PASS Joi/Mongoose enum constraints remain intact
+PASS database failures return a safe API error
+7 payment history checks passed (controlled models).

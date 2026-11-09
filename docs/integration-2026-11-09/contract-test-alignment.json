@@ -1,0 +1,29 @@
+[
+  {
+    "name": "testSuiteReq69.js",
+    "exitCode": 0,
+    "summary": [
+      "PASS mandatory addition and removal approval preserve their business rules in both sequential orders",
+      "PASS mandatory-add lock and final removal-recheck failures roll back the student token and draft",
+      "33 requirement-69 checks passed (controlled models)."
+    ]
+  },
+  {
+    "name": "testSuiteReq70.js",
+    "exitCode": 0,
+    "summary": [
+      "PASS Mongoose rejects invalid academic records, course hours, semesters and offering status before persistence",
+      "PASS failures in history and term lookups preserve generic API errors and recover on retry",
+      "36 requirement-70 checks passed (controlled models)."
+    ]
+  },
+  {
+    "name": "testSuiteReq117.js",
+    "exitCode": 0,
+    "summary": [
+      "========================================",
+      "REQ 117 TEST RESULTS: 17 passed, 0 failed",
+      "========================================"
+    ]
+  }
+]

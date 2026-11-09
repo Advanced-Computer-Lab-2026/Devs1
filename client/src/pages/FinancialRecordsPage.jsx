@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { listFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
+import { listFinancialRecords, downloadFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
 import FilterPanel from "../components/FilterPanel";
@@ -94,6 +94,8 @@ function FinancialRecordsList() {
   const [params, setParams] = useSearchParams();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState(null);
   const query = params.toString();
   const key = `${query}:${attempt}`;
   useEffect(() => {
@@ -107,6 +109,23 @@ function FinancialRecordsList() {
   const data = !loading ? result?.data : null;
   const pageTo = (page) => { const next = new URLSearchParams(params); next.set("page", String(page)); setParams(next); };
   const suffix = query ? `?${query}` : "";
+  const exportFilteredRecords = async () => {
+    if (exporting) return;
+    setExporting(true); setExportMessage(null);
+    try {
+      const filters = Object.fromEntries([...params.entries()].filter(([name, value]) => inputNames.includes(name) && value));
+      const response = await downloadFinancialRecords(filters);
+      const downloadUrl = window.URL.createObjectURL(response.data);
+      const anchor = document.createElement("a");
+      anchor.href = downloadUrl;
+      anchor.download = "extra-hours-financial-records.csv";
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      window.URL.revokeObjectURL(downloadUrl);
+      setExportMessage({ text: "Filtered financial records exported.", success: true });
+    } catch {
+      setExportMessage({ text: "Unable to export financial records.", success: false });
+    } finally { setExporting(false); }
+  };
   return <AppPageShell eyebrow="FINANCIAL RECORDS" title="Extra-hours financial records"
     description="Search payments, deferred charges, refunds and reversals. Dates are shown and filtered in Cairo time."
     backTo="/home" backLabel="Home" wide>
@@ -118,7 +137,14 @@ function FinancialRecordsList() {
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>
         <div className="panel-header"><h2 className="panel-title">Financial records</h2>
-          <span className="section-meta">{data.total} record{data.total === 1 ? "" : "s"} · Newest first</span></div>
+          <div className="financial-export-actions">
+            <span className="section-meta">{data.total} record{data.total === 1 ? "" : "s"} · Newest first</span>
+            <button className="secondary-button" type="button" onClick={exportFilteredRecords} disabled={exporting}>
+              {exporting ? "Exporting..." : "Export CSV"}
+            </button>
+          </div>
+        </div>
+        {exportMessage ? <p className="financial-action-feedback" role={exportMessage.success ? "status" : "alert"}>{exportMessage.text}</p> : null}
         {data.records.length ? <div className="financial-table-scroll"><table className="group-table advising-table financial-records-table">
           <caption>Search and filter results</caption>
           <thead><tr>{["Student", "Payment", "Amount", "Reference", "Date & status (Cairo)", "Details"].map((name) =>

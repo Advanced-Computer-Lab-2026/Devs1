@@ -60,6 +60,19 @@ module.exports = {
     "params",
     "Invalid advising student identifier."
   ),
+  // Requirement 95: read request history for one advising student; route IDs are validated separately.
+  validateAdvisingStudentExtraHoursRequestParams: runValidation(
+    Joi.object({ studentId: studentId.required(), requestId: objectId.required() }).required(),
+    "params",
+    "Invalid advising student or extra-hours request identifier."
+  ),
+  // Requirement 96: withdrawal has no client-owned fields; reject a supplied body.
+  validateExtraHoursWithdrawalBody: runValidation(
+    Joi.object({}).optional().messages({
+      "object.unknown": "Extra-hours withdrawal does not accept request fields.",
+    }),
+    "body"
+  ),
   // Requirement 75: the offering is scoped to the student and selected term by the service.
   validateAdvisingCourseOfferingParams: runValidation(
     Joi.object({
@@ -114,6 +127,18 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirements 76 and 77: group numbers are optional so one component can
+  // change independently; the service validates the final complete selection.
+  validateAdvisingCourseSlotsBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).max(Number.MAX_SAFE_INTEGER).strict().required(),
+      lectureGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
+      tutorialGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
+      labGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
+    }).or("lectureGroupNumber", "tutorialGroupNumber", "labGroupNumber").required(),
+    "body"
+  ),
   // Requirement 60: the season is checked against the draft term by the server;
   // who added the project and when are server-owned.
   validateAddBachelorProjectBody: runValidation(
@@ -140,6 +165,36 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Requirement 80: accept only the displayed term and a safe persisted version.
+  validateReviewReadinessQuery: runValidation(Joi.object({}).required(), "query"),
+  validateMarkReadyForReviewBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).max(Number.MAX_SAFE_INTEGER).strict().required(),
+    }).required(),
+    "body"
+  ),
+  // Requirement 81: process the current term's advising schedule at a known version.
+  validateProcessScheduleBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).strict().required(),
+    }).required(),
+    "body"
+  ),
+  // Requirement 82: reopening a processed schedule requires a reason.
+  validateReopenScheduleBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).strict().required(),
+      reason: Joi.string().trim().min(1).max(1000).required().messages({
+        "string.empty": "A reason is required to reopen the schedule.",
+        "any.required": "A reason is required to reopen the schedule.",
+        "string.max": "The reason must be at most 1000 characters.",
+      }),
+    }).required(),
+    "body"
+  ),
   // Requirement 83: course identity and price category are resolved by the server.
   validateExtraHoursRequestBody: runValidation(
     Joi.object({
@@ -163,6 +218,31 @@ module.exports = {
       settlementIntent: Joi.string().valid("PAY_NOW", "NEXT_INSTALLMENT").required(),
     }).required(),
     "body"
+  ),
+  // Requirement 91: accept only the payment method; payment data is server-owned.
+  validateExtraHoursPaymentBody: runValidation(
+    Joi.object({
+      method: Joi.string().valid("WALLET", "GATEWAY").required(),
+    }).required(),
+    "body"
+  ),
+  // Requirement 93: accept only the simulator result and retry reference. Card fields are never accepted.
+  validateSandboxGatewayOutcomeBody: runValidation(
+    Joi.object({
+      outcome: Joi.string().valid("SUCCESS", "FAILED", "CANCELLED").required(),
+      previousAttemptReference: Joi.string().max(120).allow(null, "").optional(),
+    }).required(),
+    "body"
+  ),
+  // Requirement 78: component type is explicit so one activity group is removed at a time.
+  validateRemoveAdvisingCourseSlotParams: runValidation(
+    Joi.object({
+      studentId: studentId.required(),
+      courseId: objectId.required(),
+      componentType: Joi.string().valid("LECTURE", "TUTORIAL", "LAB").required(),
+    }).required(),
+    "params",
+    "Invalid advising course slot identifier."
   ),
   validateAdvisingCourseParams: runValidation(
     Joi.object({

@@ -9,9 +9,14 @@ const Course = require("../../src/models/Course");
 const AcademicTerm = require("../../src/models/AcademicTerm");
 const StandardScheduleTemplate = require("../../src/models/StandardScheduleTemplate");
 const CourseOffering = require("../../src/models/CourseOffering");
+const WholeScheduleSwapRequest = require("../../src/models/WholeScheduleSwapRequest");
 
 const courseSet = (courses) =>
   courses.map((entry) => String(entry.course)).sort().join(",");
+const lectureGroupNumber = (template) => {
+  const numbers = [...new Set(template.courses.map((entry) => Number(entry.lectureGroupNumber)))];
+  return numbers.length === 1 ? numbers[0] : null;
+};
 
 async function seed() {
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
@@ -41,16 +46,22 @@ async function seed() {
     major: sourceTemplate.major,
     semester: sourceTemplate.semester,
     publicationStatus: "PUBLISHED",
-    groupNumber: { $ne: sourceTemplate.groupNumber },
   });
 
   const targetTemplate = candidates.find((template) =>
+    String(template._id) !== String(sourceTemplate._id) &&
     courseSet(template.courses) === courseSet(sourceTemplate.courses) &&
-    template.courses.some((entry) =>
-      entry.tutorialGroupNumber !== sourceTemplate.courses.find(
-        (sourceEntry) => String(sourceEntry.course) === String(entry.course)
-      )?.tutorialGroupNumber
-    )
+    lectureGroupNumber(template) !== null &&
+    lectureGroupNumber(template) !== lectureGroupNumber(sourceTemplate) &&
+    template.courses.some((entry) => {
+      const sourceEntry = sourceTemplate.courses.find(
+        (candidate) => String(candidate.course) === String(entry.course)
+      );
+      return (
+        Number(entry.lectureGroupNumber) !== Number(sourceEntry?.lectureGroupNumber) ||
+        Number(entry.tutorialGroupNumber || 0) !== Number(sourceEntry?.tutorialGroupNumber || 0)
+      );
+    })
   );
   if (!targetTemplate) {
     throw new Error("No published matching template with a different tutorial group was found.");
@@ -85,13 +96,13 @@ async function seed() {
         academicStanding: "GOOD_ACADEMIC_STANDING",
         enrollmentStatus: "ACTIVE",
         walletBalance: 0,
-        studyGroup: String(targetTemplate.groupNumber),
+        studyGroup: String(lectureGroupNumber(targetTemplate)),
       },
     },
     { returnDocument: "after", upsert: true, setDefaultsOnInsert: true, runValidators: true }
   );
 
-  const existingSchedule = await Schedule.findOne({ student: ziad._id, academicTerm: term._id });
+  const existingSchedule = await Schedule.findOne({ student: ziad._id, academicTerm: term._id }).lean();
   const entries = targetTemplate.courses.map((entry) => ({
     course: entry.course,
     courseOffering: entry.courseOffering,
@@ -119,19 +130,44 @@ async function seed() {
     { returnDocument: "after", upsert: true, runValidators: true }
   );
 
-  if (!existingSchedule) {
-    for (const entry of entries) {
-      const offering = await CourseOffering.findById(entry.courseOffering);
-      if (!offering) continue;
-      for (const group of offering.groups) {
-        const selected =
-          (group.type === "LECTURE" && Number(group.groupNumber) === Number(entry.lectureGroupNumber)) ||
-          (group.type === "TUTORIAL" && Number(group.groupNumber) === Number(entry.tutorialGroupNumber)) ||
-          (group.type === "LAB" && Number(group.groupNumber) === Number(entry.labGroupNumber));
-        if (selected) group.assignedStudentCount = Number(group.assignedStudentCount || 0) + 1;
+  const assignmentCount = (scheduleEntries, offeringId, type, groupNumber) =>
+    (scheduleEntries || []).filter((entry) =>
+      String(entry.courseOffering) === String(offeringId) &&
+      Number(entry[`${type.toLowerCase()}GroupNumber`]) === Number(groupNumber)
+    ).length;
+  const offeringIds = [...new Set([
+    ...(existingSchedule?.entries || []).map((entry) => String(entry.courseOffering)),
+    ...entries.map((entry) => String(entry.courseOffering)),
+  ])];
+  for (const offeringId of offeringIds) {
+    const offering = await CourseOffering.findById(offeringId);
+    if (!offering) continue;
+    for (const group of offering.groups) {
+      const before = assignmentCount(existingSchedule?.entries, offeringId, group.type, group.groupNumber);
+      const after = assignmentCount(entries, offeringId, group.type, group.groupNumber);
+      const delta = after - before;
+      if (delta) {
+        group.assignedStudentCount = Math.max(0, Number(group.assignedStudentCount || 0) + delta);
       }
-      await offering.save();
     }
+    await offering.save();
+  }
+
+  const [savedSalmaSchedule, savedZiadSchedule, ziadOpenRequest] = await Promise.all([
+    Schedule.findOne({ student: salma._id, academicTerm: term._id }).lean(),
+    Schedule.findOne({ student: ziad._id, academicTerm: term._id }).lean(),
+    WholeScheduleSwapRequest.findOne({ requester: ziad._id, status: "OPEN" }).lean(),
+  ]);
+  if (
+    savedSalmaSchedule?.status !== "PROCESSED" ||
+    savedZiadSchedule?.status !== "PROCESSED" ||
+    courseSet(savedSalmaSchedule?.entries || []) !== courseSet(savedZiadSchedule?.entries || []) ||
+    lectureGroupNumber(sourceTemplate) === lectureGroupNumber(targetTemplate)
+  ) {
+    throw new Error("Salma and Ziad were not saved as processed, exact-course, different-group swap partners.");
+  }
+  if (ziadOpenRequest) {
+    throw new Error("Ziad already has an open swap request. Withdraw or complete it before reseeding this demo pair.");
   }
 
   console.log(JSON.stringify({

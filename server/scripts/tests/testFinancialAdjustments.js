@@ -3,6 +3,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { randomUUID } = require("node:crypto");
 const mongoose = require("mongoose");
+const { MongoMemoryReplSet } = require("mongodb-memory-server");
 const express = require("express");
 const jwt = require("jsonwebtoken");
 require("dotenv").config({ path: path.resolve(__dirname, "../../.env"), quiet: true });
@@ -16,6 +17,7 @@ const CourseOffering = require("../../src/models/CourseOffering");
 const Schedule = require("../../src/models/Schedule");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const FinancialRecord = require("../../src/models/FinancialRecord");
+const Installment = require("../../src/models/Installment");
 const WalletTransaction = require("../../src/models/WalletTransaction");
 const { availableFinancialActions } = require("../../src/services/financialAdjustmentRules");
 const { validateFinancialAdjustmentBody } = require("../../src/validators/financialRecordValidator");
@@ -42,8 +44,13 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
   const originalSecret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = randomUUID();
   let server;
+  let replica;
   try {
-    await mongoose.connect(process.env.TEST_MONGODB_URI || process.env.MONGODB_URI, { dbName: databaseName, serverSelectionTimeoutMS: 10000 });
+    const uri = process.argv.includes("--memory")
+      ? (replica = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } })).getUri(databaseName)
+      : process.env.TEST_MONGODB_URI || process.env.MONGODB_URI;
+    if (!uri) throw new Error("Set TEST_MONGODB_URI or pass --memory to use an isolated in-memory replica set.");
+    await mongoose.connect(uri, { dbName: databaseName, serverSelectionTimeoutMS: 10000 });
     assert.equal(mongoose.connection.name, databaseName); console.log(`Isolated database: ${databaseName}`);
     let serial = 0;
     const makeUser = (role, extra = {}) => User.create({ username: `adjust-${++serial}`, fullName: `Adjustment ${role}`,
@@ -86,6 +93,10 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
       const record = await FinancialRecord.create({ student: student._id, extraHoursRequest: request._id,
         recordType: deferred ? "DEFERRED_CHARGE" : "CHARGE", amount: 1600, settlementOption: method, status: deferred ? "OUTSTANDING" : "PAID",
         ...(deferred ? { deferredChargeReference: reference } : { transactionReference: reference }), relevantDate: new Date(), ...recordChanges });
+      if (deferred) await Installment.create({ student: student._id, academicTerm: term._id, reference,
+        dueDate: new Date(now + 40 * day), baseAmount: 9000,
+        deferredCharges: [{ financialRecord: record._id, extraHoursRequest: request._id, amount: record.amount }],
+      });
       let schedule;
       if (scheduleStatus) {
         const entries = offered.slice(0, 4).map(({ course, offering }) => ({ course: course._id, courseOffering: offering._id, creditHours: course.creditHours }));
@@ -111,6 +122,7 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
       FinancialRecord.find({ extraHoursRequest: fixture.request._id }).sort({ _id: 1 }).lean(),
       WalletTransaction.find({ student: fixture.student._id }).sort({ _id: 1 }).lean(),
       Schedule.find({ student: fixture.student._id }).lean(),
+      Installment.find({ student: fixture.student._id }).lean(),
     ])));
     await check("wallet and gateway payments refund once into the wallet with linked actor/reason history", async () => {
       for (const [method, actor] of [["WALLET", coordinator], ["GATEWAY", administrator]]) {
@@ -125,7 +137,7 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
         assert.equal(audit.reversalReason, "Cancelled at student's request"); assert.equal(transactions.length, 1); assert.equal(transactions[0].type, "REFUND_CREDIT");
         assert.equal(transactions[0].balanceAfterTransaction, 2100); assert.equal(transactions[0].amount, 1600);
         assert.equal((await perform(fixture, "refund", actor)).status, 409);
-        assert.deepEqual(await state(fixture), [student, request, records, transactions, []]);
+        assert.deepEqual(await state(fixture), [student, request, records, transactions, [], []]);
       }
     });
     await check("unpaid deferred cancellation removes the installment obligation without any wallet credit", async () => {
@@ -138,6 +150,8 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
       const audit = records.find((row) => row.recordType === "REVERSAL");
       assert.equal(audit.status, "CANCELLED"); assert.equal(audit.reversedFrom, String(fixture.record._id));
       assert.equal(audit.deferredChargeReference, fixture.record.deferredChargeReference);
+      const installment = await Installment.findOne({ student: fixture.student._id, reference: fixture.record.deferredChargeReference }).lean();
+      assert.equal(installment.deferredCharges.length, 0); assert.equal(installment.deferredChargeTotal, 0); assert.equal(installment.totalAmount, 9000);
       assert.equal((await perform(fixture, "cancel-deferred")).status, 409);
     });
     await check("simultaneous staff submissions cannot refund twice or cancel twice", async () => {
@@ -256,6 +270,7 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
         console.log(`Removed and verified all test documents in ${databaseName}.`);
       }
     } finally { await mongoose.disconnect(); }
+    if (replica) await replica.stop();
     if (originalSecret === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = originalSecret;
   }
 })().catch((error) => { console.error(error); process.exitCode = 1; });

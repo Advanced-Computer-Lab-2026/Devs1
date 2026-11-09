@@ -42,6 +42,8 @@ export default function HomePage() {
       { to: "/my/academic-history", label: "Academic history", description: "Completed courses, grades, remaining courses and your transcript.", action: "History" },
       { to: "/my/scheduling-preferences", label: "Scheduling preferences", description: "Rank the days, times and groups you prefer for your advisor.", action: "Preferences" },
       { to: "/my/slot-change-requests", label: "Slot-change requests", description: "Track your requests and read your advisor's response.", action: "Requests" },
+      { to: "/my/graduation-plans", label: "Graduation plans", description: "Read the graduation plans accepted for your studies.", action: "Plans" },
+      { to: "/my/exit-exam-requests", label: "Exit-exam requests", description: "Check your recorded exam request and coordinator response.", action: "Requests" },
     ] : []),
     ...(studentType === "NORMAL" && student?.scheduleStatus === "PROCESSED" ? [
       { to: "/schedule/swap-groups", label: "Schedule swaps", description: "Compare eligible groups before requesting a different timetable.", action: "Swap options" },

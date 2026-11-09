@@ -1,0 +1,21 @@
+PASS Joi accepts full ID, preserves leading zeros and trims whitespace
+PASS Joi accepts omitted, empty and whitespace-only search
+PASS Joi accepts trimmed prefixes, middle fragments and suffixes
+PASS Joi rejects oversized input, letters, regex, arrays, objects, null and numbers
+PASS full student ID returns all that student's requests and excludes other students
+PASS a different student returns only their requests
+PASS partial ID returns requests for every matching student
+PASS middle and suffix fragments match anywhere in the ID
+PASS nonexistent student returns empty without an unscoped request query
+PASS an existing student with no extra-hours requests returns empty
+PASS student search intersects all existing filters including not-selected settlement
+PASS conflicting filters yield an empty result, never another student's request
+PASS partial ID intersects decision and settlement filters across matching students
+PASS clearing search retains the existing unfiltered behavior
+PASS HTTP authentication and role guard reject anonymous and non-coordinator users
+PASS HTTP Joi validation runs before model reads
+PASS real HTTP chain uses normalized ID and combines normalized existing filters
+PASS HTTP partial ID is trimmed and returns multiple students' matching requests
+PASS HTTP no match and clearing search return the established response contract
+PASS HTTP database failure returns generic error without private details
+Requirement 85: 20 checks passed; isolated fixtures, no database connection.

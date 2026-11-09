@@ -1,0 +1,38 @@
+=== REQUIREMENT 48: APPROVE OR REJECT A SLOT-CHANGE REQUEST ===
+
+  ✓ assigned Advisor rejects with a response note (200)
+  ✓ a decided request cannot be decided again (400)
+  ✓ the response note is optional; Coordinator can reject any student's request
+  ✓ withdrawn requests cannot be decided (400)
+  ✓ unassigned Advisor, Administrator, student and anonymous users cannot decide
+  ✓ Joi rejects approval without a replacement slot (400)
+  ✓ Joi rejects rejection with a replacement slot (400)
+  ✓ Joi rejects an unknown decision (400)
+  ✓ Joi rejects a missing decision (400)
+  ✓ Joi rejects a malformed replacement offering id (400)
+  ✓ Joi rejects a replacement group number of 0 (400)
+  ✓ Joi rejects partial replacement slot details (400)
+  ✓ Joi rejects a response note over 500 characters (400)
+  ✓ malformed and unknown request ids return 400 and 404
+  ✓ approval moves the student to the exact replacement slot and updates both capacities
+  ✓ regression (Req 41): the student sees the approved replacement slot and response
+  ✓ regression (Req 47): comparison reflects the new slot after approval
+  ✓ matching replacement slot details are accepted
+  ✓ tutorial change only touches tutorial rows, not lecture rows with the same number
+  ✓ a tutorial belonging to another lecture group is refused (409)
+  ✓ a group with two weekly meetings updates the capacity of both rows
+  ✓ refuses a full replacement group (409) and changes nothing
+  ✓ refuses a replacement that clashes with another course (409) and changes nothing
+  ✓ refuses a group from another course's offering (400) and changes nothing
+  ✓ refuses the student's current group (400) and changes nothing
+  ✓ refuses a group number that does not exist (404) and changes nothing
+  ✓ refuses details that do not match the chosen group (400) and changes nothing
+  ✓ refuses approval once the schedule has left Ready for Student Review (409)
+  ✓ refuses approval if the student's slot changed after the request (409)
+  ✓ two approvals racing for the final seat: exactly one succeeds
+  ✓ the same request approved twice at once is applied once
+  ✓ approve racing with reject: exactly one decision wins
+  ✓ withdraw racing with approval: final state is consistent
+  ✓ a stale withdrawal after a decision is refused (409) and does not overwrite it
+
+Requirement 48: 34 passed, 0 failed

@@ -3,19 +3,38 @@ import {
   addAdvisingDraftCourse,
   addAdvisingDraftMandatoryCourse,
   getAdvisingCourseSlots,
+  saveAdvisingCourseSlots,
+  removeAdvisingCourseSlot,
   getEligibleAdvisingCourses,
   removeAdvisingDraftCourse,
   requestAdvisingExtraHours,
 } from "../api/advisingApi";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
-import { COURSE_TYPE_LABELS, formatHours, termLabel } from "./advisingFormat";
+import { COURSE_TYPE_LABELS, termLabel } from "./advisingFormat";
 import BachelorOfferingChoices from "./BachelorOfferingChoices";
 
 const MANDATORY_REASON_LABELS = { FAILED: "Failed", UNATTENDED: "Unattended" };
 const SLOT_TYPE_LABELS = { LECTURE: "Lecture", TUTORIAL: "Tutorial", LAB: "Lab" };
+const CREDIT_HOURS_UNAVAILABLE_MESSAGE = "Credit hours are unavailable. Refresh to load the current totals.";
 
-function AdvisingCourseSlotsPanel({ course, view, loading, onRetry }) {
+// Preserve precise stored course hours here without changing other pages'
+// formatting or the catalogue's input rules.
+const formatHours = (hours) => Number.isFinite(hours) ? String(hours) : "—";
+
+// Requirement 73: malformed error/summary messages must not become React
+// children or hide the controls needed to retry the read.
+const displayMessage = (message, fallback) =>
+  typeof message === "string" && message.trim() ? message : fallback;
+const loadingErrorMessage = (error, fallback) =>
+  displayMessage(getApiErrorMessage(error, fallback), fallback);
+
+function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isInDraft, draftVersion, saving, onSave, onRemove }) {
+  const [selection, setSelection] = useState(() => ({
+    lectureGroupNumber: view?.data?.assignment?.lectureGroupNumber ?? "",
+    tutorialGroupNumber: view?.data?.assignment?.tutorialGroupNumber ?? "",
+    labGroupNumber: view?.data?.assignment?.labGroupNumber ?? "",
+  }));
   if (loading) {
     return <p className="admin-hint loading-indicator">Loading available slots for {course.code}...</p>;
   }
@@ -32,10 +51,82 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry }) {
   if (groups.length === 0) {
     return <p className="admin-hint">No lecture, tutorial or lab slots are available for this student's major.</p>;
   }
+  const assignment = view?.data?.assignment || {};
+  const courseInfo = view?.data?.course || {};
+  const components = [
+    { type: "LECTURE", field: "lectureGroupNumber", label: "Lecture", hours: Number(courseInfo.lectureHours || 0) },
+    { type: "TUTORIAL", field: "tutorialGroupNumber", label: "Tutorial", hours: Number(courseInfo.tutorialHours || 0) },
+    { type: "LAB", field: "labGroupNumber", label: "Lab", hours: Number(courseInfo.labHours || 0) },
+  ].filter((component) => component.hours > 0);
+  const optionsFor = (type) => {
+    const byNumber = new Map();
+    for (const group of groups.filter((item) => item.type === type)) {
+      const current = byNumber.get(group.groupNumber);
+      if (!current) byNumber.set(group.groupNumber, { groupNumber: group.groupNumber, remainingCapacity: group.remainingCapacity });
+      else current.remainingCapacity = Math.min(current.remainingCapacity, group.remainingCapacity);
+    }
+    return [...byNumber.values()].sort((left, right) => left.groupNumber - right.groupNumber);
+  };
+  const hasAssignment = components.some((component) => assignment[component.field] != null);
+  const selectionComplete = components.every((component) => Number.isInteger(Number(selection[component.field])) && Number(selection[component.field]) > 0);
+  const submit = (event) => {
+    event.preventDefault();
+    if (!selectionComplete || !onSave) return;
+    onSave(course, {
+      lectureGroupNumber: courseInfo.lectureHours > 0 ? Number(selection.lectureGroupNumber) : null,
+      tutorialGroupNumber: courseInfo.tutorialHours > 0 ? Number(selection.tutorialGroupNumber) : null,
+      labGroupNumber: courseInfo.labHours > 0 ? Number(selection.labGroupNumber) : null,
+    });
+  };
 
   return (
     <div>
-      <p className="detail-note">Remaining capacity is shown for each published slot. Full slots have no seats remaining.</p>
+      <p className="detail-note">Remaining capacity is shown for each published slot. Full slots cannot be assigned; changing groups releases the student's previous seat.</p>
+      {canEdit && isInDraft && components.length > 0 ? (
+        <form className="advising-slot-assignment" onSubmit={submit}>
+          <fieldset disabled={saving}>
+            <legend>{hasAssignment ? "Change assigned groups" : "Assign groups to this draft course"}</legend>
+            <div className="advising-slot-assignment-fields">
+              {components.map((component) => {
+                const options = optionsFor(component.type);
+                return (
+                  <label key={component.field}>
+                    <span>{component.label} group</span>
+                    <select value={selection[component.field] ?? ""}
+                      onChange={(event) => setSelection((current) => ({
+                        ...current,
+                        [component.field]: event.target.value ? Number(event.target.value) : "",
+                      }))}>
+                      <option value="">Select a group</option>
+                      {options.map((option) => {
+                        const isCurrent = Number(selection[component.field]) === option.groupNumber;
+                        const isFull = option.remainingCapacity <= 0 && !isCurrent;
+                        return (
+                          <option key={option.groupNumber} value={option.groupNumber} disabled={isFull}>
+                            Group {option.groupNumber} ({isCurrent && option.remainingCapacity <= 0 ? "your assigned seat" : `${option.remainingCapacity} seats remaining`})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                );
+              })}
+            </div>
+            <button className="secondary-button" type="submit" disabled={!selectionComplete || saving || !draftVersion}>
+              {saving ? "Saving slots..." : hasAssignment ? "Save slot changes" : "Assign selected slots"}
+            </button>
+            {components.filter((component) => assignment[component.field] != null).map((component) => (
+              <button key={`remove-${component.field}`} className="secondary-button" type="button"
+                aria-label={`Remove assigned ${component.label.toLowerCase()} group ${assignment[component.field]} from ${course.code}`}
+                disabled={saving || !draftVersion}
+                onClick={() => onRemove?.(course, component.type)}>
+                {saving ? `Removing ${component.label.toLowerCase()} slot...` :
+                  `Remove ${component.label.toLowerCase()} slot (group ${assignment[component.field]})`}
+              </button>
+            ))}
+          </fieldset>
+        </form>
+      ) : null}
       <table className="group-table eligible-courses-table">
         <caption className="visually-hidden">Available lecture, tutorial and lab slots for {course.code}</caption>
         <thead>
@@ -50,20 +141,24 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry }) {
           </tr>
         </thead>
         <tbody>
-          {groups.map((group) => (
-            <tr key={group.id}>
-              <td>{SLOT_TYPE_LABELS[group.type] || group.type}{group.frequency === "BIWEEKLY" ? " (biweekly)" : ""}</td>
-              <td>{group.groupNumber}</td>
-              <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "—"}</td>
-              <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
-              <td>{group.startTime}–{group.endTime}</td>
-              <td>{group.room}</td>
-              <td className="num">
-                {group.remainingCapacity} remaining of {group.maximumCapacity}
-                {group.remainingCapacity === 0 ? <span className="cell-secondary">Full</span> : null}
-              </td>
-            </tr>
-          ))}
+          {groups.map((group) => {
+            const field = group.type === "LECTURE" ? "lectureGroupNumber" : group.type === "TUTORIAL" ? "tutorialGroupNumber" : "labGroupNumber";
+            const selected = assignment[field] != null && Number(assignment[field]) === Number(group.groupNumber);
+            return (
+              <tr key={group.id}>
+                <td>{SLOT_TYPE_LABELS[group.type] || group.type}{group.frequency === "BIWEEKLY" ? " (biweekly)" : ""}</td>
+                <td>{group.groupNumber}{selected ? <span className="cell-secondary">Assigned</span> : null}</td>
+                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "?"}</td>
+                <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
+                <td>{group.startTime}?{group.endTime}</td>
+                <td>{group.room}</td>
+                <td className="num">
+                  {group.remainingCapacity} remaining of {group.maximumCapacity}
+                  {group.remainingCapacity === 0 ? <span className="cell-secondary">Full</span> : null}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -82,6 +177,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // parent details fails, and prevent repeated submissions while saving.
   const [addingCourse, setAddingCourse] = useState("");
   const [removingCourse, setRemovingCourse] = useState("");
+  const [savingSlotsCourseId, setSavingSlotsCourseId] = useState("");
   const courseMutationRef = useRef(false);
   const [additionFeedback, setAdditionFeedback] = useState(null);
   const [selectedSlotsCourse, setSelectedSlotsCourse] = useState(null);
@@ -99,7 +195,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           studentId,
           retry: termsRetry,
           terms: [],
-          message: getApiErrorMessage(error, "Unable to load academic terms."),
+          message: loadingErrorMessage(error, "Unable to load academic terms."),
         });
       });
     return () => { cancelled = true; };
@@ -126,7 +222,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         if (!cancelled) setCoursesState({
           ...context,
           data: null,
-          message: getApiErrorMessage(error, "Unable to load eligible courses."),
+          message: loadingErrorMessage(error, "Unable to load eligible courses."),
         });
       });
     return () => { cancelled = true; };
@@ -142,6 +238,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           academicTermId: selectedTermId,
           courseOfferingId: selectedSlotsOfferingId,
           refreshKey,
+          coursesRetry,
           data: response.data,
           error: "",
         });
@@ -152,12 +249,13 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           academicTermId: selectedTermId,
           courseOfferingId: selectedSlotsOfferingId,
           refreshKey,
+          coursesRetry,
           data: null,
           error: getApiErrorMessage(error, "Unable to load available course slots."),
         });
       });
     return () => { cancelled = true; };
-  }, [studentId, selectedTermId, selectedSlotsOfferingId, refreshKey, slotsRetry]);
+  }, [studentId, selectedTermId, selectedSlotsOfferingId, refreshKey, coursesRetry, slotsRetry]);
 
   const currentCourses = coursesState?.studentId === studentId &&
     coursesState.academicTermId === selectedTermId &&
@@ -171,13 +269,14 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // A mutation invalidates the summary until a fresh server read arrives.
   const creditHours = data?.creditHourSummary;
   const creditHoursMatch = creditHours && creditHours.draftVersion === (selection?.draft?.version ?? null);
-  const creditHoursAvailable = creditHoursMatch && creditHours.available &&
+  const creditHoursAvailable = creditHoursMatch && creditHours.available === true &&
+    Number.isFinite(creditHours.reservedForBachelor) && creditHours.reservedForBachelor >= 0 &&
     [creditHours.selected, creditHours.allowed, creditHours.extra, creditHours.remaining].every(Number.isFinite);
   const feedback = additionFeedback?.academicTermId === selectedTermId ? additionFeedback : null;
   const currentSlotsView = slotsView?.studentId === studentId &&
     slotsView.academicTermId === selectedTermId &&
     slotsView.courseOfferingId === selectedSlotsOfferingId &&
-    slotsView.refreshKey === refreshKey
+    slotsView.refreshKey === refreshKey && slotsView.coursesRetry === coursesRetry
     ? slotsView : null;
   const loadingSlots = Boolean(selectedSlotsOfferingId && !currentSlotsView);
   const selectedCourses = data?.selectedCourses || [];
@@ -264,6 +363,76 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     }
   };
 
+  const handleSaveCourseSlots = async (course, groups) => {
+    if (courseMutationRef.current || !selection?.canAddCourses || !selection.draft?.version) return;
+    courseMutationRef.current = true;
+    setSavingSlotsCourseId(course.courseId);
+    setAdditionFeedback(null);
+    try {
+      const response = await saveAdvisingCourseSlots(
+        studentId,
+        selectedTermId,
+        course.courseId,
+        selection.draft.version,
+        groups
+      );
+      setCoursesRetry((retry) => retry + 1);
+      setSlotsRetry((retry) => retry + 1);
+      let message = response.data.message;
+      try {
+        if (onCourseAdded) await onCourseAdded();
+      } catch {
+        message += " Reload the student's details to see the latest state.";
+      }
+      setAdditionFeedback({ academicTermId: selectedTermId, text: message, type: "success" });
+    } catch (error) {
+      setAdditionFeedback({ academicTermId: selectedTermId,
+        text: getApiErrorMessage(error, "Unable to assign course slots."), type: "error" });
+      if (error.response?.status === 409) {
+        setCoursesRetry((retry) => retry + 1);
+        setSlotsRetry((retry) => retry + 1);
+      }
+    } finally {
+      courseMutationRef.current = false;
+      setSavingSlotsCourseId("");
+    }
+  };
+
+  const handleRemoveCourseSlot = async (course, componentType) => {
+    if (courseMutationRef.current || !selection?.canAddCourses || !selection.draft?.version) return;
+    courseMutationRef.current = true;
+    setSavingSlotsCourseId(course.courseId);
+    setAdditionFeedback(null);
+    try {
+      const response = await removeAdvisingCourseSlot(
+        studentId,
+        selectedTermId,
+        course.courseId,
+        componentType,
+        selection.draft.version
+      );
+      setCoursesRetry((retry) => retry + 1);
+      setSlotsRetry((retry) => retry + 1);
+      let message = response.data.message;
+      try {
+        if (onCourseAdded) await onCourseAdded();
+      } catch {
+        message += " Reload the student's details to see the latest state.";
+      }
+      setAdditionFeedback({ academicTermId: selectedTermId, text: message, type: "success" });
+    } catch (error) {
+      setAdditionFeedback({ academicTermId: selectedTermId,
+        text: getApiErrorMessage(error, "Unable to remove the assigned course slot."), type: "error" });
+      if (error.response?.status === 409) {
+        setCoursesRetry((retry) => retry + 1);
+        setSlotsRetry((retry) => retry + 1);
+      }
+    } finally {
+      courseMutationRef.current = false;
+      setSavingSlotsCourseId("");
+    }
+  };
+
   const handleRemoveCourse = async (course) => {
     if (courseMutationRef.current || !selection?.canAddCourses || course.isMandatory) return;
     courseMutationRef.current = true;
@@ -323,7 +492,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               // may predate a completion, offering update or another edit.
               setCoursesRetry((retry) => retry + 1);
             }}
-              disabled={Boolean(addingCourse || removingCourse)}>
+              disabled={Boolean(addingCourse || removingCourse || savingSlotsCourseId)}>
               {terms.map((term) => (
                 <option key={term._id} value={term._id}>{termLabel(term)}</option>
               ))}
@@ -371,7 +540,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             <div className="panel-header">
               <h3 className="detail-label">Credit hours</h3>
               <button className="secondary-button" type="button"
-                disabled={Boolean(addingCourse || removingCourse)}
+                disabled={Boolean(addingCourse || removingCourse || savingSlotsCourseId)}
                 onClick={() => setCoursesRetry((retry) => retry + 1)}>
                 Refresh credit hours
               </button>
@@ -384,7 +553,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             </dl>
             {!creditHoursAvailable ? (
               <p className="eligible-courses-error" role="alert">
-                {creditHoursMatch && creditHours.message ? creditHours.message : "Credit hours are unavailable. Refresh to load the current totals."}
+                {displayMessage(creditHoursMatch ? creditHours.message : null, CREDIT_HOURS_UNAVAILABLE_MESSAGE)}
               </p>
             ) : (
               <>
@@ -419,7 +588,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                 offerings={data.bachelorOfferings || []}
                 draft={selection?.draft}
                 canChange={Boolean(selection?.canAddCourses)}
-                disabled={Boolean(addingCourse || removingCourse)}
+                disabled={Boolean(addingCourse || removingCourse || savingSlotsCourseId)}
                 onFeedback={(next) => setAdditionFeedback(next ? { academicTermId: selectedTermId, ...next } : null)}
                 onChanged={async () => {
                   setCoursesRetry((retry) => retry + 1);
@@ -481,7 +650,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                               ) : (
                                 <button className="secondary-button" type="button"
                                   aria-label={`Add mandatory ${course.code} to draft`}
-                                  disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
+                                  disabled={Boolean(addingCourse || removingCourse || savingSlotsCourseId) || !selection.canAddCourses}
                                   onClick={() => handleAddCourse(course, { mandatory: true })}>
                                   {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
                                 </button>
@@ -502,8 +671,12 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                         {slotsOpen ? (
                           <tr>
                             <td colSpan={selection?.draft?.status === "DRAFT" ? 5 : 4}>
-                              <AdvisingCourseSlotsPanel course={course} view={currentSlotsView}
-                                loading={loadingSlots} onRetry={retryCourseSlots} />
+                              <AdvisingCourseSlotsPanel
+                                key={`${course.courseOfferingId}:${coursesRetry}:${currentSlotsView?.data?.draftVersion ?? "loading"}`}
+                                course={course} view={currentSlotsView} loading={loadingSlots} onRetry={retryCourseSlots}
+                                canEdit={Boolean(selection?.draft?.status === "DRAFT" && selection.canAddCourses)}
+                                isInDraft={Boolean(course.inDraft)} draftVersion={selection?.draft?.version}
+                                saving={savingSlotsCourseId === course.courseId} onSave={handleSaveCourseSlots} onRemove={handleRemoveCourseSlot} />
                             </td>
                           </tr>
                         ) : null}
@@ -556,7 +729,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                               ) : (
                                 <button className="secondary-button" type="button"
                                   aria-label={`Remove ${course.code} from draft`}
-                                  disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses}
+                                  disabled={Boolean(addingCourse || removingCourse || savingSlotsCourseId) || !selection.canAddCourses}
                                   onClick={() => handleRemoveCourse(course)}>
                                   {removingCourse === course.courseId ? "Removing course..." : "Remove from draft"}
                                 </button>
@@ -564,7 +737,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                             ) : (
                               <button className="secondary-button" type="button"
                                 aria-label={`Add ${course.code} to draft`}
-                                disabled={Boolean(addingCourse || removingCourse) || !selection.canAddCourses || mandatoryPending}
+                                disabled={Boolean(addingCourse || removingCourse || savingSlotsCourseId) || !selection.canAddCourses || mandatoryPending}
                                 onClick={() => handleAddCourse(course)}>
                                 {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
                               </button>
@@ -585,8 +758,13 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                       {slotsOpen ? (
                         <tr>
                           <td colSpan={selection?.draft?.status === "DRAFT" ? 6 : 5}>
-                            <AdvisingCourseSlotsPanel course={course} view={currentSlotsView}
-                              loading={loadingSlots} onRetry={retryCourseSlots} />
+                            <AdvisingCourseSlotsPanel
+                              key={`${course.courseOfferingId}:${coursesRetry}:${currentSlotsView?.data?.draftVersion ?? "loading"}`}
+                              course={course} view={currentSlotsView} loading={loadingSlots} onRetry={retryCourseSlots}
+                              canEdit={Boolean(selection?.draft?.status === "DRAFT" && selection.canAddCourses)}
+                              isInDraft={Boolean(selection?.draft?.courseIds?.includes(course.courseId))}
+                              draftVersion={selection?.draft?.version}
+                              saving={savingSlotsCourseId === course.courseId} onSave={handleSaveCourseSlots} onRemove={handleRemoveCourseSlot} />
                           </td>
                         </tr>
                       ) : null}

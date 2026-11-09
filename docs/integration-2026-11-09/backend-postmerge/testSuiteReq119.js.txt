@@ -1,0 +1,23 @@
+=== REQUIREMENT 119: TEST SUITE START ===
+
+--- 1. Notification Dispatch Logic ---
+  ✓ notifyAdvisorOnStudentAssignment creates in-app notification for advisor
+  ✓ notifyAdvisorOnSlotChangeSubmission finds active advisor and creates notification
+  ✓ notifyAdvisorOnSlotChangeWithdrawal finds active advisor and creates notification
+  ✓ gracefully returns null if student has no active advisor assigned
+
+--- 2. Integration: Assignment Trigger ---
+  ✓ assignAdvisorToStudent triggers notifyAdvisorOnStudentAssignment
+
+--- 3. Integration: Slot-Change Triggers ---
+  ✓ withdrawSlotChangeRequest notifies advisor of withdrawal
+  ✓ createSlotChangeRequest notifies advisor of submission
+
+--- 4. Advisor Viewing & Interacting with Notifications ---
+  ✓ getMyNotifications retrieves in-app notifications for advisor
+  ✓ markNotificationAsRead updates notification state to isRead: true
+
+========================================
+REQ 119 TEST RESULTS: 9 passed, 0 failed
+========================================
+

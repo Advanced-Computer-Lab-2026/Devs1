@@ -1,0 +1,3 @@
+PASS template create/edit form uses offering IDs and one canonical study group
+PASS template form scopes eligibility and locks the lecture group number
+PASS template form aggregates repeated slot rows and detects timetable clashes

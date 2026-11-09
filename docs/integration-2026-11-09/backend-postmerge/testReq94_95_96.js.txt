@@ -1,0 +1,10 @@
+PASS student history returns the Coordinator decision and every required settlement status
+PASS Advisor and Coordinator can read one student's history while other roles cannot
+PASS payment receipt includes method and transaction reference and downloads as PDF
+PASS deferred document shows its installment and due amount and is never a paid receipt
+PASS receipt lookup blocks other students, staff, invalid IDs and unsettled requests
+PASS failed and cancelled gateway retries update Req94, receipt and Req96 history together
+PASS Advisor withdrawal is allowed only for its own pending request and is recorded
+PASS approved, rejected, paid, deferred and repeated withdrawals are rejected
+PASS inactive and unregistered Advisors cannot read or withdraw requests
+9 Requirement 94-96 checks passed (isolated controlled models).

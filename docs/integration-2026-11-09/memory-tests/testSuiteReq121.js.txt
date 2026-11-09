@@ -1,0 +1,25 @@
+=== REQUIREMENT 121: ADVISING DEADLINE REMINDERS ===
+
+  ✓ 3 days before: the assigned Advisor gets one reminder per open schedule
+  ✓ the Coordinator gets one summary listing every open schedule
+  ✓ unassigned Advisors, Administrators and students get nothing
+  ✓ running again (or every hour) never duplicates a reminder
+  ✓ 1 day before: a second round is sent once, keeping the first
+  ✓ a missed 3-day round is not sent late: inside the last day only the 1-day reminder goes out
+  ✓ nothing is sent more than 3 days before
+  ✓ nothing is sent after the deadline
+  ✓ processed schedules are not reminded; a fully processed term sends nothing
+  ✓ drafts and reopened drafts are open; students with no schedule are excluded
+  ✓ ended assignments, removed Advisors and inactive accounts receive nothing
+  ✓ inactive students' schedules are not included
+  ✓ each term with an approaching deadline is reminded separately; other terms are ignored
+  ✓ regression (Req 5): reminders appear in the recipient's notifications and can be marked read
+  ✓ the database enforces one copy per delivery key; the key is not exposed
+  ✓ after a server restart the same round is not sent again, and the next round is sent once
+  ✓ four separate server processes running at the same moment send each reminder once
+  ✓ many simultaneous runs in one process, bypassing the job's overlap check, send each reminder once
+  ✓ a moved deadline gets its own rounds, each still sent only once
+  ✓ if the unique index cannot be ensured, nothing is sent
+  ✓ the hourly job runs at start-up, never overlaps, logs failures and can be stopped
+
+Requirement 121: 21 passed, 0 failed

@@ -1,0 +1,10 @@
+  ✓ Req 118 sends the warning after the second completed probation semester, with the required consequence
+  ✓ Req 118 repeated and concurrent job runs do not send duplicate warning emails
+  ✓ Req 118 formats the outgoing Gmail message without making a network call
+  ✓ Req 118 retries a failed email later and records valid Mongoose delivery states
+  ✓ Req 118 does not send a stale warning after the following semester has ended
+  ✓ Req 127 validates filters using the existing date, status and settlement rules
+  ✓ Req 127 exports every matching filtered record, not only the current page, as safe CSV
+  ✓ Req 127 enforces staff authorization and rejects invalid or page-only export parameters
+
+Requirements 118 and 127: 8 passed, 0 failed

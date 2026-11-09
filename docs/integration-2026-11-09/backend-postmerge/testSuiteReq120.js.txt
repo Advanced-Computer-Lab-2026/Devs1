@@ -1,0 +1,23 @@
+=== REQUIREMENT 120: TEST SUITE START ===
+
+--- 1. Base Coordinator Dispatcher ---
+  ✓ dispatches notification to every active coordinator
+  ✓ returns empty array if no active coordinators exist
+
+--- 2. Five Specific Action Triggers ---
+  ✓ 1) Graduation Plan Submission trigger notifies coordinators
+  ✓ 2) Exit-Exam Request trigger notifies coordinators
+  ✓ 3) Mandatory-Course Removal Request trigger notifies coordinators
+  ✓ 4) Extra-Hours Request trigger notifies coordinators
+  ✓ 5) Financial-Reversal Request trigger notifies coordinators
+
+--- 3. Service Integration ---
+  ✓ submitMandatoryCourseRemoval in mandatoryCourseRemovalService dispatches notification
+
+--- 4. Coordinator Notifications Consumption ---
+  ✓ coordinator retrieves notifications and marks them as read
+
+========================================
+REQ 120 TEST RESULTS: 9 passed, 0 failed
+========================================
+

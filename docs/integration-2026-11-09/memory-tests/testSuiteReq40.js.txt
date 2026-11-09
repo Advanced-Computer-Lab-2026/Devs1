@@ -1,0 +1,34 @@
+=== REQUIREMENT 40: REQUEST A SLOT CHANGE ===
+
+  ✓ advising student submits a request with a preference note (201, stored as Pending)
+  ✓ the student cannot change the slot directly: schedule and status are unchanged
+  ✓ preference note is optional; tutorial slots can be requested
+  ✓ a second Pending request for the same slot is rejected (409)
+  ✓ a new request is allowed once the earlier one is no longer Pending
+  ✓ simultaneous duplicate submissions create exactly one request
+  ✓ blocked while the schedule is DRAFT (403)
+  ✓ blocked while the schedule is PROCESSED (403)
+  ✓ blocked while the schedule is REOPENED (403)
+  ✓ blocked while the schedule is CHANGE_REQUEST_PENDING (403)
+  ✓ blocked after the advising deadline (403, DEADLINE_PASSED)
+  ✓ uses the current term even when a later term already exists
+  ✓ normal students, staff and anonymous users cannot submit
+  ✓ Joi rejects missing course (400)
+  ✓ Joi rejects malformed course id (400)
+  ✓ Joi rejects invalid component type (400)
+  ✓ Joi rejects missing current slot (400)
+  ✓ Joi rejects current slot without a group number (400)
+  ✓ Joi rejects group number 0 (400)
+  ✓ Joi rejects preference note over 1000 characters (400)
+  ✓ rejects a component the student does not have (LAB) (400, nothing stored)
+  ✓ rejects the wrong component type for the group (TUTORIAL on a lecture-only course) (400, nothing stored)
+  ✓ rejects a group the student is not in (400, nothing stored)
+  ✓ rejects another course's offering (400, nothing stored)
+  ✓ rejects a course that is not in the schedule (400, nothing stored)
+  ✓ rejects a wrong day (400, nothing stored)
+  ✓ rejects a wrong room (400, nothing stored)
+  ✓ rejects a wrong time (400, nothing stored)
+  ✓ regression (Req 41): the new request appears in the student's own list
+  ✓ regression (Req 42): the new request can be withdrawn, then re-submitted
+
+Requirement 40: 30 passed, 0 failed

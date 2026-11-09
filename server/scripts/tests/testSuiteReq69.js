@@ -449,7 +449,15 @@ async function run() {
       }
       assert.deepEqual(snapshot(await readDraft(processed)), processedBefore);
       assert.deepEqual(snapshot(await readDraft(unrelated.draft)), unrelatedBefore);
-      assert.deepEqual(snapshot(await CourseOffering.find().lean()), offeringBefore);
+      const offeringAfter = snapshot(await CourseOffering.find().lean());
+      // Releasing draft reservations may touch updatedAt even when capacity
+      // was already zero. Every business field and processed seat is preserved.
+      const businessFields = rows => rows.map(({ updatedAt: _updatedAt, ...row }) => row);
+      assert.deepEqual(businessFields(offeringAfter), businessFields(offeringBefore));
+      for (const offering of offeringAfter) {
+        const before = offeringBefore.find(row => row._id === offering._id);
+        assert.ok(new Date(offering.updatedAt) >= new Date(before.updatedAt));
+      }
       const refreshed = (await details(fixture)).data;
       assert.equal(refreshed.mandatoryCourses.candidates.length, 0);
       assert.equal(refreshed.mandatoryCourses.removedByApproval[0].courseId, String(removedCourse._id));
@@ -517,6 +525,9 @@ async function run() {
     await check("approval preserves all unrelated student, transcript, catalogue, offering and template records", async () => {
       const fixture = await scenario();
       const unrelated = await scenario();
+      const affectedOfferingIds = new Set(fixture.draft.entries
+        .filter(entry => String(entry.course) === String(removedCourse._id))
+        .map(entry => String(entry.courseOffering)));
       const models = [Student, User, Advisor, AcademicRecord, AcademicTerm, Course, CourseOffering, StandardScheduleTemplate];
       const before = await settleAll(models.map(async (Model) => snapshot(await Model.find().sort({ _id: 1 }).lean())));
       const unrelatedBefore = snapshot(await readDraft(unrelated.draft));
@@ -528,6 +539,15 @@ async function run() {
           const targetAfter = after.find((student) => student._id === String(fixture.student._id));
           assert.equal(targetAfter.__v, (targetBefore.__v || 0) + 1, "Approval advances only the internal student serialization token.");
           for (const student of [...before[index], ...after]) delete student.__v;
+        }
+        if (Model === CourseOffering) {
+          for (const row of after) {
+            if (!affectedOfferingIds.has(row._id)) continue;
+            const original = before[index].find(item => item._id === row._id);
+            assert.ok(new Date(row.updatedAt) >= new Date(original.updatedAt));
+            delete row.updatedAt;
+            delete original.updatedAt;
+          }
         }
         assert.deepEqual(after, before[index], Model.modelName);
       }

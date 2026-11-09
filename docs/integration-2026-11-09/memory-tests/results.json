@@ -1,0 +1,112 @@
+[
+  {
+    "suite": "testSuiteReq40.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-NpE7fH",
+    "summary": [
+      "  ✓ regression (Req 42): the new request can be withdrawn, then re-submitted",
+      "",
+      "Requirement 40: 30 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq46.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-c7uDMD",
+    "summary": [
+      "  ✓ regression (Req 43): the list stays scoped to an Advisor's assigned students",
+      "",
+      "Requirement 46: 9 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq48.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-AyGdKr",
+    "summary": [
+      "  ✓ a stale withdrawal after a decision is refused (409) and does not overwrite it",
+      "",
+      "Requirement 48: 34 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq81_82.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-MgjgeW",
+    "summary": [
+      "  ✓ regression (Req 50/6): the advising list shows the derived Processed status",
+      "",
+      "Requirements 81 & 82: 33 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq116.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-30lXML",
+    "summary": [
+      "  ✓ calendar credentials CORS is limited to the configured frontend origin",
+      "",
+      "Requirement 116: 23 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq118_127.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-IQe3Ni",
+    "summary": [
+      "  ✓ Req 127 enforces staff authorization and rejects invalid or page-only export parameters",
+      "",
+      "Requirements 118 and 127: 8 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq121.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-hlF4gz",
+    "summary": [
+      "  ✓ the hourly job runs at start-up, never overlaps, logs failures and can be stopped",
+      "",
+      "Requirement 121: 21 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq123.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-jB8LDV",
+    "summary": [
+      "  ✓ the history is read-only: entries cannot be created, changed or deleted through the API",
+      "",
+      "Requirement 123: 13 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq124.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-ouzHSl",
+    "summary": [
+      "  ✓ database failures retain the generic established error response",
+      "",
+      "Requirement 124: 13 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq125.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-IGuo0Z",
+    "summary": [
+      "  ✓ student lookup failures retain the generic API error contract",
+      "",
+      "Requirement 125: 12 passed, 0 failed"
+    ]
+  },
+  {
+    "suite": "testSuiteReq122.js",
+    "exitCode": 0,
+    "ownedTemp": "C:\\Users\\omars\\AppData\\Local\\Temp\\devs1-merge-test-5uavwR",
+    "summary": [
+      "  ✓ slot-change requests on an old term's schedule are not shown as current work",
+      "",
+      "Requirement 122: 11 passed, 0 failed"
+    ]
+  }
+]

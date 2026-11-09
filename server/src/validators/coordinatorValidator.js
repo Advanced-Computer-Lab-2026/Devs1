@@ -81,9 +81,12 @@ const validateRemovalRequestListQuery = runValidation(
   "query"
 );
 
-// Requirement 86: filter the extra-hours request queue using stored request state.
+// Requirements 85-86: search by student ID and filter using stored request state.
 const validateExtraHoursRequestListQuery = runValidation(
   Joi.object({
+    studentId: Joi.string().trim().max(8).pattern(/^[0-9-]+$/).allow("").messages({
+      "string.pattern.base": "Student ID search must contain only digits and hyphens.",
+    }),
     requestingAdvisor: Joi.string().trim().min(1).max(120),
     decisionStatus: Joi.string().trim().uppercase().valid("PENDING", "APPROVED", "REJECTED"),
     settlementOption: Joi.string().trim().uppercase().valid("NOT_SELECTED", "WALLET", "GATEWAY", "DEFERRED"),
@@ -114,7 +117,29 @@ const validateExtraHoursDecisionBody = runValidation(
   "body"
 );
 
+// Requirement 122: the pending-work dashboard takes no query parameters.
+const validatePendingWorkQuery = runValidation(Joi.object({}).required(), "query");
+// Requirement 124: inclusive UTC calendar dates, not timestamps or rolled-over dates.
+const historyDate = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+    ? value : helpers.error("any.invalid");
+}).messages({ "any.invalid": "Enter a valid calendar date in YYYY-MM-DD format." });
+
+const validateScheduleHistoryQuery = runValidation(Joi.object({
+  search: Joi.string().trim().max(100).pattern(/^[^\u0000]*$/).allow("")
+    .messages({ "string.pattern.base": "Search must not contain null characters." }),
+  action: Joi.string().valid("PROCESSED", "REOPENED"),
+  occurredFrom: historyDate,
+  occurredTo: historyDate,
+}).custom((value, helpers) => (
+  value.occurredFrom && value.occurredTo && value.occurredTo < value.occurredFrom
+    ? helpers.error("dateRange.order") : value
+)).messages({ "dateRange.order": "The end date must be on or after the start date." }).required(), "query");
+
 module.exports = {
+  validatePendingWorkQuery,
+  validateScheduleHistoryQuery,
   validateStudentListQuery,
   validateStudentParams,
   validateUserParams,

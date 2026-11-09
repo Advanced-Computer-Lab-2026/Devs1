@@ -42,6 +42,18 @@ const PaymentHistoryPage = lazy(() => import("./pages/PaymentHistoryPage"));
 const FinancialRecordsPage = lazy(() => import("./pages/FinancialRecordsPage"));
 const MySlotChangeRequestsPage = lazy(() => import("./pages/MySlotChangeRequestsPage"));
 
+const ScheduleHistoryPage = lazy(() => import("./pages/ScheduleHistoryPage"));
+const PendingWorkDashboardPage = lazy(() => import("./pages/PendingWorkDashboardPage"));
+const CoordinatorGraduationPlansPage = lazy(() => import("./pages/CoordinatorGraduationPlansPage"));
+const AdvisorGraduationPlanViewPage = lazy(() => import("./pages/AdvisorGraduationPlanViewPage"));
+const GraduationPlanBuilderPage = lazy(() => import("./pages/GraduationPlanBuilderPage"));
+const AdvisorGraduationPlansPage = lazy(() => import("./pages/AdvisorGraduationPlansPage"));
+const GraduationPlansPage = lazy(() => import("./pages/GraduationPlansPage"));
+const ExitExamRequestsPage = lazy(() => import("./pages/ExitExamRequestsPage"));
+const ScheduleActivityHistoryPage = lazy(() => import("./pages/ScheduleActivityHistoryPage"));
+const ExtraHoursReceiptPage = lazy(() => import("./pages/ExtraHoursReceiptPage"));
+const ExtraHoursCardDemoPage = lazy(() => import("./pages/ExtraHoursCardDemoPage"));
+
 function AdvisingDirectory() {
   const { user } = useAuth();
   const location = useLocation();
@@ -87,19 +99,32 @@ function App() {
         <Route path="/advising/slot-change-requests" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SlotChangeRequestsPage /></RoleRoute>} />
         <Route path="/admin/students" element={<AdminRoute><CoordinatorStudentsPage /></AdminRoute>} />
         <Route path="/coordinator/students" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><CoordinatorStudentsPage /></RoleRoute>} />
+        <Route path="/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleHistoryPage /></RoleRoute>} />
+        <Route path="/coordinator/pending-work" element={<RoleRoute roles={["COORDINATOR"]}><PendingWorkDashboardPage /></RoleRoute>} />
         <Route path="/coordinator/extra-hours-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorExtraHoursRequestsPage /></RoleRoute>} />
         <Route path="/coordinator/mandatory-course-removal-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorMandatoryRemovalRequestsPage /></RoleRoute>} />
+        <Route path="/coordinator/graduation-plans" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorGraduationPlansPage /></RoleRoute>} />
+        <Route path="/coordinator/graduation-plans/:planId" element={<RoleRoute roles={["COORDINATOR"]}><AdvisorGraduationPlanViewPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><StandardScheduleListPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules/new" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules/:templateId/edit" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentDetailPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/academic-history" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AcademicHistoryPage /></RoleRoute>} />
+        <Route path="/advising/students/:studentId/graduation-plan" element={<RoleRoute roles={["ADVISOR"]}><GraduationPlanBuilderPage /></RoleRoute>} />
+        <Route path="/advising/graduation-plans" element={<RoleRoute roles={["ADVISOR"]}><AdvisorGraduationPlansPage /></RoleRoute>} />
+        <Route path="/advising/graduation-plans/:planId" element={<RoleRoute roles={["ADVISOR"]}><AdvisorGraduationPlanViewPage /></RoleRoute>} />
         <Route path="/my/academic-history" element={<RoleRoute roles={["STUDENT"]}><AcademicHistoryPage /></RoleRoute>} />
         <Route path="/my/wallet" element={<RoleRoute roles={["STUDENT"]}><WalletPage /></RoleRoute>} />
         <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />
+        <Route path="/my/graduation-plans" element={<RoleRoute roles={["STUDENT"]}><GraduationPlansPage /></RoleRoute>} />
+        <Route path="/my/exit-exam-requests" element={<RoleRoute roles={["STUDENT"]}><ExitExamRequestsPage /></RoleRoute>} />
         <Route path="/financial-records" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/financial-records/:recordId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
+        <Route path="/coordinator/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
+        <Route path="/admin/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursSettlementChoicePage /></RoleRoute>} />
+        <Route path="/my/extra-hours-requests/:requestId/receipt" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursReceiptPage /></RoleRoute>} />
+        <Route path="/my/extra-hours-payment/:requestId" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursCardDemoPage /></RoleRoute>} />
         <Route path="/my/scheduling-preferences" element={<RoleRoute roles={["STUDENT"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/scheduling-preferences" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/my/schedule" element={<RoleRoute roles={["STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"]}><SchedulePage /></RoleRoute>} />

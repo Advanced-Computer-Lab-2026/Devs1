@@ -6,7 +6,8 @@
 .financial-record-filters label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 8px; }
 .financial-record-filters input, .financial-record-filters select { width: 100%; min-height: 42px; box-sizing: border-box; }
 .financial-records-page .financial-help { color: var(--ui-muted); font-size: .85rem; margin: 8px 0 0; }
-.financial-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.financial-export-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.financial-filter-actions, .financial-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .financial-pagination { justify-content: flex-end; margin-top: 20px; }
 .financial-records-page .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border: 1px solid var(--ui-line); text-decoration: none; }
 .financial-records-page button:disabled { opacity: .5; cursor: default; }

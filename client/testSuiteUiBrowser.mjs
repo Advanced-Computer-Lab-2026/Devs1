@@ -16,7 +16,7 @@ catch {
   previewServer = await createServer({ root: fileURLToPath(new URL(".", import.meta.url)), cacheDir: "node_modules/.vite-browser-review", logLevel: "error", server: { host: "127.0.0.1", port: 5173, strictPort: true } });
   await previewServer.listen();
 }
-const output = fileURLToPath(new URL("../docs/screenshots/ui-v3/", import.meta.url));
+const output = fileURLToPath(new URL("../docs/screenshots/main-integration/", import.meta.url));
 await mkdir(output, { recursive: true });
 const profileDir = await mkdtemp(join(tmpdir(), "guc-ui-review-"));
 const browser = spawn(process.env.EDGE_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", [
@@ -34,6 +34,7 @@ const errors = [];
 const diagnostics = [];
 const unexpected = [];
 let passed = 0;
+let unavailableFeatureFixtures = false;
 let selectedUser = null;
 let profileType = "ADVISING";
 let injectedScript;
@@ -70,6 +71,8 @@ function apiReply(request) {
   if (request.method === "OPTIONS") return { status: 204, body: "" };
   if (url.pathname === "/api/auth/login") return { status: 401, body: { message: "Email or password is incorrect. Please try again." } };
   if (url.pathname === "/api/notifications") return { body: { notifications: [{ _id: "notification-ui", title: "Schedule ready for review", message: "Your academic schedule is ready. Review your classes and share any changes with your advisor.", isRead: false, createdAt: "2026-10-24T08:00:00Z" }] } };
+  if (url.pathname === "/api/calendar") return { body: { configured: false, status: "DISCONNECTED", lastSynchronizedAt: null } };
+  if (url.pathname === "/api/slot-change-requests/me") return { body: { requests: [] } };
   if (url.pathname === "/api/auth/forgot-password" || url.pathname === "/api/auth/reset-password") return { body: { message: "Completed in isolated UI test." } };
   if (url.pathname === "/api/academic-terms") return { body: { terms: [term, oldTerm] } };
   if (url.pathname === "/api/courses") return { body: { courses: [{ _id: "course-ui", code: "CSEN 701", name: "Computer Systems Architecture", courseType: "CORE", faculty: "MET", majors: ["CS"], recommendedSemester: 7, creditHours: 3, lectureHours: 2, tutorialHours: 2, labHours: 0, offeringSeasons: ["WINTER"], prerequisites: [] }] } };
@@ -88,6 +91,7 @@ function apiReply(request) {
   if (url.pathname.startsWith("/api/schedules/me/courses/")) return { body: { ...scheduledCourses[0], lectureHours: 2, tutorialHours: 2, labHours: 0 } };
   if (url.pathname === "/api/coordinator/students") return { body: { students: students.filter((student) => !url.searchParams.get("studentType") || student.studentType === url.searchParams.get("studentType")) } };
   if (url.pathname === "/api/advising-students") return { body: { students: students.filter((student) => student.studentType === "ADVISING"), total: 2, summary: { assignedToMe: 2, waitingOnStep: 1 }, academicTerm: term, filterOptions: { advisors: [advisor], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] } } };
+  if (unavailableFeatureFixtures && ["/api/coordinator/pending-work", "/api/coordinator/schedule-history", "/api/coordinator/graduation-plans", "/api/advising-students/", "/api/schedule-activities"].some(prefix => url.pathname.startsWith(prefix))) return { status: 503, body: { message: "Temporarily unavailable in this isolated UI check. Please try again." } };
   unexpected.push(request.method + " " + url.pathname);
   return { status: 404, body: { message: "No UI test fixture for this route." } };
 }
@@ -244,7 +248,7 @@ try {
   await check("Desktop workspace launcher groups every administrator destination without a tab row", async () => {
     await click(".workspace-launcher > button");
     assert.equal(await evaluate("document.querySelector('.workspace-launcher .header-popover-panel').hidden"), false);
-    assert.equal(await evaluate("document.querySelectorAll('.workspace-launcher nav a').length"), 9);
+    assert.equal(await evaluate("document.querySelectorAll('.workspace-launcher nav a').length"), 11);
     await screenshot("workspace-menu-desktop"); await click(".workspace-launcher > button");
   });
   await check("Notification preview shows response content and opens by click", async () => {
@@ -446,6 +450,27 @@ try {
       await click("#tab-payments"); await screenshot("payments-light");
     });
   }
+  if (!process.argv.includes("--schedule-only")) {
+    unavailableFeatureFixtures = true;
+    const planId = "111111111111111111111111";
+    const pages = [
+      ["ADMINISTRATOR", "/schedule-history"], ["ADMINISTRATOR", "/admin/schedule-history"],
+      ["COORDINATOR", "/coordinator/pending-work"], ["COORDINATOR", "/coordinator/graduation-plans"],
+      ["COORDINATOR", `/coordinator/graduation-plans/${planId}`], ["COORDINATOR", "/coordinator/schedule-history"],
+      ["ADVISOR", "/advising/graduation-plans"], ["ADVISOR", `/advising/graduation-plans/${planId}`],
+      ["ADVISOR", "/advising/students/70-10001/graduation-plan"], ["STUDENT", "/my/graduation-plans"],
+      ["STUDENT", "/my/exit-exam-requests"], ["STUDENT", `/my/extra-hours-requests/${planId}/receipt`],
+      ["STUDENT", `/my/extra-hours-payment/${planId}`],
+    ];
+    for (const [role, path] of pages) await check(`Imported route renders a recoverable unavailable state: ${path}`, async () => {
+      await load(role, path); await ready("h1"); await sleep(300);
+      assert.equal(await evaluate("location.pathname"), path);
+      assert.equal(await evaluate("document.querySelectorAll('.route-load-error').length"), 0);
+      assert.match(await evaluate("document.querySelector('#workspace-content').textContent"), /unavailable|Unable|Failed|Retry|try again/i);
+      assert(await evaluate("Boolean(document.querySelector('.page-back-button'))"));
+    });
+    unavailableFeatureFixtures = false;
+  }
   await check("No unhandled browser exceptions or unmocked API requests", async () => { assert.deepEqual(errors, []); assert.deepEqual(unexpected, []); });
   await writeFile(join(output, "verification.json"), JSON.stringify({ passed, scope: process.argv.includes("--schedule-only") ? "schedule only" : "full UI suite", browser: "installed Microsoft Edge headless", api: "isolated fixtures only; clipboard success/failure simulated", database: "not used", screenshots: "auth/admin/offerings/directories/student/schedule/dialogs/finance/preferences/profile/payments; light/dark/mobile", errors, unexpected }, null, 2));
   console.log(`${passed} browser UI checks passed. Screenshots: ${output}`);
@@ -464,4 +489,3 @@ try {
   if (browser.exitCode === null) browser.kill();
   await previewServer?.close();
 }
-

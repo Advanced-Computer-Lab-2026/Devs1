@@ -272,6 +272,9 @@ async function run() {
           courseOfferingId: String(offering.offering._id),
           code: "REQ75 901",
           name: "Slot visibility course",
+          lectureHours: 2,
+          tutorialHours: 2,
+          labHours: 2,
         });
         assert.deepEqual(response.data.groups.map((group) => ({
           type: group.type,

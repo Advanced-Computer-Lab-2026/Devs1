@@ -1,0 +1,29 @@
+PASS live current slot, sorted major-specific alternatives, seats, requested marker and no writes
+PASS every meeting is checked and group capacity uses its smallest remaining count
+PASS zero-capacity groups remain visible as full
+PASS stale snapshot is flagged while current assignment comes from live schedule
+PASS unpublished offerings cannot supply available alternatives
+PASS empty alternatives is an intentional successful response
+PASS active advisor assignment and JWT id are checked
+PASS student, administrator, anonymous and missing identity are forbidden
+PASS malformed request ID rejected
+PASS missing request
+PASS missing student
+PASS missing schedule
+PASS cross-student schedule reference
+PASS removed course
+PASS missing selected group
+PASS missing offering prevents a false clash-free result
+PASS missing catalogue course
+PASS wrong-term offering
+PASS wrong-course offering
+PASS linked lecture/tutorial/lab restrictions are shown
+PASS lecture change checks the retained tutorial's parent
+PASS lab change checks the retained tutorial group
+PASS incomplete and internally overlapping groups are unavailable
+PASS bachelor meetings participate in clash detection
+PASS shared timetable overlap regression includes containment and adjacent boundaries
+PASS standard-template validator retains success, clash rejection and adjacent-slot behavior
+PASS HTTP route enforces authentication, roles, Joi, controller and response contract
+PASS request-list regression uses JWT id and cannot override viewer through query parameters
+Requirement 47: 28 tests passed (isolated model fixtures; no database connection).

@@ -89,8 +89,8 @@ try {
     const markup = render();
     const links = navigation(markup);
     assert.equal(links.filter((entry) => entry.text === "Students").length, 1);
-    assert.equal(links.length, 6);
-    ["/coordinator/students", "/coordinator/standard-schedules", "/advising/slot-change-requests", "/coordinator/extra-hours-requests", "/coordinator/mandatory-course-removal-requests", "/financial-records"].forEach((to) => includesLink(links, to));
+    assert.equal(links.length, 10);
+    ["/coordinator/students", "/coordinator/standard-schedules", "/advising/slot-change-requests", "/coordinator/extra-hours-requests", "/coordinator/mandatory-course-removal-requests", "/financial-records", "/coordinator/pending-work", "/coordinator/graduation-plans", "/schedule-history", "/coordinator/schedule-history"].forEach((to) => includesLink(links, to));
     excludesLink(links, "/advising/students");
     collapsedLauncher(markup);
   });
@@ -99,14 +99,15 @@ try {
     const links = navigation(render({ role: "ADVISOR" }));
     includesLink(links, "/advising/students");
     includesLink(links, "/advising/slot-change-requests");
+    includesLink(links, "/advising/graduation-plans");
     ["/coordinator/students", "/admin/students", "/financial-records", "/admin/course-offerings"].forEach((to) => excludesLink(links, to));
   });
 
   check("Administrator launcher retains overview and every academic management destination", () => {
     const markup = render({ role: "ADMINISTRATOR" });
     const links = navigation(markup);
-    assert.equal(links.length, 9);
-    ["/home", "/admin/course-offerings", "/courses", "/admin/terms", "/admin/students", "/coordinator/standard-schedules", "/admin/bachelor-projects", "/admin/bachelor-offerings", "/financial-records"].forEach((to) => includesLink(links, to));
+    assert.equal(links.length, 11);
+    ["/home", "/admin/course-offerings", "/courses", "/admin/terms", "/admin/students", "/coordinator/standard-schedules", "/admin/bachelor-projects", "/admin/bachelor-offerings", "/financial-records", "/schedule-history", "/admin/schedule-history"].forEach((to) => includesLink(links, to));
     collapsedLauncher(markup);
   });
 

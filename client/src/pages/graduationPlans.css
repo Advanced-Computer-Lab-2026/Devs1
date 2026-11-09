@@ -1,0 +1,25 @@
+/* Requirement 114: accepted plans use the existing main panels and theme. */
+.graduation-plans-list { margin-top: 24px; }
+.graduation-plans-heading { margin-bottom: 16px; }
+.graduation-plan { overflow-wrap: anywhere; }
+.graduation-plan-note { margin: 16px 0; padding: 12px 14px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); }
+.graduation-plan-note p { margin: 6px 0 0; white-space: pre-wrap; }
+.graduation-plan-term { margin-top: 24px; }
+.graduation-plan-term .detail-label { margin: 0; }
+.graduation-plan-table-scroll { overflow-x: auto; }
+.graduation-plan table { width: 100%; min-width: 540px; }
+.graduation-plan th, .graduation-plan td { overflow-wrap: anywhere; }
+.graduation-plan td:first-child { width: 18%; }
+.graduation-plan .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.graduation-plan-message { margin: 16px 0; padding: 16px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); }
+.graduation-plan-message p { margin-top: 0; }
+.graduation-plans-pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0; }
+.graduation-plans-page .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border-color: var(--ui-line); }
+.graduation-plans-page .secondary-button:not(:disabled):hover { color: var(--blue); border-color: var(--blue); }
+
+@media (max-width: 600px) {
+  .graduation-plans-page .admin-content.is-wide { width: calc(100% - 32px); }
+  .graduation-plan .panel-header { gap: 8px; }
+  .graduation-plan > .panel-header { flex-direction: column; align-items: flex-start; }
+  .graduation-plans-pagination { gap: 8px; }
+}

@@ -1,0 +1,37 @@
+=== REQUIREMENTS 81 & 82: PROCESS AND REOPEN ADVISING SCHEDULES ===
+
+  ✓ processing status reports a valid, unblocked review-ready schedule
+  ✓ Coordinator processes the schedule: final, versioned and attributed
+  ✓ after processing the student can view and download the final schedule
+  ✓ after processing the student cannot submit a slot-change request
+  ✓ processing again is refused (409)
+  ✓ any active Advisor may process (same access as other draft actions)
+  ✓ a Pending slot-change request blocks processing; resolving it unblocks
+  ✓ an approved slot change bumps the version; processing must use the new one
+  ✓ a pending mandatory-course removal (required approval) blocks processing
+  ✓ an extra-hours request awaiting the Coordinator's decision blocks processing
+  ✓ an approved extra-hours request awaiting the student's payment choice blocks processing
+  ✓ a failed gateway payment blocks processing until a successful Req94 retry
+  ✓ resolved or withdrawn requests do not block
+  ✓ refuses a required tutorial with no group assigned (409, MISSING_SLOT) and leaves the schedule unchanged
+  ✓ refuses an assigned group that is no longer offered (409, MISSING_SLOT) and leaves the schedule unchanged
+  ✓ refuses a timetable clash (409, CLASH) and leaves the schedule unchanged
+  ✓ refuses an unpublished offering (409, UNPUBLISHED_OFFERING)
+  ✓ a DRAFT schedule cannot be processed (409)
+  ✓ a NOT_STARTED schedule cannot be processed (409)
+  ✓ stale version and changed term are refused (409)
+  ✓ Joi rejects malformed process requests (400)
+  ✓ students, Administrators, removed Advisors and anonymous users cannot process or reopen
+  ✓ processing racing with a slot-change submission never leaves a Pending request on a processed schedule
+  ✓ two simultaneous process requests finalize once
+  ✓ processing status offers reopen for a processed schedule
+  ✓ a reason is required to reopen (400) and nothing changes
+  ✓ Advisor reopens with a reason: Draft, reason saved, version bumped
+  ✓ the reopened schedule is hidden from the student, including download
+  ✓ staff still see the reopened Draft; it cannot be processed until reviewed again
+  ✓ only a processed schedule can be reopened (409)
+  ✓ reopen with a stale version is refused; simultaneous reopens apply once
+  ✓ full cycle: process → reopen → review again → process again
+  ✓ regression (Req 50/6): the advising list shows the derived Processed status
+
+Requirements 81 & 82: 33 passed, 0 failed

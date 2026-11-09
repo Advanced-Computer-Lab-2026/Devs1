@@ -41,8 +41,8 @@ export const getEligibleSwapRequests = () => api.get("/api/schedules/me/swap-req
 // Requirement 39: requests submitted by the current normal student.
 export const getMySwapRequests = () => api.get("/api/schedules/me/swap-requests");
 
-export const createSwapRequest = (desiredGroupNumbers) =>
-  api.post("/api/schedules/me/swap-requests", { desiredGroupNumbers });
+export const createSwapRequest = (desiredTemplateIds) =>
+  api.post("/api/schedules/me/swap-requests", { desiredTemplateIds });
 
 export const completeSwapRequest = (requestId) =>
   api.post(`/api/schedules/me/swap-requests/${encodeURIComponent(requestId)}/complete`);

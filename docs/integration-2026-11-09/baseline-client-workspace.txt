@@ -1,0 +1,48 @@
+PASS Coordinator launcher has one Students destination and all coordination pages
+PASS Advisor navigation exposes advising students and excludes all-student administration
+PASS Administrator launcher retains overview and every academic management destination
+PASS Processed normal students see schedule swaps without advising-only account pages
+PASS Unprocessed or unknown normal-student schedules do not offer premature swaps
+PASS Advising launcher includes study and settlement pages without normal-student swaps
+PASS Resolved NORMAL profile supplies a missing student type in the session
+PASS Resolved NORMAL profile takes precedence over stale session student type
+PASS Resolved ADVISING profile supplies a missing student type in the session
+PASS Resolved ADVISING profile takes precedence over stale session student type
+PASS An unresolved student type exposes common studies without guessing a specialized workflow
+PASS ADMINISTRATOR account page at /my/profile retains header disclosures, loading feedback and a return route
+PASS ADMINISTRATOR account page at /notifications retains header disclosures, loading feedback and a return route
+PASS COORDINATOR account page at /my/profile retains header disclosures, loading feedback and a return route
+PASS COORDINATOR account page at /notifications retains header disclosures, loading feedback and a return route
+PASS ADVISOR account page at /my/profile retains header disclosures, loading feedback and a return route
+PASS ADVISOR account page at /notifications retains header disclosures, loading feedback and a return route
+PASS STUDENT account page at /my/profile retains header disclosures, loading feedback and a return route
+PASS STUDENT account page at /notifications retains header disclosures, loading feedback and a return route
+PASS Header account disclosures replace the sidebar and retain an accessible content destination
+PASS Custom vector portal identity has an accessible home link
+PASS Closed launcher is mounted hidden while account and notification previews remain unmounted
+PASS Theme control names its available action in both supported themes
+PASS Nested work pages retain the correct current navigation entry
+PASS Financial records remains current inside the closed launcher and in the header label
+PASS Coordinator advising-student details retain the single active Students destination
+PASS Unauthenticated content is rendered without signed-in navigation or logout
+PASS Authentication surface /login is not wrapped in the signed-in navigation shell
+PASS Authentication surface /forgot-password is not wrapped in the signed-in navigation shell
+PASS Authentication surface /reset-password is not wrapped in the signed-in navigation shell
+PASS Filters use a collapsed native disclosure with a named active count and preserved controls
+PASS Inactive filters omit the active-count badge and optional reset action
+PASS Filter reset and close controls cannot submit a parent form during presentation
+PASS COORDINATOR starts in its existing work queue without duplicate home navigation
+PASS ADVISOR starts in its existing work queue without duplicate home navigation
+PASS Administrator retains a single Overview navigation entry for its restored home page
+PASS Normal-student home shows a three-step journey and only supported study tasks
+PASS Unprocessed normal-student home explains assignment without offering a premature swap
+PASS Resolved advising-student home shows four scheduling steps and the required settlement action
+PASS Student home exposes profile loading and recovery without inventing scheduling progress
+PASS Page shell provides an explicit fallback route without relying on browser history
+PASS Page shell preserves explicit result query parameters in its return route
+PASS COORDINATOR advising-detail return link reaches the appropriate student directory
+PASS ADVISOR advising-detail return link reaches the appropriate student directory
+PASS Administrator shell renders authorized content and keeps a clear return link
+PASS Administrator shell explains restricted access without rendering protected children for other roles
+46 offline workspace presentation checks passed.
+SSR checks the collapsed launcher's native hidden markup and role-specific links; it does not establish computed visibility or accessibility-tree behavior. Browser checks still cover opening/navigation, lazy account/notification previews, logout, hover/keyboard behavior, focus, theme contrast, responsive layout, API data, persistence and return-link journeys.

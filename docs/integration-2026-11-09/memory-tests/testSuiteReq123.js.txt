@@ -1,0 +1,33 @@
+=== REQUIREMENT 123: SCHEDULE PROCESSING AND REOPENING HISTORY ===
+
+  ✓ processing records a PROCESSED entry automatically
+  ✓ reopening records a REOPENED entry with the reason
+  ✓ refused actions record nothing
+  ✓ the entry and the schedule change are saved together or not at all
+  ✓ simultaneous process requests record exactly one entry
+  ✓ global history lists every advising student's entries, newest first, with all fields
+  ✓ a selected student's history shows only that student's entries
+  ✓ a student with no recorded actions has an empty history
+  ✓ the recorded staff details do not change if the staff member is renamed later
+  ✓ full cycle: process, reopen, review again, process again gives three versioned entries
+  ✓ only Coordinators and Administrators can view the history
+  ✓ invalid requests are rejected
+  ✓ the history is read-only: entries cannot be created, changed or deleted through the API
+
+Requirement 123: 13 passed, 0 failed
+Unable to process the schedule: Error: history store unavailable
+    at ScheduleActivity.create (C:\Users\omars\Devs1\server\scripts\tests\testSuiteReq123.js:87:53)
+    at recordActivity (C:\Users\omars\Devs1\server\src\services\advisingScheduleProcessingService.js:208:20)
+    at C:\Users\omars\Devs1\server\src\services\advisingScheduleProcessingService.js:301:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async ClientSession.withTransaction (C:\Users\omars\Devs1\server\node_modules\mongoose\node_modules\mongodb\lib\sessions.js:567:30)
+    at async processAdvisingSchedule (C:\Users\omars\Devs1\server\src\services\advisingScheduleProcessingService.js:275:5)
+    at async processSchedule (C:\Users\omars\Devs1\server\src\controllers\advisingScheduleProcessingController.js:27:26)
+Unable to reopen the schedule: Error: history store unavailable
+    at ScheduleActivity.create (C:\Users\omars\Devs1\server\scripts\tests\testSuiteReq123.js:93:55)
+    at recordActivity (C:\Users\omars\Devs1\server\src\services\advisingScheduleProcessingService.js:208:20)
+    at C:\Users\omars\Devs1\server\src\services\advisingScheduleProcessingService.js:355:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async ClientSession.withTransaction (C:\Users\omars\Devs1\server\node_modules\mongoose\node_modules\mongodb\lib\sessions.js:567:30)
+    at async reopenAdvisingSchedule (C:\Users\omars\Devs1\server\src\services\advisingScheduleProcessingService.js:344:5)
+    at async reopenSchedule (C:\Users\omars\Devs1\server\src\controllers\advisingScheduleProcessingController.js:36:26)

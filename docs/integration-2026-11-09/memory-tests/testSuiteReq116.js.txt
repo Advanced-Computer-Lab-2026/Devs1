@@ -1,0 +1,25 @@
+  ✓ only active Normal/Advising Students can manage calendar connections
+  ✓ missing configuration disables OAuth without leaking secrets or contacting Google
+  ✓ Joi blocks client user IDs, passwords, event payloads and malformed callbacks
+  ✓ OAuth requests app-created-calendar scope, offline access, PKCE and browser-bound one-time state
+  ✓ expired and denied OAuth responses never establish a new connection
+  ✓ missing offline token or scope is rejected, even after OAuth consent
+  ✓ tokens are encrypted, user-bound, hidden from queries and never returned in API JSON
+  ✓ unprocessed, reopened and cross-user schedule requests cannot export data
+  ✓ processed advising schedule creates a dedicated Cairo calendar and recurring course events
+  ✓ repeated sync updates existing events rather than duplicating them
+  ✓ event descriptions contain instructors when available and changed rooms are reconciled
+  ✓ recurrence is teaching-period bounded and biweekly local times stay stable across Cairo DST
+  ✓ stale app events are deleted after upserts while unrelated calendar events are kept
+  ✓ expired access tokens refresh securely and revoked grants require reconnection
+  ✓ provider failure preserves the last successful sync and releases the lock
+  ✓ a lost provider response can be retried without duplicate events or false success
+  ✓ concurrent synchronization is rejected and retry remains safe
+  ✓ schedule changes during synchronization cannot report success
+  ✓ Normal Students can synchronize only their own processed standard schedule
+  ✓ disconnect revokes consent, clears secrets and invalidates outstanding authorization
+  ✓ disconnect during code exchange prevents a late callback from reconnecting the account
+  ✓ an account disabled after authorization starts cannot finish connecting
+  ✓ calendar credentials CORS is limited to the configured frontend origin
+
+Requirement 116: 23 passed, 0 failed

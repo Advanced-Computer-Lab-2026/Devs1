@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import api from "../api/axios";
 import AppPageShell from "./AppPageShell";
+import { useAuth } from "../context/useAuth";
 
 const formatDate = (value) => {
   if (!value) return "Date unavailable";
@@ -16,6 +17,7 @@ const formatDate = (value) => {
 };
 
 export default function NotificationsPage() {
+  const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -24,6 +26,8 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const key = `notifications:last-opened:${user?.id || user?._id || user?.email}`;
+    localStorage.setItem(key, String(Date.now()));
 
     api
       .get("/api/notifications")
@@ -44,7 +48,7 @@ export default function NotificationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, user?.id, user?._id, user?.email]);
 
   const handleMarkAsRead = async (notificationId) => {
     setMarkingId(notificationId);

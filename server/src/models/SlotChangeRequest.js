@@ -110,6 +110,9 @@ const slotChangeRequestSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    // save() only succeeds if nobody changed the request since it was read
+    // (decisions bump __v), so a stale withdrawal cannot overwrite a decision.
+    optimisticConcurrency: true,
   }
 );
 

@@ -1,0 +1,2048 @@
+{
+  "executedAt": "2026-11-09T03:30:32.773Z",
+  "database": "devs1_week1_test_1794195027906",
+  "scope": [
+    35,
+    36,
+    37,
+    38,
+    39,
+    72,
+    83,
+    86,
+    87,
+    90
+  ],
+  "accounts": {
+    "coordinator": {
+      "email": "week1.coordinator@guc.edu.eg",
+      "role": "COORDINATOR",
+      "userId": "8b5158540b07c66921001e77"
+    },
+    "admin": {
+      "email": "week1.admin@guc.edu.eg",
+      "role": "ADMINISTRATOR",
+      "userId": "b7ebe15e9715097bdb4aee47"
+    },
+    "advisor": {
+      "email": "week1.advisor@guc.edu.eg",
+      "role": "ADVISOR",
+      "userId": "ffbf509664b2e6eb6a087d1e"
+    },
+    "advisor2": {
+      "email": "week1.advisor2@guc.edu.eg",
+      "role": "ADVISOR",
+      "userId": "5c278f8be03275f9c1735664"
+    },
+    "swap-a": {
+      "email": "week1.swap-a@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "6e4ed6c42102d38e17e89eb7",
+      "studentId": "98-10001",
+      "studentObjectId": "a73373e52e1b704f0e50419d"
+    },
+    "swap-b": {
+      "email": "week1.swap-b@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "f07a7ad2545b9b8978e1b659",
+      "studentId": "98-10002",
+      "studentObjectId": "a460c7588af5c9e9bf861466"
+    },
+    "swap-c": {
+      "email": "week1.swap-c@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "67035b8bf113c3ebf97e2d34",
+      "studentId": "98-10003",
+      "studentObjectId": "aba7a249da121e37d07e8e3f"
+    },
+    "swap-option": {
+      "email": "week1.swap-option@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "dc8a3f0de21a803bd887cc69",
+      "studentId": "98-10004",
+      "studentObjectId": "87d2ffe11bb704fa2247de2f"
+    },
+    "swap-same": {
+      "email": "week1.swap-same@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "28c0b28d325b42e92f46c5d2",
+      "studentId": "98-10005",
+      "studentObjectId": "56f23bce24b09d5c01af160e"
+    },
+    "swap-mismatch": {
+      "email": "week1.swap-mismatch@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "2b979c9f934e504d3b8e9167",
+      "studentId": "98-10006",
+      "studentObjectId": "36ff0be20bc10b77f219832a"
+    },
+    "swap-draft": {
+      "email": "week1.swap-draft@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "4a8e4c188243dbf333e73219",
+      "studentId": "98-10007",
+      "studentObjectId": "1843629515e364968f219182"
+    },
+    "swap-old": {
+      "email": "week1.swap-old@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "43140d0232de5fdf7e364ba6",
+      "studentId": "98-10008",
+      "studentObjectId": "7dc59b5a95d98bf73059dc02"
+    },
+    "remove": {
+      "email": "week1.remove@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "0a4714f8a699cb6a2ef34668",
+      "studentId": "98-10009",
+      "studentObjectId": "41a5e8d0aa3bc1d7d967434a"
+    },
+    "remove-coordinator": {
+      "email": "week1.remove-coordinator@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "ed03b13fd0747a5292991c2e",
+      "studentId": "98-10010",
+      "studentObjectId": "25bb1248f1e7ac47227fd149"
+    },
+    "extra": {
+      "email": "week1.extra@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "f8e6a9455eece946cd59c139",
+      "studentId": "98-10011",
+      "studentObjectId": "818fbecb34d1c3564835a375"
+    },
+    "repeat": {
+      "email": "week1.repeat@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "a68252e1fe044ed9348cefe2",
+      "studentId": "98-10012",
+      "studentObjectId": "8a6f0a5e19277da5470fbaf4"
+    },
+    "graduate": {
+      "email": "week1.graduate@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "543cfc48a735d8b81ba345ad",
+      "studentId": "98-10013",
+      "studentObjectId": "cc1048766734cc073deae96e"
+    },
+    "probation": {
+      "email": "week1.probation@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "f07b39708081fe608844f07e",
+      "studentId": "98-10014",
+      "studentObjectId": "c0729db4b2a9757de087f721"
+    },
+    "reject": {
+      "email": "week1.reject@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "ab8f0f9a12ed98cd9dc69db4",
+      "studentId": "98-10015",
+      "studentObjectId": "3208fc43e119a573ff12dcfb"
+    },
+    "ui-extra": {
+      "email": "week1.ui-extra@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "08df15e4330226dfead84975",
+      "studentId": "98-10016",
+      "studentObjectId": "01bc02bc9aecc5bc9481e364"
+    },
+    "ui-remove": {
+      "email": "week1.ui-remove@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "6b7bf0530060ff66d4f931a4",
+      "studentId": "98-10017",
+      "studentObjectId": "f12fb53fd19f32ba7ccbb347"
+    }
+  },
+  "created": [
+    {
+      "model": "AcademicTerm",
+      "key": "term",
+      "id": "89868abf7322a7a7b1d718b8"
+    },
+    {
+      "model": "AcademicTerm",
+      "key": "previous",
+      "id": "ac87506b061712c3f943d38a"
+    },
+    {
+      "model": "User",
+      "key": "user:coordinator",
+      "id": "8b5158540b07c66921001e77"
+    },
+    {
+      "model": "User",
+      "key": "user:admin",
+      "id": "b7ebe15e9715097bdb4aee47"
+    },
+    {
+      "model": "User",
+      "key": "user:advisor",
+      "id": "ffbf509664b2e6eb6a087d1e"
+    },
+    {
+      "model": "Advisor",
+      "key": "advisor",
+      "id": "7a8006f4d7014e3a82208e75"
+    },
+    {
+      "model": "User",
+      "key": "user:advisor2",
+      "id": "5c278f8be03275f9c1735664"
+    },
+    {
+      "model": "Advisor",
+      "key": "advisor2",
+      "id": "7eb92a4c23dc32ea2af817ff"
+    },
+    {
+      "model": "Course",
+      "key": "course:swap",
+      "id": "c0347bc70904f30395ac278e"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:swap",
+      "id": "435eb408440010c8747a7cf3"
+    },
+    {
+      "model": "Course",
+      "key": "course:different",
+      "id": "9ac2e74bd2e42e3249cb4c41"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:different",
+      "id": "a7cea6bfa767a3fa7219e8dd"
+    },
+    {
+      "model": "Course",
+      "key": "course:base1",
+      "id": "0cfdf19c179aab2a9a04e4f7"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base1",
+      "id": "ddfc21a3c36772ec3c75ace6"
+    },
+    {
+      "model": "Course",
+      "key": "course:base2",
+      "id": "da1ff235453cda75d9ec96bc"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base2",
+      "id": "83c2dde23cced057e8e50f00"
+    },
+    {
+      "model": "Course",
+      "key": "course:base3",
+      "id": "673da355f6ade6ad41fdff10"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base3",
+      "id": "7305939b183c533c6541114f"
+    },
+    {
+      "model": "Course",
+      "key": "course:base4",
+      "id": "0036308c6fb7bce358c6153c"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base4",
+      "id": "0d366d7ae8f1ae982a0c194b"
+    },
+    {
+      "model": "Course",
+      "key": "course:base5",
+      "id": "650bf64c306aea37d6cc516c"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base5",
+      "id": "fa912092b93400ad510fb754"
+    },
+    {
+      "model": "Course",
+      "key": "course:new3",
+      "id": "85c83516ad25aedb52579c1e"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:new3",
+      "id": "80fe4f4be4d15a08ed263706"
+    },
+    {
+      "model": "Course",
+      "key": "course:new4",
+      "id": "3814fd97f24e9b642aa71d8c"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:new4",
+      "id": "6769206692fb32cec5eecd38"
+    },
+    {
+      "model": "Course",
+      "key": "course:new5",
+      "id": "bb62dcee9cf56f1159ac9f9a"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:new5",
+      "id": "39991d7f56c98a518688750f"
+    },
+    {
+      "model": "Course",
+      "key": "course:repeat",
+      "id": "7f73f974f87de7ac413d9a25"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:repeat",
+      "id": "b5b48c7ef2686c5bd977d493"
+    },
+    {
+      "model": "Course",
+      "key": "course:passed",
+      "id": "51721259659ac6f3af2eee5b"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:passed",
+      "id": "6184fbc2b8d9944bcee26df8"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:g1",
+      "id": "0419c6927130cea8047944a9"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:g2",
+      "id": "481a22489497adfc40bca9a6"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:g3",
+      "id": "3d040b0ed91dc1a8956a4977"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:mismatch",
+      "id": "688dadc2b13bd5fced1b7a20"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:old",
+      "id": "d0a0bfa621bd38ddd71e6e2e"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:old",
+      "id": "2754f38086c002d547a67e6a"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-a",
+      "id": "6e4ed6c42102d38e17e89eb7"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-a",
+      "id": "a73373e52e1b704f0e50419d"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-a",
+      "id": "898507fd1cc02c72c1022d97"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-b",
+      "id": "f07a7ad2545b9b8978e1b659"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-b",
+      "id": "a460c7588af5c9e9bf861466"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-b",
+      "id": "a5fd4ec60c5485b4a28e31fb"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-c",
+      "id": "67035b8bf113c3ebf97e2d34"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-c",
+      "id": "aba7a249da121e37d07e8e3f"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-c",
+      "id": "aa579e4e86855a56ee96961f"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-option",
+      "id": "dc8a3f0de21a803bd887cc69"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-option",
+      "id": "87d2ffe11bb704fa2247de2f"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-option",
+      "id": "9453103e6f580555906957a5"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-same",
+      "id": "28c0b28d325b42e92f46c5d2"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-same",
+      "id": "56f23bce24b09d5c01af160e"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-same",
+      "id": "609d436474af322e23fc0d74"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-mismatch",
+      "id": "2b979c9f934e504d3b8e9167"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-mismatch",
+      "id": "36ff0be20bc10b77f219832a"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-mismatch",
+      "id": "28f9e4661232a3fba6bd2e05"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-draft",
+      "id": "4a8e4c188243dbf333e73219"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-draft",
+      "id": "1843629515e364968f219182"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-draft",
+      "id": "2eaa89bed4930ffec484992c"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-old",
+      "id": "43140d0232de5fdf7e364ba6"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-old",
+      "id": "7dc59b5a95d98bf73059dc02"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-old",
+      "id": "c92df62d60872a08efcba542"
+    },
+    {
+      "model": "User",
+      "key": "user:remove",
+      "id": "0a4714f8a699cb6a2ef34668"
+    },
+    {
+      "model": "Student",
+      "key": "student:remove",
+      "id": "41a5e8d0aa3bc1d7d967434a"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:remove",
+      "id": "15b4866478a6802dc38b8d58"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:remove",
+      "id": "cdae96992a681765f99ce848"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "failed:remove",
+      "id": "91c60debefba47083d9217d7"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "passed:remove",
+      "id": "1612702ca725a513506f2ee7"
+    },
+    {
+      "model": "User",
+      "key": "user:remove-coordinator",
+      "id": "ed03b13fd0747a5292991c2e"
+    },
+    {
+      "model": "Student",
+      "key": "student:remove-coordinator",
+      "id": "25bb1248f1e7ac47227fd149"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:remove-coordinator",
+      "id": "cb55e5f331fb3215e8968e7b"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:remove-coordinator",
+      "id": "0262cea757a20ec7d155c21a"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "failed:remove-coordinator",
+      "id": "bc675e1d0e6714a574870ed5"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "passed:remove-coordinator",
+      "id": "599d3813523f09022c17f361"
+    },
+    {
+      "model": "User",
+      "key": "user:extra",
+      "id": "f8e6a9455eece946cd59c139"
+    },
+    {
+      "model": "Student",
+      "key": "student:extra",
+      "id": "818fbecb34d1c3564835a375"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:extra",
+      "id": "79e968d8362d59cbc11dd1c1"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:extra",
+      "id": "611b39184722c481853b66df"
+    },
+    {
+      "model": "User",
+      "key": "user:repeat",
+      "id": "a68252e1fe044ed9348cefe2"
+    },
+    {
+      "model": "Student",
+      "key": "student:repeat",
+      "id": "8a6f0a5e19277da5470fbaf4"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:repeat",
+      "id": "c49d11152c44aad74769ec91"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:repeat",
+      "id": "8cf51a001bb7dcfd0f3ca85b"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "failed",
+      "id": "55b6178fc59992bcd893f948"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "passed",
+      "id": "9eea3e5d7577c9c88cabd4d8"
+    },
+    {
+      "model": "User",
+      "key": "user:graduate",
+      "id": "543cfc48a735d8b81ba345ad"
+    },
+    {
+      "model": "Student",
+      "key": "student:graduate",
+      "id": "cc1048766734cc073deae96e"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:graduate",
+      "id": "ded47428f0b6be9c12865c76"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:graduate",
+      "id": "abc1d6bcce4183e4704c432c"
+    },
+    {
+      "model": "GraduationPlan",
+      "key": "graduate-plan",
+      "id": "d82721ba26ff4356f180e645"
+    },
+    {
+      "model": "User",
+      "key": "user:probation",
+      "id": "f07b39708081fe608844f07e"
+    },
+    {
+      "model": "Student",
+      "key": "student:probation",
+      "id": "c0729db4b2a9757de087f721"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:probation",
+      "id": "00cf5501e2b28cd47995ce74"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:probation",
+      "id": "d57a8a43027dcfe331fe1a4f"
+    },
+    {
+      "model": "User",
+      "key": "user:reject",
+      "id": "ab8f0f9a12ed98cd9dc69db4"
+    },
+    {
+      "model": "Student",
+      "key": "student:reject",
+      "id": "3208fc43e119a573ff12dcfb"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:reject",
+      "id": "17ba8d0a0513f59d4538853f"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:reject",
+      "id": "442603ebb981e3ca9b7f2d95"
+    },
+    {
+      "model": "User",
+      "key": "user:ui-extra",
+      "id": "08df15e4330226dfead84975"
+    },
+    {
+      "model": "Student",
+      "key": "student:ui-extra",
+      "id": "01bc02bc9aecc5bc9481e364"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:ui-extra",
+      "id": "f69c6488166318ad5445586e"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:ui-extra",
+      "id": "c830b0beb6ea30e90b9720b8"
+    },
+    {
+      "model": "User",
+      "key": "user:ui-remove",
+      "id": "6b7bf0530060ff66d4f931a4"
+    },
+    {
+      "model": "Student",
+      "key": "student:ui-remove",
+      "id": "f12fb53fd19f32ba7ccbb347"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:ui-remove",
+      "id": "162976d6db1743361749dad0"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:ui-remove",
+      "id": "a1d5512d3974638698cf4bdc"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "failed:ui-remove",
+      "id": "5fe0e763faf5efea7e7b7817"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "passed:ui-remove",
+      "id": "d88a511bcd858ea92aa42d48"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:pending",
+      "id": "72bb091fd6e1b8d4e438a070"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:approved",
+      "id": "448f5c4fcc020ea89c1e5d44"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:rejected",
+      "id": "f4c4aa330e04fbb98d9e9db5"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:wallet",
+      "id": "dd6997d20286ee1d9e8ef11c"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:gateway",
+      "id": "9f5223dd2575900203e1062d"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:deferred",
+      "id": "619315c70b17d2d074e4d1c0"
+    }
+  ],
+  "requests": {
+    "swap": "6af13e574d60a82dcfe10ebb",
+    "winner": "swap-b",
+    "withdraw": "6af13e574d60a82dcfe10ec4",
+    "expired": "6af13e584d60a82dcfe10eca",
+    "extra": "6af13e584d60a82dcfe10ed5",
+    "repeat": "6af13e584d60a82dcfe10ed7",
+    "graduate": "6af13e584d60a82dcfe10ed9",
+    "reject": "6af13e584d60a82dcfe10edc"
+  },
+  "results": [
+    {
+      "key": "SETUP",
+      "title": "All named accounts log in; fixtures and relationships validate",
+      "expected": "200 for every login; second seed adds zero",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/auth/login",
+          "status": 200,
+          "message": "Login successful."
+        }
+      ]
+    },
+    {
+      "key": "35-NEG",
+      "title": "Invalid swap payloads and server-owned fields",
+      "expected": "400, no request inserted",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select one or more valid destination group numbers."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select at least one eligible destination schedule."
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 400,
+          "message": "Select at least one eligible destination schedule."
+        }
+      ]
+    },
+    {
+      "key": "35-AUTH",
+      "title": "Anonymous, staff, advising and unprocessed students cannot submit",
+      "expected": "401/403/409; no insert",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 401,
+          "message": "Authentication required."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 403,
+          "message": "Access denied. Requires one of the following roles: STUDENT."
+        },
+        {
+          "actor": "extra",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 403,
+          "message": "Only normal students can use whole-schedule swaps."
+        },
+        {
+          "actor": "swap-draft",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 409,
+          "message": "A processed standard schedule is required to submit a swap request."
+        },
+        {
+          "actor": "swap-old",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 409,
+          "message": "A processed standard schedule is required to submit a swap request."
+        }
+      ]
+    },
+    {
+      "key": "35-POS",
+      "title": "Submit multiple destinations and lock source schedule",
+      "expected": "201; OPEN; source group 1 and complete component snapshot",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-groups",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 201
+        },
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 409,
+          "message": "You already have an active whole-schedule swap request."
+        }
+      ]
+    },
+    {
+      "key": "36-POS",
+      "title": "Eligible viewers see anonymous complete request",
+      "expected": "200; source, desired groups and all three component types; no requester identity",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-b",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests/open",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "key": "36-NEG",
+      "title": "Wrong group, subjects, term and draft schedules are hidden",
+      "expected": "200 with empty list; advising role 403",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests/open",
+          "status": 200
+        },
+        {
+          "actor": "swap-same",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests/open",
+          "status": 200
+        },
+        {
+          "actor": "swap-mismatch",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests/open",
+          "status": 200
+        },
+        {
+          "actor": "swap-draft",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests/open",
+          "status": 200,
+          "message": "Only processed standard schedules can complete swaps."
+        },
+        {
+          "actor": "swap-old",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests/open",
+          "status": 200,
+          "message": "Only processed standard schedules can complete swaps."
+        },
+        {
+          "actor": "extra",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests/open",
+          "status": 403,
+          "message": "Only normal students can use whole-schedule swaps."
+        }
+      ]
+    },
+    {
+      "key": "37-NEG",
+      "title": "Completion revalidates actor, groups, subjects, term and state",
+      "expected": "400/403/409; both schedules unchanged and request OPEN",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 400,
+          "message": "You cannot complete your own swap request."
+        },
+        {
+          "actor": "swap-same",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 403,
+          "message": "Your exact lecture, tutorial and lab schedule was not selected for this request."
+        },
+        {
+          "actor": "swap-mismatch",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "The students' registered course-code sets no longer match exactly."
+        },
+        {
+          "actor": "swap-draft",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "Both students must still have processed standard schedules in this term."
+        },
+        {
+          "actor": "swap-old",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "Both students must still have processed standard schedules in this term."
+        },
+        {
+          "actor": "swap-b",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "Both students must still have processed standard schedules in this term."
+        }
+      ]
+    },
+    {
+      "key": "37-ROLLBACK",
+      "title": "Failure after first schedule write rolls back the transaction",
+      "expected": "500 sanitized; no schedule/group/request changes",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-b",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 500,
+          "message": "Unable to complete the swap request."
+        }
+      ]
+    },
+    {
+      "key": "37-STALE",
+      "title": "Changes after listing are revalidated at completion",
+      "expected": "409 for changed source assignments, recipient processing state or request term; OPEN remains",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-b",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "The requester's course or component assignments changed after the request was submitted."
+        },
+        {
+          "actor": "swap-b",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "Both students must still have processed standard schedules in this term."
+        },
+        {
+          "actor": "swap-b",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "This request does not belong to the active academic term."
+        }
+      ]
+    },
+    {
+      "key": "37-POS",
+      "title": "Concurrent completion: exactly one winner, full atomic swap",
+      "expected": "200 and 409; all slots swapped, course set preserved",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-b",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 200
+        },
+        {
+          "actor": "swap-c",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "This swap request is completed and cannot be completed."
+        },
+        {
+          "actor": "swap-c",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "status": 409,
+          "message": "This swap request is completed and cannot be completed."
+        }
+      ]
+    },
+    {
+      "key": "38-POS",
+      "title": "Both participants see completion and unrelated users cannot see it",
+      "expected": "200; COMPLETED and participant group details, private history",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-b",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-c",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-same",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "key": "39-POS",
+      "title": "Only owner withdraws OPEN; terminal states cannot withdraw",
+      "expected": "foreign 404; owner 200 WITHDRAWN; repeats/completed 404",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 201
+        },
+        {
+          "actor": "swap-same",
+          "method": "DELETE",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ec4",
+          "status": 404,
+          "message": "No open swap request belonging to you was found for the active term."
+        },
+        {
+          "actor": "swap-a",
+          "method": "DELETE",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ec4",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "DELETE",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ec4",
+          "status": 404,
+          "message": "No open swap request belonging to you was found for the active term."
+        },
+        {
+          "actor": "swap-a",
+          "method": "DELETE",
+          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb",
+          "status": 404,
+          "message": "No open swap request belonging to you was found for the active term."
+        },
+        {
+          "actor": "swap-a",
+          "method": "DELETE",
+          "route": "/schedules/me/swap-requests/invalid",
+          "status": 400,
+          "message": "Invalid whole-schedule swap request identifier."
+        }
+      ]
+    },
+    {
+      "key": "35-39-DEADLINE",
+      "title": "Deadline blocks creation/completion, expires history and prevents withdrawal",
+      "expected": "403; EXPIRED; histories include COMPLETED/WITHDRAWN/EXPIRED",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 201
+        },
+        {
+          "actor": "swap-same",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 403,
+          "message": "The whole-schedule swap deadline has passed."
+        },
+        {
+          "actor": "swap-same",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af13e584d60a82dcfe10eca/complete",
+          "status": 403,
+          "message": "The whole-schedule swap deadline has passed; the request has expired."
+        },
+        {
+          "actor": "swap-a",
+          "method": "DELETE",
+          "route": "/schedules/me/swap-requests/6af13e584d60a82dcfe10eca",
+          "status": 404,
+          "message": "No open swap request belonging to you was found for the active term."
+        },
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "key": "72-NEG",
+      "title": "Mandatory, stale, missing, malformed, unknown-field and unauthorized removal",
+      "expected": "400/401/403/404/409; draft unchanged",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/da1ff235453cda75d9ec96bc",
+          "status": 409,
+          "message": "Mandatory courses cannot be removed from the draft here."
+        },
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 409,
+          "message": "The draft has changed. Reload the eligible courses before removing a course."
+        },
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/85c83516ad25aedb52579c1e",
+          "status": 404,
+          "message": "This course is not in the draft schedule."
+        },
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": null,
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 401,
+          "message": "Authentication required."
+        },
+        {
+          "actor": "extra",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 403,
+          "message": "Access denied. Requires one of the following roles: ADVISOR, COORDINATOR."
+        },
+        {
+          "actor": "admin",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 403,
+          "message": "Access denied. Requires one of the following roles: ADVISOR, COORDINATOR."
+        },
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 409,
+          "message": "Courses can only be added to an open advising draft."
+        }
+      ]
+    },
+    {
+      "key": "72-POS",
+      "title": "Advisor and Coordinator remove nonmandatory draft course",
+      "expected": "200; 12 to 6 hours; mandatory retained; version 2; repeat stale 409",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 200,
+          "message": "Course removed from the draft schedule."
+        },
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10009/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 409,
+          "message": "The draft has changed. Reload the eligible courses before removing a course."
+        },
+        {
+          "actor": "coordinator",
+          "method": "DELETE",
+          "route": "/advising-students/98-10010/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 200,
+          "message": "Course removed from the draft schedule."
+        },
+        {
+          "actor": "coordinator",
+          "method": "DELETE",
+          "route": "/advising-students/98-10010/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 409,
+          "message": "The draft has changed. Reload the eligible courses before removing a course."
+        }
+      ]
+    },
+    {
+      "key": "83-NEG",
+      "title": "Invalid request input, excessive hours, probation and wrong role",
+      "expected": "400/401/403/409; no current-term requests",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 409,
+          "message": "The request may add at most three hours above the 30-hour standard allowance."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10013/extra-hours-requests",
+          "status": 409,
+          "message": "The request would exceed the 34-credit-hour maximum."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10014/extra-hours-requests",
+          "status": 409,
+          "message": "Probation students cannot receive extra hours."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 409,
+          "message": "The draft has changed. Reload the eligible courses before requesting extra hours."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 409,
+          "message": "Requested hours do not match the extra credit hours needed for the current draft. Reload and review the course selections."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 409,
+          "message": "A selected course is duplicated, already in the draft, or no longer eligible for this term."
+        },
+        {
+          "actor": null,
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 401,
+          "message": "Authentication required."
+        },
+        {
+          "actor": "coordinator",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 403,
+          "message": "Access denied. Requires one of the following roles: ADVISOR."
+        },
+        {
+          "actor": "extra",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 403,
+          "message": "Access denied. Requires one of the following roles: ADVISOR."
+        }
+      ]
+    },
+    {
+      "key": "72-83-DEADLINE",
+      "title": "Closed advising period rejects removal and extra-hours submission",
+      "expected": "409; no extra-hours request inserted",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 409,
+          "message": "Courses can only be added during the advising period for the selected term."
+        },
+        {
+          "actor": "advisor",
+          "method": "DELETE",
+          "route": "/advising-students/98-10017/draft-schedule/courses/0cfdf19c179aab2a9a04e4f7",
+          "status": 409,
+          "message": "Courses can only be added during the advising period for the selected term."
+        }
+      ]
+    },
+    {
+      "key": "83-POS",
+      "title": "New-course +3 boundary and duplicate pending request",
+      "expected": "201; 33 hours, 3 x EGP800 = EGP2400; pending duplicate 409; draft unchanged",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 201,
+          "message": "Extra-hours request submitted for Coordinator review."
+        },
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10011/extra-hours-requests",
+          "status": 409,
+          "message": "An extra-hours request is already awaiting a Coordinator decision for this term."
+        }
+      ]
+    },
+    {
+      "key": "83-REPEAT",
+      "title": "Repeated course uses EGP1000 per extra hour",
+      "expected": "201; 3 hours, EGP3000, REPEATED_COURSE",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10012/extra-hours-requests",
+          "status": 201,
+          "message": "Extra-hours request submitted for Coordinator review."
+        }
+      ]
+    },
+    {
+      "key": "83-GRAD",
+      "title": "Accepted plan within one year permits 34-hour boundary",
+      "expected": "201; 30+4=34; EGP3200",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10013/extra-hours-requests",
+          "status": 201,
+          "message": "Extra-hours request submitted for Coordinator review."
+        }
+      ]
+    },
+    {
+      "key": "86-FILTER",
+      "title": "Advisor/decision/option/status filters individually and combined",
+      "expected": "Only matching records; empty combinations return zero",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?requestingAdvisor=week1.advisor2%40guc.edu.eg",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?decisionStatus=REJECTED",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementOption=NOT_SELECTED",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementOption=WALLET",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementOption=GATEWAY",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementOption=DEFERRED",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementStatus=NONE",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementStatus=AWAITING_PAYMENT_CHOICE",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementStatus=PAID",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementStatus=FAILED",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?settlementStatus=DEFERRED_TO_NEXT_INSTALLMENT",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?requestingAdvisor=week1.advisor%40guc.edu.eg&decisionStatus=APPROVED&settlementOption=WALLET&settlementStatus=PAID",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?decisionStatus=REJECTED&settlementStatus=PAID",
+          "status": 200
+        },
+        {
+          "actor": "coordinator",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests?decisionStatus=INVALID",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests",
+          "status": 403,
+          "message": "Access denied. Requires one of the following roles: COORDINATOR."
+        },
+        {
+          "actor": null,
+          "method": "GET",
+          "route": "/coordinator/extra-hours-requests",
+          "status": 401,
+          "message": "Authentication required."
+        }
+      ]
+    },
+    {
+      "key": "87-NEG",
+      "title": "Decision requires Coordinator, valid ID, final status and note",
+      "expected": "400/401/403/404; request remains pending",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "advisor",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 403,
+          "message": "Access denied. Requires one of the following roles: COORDINATOR."
+        },
+        {
+          "actor": null,
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 401,
+          "message": "Authentication required."
+        },
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/bad/decision",
+          "status": 400,
+          "message": "Invalid extra-hours request identifier."
+        },
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/9c59922d302a12285cd73656/decision",
+          "status": 404,
+          "message": "Extra-hours request not found."
+        }
+      ]
+    },
+    {
+      "key": "87-REVALIDATE",
+      "title": "New probation blocks approval",
+      "expected": "409; pending remains unchanged",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 409,
+          "message": "This request does not satisfy the extra-hours eligibility rules and cannot be approved."
+        }
+      ]
+    },
+    {
+      "key": "87-POS",
+      "title": "Approve once with note; no activation or draft changes",
+      "expected": "200; APPROVED/AWAITING_PAYMENT_CHOICE; second decision409; unchanged schedule",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 200,
+          "message": "Extra-hours request approved and made available for the student to settle."
+        },
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "status": 409,
+          "message": "This request has already been decided or withdrawn."
+        }
+      ]
+    },
+    {
+      "key": "87-REJECT",
+      "title": "Reject with note keeps settlement locked",
+      "expected": "200; REJECTED/NONE; student awaiting list excludes request",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "advisor",
+          "method": "POST",
+          "route": "/advising-students/98-10015/extra-hours-requests",
+          "status": 201,
+          "message": "Extra-hours request submitted for Coordinator review."
+        },
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10edc/decision",
+          "status": 200,
+          "message": "Extra-hours request rejected."
+        },
+        {
+          "actor": "reject",
+          "method": "GET",
+          "route": "/advising-students/me/extra-hours-requests",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "key": "87-STALE-GRAD",
+      "title": "Approval rechecks graduation eligibility after accepted plan is withdrawn",
+      "expected": "409: no accepted graduation plan remains, so 34 exceeds the 33-hour limit",
+      "status": "FAIL",
+      "error": "{\"message\":\"Extra-hours request approved and made available for the student to settle.\",\"decision\":{\"requestId\":\"6af13e584d60a82dcfe10ed9\",\"status\":\"APPROVED\",\"responseNote\":\"Week1 stale graduation eligibility check\",\"settlementStatus\":\"AWAITING_PAYMENT_CHOICE\",\"decidedAt\":\"2026-11-09T03:30:32.713Z\"}}\n\n200 !== 409\n",
+      "actual": [
+        {
+          "actor": "coordinator",
+          "method": "PATCH",
+          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed9/decision",
+          "status": 200,
+          "message": "Extra-hours request approved and made available for the student to settle."
+        }
+      ]
+    },
+    {
+      "key": "90-POS",
+      "title": "Choose each path, reload and preserve awaiting status without financial side effects",
+      "expected": "200; PAY_NOW then NEXT_INSTALLMENT persist; no charges, wallet/draft changes",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "extra",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 200,
+          "message": "Your settlement choice has been saved. The request remains awaiting confirmation."
+        },
+        {
+          "actor": "extra",
+          "method": "GET",
+          "route": "/advising-students/me/extra-hours-requests",
+          "status": 200
+        },
+        {
+          "actor": "extra",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 200,
+          "message": "Your settlement choice has been saved. The request remains awaiting confirmation."
+        },
+        {
+          "actor": "extra",
+          "method": "GET",
+          "route": "/advising-students/me/extra-hours-requests",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "key": "90-NEG",
+      "title": "Cross-user, pending/rejected, invalid and wrong-role choices",
+      "expected": "404/409/400/403/401, no state changes",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "reject",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 404,
+          "message": "Extra-hours request not found."
+        },
+        {
+          "actor": "repeat",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed7/settlement-choice",
+          "status": 409,
+          "message": "This request is no longer awaiting a settlement choice."
+        },
+        {
+          "actor": "reject",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10edc/settlement-choice",
+          "status": 409,
+          "message": "This request is no longer awaiting a settlement choice."
+        },
+        {
+          "actor": "extra",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "extra",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "extra",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 400,
+          "message": "Invalid request."
+        },
+        {
+          "actor": "extra",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/bad/settlement-choice",
+          "status": 400,
+          "message": "Invalid extra-hours request identifier."
+        },
+        {
+          "actor": "advisor",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 403,
+          "message": "Access denied. Requires one of the following roles: STUDENT."
+        },
+        {
+          "actor": "swap-a",
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 403,
+          "message": "Extra-hours settlement choices are available to Advising Students only."
+        },
+        {
+          "actor": null,
+          "method": "PATCH",
+          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "status": 401,
+          "message": "Authentication required."
+        }
+      ]
+    },
+    {
+      "key": "SCHEMA",
+      "title": "Mongoose rejects invalid swap groups, request totals and enum updates",
+      "expected": "Validation errors; saved data unchanged",
+      "status": "PASS",
+      "actual": "Database assertions passed"
+    }
+  ]
+}

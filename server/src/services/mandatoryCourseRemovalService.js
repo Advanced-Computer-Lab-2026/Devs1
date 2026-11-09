@@ -6,8 +6,10 @@ const Course = require("../models/Course");
 const Schedule = require("../models/Schedule");
 const AcademicRecord = require("../models/AcademicRecord");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const { releaseEntrySeatCounts } = require("./advisingSlotCapacityService");
 const { getMandatoryCourseCandidates } = require("./advisingStudentService");
 const { compareAttempts, isPassingGrade } = require("./gpaService");
+const { notifyCoordinatorsOnMandatoryCourseRemoval } = require("./notificationService");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -130,22 +132,50 @@ const submitMandatoryCourseRemoval = async (viewer, studentId, input) => {
   }
   if (problem) throw httpError(409, problem);
 
+  const session = await mongoose.startSession();
   let request;
   try {
-    request = await MandatoryCourseRemovalRequest.create({
-      student: student._id,
-      advisor: advisor._id,
-      course: candidate.courseId,
-      reasonType,
-      reason: reason.trim(),
-      status: "PENDING",
-      submittedAt: new Date(),
+    await session.withTransaction(async () => {
+      // Requirement 80: share the readiness action's student lock so a new
+      // pending removal is ordered before or after its blocking-request check.
+      // Removal requests retain their existing scope, regardless of draft status.
+      const locked = await Student.updateOne({ _id: student._id, studentType: "ADVISING", enrollmentStatus: "ACTIVE" },
+        { $inc: { __v: 1 } }, { session, timestamps: false, runValidators: true });
+      if (locked.matchedCount !== 1) {
+        throw httpError(409, "The student's advising data has changed. Reload before requesting a mandatory-course removal.");
+      }
+      const pending = await MandatoryCourseRemovalRequest.exists({ student: student._id,
+        course: candidate.courseId, status: "PENDING" }).session(session);
+      if (pending) throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");
+      [request] = await MandatoryCourseRemovalRequest.create([{
+        student: student._id,
+        advisor: advisor._id,
+        course: candidate.courseId,
+        reasonType,
+        reason: reason.trim(),
+        status: "PENDING",
+        submittedAt: new Date(),
+      }], { session });
     });
+
+    // Requirement 120: Notify coordinators when a mandatory-course removal request requires action
+    try {
+      await notifyCoordinatorsOnMandatoryCourseRemoval({
+        studentId: student.studentId,
+        studentName: student.user?.fullName,
+        courseCode: candidate.code,
+        requestId: request._id,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify coordinators on removal request:", notifErr);
+    }
   } catch (error) {
     if (error?.code === 11000) {
       throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");
     }
     throw error;
+  } finally {
+    await session.endSession();
   }
   return {
     requestId: String(request._id),
@@ -391,6 +421,8 @@ const decideMandatoryCourseRemoval = async (viewer, requestId, decision) => {
         }).session(session);
 
         for (const schedule of schedules) {
+          const removedEntries = schedule.entries.filter((entry) => String(entry.course) === String(request.course));
+          await releaseEntrySeatCounts({ entries: removedEntries, major: student.major, session });
           schedule.entries = schedule.entries.filter((entry) => String(entry.course) !== String(request.course));
           schedule.registeredCreditHours = schedule.entries.reduce((total, entry) => total + entry.creditHours, 0);
           schedule.status = "DRAFT";

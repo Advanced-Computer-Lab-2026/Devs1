@@ -17,19 +17,19 @@ const navigation = (user) => {
   const common = [item("Notifications", "/notifications", "bell"), item("My profile", "/my/profile", "profile")];
   if (user.role === "ADMINISTRATOR") return [
     { label: "Administration", items: [item("Course offerings", "/admin/course-offerings", "calendar"), item("Course catalogue", "/courses", "book"), item("Academic terms", "/admin/terms", "calendar"), item("Students", "/admin/students", "users")] },
-    { label: "Academic records", items: [item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Bachelor projects", "/admin/bachelor-projects", "book"), item("Bachelor offerings", "/admin/bachelor-offerings", "calendar"), item("Financial records", "/financial-records", "wallet")] }, { label: "Account", items: common },
+    { label: "Academic records", items: [item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Bachelor projects", "/admin/bachelor-projects", "book"), item("Bachelor offerings", "/admin/bachelor-offerings", "calendar"), item("Financial records", "/financial-records", "wallet"), item("Processing history", "/schedule-history", "requests"), item("Schedule audit log", "/admin/schedule-history", "requests")] }, { label: "Account", items: common },
   ];
   if (user.role === "COORDINATOR") return [
-    { label: "Academic coordination", items: [item("Students", "/coordinator/students", "users"), item("Standard schedules", "/coordinator/standard-schedules", "calendar")] },
+    { label: "Academic coordination", items: [item("Students", "/coordinator/students", "users"), item("Pending work", "/coordinator/pending-work", "requests"), item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Graduation plans", "/coordinator/graduation-plans", "book"), item("Processing history", "/schedule-history", "requests"), item("Schedule audit log", "/coordinator/schedule-history", "requests")] },
     { label: "Review requests", items: [item("Slot changes", "/advising/slot-change-requests", "requests"), item("Extra hours", "/coordinator/extra-hours-requests", "requests"), item("Course removals", "/coordinator/mandatory-course-removal-requests", "requests"), item("Financial records", "/financial-records", "wallet")] }, { label: "Account", items: common },
   ];
   if (user.role === "ADVISOR") return [
-    { label: "Academic advising", items: [item("Advising students", "/advising/students", "users"), item("Slot-change requests", "/advising/slot-change-requests", "requests")] }, { label: "Account", items: common },
+    { label: "Academic advising", items: [item("Advising students", "/advising/students", "users"), item("Slot-change requests", "/advising/slot-change-requests", "requests"), item("Graduation plans", "/advising/graduation-plans", "book")] }, { label: "Account", items: common },
   ];
   const advising = user.studentType === "ADVISING";
   return [
     { label: "My studies", items: [item("Overview", "/home", "home"), item("My schedule", "/my/schedule", "calendar"), ...(advising ? [item("Preferences", "/my/scheduling-preferences", "requests"), item("Academic history", "/my/academic-history", "book"), item("Slot-change requests", "/my/slot-change-requests", "requests")] : [])] },
-    ...(advising ? [{ label: "Payments & requests", items: [item("Extra-hours requests", "/my/extra-hours-requests", "requests"), item("My wallet", "/my/wallet", "wallet"), item("Payment history", "/my/payment-history", "wallet")] }] : user.studentType === "NORMAL" && user.scheduleStatus === "PROCESSED" ? [{ label: "Schedule changes", items: [item("Available groups", "/schedule/swap-groups", "users"), item("Swap requests", "/schedule/swap-requests", "requests")] }] : []),
+    ...(advising ? [{ label: "Graduation", items: [item("Graduation plans", "/my/graduation-plans", "book"), item("Exit-exam requests", "/my/exit-exam-requests", "requests")] }, { label: "Payments & requests", items: [item("Extra-hours requests", "/my/extra-hours-requests", "requests"), item("My wallet", "/my/wallet", "wallet"), item("Payment history", "/my/payment-history", "wallet")] }] : user.studentType === "NORMAL" && user.scheduleStatus === "PROCESSED" ? [{ label: "Schedule changes", items: [item("Available groups", "/schedule/swap-groups", "users"), item("Swap requests", "/schedule/swap-requests", "requests")] }] : []),
     { label: "Account", items: common },
   ];
 };
@@ -45,6 +45,13 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
   const [notificationError, setNotificationError] = useState("");
   const notificationBusy = useRef(false);
   useEffect(() => {
+    if (!isAuthenticated || !user) return undefined;
+    let cancelled = false;
+    getMyNotifications().then(({ data }) => { if (!cancelled) setNotifications(data.notifications); })
+      .catch(() => { /* Opening the preview exposes its retry action. */ });
+    return () => { cancelled = true; };
+  }, [isAuthenticated, user]);
+  useEffect(() => {
     if (previousPath.current !== location.pathname && location.pathname === "/home" && user?.role === "STUDENT") refreshStudentProfile();
     previousPath.current = location.pathname;
   }, [location.pathname, user?.role, refreshStudentProfile]);
@@ -55,6 +62,8 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
   const directoryDetail = user.role === "COORDINATOR" && location.pathname.startsWith("/advising/students/");
   const current = entries.filter(entry => location.pathname === entry.to || location.pathname.startsWith(`${entry.to}/`)).sort((a,b) => b.to.length - a.to.length)[0];
   const initials = (user.fullName || "Campus User").split(" ").filter(Boolean).slice(0, 2).map(name => name[0]).join("");
+  const lastOpened = typeof window === "undefined" ? 0 : Number(window.localStorage?.getItem(`notifications:last-opened:${user.id || user._id || user.email}`) || 0);
+  const hasNewNotifications = notifications?.some(entry => Date.parse(entry.createdAt) > lastOpened);
   const handleLogout = async () => {
     setLoggingOut(true);
     try { await logout(); } catch { /* Local session is cleared by AuthProvider. */ }
@@ -82,7 +91,7 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
         <span className="workspace-current-page">{directoryDetail ? "Students" : current?.label || roleLabels[user.role]}</span>
         <div className="workspace-tools">
           <button className="theme-switch" type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}><UiIcon name={theme === "dark" ? "sun" : "moon"} size={19} /></button>
-          <HeaderPopover key={`notifications-${location.pathname}-${user.id}`} className="notification-popover" label="Notifications" trigger={<><UiIcon name="bell" />{notifications?.some(entry => !entry.isRead) && <span className="notification-unread" aria-label="Unread notifications" />}</>} onOpen={loadNotifications}>
+          <HeaderPopover key={`notifications-${location.pathname}-${user.id}`} className="notification-popover" label="Notifications" trigger={<><UiIcon name="bell" />{hasNewNotifications && <span className="notification-unread" aria-label="New notifications" />}</>} onOpen={loadNotifications}>
             <div className="header-popover-title"><strong>Notifications</strong><Link to="/notifications">All notifications <UiIcon name="arrow" size={15} /></Link></div>
             {notificationError ? <div className="header-preview-message" role="alert"><p>{notificationError}</p><button className="text-link" type="button" onClick={loadNotifications}>Try again</button></div> : notifications === null ? <p className="header-preview-message" role="status">Loading notifications…</p> : notifications.length === 0 ? <div className="header-preview-message"><UiIcon name="bell" size={26} /><strong>You’re all caught up</strong><p>Your updates will appear here.</p></div> : <ul className="notification-preview-list">{notifications.slice(0,3).map(entry => <li key={entry._id} className={entry.isRead ? "" : "is-unread"}><Link to="/notifications"><strong>{entry.title || "Academic update"}</strong><p>{entry.message}</p><small>{entry.createdAt ? new Date(entry.createdAt).toLocaleDateString(undefined,{day:"numeric",month:"short"}) : ""}</small></Link></li>)}</ul>}
           </HeaderPopover>

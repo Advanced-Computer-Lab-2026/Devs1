@@ -1,0 +1,136 @@
+Using controlled model responses. Real MongoDB transactions require --integration.
+PASS Joi rejects hostile decision bodies, invalid types, whitespace and server-owned fields
+PASS Joi validates ObjectIds strictly while accepting uppercase identifiers
+PASS service independently rejects invalid actor, identifier and decision before a transaction
+PASS Joi and Mongoose require a decision note and server-owned audit fields
+PASS only an active persisted Coordinator may decide a request
+PASS route validation rejects malformed IDs, missing notes and mass assignment
+PASS actual routes reject the full adversarial decision corpus without changing persisted state
+PASS malformed, expired, tampered and unknown-account tokens cannot decide a request
+SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+    at JSON.parse (<anonymous>)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:93:21)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: '{',
+  type: 'entity.parse.failed'
+}
+SyntaxError: Unexpected token 'n', "null" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at createStrictSyntaxError (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:139:10)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:87:17)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: 'null',
+  type: 'entity.parse.failed'
+}
+SyntaxError: Unexpected token 't', "true" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at createStrictSyntaxError (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:139:10)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:87:17)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: 'true',
+  type: 'entity.parse.failed'
+}
+SyntaxError: Unexpected token '1', "1" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at createStrictSyntaxError (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:139:10)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:87:17)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: '1',
+  type: 'entity.parse.failed'
+}
+SyntaxError: Unexpected token '"', ""text"" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at createStrictSyntaxError (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:139:10)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:87:17)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: '"text"',
+  type: 'entity.parse.failed'
+}
+PayloadTooLargeError: request entity too large
+    at readStream (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:163:17)
+    at getRawBody (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:116:12)
+    at read (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:134:3)
+    at jsonParser (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:60:5)
+    at Layer.handleRequest (C:\Users\omars\Devs1\server\node_modules\router\lib\layer.js:152:17)
+    at trimPrefix (C:\Users\omars\Devs1\server\node_modules\router\index.js:342:13)
+    at C:\Users\omars\Devs1\server\node_modules\router\index.js:297:9
+    at processParams (C:\Users\omars\Devs1\server\node_modules\router\index.js:582:12)
+    at next (C:\Users\omars\Devs1\server\node_modules\router\index.js:291:5)
+    at cors (C:\Users\omars\Devs1\server\node_modules\cors\lib\index.js:188:7) {
+  expected: 5243904,
+  length: 5243904,
+  limit: 5242880,
+  type: 'entity.too.large'
+}
+PASS production JSON parser rejects malformed and oversized transport bodies
+PASS invalid student, course and Advisor references reject the decision
+PASS invalid linked accounts and a normal student cannot be used for a historical removal
+PASS historical requests remain decidable after enrollment, student account or Advisor membership changes
+PASS rejection stores the note and audit fields while preserving mandatory courses and drafts
+PASS one-character, 2000-character, Unicode and literal markup notes are persisted exactly after trimming
+PASS approval removes the course from all unprocessed drafts and recalculates hours
+PASS approval works before a draft exists and supports removing the last course
+PASS approval updates every unprocessed advising status and preserves processed schedules exactly
+PASS approval leaves empty drafts and drafts without the requested course unchanged
+PASS rejection preserves every draft status and does not increment versions
+PASS approval preserves all unrelated student, transcript, catalogue, offering and template records
+PASS concurrent decisions allow one result and preserve its audit record
+PASS 32 simultaneous mixed decisions commit one immutable winner and one consistent draft
+PASS concurrent approvals for different courses on the same student preserve both removals
+PASS independent students can be approved concurrently without cross-student writes
+PASS a decision is immediately reflected in the existing request detail, filters and student detail APIs
+PASS failed request persistence rolls back draft changes and permits a safe retry
+PASS an exception after writing the decision still rolls back all writes and permits retry
+PASS failure acquiring the student serialization lock cannot mutate a draft or decision
+PASS session setup failures return a generic error before any write
+PASS standard schedules are preserved and changed review-ready drafts are hidden from students
+PASS a failure in a later draft rolls back earlier draft changes and the decision
+PASS mandatory addition and removal approval preserve their business rules in both sequential orders
+PASS mandatory-add lock and final removal-recheck failures roll back the student token and draft
+33 requirement-69 checks passed (controlled models).

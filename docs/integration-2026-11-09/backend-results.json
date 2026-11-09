@@ -1,0 +1,131 @@
+[
+  {
+    "name": "testSuiteReq62.js",
+    "exitCode": 0,
+    "summary": [
+      "PASS controlled-model API preserves draft visibility and existing directory filters",
+      "MongoDB tests not executed. Add --integration; browser checks also support --ui-offline.",
+      "21 requirement-62 checks passed."
+    ]
+  },
+  {
+    "name": "testSuiteReq69.js",
+    "exitCode": 1,
+    "summary": [
+      "PASS historical requests remain decidable after enrollment, student account or Advisor membership changes",
+      "PASS rejection stores the note and audit fields while preserving mandatory courses and drafts",
+      "PASS one-character, 2000-character, Unicode and literal markup notes are persisted exactly after trimming"
+    ]
+  },
+  {
+    "name": "testSuiteReq70.js",
+    "exitCode": 1,
+    "summary": [
+      "PASS Joi rejects malformed student IDs, missing or malformed terms and unexpected query data",
+      "PASS missing terms and missing, normal or orphaned advising students are rejected",
+      "PASS the response contains sorted eligible courses for the selected published term and is read-only"
+    ]
+  },
+  {
+    "name": "testSuiteReq71.js",
+    "exitCode": 0,
+    "summary": [
+      "PASS Req 72 rejects mandatory, absent, stale and locked draft removals without changing entries",
+      "PASS Req 72 prevents duplicate and concurrent removals from overwriting newer draft state",
+      "50 course-edit checks passed (requirements 71-72; controlled models)."
+    ]
+  },
+  {
+    "name": "testPaymentHistory.js",
+    "exitCode": 0,
+    "summary": [
+      "PASS Joi/Mongoose enum constraints remain intact",
+      "PASS database failures return a safe API error",
+      "7 payment history checks passed (controlled models)."
+    ]
+  },
+  {
+    "name": "testReq86.js",
+    "exitCode": 0,
+    "summary": [
+      "Requirement 86 tests passed."
+    ]
+  },
+  {
+    "name": "testReq87.js",
+    "exitCode": 0,
+    "summary": [
+      "Requirement 87 tests passed."
+    ]
+  },
+  {
+    "name": "testReq90.js",
+    "exitCode": 0,
+    "summary": [
+      "Requirement 90 checks passed."
+    ]
+  },
+  {
+    "name": "testReq85.js",
+    "exitCode": 0,
+    "summary": [
+      "PASS HTTP no match and clearing search return the established response contract",
+      "PASS HTTP database failure returns generic error without private details",
+      "Requirement 85: 20 checks passed; isolated fixtures, no database connection."
+    ]
+  },
+  {
+    "name": "testReq94_95_96.js",
+    "exitCode": 0,
+    "summary": [
+      "PASS approved, rejected, paid, deferred and repeated withdrawals are rejected",
+      "PASS inactive and unregistered Advisors cannot read or withdraw requests",
+      "9 Requirement 94-96 checks passed (isolated controlled models)."
+    ]
+  },
+  {
+    "name": "testSuiteReq47.js",
+    "exitCode": 0,
+    "summary": [
+      "PASS HTTP route enforces authentication, roles, Joi, controller and response contract",
+      "PASS request-list regression uses JWT id and cannot override viewer through query parameters",
+      "Requirement 47: 28 tests passed (isolated model fixtures; no database connection)."
+    ]
+  },
+  {
+    "name": "testSuiteReq117.js",
+    "exitCode": 1,
+    "summary": [
+      "========================================",
+      "REQ 117 TEST RESULTS: 15 passed, 2 failed",
+      "========================================"
+    ]
+  },
+  {
+    "name": "testSuiteReq119.js",
+    "exitCode": 0,
+    "summary": [
+      "========================================",
+      "REQ 119 TEST RESULTS: 9 passed, 0 failed",
+      "========================================"
+    ]
+  },
+  {
+    "name": "testSuiteReq120.js",
+    "exitCode": 0,
+    "summary": [
+      "========================================",
+      "REQ 120 TEST RESULTS: 9 passed, 0 failed",
+      "========================================"
+    ]
+  },
+  {
+    "name": "testSuiteReq126.js",
+    "exitCode": 0,
+    "summary": [
+      "========================================",
+      "REQ 126 TEST RESULTS: 15 passed, 0 failed",
+      "========================================"
+    ]
+  }
+]

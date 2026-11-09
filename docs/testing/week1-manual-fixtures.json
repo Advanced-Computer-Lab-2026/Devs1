@@ -1,0 +1,796 @@
+{
+  "database": "devs1_week1_manual",
+  "uri": "mongodb://127.0.0.1:27028/devs1_week1_manual?replicaSet=testset",
+  "dbPath": "C:\\Users\\UTILIS~1\\AppData\\Local\\Temp\\devs1-week1-manual-v1",
+  "ui": "http://127.0.0.1:5174",
+  "api": "http://127.0.0.1:5101",
+  "password": "Week1Test123!",
+  "accounts": {
+    "coordinator": {
+      "email": "week1.coordinator@guc.edu.eg",
+      "role": "COORDINATOR",
+      "userId": "8b5158540b07c66921001e77"
+    },
+    "admin": {
+      "email": "week1.admin@guc.edu.eg",
+      "role": "ADMINISTRATOR",
+      "userId": "b7ebe15e9715097bdb4aee47"
+    },
+    "advisor": {
+      "email": "week1.advisor@guc.edu.eg",
+      "role": "ADVISOR",
+      "userId": "ffbf509664b2e6eb6a087d1e"
+    },
+    "advisor2": {
+      "email": "week1.advisor2@guc.edu.eg",
+      "role": "ADVISOR",
+      "userId": "5c278f8be03275f9c1735664"
+    },
+    "swap-a": {
+      "email": "week1.swap-a@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "6e4ed6c42102d38e17e89eb7",
+      "studentId": "98-10001",
+      "studentObjectId": "a73373e52e1b704f0e50419d"
+    },
+    "swap-b": {
+      "email": "week1.swap-b@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "f07a7ad2545b9b8978e1b659",
+      "studentId": "98-10002",
+      "studentObjectId": "a460c7588af5c9e9bf861466"
+    },
+    "swap-c": {
+      "email": "week1.swap-c@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "67035b8bf113c3ebf97e2d34",
+      "studentId": "98-10003",
+      "studentObjectId": "aba7a249da121e37d07e8e3f"
+    },
+    "swap-same": {
+      "email": "week1.swap-same@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "28c0b28d325b42e92f46c5d2",
+      "studentId": "98-10004",
+      "studentObjectId": "56f23bce24b09d5c01af160e"
+    },
+    "swap-mismatch": {
+      "email": "week1.swap-mismatch@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "2b979c9f934e504d3b8e9167",
+      "studentId": "98-10005",
+      "studentObjectId": "36ff0be20bc10b77f219832a"
+    },
+    "swap-draft": {
+      "email": "week1.swap-draft@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "4a8e4c188243dbf333e73219",
+      "studentId": "98-10006",
+      "studentObjectId": "1843629515e364968f219182"
+    },
+    "swap-old": {
+      "email": "week1.swap-old@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "43140d0232de5fdf7e364ba6",
+      "studentId": "98-10007",
+      "studentObjectId": "7dc59b5a95d98bf73059dc02"
+    },
+    "remove": {
+      "email": "week1.remove@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "0a4714f8a699cb6a2ef34668",
+      "studentId": "98-10008",
+      "studentObjectId": "41a5e8d0aa3bc1d7d967434a"
+    },
+    "remove-coordinator": {
+      "email": "week1.remove-coordinator@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "ed03b13fd0747a5292991c2e",
+      "studentId": "98-10009",
+      "studentObjectId": "25bb1248f1e7ac47227fd149"
+    },
+    "extra": {
+      "email": "week1.extra@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "f8e6a9455eece946cd59c139",
+      "studentId": "98-10010",
+      "studentObjectId": "818fbecb34d1c3564835a375"
+    },
+    "repeat": {
+      "email": "week1.repeat@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "a68252e1fe044ed9348cefe2",
+      "studentId": "98-10011",
+      "studentObjectId": "8a6f0a5e19277da5470fbaf4"
+    },
+    "graduate": {
+      "email": "week1.graduate@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "543cfc48a735d8b81ba345ad",
+      "studentId": "98-10012",
+      "studentObjectId": "cc1048766734cc073deae96e"
+    },
+    "probation": {
+      "email": "week1.probation@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "f07b39708081fe608844f07e",
+      "studentId": "98-10013",
+      "studentObjectId": "c0729db4b2a9757de087f721"
+    },
+    "reject": {
+      "email": "week1.reject@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "ab8f0f9a12ed98cd9dc69db4",
+      "studentId": "98-10014",
+      "studentObjectId": "3208fc43e119a573ff12dcfb"
+    },
+    "ui-extra": {
+      "email": "week1.ui-extra@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "08df15e4330226dfead84975",
+      "studentId": "98-10015",
+      "studentObjectId": "01bc02bc9aecc5bc9481e364"
+    },
+    "ui-remove": {
+      "email": "week1.ui-remove@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "6b7bf0530060ff66d4f931a4",
+      "studentId": "98-10016",
+      "studentObjectId": "f12fb53fd19f32ba7ccbb347"
+    }
+  },
+  "term": "89868abf7322a7a7b1d718b8",
+  "previous": "ac87506b061712c3f943d38a",
+  "courses": {
+    "swap": {
+      "id": "c0347bc70904f30395ac278e",
+      "code": "WONE 501",
+      "name": "Week1 swap",
+      "hours": 6
+    },
+    "different": {
+      "id": "9ac2e74bd2e42e3249cb4c41",
+      "code": "WONE 502",
+      "name": "Week1 different",
+      "hours": 6
+    },
+    "base1": {
+      "id": "0cfdf19c179aab2a9a04e4f7",
+      "code": "WONE 511",
+      "name": "Week1 base1",
+      "hours": 6
+    },
+    "base2": {
+      "id": "da1ff235453cda75d9ec96bc",
+      "code": "WONE 512",
+      "name": "Week1 base2",
+      "hours": 6
+    },
+    "base3": {
+      "id": "673da355f6ade6ad41fdff10",
+      "code": "WONE 513",
+      "name": "Week1 base3",
+      "hours": 6
+    },
+    "base4": {
+      "id": "0036308c6fb7bce358c6153c",
+      "code": "WONE 514",
+      "name": "Week1 base4",
+      "hours": 6
+    },
+    "base5": {
+      "id": "650bf64c306aea37d6cc516c",
+      "code": "WONE 515",
+      "name": "Week1 base5",
+      "hours": 6
+    },
+    "new3": {
+      "id": "85c83516ad25aedb52579c1e",
+      "code": "WONE 521",
+      "name": "Week1 new3",
+      "hours": 3
+    },
+    "new4": {
+      "id": "3814fd97f24e9b642aa71d8c",
+      "code": "WONE 522",
+      "name": "Week1 new4",
+      "hours": 4
+    },
+    "new5": {
+      "id": "bb62dcee9cf56f1159ac9f9a",
+      "code": "WONE 523",
+      "name": "Week1 new5",
+      "hours": 5
+    },
+    "repeat": {
+      "id": "7f73f974f87de7ac413d9a25",
+      "code": "WONE 524",
+      "name": "Week1 repeat",
+      "hours": 3
+    },
+    "passed": {
+      "id": "51721259659ac6f3af2eee5b",
+      "code": "WONE 525",
+      "name": "Week1 passed",
+      "hours": 6
+    }
+  },
+  "schedules": {
+    "swap-a": "898507fd1cc02c72c1022d97",
+    "swap-b": "a5fd4ec60c5485b4a28e31fb",
+    "swap-c": "aa579e4e86855a56ee96961f",
+    "swap-same": "609d436474af322e23fc0d74",
+    "swap-mismatch": "28f9e4661232a3fba6bd2e05",
+    "swap-draft": "2eaa89bed4930ffec484992c",
+    "swap-old": "c92df62d60872a08efcba542",
+    "remove": "cdae96992a681765f99ce848",
+    "remove-coordinator": "0262cea757a20ec7d155c21a",
+    "extra": "611b39184722c481853b66df",
+    "repeat": "8cf51a001bb7dcfd0f3ca85b",
+    "graduate": "abc1d6bcce4183e4704c432c",
+    "probation": "d57a8a43027dcfe331fe1a4f",
+    "reject": "442603ebb981e3ca9b7f2d95",
+    "ui-extra": "c830b0beb6ea30e90b9720b8",
+    "ui-remove": "a1d5512d3974638698cf4bdc"
+  },
+  "filterRequests": {
+    "pending": "72bb091fd6e1b8d4e438a070",
+    "approved": "448f5c4fcc020ea89c1e5d44",
+    "rejected": "f4c4aa330e04fbb98d9e9db5",
+    "wallet": "dd6997d20286ee1d9e8ef11c",
+    "gateway": "9f5223dd2575900203e1062d",
+    "deferred": "619315c70b17d2d074e4d1c0"
+  },
+  "created": [
+    {
+      "model": "AcademicTerm",
+      "key": "term",
+      "id": "89868abf7322a7a7b1d718b8"
+    },
+    {
+      "model": "AcademicTerm",
+      "key": "previous",
+      "id": "ac87506b061712c3f943d38a"
+    },
+    {
+      "model": "User",
+      "key": "user:coordinator",
+      "id": "8b5158540b07c66921001e77"
+    },
+    {
+      "model": "User",
+      "key": "user:admin",
+      "id": "b7ebe15e9715097bdb4aee47"
+    },
+    {
+      "model": "User",
+      "key": "user:advisor",
+      "id": "ffbf509664b2e6eb6a087d1e"
+    },
+    {
+      "model": "Advisor",
+      "key": "advisor",
+      "id": "7a8006f4d7014e3a82208e75"
+    },
+    {
+      "model": "User",
+      "key": "user:advisor2",
+      "id": "5c278f8be03275f9c1735664"
+    },
+    {
+      "model": "Advisor",
+      "key": "advisor2",
+      "id": "7eb92a4c23dc32ea2af817ff"
+    },
+    {
+      "model": "Course",
+      "key": "course:swap",
+      "id": "c0347bc70904f30395ac278e"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:swap",
+      "id": "435eb408440010c8747a7cf3"
+    },
+    {
+      "model": "Course",
+      "key": "course:different",
+      "id": "9ac2e74bd2e42e3249cb4c41"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:different",
+      "id": "a7cea6bfa767a3fa7219e8dd"
+    },
+    {
+      "model": "Course",
+      "key": "course:base1",
+      "id": "0cfdf19c179aab2a9a04e4f7"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base1",
+      "id": "ddfc21a3c36772ec3c75ace6"
+    },
+    {
+      "model": "Course",
+      "key": "course:base2",
+      "id": "da1ff235453cda75d9ec96bc"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base2",
+      "id": "83c2dde23cced057e8e50f00"
+    },
+    {
+      "model": "Course",
+      "key": "course:base3",
+      "id": "673da355f6ade6ad41fdff10"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base3",
+      "id": "7305939b183c533c6541114f"
+    },
+    {
+      "model": "Course",
+      "key": "course:base4",
+      "id": "0036308c6fb7bce358c6153c"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base4",
+      "id": "0d366d7ae8f1ae982a0c194b"
+    },
+    {
+      "model": "Course",
+      "key": "course:base5",
+      "id": "650bf64c306aea37d6cc516c"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:base5",
+      "id": "fa912092b93400ad510fb754"
+    },
+    {
+      "model": "Course",
+      "key": "course:new3",
+      "id": "85c83516ad25aedb52579c1e"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:new3",
+      "id": "80fe4f4be4d15a08ed263706"
+    },
+    {
+      "model": "Course",
+      "key": "course:new4",
+      "id": "3814fd97f24e9b642aa71d8c"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:new4",
+      "id": "6769206692fb32cec5eecd38"
+    },
+    {
+      "model": "Course",
+      "key": "course:new5",
+      "id": "bb62dcee9cf56f1159ac9f9a"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:new5",
+      "id": "39991d7f56c98a518688750f"
+    },
+    {
+      "model": "Course",
+      "key": "course:repeat",
+      "id": "7f73f974f87de7ac413d9a25"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:repeat",
+      "id": "b5b48c7ef2686c5bd977d493"
+    },
+    {
+      "model": "Course",
+      "key": "course:passed",
+      "id": "51721259659ac6f3af2eee5b"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:passed",
+      "id": "6184fbc2b8d9944bcee26df8"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:g1",
+      "id": "0419c6927130cea8047944a9"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:g2",
+      "id": "481a22489497adfc40bca9a6"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:g3",
+      "id": "3d040b0ed91dc1a8956a4977"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:mismatch",
+      "id": "688dadc2b13bd5fced1b7a20"
+    },
+    {
+      "model": "CourseOffering",
+      "key": "offering:old",
+      "id": "d0a0bfa621bd38ddd71e6e2e"
+    },
+    {
+      "model": "StandardScheduleTemplate",
+      "key": "template:old",
+      "id": "2754f38086c002d547a67e6a"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-a",
+      "id": "6e4ed6c42102d38e17e89eb7"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-a",
+      "id": "a73373e52e1b704f0e50419d"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-a",
+      "id": "898507fd1cc02c72c1022d97"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-b",
+      "id": "f07a7ad2545b9b8978e1b659"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-b",
+      "id": "a460c7588af5c9e9bf861466"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-b",
+      "id": "a5fd4ec60c5485b4a28e31fb"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-c",
+      "id": "67035b8bf113c3ebf97e2d34"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-c",
+      "id": "aba7a249da121e37d07e8e3f"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-c",
+      "id": "aa579e4e86855a56ee96961f"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-same",
+      "id": "28c0b28d325b42e92f46c5d2"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-same",
+      "id": "56f23bce24b09d5c01af160e"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-same",
+      "id": "609d436474af322e23fc0d74"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-mismatch",
+      "id": "2b979c9f934e504d3b8e9167"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-mismatch",
+      "id": "36ff0be20bc10b77f219832a"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-mismatch",
+      "id": "28f9e4661232a3fba6bd2e05"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-draft",
+      "id": "4a8e4c188243dbf333e73219"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-draft",
+      "id": "1843629515e364968f219182"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-draft",
+      "id": "2eaa89bed4930ffec484992c"
+    },
+    {
+      "model": "User",
+      "key": "user:swap-old",
+      "id": "43140d0232de5fdf7e364ba6"
+    },
+    {
+      "model": "Student",
+      "key": "student:swap-old",
+      "id": "7dc59b5a95d98bf73059dc02"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:swap-old",
+      "id": "c92df62d60872a08efcba542"
+    },
+    {
+      "model": "User",
+      "key": "user:remove",
+      "id": "0a4714f8a699cb6a2ef34668"
+    },
+    {
+      "model": "Student",
+      "key": "student:remove",
+      "id": "41a5e8d0aa3bc1d7d967434a"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:remove",
+      "id": "15b4866478a6802dc38b8d58"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:remove",
+      "id": "cdae96992a681765f99ce848"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "failed:remove",
+      "id": "91c60debefba47083d9217d7"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "passed:remove",
+      "id": "1612702ca725a513506f2ee7"
+    },
+    {
+      "model": "User",
+      "key": "user:remove-coordinator",
+      "id": "ed03b13fd0747a5292991c2e"
+    },
+    {
+      "model": "Student",
+      "key": "student:remove-coordinator",
+      "id": "25bb1248f1e7ac47227fd149"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:remove-coordinator",
+      "id": "cb55e5f331fb3215e8968e7b"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:remove-coordinator",
+      "id": "0262cea757a20ec7d155c21a"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "failed:remove-coordinator",
+      "id": "bc675e1d0e6714a574870ed5"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "passed:remove-coordinator",
+      "id": "599d3813523f09022c17f361"
+    },
+    {
+      "model": "User",
+      "key": "user:extra",
+      "id": "f8e6a9455eece946cd59c139"
+    },
+    {
+      "model": "Student",
+      "key": "student:extra",
+      "id": "818fbecb34d1c3564835a375"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:extra",
+      "id": "79e968d8362d59cbc11dd1c1"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:extra",
+      "id": "611b39184722c481853b66df"
+    },
+    {
+      "model": "User",
+      "key": "user:repeat",
+      "id": "a68252e1fe044ed9348cefe2"
+    },
+    {
+      "model": "Student",
+      "key": "student:repeat",
+      "id": "8a6f0a5e19277da5470fbaf4"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:repeat",
+      "id": "c49d11152c44aad74769ec91"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:repeat",
+      "id": "8cf51a001bb7dcfd0f3ca85b"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "failed",
+      "id": "55b6178fc59992bcd893f948"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "passed",
+      "id": "9eea3e5d7577c9c88cabd4d8"
+    },
+    {
+      "model": "User",
+      "key": "user:graduate",
+      "id": "543cfc48a735d8b81ba345ad"
+    },
+    {
+      "model": "Student",
+      "key": "student:graduate",
+      "id": "cc1048766734cc073deae96e"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:graduate",
+      "id": "ded47428f0b6be9c12865c76"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:graduate",
+      "id": "abc1d6bcce4183e4704c432c"
+    },
+    {
+      "model": "GraduationPlan",
+      "key": "graduate-plan",
+      "id": "d82721ba26ff4356f180e645"
+    },
+    {
+      "model": "User",
+      "key": "user:probation",
+      "id": "f07b39708081fe608844f07e"
+    },
+    {
+      "model": "Student",
+      "key": "student:probation",
+      "id": "c0729db4b2a9757de087f721"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:probation",
+      "id": "00cf5501e2b28cd47995ce74"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:probation",
+      "id": "d57a8a43027dcfe331fe1a4f"
+    },
+    {
+      "model": "User",
+      "key": "user:reject",
+      "id": "ab8f0f9a12ed98cd9dc69db4"
+    },
+    {
+      "model": "Student",
+      "key": "student:reject",
+      "id": "3208fc43e119a573ff12dcfb"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:reject",
+      "id": "17ba8d0a0513f59d4538853f"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:reject",
+      "id": "442603ebb981e3ca9b7f2d95"
+    },
+    {
+      "model": "User",
+      "key": "user:ui-extra",
+      "id": "08df15e4330226dfead84975"
+    },
+    {
+      "model": "Student",
+      "key": "student:ui-extra",
+      "id": "01bc02bc9aecc5bc9481e364"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:ui-extra",
+      "id": "f69c6488166318ad5445586e"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:ui-extra",
+      "id": "c830b0beb6ea30e90b9720b8"
+    },
+    {
+      "model": "User",
+      "key": "user:ui-remove",
+      "id": "6b7bf0530060ff66d4f931a4"
+    },
+    {
+      "model": "Student",
+      "key": "student:ui-remove",
+      "id": "f12fb53fd19f32ba7ccbb347"
+    },
+    {
+      "model": "AdvisorAssignment",
+      "key": "assignment:ui-remove",
+      "id": "162976d6db1743361749dad0"
+    },
+    {
+      "model": "Schedule",
+      "key": "schedule:ui-remove",
+      "id": "a1d5512d3974638698cf4bdc"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "failed:ui-remove",
+      "id": "5fe0e763faf5efea7e7b7817"
+    },
+    {
+      "model": "AcademicRecord",
+      "key": "passed:ui-remove",
+      "id": "d88a511bcd858ea92aa42d48"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:pending",
+      "id": "72bb091fd6e1b8d4e438a070"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:approved",
+      "id": "448f5c4fcc020ea89c1e5d44"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:rejected",
+      "id": "f4c4aa330e04fbb98d9e9db5"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:wallet",
+      "id": "dd6997d20286ee1d9e8ef11c"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:gateway",
+      "id": "9f5223dd2575900203e1062d"
+    },
+    {
+      "model": "ExtraHoursRequest",
+      "key": "filter:deferred",
+      "id": "619315c70b17d2d074e4d1c0"
+    }
+  ]
+}

@@ -1,12 +1,14 @@
 const mongoose = require("mongoose");
 const FinancialRecord = require("../models/FinancialRecord");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
+const Installment = require("../models/Installment");
 const Student = require("../models/Student");
 const Schedule = require("../models/Schedule");
 const WalletTransaction = require("../models/WalletTransaction");
 const { requireActiveFinancialStaff } = require("./financialRecordService");
 const { availableFinancialActions } = require("./financialAdjustmentRules");
 const { activatedExtraHoursByCourse } = require("./advisingStudentService");
+const { notifyStudentOnRefund, notifyCoordinatorsOnFinancialReversal } = require("./notificationService");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
 const removeUnappliedAdditions = async (request, actorId, session) => {
@@ -52,11 +54,13 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
   }
   const session = await mongoose.startSession();
   let outcome;
+  let studentId = null;
   try {
     await session.withTransaction(async () => {
       await requireActiveFinancialStaff(viewer, session);
       const record = await FinancialRecord.findById(recordId).session(session).lean();
       if (!record) throw httpError(404, "Financial record not found.");
+      studentId = record.student;
       const request = await ExtraHoursRequest.findById(record.extraHoursRequest).session(session).lean();
       if (!availableFinancialActions(record, request).includes(action)) {
         throw httpError(409, "This record is already adjusted or its settlement details do not support this action.");
@@ -85,6 +89,23 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
           balanceAfterTransaction: balance, extraHoursRequest: request._id, reference,
           description: `Extra-hours refund: ${reason.trim()}`, transactionDate: now });
         await transaction.save({ session });
+      } else {
+        const installment = await Installment.findOne({
+          student: student._id,
+          reference: record.deferredChargeReference,
+          "deferredCharges.financialRecord": record._id,
+        }).session(session);
+        if (!installment) {
+          throw httpError(409, "The outstanding deferred charge is not linked to its installment and cannot be cancelled safely.");
+        }
+        const linkedIndex = installment.deferredCharges.findIndex((charge) =>
+          String(charge.financialRecord) === String(record._id));
+        const linkedCharge = installment.deferredCharges[linkedIndex];
+        if (!linkedCharge || String(linkedCharge.extraHoursRequest) !== String(request._id) || linkedCharge.amount !== record.amount) {
+          throw httpError(409, "The installment entry does not match this deferred financial record.");
+        }
+        installment.deferredCharges.splice(linkedIndex, 1);
+        await installment.save({ session });
       }
       const audit = new FinancialRecord({ student: student._id, extraHoursRequest: request._id,
         recordType: refund ? "REFUND" : "REVERSAL", amount: record.amount, settlementOption: refund ? "WALLET" : "DEFERRED",
@@ -96,8 +117,38 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
         walletBalance: balance, removedCourseIds,
         message: refund ? "The charge was refunded to the student's wallet." : "The unpaid deferred charge was removed from the next installment." };
     });
-    return outcome;
-  } finally { await session.endSession(); }
+  } finally {
+    await session.endSession();
+  }
+
+  // Requirement 117: Student receives notification on refund
+  if (outcome && action === "REFUND" && studentId) {
+    try {
+      await notifyStudentOnRefund({
+        studentObjectId: studentId,
+        amount: outcome.amount,
+        recordId: outcome.adjustmentId,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify student on refund:", notifErr);
+    }
+  }
+
+  // Requirement 120: Coordinator receives notification on financial reversal / refund
+  if (outcome && studentId) {
+    try {
+      const studentDoc = await Student.findById(studentId).populate("user", "fullName").lean();
+      await notifyCoordinatorsOnFinancialReversal({
+        studentId: studentDoc?.studentId || "Student",
+        studentName: studentDoc?.user?.fullName,
+        recordId: outcome.adjustmentId || outcome.recordId,
+      });
+    } catch (coordErr) {
+      console.error("Failed to notify coordinators on financial reversal:", coordErr);
+    }
+  }
+
+  return outcome;
 };
 
 module.exports = { adjustFinancialRecord };

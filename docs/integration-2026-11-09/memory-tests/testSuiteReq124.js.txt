@@ -1,0 +1,15 @@
+  ✓ unfiltered history preserves all fields and newest-first ordering for both roles
+  ✓ action type filters persisted actions for coordinator and administrator
+  ✓ same-day range includes UTC midnight and the final millisecond; excludes both adjacent days
+  ✓ from-only and to-only ranges work independently
+  ✓ action type and date range intersect instead of replacing one another
+  ✓ student history applies the same filters without exposing another student's entries
+  ✓ no matches retain the existing successful empty response
+  ✓ Joi rejects invalid enums, dates, timestamps, reversed ranges and query injection on both routes
+  ✓ valid leap day is accepted and clearing filters restores all entries
+  ✓ anonymous, student and advisor users cannot access filtered history
+  ✓ filtered student history retains ID and missing-student validation
+  ✓ filter reads and rejected mutation attempts do not change persisted activities
+  ✓ database failures retain the generic established error response
+
+Requirement 124: 13 passed, 0 failed

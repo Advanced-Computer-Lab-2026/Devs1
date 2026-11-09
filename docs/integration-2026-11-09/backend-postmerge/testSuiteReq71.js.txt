@@ -1,0 +1,157 @@
+Using controlled models. MongoDB atomic writes require --integration.
+PASS only active persisted advising staff can add courses
+PASS Joi rejects invalid identifiers, versions, nested input and server-owned fields
+PASS both staff roles add only the selected course with server-owned hours and no slots or capacity changes
+PASS duplicate and stale-version requests cannot change a saved course twice
+PASS missing, locked, inactive and mismatched-term drafts reject additions
+PASS semester 1-2 advising records and closed advising periods reject additions
+PASS eligibility is rechecked after a pass, prerequisite or offering change
+PASS mandatory courses must be selected first and cannot be added through the non-mandatory action
+PASS standard and probation allowances enforce the exact remaining-hour boundary
+PASS the transcript GPA takes precedence over stale stored academic standing
+PASS unknown and prototype grade names cannot erase probation or replace a legitimate latest grade
+PASS valid grade weights, attempt chronology and the 3.69/3.70 probation boundary remain correct
+PASS Req83 approved courses stay reserved; rejection and withdrawal release them without changing course eligibility
+PASS approved extra hours require activation, the correct course and sufficient approved hours
+PASS hour totals are recalculated and invalid stored references cannot bypass validation
+PASS graduation and deferred-settlement boundaries cannot be bypassed with duplicate approvals
+PASS missing student references and offerings outside the student's faculty are rejected
+PASS orphaned academic history and approval references cannot bypass mandatory or extra-hours checks
+PASS concurrent additions use one draft version without lost entries or an over-limit schedule
+PASS write failures preserve the draft and a safe retry can succeed
+PASS expired, malformed, tampered and wrong-secret JWTs never reach a draft write
+PASS JSON transport boundaries and unknown oversized data cannot bypass Joi
+PASS uppercase ObjectIds and an unassigned DMET student use the selected offering
+PASS same-version bursts persist exactly one complete addition and retries use the next version
+PASS parallel additions to eight different students preserve every identity and draft
+PASS existing group assignments, entry metadata and planned bachelor metadata survive addition
+PASS STANDARD schedules remain unchanged and cannot receive advising selections
+PASS corrupt duplicate, missing, wrong-term and mismatched stored entries are rejected atomically
+PASS published curriculum, major, faculty and cohort changes are rechecked before saving
+PASS prerequisites require a valid pass in an earlier term and a valid history reference
+PASS unavailable mandatory offerings do not block other eligible courses
+PASS all inactive settlements, wrong-student approvals and stale allowances cannot fund additions
+PASS activated extra-hours additions link the exact approval and preserve existing entries
+PASS a transactional write failure rolls back both the approval lock and draft before retry
+PASS revocation after eligibility reads is persisted and blocks the final approval lock
+PASS persisted advising boundaries are inclusive and reject one millisecond outside the period
+PASS the 34-hour absolute maximum permits an exact fit but rejects one hour more
+PASS the bachelor project consumes the standard allowance only in its selected season
+PASS bachelor companion categories and the two-core/two-humanities limits are enforced
+PASS an activated bachelor approval permits exactly two core and two humanities courses
+PASS CAS misses return a conflict without a write and allow a safe retry
+PASS the largest safe draft version is reached once and cannot overflow
+PASS lost successful write acknowledgements are recovered through conflict and persisted reload
+PASS private read failures do not expose internals or partially change a draft
+PASS ordinary additions preserve every non-schedule collection and unrelated schedules
+PASS Mongoose rejects invalid proposed documents without weakening schedule constraints
+PASS Req 72 authorizes only active Advisors and Coordinators and validates removal input
+PASS Req 72 removes only the selected non-mandatory entry, recalculates hours and advances the version
+PASS Req 72 rejects mandatory, absent, stale and locked draft removals without changing entries
+PASS Req 72 prevents duplicate and concurrent removals from overwriting newer draft state
+50 course-edit checks passed (requirements 71-72; controlled models).
+Failed to notify coordinators on extra-hours request: MongooseError: Operation `notifications.insertOne()` buffering timed out after 10000ms
+    at Timeout._onTimeout (C:\Users\omars\Devs1\server\node_modules\mongoose\lib\drivers\node-mongodb-native\collection.js:142:25)
+    at listOnTimeout (node:internal/timers:605:17)
+    at process.processTimers (node:internal/timers:541:7)
+SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+    at JSON.parse (<anonymous>)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:93:21)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: '{',
+  type: 'entity.parse.failed'
+}
+SyntaxError: Unexpected token 'n', "null" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at createStrictSyntaxError (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:139:10)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:87:17)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: 'null',
+  type: 'entity.parse.failed'
+}
+SyntaxError: Unexpected token 't', "true" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at createStrictSyntaxError (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:139:10)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:87:17)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: 'true',
+  type: 'entity.parse.failed'
+}
+SyntaxError: Unexpected token '2', "2" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at createStrictSyntaxError (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:139:10)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:87:17)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: '2',
+  type: 'entity.parse.failed'
+}
+SyntaxError: Unexpected token '"', ""text"" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at createStrictSyntaxError (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:139:10)
+    at parse (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:87:17)
+    at C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:194:18
+    at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    at invokeCallback (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:238:16)
+    at done (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:227:7)
+    at IncomingMessage.onEnd (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:287:7)
+    at IncomingMessage.emit (node:events:509:28)
+    at endReadableNT (node:internal/streams/readable:1735:12) {
+  expose: true,
+  statusCode: 400,
+  status: 400,
+  body: '"text"',
+  type: 'entity.parse.failed'
+}
+PayloadTooLargeError: request entity too large
+    at readStream (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:163:17)
+    at getRawBody (C:\Users\omars\Devs1\server\node_modules\raw-body\index.js:116:12)
+    at read (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\read.js:134:3)
+    at jsonParser (C:\Users\omars\Devs1\server\node_modules\body-parser\lib\types\json.js:60:5)
+    at Layer.handleRequest (C:\Users\omars\Devs1\server\node_modules\router\lib\layer.js:152:17)
+    at trimPrefix (C:\Users\omars\Devs1\server\node_modules\router\index.js:342:13)
+    at C:\Users\omars\Devs1\server\node_modules\router\index.js:297:9
+    at processParams (C:\Users\omars\Devs1\server\node_modules\router\index.js:582:12)
+    at next (C:\Users\omars\Devs1\server\node_modules\router\index.js:291:5)
+    at cors (C:\Users\omars\Devs1\server\node_modules\cors\lib\index.js:188:7) {
+  expected: 5244016,
+  length: 5244016,
+  limit: 5242880,
+  type: 'entity.too.large'
+}
