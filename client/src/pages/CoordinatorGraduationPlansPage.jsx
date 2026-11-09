@@ -1,16 +1,20 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { listCoordinatorGraduationPlans } from "../api/coordinatorApi";
 import { getApiErrorMessage } from "../api/authApi";
-import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
 
-const EMPTY_FILTERS = { search: "", status: "", advisor: "", submittedFrom: "", submittedTo: "" };
+const FILTER_NAMES = ["search", "status", "advisor", "submittedFrom", "submittedTo"];
+const COLUMNS = ["ID", "Name", "Advisor", "Advisor email", "Submitted", "Action"];
 
 export default function CoordinatorGraduationPlansPage() {
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const { search, state } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useMemo(() => Object.fromEntries(
+    FILTER_NAMES.map((name) => [name, searchParams.get(name) || ""])
+  ), [searchParams]);
   const [data, setData] = useState({ plans: [], advisors: [], total: 0 });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -38,60 +42,86 @@ export default function CoordinatorGraduationPlansPage() {
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [filters]);
 
-  const updateFilter = (event) => setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
+  const updateFilter = (event) => {
+    const { name, value } = event.target;
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setSearchParams(next, { replace: true });
+  };
 
-  return <div className="advisor-graduation-plans-page coordinator-graduation-plans-page">
-    <AppPageShell
-      eyebrow="COORDINATOR WORKSPACE"
-      title="Graduation plans."
-      backTo="/home"
-      backLabel="Home"
-      wide
-    >
-      <section className="admin-panel coordinator-graduation-filters" aria-label="Graduation plan filters">
-        <label>Search student ID, Advisor name or GUC email
-          <input name="search" type="search" value={filters.search} onChange={updateFilter} placeholder="Search submitted plans" maxLength={100} />
-        </label>
-        <label>Advisor
-          <select name="advisor" value={filters.advisor} onChange={updateFilter}>
-            <option value="">All Advisors</option>
-            {data.advisors.map((advisor) => <option value={advisor.id} key={advisor.id}>{advisor.name} · {advisor.email}</option>)}
-          </select>
-        </label>
-        <label>Status
-          <select name="status" value={filters.status} onChange={updateFilter}>
-            <option value="">All statuses</option>
-            <option value="SUBMITTED">Pending decision</option>
-            <option value="ACCEPTED">Accepted</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
-        </label>
-        <label>Submitted from<input type="date" name="submittedFrom" value={filters.submittedFrom} onChange={updateFilter} max={filters.submittedTo || undefined} /></label>
-        <label>Submitted to<input type="date" name="submittedTo" value={filters.submittedTo} onChange={updateFilter} min={filters.submittedFrom || undefined} /></label>
-        <button className="secondary-button coordinator-graduation-clear" type="button" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
-      </section>
-
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      <section className="admin-panel advisor-plans-panel coordinator-submitted-panel" aria-labelledby="coordinator-submitted-heading" aria-busy={loading}>
-        <header className="advisor-plans-panel-heading">
-          <div><h2 id="coordinator-submitted-heading">Submitted plans</h2><p>View plans and open a submitted plan to decide it</p></div>
-          <span className="advisor-plans-count">{data.total}</span>
-        </header>
-        {loading ? <p className="admin-hint loading-indicator">Loading submitted plans…</p> : null}
-        {!loading && !data.plans.length ? <p className="advisor-plans-empty">No submitted plans match these filters.</p> : null}
-        {!loading && data.plans.length ? <div className="advisor-plans-table-wrap">
-          <table className="advisor-plans-table coordinator-graduation-table">
-            <thead><tr><th scope="col">Student ID</th><th scope="col">Student</th><th scope="col">Advisor</th><th scope="col">Submitted</th><th scope="col">Action</th></tr></thead>
-            <tbody>{data.plans.map((plan) => <tr key={plan.id}>
-              <td className="advisor-plans-id">{plan.studentId}</td>
-              <td><strong className="advisor-plans-name">{plan.studentName}</strong></td>
-              <td><strong className="coordinator-plan-advisor-name">{plan.advisor.name}</strong><small>{plan.advisor.email}</small></td>
-              <td className="advisor-plans-date" title={plan.submittedAt ? formatDateTime(plan.submittedAt) : "Date unavailable"}>{plan.submittedAt ? formatRelative(plan.submittedAt) : "—"}</td>
-              <td><Link className="advisor-plan-view-button" to={`/coordinator/graduation-plans/${encodeURIComponent(plan.id)}`}>View</Link></td>
-            </tr>)}</tbody>
-          </table>
-        </div> : null}
-      </section>
-    </AppPageShell>
-  </div>;
+  return (
+    <main className="advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page">
+      <div className="advisor-plans-board">
+        {/* <h1 className="advisor-plans-title">Graduation Plans</h1> */}
+        {state?.notice ? <p className="feedback feedback-success coordinator-plan-notice" role="status">{state.notice}</p> : null}
+        <div className="coordinator-plan-list-layout">
+          <aside className="advisor-plan-block coordinator-filters-card" aria-labelledby="coordinator-filters-heading">
+            <header className="advisor-plan-block-heading">
+              <h2 id="coordinator-filters-heading">Filters</h2>
+            </header>
+            <div className="advisor-plan-block-body coordinator-graduation-filters">
+              <label>Search student ID, advisor name or GUC email
+                <input name="search" type="search" value={filters.search} onChange={updateFilter} placeholder="Search submitted plans" maxLength={100} />
+              </label>
+              <label>Advisor
+                <select name="advisor" value={filters.advisor} onChange={updateFilter}>
+                  <option value="">All Advisors</option>
+                  {data.advisors.map((advisor) => <option value={advisor.id} key={advisor.id}>{advisor.name} · {advisor.email}</option>)}
+                </select>
+              </label>
+              <label>Status
+                <select name="status" value={filters.status} onChange={updateFilter}>
+                  <option value="">All statuses</option>
+                  <option value="SUBMITTED">Pending decision</option>
+                  <option value="ACCEPTED">Accepted</option>
+                  <option value="REJECTED">Rejected</option>
+                </select>
+              </label>
+              <label>Submitted from<input type="date" name="submittedFrom" value={filters.submittedFrom} onChange={updateFilter} max={filters.submittedTo || undefined} /></label>
+              <label>Submitted to<input type="date" name="submittedTo" value={filters.submittedTo} onChange={updateFilter} min={filters.submittedFrom || undefined} /></label>
+              <div className="coordinator-filter-actions">
+                <small>{data.total} {data.total === 1 ? "plan" : "plans"}</small>
+                <button className="secondary-button" type="button" onClick={() => setSearchParams({}, { replace: true })}>Clear filters</button>
+              </div>
+            </div>
+          </aside>
+          <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="coordinator-submitted-heading" aria-busy={loading}>
+            <header className="advisor-plan-block-heading">
+              <div className="advisor-plans-home-slot">
+                <div className="advisor-plans-home-cutout">
+                  <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
+                </div>
+              </div>
+              <h2 id="coordinator-submitted-heading">Submitted graduation plans</h2>
+            </header>
+            <div className="advisor-plan-block-body coordinator-plan-list">
+              {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+              <div className="advisor-plans-table-wrap" role="group" aria-label="Submitted graduation plans table" tabIndex={0}>
+                <table className="advisor-plans-table coordinator-graduation-table" aria-labelledby="coordinator-submitted-heading">
+                  <thead><tr>{COLUMNS.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+                  <tbody>
+                    {data.plans.map((plan) => (
+                      <tr key={plan.id}>
+                        <td className="advisor-plans-id">{plan.studentId}</td>
+                        <td className="coordinator-plan-student-name" title={plan.studentName}><strong>{plan.studentName}</strong></td>
+                        <td><strong className="advisor-plans-name">{plan.advisor.name}</strong></td>
+                        <td className="coordinator-plan-advisor-email" title={plan.advisor.email || undefined}>{plan.advisor.email || "—"}</td>
+                        <td className="advisor-plans-date" title={plan.submittedAt ? formatDateTime(plan.submittedAt) : "Date unavailable"}>{plan.submittedAt ? formatRelative(plan.submittedAt) : "—"}</td>
+                        <td><Link className="advisor-plan-view-button" to={{ pathname: encodeURIComponent(plan.id), search }} aria-label={`View plan for ${plan.studentName}`}>View</Link></td>
+                      </tr>
+                    ))}
+                    {!data.plans.length && !message ? (
+                      <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{loading ? "Loading submitted plans…" : "No submitted plans match these filters."}</td></tr>
+                    ) : null}
+                    <tr className="advisor-plans-grid-fill" aria-hidden="true">{COLUMNS.map((column) => <td key={column} />)}</tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  );
 }

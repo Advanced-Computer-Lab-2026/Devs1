@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Types } = require("mongoose");
+const { connection, Types } = require("mongoose");
 const AcademicRecord = require("../../src/models/AcademicRecord");
 const AcademicTerm = require("../../src/models/AcademicTerm");
 const Advisor = require("../../src/models/Advisor");
@@ -11,8 +11,11 @@ const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const GraduationPlan = require("../../src/models/GraduationPlan");
 const Student = require("../../src/models/Student");
 const User = require("../../src/models/User");
+const { validateCoordinatorExitExamDecisionBody } = require("../../src/validators/graduationPlanValidator");
 const {
+  decideCoordinatorGraduationExitExam,
   decideCoordinatorGraduationPlan,
+  getCoordinatorGraduationPlan,
   getGraduationPlanBuilder,
   getMyAdvisorSubmittedPlan,
   requestGraduationExitExam,
@@ -22,6 +25,7 @@ const {
 const query = (result) => ({
   select() { return this; },
   populate() { return this; },
+  session() { return this; },
   sort() { return this; },
   limit() { return this; },
   lean: async () => result,
@@ -171,7 +175,7 @@ test("a coordinator cannot accept a submitted plan with a pending exit exam", as
   }), { statusCode: 409, message: "This plan can be accepted once its linked exit exam request is approved." });
 });
 
-test("the submitted plan shows the exit exam reason and catalog hours without changing planned hours", async (t) => {
+test("advisor and coordinator details show the exam notes and catalog hours separately from planned hours", async (t) => {
   const { viewer, mathThree, mathFour, spring } = fixture(t, "COMPLETED", "FAILED");
   const planId = new Types.ObjectId();
   t.mock.method(GraduationPlan, "findOne", () => query({
@@ -183,17 +187,163 @@ test("the submitted plan shows the exit exam reason and catalog hours without ch
       courses: [
         { course: mathThree._id, academicTerm: spring._id, creditHours: 6 },
         { course: mathFour._id, academicTerm: spring._id, creditHours: 0, viaExitExam: true,
-          exitExamRequest: { status: "PENDING", reason: "The course is only offered after the graduation deadline." } },
+          exitExamRequest: { status: "APPROVED", reason: "The course is only offered after the graduation deadline.", responseNote: "Approved for an exit exam." } },
       ],
     }],
   }));
-  const plan = await getMyAdvisorSubmittedPlan(viewer, String(planId));
-  assert.equal(plan.detailsAvailable, true);
-  assert.equal(plan.totalCreditHours, 6);
-  const [scheduled, exam] = plan.terms[0].courses;
-  assert.equal(scheduled.creditHours, 6);
-  assert.equal(exam.creditHours, 0);
-  assert.equal(exam.catalogCreditHours, 4);
-  assert.equal(exam.exitExamStatus, "PENDING");
-  assert.equal(exam.exitExamReason, "The course is only offered after the graduation deadline.");
+  const details = await Promise.all([
+    getMyAdvisorSubmittedPlan(viewer, String(planId)),
+    getCoordinatorGraduationPlan(String(planId)),
+  ]);
+  for (const plan of details) {
+    assert.equal(plan.detailsAvailable, true);
+    assert.equal(plan.totalCreditHours, 6);
+    const [scheduled, exam] = plan.terms[0].courses;
+    assert.equal(scheduled.creditHours, 6);
+    assert.equal(exam.creditHours, 0);
+    assert.equal(exam.catalogCreditHours, 4);
+    assert.equal(exam.exitExamStatus, "APPROVED");
+    assert.equal(exam.exitExamReason, "The course is only offered after the graduation deadline.");
+    assert.equal(exam.exitExamResponseNote, "Approved for an exit exam.");
+  }
+});
+
+const coordinatorDecisionFixture = (t) => {
+  const id = () => new Types.ObjectId();
+  const coordinator = { _id: id(), role: "COORDINATOR", accountStatus: "ACTIVE" };
+  const viewer = { id: String(coordinator._id), role: coordinator.role };
+  const session = {};
+  const request = { _id: id(), student: id(), failedCourse: id(), status: "PENDING" };
+  const plan = {
+    _id: id(), student: request.student, status: "SUBMITTED", submittedAt: new Date("2026-11-01"), rejectionCount: 0,
+    terms: [{ academicTerm: id(), courses: [{ course: request.failedCourse, exitExamRequest: request._id, viaExitExam: true }] }],
+  };
+  const planId = String(plan._id);
+  let pendingPlan;
+  let pendingRequest;
+  t.mock.method(User, "findById", () => query(coordinator));
+  t.mock.method(connection, "transaction", async (work) => {
+    pendingPlan = { ...plan };
+    pendingRequest = { ...request };
+    await work(session);
+    Object.assign(plan, pendingPlan);
+    Object.assign(request, pendingRequest);
+  });
+  t.mock.method(GraduationPlan, "findById", () => query(plan));
+  t.mock.method(GraduationPlan, "updateOne", async (filter, update, options) => {
+    assert.deepEqual(filter, { _id: planId, status: "SUBMITTED" });
+    assert.deepEqual(options, { session, runValidators: true });
+    Object.assign(pendingPlan, update.$set);
+    pendingPlan.rejectionCount += update.$inc?.rejectionCount || 0;
+    return { matchedCount: 1 };
+  });
+  t.mock.method(ExitExamRequest, "updateOne", async (filter, update, options) => {
+    assert.deepEqual(filter, { _id: request._id, student: request.student, failedCourse: request.failedCourse, status: "PENDING" });
+    assert.deepEqual(options, { session, runValidators: true });
+    if (pendingRequest.status !== "PENDING") return { matchedCount: 0 };
+    Object.assign(pendingRequest, update.$set);
+    return { matchedCount: 1 };
+  });
+  t.mock.method(GraduationPlan, "findOne", () => query({
+    ...plan,
+    terms: [{ ...plan.terms[0], courses: [{ ...plan.terms[0].courses[0], exitExamRequest: request }] }],
+  }));
+  t.mock.method(AcademicTerm, "find", () => query([{ termEndDate: new Date("2027-05-01") }]));
+  t.mock.method(GraduationPlan, "findOneAndUpdate", (filter, update) => {
+    assert.deepEqual(filter, { _id: planId, status: "SUBMITTED", submittedAt: plan.submittedAt });
+    Object.assign(plan, update.$set);
+    return query(plan);
+  });
+  return { viewer, planId, plan, request };
+};
+
+test("accepting the exit exam leaves the plan submitted until it is separately accepted", async (t) => {
+  const { viewer, planId, plan, request } = coordinatorDecisionFixture(t);
+  const result = await decideCoordinatorGraduationExitExam(viewer, planId, {
+    status: "ACCEPTED", responseNote: "  Approved for an exit exam.  ",
+  });
+  assert.equal(result.status, "SUBMITTED");
+  assert.equal(result.exitExamStatus, "APPROVED");
+  assert.equal(plan.status, "SUBMITTED");
+  assert.equal(plan.responseNote, undefined);
+  assert.equal(request.responseNote, "Approved for an exit exam.");
+
+  const accepted = await decideCoordinatorGraduationPlan(viewer, planId, {
+    status: "ACCEPTED", responseNote: "Plan reviewed.",
+  });
+  assert.equal(accepted.status, "ACCEPTED");
+  assert.equal(plan.status, "ACCEPTED");
+  assert.equal(plan.responseNote, "Plan reviewed.");
+  assert.equal(request.responseNote, "Approved for an exit exam.");
+});
+
+test("a combined review accepts the exit exam and plan in one transaction with distinct notes", async (t) => {
+  const { viewer, planId, plan, request } = coordinatorDecisionFixture(t);
+  const result = await decideCoordinatorGraduationExitExam(viewer, planId, {
+    status: "ACCEPTED", responseNote: "Exam approved.", planStatus: "ACCEPTED", planResponseNote: "Plan approved.",
+  });
+  assert.equal(result.status, "ACCEPTED");
+  assert.equal(plan.status, "ACCEPTED");
+  assert.equal(plan.responseNote, "Plan approved.");
+  assert.equal(request.status, "APPROVED");
+  assert.equal(request.responseNote, "Exam approved.");
+});
+
+test("a combined acceptance outside the one-year window leaves both decisions unchanged", async (t) => {
+  const { viewer, planId, plan, request } = coordinatorDecisionFixture(t);
+  plan.submittedAt = new Date("2025-11-01");
+  await assert.rejects(decideCoordinatorGraduationExitExam(viewer, planId, {
+    status: "ACCEPTED", responseNote: "Exam approved.", planStatus: "ACCEPTED", planResponseNote: "Plan approved.",
+  }), { statusCode: 409 });
+  assert.equal(plan.status, "SUBMITTED");
+  assert.equal(request.status, "PENDING");
+});
+
+test("rejecting a pending exit exam returns the plan to draft and saves the two notes separately", async (t) => {
+  const { viewer, planId, plan, request } = coordinatorDecisionFixture(t);
+  const result = await decideCoordinatorGraduationExitExam(viewer, planId, {
+    status: "REJECTED", responseNote: "Exit exam does not meet the requirements.", planStatus: "REJECTED", planResponseNote: "  Revise the plan.  ",
+  });
+  assert.equal(result.status, "DRAFT");
+  assert.equal(plan.status, "DRAFT");
+  assert.equal(plan.rejectionCount, 1);
+  assert.equal(request.status, "REJECTED");
+  assert.equal(request.responseNote, "Exit exam does not meet the requirements.");
+  assert.equal(plan.responseNote, "Revise the plan.");
+});
+
+test("a repeated exit exam decision cannot reject the plan after the exam has been approved", async (t) => {
+  const { viewer, planId, plan, request } = coordinatorDecisionFixture(t);
+  request.status = "APPROVED";
+  await assert.rejects(decideCoordinatorGraduationExitExam(viewer, planId, {
+    status: "REJECTED", responseNote: "Stale decision.", planResponseNote: "Revise the plan.",
+  }), { statusCode: 409 });
+  assert.equal(plan.status, "SUBMITTED");
+  assert.equal(plan.rejectionCount, 0);
+  assert.equal(plan.responseNote, undefined);
+  assert.equal(request.status, "APPROVED");
+});
+
+test("an exam rejection requires both notes and an approval only accepts the exam note", () => {
+  const validate = (body) => {
+    const req = { body };
+    let result;
+    const res = { status: () => res, json: ({ errors }) => { result = errors; } };
+    validateCoordinatorExitExamDecisionBody(req, res, () => { result = req.validated.body; });
+    return result;
+  };
+  assert.deepEqual(validate({ status: "REJECTED", responseNote: "Exam rejected." }).map((error) => error.field), ["planResponseNote"]);
+  assert.deepEqual(validate({ status: "REJECTED", planResponseNote: "Plan rejected." }).map((error) => error.field), ["responseNote"]);
+  assert.deepEqual(validate({ status: "ACCEPTED", responseNote: " Approved. " }), { status: "ACCEPTED", responseNote: "Approved." });
+  assert.deepEqual(validate({ status: "ACCEPTED", responseNote: "Approved.", planResponseNote: "Plan note." }).map((error) => error.field), ["planResponseNote"]);
+  const combined = { status: "ACCEPTED", responseNote: "Approved.", planStatus: "ACCEPTED", planResponseNote: "Plan note." };
+  assert.deepEqual(validate(combined), combined);
+  assert.deepEqual(validate({ ...combined, status: "REJECTED" }).map((error) => error.field), ["planStatus"]);
+});
+
+test("advisors cannot decide an exit exam", async () => {
+  const id = String(new Types.ObjectId());
+  await assert.rejects(decideCoordinatorGraduationExitExam({ id, role: "ADVISOR" }, id, {
+    status: "ACCEPTED", responseNote: "Unauthorized.",
+  }), { statusCode: 403 });
 });

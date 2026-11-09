@@ -9,7 +9,7 @@ const AdvisorAssignment = require("../models/AdvisorAssignment");
 const ExitExamRequest = require("../models/ExitExamRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { getAcademicHistory } = require("./academicHistoryService");
-const { Types } = require("mongoose");
+const { connection, Types } = require("mongoose");
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const SEASONS = ["WINTER", "SPRING", "SUMMER"];
@@ -353,7 +353,7 @@ const getMyAdvisorSubmittedPlan = async (viewer, planId) => {
   const plan = await GraduationPlan.findOne({ _id: planId, createdByAdvisor: advisor._id, status: { $ne: "DRAFT" } })
     .select("student status terms responseNote submittedAt decidedAt")
     .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
-    .populate("terms.courses.exitExamRequest", "status reason")
+    .populate("terms.courses.exitExamRequest", "status reason responseNote")
     .lean();
   if (!plan) throw httpError(404, "Submitted graduation plan not found.");
   const courseIds = new Set();
@@ -459,7 +459,7 @@ const getCoordinatorGraduationPlan = async (planId) => {
     .select("student createdByAdvisor status terms responseNote submittedAt decidedAt createdAt")
     .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
     .populate({ path: "createdByAdvisor", select: "user", populate: { path: "user", select: "fullName email" } })
-    .populate("terms.courses.exitExamRequest", "status")
+    .populate("terms.courses.exitExamRequest", "status reason responseNote")
     .lean();
   if (!plan) throw httpError(404, "Submitted graduation plan not found.");
   const courseIds = new Set();
@@ -473,7 +473,7 @@ const getCoordinatorGraduationPlan = async (planId) => {
     }
   }
   const [courses, terms] = await Promise.all([
-    courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name").lean() : [],
+    courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name creditHours").lean() : [],
     termIds.size ? AcademicTerm.find({ _id: { $in: [...termIds] } }).select("academicYear season termEndDate").lean() : [],
   ]);
   const student = plan.student;
@@ -494,7 +494,7 @@ const getCoordinatorGraduationPlan = async (planId) => {
   };
 };
 
-const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
+const requireGraduationPlanCoordinator = async (viewer) => {
   if (viewer?.role !== "COORDINATOR" || !referenceId(viewer.id)) {
     throw httpError(403, "Only Coordinators can decide graduation plans.");
   }
@@ -502,9 +502,30 @@ const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
   if (!coordinator || coordinator.role !== "COORDINATOR" || coordinator.accountStatus !== "ACTIVE") {
     throw httpError(403, "An active Coordinator account is required.");
   }
+  return coordinator;
+};
+
+const planDecisionUpdate = (status, fields) => ({
+  $set: { ...fields, status },
+  ...(status === "DRAFT" ? { $inc: { rejectionCount: 1 } } : {}),
+});
+
+const requirePlanCompletionWithinOneYear = async (plan, session) => {
+  const termIds = [...new Set((plan.terms || []).map((term) => referenceId(term.academicTerm)).filter(Boolean))];
+  const terms = termIds.length
+    ? await AcademicTerm.find({ _id: { $in: termIds } }).select("termEndDate").session(session ?? null).lean()
+    : [];
+  if (!completesWithinOneYear(plan.submittedAt || plan.createdAt, terms)) {
+    throw httpError(409, "This plan cannot be accepted because its planned terms do not confirm completion within one year. Reject it with a note so the Advisor can revise it.");
+  }
+};
+
+const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
+  const coordinator = await requireGraduationPlanCoordinator(viewer);
   if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
+  const filter = { _id: planId, status: "SUBMITTED" };
   if (decision.status === "ACCEPTED") {
-    const submittedPlan = await GraduationPlan.findOne({ _id: planId, status: "SUBMITTED" })
+    const submittedPlan = await GraduationPlan.findOne(filter)
       .select("terms submittedAt createdAt").populate("terms.courses.exitExamRequest", "status").lean();
     if (!submittedPlan) {
       const exists = await GraduationPlan.exists({ _id: planId });
@@ -514,24 +535,17 @@ const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
     if (exitExamNeedsApproval(submittedPlan)) {
       throw httpError(409, "This plan can be accepted once its linked exit exam request is approved.");
     }
-    const termIds = [...new Set((submittedPlan.terms || []).map((term) => referenceId(term.academicTerm)).filter(Boolean))];
-    const terms = termIds.length ? await AcademicTerm.find({ _id: { $in: termIds } }).select("termEndDate").lean() : [];
-    if (!completesWithinOneYear(submittedPlan.submittedAt || submittedPlan.createdAt, terms)) {
-      throw httpError(409, "This plan cannot be accepted because its planned terms do not confirm completion within one year. Reject it with a note so the Advisor can revise it.");
-    }
+    await requirePlanCompletionWithinOneYear(submittedPlan);
+    filter.submittedAt = submittedPlan.submittedAt ?? null;
   }
   const nextStatus = decision.status === "REJECTED" ? "DRAFT" : "ACCEPTED";
-  const update = {
-    $set: {
-      status: nextStatus,
-      responseNote: decision.responseNote.trim(),
-      decidedAt: new Date(),
-      decidedBy: coordinator._id,
-    },
-    ...(decision.status === "REJECTED" ? { $inc: { rejectionCount: 1 } } : {}),
-  };
+  const update = planDecisionUpdate(nextStatus, {
+    responseNote: decision.responseNote.trim(),
+    decidedAt: new Date(),
+    decidedBy: coordinator._id,
+  });
   const saved = await GraduationPlan.findOneAndUpdate(
-    { _id: planId, status: "SUBMITTED" }, update, { new: true, runValidators: true }
+    filter, update, { new: true, runValidators: true }
   ).select("_id status").lean();
   if (!saved) {
     const exists = await GraduationPlan.exists({ _id: planId });
@@ -544,6 +558,56 @@ const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
     message: decision.status === "REJECTED"
       ? "Plan rejected and returned to the Advisor as a private draft."
       : "Graduation plan accepted.",
+  };
+};
+
+const decideCoordinatorGraduationExitExam = async (viewer, planId, decision) => {
+  const coordinator = await requireGraduationPlanCoordinator(viewer);
+  if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
+  const rejected = decision.status === "REJECTED";
+  const planStatus = rejected || decision.planStatus === "REJECTED" ? "DRAFT" : decision.planStatus || "SUBMITTED";
+  const exitExamStatus = rejected ? "REJECTED" : "APPROVED";
+  const fields = {
+    responseNote: decision.responseNote.trim(),
+    decidedAt: new Date(),
+    decidedBy: coordinator._id,
+  };
+
+  await connection.transaction(async (session) => {
+    const plan = await GraduationPlan.findById(planId).select("student status terms submittedAt createdAt").session(session).lean();
+    if (!plan) throw httpError(404, "Submitted graduation plan not found.");
+    if (plan.status !== "SUBMITTED") throw httpError(409, "This graduation plan is no longer awaiting a Coordinator decision.");
+    const exams = (plan.terms || []).flatMap((term) => (term.courses || []).filter((course) => course.viaExitExam));
+    const [exam] = exams;
+    if (exams.length !== 1 || !referenceId(exam.exitExamRequest)) {
+      throw httpError(409, "This graduation plan does not have one linked exit exam request.");
+    }
+    if (planStatus === "ACCEPTED") await requirePlanCompletionWithinOneYear(plan, session);
+    // Write the plan in both branches so a concurrent plan decision conflicts with the exam decision.
+    const update = planStatus === "SUBMITTED"
+      ? { $inc: { __v: 1 } }
+      : planDecisionUpdate(planStatus, { ...fields, responseNote: decision.planResponseNote.trim() });
+    const updatedPlan = await GraduationPlan.updateOne(
+      { _id: planId, status: "SUBMITTED" }, update, { session, runValidators: true }
+    );
+    if (!updatedPlan.matchedCount) throw httpError(409, "This graduation plan is no longer awaiting a Coordinator decision.");
+    const updatedExam = await ExitExamRequest.updateOne({
+      _id: exam.exitExamRequest,
+      student: plan.student,
+      failedCourse: exam.course,
+      status: "PENDING",
+    }, { $set: { ...fields, status: exitExamStatus } }, { session, runValidators: true });
+    if (!updatedExam.matchedCount) throw httpError(409, "The linked exit exam request is no longer pending.");
+  });
+
+  return {
+    status: planStatus,
+    exitExamStatus,
+    message: rejected ? "Exit exam rejected and plan returned to the Advisor as a private draft." : {
+      DRAFT: "Exit exam accepted and plan returned to the Advisor as a private draft.",
+      ACCEPTED: "Exit exam and graduation plan accepted.",
+      SUBMITTED: "Exit exam accepted. The graduation plan is still pending a decision.",
+    }[planStatus],
   };
 };
 
@@ -634,6 +698,7 @@ const planSummary = (plan, courses, academicTerms) => {
         creditHours: item.creditHours, viaExitExam: item.viaExitExam === true,
         ...(item.viaExitExam && validHours(course.creditHours) ? { catalogCreditHours: course.creditHours } : {}),
         ...(item.viaExitExam && typeof item.exitExamRequest?.reason === "string" ? { exitExamReason: item.exitExamRequest.reason } : {}),
+        ...(item.viaExitExam && typeof item.exitExamRequest?.responseNote === "string" ? { exitExamResponseNote: item.exitExamRequest.responseNote } : {}),
         ...(item.exitExamRequest?.status ? { exitExamStatus: item.exitExamRequest.status } : {}) });
     }
     if (!validHours(courseHours) || !sameHours(courseHours, term.totalCreditHours)) return unavailablePlan(summary);
@@ -693,5 +758,6 @@ module.exports = {
   getCoordinatorGraduationPlans,
   getCoordinatorGraduationPlan,
   decideCoordinatorGraduationPlan,
+  decideCoordinatorGraduationExitExam,
   deleteMyDraftGraduationPlan,
 };

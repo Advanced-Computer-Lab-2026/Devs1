@@ -48,6 +48,25 @@ const validateCoordinatorGraduationDecisionBody = runValidation(Joi.object({
   responseNote: Joi.string().trim().min(1).max(2000).required(),
 }).required(), "body");
 
+const validateCoordinatorExitExamDecisionBody = runValidation(Joi.object({
+  status: Joi.string().valid("ACCEPTED", "REJECTED").required(),
+  responseNote: Joi.string().trim().max(2000).required(),
+  planStatus: Joi.when("status", {
+    is: "REJECTED",
+    then: Joi.string().valid("REJECTED"),
+    otherwise: Joi.string().valid("ACCEPTED", "REJECTED"),
+  }),
+  planResponseNote: Joi.when("planStatus", {
+    is: Joi.exist(),
+    then: Joi.string().trim().max(2000).required(),
+    otherwise: Joi.when("status", {
+      is: "REJECTED",
+      then: Joi.string().trim().max(2000).required(),
+      otherwise: Joi.forbidden(),
+    }),
+  }),
+}).required(), "body");
+
 module.exports = {
   validateMyGraduationPlansQuery,
   validateSaveGraduationPlanBody,
@@ -55,4 +74,5 @@ module.exports = {
   validateGraduationPlanIdParams,
   validateCoordinatorGraduationPlansQuery,
   validateCoordinatorGraduationDecisionBody,
+  validateCoordinatorExitExamDecisionBody,
 };
