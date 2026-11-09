@@ -27,21 +27,21 @@
     ]
   },
   {
-    "suite": "testSuitePendingWork.mjs",
-    "exitCode": 0,
-    "summary": [
-      "PASS Advisors, Administrators and students are kept out",
-      "PASS dashboard fits a phone-width screen",
-      "Requirement 122 UI: 10 checks passed."
-    ]
-  },
-  {
     "suite": "testSuiteExtraHoursHistory.mjs",
     "exitCode": 0,
     "summary": [
       "PASS Coordinator can review request history but has no Advisor withdrawal action",
       "PASS Coordinator's extra-hours details modal includes the saved decision and settlement timeline",
       "7 Requirement 94-96 UI checks passed."
+    ]
+  },
+  {
+    "suite": "testSuitePendingWork.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS Advisors, Administrators and students are kept out",
+      "PASS dashboard fits a phone-width screen",
+      "Requirement 122 UI: 10 checks passed."
     ]
   },
   {

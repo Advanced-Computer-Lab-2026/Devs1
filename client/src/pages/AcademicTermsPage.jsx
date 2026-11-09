@@ -1,5 +1,5 @@
+import PageHeadingFrame from "../components/PageHeadingFrame";
 import { Fragment, useState, useEffect } from "react";
-import { Link } from "react-router-dom";
 import useDialogFocus from "../components/useDialogFocus";
 import {
   getAcademicTerms,
@@ -391,28 +391,7 @@ export default function AcademicTermsPage() {
         }}
       />
 
-      <div className="admin-header-row">
-        <div>
-          <Link to="/home" className="back-link">← Workspace</Link>
-          <h1 className="admin-title">Academic terms</h1>
-          <p className="admin-subtitle">
-            Manage academic dates and the deadlines that govern registration and scheduling.
-          </p>
-        </div>
-        {!showCreateForm && (
-          <div className="add-term-action">
-            <button
-              type="button"
-              className="primary-button add-term-btn"
-              onClick={openCreateForm}
-            >
-              Add Term
-              <span aria-hidden="true">+</span>
-            </button>
-          </div>
-        )}
-
-      </div>
+      <PageHeadingFrame eyebrow="Academic administration" title="Academic terms" description="Manage academic dates and the deadlines that govern registration and scheduling." backTo="/home" actions={!showCreateForm && <div className="add-term-action"><button type="button" className="primary-button add-term-btn" onClick={openCreateForm}>Add Term <span aria-hidden="true">+</span></button></div>} />
 
         {showCreateForm && (
           <div

@@ -2,7 +2,7 @@
 
 ## Requirement and status
 
-All 74 commits from origin/main fc 85 ec 8 are integrated into exp 2 in local merge 13 fb 1 c 0. Local main remains 963 d 56 e; no push was performed. Veyra branding, role routes, reversible navigation, tables, previews and both themes were retained.
+All 74 commits from origin/main fc85ec8 are integrated into exp2 in local merge 13fb1c0. Local main remains 963d56e; no push was performed. Veyra branding, role routes, reversible navigation, tables, previews and both themes were retained.
 
 The UI pass strengthens light mode, corrects the curved administrator heading, replaces the oversized launcher with a grouped flyout, moves Quick access up, and gives student scheduling steps and everyday links a compact layout. Administrator and student overviews were checked at 1366 x 768 without page overflow, with realistic deadline feedback. Longer records/forms and mobile layouts can still scroll.
 

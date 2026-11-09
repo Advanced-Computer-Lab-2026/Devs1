@@ -84,7 +84,7 @@ try {
   await check("Coordinator reaches the dashboard from the home page", async () => {
     await enter("COORDINATOR", "/home");
     await page.getByRole("button", { name: "Browse workspace" }).click();
-    await page.getByRole("link", { name: "Pending work", exact: true }).click();
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Pending work", exact: true }).click();
     await page.waitForURL("**/coordinator/pending-work");
     await page.getByRole("region", { name: "Pending work summary" }).waitFor();
   });

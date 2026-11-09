@@ -24,11 +24,11 @@ const navigation = (user) => {
     { label: "Academic records", items: [item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Bachelor projects", "/admin/bachelor-projects", "book"), item("Bachelor offerings", "/admin/bachelor-offerings", "calendar"), item("Financial records", "/financial-records", "wallet"), item("Processing history", "/schedule-history", "requests"), item("Schedule audit log", "/admin/schedule-history", "requests")] }, { label: "Account", items: common },
   ];
   if (user.role === "COORDINATOR") return [
-    { label: "Academic coordination", items: [item("Students", "/coordinator/students", "users"), item("Advisor membership", "/coordinator/advisors", "users"), item("Pending work", "/coordinator/pending-work", "requests"), item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Graduation plans", "/coordinator/graduation-plans", "book"), item("Processing history", "/schedule-history", "requests"), item("Schedule audit log", "/coordinator/schedule-history", "requests")] },
+    { label: "Academic coordination", items: [item("Overview", "/home", "home"), item("Students", "/coordinator/students", "users"), item("Advisor membership", "/coordinator/advisors", "users"), item("Pending work", "/coordinator/pending-work", "requests"), item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Graduation plans", "/coordinator/graduation-plans", "book"), item("Processing history", "/schedule-history", "requests"), item("Schedule audit log", "/coordinator/schedule-history", "requests")] },
     { label: "Review requests", items: [item("Slot changes", "/advising/slot-change-requests", "requests"), item("Extra hours", "/coordinator/extra-hours-requests", "requests"), item("Course removals", "/coordinator/mandatory-course-removal-requests", "requests"), item("Financial records", "/financial-records", "wallet")] }, { label: "Account", items: common },
   ];
   if (user.role === "ADVISOR") return [
-    { label: "Academic advising", items: [item("Advising students", "/advising/students", "users"), item("Slot-change requests", "/advising/slot-change-requests", "requests"), item("Graduation plans", "/advising/graduation-plans", "book")] }, { label: "Account", items: common },
+    { label: "Academic advising", items: [item("Overview", "/home", "home"), item("Advising students", "/advising/students", "users"), item("Slot-change requests", "/advising/slot-change-requests", "requests"), item("Graduation plans", "/advising/graduation-plans", "book")] }, { label: "Account", items: common },
   ];
   const advising = user.studentType === "ADVISING";
   return [

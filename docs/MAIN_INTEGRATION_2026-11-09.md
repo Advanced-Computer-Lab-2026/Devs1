@@ -81,3 +81,20 @@ User's latest instruction: finish transfer first, then improve admin Quick acces
 - Latest design steering: expanded processing-history workspace, compact Home return, connected search/table surface and five-row history pages; version stays with its action. Role-specific homes using the administrator visual style are queued immediately after saving this work.
 
 - Connected history and pagination verification passed10 focused browser checks. Current work is being saved before the requested role-home extension.
+
+## Role-home extension checkpoint
+
+- Verified filter/history/membership pass committed as4a3d880.
+- Added reusable WorkspaceWelcome and Quick access components using the administrator curves and palette. Coordinator and Advisor homes keep the real student directories, with role-specific shortcuts on the right. Student keeps its scheduling timeline and study/payment destinations under the matching welcome surface.
+- No new dashboard data layer or API calls; role start routes remain unchanged. Next: final responsive/theme/role checks and save.
+
+- Latest clarification: Coordinator/Advisor now receive proper /home overviews, rather than a restyled full directory. Each home shows up to3 actionable student records and role shortcuts; full directories retain their existing controls and Home cutout. Advisor home uses the existing advisor=me filter. This keeps the home bounded as record counts grow. All roles now start at /home; navigation includes one Overview entry.
+
+- All62 browser interactions passed after role-home changes; all four roles fit1366x768, including normal/advising students. Isolated capture commands were intermittently slow; final interaction pass skipped image recapture after visual inspection of recorded role-home images.
+- Latest color/spacing correction: stronger teal canvas and darker secondary text; common Home/return pill now occupies its own compact row and titles span the full width below it. No reserved empty left column remains. Catalogue and academic-term screens were checked for shared-shell usage so the change applies consistently.
+
+- Latest density correction: staff Home measures the available viewport and fills it with readable68px student rows, up to12, rather than always stopping at3. The number adapts to resizing; full details remain available and long text has hover descriptions. Counts state exactly how many records are shown.
+
+## STOPPED AT USER REQUEST
+
+The user asked to save everything and stop. See RESUME_UI_2026-11-10.md for the authoritative handoff, latest rejected membership layout, implemented changes, test limits and next steps. No membership roster redesign has been implemented yet. Adaptive Home row density still needs browser verification.

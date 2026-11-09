@@ -8,13 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const origin = "http://127.0.0.1:5173";
+let origin;
 let previewServer;
-try { await fetch(origin, { signal: AbortSignal.timeout(1500) }); }
-catch {
+{
   const { createServer } = await import("vite");
-  previewServer = await createServer({ root: fileURLToPath(new URL(".", import.meta.url)), cacheDir: "node_modules/.vite-browser-review", logLevel: "error", server: { host: "127.0.0.1", port: 5173, strictPort: true } });
+  previewServer = await createServer({ root: fileURLToPath(new URL(".", import.meta.url)), cacheDir: "node_modules/.vite-browser-review", logLevel: "error", server: { host: "127.0.0.1", port: 0 } });
   await previewServer.listen();
+  origin = `http://127.0.0.1:${previewServer.httpServer.address().port}`;
 }
 const output = fileURLToPath(new URL("../docs/screenshots/workspace-polish/", import.meta.url));
 await mkdir(output, { recursive: true });
@@ -37,6 +37,8 @@ let passed = 0;
 let unavailableFeatureFixtures = false;
 let selectedUser = null;
 let profileType = "ADVISING";
+let profileStatus = "READY_FOR_STUDENT_REVIEW";
+let homeStudentsUnavailable = false;
 let injectedScript;
 const filterRequests = [];
 const membershipActions = [];
@@ -92,7 +94,7 @@ function apiReply(request) {
   if (url.pathname === "/api/courses") return { body: { courses: [{ _id: "course-ui", code: "CSEN 701", name: "Computer Systems Architecture", courseType: "CORE", faculty: "MET", majors: ["CS"], recommendedSemester: 7, creditHours: 3, lectureHours: 2, tutorialHours: 2, labHours: 0, offeringSeasons: ["WINTER"], prerequisites: [] }] } };
   if (url.pathname === "/api/course-offerings/duplicate") return { status: 201, body: { message: "2 offerings copied; 1 skipped.", copiedCount: 2, skippedCount: 1, copied: [{ id: "copy-1", courseCode: "CSEN 701", courseName: "Computer Systems Architecture", conflictFlags: [] }, { id: "copy-2", courseCode: "CSEN 703", courseName: "Microprocessors", conflictFlags: ["ROOM_CONFLICT"] }], skipped: [{ courseCode: "CSEN 601", reason: "Course offering already exists in the target term." }] } };
   if (url.pathname === "/api/course-offerings") return { body: { offerings: offerings.filter((entry) => !url.searchParams.get("publicationStatus") || entry.publicationStatus === url.searchParams.get("publicationStatus")) } };
-  if (url.pathname === "/api/profile/me") return { body: { ...selectedUser, student: { ...students[0], studentType: profileType, scheduleStatus: "READY_FOR_STUDENT_REVIEW", advisor } } };
+  if (url.pathname === "/api/profile/me") return { body: { ...selectedUser, student: { ...students[0], studentType: profileType, scheduleStatus: profileStatus, advisor } } };
   if (url.pathname === "/api/financial-records") return { body: { records: [financialRecord], total: 1, page: 1, pageSize: 20, totalPages: 1 } };
   if (url.pathname === "/api/financial-records/" + financialRecord.id) return { body: { ...financialRecord, createdAt: financialRecord.relevantDate, updatedAt: financialRecord.relevantDate, availableActions: [], adjustments: [], createdBy: "Finance Office", request: { requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: "PAID", totalRequestedHours: 3, totalCost: 1500, items: [{ code: "CSEN 701", name: "Computer Systems Architecture", requestedHours: 3, pricePerHour: 500, subtotal: 1500 }] } } };
   if (url.pathname === "/api/advising-students/me/scheduling-preferences") {
@@ -103,7 +105,7 @@ function apiReply(request) {
   if (url.pathname === "/api/advising-students/me/payment-history") return { body: { payments: [{ id: "payment-ui", date: financialRecord.relevantDate, reference: financialRecord.transactionReference, recordType: "CHARGE", amount: 1500, settlementOption: "WALLET", status: "PAID", relatedRequest: { id: financialRecord.requestId, academicTerm: term } }], deferredCharges: [] } };
   if (url.pathname === "/api/schedules/me/current") return { body: { status: "READY_FOR_STUDENT_REVIEW", type: "ADVISING", studentName: "Mariam Ahmed", studentGucId: "70-10001", registeredCreditHours: 9, courses: scheduledCourses, weeklyActivities, daysOff: ["Friday", "Saturday"] } };
   if (url.pathname.startsWith("/api/schedules/me/courses/")) return { body: { ...scheduledCourses[0], lectureHours: 2, tutorialHours: 2, labHours: 0 } };
-  if (url.pathname === "/api/coordinator/students") return { body: { students: students.filter((student) => !url.searchParams.get("studentType") || student.studentType === url.searchParams.get("studentType")) } };
+  if (url.pathname === "/api/coordinator/students") return homeStudentsUnavailable ? { status: 503, body: { message: "Student overview temporarily unavailable." } } : { body: { students: students.filter((student) => !url.searchParams.get("studentType") || student.studentType === url.searchParams.get("studentType")) } };
   if (url.pathname === "/api/advising-students") return { body: { students: students.filter((student) => student.studentType === "ADVISING"), total: 2, summary: { assignedToMe: 2, waitingOnStep: 1 }, academicTerm: term, filterOptions: { advisors: [advisor], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] } } };
   if (unavailableFeatureFixtures && ["/api/coordinator/pending-work", "/api/coordinator/schedule-history", "/api/coordinator/graduation-plans", "/api/advising-students/", "/api/schedule-activities"].some(prefix => url.pathname.startsWith(prefix))) return { status: 503, body: { message: "Temporarily unavailable in this isolated UI check. Please try again." } };
   unexpected.push(request.method + " " + url.pathname);
@@ -112,7 +114,7 @@ function apiReply(request) {
 function cdp(method, params = {}) {
   return new Promise((resolve, reject) => {
     const id = ++nextId;
-    const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`Timed out: ${method}`)); }, 12000);
+    const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`Timed out: ${method}`)); }, method === "Page.captureScreenshot" ? 45000 : 12000);
     pending.set(id, { resolve, reject, timeout });
     socket.send(JSON.stringify({ id, method, params }));
   });
@@ -142,6 +144,8 @@ async function input(selector, value) {
 }
 async function viewport(width, height = 1000) { await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); }
 async function screenshot(name) {
+  if (process.argv.includes("--no-screenshots")) return;
+  if (process.argv.includes("--review-captures") && !["admin-compact-light", "coordinator-home-compact-light", "advisor-home-compact-light", "student-compact-light", "offerings-light", "return-catalogue-light", "return-terms-light", "return-graduation-light", "return-mobile"].includes(name)) return;
   await sleep(150);
   const { data } = await cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
   await writeFile(join(output, name + ".png"), Buffer.from(data, "base64"));
@@ -342,13 +346,34 @@ try {
     assert.match(await evaluate("document.querySelector('.coordinator-table').textContent"), /Advising/);
     assert.match(await evaluate("document.querySelector('.coordinator-table').textContent"), /Normal/);
   });
-  await load("COORDINATOR", "/home"); await ready(".coordinator-table tbody tr"); assert.equal(await evaluate("location.pathname"), "/coordinator/students"); await screenshot("coordinator-home-light");
-  await load("ADVISOR", "/home"); await ready(".advising-table tbody tr");
+  await load("COORDINATOR", "/home"); await ready(".staff-home-table tbody tr"); assert.equal(await evaluate("location.pathname"), "/home"); await screenshot("coordinator-home-light");
+  await check("Coordinator home uses the admin welcome and relevant daily shortcuts", async () => {
+    assert.match(await evaluate("document.querySelector('.workspace-welcome h1').textContent"), /coordination workspace/);
+    assert.equal(await evaluate("document.querySelectorAll('.role-workspace-quick-access a').length"), 5);
+    assert(await evaluate("Boolean(document.querySelector('.role-workspace-quick-access a[href=\"/coordinator/advisors\"]'))"));
+    await viewport(1366,768);
+    assert(await evaluate("document.documentElement.scrollHeight <= innerHeight + 1"));
+    await screenshot("coordinator-home-compact-light");
+    await click(".theme-switch"); await screenshot("coordinator-home-dark"); await click(".theme-switch");
+  });
+  await load("ADVISOR", "/home"); await ready(".staff-home-table tbody tr");
   await screenshot("advisor-students-light");
   await check("Advisor directory shows advising fixture students and no normal-student navigation", async () => {
-    assert.equal(await evaluate("document.querySelectorAll('.advising-table tbody tr').length"), 2);
-    assert.equal(await evaluate("location.pathname"), "/advising/students");
+    assert.equal(await evaluate("document.querySelectorAll('.staff-home-table tbody tr').length"), 2);
+    assert.equal(await evaluate("location.pathname"), "/home");
     assert.equal(await evaluate("document.querySelectorAll('nav a[href=\"/coordinator/students\"]').length"), 0);
+  });
+  await check("Advisor home shares the welcome style with advising-only shortcuts", async () => {
+    assert.match(await evaluate("document.querySelector('.workspace-welcome h1').textContent"), /advising workspace/);
+    assert.equal(await evaluate("document.querySelectorAll('.role-workspace-quick-access a').length"), 3);
+    await viewport(1366,768);
+    assert(await evaluate("document.documentElement.scrollHeight <= innerHeight + 1"));
+    await screenshot("advisor-home-compact-light");
+    await click(".role-home-overview .admin-overview-section-link"); await ready(".advising-table tbody tr");
+    assert.equal(await evaluate("document.querySelector('.page-back-button').textContent.trim()"), "←Home");
+    await click(".page-back-button"); await ready(".staff-home-table tbody tr");
+    await click(".theme-switch"); await screenshot("advisor-home-dark"); await viewport(390,844);
+    assert(await evaluate("document.documentElement.scrollWidth <= innerWidth")); await screenshot("advisor-home-mobile");
   });
   await load("STUDENT", "/home"); await ready(".student-workflow");
   await screenshot("student-light");
@@ -495,6 +520,29 @@ try {
     });
   }
   if (!process.argv.includes("--schedule-only")) {
+    for (const [role, path, shot] of [["ADMINISTRATOR", "/courses", "catalogue"], ["ADMINISTRATOR", "/admin/terms", "terms"], ["COORDINATOR", "/coordinator/graduation-plans", "graduation"]]) await check(`Shared Home cutout uses a full-width heading without an empty side column: ${path}`, async () => {
+      await load(role, path); await ready(".page-return-row");
+      const alignment = await evaluate("(() => { const frame=document.querySelector('.page-heading-frame').getBoundingClientRect(); const heading=document.querySelector('.page-heading-frame h1').getBoundingClientRect(); return {offset:heading.left-frame.left}; })()");
+      assert(Math.abs(alignment.offset - 24) < 2, JSON.stringify(alignment));
+      assert.equal(await evaluate("document.querySelector('.page-back-button').getAttribute('href')"), "/home");
+      await screenshot("return-" + shot + "-light");
+      if (shot === "graduation") { await viewport(390,844); assert(await evaluate("document.documentElement.scrollWidth <= innerWidth")); await screenshot("return-mobile"); }
+    });
+    await check("Normal-student Home fits desktop and offers processed-schedule actions only", async () => {
+      profileType = "NORMAL"; profileStatus = "PROCESSED";
+      await load("STUDENT", "/home", "light", 1366,768); await ready(".student-workflow");
+      assert(await evaluate("document.documentElement.scrollHeight <= innerHeight + 1"));
+      assert.equal(await evaluate("document.querySelectorAll('.student-home-workspace .role-task-link').length"), 3);
+      assert(await evaluate("Boolean(document.querySelector('.student-home-workspace a[href=\"/schedule/swap-groups\"]'))"));
+      profileType = "ADVISING"; profileStatus = "READY_FOR_STUDENT_REVIEW";
+    });
+    await check("Staff Home shows a recoverable load error and retries without leaving Home", async () => {
+      homeStudentsUnavailable = true;
+      await load("COORDINATOR", "/home"); await ready('.role-home-overview [role="alert"]');
+      assert.match(await evaluate("document.querySelector('.role-home-overview [role=alert]').textContent"), /temporarily unavailable/);
+      homeStudentsUnavailable = false; await click(".role-home-overview .admin-overview-state button"); await ready(".staff-home-table tbody tr");
+      assert.equal(await evaluate("location.pathname"), "/home");
+    });
     await check("Coordinator membership has its own workspace and preserves lookup/add/remove feedback", async () => {
       await load("COORDINATOR", "/coordinator/students"); await ready(".coordinator-table tbody tr");
       assert.equal(await evaluate("document.querySelectorAll('.directory-membership').length"), 0);
@@ -542,7 +590,9 @@ try {
     });
     await check("Bachelor-offering filters retain the selected academic-term context", async () => {
       await load("ADMINISTRATOR", "/admin/bachelor-offerings"); await ready(".filter-trigger");
+      await ready(`.filter-popover option[value="${oldTerm._id}"]`);
       await click(".filter-trigger"); await input(".filter-popover select", oldTerm._id); await click(".filter-popover-footer button");
+      for (let count = 0; count < 30 && !filterRequests.some(url => url.pathname.endsWith("/bachelor-offerings") && url.searchParams.get("academicTerm") === oldTerm._id); count++) await sleep(50);
       assert(filterRequests.some(url => url.pathname.endsWith("/bachelor-offerings") && url.searchParams.get("academicTerm") === oldTerm._id));
       assert.match(await evaluate("document.querySelector('.directory-toolbar').textContent"), /2025\/2026/);
     });

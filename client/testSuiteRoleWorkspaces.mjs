@@ -44,11 +44,13 @@ try {
     assert(markup.includes('href="/my/wallet"'));
     assert(!markup.includes('href="/schedule/swap-groups"'));
   });
-  check("advisor enters the advising-only student directory directly", () => {
-    assert.equal(getRoleStartPath("ADVISOR"), "/advising/students");
+  check("advisor starts on an overview with a route to the advising directory", () => {
+    assert.equal(getRoleStartPath("ADVISOR"), "/home");
+    assert(renderHome("ADVISOR").includes('href="/advising/students"'));
   });
-  check("coordinator enters the unified student directory directly", () => {
-    assert.equal(getRoleStartPath("COORDINATOR"), "/coordinator/students");
+  check("coordinator starts on an overview with a route to the unified directory", () => {
+    assert.equal(getRoleStartPath("COORDINATOR"), "/home");
+    assert(renderHome("COORDINATOR").includes('href="/coordinator/students"'));
   });
   check("administrator starts on a useful overview with real-data loading states", () => {
     assert.equal(getRoleStartPath("ADMINISTRATOR"), "/home");

@@ -5,6 +5,7 @@ import AppPageShell from "./AppPageShell";
 import StudentWorkflow from "./StudentWorkflow";
 import UiIcon from "../components/UiIcon";
 import AdminHomePage from "./AdminHomePage";
+import StaffHomePage from "./StaffHomePage";
 import "./studentWorkflow.css";
 
 function TaskList({ title, tasks, compact = false }) {
@@ -30,6 +31,7 @@ export default function HomePage() {
   const { user, studentProfile: profile, studentProfileLoading: loading, studentProfileError: message, refreshStudentProfile } = useAuth();
   const startPath = getRoleStartPath(user?.role);
   if (user?.role === "ADMINISTRATOR") return <AdminHomePage />;
+  if (["COORDINATOR", "ADVISOR"].includes(user?.role)) return <StaffHomePage />;
   if (startPath !== "/home") return <Navigate to={startPath} replace />;
 
   const student = profile?.student;
@@ -55,6 +57,7 @@ export default function HomePage() {
     <AppPageShell
       eyebrow="YOUR STUDIES"
       title={`Your semester, ${firstName}`}
+      welcome={{ label: "Your studies", greeting: student ? `${student.studentId} · ${student.major} · Semester ${student.currentSemester}${student.advisor ? ` · Advisor: ${student.advisor.fullName}` : isAdvising ? " · Advisor not assigned yet" : ""}` : undefined }}
       description="A clear next step. Everything you need for the semester."
       actions={<Link className="primary-button" to="/my/schedule">My schedule<UiIcon name="arrow" size={17} /></Link>}
       wide hideBack
@@ -62,7 +65,6 @@ export default function HomePage() {
       <>
           {loading ? <p className="admin-hint loading-indicator" role="status">Loading your semester…</p> : null}
           {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p><button className="secondary-button" type="button" onClick={refreshStudentProfile}>Try again</button></div> : null}
-          {student ? <div className="student-semester-line"><span>{student.studentId}</span><span>{student.major} · Semester {student.currentSemester}</span>{student.advisor ? <span>Advisor: {student.advisor.fullName}</span> : isAdvising ? <span>Advisor not assigned yet</span> : null}</div> : null}
           <div className={`student-home-workspace${isAdvising ? " is-advising" : ""}`}>
           {student ? <StudentWorkflow compact studentType={studentType} status={student.scheduleStatus} /> : null}
           <TaskList title="Academic tasks" tasks={studentTasks} />

@@ -298,3 +298,7 @@ Regression commands were run from `server`; lint/build from `client`. Temporary 
 - Real MongoDB persistence/transaction integration is unverified in this environment because DNS connection attempts failed. Controlled-model tests do not replace that verification.
 - Summary reads are read-only but do not claim a transactionally consistent snapshot across concurrent external schedule/payment writes; refresh retrieves current state.
 - Full workbook mapping is a production-path audit. Unrelated workflows, external email and payment gateways have not been exhaustively exercised.
+
+## UI checkpoint - stopped at user request (2026-11-10)
+
+Main transfer is committed as13fb1c0; initial UI/filter work as4a3d880. Later role-home and shared-header changes are saved as an unfinished checkpoint. Continue from [the UI handoff](docs/RESUME_UI_2026-11-10.md). Highest priority: redesign the rejected, stretched advisor-membership page, then verify adaptive Home density. Do not mark the visual design complete.

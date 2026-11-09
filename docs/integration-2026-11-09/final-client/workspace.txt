@@ -31,8 +31,8 @@ PASS Authentication surface /reset-password is not wrapped in the signed-in navi
 PASS Filters use a collapsed native disclosure with a named active count and preserved controls
 PASS Inactive filters omit the active-count badge and optional reset action
 PASS Filter reset and close controls cannot submit a parent form during presentation
-PASS COORDINATOR starts in its existing work queue without duplicate home navigation
-PASS ADVISOR starts in its existing work queue without duplicate home navigation
+PASS COORDINATOR starts on its overview with one Home entry and a separate directory
+PASS ADVISOR starts on its overview with one Home entry and a separate directory
 PASS Administrator retains a single Overview navigation entry for its restored home page
 PASS Normal-student home shows a three-step journey and only supported study tasks
 PASS Unprocessed normal-student home explains assignment without offering a premature swap

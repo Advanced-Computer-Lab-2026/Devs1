@@ -1,0 +1,35 @@
+.workspace-frame .workspace-welcome .admin-overview-greeting { margin: 0 0 5px; color: var(--ui-soft); font-size: 14px; }
+.workspace-frame .workspace-welcome h1 { margin: 0; color: var(--ui-text); font: 600 clamp(27px,2.5vw,33px)/1.2 "DM Sans","Segoe UI",sans-serif; letter-spacing: -.8px; }
+.role-workspace-columns { display: grid; grid-template-columns: minmax(0,1fr) 250px; grid-template-areas: "work shortcuts"; align-items: start; gap: 20px; }
+.role-workspace-primary { grid-area: work; min-width: 0; }
+.role-workspace-quick-access { grid-area: shortcuts; margin: 0; }
+.workspace-frame .role-workspace-quick-access h2 { font-size: 18px; margin: 0; }
+.role-workspace-quick-access ul { list-style: none; margin: 0; padding: 0 10px 10px; }
+.role-workspace-quick-access a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 10px; border-radius: 11px; color: var(--ui-soft); font-size: 14px; line-height: 1.5; text-decoration: none; transition: background 150ms,color 150ms; }
+.role-workspace-quick-access a svg:first-child { color: var(--ui-accent); flex: none; }
+.role-workspace-quick-access a svg:last-child { color: var(--ui-muted); margin-left: auto; flex: none; transition: transform 150ms; }
+.role-workspace-quick-access a:is(:hover,:focus-visible) { background: var(--ui-accent-soft); color: var(--ui-accent); }
+.role-workspace-quick-access a:is(:hover,:focus-visible) svg:last-child { transform: translateX(3px); }
+@media (max-width: 1100px) {
+  .role-workspace-columns { grid-template-columns: minmax(0,1fr); grid-template-areas: "shortcuts" "work"; gap: 18px; }
+  .role-workspace-quick-access ul { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+}
+@media (max-width: 650px) {
+  .role-workspace-quick-access ul { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .role-workspace-quick-access a { font-size: 13px; gap: 8px; }
+  .workspace-welcome .admin-overview-welcome { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .role-workspace-quick-access a, .role-workspace-quick-access a svg { transition: none; transform: none; } }
+
+.role-home-overview .role-workspace-primary { margin: 0; }
+.role-home-overview .staff-home-table { min-width: 520px; }
+.role-home-overview .admin-overview-cell-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.role-home-overview .admin-overview-section-heading { padding-block: 16px 12px; }
+.role-home-overview .admin-overview-counts { padding-bottom: 12px; }
+
+.role-home-overview .staff-home-table { table-layout: fixed; }
+.role-home-overview .staff-home-table th:first-child { width: 39%; }
+.role-home-overview .staff-home-table th:last-child { width: 15%; }
+.role-home-overview .staff-home-table tbody tr { height: 68px; }
+.role-home-overview .staff-home-table tbody :is(th,td) { padding-block: 10px; }
+.role-home-overview .staff-home-table strong, .role-home-overview .staff-home-table .admin-overview-cell-note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

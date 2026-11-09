@@ -1,5 +1,5 @@
+import PageHeadingFrame from "../components/PageHeadingFrame";
 import { Fragment, useState, useEffect, useMemo, useRef } from "react";
-import { Link } from "react-router-dom";
 import useDialogFocus from "../components/useDialogFocus";
 import {
   getCourses,
@@ -983,29 +983,7 @@ export default function CourseCataloguePage() {
       />
 
       {/* Header Banner */}
-      <div className="catalogue-header-row">
-        <div>
-          <Link to="/home" className="back-link">← Workspace</Link>
-          <h1 className="catalogue-title">Course catalogue</h1>
-          <p className="catalogue-subtitle">
-            Browse course records, credit hours and curriculum requirements.
-          </p>
-        </div>
-        {isAdmin && !modalOpen && (
-          <div className="catalogue-header-actions">
-            <button
-              type="button"
-              className="secondary-button import-course-header-btn"
-              onClick={() => setImportModalOpen(true)}
-            >
-              Import CSV
-            </button>
-            <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
-              + Add course
-            </button>
-          </div>
-        )}
-      </div>
+      <PageHeadingFrame eyebrow="Academic records" title="Course catalogue" description="Browse course records, credit hours and curriculum requirements." backTo="/home" actions={isAdmin && !modalOpen && <div className="catalogue-header-actions"><button type="button" className="secondary-button import-course-header-btn" onClick={() => setImportModalOpen(true)}>Import CSV</button><button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>+ Add course</button></div>} />
       <CourseImportModal
         isOpen={importModalOpen}
         onClose={() => setImportModalOpen(false)}

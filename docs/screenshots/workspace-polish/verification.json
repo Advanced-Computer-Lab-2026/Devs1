@@ -1,5 +1,5 @@
 {
-  "passed": 58,
+  "passed": 62,
   "scope": "full UI suite",
   "browser": "installed Microsoft Edge headless",
   "api": "isolated fixtures only; clipboard success/failure simulated",

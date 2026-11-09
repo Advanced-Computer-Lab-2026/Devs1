@@ -89,7 +89,7 @@ try {
     const markup = render();
     const links = navigation(markup);
     assert.equal(links.filter((entry) => entry.text === "Students").length, 1);
-    assert.equal(links.length, 11);
+    assert.equal(links.length, 12);
     includesLink(links, "/coordinator/advisors");
     ["/coordinator/students", "/coordinator/standard-schedules", "/advising/slot-change-requests", "/coordinator/extra-hours-requests", "/coordinator/mandatory-course-removal-requests", "/financial-records", "/coordinator/pending-work", "/coordinator/graduation-plans", "/schedule-history", "/coordinator/schedule-history"].forEach((to) => includesLink(links, to));
     excludesLink(links, "/advising/students");
@@ -297,11 +297,12 @@ try {
   });
 
   for (const role of ["COORDINATOR", "ADVISOR"]) {
-    check(`${role} starts in its existing work queue without duplicate home navigation`, () => {
+    check(`${role} starts on its overview with one Home entry and a separate directory`, () => {
       const links = navigation(render({ role }));
       includesLink(links, getRoleStartPath(role));
-      excludesLink(links, "/home");
-      assert.notEqual(getRoleStartPath(role), "/home");
+      assert.equal(links.filter(entry => entry.attributes.href === "/home").length, 1);
+      assert.equal(getRoleStartPath(role), "/home");
+      includesLink(links, role === "COORDINATOR" ? "/coordinator/students" : "/advising/students");
     });
   }
 
@@ -352,7 +353,7 @@ try {
   });
 
   check("Page shell provides an explicit fallback route without relying on browser history", () => {
-    const markup = render({ frame: false });
+    const markup = render({ frame: false, pathname: "/offline-details" });
     const back = elements(markup, "a").find((entry) => entry.attributes.class === "page-back-button");
     assert.equal(back?.attributes.href, "/home");
     assert.match(back.text, /Home/);
@@ -381,7 +382,7 @@ try {
   });
 
   check("Administrator shell explains restricted access without rendering protected children for other roles", () => {
-    const markup = render({ role: "ADVISOR", frame: false, Component: AdminPageShell,
+    const markup = render({ role: "ADVISOR", frame: false, pathname: "/admin/terms", Component: AdminPageShell,
       props: { title: "Academic terms", children: h("p", null, "Protected offline content") } });
     assert.equal(elements(markup, "h1")[0]?.text, "Access restricted");
     assert.ok(!text(markup).includes("Protected offline content"));
