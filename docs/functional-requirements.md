@@ -644,7 +644,7 @@ Each entry below records one non-empty cell at its original Excel coordinate. Fo
 | `B93` | 89 |  | n |  |  |
 | `C93` | Advising Student |  | s |  |  |
 | `D93` | confirm that the approved extra-hours amount will be added to my next university installment |  | s |  |  |
-| `E93` | Confirmation creates an outstanding deferred charge linked to the next installment and immediately activates the approved hours and courses. The amount must not also be charged to the wallet or gateway. |  | s |  |  |
+| `E93` | Confirmation records an outstanding deferred charge and immediately activates the approved hours and courses. If an upcoming installment exists, link the charge to the earliest one; otherwise, retain it as unassigned and add it automatically to the student's first upcoming installment when that installment is created. The amount must not also be charged to the wallet or gateway. |  | s |  |  |
 | `F93` | 2 |  | n |  |  |
 | `G93` | 2 |  | n |  |  |
 | `A94` | 93 |  | n |  |  |

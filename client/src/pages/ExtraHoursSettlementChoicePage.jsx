@@ -144,7 +144,9 @@ export default function ExtraHoursSettlementChoicePage() {
       setHistoryRefreshVersion((current) => current + 1);
       setFeedback({
         type: "success",
-        text: `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`,
+        text: installment
+          ? `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`
+          : `EGP ${Number(amount).toLocaleString("en-US")} was recorded and will be added to your next installment when it is created. Your approved extra hours are active.`,
       });
     } catch (error) {
       setFeedback({

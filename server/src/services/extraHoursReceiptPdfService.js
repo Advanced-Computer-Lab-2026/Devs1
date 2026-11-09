@@ -48,8 +48,10 @@ const renderExtraHoursReceiptPdf = (receipt) => new Promise((resolve, reject) =>
         .text("This receipt records the original payment. The current request status is Refunded.");
     }
   } else {
-    field("Related installment", receipt.installment?.reference);
-    field("Installment due date", cairoDateTime(receipt.installment?.dueDate));
+    field("Related installment", receipt.installment?.reference || "Pending installment creation");
+    field("Installment due date", receipt.installment?.dueDate
+      ? cairoDateTime(receipt.installment.dueDate)
+      : "Assigned when the installment is created");
     field("Confirmation date", cairoDateTime(receipt.confirmedAt));
     field("Deferred charge status", receipt.deferredChargeStatus);
     document.font("Helvetica-Bold").fontSize(10).fillColor(navy)

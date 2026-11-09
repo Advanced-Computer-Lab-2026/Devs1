@@ -8,8 +8,8 @@ const availableFinancialActions = (record, request) => {
       (!request.settlementOption || request.settlementOption === record.settlementOption)) return ["REFUND"];
   if (record.recordType === "DEFERRED_CHARGE" && record.status === "OUTSTANDING" && record.settlementOption === "DEFERRED" &&
       request.settlementStatus === "DEFERRED_TO_NEXT_INSTALLMENT" && request.deferredCharge?.status === "OUTSTANDING" &&
-      request.deferredCharge.amount === record.amount && record.deferredChargeReference &&
-      request.deferredCharge.installmentReference === record.deferredChargeReference) return ["CANCEL_DEFERRED"];
+      request.deferredCharge.amount === record.amount &&
+      (request.deferredCharge.installmentReference || null) === (record.deferredChargeReference || null)) return ["CANCEL_DEFERRED"];
   return [];
 };
 

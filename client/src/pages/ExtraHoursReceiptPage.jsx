@@ -108,8 +108,10 @@ export default function ExtraHoursReceiptPage() {
             <div><dt>Transaction reference</dt><dd className="extra-hours-receipt-reference">{receipt.transactionReference || "Unavailable"}</dd></div>
             <div><dt>Payment date</dt><dd>{dateTime(receipt.paidAt)}</dd></div>
           </> : <>
-            <div><dt>Related installment</dt><dd>{receipt.installment?.reference || "Unavailable"}</dd></div>
-            <div><dt>Installment due date</dt><dd>{dateTime(receipt.installment?.dueDate)}</dd></div>
+            <div><dt>Related installment</dt><dd>{receipt.installment?.reference || "Pending installment creation"}</dd></div>
+            <div><dt>Installment due date</dt><dd>{receipt.installment?.dueDate
+              ? dateTime(receipt.installment.dueDate)
+              : "Assigned when the installment is created"}</dd></div>
             <div><dt>Confirmation date</dt><dd>{dateTime(receipt.confirmedAt)}</dd></div>
             <div><dt>Deferred charge status</dt><dd>{receipt.deferredChargeStatus || "Unavailable"}</dd></div>
           </>}

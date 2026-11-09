@@ -56,7 +56,9 @@ const confirmMyExtraHoursDeferredCharge = async (req, res) => {
   try {
     const deferredCharge = await confirmExtraHoursDeferredCharge(req.user, req.params.requestId);
     return res.status(200).json({
-      message: "The deferred charge was added to your next university installment and your approved extra hours are active.",
+      message: deferredCharge.installment
+        ? "The deferred charge was added to your next university installment and your approved extra hours are active."
+        : "The deferred charge is recorded and will be added to your next university installment when it is created. Your approved extra hours are active.",
       deferredCharge,
     });
   } catch (error) {

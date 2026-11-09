@@ -183,10 +183,10 @@ const loadHistory = async (student, viewer) => {
       String(charge.financialRecord) === String(deferredRecord?._id) &&
       charge.amount === deferredRecord?.amount);
     const confirmationDate = request.deferredCharge?.confirmedAt || deferredRecord?.relevantDate;
-    const hasDeferredConfirmation = Boolean(deferredRecord && installment && linkedCharge &&
-      installment.dueDate && installmentReference && confirmationDate &&
-      (request.totalCost == null || deferredRecord.amount === request.totalCost) &&
-      (request.deferredCharge?.amount == null || deferredRecord.amount === request.deferredCharge.amount));
+    const validDeferredAmount = (request.totalCost == null || deferredRecord?.amount === request.totalCost) &&
+      (request.deferredCharge?.amount == null || deferredRecord?.amount === request.deferredCharge.amount);
+    const hasDeferredConfirmation = Boolean(deferredRecord && confirmationDate && validDeferredAmount &&
+      (!installmentReference || (installment && linkedCharge && installment.dueDate)));
     const isDeferredRequest = request.settlementOption === "DEFERRED" ||
       request.settlementStatus === "DEFERRED_TO_NEXT_INSTALLMENT" ||
       (request.deferredCharge?.confirmedAt && request.deferredCharge?.status);

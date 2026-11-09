@@ -1,7 +1,7 @@
 {
   "database": "devs1_week1_manual",
   "uri": "mongodb://127.0.0.1:27028/devs1_week1_manual?replicaSet=testset",
-  "dbPath": "C:\\Users\\UTILIS~1\\AppData\\Local\\Temp\\devs1-week1-manual-v1",
+  "dbPath": "C:\\Users\\omare\\AppData\\Local\\Temp\\devs1-week1-manual-v1",
   "ui": "http://127.0.0.1:5174",
   "api": "http://127.0.0.1:5101",
   "password": "Week1Test123!",
@@ -47,95 +47,102 @@
       "studentId": "98-10003",
       "studentObjectId": "aba7a249da121e37d07e8e3f"
     },
+    "swap-option": {
+      "email": "week1.swap-option@student.guc.edu.eg",
+      "role": "STUDENT",
+      "userId": "dc8a3f0de21a803bd887cc69",
+      "studentId": "98-10004",
+      "studentObjectId": "87d2ffe11bb704fa2247de2f"
+    },
     "swap-same": {
       "email": "week1.swap-same@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "28c0b28d325b42e92f46c5d2",
-      "studentId": "98-10004",
+      "studentId": "98-10005",
       "studentObjectId": "56f23bce24b09d5c01af160e"
     },
     "swap-mismatch": {
       "email": "week1.swap-mismatch@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "2b979c9f934e504d3b8e9167",
-      "studentId": "98-10005",
+      "studentId": "98-10006",
       "studentObjectId": "36ff0be20bc10b77f219832a"
     },
     "swap-draft": {
       "email": "week1.swap-draft@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "4a8e4c188243dbf333e73219",
-      "studentId": "98-10006",
+      "studentId": "98-10007",
       "studentObjectId": "1843629515e364968f219182"
     },
     "swap-old": {
       "email": "week1.swap-old@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "43140d0232de5fdf7e364ba6",
-      "studentId": "98-10007",
+      "studentId": "98-10008",
       "studentObjectId": "7dc59b5a95d98bf73059dc02"
     },
     "remove": {
       "email": "week1.remove@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "0a4714f8a699cb6a2ef34668",
-      "studentId": "98-10008",
+      "studentId": "98-10009",
       "studentObjectId": "41a5e8d0aa3bc1d7d967434a"
     },
     "remove-coordinator": {
       "email": "week1.remove-coordinator@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "ed03b13fd0747a5292991c2e",
-      "studentId": "98-10009",
+      "studentId": "98-10010",
       "studentObjectId": "25bb1248f1e7ac47227fd149"
     },
     "extra": {
       "email": "week1.extra@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "f8e6a9455eece946cd59c139",
-      "studentId": "98-10010",
+      "studentId": "98-10011",
       "studentObjectId": "818fbecb34d1c3564835a375"
     },
     "repeat": {
       "email": "week1.repeat@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "a68252e1fe044ed9348cefe2",
-      "studentId": "98-10011",
+      "studentId": "98-10012",
       "studentObjectId": "8a6f0a5e19277da5470fbaf4"
     },
     "graduate": {
       "email": "week1.graduate@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "543cfc48a735d8b81ba345ad",
-      "studentId": "98-10012",
+      "studentId": "98-10013",
       "studentObjectId": "cc1048766734cc073deae96e"
     },
     "probation": {
       "email": "week1.probation@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "f07b39708081fe608844f07e",
-      "studentId": "98-10013",
+      "studentId": "98-10014",
       "studentObjectId": "c0729db4b2a9757de087f721"
     },
     "reject": {
       "email": "week1.reject@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "ab8f0f9a12ed98cd9dc69db4",
-      "studentId": "98-10014",
+      "studentId": "98-10015",
       "studentObjectId": "3208fc43e119a573ff12dcfb"
     },
     "ui-extra": {
       "email": "week1.ui-extra@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "08df15e4330226dfead84975",
-      "studentId": "98-10015",
+      "studentId": "98-10016",
       "studentObjectId": "01bc02bc9aecc5bc9481e364"
     },
     "ui-remove": {
       "email": "week1.ui-remove@student.guc.edu.eg",
       "role": "STUDENT",
       "userId": "6b7bf0530060ff66d4f931a4",
-      "studentId": "98-10016",
+      "studentId": "98-10017",
       "studentObjectId": "f12fb53fd19f32ba7ccbb347"
     }
   },
@@ -219,6 +226,7 @@
     "swap-a": "898507fd1cc02c72c1022d97",
     "swap-b": "a5fd4ec60c5485b4a28e31fb",
     "swap-c": "aa579e4e86855a56ee96961f",
+    "swap-option": "9453103e6f580555906957a5",
     "swap-same": "609d436474af322e23fc0d74",
     "swap-mismatch": "28f9e4661232a3fba6bd2e05",
     "swap-draft": "2eaa89bed4930ffec484992c",

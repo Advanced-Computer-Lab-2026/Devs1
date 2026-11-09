@@ -90,7 +90,10 @@ export default function PaymentHistoryPage() {
                   <td>{record.date ? formatDateTime(record.date) : "Unavailable"}</td>
                   <td>{termLabel(record.relatedRequest?.academicTerm) || "Unavailable"}</td>
                   <td className="payment-history-reference">{record.relatedRequest?.id || "Unavailable"}</td>
-                  <td className="payment-history-reference">{record.reference || "—"}</td>
+                  <td className="payment-history-reference">{record.reference ||
+                    (record.status === "OUTSTANDING" && record.settlementOption === "DEFERRED"
+                      ? "Pending installment creation"
+                      : "—")}</td>
                   {paymentsActive ? <td>{LABELS[record.recordType] || record.recordType}</td> : null}
                   <td className="payment-history-amount">{currency(record.amount)}</td>
                   <td>{LABELS[record.settlementOption] || record.settlementOption}</td>

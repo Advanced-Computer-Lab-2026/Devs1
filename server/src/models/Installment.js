@@ -100,4 +100,31 @@ installmentSchema.pre("validate", function () {
   this.totalAmount = Number(this.baseAmount || 0) + this.deferredChargeTotal;
 });
 
+// Deferred charges confirmed before any installment exists are attached to
+// the first upcoming installment as soon as one is created.
+installmentSchema.pre("save", function () {
+  this.$locals.wasNewForDeferredCharges = this.isNew;
+});
+
+installmentSchema.post("save", async function () {
+  if (!this.$locals.wasNewForDeferredCharges) return;
+  this.$locals.wasNewForDeferredCharges = false;
+
+  const { assignPendingDeferredCharges } = require("../services/deferredChargeInstallmentService");
+  const session = this.$session();
+  if (session?.inTransaction()) {
+    await assignPendingDeferredCharges(this.student, session);
+    return;
+  }
+
+  const assignmentSession = await mongoose.startSession();
+  try {
+    await assignmentSession.withTransaction(async () => {
+      await assignPendingDeferredCharges(this.student, assignmentSession);
+    });
+  } finally {
+    await assignmentSession.endSession();
+  }
+});
+
 module.exports = mongoose.model("Installment", installmentSchema);

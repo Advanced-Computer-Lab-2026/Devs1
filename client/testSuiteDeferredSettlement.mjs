@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer } from "vite";
 
-export async function runDeferredSettlementUi({ baseUrl, user, token, requestId, check }) {
+export async function runDeferredSettlementUi({ baseUrl, user, token, requestId, pendingInstallmentAssignment = false, check }) {
   const moduleName = process.env.REQ9496_PLAYWRIGHT_MODULE || "playwright";
   const imported = await import(path.isAbsolute(moduleName) ? pathToFileURL(moduleName).href : moduleName);
   const { chromium } = imported.default || imported;
@@ -42,7 +42,10 @@ export async function runDeferredSettlementUi({ baseUrl, user, token, requestId,
       const confirm = card.getByRole("button", { name: /Confirm EGP 1,600 on next installment/ });
       await confirm.waitFor();
       await confirm.click();
-      await page.getByRole("status").filter({ hasText: /was added to installment INST-/ }).waitFor();
+      const confirmation = pendingInstallmentAssignment
+        ? /was recorded and will be added to your next installment when it is created/
+        : /was added to installment INST-/;
+      await page.getByRole("status").filter({ hasText: confirmation }).waitFor();
       const receiptLink = page.locator(`.extra-hours-history-card a[href="/my/extra-hours-requests/${requestId}/receipt"]`);
       await receiptLink.waitFor();
       await assert.doesNotReject(() => receiptLink.getByText("View deferred-payment confirmation", { exact: true }).waitFor());
