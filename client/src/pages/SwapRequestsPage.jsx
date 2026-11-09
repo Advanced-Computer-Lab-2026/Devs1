@@ -89,7 +89,7 @@ function HistoryRequestCard({ request, activeTermId, pendingRequestId, onWithdra
       </div>
       <p className="admin-hint">
         {request.completedByMe
-          ? "You accepted this request."
+          ? "You completed this request."
           : request.withdrawnForMe
             ? "Your outcome: No longer available. Another selected schedule was accepted first, so your option can no longer be completed. The overall request was completed."
             : request.affectedByRequest
