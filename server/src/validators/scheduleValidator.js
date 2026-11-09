@@ -11,9 +11,12 @@ const swapRequestBodySchema = Joi.object({
   desiredGroupNumbers: Joi.array()
     .items(Joi.number().integer().min(1).max(999).required())
     .min(1)
-    .unique()
-    .required(),
-}).required();
+    .unique(),
+  desiredTemplateIds: Joi.array()
+    .items(objectId.required())
+    .min(1)
+    .unique(),
+}).xor("desiredGroupNumbers", "desiredTemplateIds").required();
 const swapRequestParamsSchema = Joi.object({
   requestId: objectId.required(),
 }).required();

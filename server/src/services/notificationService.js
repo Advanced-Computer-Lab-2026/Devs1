@@ -340,6 +340,8 @@ const notifyStudentOnOpenSwap = async ({
   requestId,
   groupNumber,
   desiredGroups = [],
+  sourceOptionLabel,
+  desiredOptionLabels = [],
 }) => {
   const recipient = await resolveStudentRecipient({
     studentUserId,
@@ -353,8 +355,8 @@ const notifyStudentOnOpenSwap = async ({
   return createNotification({
     recipient,
     type: "SWAP_REQUEST_OPEN",
-    title: "Group Schedule Swap Request Opened",
-    message: `Your schedule swap request from group ${groupNumber} to group(s) ${desiredStr} is now open.`,
+    title: "Schedule Swap Request Opened",
+    message: `Your schedule swap request from ${sourceOptionLabel || `Lecture ${groupNumber}`} to ${desiredOptionLabels.length ? desiredOptionLabels.join(" or ") : `lecture(s) ${desiredStr}`} is now open.`,
     channels: ["IN_APP"],
     relatedEntity: requestId
       ? { entityType: "WholeScheduleSwapRequest", entityId: requestId }
@@ -372,6 +374,8 @@ const notifyStudentOnCompletedSwap = async ({
   oldGroupNumber,
   newGroupNumber,
   requestId,
+  oldOptionLabel,
+  newOptionLabel,
 }) => {
   const recipient = await resolveStudentRecipient({
     studentUserId,
@@ -384,12 +388,25 @@ const notifyStudentOnCompletedSwap = async ({
   return createNotification({
     recipient,
     type: "SWAP_REQUEST_COMPLETED",
-    title: "Group Schedule Swap Completed",
-    message: `Your group schedule swap has been completed! Your assigned group changed from ${oldGroupNumber} to ${newGroupNumber}.`,
+    title: "Schedule Swap Completed",
+    message: `Your whole-schedule swap was completed. Your schedule changed from ${oldOptionLabel || `Lecture ${oldGroupNumber}`} to ${newOptionLabel || `Lecture ${newGroupNumber}`}.`,
     channels: ["IN_APP"],
     relatedEntity: requestId
       ? { entityType: "WholeScheduleSwapRequest", entityId: requestId }
       : undefined,
+  });
+};
+
+const notifyStudentOnSwapEvent = async ({ studentObjectId, requestId, type, title, message }) => {
+  const recipient = await resolveStudentRecipient({ studentObjectId, requiredStudentType: "NORMAL" });
+  if (!recipient) return null;
+  return createNotification({
+    recipient,
+    type,
+    title,
+    message,
+    channels: ["IN_APP"],
+    relatedEntity: requestId ? { entityType: "WholeScheduleSwapRequest", entityId: requestId } : undefined,
   });
 };
 
@@ -727,6 +744,7 @@ module.exports = {
   notifyCoordinatorsOnFinancialReversal,
   notifyStudentOnOpenSwap,
   notifyStudentOnCompletedSwap,
+  notifyStudentOnSwapEvent,
   notifyStudentOnAdvisingReview,
   notifyStudentOnSlotChangeDecision,
   notifyStudentOnScheduleProcessed,

@@ -4,12 +4,14 @@ import { getMyProfile } from "../api/profileApi";
 import { useAuth } from "../context/useAuth";
 import AdminHomePage from "./AdminHomePage";
 import BrandMark from "../components/BrandMark";
+import api from "../api/axios";
 
 export default function HomePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [studentType, setStudentType] = useState(user?.studentType || null);
+  const [newNotificationCount, setNewNotificationCount] = useState(0);
 
   useEffect(() => {
     if (user?.role === "STUDENT" && !user?.studentType) {
@@ -20,6 +22,16 @@ export default function HomePage() {
         })
         .catch(() => {});
     }
+  }, [user]);
+
+  useEffect(() => {
+    const key = `notifications:last-opened:${user?.id || user?._id || user?.email}`;
+    const lastOpened = Number(localStorage.getItem(key) || 0);
+    api.get("/api/notifications").then(({ data }) => {
+      setNewNotificationCount((data.notifications || []).filter((notification) =>
+        new Date(notification.createdAt).getTime() > lastOpened
+      ).length);
+    }).catch(() => {});
   }, [user]);
 
   const effectiveStudentType = user?.studentType || studentType;
@@ -43,6 +55,10 @@ export default function HomePage() {
         <button className={`primary-button logout-button${loading ? " loading-button" : ""}`} type="button" onClick={handleLogout} disabled={loading}>
           <span aria-hidden="true">←</span>{loading ? "Logging out..." : "Log out"}
         </button>
+        <Link to="/notifications" aria-label={`${newNotificationCount} new notifications`} style={{ position: "relative", fontSize: "1.5rem", textDecoration: "none" }}>
+          <span aria-hidden="true">🔔</span>
+          {newNotificationCount > 0 ? <span style={{ position: "absolute", top: "-0.55rem", right: "-0.75rem", minWidth: "1.25rem", height: "1.25rem", padding: "0 0.25rem", borderRadius: "999px", background: "#b42318", color: "white", fontSize: "0.75rem", lineHeight: "1.25rem", textAlign: "center" }}>{newNotificationCount > 99 ? "99+" : newNotificationCount}</span> : null}
+        </Link>
         <div className="home-brand">
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>

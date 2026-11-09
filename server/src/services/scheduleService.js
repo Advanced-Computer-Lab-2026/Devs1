@@ -13,6 +13,7 @@ const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const {
   notifyStudentOnOpenSwap,
   notifyStudentOnCompletedSwap,
+  notifyStudentOnSwapEvent,
 } = require("./notificationService");
 
 const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
@@ -27,6 +28,34 @@ const withSession = (query, session) => (session ? query.session(session) : quer
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const groupBelongsToMajor = (group, major) => !group.major || group.major === major;
+const getTemplateLectureGroupNumber = (template) => {
+  const lectureGroupNumbers = [
+    ...new Set(
+      (template.courses || [])
+        .map((entry) => Number(entry.lectureGroupNumber))
+        .filter((groupNumber) => Number.isInteger(groupNumber))
+    ),
+  ];
+  return lectureGroupNumbers.length === 1 ? lectureGroupNumbers[0] : null;
+};
+const sameLectureAndTutorialAssignments = (left, right) => {
+  const leftEntries = new Map(
+    (left.courses || []).map((entry) => [
+      String(entry.course),
+      `${entry.lectureGroupNumber ?? ""}|${entry.tutorialGroupNumber ?? ""}`,
+    ])
+  );
+  const rightEntries = new Map(
+    (right.courses || []).map((entry) => [
+      String(entry.course),
+      `${entry.lectureGroupNumber ?? ""}|${entry.tutorialGroupNumber ?? ""}`,
+    ])
+  );
+  return (
+    leftEntries.size === rightEntries.size &&
+    [...leftEntries].every(([course, assignment]) => rightEntries.get(course) === assignment)
+  );
+};
 
 const activityGroupNumbers = (entry, group, type, groups) => {
   const pairedTutorial = (groups || []).find(
@@ -767,7 +796,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
         ).lean()
       : null;
     if (currentTemplate) {
-      currentGroupNumber = currentTemplate.groupNumber;
+      currentGroupNumber = getTemplateLectureGroupNumber(currentTemplate);
     }
   }
 
@@ -796,6 +825,26 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     semester: student.currentSemester,
     publicationStatus: "PUBLISHED",
   }).lean();
+
+  // A whole-schedule swap needs a real counterpart. Published templates that
+  // are not currently assigned to another normal student's processed standard
+  // schedule remain valid administrative templates, but are not actionable
+  // swap destinations.
+  const eligibleCounterparts = await Student.find({
+    _id: { $ne: student._id },
+    studentType: "NORMAL",
+    enrollmentStatus: "ACTIVE",
+  }).select("_id").lean();
+  const assignedSchedules = await Schedule.find({
+    academicTerm: currentTerm._id,
+    student: { $in: eligibleCounterparts.map((counterpart) => counterpart._id) },
+    scheduleType: "STANDARD",
+    status: "PROCESSED",
+    standardScheduleTemplate: { $ne: null },
+  }).select("standardScheduleTemplate").lean();
+  const assignedTemplateIds = new Set(
+    assignedSchedules.map((schedule) => String(schedule.standardScheduleTemplate))
+  );
 
   const templateCourseIds = allTemplates.flatMap((template) =>
     template.courses.map((entry) => String(entry.course))
@@ -834,7 +883,12 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     if (currentTemplate && String(template._id) === String(currentTemplate._id)) {
       continue;
     }
-    if (currentGroupNumber !== null && Number(template.groupNumber) === Number(currentGroupNumber)) {
+    if (!assignedTemplateIds.has(String(template._id))) continue;
+    const templateLectureGroupNumber = getTemplateLectureGroupNumber(template);
+    if (
+      templateLectureGroupNumber === null ||
+      sameLectureAndTutorialAssignments(currentTemplate, template)
+    ) {
       continue;
     }
 
@@ -1006,7 +1060,8 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
 
     eligibleGroups.push({
       templateId: String(template._id),
-      groupNumber: template.groupNumber,
+      groupNumber: getTemplateLectureGroupNumber(template),
+      lectureGroupNumber: getTemplateLectureGroupNumber(template),
       studyGroup: template.studyGroup,
       coursesCount: template.courses.length,
       registeredCreditHours: template.registeredCreditHours,
@@ -1028,6 +1083,32 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     return JSON.stringify(a.selectedGroups).localeCompare(JSON.stringify(b.selectedGroups));
   });
 
+  // Collapse duplicate templates with the same complete component assignment
+  // into one selectable option. Every holder of any compatible template will
+  // still receive the request.
+  const distinctEligibleGroups = [];
+  const optionBySignature = new Map();
+  for (const group of eligibleGroups) {
+    const signature = JSON.stringify(
+      group.selectedGroups
+        .map((selection) => ({
+          courseCode: selection.courseCode,
+          lectureGroupNumber: selection.lectureGroupNumber,
+          tutorialGroupNumber: selection.tutorialGroupNumber,
+          labGroupNumber: selection.labGroupNumber,
+        }))
+        .sort((left, right) => left.courseCode.localeCompare(right.courseCode))
+    );
+    const existing = optionBySignature.get(signature);
+    if (existing) {
+      existing.compatibleTemplateIds.push(group.templateId);
+      continue;
+    }
+    const option = { ...group, compatibleTemplateIds: [group.templateId] };
+    optionBySignature.set(signature, option);
+    distinctEligibleGroups.push(option);
+  }
+
   return {
     studentId: String(student._id),
     studentGucId: student.studentId,
@@ -1040,7 +1121,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     currentScheduleType: currentSchedule.scheduleType,
     currentGroupNumber,
     studentCourseCodeSet: currentCourseCodes,
-    eligibleGroups,
+    eligibleGroups: distinctEligibleGroups,
   };
 };
 
@@ -1099,7 +1180,9 @@ const getProcessedStandardSwapContext = async (student, term, session) => {
   );
   if (courses.length !== uniqueScheduleIds.length) return null;
   const courseCodes = courses.map((course) => String(course.code).trim().toUpperCase()).sort();
-  return { student, schedule, template, groupNumber: Number(template.groupNumber), courseCodes };
+  const groupNumber = getTemplateLectureGroupNumber(template);
+  if (groupNumber === null) return null;
+  return { student, schedule, template, groupNumber, courseCodes };
 };
 
 const buildSwapScheduleView = async (context) => {
@@ -1107,9 +1190,12 @@ const buildSwapScheduleView = async (context) => {
   return buildWeeklySchedule(context.schedule);
 };
 
-const snapshotScheduleEntries = async (schedule) => {
+const snapshotScheduleEntries = async (schedule, session = null) => {
   const ids = [...new Set(schedule.entries.map((entry) => String(entry.course)))];
-  const courses = await Course.find({ _id: { $in: ids } }).select("code name").lean();
+  const courses = await withSession(
+    Course.find({ _id: { $in: ids } }).select("code name").lean(),
+    session
+  );
   const courseMap = new Map(courses.map((course) => [String(course._id), course]));
   if (courses.length !== ids.length) throw httpError(409, "A scheduled course is no longer available.");
   return schedule.entries.map((entry) => {
@@ -1145,14 +1231,33 @@ const scheduleEntriesMatchSnapshot = (snapshot, entries) => {
     snapshotSignatures.every((value, index) => value === currentSignatures[index]);
 };
 
+const scheduleOptionLabel = (entries, groupNumber) => {
+  const lectures = [...new Set((entries || []).map((entry) => entry.lectureGroupNumber).filter(Boolean))];
+  const tutorials = [...new Set((entries || []).map((entry) => entry.tutorialGroupNumber).filter(Boolean))];
+  return `${lectures.length === 1 ? `Lecture ${lectures[0]}` : `Lecture ${groupNumber}`}${tutorials.length === 1 ? ` · Tutorial ${tutorials[0]}` : ""}`;
+};
+
+const getNormalStudentHolders = async (templateIds, academicTerm, excludedStudentIds = []) => {
+  const schedules = await Schedule.find({
+    academicTerm,
+    scheduleType: "STANDARD",
+    status: "PROCESSED",
+    standardScheduleTemplate: { $in: templateIds },
+    student: { $nin: excludedStudentIds },
+  }).select("student").lean();
+  const students = await Student.find({
+    _id: { $in: schedules.map((schedule) => schedule.student) },
+    studentType: "NORMAL",
+    enrollmentStatus: "ACTIVE",
+  }).select("_id").lean();
+  return students.map((candidate) => candidate._id);
+};
+
 const createSwapRequest = async (viewer, data) => {
   const student = await requireNormalStudent(viewer);
   const currentTerm = await getCurrentActiveAcademicTerm();
   if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
   ensureSwapDeadlineOpen(currentTerm);
-
-  const desiredGroupNumbers = [...new Set(data.desiredGroupNumbers.map(Number))].sort((a, b) => a - b);
-  if (!desiredGroupNumbers.length) throw httpError(400, "Select at least one desired group.");
 
   const existingOpenRequest = await WholeScheduleSwapRequest.findOne({ requester: student._id, status: "OPEN" }).lean();
   if (existingOpenRequest) throw httpError(409, "You already have an active whole-schedule swap request.");
@@ -1161,8 +1266,20 @@ const createSwapRequest = async (viewer, data) => {
   if (!context) throw httpError(409, "A processed standard schedule is required to submit a swap request.");
 
   const eligible = await getEligibleSwapGroups(viewer);
+  const requestedTemplateIds = (data.desiredTemplateIds || []).map(String);
+  const selectedEligibleTemplates = requestedTemplateIds.length
+    ? eligible.eligibleGroups.filter((group) => requestedTemplateIds.includes(String(group.templateId)))
+    : eligible.eligibleGroups.filter((group) =>
+      (data.desiredGroupNumbers || []).map(Number).includes(Number(group.groupNumber))
+    );
+  if (requestedTemplateIds.length && selectedEligibleTemplates.length !== requestedTemplateIds.length) {
+    throw httpError(400, "One or more selected destination schedules are not eligible for your current schedule.");
+  }
+  const desiredGroupNumbers = [...new Set(selectedEligibleTemplates.map((group) => Number(group.groupNumber)))]
+    .sort((a, b) => a - b);
+  if (!desiredGroupNumbers.length) throw httpError(400, "Select at least one eligible destination schedule.");
   const eligibleGroupNumbers = new Set(
-    eligible.eligibleGroups.map((group) => Number(group.groupNumber)).filter((group) => group !== context.groupNumber)
+    eligible.eligibleGroups.map((group) => Number(group.groupNumber))
   );
   const invalidGroups = desiredGroupNumbers.filter((group) => !eligibleGroupNumbers.has(group));
   if (invalidGroups.length) {
@@ -1170,6 +1287,31 @@ const createSwapRequest = async (viewer, data) => {
   }
 
   const currentScheduleSnapshot = await snapshotScheduleEntries(context.schedule);
+  const desiredScheduleSnapshots = [];
+  const selectedTemplateIds = [...new Set(selectedEligibleTemplates.map((group) => group.templateId))];
+  const selectedTemplates = await StandardScheduleTemplate.find({
+    _id: { $in: selectedTemplateIds },
+    academicTerm: currentTerm._id,
+    publicationStatus: "PUBLISHED",
+  }).lean();
+  for (const template of selectedTemplates) {
+    const groupNumber = getTemplateLectureGroupNumber(template);
+    if (groupNumber === null || !desiredGroupNumbers.includes(groupNumber)) continue;
+    desiredScheduleSnapshots.push({
+      groupNumber,
+      template: template._id,
+      compatibleTemplates: selectedEligibleTemplates.find((group) =>
+        String(group.templateId) === String(template._id)
+      )?.compatibleTemplateIds || [template._id],
+      entries: await snapshotScheduleEntries({ entries: template.courses }),
+      status: "OPEN",
+    });
+  }
+  if (desiredGroupNumbers.some((group) =>
+    !desiredScheduleSnapshots.some((snapshot) => snapshot.groupNumber === group)
+  )) {
+    throw httpError(409, "A selected destination schedule is no longer available. Reload the eligible groups.");
+  }
   try {
     const request = await WholeScheduleSwapRequest.create({
       requester: student._id,
@@ -1178,6 +1320,7 @@ const createSwapRequest = async (viewer, data) => {
       currentGroupNumber: context.groupNumber,
       desiredGroupNumbers,
       currentScheduleSnapshot,
+      desiredScheduleSnapshots,
       status: "OPEN",
       submittedAt: new Date(),
     });
@@ -1190,7 +1333,21 @@ const createSwapRequest = async (viewer, data) => {
         requestId: request._id,
         groupNumber: request.currentGroupNumber,
         desiredGroups: request.desiredGroupNumbers,
+        sourceOptionLabel: scheduleOptionLabel(currentScheduleSnapshot, context.groupNumber),
+        desiredOptionLabels: desiredScheduleSnapshots.map((option) => scheduleOptionLabel(option.entries, option.groupNumber)),
       });
+      const receiverIds = await getNormalStudentHolders(
+        desiredScheduleSnapshots.flatMap((option) => option.compatibleTemplates),
+        currentTerm._id,
+        [student._id]
+      );
+      await Promise.all(receiverIds.map((studentObjectId) => notifyStudentOnSwapEvent({
+        studentObjectId,
+        requestId: request._id,
+        type: "SWAP_REQUEST_RECEIVED",
+        title: "New Schedule Swap Request",
+        message: `A new whole-schedule swap request selected ${desiredScheduleSnapshots.map((option) => scheduleOptionLabel(option.entries, option.groupNumber)).join(" or ")} and is available to complete.`,
+      })));
     } catch (notifErr) {
       console.error("Failed to notify student on open swap:", notifErr);
     }
@@ -1200,6 +1357,7 @@ const createSwapRequest = async (viewer, data) => {
       status: request.status,
       currentGroupNumber: request.currentGroupNumber,
       desiredGroupNumbers: request.desiredGroupNumbers,
+      desiredTemplateIds: request.desiredScheduleSnapshots.map((snapshot) => String(snapshot.template)),
       submittedAt: request.submittedAt,
       academicTerm: { id: String(currentTerm._id), academicYear: currentTerm.academicYear, season: currentTerm.season },
     };
@@ -1215,6 +1373,7 @@ const completeSwapRequest = async (viewer, requestId) => {
   let result;
   let deadlineFailure = null;
   let requesterStudentId = null;
+  let nonWinningStudentIds = [];
   try {
     await session.withTransaction(async () => {
       const term = await getCurrentActiveAcademicTerm();
@@ -1248,15 +1407,26 @@ const completeSwapRequest = async (viewer, requestId) => {
       if (!scheduleEntriesMatchSnapshot(request.currentScheduleSnapshot, requesterContext.schedule.entries)) {
         throw httpError(409, "The requester's course or component assignments changed after the request was submitted.");
       }
-      if (!request.desiredGroupNumbers.includes(completingContext.groupNumber)) {
-        throw httpError(403, "Your current group is not one of this requester's desired groups.");
-      }
       if (!sameCourseCodeSet(requesterContext.courseCodes, completingContext.courseCodes)) {
         throw httpError(409, "The students' registered course-code sets no longer match exactly.");
       }
-
+      const matchingDestinationOption = request.desiredScheduleSnapshots.find((option) => {
+        const compatibleTemplates = option.compatibleTemplates?.length
+          ? option.compatibleTemplates
+          : [option.template];
+        return compatibleTemplates.some((templateId) =>
+          String(templateId) === String(completingContext.template._id)
+        );
+      });
+      if (request.desiredScheduleSnapshots.length && !matchingDestinationOption) {
+        throw httpError(403, "Your exact lecture, tutorial and lab schedule was not selected for this request.");
+      }
+      if (!request.desiredScheduleSnapshots.length && !request.desiredGroupNumbers.includes(completingContext.groupNumber)) {
+        throw httpError(403, "Your current group is not one of this requester's desired groups.");
+      }
       const requesterSchedule = await Schedule.findById(requesterContext.schedule._id).session(session);
       const completingSchedule = await Schedule.findById(completingContext.schedule._id).session(session);
+      const resultingScheduleSnapshot = await snapshotScheduleEntries(completingSchedule, session);
       const cloneEntry = (entry) => (typeof entry.toObject === "function" ? entry.toObject() : { ...entry });
       const requesterEntries = requesterSchedule.entries.map(cloneEntry);
       const completingEntries = completingSchedule.entries.map(cloneEntry);
@@ -1273,11 +1443,40 @@ const completeSwapRequest = async (viewer, requestId) => {
       await requesterSchedule.save({ session, validateBeforeSave: true });
       await completingSchedule.save({ session, validateBeforeSave: true });
 
-      const requesterStudyGroup = requester.studyGroup;
-      requester.studyGroup = completingStudent.studyGroup;
-      completingStudent.studyGroup = requesterStudyGroup;
+      // The assigned schedule templates are the source of truth for a normal
+      // student's group. Derive both profile values from the same contexts used
+      // for the atomic schedule exchange instead of swapping possibly stale
+      // Student.studyGroup strings.
+      requester.studyGroup = String(completingContext.groupNumber);
+      completingStudent.studyGroup = String(requesterContext.groupNumber);
       await requester.save({ session, validateBeforeSave: true });
       await completingStudent.save({ session, validateBeforeSave: true });
+
+      // Backfill destination options for legacy open requests so they receive
+      // the same exact-template outcome tracking as newly submitted requests.
+      let destinationOptions = request.desiredScheduleSnapshots.map((option) => option.toObject());
+      if (!destinationOptions.length) {
+        const sourceCourseIds = [...new Set(request.currentScheduleSnapshot.map((entry) => String(entry.course)))].sort();
+        const candidates = await StandardScheduleTemplate.find({
+          academicTerm: term._id,
+          major: requesterContext.template.major,
+          semester: requesterContext.template.semester,
+          publicationStatus: "PUBLISHED",
+        }).session(session).lean();
+        const matching = candidates.filter((template) => {
+          const groupNumber = getTemplateLectureGroupNumber(template);
+          const courseIds = [...new Set(template.courses.map((entry) => String(entry.course)))].sort();
+          return request.desiredGroupNumbers.includes(groupNumber) &&
+            courseIds.length === sourceCourseIds.length &&
+            courseIds.every((courseId, index) => courseId === sourceCourseIds[index]);
+        });
+        destinationOptions = await Promise.all(matching.map(async (template) => ({
+          groupNumber: getTemplateLectureGroupNumber(template),
+          template: template._id,
+          entries: await snapshotScheduleEntries({ entries: template.courses }, session),
+          status: "OPEN",
+        })));
+      }
 
       const completed = await WholeScheduleSwapRequest.findOneAndUpdate(
         { _id: request._id, status: "OPEN" },
@@ -1287,11 +1486,38 @@ const completeSwapRequest = async (viewer, requestId) => {
             completedByStudent: student._id,
             completedAt: now,
             resultingGroupNumber: completingContext.groupNumber,
+            resultingTemplate: completingContext.template._id,
+            resultingScheduleSnapshot,
+            desiredScheduleSnapshots: destinationOptions.map((option) => {
+              // Multiple destination templates may share the same lecture group
+              // while using different tutorial/lab groups. Resolve the exact
+              // accepted template and withdraw every other option.
+              const compatibleTemplates = option.compatibleTemplates?.length
+                ? option.compatibleTemplates
+                : [option.template];
+              const selected = compatibleTemplates.some((templateId) =>
+                String(templateId) === String(completingContext.template._id)
+              );
+              return {
+                ...option,
+                status: selected ? "COMPLETED" : "WITHDRAWN",
+                resolutionNote: selected
+                  ? "This schedule option was selected to complete the swap."
+                  : "Withdrawn because another schedule in this request was selected.",
+                resolvedAt: now,
+              };
+            }),
           },
         },
         { returnDocument: "after", runValidators: true, session }
       );
       if (!completed) throw httpError(409, "This request was completed or changed by another student.");
+
+      nonWinningStudentIds = await getNormalStudentHolders(
+        destinationOptions.flatMap((option) => option.compatibleTemplates?.length ? option.compatibleTemplates : [option.template]),
+        term._id,
+        [student._id, request.requester]
+      );
 
       result = {
         requestId: String(completed._id),
@@ -1299,6 +1525,10 @@ const completeSwapRequest = async (viewer, requestId) => {
         yourPreviousGroupNumber: completingContext.groupNumber,
         yourNewGroupNumber: requesterContext.groupNumber,
         requesterNewGroupNumber: completingContext.groupNumber,
+        yourPreviousOptionLabel: scheduleOptionLabel(completingEntries, completingContext.groupNumber),
+        yourNewOptionLabel: scheduleOptionLabel(requesterEntries, requesterContext.groupNumber),
+        requesterPreviousOptionLabel: scheduleOptionLabel(requesterEntries, requesterContext.groupNumber),
+        requesterNewOptionLabel: scheduleOptionLabel(completingEntries, completingContext.groupNumber),
         completedAt: completed.completedAt,
       };
     });
@@ -1315,6 +1545,8 @@ const completeSwapRequest = async (viewer, requestId) => {
         oldGroupNumber: result.yourPreviousGroupNumber,
         newGroupNumber: result.yourNewGroupNumber,
         requestId: result.requestId,
+        oldOptionLabel: result.yourPreviousOptionLabel,
+        newOptionLabel: result.yourNewOptionLabel,
       });
       if (requesterStudentId) {
         await notifyStudentOnCompletedSwap({
@@ -1322,8 +1554,17 @@ const completeSwapRequest = async (viewer, requestId) => {
           oldGroupNumber: result.yourNewGroupNumber,
           newGroupNumber: result.requesterNewGroupNumber,
           requestId: result.requestId,
+          oldOptionLabel: result.requesterPreviousOptionLabel,
+          newOptionLabel: result.requesterNewOptionLabel,
         });
       }
+      await Promise.all(nonWinningStudentIds.map((studentObjectId) => notifyStudentOnSwapEvent({
+        studentObjectId,
+        requestId: result.requestId,
+        type: "SWAP_REQUEST_NO_LONGER_AVAILABLE",
+        title: "Schedule Swap No Longer Available",
+        message: `Another eligible student completed this swap first, so the selected ${result.requesterNewOptionLabel} option is no longer available.`,
+      })));
     } catch (notifErr) {
       console.error("Failed to notify students on completed swap:", notifErr);
     }
@@ -1337,12 +1578,35 @@ const withdrawSwapRequest = async (viewer, requestId) => {
   const term = await getCurrentActiveAcademicTerm();
   if (!term) throw httpError(503, "No active academic term is currently set. Please contact administration.");
   await expireOpenSwapRequests(term);
-  const request = await WholeScheduleSwapRequest.findOneAndUpdate(
-    { _id: requestId, requester: student._id, academicTerm: term._id, status: "OPEN" },
-    { $set: { status: "WITHDRAWN", withdrawnAt: new Date() } },
-    { returnDocument: "after", runValidators: true }
-  );
+  const request = await WholeScheduleSwapRequest.findOne({
+    _id: requestId, requester: student._id, academicTerm: term._id, status: "OPEN",
+  });
   if (!request) throw httpError(404, "No open swap request belonging to you was found for the active term.");
+  const now = new Date();
+  request.status = "WITHDRAWN";
+  request.withdrawnAt = now;
+  request.desiredScheduleSnapshots.forEach((option) => {
+    option.status = "WITHDRAWN";
+    option.resolutionNote = "Withdrawn when the student withdrew the whole swap request.";
+    option.resolvedAt = now;
+  });
+  await request.save({ runValidators: true });
+  try {
+    const receiverIds = await getNormalStudentHolders(
+      request.desiredScheduleSnapshots.flatMap((option) => option.compatibleTemplates?.length ? option.compatibleTemplates : [option.template]),
+      term._id,
+      [student._id]
+    );
+    await Promise.all(receiverIds.map((studentObjectId) => notifyStudentOnSwapEvent({
+      studentObjectId,
+      requestId: request._id,
+      type: "SWAP_REQUEST_WITHDRAWN",
+      title: "Schedule Swap Request Withdrawn",
+      message: `A whole-schedule swap request for ${request.desiredScheduleSnapshots.map((option) => scheduleOptionLabel(option.entries, option.groupNumber)).join(" or ")} was withdrawn by its requester.`,
+    })));
+  } catch (notifErr) {
+    console.error("Failed to notify students about withdrawn swap:", notifErr);
+  }
   return { requestId: String(request._id), status: request.status, withdrawnAt: request.withdrawnAt };
 };
 
@@ -1365,6 +1629,17 @@ const getOpenEligibleSwapRequests = async (viewer) => {
 
   const visible = [];
   for (const request of requests) {
+    if (request.desiredScheduleSnapshots?.length) {
+      const exactOptionSelected = request.desiredScheduleSnapshots.some((option) => {
+        const compatibleTemplates = option.compatibleTemplates?.length
+          ? option.compatibleTemplates
+          : [option.template];
+        return compatibleTemplates.some((templateId) =>
+          String(templateId) === String(viewerContext.template._id)
+        );
+      });
+      if (!exactOptionSelected) continue;
+    }
     const requester = await Student.findById(request.requester).lean();
     if (!requester || requester.studentType !== "NORMAL") continue;
     const requesterContext = await getProcessedStandardSwapContext(requester, currentTerm);
@@ -1385,6 +1660,15 @@ const getOpenEligibleSwapRequests = async (viewer) => {
         season: currentTerm.season,
       },
       schedule: stripStudentIdentity(await buildSwapScheduleView(requesterContext)),
+      desiredOptions: (request.desiredScheduleSnapshots || []).map((option) => ({
+        groupNumber: option.groupNumber,
+        selectedGroups: option.entries.map((entry) => ({
+          courseCode: entry.courseCode,
+          lectureGroupNumber: entry.lectureGroupNumber ?? null,
+          tutorialGroupNumber: entry.tutorialGroupNumber ?? null,
+          labGroupNumber: entry.labGroupNumber ?? null,
+        })),
+      })),
     });
   }
 
@@ -1395,14 +1679,81 @@ const getOpenEligibleSwapRequests = async (viewer) => {
   };
 };
 
+const snapshotScheduleView = async ({ request, student, entries, groupNumber, template }) => {
+  if (!entries?.length || !Number.isInteger(Number(groupNumber))) return null;
+  const snapshotSchedule = {
+    _id: request._id,
+    student: student._id,
+    academicTerm: request.academicTerm,
+    scheduleType: "STANDARD",
+    status: "PROCESSED",
+    standardScheduleTemplate: template || undefined,
+    registeredCreditHours: entries.reduce((total, entry) => total + Number(entry.creditHours || 0), 0),
+    entries,
+  };
+  return {
+    groupNumber: Number(groupNumber),
+    templateId: template ? String(template) : null,
+    optionLabel: scheduleOptionLabel(entries, Number(groupNumber)),
+    schedule: stripStudentIdentity(await buildWeeklySchedule(snapshotSchedule)),
+  };
+};
+
+const buildDesiredScheduleViews = async (request, student, term) => {
+  if (request.desiredScheduleSnapshots?.length) {
+    return Promise.all(request.desiredScheduleSnapshots.map(async (snapshot) => ({
+      ...await snapshotScheduleView({
+        request,
+        student,
+        entries: snapshot.entries,
+        groupNumber: snapshot.groupNumber,
+        template: snapshot.template,
+      }),
+      optionStatus: snapshot.status || (request.status === "OPEN" ? "OPEN" : request.status),
+      resolutionNote: snapshot.resolutionNote || null,
+      resolvedAt: snapshot.resolvedAt || null,
+    })));
+  }
+
+  // Legacy requests created before destination snapshots were stored: derive
+  // matching published templates without changing the historical request.
+  const sourceTemplate = await StandardScheduleTemplate.findById(request.currentTemplate).lean();
+  if (!sourceTemplate || !term) return [];
+  const sourceCourseIds = [...new Set(request.currentScheduleSnapshot.map((entry) => String(entry.course)))].sort();
+  const candidates = await StandardScheduleTemplate.find({
+    academicTerm: term._id,
+    major: sourceTemplate.major,
+    semester: sourceTemplate.semester,
+    publicationStatus: "PUBLISHED",
+  }).lean();
+  const matching = candidates.filter((template) => {
+    const groupNumber = getTemplateLectureGroupNumber(template);
+    const courseIds = [...new Set(template.courses.map((entry) => String(entry.course)))].sort();
+    return request.desiredGroupNumbers.includes(groupNumber) &&
+      courseIds.length === sourceCourseIds.length &&
+      courseIds.every((courseId, index) => courseId === sourceCourseIds[index]);
+  });
+  return Promise.all(matching.map(async (template) => snapshotScheduleView({
+    request,
+    student,
+    entries: await snapshotScheduleEntries({ entries: template.courses }),
+    groupNumber: getTemplateLectureGroupNumber(template),
+    template: template._id,
+  })));
+};
+
 // Requirement 39: show only the signed-in student's own submitted requests.
 const getMySwapRequests = async (viewer) => {
   const student = await requireNormalStudent(viewer);
   const currentTerm = await getCurrentActiveAcademicTerm();
   if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
 
+  const viewerContext = await getProcessedStandardSwapContext(student, currentTerm);
+  const viewerTemplateId = viewerContext ? String(viewerContext.template._id) : null;
+  const visibility = [{ requester: student._id }, { completedByStudent: student._id }];
+
   const requests = await WholeScheduleSwapRequest.find({
-    $or: [{ requester: student._id }, { completedByStudent: student._id }],
+    $or: visibility,
   })
     .sort({ submittedAt: -1 })
     .lean();
@@ -1423,33 +1774,98 @@ const getMySwapRequests = async (viewer) => {
     academicTerm: { id: String(currentTerm._id), academicYear: currentTerm.academicYear, season: currentTerm.season },
     requests: await Promise.all(requests.map(async (request) => {
       const term = termMap.get(String(request.academicTerm));
-      const snapshotSchedule = {
-        _id: request._id,
-        student: student._id,
-        academicTerm: request.academicTerm,
-        scheduleType: "STANDARD",
-        status: "PROCESSED",
-        registeredCreditHours: request.currentScheduleSnapshot.reduce((total, entry) => total + Number(entry.creditHours || 0), 0),
+      const submittedByMe = String(request.requester) === String(student._id);
+      const completedByMe = String(request.completedByStudent || "") === String(student._id);
+      const optionMatchesViewer = (option) => viewerTemplateId && [
+        option.template,
+        ...(option.compatibleTemplates || []),
+      ].some((templateId) => String(templateId) === viewerTemplateId);
+      const affectedOption = request.desiredScheduleSnapshots?.find(optionMatchesViewer) || null;
+      const affectedByRequest = !submittedByMe && !completedByMe && Boolean(affectedOption);
+      const noLongerAvailableForMe = affectedByRequest && request.status === "COMPLETED";
+      const sourceSchedule = await snapshotScheduleView({
+        request,
+        student,
         entries: request.currentScheduleSnapshot,
-      };
+        groupNumber: request.currentGroupNumber,
+        template: request.currentTemplate,
+      });
+      const allDesiredSchedules = submittedByMe || affectedByRequest
+        ? (await buildDesiredScheduleViews(request, student, term)).filter(Boolean)
+        : [];
+      const desiredSchedules = affectedByRequest
+        ? allDesiredSchedules.filter((destination) =>
+          String(destination.templateId) === String(affectedOption.template)
+        )
+        : allDesiredSchedules;
+      const resultingSchedule = submittedByMe && request.status === "COMPLETED" &&
+          request.resultingScheduleSnapshot?.length
+        ? await snapshotScheduleView({
+          request,
+          student,
+          entries: request.resultingScheduleSnapshot,
+          groupNumber: request.resultingGroupNumber,
+          template: request.resultingTemplate,
+        })
+        : null;
+      const completedDestinationSchedules = resultingSchedule
+        ? desiredSchedules.map((destination) => destination.optionStatus === "COMPLETED"
+          ? {
+            ...resultingSchedule,
+            optionStatus: "COMPLETED",
+            resolutionNote: "You selected this schedule, and the swap was completed with it.",
+            resolvedAt: destination.resolvedAt,
+            description: `Schedule selected and received · ${destination.optionLabel}`,
+          }
+          : {
+            ...destination,
+            resolutionNote: "This alternative was automatically withdrawn because another selected schedule was accepted.",
+            description: `Alternative schedule · ${destination.optionLabel}`,
+          })
+        : [];
+      const displaySchedules = completedDestinationSchedules.length
+        ? completedDestinationSchedules
+        : completedByMe
+          ? [{ ...sourceSchedule, description: "Schedule you received" }]
+          : affectedByRequest
+            ? desiredSchedules.map((destination) => ({
+              ...destination,
+              description: `Schedule option no longer available · Group ${destination.groupNumber}`,
+              resolutionNote: noLongerAvailableForMe
+                ? "Another selected schedule was accepted first, so this option can no longer be completed."
+                : destination.resolutionNote,
+            }))
+          : desiredSchedules.map((destination) => ({
+            ...destination,
+            description: `Requested destination · ${destination.optionLabel}`,
+          }));
       return {
         requestId: String(request._id),
         status: request.status,
-        submittedByMe: String(request.requester) === String(student._id),
-        completedByMe: String(request.completedByStudent || "") === String(student._id),
+        submittedByMe,
+        completedByMe,
+        affectedByRequest,
+        withdrawnForMe: noLongerAvailableForMe,
+        viewerOutcome: noLongerAvailableForMe
+          ? "NO_LONGER_AVAILABLE"
+          : null,
         currentGroupNumber: request.currentGroupNumber,
         desiredGroupNumbers: request.desiredGroupNumbers,
         resultingGroupNumber: request.resultingGroupNumber || null,
-        myResultingGroupNumber:
-          String(request.completedByStudent || "") === String(student._id)
-            ? request.currentGroupNumber
-            : request.resultingGroupNumber || null,
+        myResultingGroupNumber: completedByMe
+          ? request.currentGroupNumber
+          : submittedByMe
+            ? request.resultingGroupNumber || null
+            : null,
         submittedAt: request.submittedAt,
         completedAt: request.completedAt || null,
         withdrawnAt: request.withdrawnAt || null,
         expiredAt: request.expiredAt || null,
         academicTerm: term ? { id: String(term._id), academicYear: term.academicYear, season: term.season } : null,
-        schedule: stripStudentIdentity(await buildWeeklySchedule(snapshotSchedule)),
+        displaySchedules,
+        // Keep the first display schedule for older clients while the current UI
+        // renders the full list for multi-destination requests.
+        schedule: displaySchedules[0]?.schedule || sourceSchedule?.schedule || null,
       };
     })),
   };
