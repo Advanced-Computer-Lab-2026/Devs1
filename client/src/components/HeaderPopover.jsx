@@ -12,7 +12,7 @@ export default function HeaderPopover({ label, trigger, children, className = ""
   const close = () => { clearTimeout(timer.current); pinned.current = false; setOpen(false); };
   useEffect(() => {
     const outside = (event) => {
-      if (!root.current?.contains(event.target)) { pinned.current = false; setOpen(false); }
+      if (!root.current?.contains(event.target)) { clearTimeout(timer.current); pinned.current = false; setOpen(false); }
     };
     const openedOther = (event) => { if (event.detail !== id) { clearTimeout(timer.current); pinned.current = false; setOpen(false); } };
     document.addEventListener("pointerdown", outside);

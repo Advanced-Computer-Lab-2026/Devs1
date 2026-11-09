@@ -260,7 +260,7 @@ try {
 
   await check("Coordinator's extra-hours details modal includes the saved decision and settlement timeline", async () => {
     await coordinatorPage.goto(`${webUrl}/coordinator/extra-hours-requests`);
-    await coordinatorPage.getByRole("button", { name: /View request details for History Student/ }).click();
+    await coordinatorPage.getByRole("button", { name: /Request details for History Student/ }).click();
     const dialog = coordinatorPage.getByRole("dialog", { name: "Extra-hours request details" });
     await dialog.getByRole("heading", { name: "Decision and settlement history" }).waitFor();
     await dialog.getByText("Coordinator decision: Approved by Test Coordinator").waitFor();

@@ -1,0 +1,15 @@
+PASS student sees the request form and every assigned slot of the review-ready schedule
+PASS selecting a slot shows all its meetings; submit sends the backend contract
+PASS a slot with a pending request is marked and cannot be submitted again
+PASS note is optional and limited to 1000 characters, like the create route
+PASS a backend rejection (deadline passed) is shown as an alert
+PASS the form is hidden once the schedule is no longer ready for review
+PASS staff open a request's details from the filtered results
+PASS a forbidden request shows the server message and no decision form
+PASS approval lists alternatives with seats, full and clash reasons
+PASS a seat taken meanwhile (409) is reported and the alternatives refresh
+PASS approval sends the exact replacement group and shows the saved decision
+PASS rejection without a note sends only the decision
+PASS details and decision form fit a phone-width screen
+PASS the administrator is kept out of the staff request pages
+Requirements 40, 46 and 48 UI: 14 checks passed.

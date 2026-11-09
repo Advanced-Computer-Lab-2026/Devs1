@@ -1,0 +1,13 @@
+PASS normal students never receive advising-only academic history or preference links
+PASS swap options are offered after a normal schedule is processed
+PASS an approved extra-hours request directs the student to their settlement choice
+PASS a pending change directs the student to their own request tracker
+PASS drafts are described as advisor preparation without a premature schedule review link
+PASS a review-ready schedule offers the permitted review step
+PASS a processed advising schedule is the final stage
+PASS no current term has an explicit waiting explanation
+PASS unknown states show neutral guidance without inventing completed stages
+PASS coordinators return to the exact filtered student directory
+PASS return state cannot redirect a coordinator outside their directory
+PASS advisors preserve a query but cannot substitute an unrelated return path
+12 student workflow checks passed.

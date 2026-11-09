@@ -1,0 +1,64 @@
+[
+  {
+    "name": "lint",
+    "command": "node node_modules/eslint/bin/eslint.js .",
+    "exitCode": 0,
+    "summary": [
+      ""
+    ]
+  },
+  {
+    "name": "build",
+    "command": "node node_modules/vite/bin/vite.js build",
+    "exitCode": 0,
+    "summary": [
+      "",
+      "✓ built in 179ms"
+    ]
+  },
+  {
+    "name": "roles",
+    "command": "node testSuiteRoleWorkspaces.mjs",
+    "exitCode": 0,
+    "summary": [
+      "8 role workspace server-render checks passed.",
+      "SSR does not fetch administrator data or verify redirects, interactions, responsive layout or visual appearance."
+    ]
+  },
+  {
+    "name": "workspace",
+    "command": "node testSuiteWorkspaceUi.mjs",
+    "exitCode": 0,
+    "summary": [
+      "46 offline workspace presentation checks passed.",
+      "SSR checks the collapsed launcher's native hidden markup and role-specific links; it does not establish computed visibility or accessibility-tree behavior. Browser checks still cover opening/navigation, lazy account/notification previews, logout, hover/keyboard behavior, focus, theme contrast, responsive layout, API data, persistence and return-link journeys."
+    ]
+  },
+  {
+    "name": "student-workflow",
+    "command": "node testSuiteStudentWorkflow.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS advisors preserve a query but cannot substitute an unrelated return path",
+      "12 student workflow checks passed."
+    ]
+  },
+  {
+    "name": "offering-groups",
+    "command": "node testSuiteCourseOfferingGroups.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS tutorial capacity changes propagate to every paired lab row",
+      "PASS tutorial and lab numbers advance for the next lecture group"
+    ]
+  },
+  {
+    "name": "standard-template",
+    "command": "node testSuiteStandardScheduleTemplate.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS template form scopes eligibility and locks the lecture group number",
+      "PASS template form aggregates repeated slot rows and detects timetable clashes"
+    ]
+  }
+]

@@ -483,7 +483,10 @@ function StudentSchedule({ studentId }) {
         </div>
       )}
 
-      {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
+      {canRequestSlotChange && <details className="schedule-change-disclosure no-print">
+        <summary>Request a slot change <span>Ask your advisor to adjust a lecture, tutorial or lab</span></summary>
+        <SlotChangeRequestForm schedule={schedule} />
+      </details>}
 
       {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
         <AdvisingScheduleProcessingPanel

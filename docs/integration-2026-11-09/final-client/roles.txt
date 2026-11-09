@@ -1,0 +1,10 @@
+PASS normal start page exposes processed schedule swaps and excludes unsupported advising tasks
+PASS normal students waiting for assignment are not sent to unavailable swap actions
+PASS advising start page exposes settlement action, history and wallet
+PASS advisor enters the advising-only student directory directly
+PASS coordinator enters the unified student directory directly
+PASS administrator starts on a useful overview with real-data loading states
+PASS student progress is an ordered list with one current step
+PASS preference-step shortcuts use native in-page anchors
+8 role workspace server-render checks passed.
+SSR does not fetch administrator data or verify redirects, interactions, responsive layout or visual appearance.

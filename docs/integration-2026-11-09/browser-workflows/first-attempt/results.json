@@ -1,0 +1,46 @@
+[
+  {
+    "suite": "testSuiteScheduleProcessing.mjs",
+    "exitCode": 1,
+    "summary": [
+      ""
+    ]
+  },
+  {
+    "suite": "testSuiteSlotChangeRequests.mjs",
+    "exitCode": 1,
+    "summary": [
+      ""
+    ]
+  },
+  {
+    "suite": "testSuiteSlotComparison.mjs",
+    "exitCode": 1,
+    "summary": [
+      ""
+    ]
+  },
+  {
+    "suite": "testSuitePendingWork.mjs",
+    "exitCode": 1,
+    "summary": [
+      ""
+    ]
+  },
+  {
+    "suite": "testSuiteScheduleHistory.mjs",
+    "exitCode": 1,
+    "summary": [
+      ""
+    ]
+  },
+  {
+    "suite": "testSuiteExtraHoursHistory.mjs",
+    "exitCode": 1,
+    "summary": [
+      "PASS deferred confirmation names the installment and explicitly says it is not paid",
+      "PASS requesting Advisor can withdraw pending request and sees the saved withdrawn state",
+      "PASS Coordinator can review request history but has no Advisor withdrawal action"
+    ]
+  }
+]

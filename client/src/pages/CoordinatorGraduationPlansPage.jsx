@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { listCoordinatorGraduationPlans } from "../api/coordinatorApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
+import FilterPanel from "../components/FilterPanel";
 import { formatDateTime, formatRelative } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
@@ -48,10 +49,13 @@ export default function CoordinatorGraduationPlansPage() {
       backLabel="Home"
       wide
     >
-      <section className="admin-panel coordinator-graduation-filters" aria-label="Graduation plan filters">
+      <section className="directory-search-toolbar" aria-label="Graduation plan filters">
         <label>Search student ID, Advisor name or GUC email
           <input name="search" type="search" value={filters.search} onChange={updateFilter} placeholder="Search submitted plans" maxLength={100} />
         </label>
+        <FilterPanel activeCount={Object.entries(filters).filter(([key, value]) => key !== "search" && value).length}
+          onReset={() => setFilters({ ...EMPTY_FILTERS, search: filters.search })}>
+        <div className="filter-row">
         <label>Advisor
           <select name="advisor" value={filters.advisor} onChange={updateFilter}>
             <option value="">All Advisors</option>
@@ -68,7 +72,8 @@ export default function CoordinatorGraduationPlansPage() {
         </label>
         <label>Submitted from<input type="date" name="submittedFrom" value={filters.submittedFrom} onChange={updateFilter} max={filters.submittedTo || undefined} /></label>
         <label>Submitted to<input type="date" name="submittedTo" value={filters.submittedTo} onChange={updateFilter} min={filters.submittedFrom || undefined} /></label>
-        <button className="secondary-button coordinator-graduation-clear" type="button" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
+        </div>
+        </FilterPanel>
       </section>
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}

@@ -11,7 +11,7 @@ export default function StudentWorkflow({ studentType, status, journey: supplied
         {journey.steps.map((step, index) => (
           <li key={step.title} className={index === journey.current ? "is-current" : ""} aria-current={index === journey.current ? "step" : undefined}>
             <span className="student-step-number" aria-hidden="true">{index + 1}</span>
-            <div><div className="student-step-title"><h3>{step.title}</h3>{index === journey.current ? <span className="student-step-marker">Current stage</span> : null}</div>{!compact || index === journey.current ? <p>{step.description}</p> : null}{step.to ? step.to.startsWith("#") ? <a className="text-link" href={step.to}>{step.action}<span aria-hidden="true"> →</span></a> : <Link className="text-link" to={step.to}>{step.action}<span aria-hidden="true"> →</span></Link> : null}</div>
+            <div><div className="student-step-title"><h3>{step.title}</h3>{index === journey.current ? <span className="student-step-marker">Current stage</span> : null}</div>{!compact ? <p>{step.description}</p> : null}{step.to ? step.to.startsWith("#") ? <a className="text-link" href={step.to}>{step.action}<span aria-hidden="true"> →</span></a> : <Link className="text-link" to={step.to}>{step.action}<span aria-hidden="true"> →</span></Link> : null}</div>
           </li>
         ))}
       </ol>

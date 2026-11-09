@@ -16,7 +16,7 @@ catch {
   previewServer = await createServer({ root: fileURLToPath(new URL(".", import.meta.url)), cacheDir: "node_modules/.vite-browser-review", logLevel: "error", server: { host: "127.0.0.1", port: 5173, strictPort: true } });
   await previewServer.listen();
 }
-const output = fileURLToPath(new URL("../docs/screenshots/main-integration/", import.meta.url));
+const output = fileURLToPath(new URL("../docs/screenshots/workspace-polish/", import.meta.url));
 await mkdir(output, { recursive: true });
 const profileDir = await mkdtemp(join(tmpdir(), "guc-ui-review-"));
 const browser = spawn(process.env.EDGE_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", [
@@ -38,7 +38,9 @@ let unavailableFeatureFixtures = false;
 let selectedUser = null;
 let profileType = "ADVISING";
 let injectedScript;
-const term = { _id: "term-ui-fixture", academicYear: "2026/2027", season: "WINTER", teachingStartDate: "2026-09-20", teachingEndDate: "2027-01-15", advisingDeadline: "2026-11-05" };
+const filterRequests = [];
+const membershipActions = [];
+const term = { deadlineStatus: { advising: { isOpen: false, isPassed: true } }, _id: "term-ui-fixture", academicYear: "2026/2027", season: "WINTER", teachingStartDate: "2026-09-20", teachingEndDate: "2027-01-15", advisingDeadline: "2026-11-05" };
 const oldTerm = { _id: "old-term-ui", academicYear: "2025/2026", season: "WINTER", teachingStartDate: "2025-09-20", teachingEndDate: "2026-01-15", advisingDeadline: "2025-11-05" };
 const financialRecord = { id: "aaaaaaaaaaaaaaaaaaaaaaaa", student: { fullName: "Mariam Ahmed", studentId: "70-10001" }, requestId: "bbbbbbbbbbbbbbbbbbbbbbbb", academicTerm: term, recordType: "CHARGE", amount: 1500, settlementOption: "WALLET", status: "PAID", transactionReference: "TX-2026-001", deferredChargeReference: null, relevantDate: "2026-10-20T10:00:00Z" };
 let preferences = { studentGucId: "70-10001", studentName: "Mariam Ahmed", academicTerm: term, advisingDeadline: "2026-11-05T21:59:00Z", isDeadlineOpen: true, note: "Please keep Thursday free where possible.", preferences: [
@@ -75,6 +77,18 @@ function apiReply(request) {
   if (url.pathname === "/api/slot-change-requests/me") return { body: { requests: [] } };
   if (url.pathname === "/api/auth/forgot-password" || url.pathname === "/api/auth/reset-password") return { body: { message: "Completed in isolated UI test." } };
   if (url.pathname === "/api/academic-terms") return { body: { terms: [term, oldTerm] } };
+  if (url.pathname === "/api/academic-terms/active") return { body: { term } };
+  if (url.pathname === "/api/bachelor-projects") return { body: { projects: [] } };
+  if (url.pathname === "/api/bachelor-offerings") { filterRequests.push(url); return { body: { offerings: [] } }; }
+  if (url.pathname === "/api/coordinator/advisors/lookup") return url.searchParams.get("email").startsWith("missing")
+    ? { status: 404, body: { message: "Advisor email address not found." } } : { body: { advisor } };
+  if (url.pathname === "/api/coordinator/advisors") {
+    membershipActions.push({ method: request.method, body: JSON.parse(request.postData) });
+    return { body: { advisor: { ...advisor, advisingSystemStatus: request.method === "POST" ? "ACTIVE" : "REMOVED" } } };
+  }
+  if (!unavailableFeatureFixtures && url.pathname === "/api/coordinator/schedule-history") { filterRequests.push(url); return { body: { count: 0, entries: [] } }; }
+  if (!unavailableFeatureFixtures && url.pathname === "/api/schedule-activities") { filterRequests.push(url); return { body: { activities: [] } }; }
+  if (!unavailableFeatureFixtures && url.pathname === "/api/coordinator/graduation-plans") { filterRequests.push(url); return { body: { plans: [], advisors: [], total: 0 } }; }
   if (url.pathname === "/api/courses") return { body: { courses: [{ _id: "course-ui", code: "CSEN 701", name: "Computer Systems Architecture", courseType: "CORE", faculty: "MET", majors: ["CS"], recommendedSemester: 7, creditHours: 3, lectureHours: 2, tutorialHours: 2, labHours: 0, offeringSeasons: ["WINTER"], prerequisites: [] }] } };
   if (url.pathname === "/api/course-offerings/duplicate") return { status: 201, body: { message: "2 offerings copied; 1 skipped.", copiedCount: 2, skippedCount: 1, copied: [{ id: "copy-1", courseCode: "CSEN 701", courseName: "Computer Systems Architecture", conflictFlags: [] }, { id: "copy-2", courseCode: "CSEN 703", courseName: "Microprocessors", conflictFlags: ["ROOM_CONFLICT"] }], skipped: [{ courseCode: "CSEN 601", reason: "Course offering already exists in the target term." }] } };
   if (url.pathname === "/api/course-offerings") return { body: { offerings: offerings.filter((entry) => !url.searchParams.get("publicationStatus") || entry.publicationStatus === url.searchParams.get("publicationStatus")) } };
@@ -231,9 +245,31 @@ try {
   await click(".theme-switch"); await screenshot("admin-dark");
   await check("Admin overview restores real offering tables without a left sidebar or self-return", async () => {
     assert.equal(await evaluate("location.pathname"), "/home");
-    assert.equal(await evaluate("document.querySelector('.admin-overview-table tbody').rows.length"), 5);
+    assert.equal(await evaluate("document.querySelector('.admin-overview-table tbody').rows.length"), 3);
     assert.equal(await evaluate("document.querySelectorAll('.workspace-sidebar').length"), 0);
     assert.equal(await evaluate("document.querySelectorAll('.page-back-button').length"), 0);
+  });
+  await check("Administrator overview fits a 1366 by 768 desktop with Quick access first", async () => {
+    await viewport(1366,768);
+    assert.equal(await evaluate("document.querySelector('.admin-overview-support').firstElementChild.classList.contains('admin-overview-quick-access')"), true);
+    const layout = await evaluate("({ height: document.documentElement.scrollHeight, viewport: innerHeight, quick: document.querySelector('.admin-overview-quick-access').getBoundingClientRect().bottom })");
+    assert(layout.height <= layout.viewport + 1, JSON.stringify(layout));
+    assert(layout.quick < layout.viewport);
+    await screenshot("admin-compact-dark");
+    await click(".theme-switch"); await screenshot("admin-compact-light");
+    await viewport(1440,1000);
+  });
+  await check("Workspace flyout supports hover, compact grouping, click pin and outside dismissal", async () => {
+    const point = await evaluate("(() => { const r=document.querySelector('.workspace-launcher > button').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()");
+    await cdp("Input.dispatchMouseEvent", {type:"mouseMoved", ...point}); await sleep(230);
+    assert.equal(await evaluate("document.querySelector('.workspace-launcher > button').getAttribute('aria-expanded')"), "true");
+    assert.equal(await evaluate("document.querySelectorAll('.workspace-launcher-group').length"), 2);
+    assert(await evaluate("(() => { const r=document.querySelector('.workspace-launcher .header-popover-panel').getBoundingClientRect(); return r.width <= 740 && r.height < 500 && r.left >= 0 && r.right <= innerWidth; })()"));
+    await click(".workspace-launcher > button");
+    await cdp("Input.dispatchMouseEvent", {type:"mouseMoved", x:1100,y:700}); await sleep(250);
+    assert.equal(await evaluate("document.querySelector('.workspace-launcher > button').getAttribute('aria-expanded')"), "true");
+    await click(".admin-overview-welcome h1");
+    assert.equal(await evaluate("document.querySelector('.workspace-launcher > button').getAttribute('aria-expanded')"), "false");
   });
   await check("Profile preview opens on hover and dismisses with Escape and focus return", async () => {
     const point = await evaluate("(() => { const r = document.querySelector('.profile-popover > button').getBoundingClientRect(); return { x: r.x + r.width/2, y: r.y + r.height/2 }; })()");
@@ -320,6 +356,14 @@ try {
   await check("Student guidance has one current step and role-specific tasks", async () => {
     assert.equal(await evaluate("document.querySelectorAll('[aria-current=step]').length"), 1);
     assert(await evaluate("Boolean(document.querySelector('a[href=\"/my/academic-history\"]'))"));
+  });
+  await check("Student everyday overview fits desktop without losing any destinations", async () => {
+    await viewport(1366,768);
+    const layout = await evaluate("({height:document.documentElement.scrollHeight, viewport:innerHeight})");
+    assert(layout.height <= layout.viewport + 1, JSON.stringify(layout));
+    assert.equal(await evaluate("document.querySelectorAll('.student-home-workspace .role-task-link').length"), 9);
+    await screenshot("student-compact-dark");
+    await click(".theme-switch"); await screenshot("student-compact-light");
   });
   await viewport(390, 844); await screenshot("student-mobile");
   await check("Mobile account preview stays inside the viewport and opens on tap", async () => {
@@ -451,6 +495,57 @@ try {
     });
   }
   if (!process.argv.includes("--schedule-only")) {
+    await check("Coordinator membership has its own workspace and preserves lookup/add/remove feedback", async () => {
+      await load("COORDINATOR", "/coordinator/students"); await ready(".coordinator-table tbody tr");
+      assert.equal(await evaluate("document.querySelectorAll('.directory-membership').length"), 0);
+      await click(".workspace-launcher > button"); await click('a[href="/coordinator/advisors"]'); await ready(".advisor-lookup-form");
+      await input('.advisor-lookup-form input[type="email"]', "missing@guc.edu.eg"); await click(".advisor-lookup-form button"); await ready('.feedback-error[role="alert"]');
+      assert.match(await evaluate("document.querySelector('.feedback-error').textContent"), /not found/);
+      await input('.advisor-lookup-form input[type="email"]', "salma@guc.edu.eg"); await click(".advisor-lookup-form button"); await ready(".advisor-preview");
+      await click(".advisor-preview button:first-of-type"); await ready('.feedback-success[role="status"]');
+      assert.equal(membershipActions.at(-1).method, "POST"); assert.equal(membershipActions.at(-1).body.email, "salma@guc.edu.eg");
+      await click(".advisor-preview button:last-of-type"); await sleep(200);
+      assert.equal(membershipActions.at(-1).method, "DELETE"); assert.equal(await evaluate("document.querySelectorAll('.advisor-preview').length"), 0);
+      await screenshot("advisor-membership-light");
+    });
+    for (const role of ["ADMINISTRATOR", "ADVISOR", "STUDENT"]) await check(`Advisor membership route excludes ${role}`, async () => {
+      await load(role, "/coordinator/advisors"); await sleep(300);
+      assert.notEqual(await evaluate("location.pathname"), "/coordinator/advisors");
+      assert.equal(await evaluate("document.querySelectorAll('.advisor-lookup-form').length"), 0);
+    });
+    await check("Processing history uses the Students filter pattern and retains date-error focus", async () => {
+      await load("COORDINATOR", "/schedule-history"); await ready(".history-filter-toolbar");
+      await click(".filter-trigger"); await input('input[name="occurredFrom"]', "2026-11-10"); await input('input[name="occurredTo"]', "2026-11-01");
+      await click(".filter-popover-footer button");
+      assert.equal(await evaluate("document.activeElement.name"), "occurredTo"); assert(await evaluate("document.querySelector('.filter-panel').open"));
+      await input('input[name="occurredTo"]', "2026-11-20"); await input('select[name="action"]', "PROCESSED"); await click(".filter-popover-footer button");
+      assert.equal(await evaluate("document.querySelector('.filter-panel').open"), false);
+      assert(filterRequests.some(url => url.pathname.endsWith("/schedule-history") && url.searchParams.get("occurredTo") === "2026-11-20" && url.searchParams.get("action") === "PROCESSED"));
+      await screenshot("processing-history-filters-light");
+    });
+    await check("Audit-log filters preserve search and all existing query parameter names", async () => {
+      await load("ADMINISTRATOR", "/admin/schedule-history"); await ready("#activity-search");
+      await input("#activity-search", "61-10001"); await click('.directory-search button[type="submit"]');
+      await click(".filter-trigger"); await input(".filter-popover select", "REOPENED"); await input("#filter-from", "2026-11-01"); await click(".filter-popover-footer button");
+      assert.equal(await evaluate("new URLSearchParams(location.search).get('search')"), "61-10001");
+      assert.equal(await evaluate("new URLSearchParams(location.search).get('action')"), "REOPENED");
+      assert.equal(await evaluate("new URLSearchParams(location.search).get('from')"), "2026-11-01");
+      await click(".filter-trigger"); await screenshot("audit-log-filters-light"); await click(".filter-popover-heading button");
+      assert.equal(await evaluate("new URLSearchParams(location.search).get('action')"), null);
+      assert.equal(await evaluate("new URLSearchParams(location.search).get('search')"), "61-10001");
+    });
+    await check("Graduation-plan review uses the shared Filters disclosure", async () => {
+      await load("COORDINATOR", "/coordinator/graduation-plans"); await ready(".filter-trigger");
+      await click(".filter-trigger"); await input('select[name="status"]', "SUBMITTED"); await input('input[name="submittedFrom"]', "2026-11-01"); await sleep(300);
+      assert(filterRequests.some(url => url.pathname.endsWith("/graduation-plans") && url.searchParams.get("status") === "SUBMITTED" && url.searchParams.get("submittedFrom") === "2026-11-01"));
+      await screenshot("graduation-plan-filters-light"); await click(".filter-popover-footer button");
+    });
+    await check("Bachelor-offering filters retain the selected academic-term context", async () => {
+      await load("ADMINISTRATOR", "/admin/bachelor-offerings"); await ready(".filter-trigger");
+      await click(".filter-trigger"); await input(".filter-popover select", oldTerm._id); await click(".filter-popover-footer button");
+      assert(filterRequests.some(url => url.pathname.endsWith("/bachelor-offerings") && url.searchParams.get("academicTerm") === oldTerm._id));
+      assert.match(await evaluate("document.querySelector('.directory-toolbar').textContent"), /2025\/2026/);
+    });
     unavailableFeatureFixtures = true;
     const planId = "111111111111111111111111";
     const pages = [

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getScheduleHistory } from "../api/coordinatorApi";
-import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import ScheduleHistoryTable from "./ScheduleHistoryTable";
 import ScheduleHistoryFilters from "./ScheduleHistoryFilters";
@@ -10,7 +9,6 @@ import "./coordinator.css";
 // Requirement 123: the global history page shows every advising student's
 // automatically recorded schedule processing and reopening actions.
 export default function ScheduleHistoryPage() {
-  const { user } = useAuth();
   const [state, setState] = useState(null);
   const [reload, setReload] = useState(0);
   const [filters, setFilters] = useState({});
@@ -31,16 +29,18 @@ export default function ScheduleHistoryPage() {
   return (
     <AppPageShell
       eyebrow="ADVISING RECORDS"
-      title="Schedule history."
-      description="Search by student ID or staff name/email, and filter automatically recorded processing and reopening actions. Newest first."
+      title="Processing history"
+      description="Schedule processing and reopening actions, newest first."
       backTo="/home"
-      backLabel={user?.role === "ADMINISTRATOR" ? "Back to dashboard" : "Back to overview"}
+      backLabel="Home"
+      wide
       actions={(
         <button type="button" className="secondary-button" onClick={() => setReload((value) => value + 1)} disabled={loading}>
           {loading && state?.data ? "Refreshing..." : "Refresh"}
         </button>
       )}
     >
+      <div className="history-workspace">
       <ScheduleHistoryFilters onApply={setFilters} />
       {loading ? <p className="admin-hint loading-indicator" role="status">Loading schedule history...</p> : null}
       {current && !current.data ? (
@@ -56,6 +56,7 @@ export default function ScheduleHistoryPage() {
             emptyText={Object.keys(filters).length ? "No schedule activity matches these filters." : undefined} />
         </section>
       ) : null}
+      </div>
     </AppPageShell>
   );
 }

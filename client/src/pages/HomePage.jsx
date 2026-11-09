@@ -14,10 +14,10 @@ function TaskList({ title, tasks, compact = false }) {
       <ul className="role-task-grid">
         {tasks.map((task) => (
           <li key={task.to}>
-            <Link className="role-task-link" to={task.to}>
+            <Link className="role-task-link" to={task.to} title={task.description}>
               <span className="role-task-icon"><UiIcon name={task.to.includes("student") ? "users" : task.to.includes("schedule") || task.to.includes("swap") ? "calendar" : task.to.includes("histor") ? "book" : task.to.includes("wallet") || task.to.includes("financial") ? "wallet" : "requests"} size={22} /></span>
-              <div><h3>{task.label}</h3><p>{task.description}</p></div>
-              <span className="role-task-action">{task.action || "Open"}<UiIcon name="arrow" size={17} /></span>
+              <div><h3>{task.label}</h3><p className="visually-hidden">{task.description}</p></div>
+              <span className="role-task-action" aria-hidden="true"><UiIcon name="arrow" size={17} /></span>
             </Link>
           </li>
         ))}
@@ -63,6 +63,7 @@ export default function HomePage() {
           {loading ? <p className="admin-hint loading-indicator" role="status">Loading your semester…</p> : null}
           {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p><button className="secondary-button" type="button" onClick={refreshStudentProfile}>Try again</button></div> : null}
           {student ? <div className="student-semester-line"><span>{student.studentId}</span><span>{student.major} · Semester {student.currentSemester}</span>{student.advisor ? <span>Advisor: {student.advisor.fullName}</span> : isAdvising ? <span>Advisor not assigned yet</span> : null}</div> : null}
+          <div className={`student-home-workspace${isAdvising ? " is-advising" : ""}`}>
           {student ? <StudentWorkflow compact studentType={studentType} status={student.scheduleStatus} /> : null}
           <TaskList title="Academic tasks" tasks={studentTasks} />
           {isAdvising ? <TaskList compact title="Payments and wallet" tasks={[
@@ -70,6 +71,7 @@ export default function HomePage() {
             { to: "/my/wallet", label: "Wallet", description: "Your balance, refund credits and payment debits.", action: "Wallet" },
             { to: "/my/payment-history", label: "Payments and deferred charges", description: "Payment records, settlement options and current statuses.", action: "History" },
           ]} /> : null}
+          </div>
         </>
     </AppPageShell>
   );

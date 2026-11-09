@@ -1,0 +1,24 @@
+PASS student history displays decision and settlement events, with distinct receipt links
+PASS student history renders failed, cancelled, refunded and rejected outcomes
+PASS paid receipt displays payment method and reference and downloads its PDF
+PASS deferred confirmation names the installment and explicitly says it is not paid
+PASS requesting Advisor can withdraw pending request and sees the saved withdrawn state
+PASS Coordinator can review request history but has no Advisor withdrawal action
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 12000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: /View request details for History Student/ })[22m
+
+    at C:\Users\omars\Devs1\client\testSuiteExtraHoursHistory.mjs:263:101
+    at async check (C:\Users\omars\Devs1\client\testSuiteExtraHoursHistory.mjs:110:38)
+    at async file:///C:/Users/omars/Devs1/client/testSuiteExtraHoursHistory.mjs:261:3 {
+  log: [
+    "  - waiting for getByRole('button', { name: /View request details for History Student/ })"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.16.0

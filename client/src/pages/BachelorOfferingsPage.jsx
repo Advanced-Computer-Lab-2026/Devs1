@@ -12,6 +12,7 @@ import {
 } from "../api/bachelorApi";
 import AdminPageShell from "./AdminPageShell";
 import ConfirmDialog from "./ConfirmDialog";
+import FilterPanel from "../components/FilterPanel";
 import { DAYS, SLOT_TIME_PAIRS, statusLabel } from "./courseOfferingConstants";
 import { MAJOR_LABELS, seasonLabel, termLabel } from "./advisingFormat";
 import "./bachelorAdmin.css";
@@ -139,8 +140,10 @@ export default function BachelorOfferingsPage() {
         </>
       )}
     >
-      <section className="admin-panel">
-        <div className="bachelor-filters">
+      <section className="directory-toolbar" aria-label="Bachelor offering filters">
+        <span className="section-meta">{term ? termLabel(term) : "No academic term selected"}</span>
+        <FilterPanel activeCount={termId ? 1 : 0}>
+        <div className="filter-row">
           <label>
             Academic term <span className="required-marker">*</span>
             <select value={termId} onChange={(event) => { setTermId(event.target.value); setForm(null); setState((s) => ({ ...s, loading: true })); }}>
@@ -148,6 +151,7 @@ export default function BachelorOfferingsPage() {
             </select>
           </label>
         </div>
+        </FilterPanel>
         {!terms.length && !state.loading ? <p className="admin-hint">No Winter or Spring academic terms exist yet.</p> : null}
       </section>
 

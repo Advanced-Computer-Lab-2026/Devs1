@@ -64,6 +64,7 @@ try {
   await page.route("http://localhost:5000/api/**", async (route) => {
     const { pathname } = new URL(route.request().url());
     if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204, body: "" });
+    if (pathname === "/api/coordinator/students") return route.fulfill({ headers, json: { students: [] } });
     if (pathname === "/api/coordinator/pending-work") {
       calls += 1;
       if (mode === "error") return route.fulfill({ headers, status: 500, json: { message: "Unable to load the pending-work dashboard." } });
@@ -82,7 +83,8 @@ try {
 
   await check("Coordinator reaches the dashboard from the home page", async () => {
     await enter("COORDINATOR", "/home");
-    await page.getByRole("link", { name: /View Dashboard/ }).click();
+    await page.getByRole("button", { name: "Browse workspace" }).click();
+    await page.getByRole("link", { name: "Pending work", exact: true }).click();
     await page.waitForURL("**/coordinator/pending-work");
     await page.getByRole("region", { name: "Pending work summary" }).waitFor();
   });

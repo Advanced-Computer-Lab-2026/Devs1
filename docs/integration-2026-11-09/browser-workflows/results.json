@@ -1,0 +1,56 @@
+[
+  {
+    "suite": "testSuiteScheduleProcessing.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS the panel is staff-only: no panel for the Administrator's read-only view",
+      "PASS panel fits a phone-width screen",
+      "Requirements 81 and 82 UI: 10 checks passed."
+    ]
+  },
+  {
+    "suite": "testSuiteSlotChangeRequests.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS details and decision form fit a phone-width screen",
+      "PASS the administrator is kept out of the staff request pages",
+      "Requirements 40, 46 and 48 UI: 14 checks passed."
+    ]
+  },
+  {
+    "suite": "testSuiteSlotComparison.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS coordinator comparison remains accessible at mobile width",
+      "PASS existing route guard excludes administrator from the advising comparison page",
+      "Requirement 47 UI: 5 checks passed."
+    ]
+  },
+  {
+    "suite": "testSuitePendingWork.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS Advisors, Administrators and students are kept out",
+      "PASS dashboard fits a phone-width screen",
+      "Requirement 122 UI: 10 checks passed."
+    ]
+  },
+  {
+    "suite": "testSuiteExtraHoursHistory.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS Coordinator can review request history but has no Advisor withdrawal action",
+      "PASS Coordinator's extra-hours details modal includes the saved decision and settlement timeline",
+      "7 Requirement 94-96 UI checks passed."
+    ]
+  },
+  {
+    "suite": "testSuiteScheduleHistory.mjs",
+    "exitCode": 0,
+    "summary": [
+      "PASS Advisors and students cannot open the history page",
+      "PASS history fits a phone-width screen",
+      "Requirement 123 UI: 10 checks passed."
+    ]
+  }
+]

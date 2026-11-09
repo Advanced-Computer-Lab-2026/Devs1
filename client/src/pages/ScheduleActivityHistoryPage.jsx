@@ -6,18 +6,19 @@ import {
   getScheduleActivityErrorMessage,
 } from "../api/scheduleActivityApi";
 import AppPageShell from "./AppPageShell";
+import FilterPanel from "../components/FilterPanel";
 import "./coordinator.css";
 
 const ACTION_BADGE_STYLES = {
   PROCESSED: {
-    background: "rgba(86, 199, 160, 0.15)",
-    color: "#56c7a0",
-    border: "1px solid rgba(86, 199, 160, 0.3)",
+    background: "var(--ui-accent-soft)",
+    color: "var(--ui-accent)",
+    border: "1px solid var(--ui-line)",
   },
   REOPENED: {
-    background: "rgba(234, 179, 8, 0.15)",
-    color: "#fde047",
-    border: "1px solid rgba(234, 179, 8, 0.3)",
+    background: "var(--ui-panel-raised)",
+    color: "var(--ui-soft)",
+    border: "1px solid var(--ui-line)",
   },
 };
 
@@ -150,216 +151,35 @@ export default function ScheduleActivityHistoryPage() {
   return (
     <AppPageShell
       eyebrow="AUDIT & COMPLIANCE"
-      title="Schedule Activity History."
-      description="View, search, filter, and export the automatically recorded history of schedule processing and reopening actions."
+      title="Schedule audit log"
+      description="Search automatically recorded processing and reopening actions, or export the current results."
       backTo="/home"
       backLabel="Back to overview"
     >
-      {/* ── Top Bar: Search, Filters & Export Button ──────────────────────── */}
-      <div style={{ display: "flex", gap: "12px", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", marginBottom: "18px" }}>
-        <form onSubmit={handleSearchSubmit} style={{ display: "flex", gap: "10px", flex: 1, minWidth: "280px", maxWidth: "600px" }}>
-          <div style={{ flex: 1, position: "relative" }}>
-            <input
-              type="text"
-              placeholder="Search by student ID (e.g. 61-10001), staff name, or email..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              style={{
-                width: "100%",
-                padding: "12px 14px",
-                paddingRight: searchText ? "40px" : "14px",
-                background: "var(--ui-panel-raised, #202223)",
-                border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.15))",
-                borderRadius: "10px",
-                color: "var(--ui-text, #f2f6f6)",
-                fontSize: "14px",
-              }}
-            />
-            {searchText && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                style={{
-                  position: "absolute",
-                  right: "12px",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  background: "transparent",
-                  border: "none",
-                  color: "var(--ui-muted, #879091)",
-                  cursor: "pointer",
-                  fontSize: "16px",
-                  lineHeight: 1,
-                }}
-                title="Clear search"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            className="primary-button"
-            style={{
-              width: "auto",
-              marginTop: 0,
-              padding: "12px 22px",
-              borderRadius: "10px",
-            }}
-          >
-            Search
-          </button>
+      <div className="directory-toolbar">
+        <form className="directory-search" role="search" onSubmit={handleSearchSubmit}>
+          <label htmlFor="activity-search">Search history<input id="activity-search" type="search" maxLength={100}
+            placeholder="Student ID, staff name or GUC email" value={searchText} onChange={(event) => setSearchText(event.target.value)} /></label>
+          <button type="submit" className="primary-button">Search</button>
+          {searchParam && <button type="button" className="secondary-button" onClick={handleClearSearch}>Clear search</button>}
         </form>
-
-        {/* ── Export Button (Requirement 126) ─────────────────────────── */}
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          disabled={exporting || loading}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            background: "var(--ui-accent, #28bdd2)",
-            color: "#101112",
-            border: "none",
-            borderRadius: "10px",
-            padding: "12px 20px",
-            fontSize: "13px",
-            fontWeight: "700",
-            letterSpacing: "0.5px",
-            cursor: exporting || loading ? "not-allowed" : "pointer",
-            opacity: exporting || loading ? 0.7 : 1,
-            transition: "all 150ms ease",
-          }}
-          title="Export displayed history to CSV file"
-        >
-          <span aria-hidden="true" style={{ fontSize: "16px" }}>📥</span>
-          {exporting ? "Exporting CSV..." : "Export Displayed History (CSV)"}
+        <FilterPanel activeCount={[actionParam, fromParam, toParam, studentIdParam].filter(Boolean).length} onReset={() => {
+          const next = new URLSearchParams(searchParams); ["action", "from", "to", "studentId"].forEach(key => next.delete(key)); setSearchParams(next);
+        }}>
+          <div className="filter-row">
+            <label>Action type<select value={actionParam} onChange={(event) => updateParam("action", event.target.value)}>
+              <option value="">All actions</option><option value="PROCESSED">Processed</option><option value="REOPENED">Reopened</option>
+            </select></label>
+            <label htmlFor="filter-from">From date<input id="filter-from" type="date" value={fromParam} max={toParam || undefined} onChange={(event) => updateParam("from", event.target.value)} /></label>
+            <label htmlFor="filter-to">To date<input id="filter-to" type="date" value={toParam} min={fromParam || undefined} onChange={(event) => updateParam("to", event.target.value)} /></label>
+          </div>
+          <p className="admin-hint">Dates include both selected days (UTC).</p>
+        </FilterPanel>
+        <button type="button" className="secondary-button" disabled={exporting || loading} onClick={handleExportCsv}>
+          {exporting ? "Exporting CSV..." : "Export CSV"}
         </button>
       </div>
 
-      {/* ── Action Filter Pills (Requirement 124) ────────────────────── */}
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
-        {[
-          { label: "ALL ACTIONS", value: "" },
-          { label: "PROCESSED", value: "PROCESSED" },
-          { label: "REOPENED", value: "REOPENED" },
-        ].map(({ label, value }) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => updateParam("action", value)}
-            style={{
-              padding: "8px 14px",
-              borderRadius: "8px",
-              fontSize: "12px",
-              fontWeight: "700",
-              letterSpacing: "0.5px",
-              border:
-                actionParam === value
-                  ? "1px solid var(--ui-accent, #28bdd2)"
-                  : "1px solid var(--ui-line, rgba(255, 255, 255, 0.1))",
-              background:
-                actionParam === value
-                  ? "rgba(40, 189, 210, 0.16)"
-                  : "var(--ui-panel-raised, #202223)",
-              color:
-                actionParam === value
-                  ? "var(--ui-accent, #28bdd2)"
-                  : "var(--ui-soft, #b9c1c1)",
-              cursor: "pointer",
-              transition: "all 150ms ease",
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Date Range Filter Bar (Requirement 124) ──────────────────── */}
-      <div
-        style={{
-          display: "flex",
-          gap: "14px",
-          alignItems: "center",
-          flexWrap: "wrap",
-          padding: "12px 16px",
-          background: "var(--ui-panel-raised, #202223)",
-          border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.1))",
-          borderRadius: "10px",
-          marginBottom: "20px",
-        }}
-      >
-        <span style={{ fontSize: "12px", fontWeight: "700", color: "var(--ui-muted)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-          Date Range:
-        </span>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <label htmlFor="filter-from" style={{ fontSize: "12px", color: "var(--ui-soft)" }}>
-            From:
-          </label>
-          <input
-            id="filter-from"
-            type="date"
-            value={fromParam}
-            onChange={(e) => updateParam("from", e.target.value)}
-            style={{
-              background: "var(--ui-bg, #101112)",
-              color: "var(--ui-text, #f2f6f6)",
-              border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.15))",
-              borderRadius: "6px",
-              padding: "5px 8px",
-              fontSize: "12px",
-              cursor: "pointer",
-            }}
-          />
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <label htmlFor="filter-to" style={{ fontSize: "12px", color: "var(--ui-soft)" }}>
-            To:
-          </label>
-          <input
-            id="filter-to"
-            type="date"
-            value={toParam}
-            onChange={(e) => updateParam("to", e.target.value)}
-            style={{
-              background: "var(--ui-bg, #101112)",
-              color: "var(--ui-text, #f2f6f6)",
-              border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.15))",
-              borderRadius: "6px",
-              padding: "5px 8px",
-              fontSize: "12px",
-              cursor: "pointer",
-            }}
-          />
-        </div>
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={handleResetAllFilters}
-            style={{
-              marginLeft: "auto",
-              background: "rgba(239, 68, 68, 0.12)",
-              border: "1px solid rgba(239, 68, 68, 0.3)",
-              color: "#fca5a5",
-              borderRadius: "6px",
-              padding: "6px 12px",
-              fontSize: "12px",
-              fontWeight: "600",
-              cursor: "pointer",
-            }}
-          >
-            Clear filters ✕
-          </button>
-        )}
-      </div>
-
-      {/* ── Status Feedback ─────────────────────────────────────────── */}
       {error && (
         <div className="feedback feedback-error" role="alert" style={{ marginBottom: "16px" }}>
           {error}

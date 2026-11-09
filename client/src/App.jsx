@@ -27,6 +27,7 @@ const AcademicHistoryPage = lazy(() => import("./pages/AcademicHistoryPage"));
 const WalletPage = lazy(() => import("./pages/WalletPage"));
 const ExtraHoursSettlementChoicePage = lazy(() => import("./pages/ExtraHoursSettlementChoicePage"));
 const CoordinatorStudentsPage = lazy(() => import("./pages/CoordinatorStudentsPage"));
+const AdvisorMembershipPage = lazy(() => import("./pages/AdvisorMembershipPage"));
 const CoordinatorExtraHoursRequestsPage = lazy(() => import("./pages/CoordinatorExtraHoursRequestsPage"));
 const CoordinatorMandatoryRemovalRequestsPage = lazy(() => import("./pages/CoordinatorMandatoryRemovalRequestsPage"));
 const BachelorCataloguePage = lazy(() => import("./pages/BachelorCataloguePage"));
@@ -99,6 +100,7 @@ function App() {
         <Route path="/advising/slot-change-requests" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SlotChangeRequestsPage /></RoleRoute>} />
         <Route path="/admin/students" element={<AdminRoute><CoordinatorStudentsPage /></AdminRoute>} />
         <Route path="/coordinator/students" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><CoordinatorStudentsPage /></RoleRoute>} />
+        <Route path="/coordinator/advisors" element={<RoleRoute roles={["COORDINATOR"]}><AdvisorMembershipPage /></RoleRoute>} />
         <Route path="/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleHistoryPage /></RoleRoute>} />
         <Route path="/coordinator/pending-work" element={<RoleRoute roles={["COORDINATOR"]}><PendingWorkDashboardPage /></RoleRoute>} />
         <Route path="/coordinator/extra-hours-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorExtraHoursRequestsPage /></RoleRoute>} />

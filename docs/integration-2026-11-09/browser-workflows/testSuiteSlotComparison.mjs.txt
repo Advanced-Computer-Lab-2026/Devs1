@@ -1,0 +1,8 @@
+PASS advisor sees current slot, alternatives, seats, clashes, restrictions and stale-snapshot warning
+PASS loading, close, empty alternatives and overlapping requests
+PASS API error is displayed and retry succeeds
+PASS coordinator comparison remains accessible at mobile width
+PASS existing route guard excludes administrator from the advising comparison page
+Requirement 47 UI: 5 checks passed.
+Browser console: Failed to load resource: the server responded with a status of 409 (Conflict)
+Browser console: Failed to load resource: the server responded with a status of 409 (Conflict)

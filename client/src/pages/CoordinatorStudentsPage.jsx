@@ -2,13 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
-  addAdvisor,
   assignAdvisorToStudent,
   assignStandardScheduleToStudent,
   getCoordinatorStudent,
   listCoordinatorStudents,
-  lookupAdvisor,
-  removeAdvisor,
   updateAccountStatus,
 } from "../api/coordinatorApi";
 import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
@@ -45,11 +42,7 @@ export default function CoordinatorStudentsPage() {
   const [filterOptions, setFilterOptions] = useState({ advisors: [], blockers: [] });
   const [students, setStudents] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [advisorEmail, setAdvisorEmail] = useState("");
   const [assignmentAdvisorEmail, setAssignmentAdvisorEmail] = useState("");
-  const [advisorPreview, setAdvisorPreview] = useState(null);
-  const [membershipFeedback, setMembershipFeedback] = useState(null);
-  const [membershipLoading, setMembershipLoading] = useState(false);
   const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [assignmentFeedback, setAssignmentFeedback] = useState(null);
   const [accountFeedback, setAccountFeedback] = useState(null);
@@ -307,52 +300,6 @@ export default function CoordinatorStudentsPage() {
     }
   };
 
-  // Requirement 11: show the advisor's name after validating their GUC email.
-  const previewAdvisor = async (event) => {
-    event.preventDefault();
-    setMembershipLoading(true);
-    setMembershipFeedback(null);
-    setMessage("");
-    try {
-      const response = await lookupAdvisor(advisorEmail);
-      setAdvisorPreview(response.data.advisor);
-    } catch (error) {
-      setAdvisorPreview(null);
-      setMembershipFeedback({
-        type: "error",
-        text: getApiErrorMessage(error, "Unable to find an advisor with that email."),
-      });
-    } finally {
-      setMembershipLoading(false);
-    }
-  };
-
-  // Requirements 11-12: add or remove membership after confirming the email.
-  const changeAdvisor = async (action) => {
-    setMembershipLoading(true);
-    setMembershipFeedback(null);
-    setMessage("");
-    try {
-      const response = action === "add"
-        ? await addAdvisor(advisorEmail)
-        : await removeAdvisor(advisorEmail);
-      setAdvisorPreview(response.data.advisor);
-      const membershipAction = action === "add" ? "added to" : "removed from";
-      setMembershipFeedback({
-        type: "success",
-        text: `${response.data.advisor.fullName} (${response.data.advisor.email}) was ${membershipAction} the advising system successfully.`,
-      });
-      if (action === "remove") setAdvisorPreview(null);
-    } catch (error) {
-      setMembershipFeedback({
-        type: "error",
-        text: getApiErrorMessage(error, "Unable to update advisor membership."),
-      });
-    } finally {
-      setMembershipLoading(false);
-    }
-  };
-
   const workflowStatusOptions = [
     "Not Started",
     "Draft",
@@ -468,60 +415,6 @@ export default function CoordinatorStudentsPage() {
         </FilterPanel>
       </div>
       {activeFilters.length ? <div className="directory-active-filters" aria-label="Applied filters"><span>Filtered by</span>{activeFilters.map(([key, value]) => <button key={key} type="button" onClick={() => setFilter(key, "")} aria-label={`Remove ${FILTER_LABELS[key]} filter`}>{FILTER_LABELS[key]}: {filterValueLabel(key, value)} <span aria-hidden="true">×</span></button>)}</div> : null}
-
-      {isCoordinator ? (
-        <details className="directory-membership">
-        <summary>Advisor membership</summary>
-        <section className="admin-panel advisor-membership-panel">
-          <div>
-            <h2>Advisor membership</h2>
-            <p className="admin-hint">Look up an advisor by GUC email, then add or remove them from the advising system.</p>
-          </div>
-          <form className="advisor-lookup-form" onSubmit={previewAdvisor}>
-            <label>
-              Advisor GUC email
-              <input
-                type="email"
-                value={advisorEmail}
-                disabled={membershipLoading}
-                onChange={(event) => {
-                  setAdvisorEmail(event.target.value);
-                  setAdvisorPreview(null);
-                  setMembershipFeedback(null);
-                }}
-                placeholder="name@guc.edu.eg"
-                required
-              />
-            </label>
-            <button className="secondary-button" type="submit" disabled={membershipLoading}>
-              {membershipLoading ? "Working..." : "Look up"}
-            </button>
-          </form>
-          {advisorPreview ? (
-            <div className="advisor-preview">
-              <span>
-                <strong>{advisorPreview.fullName}</strong>
-                <span>{advisorPreview.email}</span>
-              </span>
-              <button className="secondary-button" type="button" onClick={() => changeAdvisor("add")} disabled={membershipLoading}>
-                Add advisor
-              </button>
-              <button className="secondary-button" type="button" onClick={() => changeAdvisor("remove")} disabled={membershipLoading}>
-                Remove advisor
-              </button>
-            </div>
-          ) : null}
-          {membershipFeedback ? (
-            <p
-              className={`feedback feedback-${membershipFeedback.type}`}
-              role={membershipFeedback.type === "error" ? "alert" : "status"}
-            >
-              {membershipFeedback.text}
-            </p>
-          ) : null}
-        </section>
-        </details>
-      ) : null}
 
       {selected ? (
         <div className="modal-overlay" onClick={closeStudentModal}>

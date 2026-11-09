@@ -56,3 +56,28 @@ User's latest instruction: finish transfer first, then improve admin Quick acces
 - Client lint/build,73 existing offline checks and47 isolated browser checks passed. Browser cases include all13 incoming route error/recovery states; populated checkout/graduation browser journeys remain outside this verification.
 - Every main route is present; server/src has no differences from origin/main. Eight pre-existing untracked audit documents match their SHA256 baseline. Local main and backup branch hashes are unchanged.
 - Latest UI reference: compact Home pill in a teal curved cutout beside the content surface; use it for explicit return navigation and smoothly joined administrator heading.
+
+## UI implementation checkpoint ? 2026-11-10
+
+- Transfer committed locally as13fb1c0; origin/main is an ancestor, local main unchanged.
+- Implemented grouped compact workspace flyout, hover shortcut with click pin/keyboard retained, rounded opening motion and outside-click timer cleanup.
+- Added the reference-inspired curved return-link cutout to shared page headings; mobile uses a simple Home/return pill. Administrator heading now has a concave curved join.
+- Quick access precedes academic dates. Overview shows three recent offerings with full-list navigation and one latest term, preserving totals and all management pages.
+- Student overview now places scheduling steps beside compact academic and payment destinations; all incoming links remain. Slot-change form uses an explicit disclosure so the timetable remains prominent.
+- Next: browser layout, hover/focus/mobile/dark checks and incoming frontend workflow regressions. No server source changes in UI phase.
+
+- Expanded incoming browser checks exposed a shell crash when a notification response lacks its required array. Fixed the shared response parser so malformed data produces recoverable preview feedback. The production API contract is unchanged. Browser test runner uses installed Edge through an explicit Windows file URL; initial harness/fixture failures are retained separately.
+
+- Final light-mode revision: white surfaces, teal-grey canvas, stronger borders/secondary text, mathematically matched40px notch and20px joining radius. Both administrator and student overview fit1366x768 with realistic deadline-status feedback;50 browser checks now in final pass.
+- Student processing history was already mounted through AdvisingSummary. Removed a temporary duplicate found by strict browser locators; retained the existing integration. Current functional suite results: processing10,slot-change14,comparison5,pending-work10,extra-hours7 passed; targeted history rerun remains.
+
+## Latest requested changes - filters and advisor membership
+
+- Moving existing Coordinator advisor lookup/add/remove into /coordinator/advisors, with a dedicated workspace destination. Per-student assignment remains in student details. Existing API and backend authorization are reused.
+- Standardizing remaining result-filter layouts (processing history, audit log, graduation-plan review, bachelor offerings) on the same FilterPanel used by Students. Context/form selections stay visible where they choose what is being edited. Existing search terms, query keys, reset behavior and date validation are preserved.
+- Next: focused browser coverage for the new route and converted filters, lint/build and commit/report.
+
+- Filter/membership browser review passed58 checks. Membership lookup/add/remove and other-role route exclusion are verified with isolated responses.
+- Latest design steering: expanded processing-history workspace, compact Home return, connected search/table surface and five-row history pages; version stays with its action. Role-specific homes using the administrator visual style are queued immediately after saving this work.
+
+- Connected history and pagination verification passed10 focused browser checks. Current work is being saved before the requested role-home extension.

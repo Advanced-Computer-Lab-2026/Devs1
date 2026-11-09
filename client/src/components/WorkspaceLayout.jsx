@@ -8,6 +8,10 @@ import UiIcon from "./UiIcon";
 import HeaderPopover from "./HeaderPopover";
 const item = (label, to, icon) => ({ label, to, icon });
 const roleLabels = { ADMINISTRATOR: "Administration", COORDINATOR: "Coordination", ADVISOR: "Academic advising", STUDENT: "Student portal" };
+const notificationRows = (data) => {
+  if (!Array.isArray(data?.notifications)) throw new Error("Unable to load notifications. Please try again.");
+  return data.notifications;
+};
 function NavigationEntry({ entry, directoryDetail, onNavigate }) {
   const content = <><UiIcon name={entry.icon} /><span>{entry.label}</span></>;
   if (directoryDetail && entry.to === "/coordinator/students") return <Link className="active" aria-current="page" to={entry.to} onClick={onNavigate}>{content}</Link>;
@@ -20,7 +24,7 @@ const navigation = (user) => {
     { label: "Academic records", items: [item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Bachelor projects", "/admin/bachelor-projects", "book"), item("Bachelor offerings", "/admin/bachelor-offerings", "calendar"), item("Financial records", "/financial-records", "wallet"), item("Processing history", "/schedule-history", "requests"), item("Schedule audit log", "/admin/schedule-history", "requests")] }, { label: "Account", items: common },
   ];
   if (user.role === "COORDINATOR") return [
-    { label: "Academic coordination", items: [item("Students", "/coordinator/students", "users"), item("Pending work", "/coordinator/pending-work", "requests"), item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Graduation plans", "/coordinator/graduation-plans", "book"), item("Processing history", "/schedule-history", "requests"), item("Schedule audit log", "/coordinator/schedule-history", "requests")] },
+    { label: "Academic coordination", items: [item("Students", "/coordinator/students", "users"), item("Advisor membership", "/coordinator/advisors", "users"), item("Pending work", "/coordinator/pending-work", "requests"), item("Standard schedules", "/coordinator/standard-schedules", "calendar"), item("Graduation plans", "/coordinator/graduation-plans", "book"), item("Processing history", "/schedule-history", "requests"), item("Schedule audit log", "/coordinator/schedule-history", "requests")] },
     { label: "Review requests", items: [item("Slot changes", "/advising/slot-change-requests", "requests"), item("Extra hours", "/coordinator/extra-hours-requests", "requests"), item("Course removals", "/coordinator/mandatory-course-removal-requests", "requests"), item("Financial records", "/financial-records", "wallet")] }, { label: "Account", items: common },
   ];
   if (user.role === "ADVISOR") return [
@@ -47,7 +51,7 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
   useEffect(() => {
     if (!isAuthenticated || !user) return undefined;
     let cancelled = false;
-    getMyNotifications().then(({ data }) => { if (!cancelled) setNotifications(data.notifications); })
+    getMyNotifications().then(({ data }) => { if (!cancelled) setNotifications(notificationRows(data)); })
       .catch(() => { /* Opening the preview exposes its retry action. */ });
     return () => { cancelled = true; };
   }, [isAuthenticated, user]);
@@ -57,8 +61,9 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
   }, [location.pathname, user?.role, refreshStudentProfile]);
   if (!isAuthenticated || ["/login", "/forgot-password", "/reset-password"].includes(location.pathname)) return children;
   const groups = navigation({ ...user, studentType: studentProfile?.student?.studentType || user.studentType, scheduleStatus: studentProfile?.student?.scheduleStatus }).filter(group => group.label !== "Account");
-  const entries = groups.flatMap(group => group.items);
-  if (user.role === "ADMINISTRATOR") entries.unshift(item("Overview", "/home", "home"));
+  const browseGroups = groups.map((group, index) => user.role === "ADMINISTRATOR" && index === 0
+    ? { ...group, items: [item("Overview", "/home", "home"), ...group.items] } : group);
+  const entries = browseGroups.flatMap(group => group.items);
   const directoryDetail = user.role === "COORDINATOR" && location.pathname.startsWith("/advising/students/");
   const current = entries.filter(entry => location.pathname === entry.to || location.pathname.startsWith(`${entry.to}/`)).sort((a,b) => b.to.length - a.to.length)[0];
   const initials = (user.fullName || "Campus User").split(" ").filter(Boolean).slice(0, 2).map(name => name[0]).join("");
@@ -73,7 +78,7 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
     if (notificationBusy.current) return;
     notificationBusy.current = true;
     setNotificationError("");
-    try { const { data } = await getMyNotifications(); setNotifications(data.notifications); }
+    try { const { data } = await getMyNotifications(); setNotifications(notificationRows(data)); }
     catch (error) { setNotificationError(getApiErrorMessage(error, "Unable to load notifications.")); }
     finally { notificationBusy.current = false; }
   };
@@ -82,10 +87,13 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
     <div className="workspace-main">
       <header className="workspace-topbar">
         <Link className="workspace-brand" to="/home" aria-label="Veyra Campus home"><GucBrand compact /></Link>
-        <HeaderPopover key={`browse-${location.pathname}`} className="workspace-launcher" label="Browse workspace" hover={false} keepMounted trigger={<><UiIcon name="apps" size={18} /><span>Browse workspace</span></>}>
+        <HeaderPopover key={`browse-${location.pathname}`} className={`workspace-launcher workspace-groups-${browseGroups.length}`} label="Browse workspace" keepMounted trigger={<><UiIcon name="apps" size={18} /><span>Browse workspace</span><span className="workspace-browse-caret" aria-hidden="true">⌄</span></>}>
           <div className="workspace-launcher-heading"><strong>Workspace pages</strong><span>{roleLabels[user.role]}</span></div>
           <nav className="workspace-launcher-grid" aria-label="Main navigation" id="workspace-navigation">
-            {entries.map(entry => <NavigationEntry key={entry.to} entry={entry} directoryDetail={directoryDetail} />)}
+            {browseGroups.map(group => <section className="workspace-launcher-group" key={group.label} aria-label={group.label}>
+              <h2>{group.label}</h2>
+              {group.items.map(entry => <NavigationEntry key={entry.to} entry={entry} directoryDetail={directoryDetail} />)}
+            </section>)}
           </nav>
         </HeaderPopover>
         <span className="workspace-current-page">{directoryDetail ? "Students" : current?.label || roleLabels[user.role]}</span>

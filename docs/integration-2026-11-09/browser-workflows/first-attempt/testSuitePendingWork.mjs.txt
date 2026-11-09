@@ -1,0 +1,34 @@
+12:43:27 AM [vite] (client) [Unhandled error] TypeError: Cannot read properties of undefined (reading 'length')
+ > WorkspaceLayout src/components/WorkspaceLayout.jsx:100:331
+    98  |            <HeaderPopover key={`notifications-${location.pathname}-${user.id}`} className="notification-popover" label...
+    99  |              <div className="header-popover-title"><strong>Notifications</strong><Link to="/notifications">All notific...
+    100 |  ...e" role="status">Loading notifications…</p> : notifications.length === 0 ? <div className="header-preview-message"...
+        |                                                                 ^
+    101 |            </HeaderPopover>
+    102 |            <HeaderPopover key={`profile-${location.pathname}`} className="profile-popover" label="Profile and account"...
+ > Object.react_stack_bottom_frame node_modules/react-dom/cjs/react-dom-client.development.js:28571:19
+ > renderWithHooks node_modules/react-dom/cjs/react-dom-client.development.js:8030:21
+ > updateFunctionComponent node_modules/react-dom/cjs/react-dom-client.development.js:10569:18
+ > beginWork node_modules/react-dom/cjs/react-dom-client.development.js:12205:17
+ > runWithFiberInDEV node_modules/react-dom/cjs/react-dom-client.development.js:1045:29
+ > performUnitOfWork node_modules/react-dom/cjs/react-dom-client.development.js:19176:21
+ > workLoopSync node_modules/react-dom/cjs/react-dom-client.development.js:19004:40
+ > renderRootSync node_modules/react-dom/cjs/react-dom-client.development.js:18985:10
+ > performWorkOnRoot node_modules/react-dom/cjs/react-dom-client.development.js:18094:34
+
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 10000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('link', { name: /View Dashboard/ })[22m
+
+    at C:\Users\omars\Devs1\client\testSuitePendingWork.mjs:85:62
+    at async check (C:\Users\omars\Devs1\client\testSuitePendingWork.mjs:53:37)
+    at async file:///C:/Users/omars/Devs1/client/testSuitePendingWork.mjs:83:3 {
+  log: [ "  - waiting for getByRole('link', { name: /View Dashboard/ })" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.16.0

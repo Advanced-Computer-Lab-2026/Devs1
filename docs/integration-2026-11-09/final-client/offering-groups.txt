@@ -1,0 +1,4 @@
+PASS one tutorial creates its matching lab rows with a locked lecture link
+PASS repeated tutorial slots reuse the same tutorial and lab groups
+PASS tutorial capacity changes propagate to every paired lab row
+PASS tutorial and lab numbers advance for the next lecture group

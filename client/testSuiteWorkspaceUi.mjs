@@ -89,7 +89,8 @@ try {
     const markup = render();
     const links = navigation(markup);
     assert.equal(links.filter((entry) => entry.text === "Students").length, 1);
-    assert.equal(links.length, 10);
+    assert.equal(links.length, 11);
+    includesLink(links, "/coordinator/advisors");
     ["/coordinator/students", "/coordinator/standard-schedules", "/advising/slot-change-requests", "/coordinator/extra-hours-requests", "/coordinator/mandatory-course-removal-requests", "/financial-records", "/coordinator/pending-work", "/coordinator/graduation-plans", "/schedule-history", "/coordinator/schedule-history"].forEach((to) => includesLink(links, to));
     excludesLink(links, "/advising/students");
     collapsedLauncher(markup);
@@ -354,7 +355,7 @@ try {
     const markup = render({ frame: false });
     const back = elements(markup, "a").find((entry) => entry.attributes.class === "page-back-button");
     assert.equal(back?.attributes.href, "/home");
-    assert.match(back.text, /Back/);
+    assert.match(back.text, /Home/);
   });
 
   check("Page shell preserves explicit result query parameters in its return route", () => {

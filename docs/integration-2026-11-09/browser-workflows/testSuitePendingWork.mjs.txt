@@ -1,0 +1,11 @@
+PASS Coordinator reaches the dashboard from the home page
+PASS summary shows students, pending work and who it is waiting on
+PASS grouped by student type: status, blocking step and requests awaiting action per student
+PASS grouped by request type: open and completed swaps, details and empty groups
+PASS grouped by Advisor, with unassigned advising students separate
+PASS the grouping survives a reload and the page has no edit controls
+PASS refresh reloads the dashboard
+PASS a load failure is shown and retry recovers
+PASS Advisors, Administrators and students are kept out
+PASS dashboard fits a phone-width screen
+Requirement 122 UI: 10 checks passed.

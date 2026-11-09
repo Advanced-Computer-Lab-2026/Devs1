@@ -118,6 +118,7 @@ try {
   // ---------------- Requirement 40 ----------------
   await check("student sees the request form and every assigned slot of the review-ready schedule", async () => {
     await enter(student, "/my/schedule");
+    await page.locator(".schedule-change-disclosure > summary").click();
     const form = page.getByRole("region", { name: "Request a slot change" });
     await form.waitFor();
     const options = await page.locator("#slot-change-slot option").allTextContents();
@@ -163,6 +164,7 @@ try {
     state.createMode = "closed";
     state.createBodies = [];
     await enter(student, "/my/schedule");
+    await page.locator(".schedule-change-disclosure > summary").click();
     await page.locator("#slot-change-slot").selectOption({ label: "CSEN 501 · Lecture group 1" });
     await page.getByRole("button", { name: "Submit request" }).click();
     const alert = page.getByRole("alert").filter({ hasText: "Advising deadline has passed" });

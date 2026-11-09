@@ -7,11 +7,11 @@
   --ui-panel-raised: #f4f8f8;
   --ui-line: #cfdddd;
   --ui-text: #142426;
-  --ui-muted: #536d70;
-  --ui-soft: #3f585b;
-  --ui-accent: #16758b;
+  --ui-muted: #4c666e;
+  --ui-soft: #354f58;
+  --ui-accent: #106d82;
   --ui-accent-hover: #115c6e;
-  --ui-accent-soft: #e2f1f3;
+  --ui-accent-soft: #dceef2;
   --ui-on-accent: #fff;
   --ui-danger: #ad3545;
   --ui-accent-contrast: var(--ui-on-accent);

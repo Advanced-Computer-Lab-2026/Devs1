@@ -1,0 +1,11 @@
+PASS Coordinator sees a processable schedule and processes it after confirming
+PASS cancelling the confirmation does not process
+PASS blockers and validation issues are listed and disable processing
+PASS a request submitted meanwhile (409) is shown and the status refreshes
+PASS a draft cannot be processed from the panel
+PASS a processing-status load error offers a working retry
+PASS reopening requires a reason of at most 1000 characters
+PASS Advisor reopens with a reason after confirming; the panel shows the reopened draft
+PASS the panel is staff-only: no panel for the Administrator's read-only view
+PASS panel fits a phone-width screen
+Requirements 81 and 82 UI: 10 checks passed.

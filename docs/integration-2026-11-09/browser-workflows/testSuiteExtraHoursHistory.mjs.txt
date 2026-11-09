@@ -1,0 +1,8 @@
+PASS student history displays decision and settlement events, with distinct receipt links
+PASS student history renders failed, cancelled, refunded and rejected outcomes
+PASS paid receipt displays payment method and reference and downloads its PDF
+PASS deferred confirmation names the installment and explicitly says it is not paid
+PASS requesting Advisor can withdraw pending request and sees the saved withdrawn state
+PASS Coordinator can review request history but has no Advisor withdrawal action
+PASS Coordinator's extra-hours details modal includes the saved decision and settlement timeline
+7 Requirement 94-96 UI checks passed.

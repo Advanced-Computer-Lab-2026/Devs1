@@ -53,6 +53,7 @@ try {
     if (pathname === "/api/coordinator/schedule-history") {
       globalCalls += 1;
       if (mode === "error") return reply(route, 500, { message: "Unable to load the schedule history." });
+      if (mode === "many") return reply(route, 200, { count: 8, entries: Array.from({ length: 8 }, (_, index) => ({ ...entries[index % entries.length], id: `paged-${index}` })) });
       return reply(route, 200, mode === "empty" ? { count: 0, entries: [] } : { count: entries.length, entries });
     }
     if (pathname === "/api/coordinator/students/61-00001/schedule-history") {
@@ -79,7 +80,8 @@ try {
 
   await check("Coordinator opens the global history from the home page", async () => {
     await enter("COORDINATOR", "/home");
-    await page.getByRole("link", { name: /View History/ }).click();
+    await page.getByRole("button", { name: "Browse workspace" }).click();
+    await page.getByRole("link", { name: "Processing history", exact: true }).click();
     await page.waitForURL("**/schedule-history");
     await globalTable.getByText("3 recorded actions").waitFor();
   });
@@ -120,15 +122,31 @@ try {
 
   await check("Administrator reaches the history from the admin dashboard", async () => {
     await enter("ADMINISTRATOR", "/home");
-    await page.getByRole("link", { name: /Schedule history/ }).first().click();
+    await page.getByRole("button", { name: "Browse workspace" }).click();
+    await page.getByRole("link", { name: "Processing history", exact: true }).click();
     await page.waitForURL("**/schedule-history");
     await globalTable.getByText("3 recorded actions").waitFor();
+  });
+
+  await check("history pages retain every record and reset after a new result set", async () => {
+    mode = "many";
+    await enter("COORDINATOR", "/schedule-history");
+    await globalTable.getByText("8 recorded actions").waitFor();
+    assert.equal(await globalTable.locator("tbody tr").count(), 5);
+    await globalTable.getByRole("button", { name: "Next records" }).click();
+    assert.equal(await globalTable.locator("tbody tr").count(), 3);
+    assert.equal(await globalTable.getByRole("button", { name: "Next records" }).isDisabled(), true);
+    mode = "ok";
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await globalTable.getByText("3 recorded actions").waitFor();
+    assert.equal(await globalTable.locator("tbody tr").count(), 3);
+    assert.equal(await globalTable.getByRole("navigation", { name: "History pages" }).count(), 0);
   });
 
   await check("a selected student's advising details show only that student's history", async () => {
     for (const [role, directory] of [["COORDINATOR", "/coordinator/students"], ["ADMINISTRATOR", "/admin/students"]]) {
       await enter(role, directory);
-      await page.getByRole("button", { name: "View details for Advising One" }).click();
+      await page.getByRole("button", { name: "Details for Advising One" }).click();
       const history = page.getByRole("dialog").getByRole("region", { name: "Schedule history" });
       await history.getByText("Student passed a makeup exam.").waitFor();
       assert.equal(await history.locator("tbody tr").count(), 2, role);
@@ -140,11 +158,11 @@ try {
   await check("student history: empty and error states", async () => {
     mode = "empty";
     await enter("COORDINATOR", "/coordinator/students");
-    await page.getByRole("button", { name: "View details for Advising One" }).click();
+    await page.getByRole("button", { name: "Details for Advising One" }).click();
     await page.getByText("This student's schedule has not been processed or reopened yet.").waitFor();
     mode = "student-error";
     await page.getByRole("button", { name: "Close" }).first().click();
-    await page.getByRole("button", { name: "View details for Advising One" }).click();
+    await page.getByRole("button", { name: "Details for Advising One" }).click();
     await page.getByRole("dialog").getByRole("alert").getByText("Unable to load the schedule history.").waitFor();
     mode = "ok";
     await page.getByRole("button", { name: "Retry schedule history" }).click();

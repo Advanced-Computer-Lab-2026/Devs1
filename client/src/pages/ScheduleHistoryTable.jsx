@@ -6,8 +6,14 @@ const formatDate = (value) => (value ? new Date(value).toLocaleString() : "—")
 // version, staff member's full name, GUC email and role, date and time, and the
 // reopening reason when applicable. Entries are read-only.
 export default function ScheduleHistoryTable({ entries, showStudent = true, emptyText }) {
+  const [paging, setPaging] = useState({ entries, page: 1 });
+  const pageSize = 5;
+  const pages = Math.max(1, Math.ceil(entries.length / pageSize));
+  const page = paging.entries === entries ? Math.min(paging.page, pages) : 1;
+  const first = (page - 1) * pageSize;
   if (!entries.length) return <p className="admin-hint">{emptyText || "No schedule processing or reopening has been recorded yet."}</p>;
   return (
+    <>
     <div className="coordinator-table-scroll">
       <table className="group-table advising-table coordinator-table schedule-history-table">
         <thead>
@@ -15,13 +21,12 @@ export default function ScheduleHistoryTable({ entries, showStudent = true, empt
             <th>Date and time</th>
             {showStudent ? <th>Student</th> : null}
             <th>Action</th>
-            <th>Schedule version</th>
             <th>Staff member</th>
             <th>Reopening reason</th>
           </tr>
         </thead>
         <tbody>
-          {entries.map((entry) => (
+          {entries.slice(first, first + pageSize).map((entry) => (
             <tr key={entry.id}>
               <td className="cell-nowrap">
                 {formatDate(entry.occurredAt)}
@@ -37,8 +42,8 @@ export default function ScheduleHistoryTable({ entries, showStudent = true, empt
                 <span className={`status-badge schedule-history-${entry.action.toLowerCase()}`}>
                   {ACTION_LABELS[entry.action] || entry.action}
                 </span>
+                <span className="cell-secondary">Version {entry.scheduleVersion}</span>
               </td>
-              <td>Version {entry.scheduleVersion}</td>
               <td>
                 <span className="cell-primary">{entry.staff.fullName}</span>
                 <span className="cell-secondary">{entry.staff.email}</span>
@@ -52,5 +57,14 @@ export default function ScheduleHistoryTable({ entries, showStudent = true, empt
         </tbody>
       </table>
     </div>
+    {pages > 1 && <nav className="history-pagination" aria-label="History pages">
+      <span>Showing {first + 1}–{Math.min(first + pageSize, entries.length)} of {entries.length}</span>
+      <div><button className="secondary-button" type="button" disabled={page === 1} onClick={() => setPaging({ entries, page: page - 1 })}>Previous records</button>
+      <span aria-live="polite">{page} / {pages}</span>
+      <button className="secondary-button" type="button" disabled={page === pages} onClick={() => setPaging({ entries, page: page + 1 })}>Next records</button></div>
+    </nav>}
+    </>
   );
 }
+import { useState } from "react";
+

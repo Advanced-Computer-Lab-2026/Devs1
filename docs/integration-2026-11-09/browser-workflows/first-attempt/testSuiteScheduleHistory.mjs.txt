@@ -1,0 +1,16 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 10000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('link', { name: /View History/ })[22m
+
+    at C:\Users\omars\Devs1\client\testSuiteScheduleHistory.mjs:82:60
+    at async check (C:\Users\omars\Devs1\client\testSuiteScheduleHistory.mjs:38:37)
+    at async file:///C:/Users/omars/Devs1/client/testSuiteScheduleHistory.mjs:80:3 {
+  log: [ "  - waiting for getByRole('link', { name: /View History/ })" ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.16.0

@@ -69,8 +69,8 @@ export default function AdminHomePage() {
   const termsLoading = termResult?.attempt !== termAttempt;
   const offerings = !offeringsLoading ? offeringResult?.rows : null;
   const terms = !termsLoading ? termResult?.rows : null;
-  const recentOfferings = [...(offerings || [])].sort((a, b) => updatedTime(b) - updatedTime(a)).slice(0, 6);
-  const recentTerms = (terms || []).slice(0, 2);
+  const recentOfferings = [...(offerings || [])].sort((a, b) => updatedTime(b) - updatedTime(a)).slice(0, 3);
+  const recentTerms = (terms || []).slice(0, 1);
 
   return (
     <section className="admin-overview" aria-labelledby="admin-overview-title">
@@ -80,7 +80,6 @@ export default function AdminHomePage() {
           <div>
             <p className="admin-overview-greeting">Welcome back{user?.fullName ? `, ${user.fullName}` : ""}</p>
             <h1 id="admin-overview-title">Your academic workspace</h1>
-            <p>Course offerings, academic dates and the records that keep the semester moving.</p>
           </div>
           <Link className="primary-button" to="/admin/course-offerings/new">New offering<UiIcon name="arrow" size={17} /></Link>
         </div>
@@ -89,7 +88,7 @@ export default function AdminHomePage() {
       <div className="admin-overview-columns">
       <section className="admin-overview-panel admin-overview-offerings" aria-labelledby="admin-offerings-title" aria-busy={offeringsLoading}>
         <div className="admin-overview-section-heading">
-          <div><h2 id="admin-offerings-title">Course offerings</h2><p>Recently updated across all academic terms</p></div>
+          <div><h2 id="admin-offerings-title">Course offerings</h2></div>
           <Link className="admin-overview-section-link" to="/admin/course-offerings">Manage offerings<UiIcon name="arrow" size={16} /></Link>
         </div>
         {offerings ? <div className="admin-overview-counts" aria-label="Course offering totals">
@@ -101,7 +100,7 @@ export default function AdminHomePage() {
           : offeringResult?.error ? <div className="admin-overview-state is-error" role="alert"><p>{offeringResult.error}</p><button className="secondary-button" type="button" onClick={() => setOfferingAttempt((attempt) => attempt + 1)}>Retry offerings</button></div>
             : recentOfferings.length ? <div className="admin-overview-table-scroll" role="region" aria-labelledby="admin-offerings-title" tabIndex={0}>
               <table className="admin-overview-table">
-                <caption className="visually-hidden">Most recently updated course offerings across all terms, up to six records</caption>
+                <caption className="visually-hidden">Most recently updated course offerings across all terms, up to three records</caption>
                 <thead><tr><th scope="col">Course</th><th scope="col">Academic term</th><th scope="col">Publication</th><th scope="col" className="admin-overview-action">Details</th></tr></thead>
                 <tbody>{recentOfferings.map((offering) => <tr key={offering.id}>
                   <th scope="row"><strong>{offering.courseDetails?.code || "Course unavailable"}</strong><span className="admin-overview-cell-note">{offering.courseDetails?.name || "Course name unavailable"}</span></th>
@@ -111,12 +110,20 @@ export default function AdminHomePage() {
                 </tr>)}</tbody>
               </table>
             </div> : <div className="admin-overview-state"><h3>No course offerings yet</h3><p>Create an offering to organize its instructors, groups and teaching slots.</p><Link className="secondary-button" to="/admin/course-offerings/new">Create an offering</Link></div>}
+        {recentOfferings.length > 0 && <p className="admin-overview-table-note">Most recently updated · Showing {recentOfferings.length} of {offerings.length} offerings</p>}
       </section>
 
       <aside className="admin-overview-support" aria-label="Academic dates and quick access">
+      <section className="admin-overview-panel admin-overview-quick-access" aria-labelledby="admin-quick-title">
+        <div className="admin-overview-section-heading"><h2 id="admin-quick-title">Quick access</h2></div>
+        <ul className="admin-overview-quick-links">
+          <li><Link to="/admin/students"><UiIcon name="users" size={18} /><span>Students</span><UiIcon name="chevron" size={16} /></Link></li>
+          <li><Link to="/courses"><UiIcon name="book" size={18} /><span>Course catalogue</span><UiIcon name="chevron" size={16} /></Link></li>
+        </ul>
+      </section>
       <section className="admin-overview-panel admin-overview-dates" aria-labelledby="admin-terms-title" aria-busy={termsLoading}>
         <div className="admin-overview-section-heading">
-          <div><h2 id="admin-terms-title">Academic dates</h2><p>Latest terms · Cairo time</p></div>
+          <div><h2 id="admin-terms-title">Academic dates</h2><p>Latest term · Cairo time</p></div>
         </div>
         {termsLoading ? <p className="admin-overview-state" role="status">Loading academic dates…</p>
           : termResult?.error ? <div className="admin-overview-state is-error" role="alert"><p>{termResult.error}</p><button className="secondary-button" type="button" onClick={() => setTermAttempt((attempt) => attempt + 1)}>Retry academic dates</button></div>
@@ -128,17 +135,10 @@ export default function AdminHomePage() {
                   <div><dt>Advising deadline</dt><dd>{dateLabel(term.advisingDeadline)}{term.deadlineStatus?.advising ? <span className="admin-term-deadline-note">{term.deadlineStatus.advising.isOpen ? "Open for submissions" : term.deadlineStatus.advising.isPassed ? "Submissions closed" : "Submissions not yet open"}</span> : null}</dd></div>
                 </dl>
               </article>)}</div>
-              <div className="admin-overview-support-footer"><Link className="admin-overview-section-link" to="/admin/terms">Manage terms<UiIcon name="arrow" size={16} /></Link></div>
-            </> : <div className="admin-overview-state"><h3>Set up your academic calendar</h3><p>Add an academic term to define teaching dates and advising deadlines.</p><Link className="secondary-button" to="/admin/terms">Manage academic terms</Link></div>}
+            </> : <div className="admin-overview-state"><h3>Set up your academic calendar</h3><p>Add an academic term to define teaching dates and advising deadlines.</p></div>}
+        <div className="admin-overview-support-footer"><Link className="admin-overview-section-link" to="/admin/terms">Manage terms<UiIcon name="arrow" size={16} /></Link></div>
       </section>
-      <section className="admin-overview-panel admin-overview-quick-access" aria-labelledby="admin-quick-title">
-        <div className="admin-overview-section-heading"><h2 id="admin-quick-title">Quick access</h2></div>
-        <ul className="admin-overview-quick-links">
-          <li><Link to="/admin/students"><UiIcon name="users" size={18} /><span>Students</span><UiIcon name="chevron" size={16} /></Link></li>
-          <li><Link to="/courses"><UiIcon name="book" size={18} /><span>Course catalogue</span><UiIcon name="chevron" size={16} /></Link></li>
-          <li><Link to="/admin/terms"><UiIcon name="calendar" size={18} /><span>Academic terms</span><UiIcon name="chevron" size={16} /></Link></li>
-        </ul>
-      </section>
+
       </aside>
       </div>
     </section>

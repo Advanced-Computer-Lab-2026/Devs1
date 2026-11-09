@@ -290,7 +290,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                       </button>
                     </td>
                     <td>
-                      <button className="secondary-button extra-hours-review-button" type="button" onClick={() => setDetailsRequest(request)}>
+                      <button className="secondary-button extra-hours-review-button" type="button" aria-label={`Request details for ${request.student?.fullName || "student"}`} onClick={() => setDetailsRequest(request)}>
                         Details
                       </button>
                     </td>

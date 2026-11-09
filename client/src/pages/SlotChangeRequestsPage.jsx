@@ -43,7 +43,7 @@ export default function SlotChangeRequestsPage() {
 
   const loading = result?.key !== key;
   const requests = !loading ? result?.data?.requests || [] : [];
-  const filterOptions = result?.data?.filterOptions || emptyOptions;
+  const filterOptions = { ...emptyOptions, ...result?.data?.filterOptions };
   const error = !loading ? result?.error : "";
   const activeCount = filterKeys.filter((name) => searchParams.get(name)).length;
   const hasActiveFilters = Boolean(searchParam || activeCount);
@@ -136,7 +136,7 @@ export default function SlotChangeRequestsPage() {
                   <span className="cell-secondary">Group {request.currentSlot.groupNumber || "—"} · Room {request.currentSlot.room}</span></td>
                 <td><span className={`status-badge workflow-${request.status.toLowerCase()}`}>{statusLabel(request.status)}</span></td>
                 <td className="cell-nowrap">{request.submittedAt ? new Date(request.submittedAt).toLocaleDateString() : "—"}</td>
-                <td><div className="row-actions"><button className="secondary-button" type="button" onClick={() => updateParam("request", request.id)}>{request.status === "PENDING" ? "Review" : "Details"}</button>{canCompare && <button className="text-link" type="button" onClick={() => setComparisonId(request.id)}>Compare</button>}</div></td>
+                <td><div className="row-actions"><button className="secondary-button" type="button" aria-label={`Open details for ${request.student?.studentId} ${request.course?.code} ${request.componentType}`} onClick={() => updateParam("request", request.id)}>{request.status === "PENDING" ? "Review" : "Details"}</button>{canCompare && <button className="text-link" type="button" aria-label={`Compare alternatives for ${request.student?.studentId} ${request.course?.code} ${request.componentType}`} onClick={() => setComparisonId(request.id)}>Compare</button>}</div></td>
               </tr>)}</tbody>
             </table>
           </div>}

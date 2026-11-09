@@ -20,11 +20,11 @@ const reset = (fields = {}) => Object.assign(state, {
   blockers: [], validationIssues: [], statusMode: "ok", processMode: "ok", bodies: [], scheduleLoads: 0, ...fields,
 });
 reset();
-const summary = () => ({ id: "s".repeat(24), academicTerm: TERM, status: state.status, version: state.version,
+const summary = () => ({ id: "d".repeat(24), academicTerm: TERM, status: state.status, version: state.version,
   processedAt: state.processedAt, reopenedAt: state.reopenedAt, reopenReason: state.reopenReason });
 const processable = () => ["READY_FOR_STUDENT_REVIEW", "READY_TO_PROCESS", "DEFERRED_TO_NEXT_INSTALLMENT"].includes(state.status);
 const scheduleView = () => ({
-  scheduleId: "s".repeat(24), studentGucId: STUDENT, studentName: "Advising One", status: state.status, type: "ADVISING",
+  scheduleId: "d".repeat(24), studentGucId: STUDENT, studentName: "Advising One", status: state.status, type: "ADVISING",
   academicTermId: TERM, registeredCreditHours: 4,
   courses: [{ courseId: "c".repeat(24), courseOfferingId: "o".repeat(24), code: "CSEN 501", name: "Databases", creditHours: 4, lectureGroupNumber: 1 }],
   weeklyActivities: [{ courseId: "c".repeat(24), courseCode: "CSEN 501", courseName: "Databases", type: "LECTURE", day: "MONDAY",

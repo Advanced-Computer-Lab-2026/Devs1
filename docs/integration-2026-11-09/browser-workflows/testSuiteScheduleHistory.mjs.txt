@@ -1,0 +1,11 @@
+PASS Coordinator opens the global history from the home page
+PASS each entry shows student ID, action, version, staff name, email and role, date and reason
+PASS refresh reloads the history; empty history explains itself
+PASS a load failure is shown and retry recovers
+PASS Administrator reaches the history from the admin dashboard
+PASS history pages retain every record and reset after a new result set
+PASS a selected student's advising details show only that student's history
+PASS student history: empty and error states
+PASS Advisors and students cannot open the history page
+PASS history fits a phone-width screen
+Requirement 123 UI: 10 checks passed.
