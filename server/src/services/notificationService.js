@@ -4,12 +4,54 @@ const AdvisorAssignment = require("../models/AdvisorAssignment");
 const Student = require("../models/Student");
 const Course = require("../models/Course");
 const User = require("../models/User");
+const WholeScheduleSwapRequest = require("../models/WholeScheduleSwapRequest");
+const scheduleOptionLabel = require("./swapOptionLabel");
+
+const swapNotificationTypes = new Set(["SWAP_REQUEST_OPEN", "SWAP_REQUEST_RECEIVED", "SWAP_REQUEST_COMPLETED"]);
+
+const describeSwapNotification = (notification, request, studentId) => {
+  if (!request) return notification;
+  const source = scheduleOptionLabel(request.currentScheduleSnapshot, request.currentGroupNumber);
+  const destinations = request.desiredScheduleSnapshots?.length
+    ? request.desiredScheduleSnapshots.map((option) => scheduleOptionLabel(option.entries, option.groupNumber))
+    : request.desiredGroupNumbers.map((group) => `Lecture ${group}`);
+  let message;
+  if (notification.type === "SWAP_REQUEST_OPEN") {
+    if (String(request.requester) !== studentId) return notification;
+    message = `Your schedule swap request from ${source} to ${destinations.join(" or ")} is now open.`;
+  } else if (notification.type === "SWAP_REQUEST_RECEIVED") {
+    message = `A new whole-schedule swap request selected ${destinations.join(" or ")} and is available to complete.`;
+  } else if (notification.type === "SWAP_REQUEST_COMPLETED") {
+    const requester = String(request.requester) === studentId;
+    const completer = String(request.completedByStudent || "") === studentId;
+    if (!requester && !completer) return notification;
+    const resulting = scheduleOptionLabel(request.resultingScheduleSnapshot, request.resultingGroupNumber);
+    message = `Your whole-schedule swap was completed. Your schedule changed from ${requester ? source : resulting} to ${requester ? resulting : source}.`;
+  }
+  return message ? { ...(typeof notification.toObject === "function" ? notification.toObject() : notification), message } : notification;
+};
+
+const enrichSwapNotifications = async (notifications, userId) => {
+  const related = notifications.filter((notification) => swapNotificationTypes.has(notification.type) &&
+    notification.relatedEntity?.entityType === "WholeScheduleSwapRequest" && notification.relatedEntity.entityId);
+  if (!related.length) return notifications;
+  const [student, requests] = await Promise.all([
+    Student.findOne({ user: userId }).select("_id").lean(),
+    WholeScheduleSwapRequest.find({ _id: { $in: related.map((notification) => notification.relatedEntity.entityId) } }).lean(),
+  ]);
+  if (!student) return notifications;
+  const requestById = new Map(requests.map((request) => [String(request._id), request]));
+  return notifications.map((notification) => describeSwapNotification(
+    notification, requestById.get(String(notification.relatedEntity?.entityId)), String(student._id)
+  ));
+};
 
 const getMyNotifications = async (userId) => {
-  return Notification.find({
+  const notifications = await Notification.find({
     recipient: userId,
     channels: "IN_APP",
   }).sort({ createdAt: -1 });
+  return enrichSwapNotifications(notifications, userId);
 };
 
 const markNotificationAsRead = async (userId, notificationId) => {
@@ -41,7 +83,7 @@ const markNotificationAsRead = async (userId, notificationId) => {
     throw error;
   }
 
-  return notification;
+  return (await enrichSwapNotifications([notification], userId))[0];
 };
 
 const createNotification = async ({

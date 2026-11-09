@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { startWeek1 } = require('./helpers/week1Environment');
 const { models: M, id, password } = require('./helpers/week1Fixtures');
+const Notification = require('../../src/models/Notification');
 const output = path.resolve(__dirname, '../../../docs/testing/week1-results.json');
 const results = [];
 const json = value => JSON.parse(JSON.stringify(value));
@@ -75,9 +76,20 @@ async function run() {
       for (const field of ['lectureGroupNumber','tutorialGroupNumber','labGroupNumber']) assert.equal(r.currentScheduleSnapshot[0][field],1);
       const ownHistory=await api('swap-a','GET',swap,undefined,200);
       const openCard=ownHistory.data.requests.find(item=>item.requestId===requests.swap);
+      assert.equal(openCard.currentOptionLabel, 'Lecture 1 · Tutorial 1');
+      assert.deepEqual([...openCard.desiredOptionLabels].sort(), ['Lecture 2 · Tutorial 2', 'Lecture 3 · Tutorial 3']);
       assert.deepEqual(openCard.displaySchedules.map(item=>item.groupNumber).sort(),[2,3]);
       assert.ok(openCard.displaySchedules.every(item=>item.description.includes('Requested destination')));
       assert.ok(openCard.displaySchedules.every(item=>item.optionStatus==='OPEN'));
+      const oldNotification = await Notification.create({
+        recipient: f.accounts['swap-a'].userId, type: 'SWAP_REQUEST_OPEN',
+        title: 'Schedule Swap Request Opened', message: 'Your schedule swap request from Lecture 1 to lecture(s) 2, 3 is now open.',
+        channels: ['IN_APP'], relatedEntity: { entityType: 'WholeScheduleSwapRequest', entityId: requests.swap },
+      });
+      const notificationList = await api('swap-a', 'GET', '/notifications', undefined, 200);
+      assert.equal(notificationList.data.notifications.find(item=>item._id===String(oldNotification._id)).message,
+        `Your schedule swap request from Lecture 1 · Tutorial 1 to ${openCard.desiredOptionLabels.join(' or ')} is now open.`);
+      assert.match((await Notification.findById(oldNotification._id).lean()).message, /from Lecture 1 to lecture/);
       await api('swap-a','POST',swap,{desiredGroupNumbers:[2]},409);
       assert.equal(await M.WholeScheduleSwapRequest.countDocuments({requester:f.students['swap-a']._id,status:'OPEN'}),1);
     });
@@ -142,6 +154,18 @@ async function run() {
       for(const actor of ['swap-a',requests.winner]) {const {data}=await api(actor,'GET',swap,undefined,200);assert.ok(data.requests.some(r=>r.status==='COMPLETED'));}
       const requesterHistory=await api('swap-a','GET',swap,undefined,200);
       const completedCard=requesterHistory.data.requests.find(item=>item.requestId===requests.swap);
+      assert.equal(completedCard.myResultingOptionLabel, 'Lecture 2 · Tutorial 2');
+      const winnerHistory=await api(requests.winner,'GET',swap,undefined,200);
+      assert.equal(winnerHistory.data.requests.find(item=>item.requestId===requests.swap).myResultingOptionLabel,
+        'Lecture 1 · Tutorial 1');
+      const oldCompletedNotification = await Notification.create({
+        recipient: f.accounts['swap-a'].userId, type: 'SWAP_REQUEST_COMPLETED',
+        title: 'Schedule Swap Completed', message: 'Your whole-schedule swap was completed. Your schedule changed from Lecture 1 to Lecture 2.',
+        channels: ['IN_APP'], relatedEntity: { entityType: 'WholeScheduleSwapRequest', entityId: requests.swap },
+      });
+      const completedNotifications = await api('swap-a', 'GET', '/notifications', undefined, 200);
+      assert.equal(completedNotifications.data.notifications.find(item=>item._id===String(oldCompletedNotification._id)).message,
+        'Your whole-schedule swap was completed. Your schedule changed from Lecture 1 · Tutorial 1 to Lecture 2 · Tutorial 2.');
       assert.equal(completedCard.displaySchedules.length,2);
       const selected=completedCard.displaySchedules.find(item=>item.groupNumber===2);
       const unselected=completedCard.displaySchedules.find(item=>item.groupNumber===3);

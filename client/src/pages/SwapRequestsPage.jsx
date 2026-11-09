@@ -43,17 +43,17 @@ function RequestSchedule({ request, onComplete, completing }) {
   const desiredOptionLabels = (request.desiredOptions || []).map((option) => {
     const tutorials = [...new Set((option.selectedGroups || []).map((group) => group.tutorialGroupNumber).filter(Boolean))];
     const lectures = [...new Set((option.selectedGroups || []).map((group) => group.lectureGroupNumber).filter(Boolean))];
-    return `${lectures.length === 1 ? `Lecture ${lectures[0]}` : `Lecture ${option.groupNumber}`}${tutorials.length === 1 ? ` · Tutorial ${tutorials[0]}` : ""}`;
+    return `${lectures.length === 1 ? `Lecture ${lectures[0]}` : `Lecture ${option.groupNumber}`}${tutorials.length === 1 ? ` · Tutorial ${tutorials[0]}` : tutorials.length > 1 ? ` · Tutorials ${tutorials.join(", ")}` : ""}`;
   });
   return (
     <div className="admin-panel">
       <div className="panel-header">
         <h3 className="panel-title">Current lecture {request.currentGroupNumber}</h3>
-        <span className="section-meta">Desired options: {desiredOptionLabels.length ? desiredOptionLabels.join("; ") : request.desiredGroupNumbers.join(", ")}</span>
+        <span className="section-meta">Desired options: {desiredOptionLabels.length ? desiredOptionLabels.join("; ") : request.desiredGroupNumbers.map((group) => `Lecture ${group}`).join("; ")}</span>
       </div>
       <CompactSchedule schedule={request.schedule} />
       <button className="primary-button" type="button" onClick={() => onComplete(request.requestId)} disabled={completing}>
-        {completing ? "Completing..." : `Complete swap into lecture ${request.currentGroupNumber}`}
+        {completing ? "Completing..." : `Complete swap into ${request.currentOptionLabel || `Lecture ${request.currentGroupNumber}`}`}
       </button>
     </div>
   );
@@ -72,7 +72,7 @@ function HistorySchedules({ request }) {
   return schedules.map((item, index) => (
     <section className="swap-history-schedule" key={item.templateId || `${item.groupNumber}-${index}`}>
       <div className="panel-header">
-        <h4 className="panel-title">{item.description || `Requested destination · Lecture ${item.groupNumber}`}</h4>
+        <h4 className="panel-title">{item.description || `Requested destination · ${item.optionLabel || `Lecture ${item.groupNumber}`}`}</h4>
       </div>
       {request.status !== "WITHDRAWN" && item.resolutionNote && <p className="admin-hint">{item.resolutionNote}</p>}
       <CompactSchedule schedule={item.schedule} />
@@ -84,7 +84,7 @@ function HistoryRequestCard({ request, activeTermId, pendingRequestId, onWithdra
   return (
     <div className="swap-request-history">
       <div className="panel-header">
-        <h3 className="panel-title">Lecture {request.currentGroupNumber} → {request.desiredGroupNumbers.join(" · ")}</h3>
+        <h3 className="panel-title">{request.currentOptionLabel || `Lecture ${request.currentGroupNumber}`} → {(request.desiredOptionLabels?.length ? request.desiredOptionLabels : request.desiredGroupNumbers.map((group) => `Lecture ${group}`)).join("; ")}</h3>
         <span className="status-badge" data-status={request.status.toLowerCase()}>{request.status}</span>
       </div>
       <p className="admin-hint">
@@ -96,7 +96,7 @@ function HistoryRequestCard({ request, activeTermId, pendingRequestId, onWithdra
               ? "This request includes an option matching your schedule."
               : "You submitted this request."}
       </p>
-      {request.myResultingGroupNumber && <p className="admin-hint">Your lecture after completion: {request.myResultingGroupNumber}</p>}
+      {request.myResultingGroupNumber && <p className="admin-hint">Your schedule after completion: {request.myResultingOptionLabel || `Lecture ${request.myResultingGroupNumber}`}</p>}
       <p className="admin-hint">Term: {request.academicTerm ? `${request.academicTerm.academicYear} · ${request.academicTerm.season}` : "Term unavailable"}</p>
       <p className="admin-hint">Submitted {new Date(request.submittedAt).toLocaleString()}</p>
       <HistorySchedules request={request} />
