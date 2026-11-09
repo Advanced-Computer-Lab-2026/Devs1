@@ -76,6 +76,8 @@ export default function SubmittedGraduationPlanDetails({ plan, loading, message,
                 );
               })}
             </div>
+          ) : plan?.detailsAvailable ? (
+            <p className="graduation-plan-preview-exam-text">No exit exam request</p>
           ) : null}
           {exitExamAside}
         </section>

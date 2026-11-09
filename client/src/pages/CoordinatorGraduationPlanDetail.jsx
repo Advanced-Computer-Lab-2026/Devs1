@@ -40,8 +40,8 @@ function PlanDetail({ planId }) {
   const [result, setResult] = useState(null);
   const [planResponseNote, setPlanResponseNote] = useState("");
   const [examResponseNote, setExamResponseNote] = useState("");
-  const [planStatus, setPlanStatus] = useState("");
-  const [examStatus, setExamStatus] = useState("");
+  const [planStatus, setPlanStatus] = useState("REJECTED");
+  const [examStatus, setExamStatus] = useState("REJECTED");
   const [decisionError, setDecisionError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -63,19 +63,14 @@ function PlanDetail({ planId }) {
   const examNote = examResponseNote.trim();
   const canDecideExam = plan?.status === "SUBMITTED" && plan.terms.some((term) =>
     term.courses.some((course) => course.viaExitExam && course.exitExamStatus === "PENDING"));
-  const canAccept = plan?.completionWithinOneYear &&
+  const canAccept = plan?.completionWithinOneYear && (!canDecideExam || examStatus !== "REJECTED") &&
     (!plan.exitExamNeedsApproval || (canDecideExam && examStatus === "ACCEPTED"));
   const canSubmit = plan?.status === "SUBMITTED" && planNote && planStatus &&
     (planStatus !== "ACCEPTED" || canAccept) && (!canDecideExam || (examStatus && examNote));
-  const finalDecision = planStatus === "REJECTED" || examStatus === "REJECTED"
+  const finalDecision = planStatus === "REJECTED"
     ? "REJECTED"
-    : planStatus === "ACCEPTED" && (!canDecideExam || examStatus === "ACCEPTED") ? "ACCEPTED" : "";
+    : planStatus === "ACCEPTED" && canAccept && (!canDecideExam || examStatus === "ACCEPTED") ? "ACCEPTED" : "";
   const submitLabel = { ACCEPTED: "Submit acceptance", REJECTED: "Submit rejection" }[finalDecision] || "Submit";
-
-  const selectExamDecision = (status) => {
-    setExamStatus(status);
-    if (status === "REJECTED") setPlanStatus("REJECTED");
-  };
 
   const submitReview = async () => {
     if (saving || !canSubmit) return;
@@ -131,8 +126,8 @@ function PlanDetail({ planId }) {
                 <label htmlFor="graduation-plan-response-note">Plan response note <span className="required-marker">*</span></label>
                 <textarea id="graduation-plan-response-note" value={planResponseNote} onChange={(event) => setPlanResponseNote(event.target.value)} maxLength={2000} rows={3} placeholder="Explain the plan decision" required />
               </div>
-              {!plan.completionWithinOneYear ? <p className="coordinator-plan-decision-hint">Acceptance is unavailable because the plan does not show completion within one year. Reject it with a note so the Advisor can revise it.</p> : null}
-              {plan.exitExamNeedsApproval && !canAccept ? <p className="coordinator-plan-decision-hint">Choose Accept exit exam before choosing Accept plan.</p> : null}
+              {!plan.completionWithinOneYear ? <p className="coordinator-plan-decision-hint">Acceptance requires all planned graduation requirements to fit within three consecutive academic seasons. Reject the plan with a note so the Advisor can revise it.</p> : null}
+              {plan.exitExamNeedsApproval && examStatus !== "REJECTED" && !canAccept ? <p className="coordinator-plan-decision-hint">Choose Accept exit exam before choosing Accept plan.</p> : null}
               <ReviewDecisionChoices
                 label="Plan decision"
                 name="planDecision"
@@ -140,7 +135,7 @@ function PlanDetail({ planId }) {
                 onChange={setPlanStatus}
                 disabled={saving}
                 acceptanceDisabled={!canAccept}
-                rejectLabel="Reject and return as draft"
+                rejectLabel="Reject plan"
                 acceptLabel="Accept plan"
               />
             </section>
@@ -154,7 +149,7 @@ function PlanDetail({ planId }) {
                 label="Exit exam decision"
                 name="examDecision"
                 value={examStatus}
-                onChange={selectExamDecision}
+                onChange={setExamStatus}
                 disabled={saving}
                 rejectLabel="Reject exit exam"
                 acceptLabel="Accept exit exam"

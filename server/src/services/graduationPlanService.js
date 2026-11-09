@@ -59,11 +59,21 @@ const creditLimitFor = (semester, probation, approvals) => {
   return { standardCreditHourLimit, creditHourLimit: Math.max(standardCreditHourLimit, approved), approvedCreditHourLimit: approved };
 };
 
-const completesWithinOneYear = (submittedAt, terms) => {
-  if (!submittedAt || !terms.length || terms.some((term) => !(term.termEndDate instanceof Date) || !Number.isFinite(term.termEndDate.getTime()))) return false;
-  const deadline = new Date(submittedAt);
-  deadline.setUTCFullYear(deadline.getUTCFullYear() + 1);
-  return terms.every((term) => term.termEndDate <= deadline);
+const completesWithinOneYear = (plan, terms) => {
+  if (!plan.terms?.length) return false;
+  const plannedTerms = plan.terms.filter((term) => term.courses?.length);
+  if (!plannedTerms.length) return true;
+
+  const termsById = new Map(terms.map((term) => [String(term._id), term]));
+  const positions = [];
+  for (const plannedTerm of plannedTerms) {
+    const term = termsById.get(referenceId(plannedTerm.academicTerm));
+    const academicYear = /^(\d{4})\/(\d{4})$/.exec(term?.academicYear);
+    const seasonIndex = SEASONS.indexOf(term?.season);
+    if (!academicYear || Number(academicYear[2]) !== Number(academicYear[1]) + 1 || seasonIndex < 0) return false;
+    positions.push(Number(academicYear[1]) * SEASONS.length + seasonIndex);
+  }
+  return Math.max(...positions) - Math.min(...positions) < SEASONS.length;
 };
 
 const getGraduationPlanBuilder = async (viewer, studentId) => {
@@ -295,6 +305,7 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
   const students = studentIds.length ? await Student.find({
     _id: { $in: studentIds },
     studentType: "ADVISING",
+    currentSemester: { $gte: 8 },
   })
     .select("studentId major user")
     .populate("user", "fullName")
@@ -474,7 +485,7 @@ const getCoordinatorGraduationPlan = async (planId) => {
   }
   const [courses, terms] = await Promise.all([
     courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name creditHours").lean() : [],
-    termIds.size ? AcademicTerm.find({ _id: { $in: [...termIds] } }).select("academicYear season termEndDate").lean() : [],
+    termIds.size ? AcademicTerm.find({ _id: { $in: [...termIds] } }).select("academicYear season").lean() : [],
   ]);
   const student = plan.student;
   const advisor = plan.createdByAdvisor?.user;
@@ -487,7 +498,7 @@ const getCoordinatorGraduationPlan = async (planId) => {
       major: student?.major || "",
     },
     advisor: { name: advisor?.fullName || "Advisor unavailable", email: advisor?.email || "" },
-    completionWithinOneYear: completesWithinOneYear(plan.submittedAt || plan.createdAt, terms),
+    completionWithinOneYear: completesWithinOneYear(plan, terms),
     exitExamNeedsApproval: exitExamNeedsApproval(plan),
     ...planSummary(plan, new Map(courses.map((course) => [String(course._id), course])),
       new Map(terms.map((term) => [String(term._id), term]))),
@@ -513,10 +524,10 @@ const planDecisionUpdate = (status, fields) => ({
 const requirePlanCompletionWithinOneYear = async (plan, session) => {
   const termIds = [...new Set((plan.terms || []).map((term) => referenceId(term.academicTerm)).filter(Boolean))];
   const terms = termIds.length
-    ? await AcademicTerm.find({ _id: { $in: termIds } }).select("termEndDate").session(session ?? null).lean()
+    ? await AcademicTerm.find({ _id: { $in: termIds } }).select("academicYear season").session(session ?? null).lean()
     : [];
-  if (!completesWithinOneYear(plan.submittedAt || plan.createdAt, terms)) {
-    throw httpError(409, "This plan cannot be accepted because its planned terms do not confirm completion within one year. Reject it with a note so the Advisor can revise it.");
+  if (!completesWithinOneYear(plan, terms)) {
+    throw httpError(409, "This plan cannot be accepted because its planned requirements do not fit within three consecutive academic seasons. Reject it with a note so the Advisor can revise it.");
   }
 };
 

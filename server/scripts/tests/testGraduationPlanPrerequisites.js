@@ -17,6 +17,7 @@ const {
   decideCoordinatorGraduationPlan,
   getCoordinatorGraduationPlan,
   getGraduationPlanBuilder,
+  getMyAdvisorGraduationPlans,
   getMyAdvisorSubmittedPlan,
   requestGraduationExitExam,
   saveGraduationPlan,
@@ -30,6 +31,36 @@ const query = (result) => ({
   limit() { return this; },
   lean: async () => result,
   then(resolve, reject) { return Promise.resolve(result).then(resolve, reject); },
+});
+
+test("the advisor's unsubmitted table starts at semester 8 and submitted plans remain visible", async (t) => {
+  const advisor = { _id: new Types.ObjectId() };
+  const viewer = { id: String(new Types.ObjectId()), role: "ADVISOR" };
+  const students = [7, 8, 9, 7, 8].map((currentSemester, index) => ({
+    _id: new Types.ObjectId(), studentId: `61-1000${index}`, currentSemester, major: "CS",
+  }));
+  const [earlyDraft, eligibleDraft, eligibleWithoutDraft, earlySubmitted, eligibleSubmitted] = students;
+  const studentIds = students.map((student) => student._id);
+  const drafts = [earlyDraft, eligibleDraft].map((student) => ({ _id: new Types.ObjectId(), student: student._id }));
+  const submitted = [earlySubmitted, eligibleSubmitted].map((student) => ({
+    _id: new Types.ObjectId(), student, status: "SUBMITTED", terms: [],
+  }));
+  t.mock.method(Advisor, "findOne", () => query(advisor));
+  t.mock.method(AdvisorAssignment, "find", () => query(studentIds.map((student) => ({ student }))));
+  t.mock.method(Student, "find", (filter) => {
+    assert.deepEqual(filter, { _id: { $in: studentIds }, studentType: "ADVISING", currentSemester: { $gte: 8 } });
+    return query(students.filter((student) => student.currentSemester >= filter.currentSemester.$gte));
+  });
+  t.mock.method(GraduationPlan, "find", (filter) => {
+    assert.deepEqual(filter.student, { $in: studentIds });
+    return query(filter.status === "DRAFT" ? drafts : submitted);
+  });
+
+  const result = await getMyAdvisorGraduationPlans(viewer);
+  assert.deepEqual(result.students.map((student) => student.studentId), [eligibleDraft.studentId, eligibleWithoutDraft.studentId]);
+  assert.equal(result.students[0].draft.id, String(drafts[1]._id));
+  assert.equal(result.students[1].draft, null);
+  assert.deepEqual(result.submitted.map((plan) => plan.studentId), [earlySubmitted.studentId, eligibleSubmitted.studentId]);
 });
 
 const fixture = (t, mathThreeStatus, mathFourStatus) => {
@@ -214,9 +245,10 @@ const coordinatorDecisionFixture = (t) => {
   const viewer = { id: String(coordinator._id), role: coordinator.role };
   const session = {};
   const request = { _id: id(), student: id(), failedCourse: id(), status: "PENDING" };
+  const academicTerms = [{ _id: id(), academicYear: "2026/2027", season: "SPRING" }];
   const plan = {
     _id: id(), student: request.student, status: "SUBMITTED", submittedAt: new Date("2026-11-01"), rejectionCount: 0,
-    terms: [{ academicTerm: id(), courses: [{ course: request.failedCourse, exitExamRequest: request._id, viaExitExam: true }] }],
+    terms: [{ academicTerm: academicTerms[0]._id, courses: [{ course: request.failedCourse, exitExamRequest: request._id, viaExitExam: true }] }],
   };
   const planId = String(plan._id);
   let pendingPlan;
@@ -246,15 +278,19 @@ const coordinatorDecisionFixture = (t) => {
   });
   t.mock.method(GraduationPlan, "findOne", () => query({
     ...plan,
-    terms: [{ ...plan.terms[0], courses: [{ ...plan.terms[0].courses[0], exitExamRequest: request }] }],
+    terms: plan.terms.map((term) => ({
+      ...term,
+      courses: term.courses.map((course) => course.viaExitExam ? { ...course, exitExamRequest: request } : course),
+    })),
   }));
-  t.mock.method(AcademicTerm, "find", () => query([{ termEndDate: new Date("2027-05-01") }]));
+  t.mock.method(AcademicTerm, "find", ({ _id }) =>
+    query(academicTerms.filter((term) => _id.$in.includes(String(term._id)))));
   t.mock.method(GraduationPlan, "findOneAndUpdate", (filter, update) => {
     assert.deepEqual(filter, { _id: planId, status: "SUBMITTED", submittedAt: plan.submittedAt });
     Object.assign(plan, update.$set);
     return query(plan);
   });
-  return { viewer, planId, plan, request };
+  return { viewer, planId, plan, request, academicTerms };
 };
 
 test("accepting the exit exam leaves the plan submitted until it is separately accepted", async (t) => {
@@ -289,14 +325,49 @@ test("a combined review accepts the exit exam and plan in one transaction with d
   assert.equal(request.responseNote, "Exam approved.");
 });
 
-test("a combined acceptance outside the one-year window leaves both decisions unchanged", async (t) => {
-  const { viewer, planId, plan, request } = coordinatorDecisionFixture(t);
-  plan.submittedAt = new Date("2025-11-01");
+test("three consecutive seasons across academic years allow acceptance even with a later empty term", async (t) => {
+  const { viewer, planId, plan, request, academicTerms } = coordinatorDecisionFixture(t);
+  request.status = "APPROVED";
+  const summer = { _id: new Types.ObjectId(), academicYear: "2026/2027", season: "SUMMER" };
+  const winter = { _id: new Types.ObjectId(), academicYear: "2027/2028", season: "WINTER" };
+  const later = { _id: new Types.ObjectId(), academicYear: "2027/2028", season: "SPRING" };
+  academicTerms.push(summer, winter, later);
+  plan.terms.push(
+    { academicTerm: winter._id, courses: [{ course: new Types.ObjectId() }] },
+    { academicTerm: summer._id, courses: [{ course: new Types.ObjectId() }] },
+    { academicTerm: later._id, courses: [] },
+  );
+  t.mock.method(Course, "find", () => query([]));
+
+  assert.equal((await getCoordinatorGraduationPlan(planId)).completionWithinOneYear, true);
+  const result = await decideCoordinatorGraduationPlan(viewer, planId, { status: "ACCEPTED", responseNote: "Plan approved." });
+  assert.equal(result.status, "ACCEPTED");
+});
+
+test("a combined acceptance spanning four seasons leaves both decisions unchanged even if the middle seasons are empty", async (t) => {
+  const { viewer, planId, plan, request, academicTerms } = coordinatorDecisionFixture(t);
+  const later = { _id: new Types.ObjectId(), academicYear: "2027/2028", season: "SPRING" };
+  academicTerms.push(later);
+  plan.terms.push({ academicTerm: later._id, courses: [{ course: new Types.ObjectId() }] });
+  t.mock.method(Course, "find", () => query([]));
+
+  assert.equal((await getCoordinatorGraduationPlan(planId)).completionWithinOneYear, false);
   await assert.rejects(decideCoordinatorGraduationExitExam(viewer, planId, {
     status: "ACCEPTED", responseNote: "Exam approved.", planStatus: "ACCEPTED", planResponseNote: "Plan approved.",
   }), { statusCode: 409 });
   assert.equal(plan.status, "SUBMITTED");
   assert.equal(request.status, "PENDING");
+});
+
+test("a missing academic term for a planned course blocks acceptance", async (t) => {
+  const { viewer, planId, plan, request } = coordinatorDecisionFixture(t);
+  request.status = "APPROVED";
+  plan.terms.push({ academicTerm: new Types.ObjectId(), courses: [{ course: new Types.ObjectId() }] });
+
+  await assert.rejects(decideCoordinatorGraduationPlan(viewer, planId, {
+    status: "ACCEPTED", responseNote: "Plan reviewed.",
+  }), { statusCode: 409 });
+  assert.equal(plan.status, "SUBMITTED");
 });
 
 test("rejecting a pending exit exam returns the plan to draft and saves the two notes separately", async (t) => {

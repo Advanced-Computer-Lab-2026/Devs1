@@ -328,18 +328,17 @@
 }
 
 .coordinator-plan-decision-actions {
-  display: flex;
-  min-width: 0;
-  justify-content: flex-end;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.coordinator-response-note .coordinator-plan-decision-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  max-width: 100%;
+  min-width: 0;
+  justify-self: end;
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--ui-line);
+  border-radius: 24px;
+  background: var(--ui-accent-soft);
 }
 
 .coordinator-decision-option {
@@ -364,7 +363,6 @@
   align-items: center;
   justify-content: center;
   padding: 7px 10px;
-  border: 1px solid var(--review-color);
   border-radius: 999px;
   background: transparent;
   color: var(--review-color);
@@ -377,11 +375,29 @@
 
 .coordinator-decision-option span {
   flex: 1;
+  min-height: 30px;
+  padding: 4px 9px;
+  color: var(--ui-soft);
+  font-size: .75rem;
+  transform: scale(.96);
+  transition: background-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+.coordinator-decision-option input:not(:checked, :disabled) + span:hover {
+  background: var(--ui-panel);
+  color: var(--review-color);
 }
 
 .coordinator-decision-option input:checked + span {
   background: var(--review-color);
   color: #fff;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coordinator-decision-option span {
+    transition: none;
+  }
 }
 
 .coordinator-decision-option input:focus-visible + span,
@@ -399,6 +415,7 @@
 .coordinator-review-submit-button {
   width: min(100%, 180px);
   margin-inline: auto;
+  border: 1px solid var(--review-color);
   background: #fff;
   color: #142426;
 }
