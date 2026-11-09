@@ -1231,11 +1231,7 @@ const scheduleEntriesMatchSnapshot = (snapshot, entries) => {
     snapshotSignatures.every((value, index) => value === currentSignatures[index]);
 };
 
-const scheduleOptionLabel = (entries, groupNumber) => {
-  const lectures = [...new Set((entries || []).map((entry) => entry.lectureGroupNumber).filter(Boolean))];
-  const tutorials = [...new Set((entries || []).map((entry) => entry.tutorialGroupNumber).filter(Boolean))];
-  return `${lectures.length === 1 ? `Lecture ${lectures[0]}` : `Lecture ${groupNumber}`}${tutorials.length === 1 ? ` · Tutorial ${tutorials[0]}` : ""}`;
-};
+const scheduleOptionLabel = require("./swapOptionLabel");
 
 const getNormalStudentHolders = async (templateIds, academicTerm, excludedStudentIds = []) => {
   const schedules = await Schedule.find({
@@ -1357,6 +1353,7 @@ const createSwapRequest = async (viewer, data) => {
       status: request.status,
       currentGroupNumber: request.currentGroupNumber,
       desiredGroupNumbers: request.desiredGroupNumbers,
+      currentOptionLabel: scheduleOptionLabel(request.currentScheduleSnapshot, request.currentGroupNumber),
       desiredTemplateIds: request.desiredScheduleSnapshots.map((snapshot) => String(snapshot.template)),
       submittedAt: request.submittedAt,
       academicTerm: { id: String(currentTerm._id), academicYear: currentTerm.academicYear, season: currentTerm.season },
@@ -1653,6 +1650,7 @@ const getOpenEligibleSwapRequests = async (viewer) => {
       requestId: String(request._id),
       currentGroupNumber: requesterContext.groupNumber,
       desiredGroupNumbers: request.desiredGroupNumbers,
+      currentOptionLabel: scheduleOptionLabel(request.currentScheduleSnapshot, request.currentGroupNumber),
       submittedAt: request.submittedAt,
       academicTerm: {
         id: String(currentTerm._id),
@@ -1851,11 +1849,20 @@ const getMySwapRequests = async (viewer) => {
           : null,
         currentGroupNumber: request.currentGroupNumber,
         desiredGroupNumbers: request.desiredGroupNumbers,
+        currentOptionLabel: scheduleOptionLabel(request.currentScheduleSnapshot, request.currentGroupNumber),
+        desiredOptionLabels: request.desiredScheduleSnapshots?.length
+          ? request.desiredScheduleSnapshots.map((option) => scheduleOptionLabel(option.entries, option.groupNumber))
+          : desiredSchedules.map((option) => option.optionLabel),
         resultingGroupNumber: request.resultingGroupNumber || null,
         myResultingGroupNumber: completedByMe
           ? request.currentGroupNumber
           : submittedByMe
             ? request.resultingGroupNumber || null
+            : null,
+        myResultingOptionLabel: completedByMe
+          ? scheduleOptionLabel(request.currentScheduleSnapshot, request.currentGroupNumber)
+          : submittedByMe && request.resultingGroupNumber
+            ? scheduleOptionLabel(request.resultingScheduleSnapshot, request.resultingGroupNumber)
             : null,
         submittedAt: request.submittedAt,
         completedAt: request.completedAt || null,
