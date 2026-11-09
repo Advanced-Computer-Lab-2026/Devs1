@@ -145,9 +145,12 @@ try {
     assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), true);
   });
 
-  await check("note is optional and limited to 500 characters", async () => {
+  await check("note is optional and limited to 1000 characters, like the create route", async () => {
     await page.locator("#slot-change-slot").selectOption({ label: "CSEN 501 · Tutorial group 3" });
-    await page.locator("#slot-change-note").fill("x".repeat(501));
+    await page.locator("#slot-change-note").fill("x".repeat(1000));
+    await page.getByText("1000/1000").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), false);
+    await page.locator("#slot-change-note").fill("x".repeat(1001));
     await page.getByText("The note is too long.").waitFor();
     assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), true);
     await page.locator("#slot-change-note").fill("");

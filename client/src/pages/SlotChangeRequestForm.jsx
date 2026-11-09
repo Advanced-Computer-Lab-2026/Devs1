@@ -11,7 +11,8 @@ const COMPONENTS = [
   { type: "TUTORIAL", field: "tutorialGroupNumber", label: "Tutorial" },
   { type: "LAB", field: "labGroupNumber", label: "Lab" },
 ];
-const NOTE_LIMIT = 500;
+// Matches the create route's Joi limit (createSlotChangeBody).
+const NOTE_LIMIT = 1000;
 const DAY_LABEL = (day) => (day ? day.charAt(0) + day.slice(1).toLowerCase() : "");
 const meetingText = (meeting) =>
   `${DAY_LABEL(meeting.day)} ${meeting.startTime}–${meeting.endTime} · Room ${meeting.room}` +
