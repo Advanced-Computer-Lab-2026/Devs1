@@ -10,6 +10,7 @@ import CoordinatorExtraHoursRequestDetails from "./CoordinatorExtraHoursRequestD
 import "./coordinator.css";
 
 const initialFilters = {
+  studentId: "",
   requestingAdvisor: "",
   decisionStatus: "",
   settlementOption: "",
@@ -18,45 +19,11 @@ const initialFilters = {
 
 const formatStatus = (value) => value ? value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Not selected";
 const formatDate = (value) => value ? new Date(value).toLocaleString() : "—";
-const requestDetailsKey = (request) => JSON.stringify({
-  student: request.student ? [request.student.studentId, request.student.fullName] : null,
-  requestingAdvisor: request.requestingAdvisor ? [request.requestingAdvisor.fullName, request.requestingAdvisor.email] : null,
-  academicTerm: request.academicTerm ? [request.academicTerm.season, request.academicTerm.academicYear] : null,
-  requestedItems: [...(request.requestedItems || [])]
-    .map((item) => [item.courseCode, item.courseName, item.requestedHours, item.pricingCategory, item.pricePerHour, item.subtotal])
-    .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right))),
-  totalRequestedHours: request.totalRequestedHours,
-  totalCost: request.totalCost,
-  bachelorProjectCompanion: request.bachelorProjectCompanion,
-  eligibility: request.eligibility ? {
-    academicStanding: request.eligibility.academicStanding,
-    probationStudent: request.eligibility.probationStudent,
-    graduatingWithinOneYear: request.eligibility.graduatingWithinOneYear,
-    currentCreditHours: request.eligibility.currentCreditHours,
-    resultingCreditHours: request.eligibility.resultingCreditHours,
-    maximumCreditHours: request.eligibility.maximumCreditHours,
-    eligible: request.eligibility.eligible,
-    reasons: [...(request.eligibility.reasons || [])].sort(),
-  } : null,
-  decisionStatus: request.decisionStatus,
-  decisionNote: request.decisionNote,
-  settlementOption: request.settlementOption,
-  settlementStatus: request.settlementStatus,
-});
 
-const deduplicateRequests = (requests) => {
-  const seen = new Set();
-  return requests.filter((request) => {
-    const key = requestDetailsKey(request);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-};
-
-// Requirement 86: Coordinators filter Requirement 83 extra-hours requests.
+// Requirements 85-86: Coordinators search and filter Requirement 83 extra-hours requests.
 export default function CoordinatorExtraHoursRequestsPage() {
   const [filters, setFilters] = useState(initialFilters);
+  const [studentIdSearch, setStudentIdSearch] = useState("");
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -66,6 +33,8 @@ export default function CoordinatorExtraHoursRequestsPage() {
   const [decisionNote, setDecisionNote] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const [searchFeedback, setSearchFeedback] = useState("");
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -132,64 +101,122 @@ export default function CoordinatorExtraHoursRequestsPage() {
     }
   };
 
-  const displayedRequests = deduplicateRequests(requests);
-
   return (
     <AppPageShell
       eyebrow="COORDINATOR WORKSPACE"
       title="Extra-hours requests."
-      description="Filter extra-hours requests by the Advisor who submitted them, Coordinator decision, settlement option, or settlement status."
+      description="Search requests by a full student ID, and filter by the Advisor who submitted them, Coordinator decision, settlement option, or settlement status."
       backTo="/home"
       backLabel="Home"
       wide
     >
-      <div className="admin-panel extra-hours-filters" aria-label="Extra-hours request filters">
+      <form className="admin-panel extra-hours-filters" aria-label="Extra-hours request filters" onSubmit={(event) => {
+        event.preventDefault();
+        if (!studentIdSearch.trim() && !filters.requestingAdvisor.trim()) {
+          setSearchFeedback("To be able to filter requests, at least one filter should be filled");
+          return;
+        }
+        setSearchFeedback("");
+        setFilters((current) => ({ ...current, studentId: studentIdSearch }));
+      }}>
+        <label className="extra-hours-primary-filter">
+          Student ID
+          <input
+            type="search"
+            name="studentId"
+            value={studentIdSearch}
+            onChange={(event) => {
+              setStudentIdSearch(event.target.value.trim());
+              setSearchFeedback("");
+            }}
+            placeholder="e.g. 64-12345"
+            pattern="[0-9]{2}-[0-9]{5}"
+            title="Enter a full student ID in XX-XXXXX format."
+            maxLength={8}
+          />
+        </label>
+        <button className="extra-hours-clear-button" type="button" onClick={() => {
+          setStudentIdSearch("");
+          setFilters(initialFilters);
+          setSearchFeedback("");
+        }}>
+          Clear filters
+        </button>
         <label className="extra-hours-primary-filter">
           Requesting Advisor
           <input
             name="requestingAdvisor"
             value={filters.requestingAdvisor}
-            onChange={updateFilter}
+            onChange={(event) => {
+              updateFilter(event);
+              setSearchFeedback("");
+            }}
             placeholder="Search name or GUC email"
             maxLength={120}
           />
         </label>
-        <label>
-          Coordinator decision
-          <select name="decisionStatus" value={filters.decisionStatus} onChange={updateFilter}>
-            <option value="">All decisions</option>
-            <option value="PENDING">Pending</option>
-            <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
-          </select>
-        </label>
-        <label>
-          Settlement option
-          <select name="settlementOption" value={filters.settlementOption} onChange={updateFilter}>
-            <option value="">All options</option>
-            <option value="NOT_SELECTED">Not selected</option>
-            <option value="WALLET">Wallet</option>
-            <option value="GATEWAY">Payment gateway</option>
-            <option value="DEFERRED">Next installment</option>
-          </select>
-        </label>
-        <label>
-          Settlement status
-          <select name="settlementStatus" value={filters.settlementStatus} onChange={updateFilter}>
-            <option value="">All settlement statuses</option>
-            <option value="NONE">None</option>
-            <option value="AWAITING_PAYMENT_CHOICE">Awaiting payment choice</option>
-            <option value="PAID">Paid</option>
-            <option value="DEFERRED_TO_NEXT_INSTALLMENT">Deferred to next installment</option>
-            <option value="FAILED">Failed</option>
-            <option value="CANCELLED">Cancelled</option>
-            <option value="REFUNDED">Refunded</option>
-          </select>
-        </label>
-        <button className="extra-hours-clear-button" type="button" onClick={() => setFilters(initialFilters)}>
-          Clear filters
+        <button
+          className="extra-hours-more-button"
+          type="button"
+          aria-expanded={moreFiltersOpen}
+          aria-controls="extra-hours-more-filters"
+          onClick={() => setMoreFiltersOpen((open) => !open)}
+        >
+          More filters
         </button>
-      </div>
+        <button className="extra-hours-search-button" type="submit">Search</button>
+      </form>
+      {searchFeedback ? <p className="extra-hours-filter-feedback" role="alert">{searchFeedback}</p> : null}
+
+      {moreFiltersOpen ? (
+        <div className="extra-hours-more-backdrop" onClick={() => setMoreFiltersOpen(false)}>
+          <aside
+            className="extra-hours-more-drawer"
+            id="extra-hours-more-filters"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="extra-hours-more-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="panel-header">
+              <h2 className="panel-title" id="extra-hours-more-title">More filters</h2>
+              <button className="extra-hours-drawer-close" type="button" onClick={() => setMoreFiltersOpen(false)} aria-label="Close more filters">×</button>
+            </div>
+            <label>
+              Coordinator decision
+              <select name="decisionStatus" value={filters.decisionStatus} onChange={updateFilter}>
+                <option value="">All decisions</option>
+                <option value="PENDING">Pending</option>
+                <option value="APPROVED">Approved</option>
+                <option value="REJECTED">Rejected</option>
+              </select>
+            </label>
+            <label>
+              Settlement option
+              <select name="settlementOption" value={filters.settlementOption} onChange={updateFilter}>
+                <option value="">All options</option>
+                <option value="NOT_SELECTED">Not selected</option>
+                <option value="WALLET">Wallet</option>
+                <option value="GATEWAY">Payment gateway</option>
+                <option value="DEFERRED">Next installment</option>
+              </select>
+            </label>
+            <label>
+              Settlement status
+              <select name="settlementStatus" value={filters.settlementStatus} onChange={updateFilter}>
+                <option value="">All settlement statuses</option>
+                <option value="NONE">None</option>
+                <option value="AWAITING_PAYMENT_CHOICE">Awaiting payment choice</option>
+                <option value="PAID">Paid</option>
+                <option value="DEFERRED_TO_NEXT_INSTALLMENT">Deferred to next installment</option>
+                <option value="FAILED">Failed</option>
+                <option value="CANCELLED">Cancelled</option>
+                <option value="REFUNDED">Refunded</option>
+              </select>
+            </label>
+          </aside>
+        </div>
+      ) : null}
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
       {feedback ? (
@@ -198,10 +225,10 @@ export default function CoordinatorExtraHoursRequestsPage() {
         </p>
       ) : null}
 
-      <section hidden className="admin-panel table-panel coordinator-table-panel extra-hours-hidden-table-panel">
+      <section className="admin-panel table-panel coordinator-table-panel">
         <div className="directory-summary">
           <h2>Extra-hours requests</h2>
-          <span>{loading ? "Loading…" : `${displayedRequests.length} requests`}</span>
+          <span>{loading ? "Loading…" : `${requests.length} requests`}</span>
         </div>
         {loading ? (
           <p className="admin-hint loading-indicator">Loading requests…</p>
@@ -228,7 +255,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {displayedRequests.map((request) => (
+                {requests.map((request) => (
                   <tr key={request.id}>
                     <td>
                       {request.student ? (
@@ -302,7 +329,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
       <section className="admin-panel table-panel coordinator-table-panel extra-hours-card-panel" aria-label="Extra-hours requests">
         <div className="directory-summary">
           <h2>Extra-hours requests</h2>
-          <span>{loading ? "Loading…" : `${displayedRequests.length} requests`}</span>
+          <span>{loading ? "Loading…" : `${requests.length} requests`}</span>
         </div>
         {loading ? (
           <p className="admin-hint loading-indicator">Loading requests…</p>
@@ -312,27 +339,18 @@ export default function CoordinatorExtraHoursRequestsPage() {
           <p className="admin-hint">No extra-hours requests match these filters.</p>
         ) : (
           <div className="extra-hours-request-card-grid">
-            {displayedRequests.map((request) => (
-              <div className="extra-hours-request-card-item" key={request.id}>
-                <button
-                  className="extra-hours-request-card"
-                  type="button"
-                  onClick={() => setDetailsRequest(request)}
-                  aria-label={`View ${formatStatus(request.decisionStatus)} extra-hours request details for ${request.student?.fullName || "student unavailable"}, ${request.student?.studentId || "ID unavailable"}, ${request.requestedItems.map((item) => item.courseCode).join(", ") || "courses unavailable"}, ${request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "term unavailable"}`}
-                >
-                  <span className="extra-hours-request-card-name">{request.student?.fullName || "Student unavailable"}</span>
-                  <span className="extra-hours-request-card-id">{request.student?.studentId || "ID unavailable"}</span>
-                  <span className="extra-hours-request-card-term">{request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "Term unavailable"}</span>
-                  <span>{request.requestedItems.map((item) => `${item.courseCode} (${item.requestedHours} hrs)`).join(", ") || "Courses unavailable"}</span>
-                  <span className={`status-badge workflow-${request.decisionStatus.toLowerCase()}`}>{formatStatus(request.decisionStatus)}</span>
-                  <span>{request.totalRequestedHours} hours · EGP {request.totalCost.toLocaleString()}</span>
-                </button>
-                {request.decisionStatus === "PENDING" ? (
-                  <button className="secondary-button extra-hours-review-button" type="button" onClick={() => openDecisionDialog(request)}>
-                    Review
-                  </button>
-                ) : null}
-              </div>
+            {requests.map((request) => (
+              <button
+                className="extra-hours-request-card"
+                key={request.id}
+                type="button"
+                onClick={() => setDetailsRequest(request)}
+                aria-label={`View request details for ${request.student?.fullName || "student unavailable"}, ${request.student?.studentId || "ID unavailable"}, ${request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "term unavailable"}`}
+              >
+                <span className="extra-hours-request-card-name">{request.student?.fullName || "Student unavailable"}</span>
+                <span className="extra-hours-request-card-id">{request.student?.studentId || "ID unavailable"}</span>
+                <span className="extra-hours-request-card-term">{request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "Term unavailable"}</span>
+              </button>
             ))}
           </div>
         )}
