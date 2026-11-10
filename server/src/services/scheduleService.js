@@ -10,6 +10,7 @@ const AdvisorAssignment = require("../models/AdvisorAssignment");
 const AcademicTerm = require("../models/AcademicTerm");
 const BachelorOffering = require("../models/BachelorOffering");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
+const { getScheduleMandatoryCourseIds } = require("./mandatoryCourseService");
 const {
   notifyStudentOnOpenSwap,
   notifyStudentOnCompletedSwap,
@@ -255,6 +256,9 @@ const buildWeeklySchedule = async (schedule) => {
     .select("major")
     .lean();
   const scheduleMajor = scheduleStudent?.major;
+  // Requirements 31 and 61: advising badges follow the same live academic
+  // classification as the mandatory list, including legacy seeded schedules.
+  const mandatoryCourseIds = await getScheduleMandatoryCourseIds(schedule);
 
   const dayOrder = { SUNDAY: 0, MONDAY: 1, TUESDAY: 2, WEDNESDAY: 3, THURSDAY: 4, FRIDAY: 5, SATURDAY: 6 };
   const dayNames = DAY_NAMES;
@@ -286,7 +290,7 @@ const buildWeeklySchedule = async (schedule) => {
       code: course.code,
       name: course.name,
       creditHours: entry.creditHours,
-      isMandatory: entry.isMandatory,
+      isMandatory: mandatoryCourseIds ? mandatoryCourseIds.has(String(entry.course)) : Boolean(entry.isMandatory),
       lectureGroupNumber: entry.lectureGroupNumber || null,
       tutorialGroupNumber: entry.tutorialGroupNumber || null,
       labGroupNumber: entry.labGroupNumber || null,
@@ -528,6 +532,7 @@ const getStudentRegisteredCourses = async (viewer, studentId) => {
 
   const coursesData = [];
   let calculatedTotalHours = 0;
+  const mandatoryCourseIds = await getScheduleMandatoryCourseIds(schedule);
 
   for (const entry of schedule.entries) {
     const course = courseMap.get(String(entry.course));
@@ -544,7 +549,7 @@ const getStudentRegisteredCourses = async (viewer, studentId) => {
       lectureGroupNumber: entry.lectureGroupNumber || null,
       tutorialGroupNumber: entry.tutorialGroupNumber || null,
       labGroupNumber: entry.labGroupNumber || null,
-      isMandatory: Boolean(entry.isMandatory),
+      isMandatory: mandatoryCourseIds ? mandatoryCourseIds.has(String(entry.course)) : Boolean(entry.isMandatory),
     });
   }
 
@@ -622,6 +627,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     groupsByType[group.type].push(group);
   });
 
+  const mandatoryCourseIds = await getScheduleMandatoryCourseIds(schedule);
   const courseDetails = {
     courseId: String(course._id),
     code: course.code,
@@ -630,7 +636,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     lectureHours: course.lectureHours || 0,
     tutorialHours: course.tutorialHours || 0,
     labHours: course.labHours || 0,
-    isMandatory: Boolean(scheduleEntry.isMandatory),
+    isMandatory: mandatoryCourseIds ? mandatoryCourseIds.has(String(courseId)) : Boolean(scheduleEntry.isMandatory),
     lectures: [],
     tutorials: [],
     labs: [],

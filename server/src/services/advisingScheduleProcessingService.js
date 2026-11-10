@@ -12,6 +12,8 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const ScheduleActivity = require("../models/ScheduleActivity");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { mapOfferingGroup } = require("./courseOfferingService");
+const { loadMandatoryCourseRecords, getMandatoryCourseCandidates,
+  findMissingMandatoryCourseIssues } = require("./mandatoryCourseService");
 const { timeToMinutes, overlaps } = require("../utils/timetable");
 const {
   notifyStudentOnScheduleProcessed,
@@ -201,6 +203,27 @@ const findValidationIssues = async (schedule, student, session = null) => {
   return issues;
 };
 
+// Requirement 81: a legacy Ready status is not proof of course completeness.
+// Recheck the same mandatory-course rules as requirement 80, without changing
+// the timetable-only validator used while staff are still editing a draft.
+const findProcessingValidationIssues = async (schedule, student, term, session = null) => {
+  const [issues, academic] = await Promise.all([
+    findValidationIssues(schedule, student, session),
+    loadMandatoryCourseRecords(student._id, session),
+  ]);
+  if (academic.records.some((record) => !record.course || !record.academicTerm)) {
+    issues.push({ type: "INVALID_ACADEMIC_HISTORY", message: "The academic history contains an invalid course or term reference and must be corrected before processing." });
+    return issues;
+  }
+  const candidates = getMandatoryCourseCandidates(academic.records, academic.removals, term).candidates;
+  if (!candidates.length) return issues;
+  const offerings = await withSession(CourseOffering.find({ academicTerm: term._id,
+    publicationStatus: "PUBLISHED", course: { $in: candidates.map((course) => course.courseId) } })
+    .populate("course"), session).lean();
+  issues.push(...findMissingMandatoryCourseIssues({ ...academic, student, schedule, term, offerings }));
+  return issues;
+};
+
 // Requirement 123: every processing and reopening is recorded automatically in
 // the same transaction as the schedule change, with a snapshot of the staff
 // member and the schedule version that resulted from the action.
@@ -237,7 +260,7 @@ const getScheduleProcessingStatus = async (viewer, studentId) => {
   }
   const processable = PROCESSABLE_STATUSES.includes(schedule.status);
   const [blockers, validationIssues] = processable
-    ? await Promise.all([findProcessingBlockers(student, term), findValidationIssues(schedule, student)])
+    ? await Promise.all([findProcessingBlockers(student, term), findProcessingValidationIssues(schedule, student, term)])
     : [[], []];
   return {
     schedule: scheduleSummary(schedule),
@@ -287,7 +310,7 @@ const processAdvisingSchedule = async (viewer, studentId, input = {}) => {
         throw httpError(409, `The schedule cannot be processed yet. ${blockers.map((item) => item.message).join(" ")}`,
           { blockers, validationIssues: [] });
       }
-      const validationIssues = await findValidationIssues(schedule, student, session);
+      const validationIssues = await findProcessingValidationIssues(schedule, student, term, session);
       if (validationIssues.length) {
         throw httpError(409, "The schedule has validation issues that must be fixed before processing.",
           { blockers: [], validationIssues });

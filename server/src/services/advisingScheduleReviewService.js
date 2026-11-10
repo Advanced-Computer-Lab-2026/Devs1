@@ -226,6 +226,7 @@ const markAdvisingScheduleReady = async (viewer, studentId, input = {}) => {
   if (!Number.isSafeInteger(version + 1)) throw httpError(409, "The schedule version has reached its supported limit.");
   const session = await mongoose.startSession();
   let ready;
+  let notificationContext;
   try {
     await session.withTransaction(async () => {
       const context = await loadContext(viewer, studentId, academicTerm, session);
@@ -255,12 +256,16 @@ const markAdvisingScheduleReady = async (viewer, studentId, input = {}) => {
         { $set: { status: "READY_FOR_STUDENT_REVIEW", readyForStudentReviewAt: new Date(), lastUpdatedBy: staff._id },
           $inc: { version: 1 } }, { session, new: true, runValidators: true }).lean();
       if (!ready) throw httpError(409, "The draft has changed. Reload it before marking it ready for review.");
+      notificationContext = { student, term };
     });
   } finally {
     await session.endSession();
   }
 
-  if (ready && student) {
+  // Requirement 80: acknowledge the committed transition even after leaving
+  // the transaction callback; notification metadata belongs to that snapshot.
+  if (ready && notificationContext) {
+    const { student, term } = notificationContext;
     try {
       await notifyStudentOnAdvisingReview({
         studentObjectId: student._id,

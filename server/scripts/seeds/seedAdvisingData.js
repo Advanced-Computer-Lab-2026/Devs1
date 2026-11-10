@@ -15,6 +15,7 @@ const WalletTransaction = require("../../src/models/WalletTransaction");
 const MandatoryCourseRemovalRequest = require("../../src/models/MandatoryCourseRemovalRequest");
 const SchedulingPreference = require("../../src/models/SchedulingPreference");
 const { getCurrentActiveAcademicTerm } = require("../../src/services/academicTermService");
+const { loadMandatoryCourseRecords, getMandatoryCourseCandidates } = require("../../src/services/mandatoryCourseService");
 
 // Sample advising data for requirement 50: advisor assignments, schedules in
 // different workflow states and one pending mandatory-course removal request.
@@ -174,13 +175,18 @@ const buildSampleSchedule = async (student, academicTerm) => {
   );
   if (!lecture || (course.tutorialHours > 0 && !tutorial)) return null;
 
+  // Requirement 61: sample selections follow academic history, rather than
+  // marking every seeded core course as mandatory.
+  const { records, removals } = await loadMandatoryCourseRecords(student._id);
+  const mandatory = getMandatoryCourseCandidates(records, removals, academicTerm).candidates
+    .some((candidate) => candidate.courseId === String(course._id));
   const entry = {
     course: course._id,
     courseOffering: offering._id,
     lectureGroupNumber: lecture.groupNumber,
     ...(tutorial ? { tutorialGroupNumber: tutorial.groupNumber } : {}),
     creditHours: course.creditHours,
-    isMandatory: true,
+    isMandatory: mandatory,
   };
   return { entries: [entry], registeredCreditHours: course.creditHours };
 };
