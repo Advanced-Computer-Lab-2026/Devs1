@@ -17,6 +17,142 @@
 
 ## Worksheet: Functional Requirements
 
+### Requirement number index
+
+The **Req. No.** column below is the requirement ID used by the application and tests. The cell inventory that follows uses Excel coordinates: for example, requirement **118** is on Excel row **119** (`A119`), and requirement **127** is on row **128** (`A128`).
+
+| Req. No. | Excel row | Depends on | Stakeholder | Action |
+|---:|---:|---|---|---|
+| 1 | 2 | — | Normal Student / Advising Student / Advisor / Coordinator / Administrator | log in using my GUC email and password |
+| 2 | 3 | 1 | Normal Student / Advising Student / Advisor / Coordinator / Administrator | reset my password using a one-time password sent to my GUC email |
+| 3 | 4 | 1 | Normal Student / Advising Student / Advisor / Coordinator / Administrator | log out from the system |
+| 4 | 5 | 1 | Normal Student / Advising Student / Advisor / Coordinator / Administrator | view my profile information applicable to my role |
+| 5 | 6 | 1 | Normal Student / Advising Student / Advisor / Coordinator / Administrator | view my in-app notifications and mark them as read |
+| 6 | 7 | 1 | Coordinator / Administrator | view a list of all GUC students and their current scheduling workflow status |
+| 7 | 8 | 6 | Coordinator / Administrator | search for a GUC student using the student ID, full name or GUC email |
+| 8 | 9 | 6 | Coordinator / Administrator | filter GUC students by student type, assigned Advisor, major, current semester, academic standing, workflow status, blocking step and account status |
+| 9 | 10 | 6,7 | Coordinator / Administrator | view and select a GUC student from the displayed search or filter results to open the student's details |
+| 10 | 11 | 9 | Administrator | activate or deactivate a user account |
+| 11 | 12 | 1 | Coordinator | add an advisor using the advisor's GUC email |
+| 12 | 13 | 1 | Coordinator | remove an advisor from the advising system using the advisor's GUC email |
+| 13 | 14 | 2026-11-12 00:00:00 | Advisor | receive an email when I am added to or removed from the advising system |
+| 14 | 15 | 11 | Coordinator | assign or reassign an advisor to an advising student |
+| 15 | 16 | 14 | Advising Student | view the name and GUC email of my assigned advisor |
+| 16 | 17 | 1 | Administrator | create an academic term and define its registration and advising-season dates |
+| 17 | 18 | 16 | Administrator | update an academic term and its registration and advising-season dates |
+| 18 | 19 | 1 | Administrator | create a course in the course catalogue |
+| 19 | 20 | 1 | Administrator | view the course catalogue and the details of each course |
+| 20 | 21 | 19 | Administrator | update a course in the course catalogue |
+| 21 | 22 | 19 | Administrator | delete a course from the course catalogue |
+| 22 | 23 | 16, 18 | Administrator | create a course offering and its lecture, tutorial and lab slots |
+| 23 | 24 | 1 | Administrator | view course offerings for an academic term and select an offering to view all of its details and slots |
+| 24 | 25 | 16, 23 | Administrator | duplicate course offerings from a selected previous Winter, Spring or Summer term into a target academic term |
+| 25 | 26 | 23 | Administrator | update a course offering or one of its lecture, tutorial or lab slots |
+| 26 | 27 | 23 | Administrator | delete a course offering or one of its lecture, tutorial or lab slots |
+| 27 | 28 | 16,26 | Administrator | publish or unpublish course offerings for a term |
+| 28 | 29 | 26 | Coordinator | create a standard schedule template for normal students by major, semester and study group |
+| 29 | 30 | 27 | Coordinator | update a standard schedule template for normal students by major, semester and study group |
+| 30 | 31 | 27 | Coordinator | assign or reassign normal students to a standard schedule group |
+| 31 | 32 | 1 | Normal Student / Advising Student / Advisor / Coordinator / Administrator | view a student's current weekly schedule including course code, course name, lecture, tutorial and lab times and locations |
+| 32 | 33 | 30 | Normal Student / Advising Student | view my registered courses, the credit hours of each course and my total registered credit hours |
+| 33 | 34 | 30 | Normal Student / Advising Student | select a registered course and view its assigned lecture, tutorial and lab details |
+| 34 | 35 | 30, 31 | Normal Student | view eligible destination group numbers and their complete weekly schedules for a whole-schedule swap |
+| 35 | 36 | 31,34 | Normal Student | submit a whole-schedule swap request by selecting one or more desired group numbers before the deadline |
+| 36 | 37 | 30, 31 | Normal Student | view open whole-schedule swap requests that I am eligible to complete |
+| 37 | 38 | 35 | Normal Student | complete an eligible open whole-schedule swap request and move into the requester's current group |
+| 38 | 39 | 34 | Normal Student | view my submitted or completed whole-schedule swap requests, their group details and statuses |
+| 39 | 40 | 16, 32, 79 | Normal Student | withdraw my own open whole-schedule swap request |
+| 40 | 41 | 30, 32 | Advising Student | request a change to one assigned lecture, tutorial or lab slot in my completed schedule before it is processed and include an optional preference note |
+| 41 | 42 | 39 | Advising Student | view my slot-change requests, their statuses and the Advisor or Coordinator response |
+| 42 | 43 | 39 | Advising Student | withdraw my pending slot-change request |
+| 43 | 44 | 39 | Advisor / Coordinator | view a list of advising-student slot-change requests |
+| 44 | 45 | 42 | Advisor / Coordinator | search advising-student slot-change requests using a student ID, student name or course code |
+| 45 | 46 | 42 | Advisor / Coordinator | filter advising-student slot-change requests by request status, Advisor, course and submission date |
+| 46 | 47 | 42, 43, 44 | Advisor / Coordinator | view and select an advising-student slot-change request from the displayed search or filter results to open its details |
+| 47 | 48 | 45 | Advisor / Coordinator | compare the student's current slot with available alternatives, remaining seats and timetable clashes |
+| 48 | 49 | 46 | Advisor / Coordinator | approve or reject an advising-student slot-change request and provide an optional response note |
+| 49 | 50 | 30 | Normal Student / Advising Student | download or print my processed schedule |
+| 50 | 51 | 1 | Advisor | view a list of advising students |
+| 51 | 52 | 49 | Advisor | search for an advising student using the student ID, full name or GUC email |
+| 52 | 53 | 49 | Advisor | filter advising students by Advisor, major, advising reason, schedule status and pending-request type |
+| 53 | 54 | 49, 50, 51 | Advisor | view and select an advising student from the displayed search or filter results to open the student's advising details |
+| 54 | 55 | 1 | Advising Student / Advisor / Coordinator | view a student's academic history organized into completed courses with grades, current courses and remaining courses |
+| 55 | 56 | 53 | Advising Student / Advisor / Coordinator | select an attended academic year and view the corresponding transcript |
+| 56 | 57 | 54 | Advising Student / Advisor / Coordinator | download the displayed transcript as a PDF |
+| 57 | 58 | 31 | Advising Student | submit or update my scheduling preferences before the advising deadline |
+| 58 | 59 | 52, 57 | Advisor / Coordinator | view an advising student's submitted scheduling preferences while creating or updating the draft schedule |
+| 59 | 60 | 58,61 | Advisor / Coordinator / Administrator | view an advising student's advising reason, system-calculated credit-hour allowance, schedule status and bachelor-project eligibility |
+| 60 | 61 | 58 | Advisor / Coordinator | add the bachelor project to an eligible student's schedule and select whether it will be taken in Winter or Spring |
+| 61 | 62 | 53 | Advisor / Coordinator | view an advising student's failed and unattended courses as mandatory-course candidates |
+| 62 | 63 | 52, 58 | Advisor / Coordinator | create an open draft schedule for an advising student |
+| 63 | 64 | 60, 61 | Advisor / Coordinator | select the mandatory courses to include in an advising student's schedule |
+| 64 | 65 | 60 | Advisor | request the removal of a mandatory course and provide the reason |
+| 65 | 66 | 63 | Coordinator | view a list of mandatory-course removal requests |
+| 66 | 67 | 64 | Coordinator | search mandatory-course removal requests using a student ID, course code or Advisor's name or GUC email |
+| 67 | 68 | 64 | Coordinator | filter mandatory-course removal requests by Advisor, request status and submission date |
+| 68 | 69 | 64, 65, 66 | Coordinator | view and select a mandatory-course removal request from the displayed search or filter results to open its details |
+| 69 | 70 | 70 | Coordinator | approve or reject a mandatory-course removal request and provide a response note |
+| 70 | 71 | 61, 62 | Advisor / Coordinator | view the other courses an advising student is eligible to take in the selected term |
+| 71 | 72 | 69 | Advisor / Coordinator | add an eligible non-mandatory course to an advising student's draft schedule |
+| 72 | 73 | 61 | Advisor / Coordinator | remove a non-mandatory course from an advising student's draft schedule |
+| 73 | 74 | 62, 70 | Advisor / Coordinator | view the selected, allowed, extra and remaining credit hours while building an advising student's schedule |
+| 74 | 75 | 26,61 | Advisor / Coordinator | save an advising student's incomplete schedule as a draft and continue editing it later |
+| 75 | 76 | 70 | Advisor / Coordinator | select a chosen course and view its available lecture, tutorial and lab slots with remaining capacities |
+| 76 | 77 | 75 | Advisor / Coordinator | assign a student's lecture, tutorial and lab slots for a selected course |
+| 77 | 78 | 75 | Advisor / Coordinator | change a student's assigned lecture, tutorial or lab slot |
+| 78 | 79 | 61 | Advisor / Coordinator | remove a student's assigned lecture, tutorial or lab slot |
+| 79 | 80 | 62, 70, 75 | Advisor / Coordinator | view all validation issues in a draft schedule before processing it |
+| 80 | 81 | 78 | Advisor / Coordinator | mark a completed and valid advising schedule as Ready for Student Review |
+| 81 | 82 | 79 | Advisor / Coordinator | process a valid advising schedule |
+| 82 | 83 | 80 | Advisor / Coordinator | reopen a processed advising schedule and provide a reason |
+| 83 | 84 | 72 | Advisor | request extra credit hours for an advising student and specify the courses and requested hours |
+| 84 | 85 | 82 | Coordinator | view all extra-hours requests and their details |
+| 85 | 86 | 83 | Coordinator | search extra-hours requests using a student ID |
+| 86 | 87 | 83 | Coordinator | filter extra-hours requests by requesting Advisor, Coordinator decision, settlement option and settlement status |
+| 87 | 88 | 83 | Coordinator | approve or reject an extra-hours request and provide a response note |
+| 88 | 89 | 86 | Advising Student | view a Coordinator-approved extra-hours request with its courses, credit hours, price per hour, subtotals and total cost |
+| 89 | 90 | 1 | Advising Student | view my wallet balance and wallet transaction history |
+| 90 | 91 | 87 | Advising Student | choose to pay an approved extra-hours request now or add its amount to my next university installment |
+| 91 | 92 | 88, 89 | Advising Student | choose my wallet or a third-party payment gateway and pay the approved extra-hours amount now |
+| 92 | 93 | 89 | Advising Student | confirm that the approved extra-hours amount will be added to my next university installment |
+| 93 | 94 | 90 | Advising Student | retry a failed or cancelled third-party gateway payment |
+| 94 | 95 | 90, 91 | Advising Student | view and download a payment receipt or deferred-payment confirmation |
+| 95 | 96 | 82 | Advising Student / Advisor / Coordinator | view the status and decision history of an extra-hours request |
+| 96 | 97 | 90 | Advisor | withdraw an extra-hours request before Coordinator approval |
+| 97 | 98 | 90 | Advising Student | view my extra-hours payment and deferred-charge history including each record's settlement option and status |
+| 98 | 99 | 90, 91 | Coordinator / Administrator | view a list of extra-hours financial records |
+| 99 | 100 | 97 | Coordinator / Administrator | search extra-hours financial records using a student ID, request ID, transaction reference or deferred-charge reference |
+| 100 | 101 | 97 | Coordinator / Administrator | filter extra-hours financial records by date, settlement option and status |
+| 101 | 102 | 100 | Coordinator / Administrator | view and select an extra-hours financial record from the displayed search or filter results to open its details |
+| 102 | 103 | 100 | Coordinator / Administrator | refund a paid extra-hours charge or cancel an unpaid deferred charge for an eligible cancelled request |
+| 103 | 104 | 53 | Advisor | create a graduation plan and assign every remaining course to the next Winter, Spring or Summer term |
+| 104 | 105 | 102 | Advisor | update a graduation plan that I created while it is still a draft |
+| 105 | 106 | 102 | Advisor | delete a graduation plan that I created while it is still a draft |
+| 106 | 107 | 102 | Advisor | save an unfinished graduation plan as a private draft |
+| 107 | 108 | 102 | Advisor | submit a finalized graduation plan |
+| 108 | 109 | 53 | Advisor | request an exit exam for an advising student who has exactly one remaining failed course that cannot be repeated before graduation |
+| 109 | 110 | 107 | Coordinator | approve or reject an exit-exam request and provide a response note |
+| 110 | 111 | 106 | Advisor / Coordinator | view submitted graduation plans and their statuses |
+| 111 | 112 | 109 | Coordinator | filter submitted graduation plans by status, Advisor and submission date |
+| 112 | 113 | 109 | Coordinator | search submitted graduation plans using a student ID or Advisor's name or GUC email |
+| 113 | 114 | 109 | Coordinator | accept or reject a submitted graduation plan and provide a response note |
+| 114 | 115 | 112 | Advising Student | view my accepted graduation plan |
+| 115 | 116 | 30 | Advising Student | view the status and Coordinator response for an exit-exam request submitted for me |
+| 116 | 117 | 1 | Normal Student / Advising Student | connect my account to a supported third-party calendar using OAuth and synchronize my processed schedule |
+| 117 | 118 | 5 | Normal Student / Advising Student | receive notifications about open or completed group-based schedule swaps, advising schedule review and slot-change decisions, schedule processing or reopening, extra-hours decisions, payments, deferred charges, refunds, graduation-plan decisions and exit-exam decisions |
+| 118 | 119 | 53 | Advising Student | receive a warning email after remaining on probation for two consecutive semesters |
+| 119 | 120 | 5 | Advisor | receive notifications when I am assigned an advising student or when an assigned student submits or withdraws a slot-change request |
+| 120 | 121 | 5 | Coordinator | receive notifications when a graduation plan is submitted or when an exit-exam, mandatory-course removal, extra-hours or financial-reversal request requires action |
+| 121 | 122 | 6 | Advisor / Coordinator | receive reminders before the advising deadline for assigned schedules that remain open |
+| 122 | 123 | 1 | Coordinator | view a pending-work dashboard showing every student's workflow status, blocking step and requests awaiting action, grouped by student type, request type and Advisor |
+| 123 | 124 | 1 | Coordinator / Administrator | view the automatically recorded history of schedule processing and reopening actions |
+| 124 | 125 | 122 | Coordinator / Administrator | filter the schedule activity history by action type and date range |
+| 125 | 126 | 122 | Coordinator / Administrator | search the schedule activity history using a student ID or staff member's name or GUC email |
+| 126 | 127 | 122 | Coordinator / Administrator | export the displayed schedule activity history |
+| 127 | 128 | 99 | Coordinator / Administrator | export filtered extra-hours financial records |
+| 128 | 129 | 18 | Administrator | import multiple course records into the course catalogue from a CSV file |
+
+
 - **Visibility:** `visible`
 - **Used range:** `A1:G130`
 - **Dimensions:** 130 rows × 7 columns
