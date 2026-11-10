@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import HistoryBackLink from "../components/HistoryBackLink";
+import PageNavigationBar from "../components/PageNavigationBar";
 import {
   getCourses,
   createCourse,
@@ -935,6 +935,7 @@ export default function CourseCataloguePage() {
 
   return (
     <div className="course-catalogue-page">
+      <PageNavigationBar />
       <ErrorModal
         isOpen={errorModal.isOpen}
         title={errorModal.title}
@@ -957,7 +958,6 @@ export default function CourseCataloguePage() {
       {/* Header Banner */}
       <div className="catalogue-header-row">
         <div>
-          <HistoryBackLink to="/home" className="back-link" directBack={user?.role === "STUDENT"}>← Back to Overview</HistoryBackLink>
           <h1 className="catalogue-title">University Course Catalogue</h1>
           <p className="catalogue-subtitle">
             Explore and manage core subjects, electives, and humanities across faculties and majors.

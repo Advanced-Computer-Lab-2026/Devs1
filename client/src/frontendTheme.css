@@ -139,6 +139,14 @@ body:not(:has(.academic-terms-page, .course-catalogue-page)) {
   cursor: pointer;
 }
 
+.standalone-page-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 8px 20px;
+}
+
 .home-header-actions {
   display: flex;
   align-items: center;
@@ -308,8 +316,7 @@ body:not(:has(.academic-terms-page, .course-catalogue-page)) {
   }
 }
 
-/* Shared navigation affordance: every authenticated sub-page has a visible,
-   reversible destination at the top-left, independent of browser history. */
+/* Shared navigation control for authenticated sub-pages. */
 .page-back-button {
   display: inline-flex;
   align-items: center;
@@ -545,6 +552,17 @@ body:not(:has(.academic-terms-page, .course-catalogue-page)) {
   background: transparent !important;
   box-shadow: none;
   backdrop-filter: none;
+}
+
+.auth-area {
+  position: relative;
+}
+
+.auth-page-back {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  z-index: 2;
 }
 
 .auth-card .mobile-brand {

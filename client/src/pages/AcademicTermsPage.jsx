@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import HistoryBackLink from "../components/HistoryBackLink";
+import PageNavigationBar from "../components/PageNavigationBar";
 import {
   getAcademicTerms,
   createAcademicTerm,
@@ -368,6 +368,7 @@ export default function AcademicTermsPage() {
 
   return (
     <div className="academic-terms-page">
+      <PageNavigationBar />
       {/* Error Modal Popup */}
       <ErrorModal
         isOpen={errorModal.isOpen}
@@ -388,7 +389,6 @@ export default function AcademicTermsPage() {
 
       <div className="admin-header-row">
         <div>
-          <HistoryBackLink to="/home" className="back-link">← Back to Overview</HistoryBackLink>
           <h1 className="admin-title">Academic Term Management</h1>
           <p className="admin-subtitle">
             Define terms, teaching intervals, course registration windows, advising deadlines, and schedule swap deadlines.

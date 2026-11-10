@@ -59,10 +59,10 @@ export default function HomePage() {
           <span aria-hidden="true">🔔</span>
           {newNotificationCount > 0 ? <span style={{ position: "absolute", top: "-0.55rem", right: "-0.75rem", minWidth: "1.25rem", height: "1.25rem", padding: "0 0.25rem", borderRadius: "999px", background: "#b42318", color: "white", fontSize: "0.75rem", lineHeight: "1.25rem", textAlign: "center" }}>{newNotificationCount > 99 ? "99+" : newNotificationCount}</span> : null}
         </Link>
-        <div className="home-brand">
+        <Link className="home-brand" to="/home">
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>
-        </div>
+        </Link>
       </header>
 
       <section className="home-content">

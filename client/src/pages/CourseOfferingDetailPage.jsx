@@ -120,11 +120,6 @@ export default function CourseOfferingDetailPage() {
       <AdminPageShell
         eyebrow="COURSE OFFERING"
         title="Course offering."
-        actions={
-          <Link className="ghost-button action-button" to="/admin/course-offerings">
-            Back to offerings
-          </Link>
-        }
       >
         <p className="feedback feedback-error" role="alert">
           {message || "This course offering could not be found."}
@@ -156,13 +151,6 @@ export default function CourseOfferingDetailPage() {
             onClick={() => setConfirmingDelete(true)}
           >
             Delete offering
-          </button>
-          <button
-            className="ghost-button action-button"
-            type="button"
-            onClick={() => navigate("/admin/course-offerings")}
-          >
-            Back to offerings
           </button>
         </div>
       }

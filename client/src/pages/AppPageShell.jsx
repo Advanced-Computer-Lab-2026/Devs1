@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import HistoryBackLink from "../components/HistoryBackLink";
-import { useAuth } from "../context/useAuth";
 import "./courseOffering.css";
 import "./advising.css";
 
@@ -10,13 +9,12 @@ function BrandMark() {
 
 // Page frame for any signed-in role. Every page gets an explicit back link so
 // navigation never depends on the browser's back button.
-export default function AppPageShell({ eyebrow, title, description, backTo, backLabel, directBack = false, actions, wide = false, children }) {
-  const { user } = useAuth();
+export default function AppPageShell({ eyebrow, title, description, backTo, actions, wide = false, children }) {
   return (
     <main className="home-shell">
       <header className="home-header">
-        <HistoryBackLink className="page-back-button" to={backTo || "/home"} directBack={directBack || user?.role === "STUDENT"}>
-          <span aria-hidden="true">←</span>{backLabel || "Back"}
+        <HistoryBackLink className="page-back-button" to={backTo || "/home"}>
+          <span aria-hidden="true">←</span>Back
         </HistoryBackLink>
         <Link className="home-brand" to="/home">
           <BrandMark />

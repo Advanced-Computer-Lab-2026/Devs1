@@ -7,8 +7,9 @@ import {
 } from "../../api/authApi";
 import { useAuth } from "../../context/useAuth";
 import BrandMark from "../../components/BrandMark";
+import HistoryBackLink from "../../components/HistoryBackLink";
 
-function AuthLayout({ children, title, description }) {
+function AuthLayout({ children, title, description, backTo }) {
   return (
     <main className="auth-shell">
       <section className="auth-visual" aria-label="University Schedule Management System">
@@ -28,6 +29,7 @@ function AuthLayout({ children, title, description }) {
       </section>
 
       <section className="auth-area">
+        {backTo ? <HistoryBackLink className="page-back-button auth-page-back" to={backTo}>← Back</HistoryBackLink> : null}
         <div className="auth-card">
           <div className="mobile-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div>
           <h2>{title}</h2>
@@ -113,14 +115,13 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Reset access." description="We will send a one-time code to your GUC email.">
+    <AuthLayout title="Reset access." description="We will send a one-time code to your GUC email." backTo="/login">
       <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="reset-email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="reset-email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} required />
         <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
-      <Link className="text-link centered-link" to="/login">Back to login</Link>
     </AuthLayout>
   );
 }
@@ -154,7 +155,7 @@ export function ResetPasswordPage() {
 
   if (success) {
     return (
-      <AuthLayout title="You are all set." description="Your password has been updated successfully.">
+      <AuthLayout title="You are all set." description="Your password has been updated successfully." backTo="/login">
         <div className="success-panel"><span className="success-icon">✓</span><p>You can now sign in with your new password.</p></div>
         <button className="primary-button" type="button" onClick={() => navigate("/login", { replace: true, state: { message: "Password reset successful. You can now log in." } })}>Return to login <span aria-hidden="true">→</span></button>
       </AuthLayout>
@@ -162,7 +163,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password.">
+    <AuthLayout title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password." backTo="/login">
       <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="otp">One-time password <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="otp" name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" placeholder="000000" value={form.otp} onChange={update} required />
@@ -173,7 +174,6 @@ export function ResetPasswordPage() {
         <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
-      <Link className="text-link centered-link" to="/login">Back to login</Link>
     </AuthLayout>
   );
 }

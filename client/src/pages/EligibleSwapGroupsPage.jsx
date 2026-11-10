@@ -219,7 +219,6 @@ export default function EligibleSwapGroupsPage() {
         title="Swap options"
         backTo="/my/schedule"
         backLabel="My schedule"
-        directBack
       >
         <div className="admin-panel">
           <p className="admin-hint loading-indicator">Loading eligible swap lectures...</p>
@@ -235,7 +234,6 @@ export default function EligibleSwapGroupsPage() {
         title="Swap options"
         backTo="/my/schedule"
         backLabel="My schedule"
-        directBack
       >
         <div className="admin-panel error-panel">
           <p className="error-message">{message}</p>
@@ -251,7 +249,6 @@ export default function EligibleSwapGroupsPage() {
         title="Swap options"
         backTo="/my/schedule"
         backLabel="My schedule"
-        directBack
       >
         <div className="admin-panel">
           <p className="admin-hint">Unable to load swap information.</p>
@@ -269,7 +266,6 @@ export default function EligibleSwapGroupsPage() {
       title="Eligible destination groups"
       backTo="/my/schedule"
       backLabel="My schedule"
-      directBack
     >
       {/* Current Schedule Info */}
       {swapData.currentGroupNumber && (

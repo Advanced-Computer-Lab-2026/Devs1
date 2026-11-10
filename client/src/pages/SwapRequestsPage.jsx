@@ -212,7 +212,6 @@ export default function SwapRequestsPage() {
       description="Review requests you may complete and track requests you submitted. Student identities are not shown for eligible open requests."
       backTo="/my/schedule"
       backLabel="My schedule"
-      directBack
     >
       {loading && <div className="admin-panel"><p className="admin-hint loading-indicator">Loading swap requests...</p></div>}
       {message && <div className="admin-panel error-panel"><p className="error-message">{message}</p></div>}

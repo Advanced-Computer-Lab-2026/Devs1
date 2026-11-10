@@ -16,35 +16,67 @@ async function run() {
     await page.getByRole("button", { name: /log in/i }).click();
     await page.waitForURL("**/home");
 
-    const routes = [
-      ["/notifications", "/home"],
-      ["/my/profile", "/home"],
-      ["/courses", "/home"],
-      ["/my/academic-history", "/home"],
-      ["/my/wallet", "/home"],
-      ["/my/payment-history", "/home"],
-      ["/my/graduation-plans", "/home"],
-      ["/my/exit-exam-requests", "/home"],
-      ["/my/extra-hours-requests", "/home"],
-      ["/my/scheduling-preferences", "/home"],
-      ["/my/schedule", "/home"],
-      ["/my/slot-change-requests", "/home"],
-      ["/schedule/swap-groups", "/my/schedule"],
-      ["/schedule/swap-requests", "/my/schedule"],
-      ["/my/extra-hours-requests/000000000000000000000001/receipt", "/my/extra-hours-requests"],
-      ["/my/extra-hours-payment/000000000000000000000001", "/my/extra-hours-requests"],
-    ];
-    for (const [route, parent] of routes) {
-      await page.goto(`${env.ui}/schedule/swap-requests`);
-      await page.goto(`${env.ui}${route}`);
-      const back = page.locator("a.page-back-button, a.back-link").first();
-      await back.waitFor();
-      assert.equal(new URL(await back.getAttribute("href"), env.ui).pathname, parent, route);
-      await page.evaluate(() => window.history.replaceState({ ...window.history.state, idx: 2 }, ""));
-      await back.click();
-      await page.waitForURL((url) => url.pathname === parent);
+    await page.getByRole("link", { name: /View Schedule/i }).click();
+    await page.waitForURL("**/my/schedule");
+    await page.getByRole("link", { name: /View swap requests/i }).click();
+    await page.waitForURL("**/schedule/swap-requests");
+
+    const back = page.locator("a.page-back-button").first();
+    await back.waitFor();
+    await page.waitForFunction(() => Boolean(document.querySelector("a.page-back-button")?.getClientRects().length));
+    const backBox = await back.boundingBox();
+    const brandBox = await page.locator("a.home-brand").first().boundingBox();
+    assert.ok(backBox && brandBox && backBox.x < brandBox.x && backBox.y < 160,
+      `Back control is at the top left: ${JSON.stringify({ backBox, brandBox })}`);
+    await back.click();
+    await page.waitForURL("**/my/schedule");
+    await page.locator("a.page-back-button").first().click();
+    await page.waitForURL("**/home");
+
+    await page.getByRole("link", { name: /View Schedule/i }).click();
+    await page.waitForURL("**/my/schedule");
+    await page.getByRole("link", { name: /View swap requests/i }).click();
+    await page.waitForURL("**/schedule/swap-requests");
+    await page.locator("a.home-brand").first().click();
+    await page.waitForURL("**/home");
+
+    await page.goto(`${env.ui}/my/profile`);
+    await page.locator("a.page-back-button").first().click();
+    await page.waitForURL("**/home");
+
+    for (const [account, route] of [
+      ["advisor", "/advising/students"],
+      ["coordinator", "/coordinator/students"],
+      ["admin", "/admin/course-offerings"],
+    ]) {
+      const rolePage = await browser.newPage();
+      await rolePage.goto(`${env.ui}/login`);
+      await rolePage.getByLabel("Email").fill(env.fixtures.accounts[account].email);
+      await rolePage.getByLabel("Password").fill(password);
+      await rolePage.getByRole("button", { name: /log in/i }).click();
+      await rolePage.waitForURL("**/home");
+      await rolePage.goto(`${env.ui}${route}`);
+      const roleBack = rolePage.locator("a.page-back-button").first();
+      await roleBack.waitFor();
+      assert.ok((await roleBack.boundingBox()).y < 160, `${account} Back control is at the top`);
+      await rolePage.locator("a.home-brand").first().click();
+      await rolePage.waitForURL("**/home");
+      await rolePage.close();
     }
-    console.log(`PASS normal-student navigation: ${routes.length} back links reach their parent routes`);
+
+    const recoveryPage = await browser.newPage();
+    await recoveryPage.goto(`${env.ui}/forgot-password`);
+    const recoveryBack = recoveryPage.locator("a.auth-page-back");
+    await recoveryBack.waitFor();
+    assert.ok((await recoveryBack.boundingBox()).y < 100, "Recovery Back control is at the top");
+    await recoveryBack.click();
+    await recoveryPage.waitForURL("**/login");
+    await recoveryPage.goto(`${env.ui}/reset-password`);
+    assert.ok((await recoveryPage.locator("a.auth-page-back").boundingBox()).y < 100,
+      "Reset Back control is at the top");
+    await recoveryPage.close();
+
+    console.log("PASS navigation: history chain, top-left controls, role home links, recovery, direct-entry fallback");
   } finally {
     if (browser) await browser.close();
     await env.close();

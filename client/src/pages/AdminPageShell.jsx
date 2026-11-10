@@ -8,7 +8,7 @@ function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><span>U</span></span>;
 }
 
-export default function AdminPageShell({ eyebrow, title, description, actions, backTo = "/home", backLabel = "Back to overview", children }) {
+export default function AdminPageShell({ eyebrow, title, description, actions, backTo = "/home", children }) {
   const { user } = useAuth();
 
   if (user?.role !== ADMIN_ROLE) {
@@ -16,7 +16,7 @@ export default function AdminPageShell({ eyebrow, title, description, actions, b
       <main className="home-shell">
         <header className="home-header">
           <HistoryBackLink className="page-back-button" to={backTo}>
-            <span aria-hidden="true">←</span>{backLabel}
+            <span aria-hidden="true">←</span>Back
           </HistoryBackLink>
           <Link className="home-brand" to="/home">
             <BrandMark />
@@ -38,7 +38,7 @@ export default function AdminPageShell({ eyebrow, title, description, actions, b
     <main className="home-shell">
       <header className="home-header">
         <HistoryBackLink className="page-back-button" to={backTo}>
-          <span aria-hidden="true">←</span>{backLabel}
+          <span aria-hidden="true">←</span>Back
         </HistoryBackLink>
         <Link className="home-brand" to="/home">
           <BrandMark />
