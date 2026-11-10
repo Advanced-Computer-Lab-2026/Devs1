@@ -957,7 +957,7 @@ export default function CourseCataloguePage() {
       {/* Header Banner */}
       <div className="catalogue-header-row">
         <div>
-          <HistoryBackLink to="/home" className="back-link">← Back to Overview</HistoryBackLink>
+          <HistoryBackLink to="/home" className="back-link" directBack={user?.role === "STUDENT"}>← Back to Overview</HistoryBackLink>
           <h1 className="catalogue-title">University Course Catalogue</h1>
           <p className="catalogue-subtitle">
             Explore and manage core subjects, electives, and humanities across faculties and majors.

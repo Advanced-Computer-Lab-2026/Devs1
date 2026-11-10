@@ -48,8 +48,8 @@ function RequestSchedule({ request, onComplete, completing }) {
   return (
     <div className="admin-panel">
       <div className="panel-header">
-        <h3 className="panel-title">Current lecture {request.currentGroupNumber}</h3>
-        <span className="section-meta">Desired options: {desiredOptionLabels.length ? desiredOptionLabels.join("; ") : request.desiredGroupNumbers.map((group) => `Lecture ${group}`).join("; ")}</span>
+        <h3 className="panel-title">Destination Schedule</h3>
+        <span className="section-meta">Desired requester schedules: {desiredOptionLabels.length ? desiredOptionLabels.join(", ") : request.desiredGroupNumbers.map((group) => `Lecture ${group}`).join("; ")}</span>
       </div>
       <CompactSchedule schedule={request.schedule} />
       <button className="primary-button" type="button" onClick={() => onComplete(request.requestId)} disabled={completing}>
@@ -81,10 +81,15 @@ function HistorySchedules({ request }) {
 }
 
 function HistoryRequestCard({ request, activeTermId, pendingRequestId, onWithdraw }) {
+  const destinationLabels = request.status === "COMPLETED" && request.completedOptionLabel
+    ? [request.completedOptionLabel]
+    : request.desiredOptionLabels?.length
+      ? request.desiredOptionLabels
+      : request.desiredGroupNumbers.map((group) => `Lecture ${group}`);
   return (
     <div className="swap-request-history">
       <div className="panel-header">
-        <h3 className="panel-title">{request.currentOptionLabel || `Lecture ${request.currentGroupNumber}`} → {(request.desiredOptionLabels?.length ? request.desiredOptionLabels : request.desiredGroupNumbers.map((group) => `Lecture ${group}`)).join("; ")}</h3>
+        <h3 className="panel-title">{request.currentOptionLabel || `Lecture ${request.currentGroupNumber}`} → {destinationLabels.join("; ")}</h3>
         <span className="status-badge" data-status={request.status.toLowerCase()}>{request.status}</span>
       </div>
       <p className="admin-hint">
@@ -96,9 +101,14 @@ function HistoryRequestCard({ request, activeTermId, pendingRequestId, onWithdra
               ? "This request includes an option matching your schedule."
               : "You submitted this request."}
       </p>
+      {request.status === "EXPIRED" && (
+        <p className="swap-expired-note" role="status">This request expired because the academic term’s schedule swap deadline passed. It can no longer be completed.</p>
+      )}
       {request.myResultingGroupNumber && <p className="admin-hint">Your schedule after completion: {request.myResultingOptionLabel || `Lecture ${request.myResultingGroupNumber}`}</p>}
       <p className="admin-hint">Term: {request.academicTerm ? `${request.academicTerm.academicYear} · ${request.academicTerm.season}` : "Term unavailable"}</p>
-      <p className="admin-hint">Submitted {new Date(request.submittedAt).toLocaleString()}</p>
+      <p className="admin-hint">Submitted {new Date(request.submittedAt).toLocaleString(undefined, {
+        year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit",
+      })}</p>
       <HistorySchedules request={request} />
       {request.submittedByMe && request.status === "OPEN" && request.academicTerm?.id === activeTermId && (
         <button className="secondary-button" type="button" onClick={() => onWithdraw(request.requestId)} disabled={pendingRequestId === request.requestId}>
@@ -140,6 +150,27 @@ export default function SwapRequestsPage() {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const refreshOnFocus = () => {
+      Promise.all([getEligibleSwapRequests(), getMySwapRequests()])
+        .then(([openResponse, mineResponse]) => {
+          if (cancelled) return;
+          setOpenData(openResponse.data);
+          setMineData(mineResponse.data);
+          setMessage("");
+        })
+        .catch((error) => {
+          if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to refresh swap requests."));
+        });
+    };
+    window.addEventListener("focus", refreshOnFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshOnFocus);
+    };
+  }, []);
+
   const handleComplete = async (requestId) => {
     setPendingRequestId(requestId);
     setFeedback("");
@@ -179,8 +210,9 @@ export default function SwapRequestsPage() {
       eyebrow="SCHEDULE SWAP"
       title="Swap requests"
       description="Review requests you may complete and track requests you submitted. Student identities are not shown for eligible open requests."
-      backTo="/schedule/swap-groups"
-      backLabel="Swap options"
+      backTo="/my/schedule"
+      backLabel="My schedule"
+      directBack
     >
       {loading && <div className="admin-panel"><p className="admin-hint loading-indicator">Loading swap requests...</p></div>}
       {message && <div className="admin-panel error-panel"><p className="error-message">{message}</p></div>}
@@ -190,7 +222,6 @@ export default function SwapRequestsPage() {
           <div className="admin-panel">
             <div className="panel-header">
               <h2 className="panel-title">Open requests you can complete</h2>
-              {openData?.currentGroupNumber && <span className="section-meta">Your lecture: {openData.currentGroupNumber}</span>}
             </div>
             {openData?.requests?.length ? openData.requests.map((request) => (
               <RequestSchedule
@@ -204,14 +235,18 @@ export default function SwapRequestsPage() {
 
           <div className="admin-panel">
             <div className="panel-header"><h2 className="panel-title">Submitted or completed requests</h2></div>
-            {submittedRequests.length ? submittedRequests.map((request) => (
-              <HistoryRequestCard key={request.requestId} request={request} activeTermId={mineData.academicTerm?.id} pendingRequestId={pendingRequestId} onWithdraw={handleWithdraw} />
-            )) : <p className="admin-hint">You have not submitted or completed any whole-schedule swap requests.</p>}
+            {submittedRequests.length ? (
+              <div className="swap-request-history-list">
+                {submittedRequests.map((request) => (
+                  <HistoryRequestCard key={request.requestId} request={request} activeTermId={mineData.academicTerm?.id} pendingRequestId={pendingRequestId} onWithdraw={handleWithdraw} />
+                ))}
+              </div>
+            ) : <p className="admin-hint">You have not submitted or completed any whole-schedule swap requests.</p>}
           </div>
 
         </>
       )}
-      <Link className="secondary-button" to="/schedule/swap-groups">View eligible destination lectures</Link>
+      <Link className="secondary-button" to="/schedule/swap-groups">View eligible destination groups</Link>
     </AppPageShell>
   );
 }
