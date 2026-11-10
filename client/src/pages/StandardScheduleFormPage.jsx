@@ -279,6 +279,7 @@ export default function StandardScheduleFormPage() {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
     if (loadingOfferings || !offeringsReady) {
       setFeedback({ type: "error", text: "Wait for the eligible course offerings to finish loading, then save again." });
       return;
@@ -495,7 +496,7 @@ export default function StandardScheduleFormPage() {
         {formError ? <div className="admin-hint" style={{ marginBottom: 16 }}>Before saving: {formError}</div> : null}
         <div className="form-actions">
           <button type="button" className="secondary-button" onClick={() => navigate("/coordinator/standard-schedules")}>Cancel</button>
-          <button type="submit" className="primary-button" disabled={submitting || loadingOfferings || !offeringsReady || clashes.length > 0 || Boolean(formError)}>
+          <button type="submit" className="primary-button" disabled={submitting || loadingOfferings || !offeringsReady}>
             {submitting ? "Saving template…" : isEditing ? "Save changes" : "Create standard template"}
           </button>
         </div>

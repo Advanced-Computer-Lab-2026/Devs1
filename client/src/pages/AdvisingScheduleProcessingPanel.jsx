@@ -29,6 +29,8 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
   const [reload, setReload] = useState(0);
   const [confirming, setConfirming] = useState(null);
   const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState("");
+  const reasonInput = useRef(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const activeStudentRef = useRef(studentId);
@@ -291,11 +293,19 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
 
       {isProcessed ? (
         <form className="slot-change-request-form" noValidate
-          onSubmit={(event) => { event.preventDefault(); if (trimmedReason && !reasonTooLong) setConfirming("reopen"); }}>
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (saving || !loaded || !canReopen) return;
+            const error = !trimmedReason ? "Enter a reason for reopening this schedule." : reasonTooLong ? `Keep the reopening reason within ${REASON_LIMIT} characters.` : "";
+            setReasonError(error);
+            if (error) { reasonInput.current?.focus(); return; }
+            setConfirming("reopen");
+          }}>
           <label htmlFor="schedule-reopen-reason">Reason for reopening (required)</label>
-          <textarea id="schedule-reopen-reason" rows={3} value={reason} disabled={saving}
-            onChange={(event) => { setReason(event.target.value); setConfirming(null); }}
-            aria-invalid={reasonTooLong} aria-describedby="schedule-reopen-reason-count" />
+          <textarea ref={reasonInput} id="schedule-reopen-reason" rows={3} value={reason} disabled={saving}
+            onChange={(event) => { setReason(event.target.value); setReasonError(""); setConfirming(null); }}
+            aria-invalid={Boolean(reasonError) || reasonTooLong} aria-describedby={`schedule-reopen-reason-count${reasonError ? " schedule-reopen-reason-error" : ""}`} />
+          {reasonError && <p id="schedule-reopen-reason-error" className="feedback feedback-error" role="alert">{reasonError}</p>}
           <span id="schedule-reopen-reason-count" className={`slot-change-note-count${reasonTooLong ? " is-over" : ""}`}>
             {trimmedReason.length}/{REASON_LIMIT}{reasonTooLong ? " · The reason is too long." : ""}
           </span>
@@ -311,7 +321,7 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
             </div>
           ) : (
             <div className="slot-change-request-actions">
-              <button type="submit" className="secondary-button" disabled={!canReopen || !trimmedReason || reasonTooLong || !loaded || saving}>
+              <button type="submit" className="secondary-button" disabled={!canReopen || !loaded || saving}>
                 Reopen schedule
               </button>
             </div>

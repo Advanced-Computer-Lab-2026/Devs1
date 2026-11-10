@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { addAdvisingBachelorProject, removeAdvisingBachelorProject } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { formatDateTime, seasonLabel, termLabel } from "./advisingFormat";
@@ -12,6 +12,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
   const [season, setSeason] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const seasonField = useRef(null);
 
   if (!bachelorProject) return null;
   const {
@@ -44,8 +45,15 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
     }
   };
 
-  const handleAdd = () => runChange(() =>
-    addAdvisingBachelorProject(studentId, academicTerm.id, chosenSeason, draft.version));
+  const handleAdd = () => {
+    if (saving || !canAdd) return;
+    if (!chosenSeason) {
+      setFeedback({ type: "error", text: "Choose an available season for the bachelor project." });
+      (seasonField.current?.querySelector("input:not([disabled])") || seasonField.current)?.focus();
+      return;
+    }
+    return runChange(() => addAdvisingBachelorProject(studentId, academicTerm.id, chosenSeason, draft.version));
+  };
   const handleRemove = () => runChange(() =>
     removeAdvisingBachelorProject(studentId, academicTerm.id, draft.version));
 
@@ -123,7 +131,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
           ) : null}
           {eligible ? (
             <>
-              <fieldset className="bachelor-season" disabled={saving || !canAdd}>
+              <fieldset className="bachelor-season" ref={seasonField} tabIndex={-1} disabled={saving || !canAdd}>
                 <legend>Take the project in</legend>
                 {seasonOptions.map((option) => (
                   <label key={option.season}>
@@ -146,7 +154,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
                 <p className="admin-hint" key={option.season}>{seasonLabel(option.season)}: {option.message}</p>
               ))}
               <button className="primary-button" type="button" onClick={handleAdd}
-                disabled={saving || !canAdd || !chosenSeason}>
+                disabled={saving || !canAdd}>
                 {saving ? "Saving..." : chosenOption?.takenThisTerm
                   ? "Add bachelor project to this term"
                   : `Plan bachelor project for ${seasonLabel(chosenSeason || "SPRING")}`}

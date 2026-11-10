@@ -96,6 +96,11 @@ export default function BachelorOfferingsPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (saving) return;
+    if (!form.id && !form.projectId) {
+      setFormError("Choose a bachelor project for this offering.");
+      event.currentTarget.querySelector("select")?.focus();
+      return;
+    }
     setSaving(true);
     setFormError("");
     const meetings = form.meetings.map(({ day, startTime, endTime, location }) => ({ day, startTime, endTime, location: location.trim() }));
@@ -211,7 +216,7 @@ export default function BachelorOfferingsPage() {
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
               <button className="ghost-button" type="button" onClick={() => setForm(null)} disabled={saving}>Cancel</button>
-              <button className="primary-button" type="submit" disabled={saving || (!form.id && !form.projectId)}>
+              <button className="primary-button" type="submit" disabled={saving}>
                 {saving ? "Saving..." : form.id ? "Save meetings" : "Create offering"}
               </button>
             </div>

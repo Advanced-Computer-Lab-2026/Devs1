@@ -182,9 +182,11 @@ function FinancialRecordDetails({ recordId }) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
   const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const savingRef = useRef(false);
+  const reasonInput = useRef(null);
   const key = `${recordId}:${attempt}`;
   useEffect(() => {
     let cancelled = false;
@@ -198,7 +200,13 @@ function FinancialRecordDetails({ recordId }) {
   const suffix = params.toString() ? `?${params}` : "";
   const handleAdjustment = async (event) => {
     event.preventDefault();
-    if (savingRef.current || !reason.trim() || !record?.availableActions?.length) return;
+    if (savingRef.current || !record?.availableActions?.length) return;
+    if (!reason.trim()) {
+      setReasonError("Enter a reason before submitting this adjustment.");
+      reasonInput.current?.focus();
+      return;
+    }
+    setReasonError("");
     savingRef.current = true; setSaving(true); setFeedback(null);
     try {
       const action = record.availableActions.includes("REFUND") ? refundFinancialRecord : cancelDeferredCharge;
@@ -216,14 +224,16 @@ function FinancialRecordDetails({ recordId }) {
     {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
     {feedback ? <p className="financial-action-feedback" role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
     {record ? <>
-      {record.availableActions?.length ? <form className="admin-panel financial-adjustment-form" onSubmit={handleAdjustment}>
+      {record.availableActions?.length ? <form className="admin-panel financial-adjustment-form" onSubmit={handleAdjustment} noValidate>
         <h2 className="panel-title">{record.availableActions.includes("REFUND") ? "Refund paid charge" : "Cancel unpaid deferred charge"}</h2>
         <p>{record.availableActions.includes("REFUND")
           ? `${money(record.amount)} will be credited to the student's wallet. The related extra hours and unapplied course additions will be revoked.`
           : `${money(record.amount)} will be removed from the next installment. The wallet stays unchanged. The related extra hours and unapplied course additions will be revoked.`}</p>
         <label htmlFor="financial-adjustment-reason">Reason (required)</label>
-        <textarea id="financial-adjustment-reason" value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={2000} rows={3} disabled={saving} />
-        <button type="submit" className="primary-button" disabled={saving || !reason.trim()}>
+        <textarea ref={reasonInput} id="financial-adjustment-reason" value={reason} onChange={(event) => { setReason(event.target.value); setReasonError(""); }} required maxLength={2000} rows={3} disabled={saving}
+          aria-invalid={reasonError ? true : undefined} aria-describedby={reasonError ? "financial-adjustment-reason-error" : undefined} />
+        {reasonError ? <p id="financial-adjustment-reason-error" className="financial-inline-error" role="alert">{reasonError}</p> : null}
+        <button type="submit" className="primary-button" disabled={saving}>
           {saving ? "Processing..." : record.availableActions.includes("REFUND") ? "Refund to wallet" : "Cancel deferred charge"}
         </button>
       </form> : null}

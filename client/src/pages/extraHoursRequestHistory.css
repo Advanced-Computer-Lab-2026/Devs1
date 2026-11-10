@@ -1,9 +1,26 @@
 .extra-hours-history { margin-top: 24px; }
-.extra-hours-history-list { display: grid; gap: 16px; }
-.extra-hours-history-card { padding: 18px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel-raised); }
-.extra-hours-history-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-.extra-hours-history-card-heading h3 { margin: 0 0 4px; color: var(--ui-text); font-size: 1rem; }
+.extra-hours-history-list { display: grid; gap: 12px; }
+.extra-hours-history-card { border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); }
+.extra-hours-history-card-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 20px; margin: 0; padding: 14px 18px; border-radius: 14px; color: var(--ui-text); list-style: none; cursor: pointer; transition: background-color .15s ease; }
+.extra-hours-history-card-heading::-webkit-details-marker { display: none; }
+.extra-hours-history-card-heading:hover { background: var(--ui-panel-raised); }
+.extra-hours-history-card-heading:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 3px; }
+.extra-hours-history-card[open] > .extra-hours-history-card-heading { border-radius: 14px 14px 0 0; background: var(--ui-panel-raised); }
+.extra-hours-history-identity { display: grid; gap: 3px; min-width: 0; }
+.extra-hours-history-identity > strong { font-size: 1rem; }
+.extra-hours-history-identity .section-meta { margin: 0; overflow-wrap: anywhere; }
+.extra-hours-history-request-status { color: var(--ui-soft); font-size: .85rem; }
 .extra-hours-history-status { max-width: 260px; text-align: center; }
+.extra-hours-history-totals { display: grid; gap: 3px; text-align: right; white-space: nowrap; }
+.extra-hours-history-totals > span { color: var(--ui-muted); font-size: .85rem; }
+.extra-hours-history-toggle { display: inline-flex; align-items: center; justify-content: flex-end; gap: 9px; color: var(--ui-accent); font-size: .9rem; font-weight: 650; white-space: nowrap; }
+.extra-hours-history-collapse { display: none; }
+.extra-hours-history-card[open] .extra-hours-history-expand { display: none; }
+.extra-hours-history-card[open] .extra-hours-history-collapse { display: inline; }
+.extra-hours-history-chevron { font-size: 1.25rem; line-height: 1; transition: transform .15s ease; }
+.extra-hours-history-card[open] .extra-hours-history-chevron { transform: rotate(180deg); }
+.extra-hours-history-detail { padding: 18px; border-top: 1px solid var(--ui-line); }
+.extra-hours-history-card:not([open]) > .extra-hours-history-detail { display: none; }
 .extra-hours-history-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
 .extra-hours-history-summary div { min-width: 0; }
 .extra-hours-history-summary dt { color: var(--ui-muted); font-size: .76rem; font-weight: 700; text-transform: uppercase; }
@@ -22,9 +39,17 @@
 .extra-hours-history-error { padding: 14px; border: 1px solid var(--ui-line); border-radius: 10px; color: var(--ui-text); }
 .extra-hours-history-error p { margin: 0 0 10px; }
 @media (max-width: 700px) {
-  .extra-hours-history-card { padding: 14px; }
-  .extra-hours-history-card-heading { flex-direction: column; }
+  .extra-hours-history-card-heading { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 14px; }
+  .extra-hours-history-identity { grid-column: 1 / -1; }
+  .extra-hours-history-status { justify-self: start; }
+  .extra-hours-history-totals { grid-column: 2; grid-row: 2; }
+  .extra-hours-history-toggle { grid-column: 1 / -1; justify-self: end; }
+  .extra-hours-history-detail { padding: 14px; }
   .extra-hours-history-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .extra-hours-history-courses li { flex-direction: column; gap: 2px; }
 }
 @media (max-width: 420px) { .extra-hours-history-summary { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .extra-hours-history-card-heading,
+  .extra-hours-history-chevron { transition: none; }
+}

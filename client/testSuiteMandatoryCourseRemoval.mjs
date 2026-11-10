@@ -100,9 +100,14 @@ export async function runRemovalDecisionUi({ baseUrl, coordinator, advisorUser, 
       await openDetails(page, fixture);
       const controls = form(page);
       await controls.waitFor();
-      assert.equal(await controls.getByRole("button", { name: "Save decision" }).isDisabled(), true);
+      assert.equal(await controls.getByRole("button", { name: "Save decision" }).isDisabled(), false);
+      await controls.getByRole("button", { name: "Save decision" }).click();
+      assert.equal(await controls.getByLabel("Decision", { exact: true }).getAttribute("aria-invalid"), "true");
+      assert.equal(await controls.getByLabel("Response note").getAttribute("aria-invalid"), "true");
       await controls.getByLabel("Decision", { exact: true }).selectOption("APPROVED");
-      assert.equal(await controls.getByRole("button", { name: "Save decision" }).isDisabled(), true);
+      assert.equal(await controls.getByRole("button", { name: "Save decision" }).isDisabled(), false);
+      await controls.getByRole("button", { name: "Save decision" }).click();
+      assert.equal(await controls.getByLabel("Response note").getAttribute("aria-invalid"), "true");
       await controls.getByLabel("Response note").fill("Makeup eligibility confirmed.");
       assert.equal(await page.getByText(/(?:requirement|req)\s*69/i).count(), 0);
       if (process.env.REQ69_SCREENSHOT_PATH) await page.screenshot({ path: process.env.REQ69_SCREENSHOT_PATH, fullPage: true });

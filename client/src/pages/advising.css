@@ -331,6 +331,9 @@
   font: inherit;
 }
 .removal-decision-form textarea { resize: vertical; }
+.workspace-frame .removal-decision-form .removal-field-error { margin: -3px 0 4px; color: var(--ui-danger, #a32632); font-size: 13px; line-height: 1.5; }
+.removal-decision-form :is(select,textarea)[aria-invalid="true"] { border-color: var(--ui-danger, #a32632); }
+.workspace-frame :is(.slot-change-request-form,.slot-change-decision-form) .workflow-field-error { margin: 0 0 4px; color: var(--ui-danger, #a32632); font-size: 13px; line-height: 1.5; }
 /* Requirement 64: the Advisor's removal request form. */
 .removal-request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .mandatory-table .secondary-button:disabled { cursor: default; opacity: 0.5; }

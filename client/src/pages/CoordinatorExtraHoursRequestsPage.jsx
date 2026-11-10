@@ -65,10 +65,12 @@ export default function CoordinatorExtraHoursRequestsPage() {
   const [decisionRequest, setDecisionRequest] = useState(null);
   const [detailsRequest, setDetailsRequest] = useState(null);
   const [decisionNote, setDecisionNote] = useState("");
+  const [decisionNoteError, setDecisionNoteError] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
   const dialogRef = useRef(null);
+  const decisionNoteInput = useRef(null);
 
   useEffect(() => {
     if (!decisionRequest) return undefined;
@@ -80,6 +82,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
       if (event.key === "Escape" && !closeButton.disabled) {
         setDecisionRequest(null);
         setDecisionNote("");
+        setDecisionNoteError("");
       }
       if (event.key !== "Tab") return;
       const controls = [...dialog.querySelectorAll("button:not(:disabled), textarea:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)")];
@@ -126,6 +129,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
   const openDecisionDialog = (request) => {
     setDecisionRequest(request);
     setDecisionNote("");
+    setDecisionNoteError("");
     setFeedback(null);
   };
 
@@ -133,10 +137,17 @@ export default function CoordinatorExtraHoursRequestsPage() {
     if (savingDecision) return;
     setDecisionRequest(null);
     setDecisionNote("");
+    setDecisionNoteError("");
   };
 
   const saveDecision = async (status) => {
-    if (!decisionRequest || savingDecision || !decisionNote.trim()) return;
+    if (!decisionRequest || savingDecision || decisionRequest.decisionStatus !== "PENDING") return;
+    if (!decisionNote.trim()) {
+      setDecisionNoteError("Enter a response note before approving or rejecting this request.");
+      decisionNoteInput.current?.focus();
+      return;
+    }
+    setDecisionNoteError("");
     setSavingDecision(true);
     setFeedback(null);
     try {
@@ -345,22 +356,26 @@ export default function CoordinatorExtraHoursRequestsPage() {
             </p>
             <label className="extra-hours-response-label" htmlFor="extra-hours-response-note">Response note (required)</label>
             <textarea
+              ref={decisionNoteInput}
               id="extra-hours-response-note"
               className="extra-hours-response-note"
               value={decisionNote}
-              onChange={(event) => setDecisionNote(event.target.value)}
+              onChange={(event) => { setDecisionNote(event.target.value); setDecisionNoteError(""); }}
               maxLength={2000}
               rows={5}
               required
               disabled={savingDecision}
+              aria-invalid={decisionNoteError ? true : undefined}
+              aria-describedby={decisionNoteError ? "extra-hours-response-note-error" : undefined}
             />
+            {decisionNoteError ? <p id="extra-hours-response-note-error" className="feedback feedback-error" role="alert">{decisionNoteError}</p> : null}
             {feedback?.type === "error" ? <p className="feedback feedback-error" role="alert">{feedback.text}</p> : null}
             <div className="extra-hours-decision-actions">
               <button
                 className="secondary-button"
                 type="button"
                 onClick={() => saveDecision("REJECTED")}
-                disabled={savingDecision || !decisionNote.trim()}
+                disabled={savingDecision}
               >
                 {savingDecision ? "Saving…" : "Reject request"}
               </button>
@@ -368,7 +383,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                 className="primary-button"
                 type="button"
                 onClick={() => saveDecision("APPROVED")}
-                disabled={savingDecision || !decisionNote.trim()}
+                disabled={savingDecision}
               >
                 {savingDecision ? "Saving…" : "Approve request"}
               </button>

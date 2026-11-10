@@ -1,7 +1,7 @@
 import api from "./axios";
 
-export const listStandardScheduleTemplates = (filters) =>
-  api.get("/api/standard-schedules", { params: filters });
+export const listStandardScheduleTemplates = (filters, { signal } = {}) =>
+  api.get("/api/standard-schedules", { params: filters, signal });
 export const listStandardSchedules = listStandardScheduleTemplates;
 
 export const getStandardScheduleTemplate = (templateId) =>

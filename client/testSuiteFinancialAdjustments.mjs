@@ -42,7 +42,11 @@ export async function runFinancialAdjustmentUi({ baseUrl, coordinator, administr
       const { page, state, context } = await open(coordinator);
       await page.goto(`${webUrl}/financial-records/${fixture.record._id}?status=PAID`);
       const button = page.getByRole("button", { name: "Refund to wallet", exact: true });
-      await button.waitFor(); assert.equal(await button.isDisabled(), true);
+      await button.waitFor(); assert.equal(await button.isEnabled(), true);
+      await button.click();
+      await page.getByRole("alert").filter({ hasText: "Enter a reason before submitting this adjustment." }).waitFor();
+      assert.equal(await page.getByLabel("Reason (required)", { exact: true }).evaluate((element) => element === document.activeElement), true);
+      assert.equal(state.submissions, 0);
       await page.getByLabel("Reason (required)", { exact: true }).fill("Cancelled by the student");
       // Two immediate DOM clicks verify the in-flight guard, without a delayed second interaction after navigation.
       await button.evaluate((element) => { element.click(); element.click(); });

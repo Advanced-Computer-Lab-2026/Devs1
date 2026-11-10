@@ -39,18 +39,22 @@ export default function DuplicateOfferingsModal({
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     setError("");
 
     if (!sourceTermId) {
       setError("Please select a source academic term.");
+      event.currentTarget.querySelector("#sourceTermId")?.focus();
       return;
     }
     if (!targetTermId) {
       setError("Please select a target academic term.");
+      event.currentTarget.querySelector("#targetTermId")?.focus();
       return;
     }
     if (sourceTermId === targetTermId) {
       setError("Source and target academic terms cannot be the same term.");
+      event.currentTarget.querySelector("#targetTermId")?.focus();
       return;
     }
 
@@ -275,7 +279,7 @@ export default function DuplicateOfferingsModal({
               <button
                 className="duplicate-submit-button"
                 type="submit"
-                disabled={busy || !sourceTermId || !targetTermId}
+                disabled={busy}
               >
                 {busy ? "Duplicating Offerings..." : "Duplicate to Target Term"}
               </button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getSlotChangeComparison, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 
 const NOTE_LIMIT = 500;
@@ -24,6 +24,10 @@ export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDe
   const [note, setNote] = useState("");
   const [comparison, setComparison] = useState({ key: null, result: null, error: "" });
   const [attempt, setAttempt] = useState(0);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const decisionInput = useRef(null);
+  const replacementFieldset = useRef(null);
+  const noteInput = useRef(null);
   const comparisonKey = `${request.id}:${refreshKey}:${attempt}`;
   const needsComparison = decision === "APPROVED";
 
@@ -43,12 +47,20 @@ export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDe
   const alternatives = loaded?.result?.alternatives || [];
   const chosen = alternatives.find((group) => String(group.groupNumber) === groupNumber && group.available);
   const noteTooLong = note.trim().length > NOTE_LIMIT;
-  const canSubmit = !busy && !noteTooLong &&
-    (decision === "REJECTED" || (decision === "APPROVED" && Boolean(chosen)));
-
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (busy || (needsComparison && !loaded?.result)) return;
+    const errors = {};
+    if (!["APPROVED", "REJECTED"].includes(decision)) errors.decision = "Choose whether to approve or reject this request.";
+    if (needsComparison && !chosen) errors.group = "Choose an available replacement group before approving.";
+    if (noteTooLong) errors.note = `Keep the response note to ${NOTE_LIMIT} characters or fewer.`;
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      if (errors.decision) decisionInput.current?.focus();
+      else if (errors.group) (replacementFieldset.current?.querySelector('input:not(:disabled)') || replacementFieldset.current)?.focus();
+      else noteInput.current?.focus();
+      return;
+    }
     const trimmed = note.trim();
     const body = decision === "APPROVED"
       ? { decision, replacementSlot: { courseOffering: request.currentSlot.courseOffering, groupNumber: chosen.groupNumber } }
@@ -62,22 +74,24 @@ export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDe
   return (
     <form className="slot-change-decision-form" aria-label={`Decision for ${request.course.code} ${component} request`} onSubmit={handleSubmit} noValidate>
       <h3 className="panel-title">Decide this request</h3>
-      <fieldset disabled={busy}>
+      <fieldset disabled={busy} aria-invalid={Boolean(fieldErrors.decision)} aria-describedby={fieldErrors.decision ? `slot-decision-error-${request.id}` : undefined}>
         <legend>Decision</legend>
         <label className="slot-change-choice">
-          <input type="radio" name="slot-change-decision" value="APPROVED" checked={decision === "APPROVED"}
-            onChange={() => setDecision("APPROVED")} />
+          <input ref={decisionInput} type="radio" name="slot-change-decision" value="APPROVED" checked={decision === "APPROVED"}
+            onChange={() => { setDecision("APPROVED"); setFieldErrors(current => ({ ...current, decision: "", group: "" })); }} />
           Approve and choose the replacement {component} group
         </label>
         <label className="slot-change-choice">
           <input type="radio" name="slot-change-decision" value="REJECTED" checked={decision === "REJECTED"}
-            onChange={() => { setDecision("REJECTED"); setGroupNumber(""); }} />
+            onChange={() => { setDecision("REJECTED"); setGroupNumber(""); setFieldErrors(current => ({ ...current, decision: "", group: "" })); }} />
           Reject and keep the current slot
         </label>
       </fieldset>
+      {fieldErrors.decision && <p className="workflow-field-error" id={`slot-decision-error-${request.id}`} role="alert">{fieldErrors.decision}</p>}
 
       {decision === "APPROVED" ? (
-        <fieldset className="slot-change-alternatives" disabled={busy} aria-busy={!loaded}>
+        <fieldset ref={replacementFieldset} tabIndex={-1} className="slot-change-alternatives" disabled={busy} aria-busy={!loaded}
+          aria-invalid={Boolean(fieldErrors.group)} aria-describedby={fieldErrors.group ? `slot-group-error-${request.id}` : undefined}>
           <legend>Replacement {component} group</legend>
           {!loaded ? <p className="admin-hint" role="status">Loading available groups...</p> : null}
           {loaded?.error ? (
@@ -93,7 +107,7 @@ export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDe
             <label key={group.groupNumber} className={`slot-change-choice${group.available ? "" : " is-unavailable"}`}>
               <input type="radio" name="slot-change-replacement" value={group.groupNumber}
                 checked={groupNumber === String(group.groupNumber)} disabled={!group.available}
-                onChange={(event) => setGroupNumber(event.target.value)} />
+                onChange={(event) => { setGroupNumber(event.target.value); setFieldErrors(current => ({ ...current, group: "" })); }} />
               <span>
                 <strong>Group {group.groupNumber}</strong>
                 {group.isRequested ? " · Student's preference" : ""}
@@ -107,25 +121,28 @@ export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDe
           {loaded?.result && alternatives.length > 0 && !alternatives.some((group) => group.available) ? (
             <p className="admin-hint" role="status">No group can be approved right now. You can reject the request instead.</p>
           ) : null}
+          {fieldErrors.group && <p className="workflow-field-error" id={`slot-group-error-${request.id}`} role="alert">{fieldErrors.group}</p>}
         </fieldset>
       ) : null}
 
       <label htmlFor={`slot-change-response-${request.id}`}>Response note (optional)</label>
       <textarea
         id={`slot-change-response-${request.id}`}
+        ref={noteInput}
         value={note}
-        onChange={(event) => setNote(event.target.value)}
+        onChange={(event) => { setNote(event.target.value); setFieldErrors(current => ({ ...current, note: "" })); }}
         rows={3}
         disabled={busy}
         aria-invalid={noteTooLong}
-        aria-describedby={`slot-change-response-count-${request.id}`}
+        aria-describedby={`slot-change-response-count-${request.id}${fieldErrors.note ? ` slot-note-error-${request.id}` : ""}`}
       />
+      {fieldErrors.note && <p className="workflow-field-error" id={`slot-note-error-${request.id}`} role="alert">{fieldErrors.note}</p>}
       <span id={`slot-change-response-count-${request.id}`} className={`slot-change-note-count${noteTooLong ? " is-over" : ""}`}>
         {note.trim().length}/{NOTE_LIMIT}{noteTooLong ? " · The note is too long." : ""}
       </span>
 
       <div className="slot-change-request-actions">
-        <button className="primary-button" type="submit" disabled={!canSubmit}>
+        <button className="primary-button" type="submit" disabled={busy || (needsComparison && !loaded?.result)}>
           {busy ? "Saving decision..."
             : decision === "APPROVED" ? (chosen ? `Approve · move to group ${chosen.groupNumber}` : "Choose a replacement group")
               : decision === "REJECTED" ? "Reject request" : "Choose a decision"}

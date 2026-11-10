@@ -69,26 +69,30 @@ export default function StandardScheduleListPage() {
   }, []);
 
   // Fetch templates whenever filters change
-  const fetchTemplates = useCallback(async () => {
+  const fetchTemplates = useCallback(async (signal) => {
     setLoading(true);
     try {
       const activeFilters = Object.fromEntries(
         Object.entries(filters).filter(([, v]) => v !== "")
       );
-      const res = await listStandardSchedules(activeFilters);
+      const res = await listStandardSchedules(activeFilters, { signal });
+      if (signal.aborted) return;
       setTemplates(res.data.templates || []);
       setMessage("");
     } catch (err) {
+      if (signal.aborted) return;
       setMessage(getApiErrorMessage(err, "Unable to load standard schedule templates."));
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [filters]);
 
   useEffect(() => {
+    const controller = new AbortController();
     // This effect intentionally drives the async list's loading/result state.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchTemplates();
+    void fetchTemplates(controller.signal);
+    return () => controller.abort();
   }, [fetchTemplates]);
 
   const handleFilterChange = (e) => {
@@ -142,8 +146,9 @@ export default function StandardScheduleListPage() {
         </div>
       ) : null}
 
-      {/* Filter panel */}
-      <div className="directory-toolbar">
+      <section className="admin-panel coordinator-table-panel standard-template-list" aria-labelledby="template-list-heading" aria-busy={loading}>
+      <div className="directory-summary standard-template-toolbar">
+      <h2 id="template-list-heading">Templates <span aria-live="polite">({templates.length})</span>{loading && templates.length > 0 && <span className="template-updating" role="status">Updating…</span>}</h2>
       <FilterPanel activeCount={Object.values(filters).filter(Boolean).length}
         onReset={() => setFilters({ academicTerm: "", major: "", semester: "", publicationStatus: "" })}>
       <div className="coordinator-filters">
@@ -203,17 +208,10 @@ export default function StandardScheduleListPage() {
       </FilterPanel>
       </div>
 
-      {/* Templates list panel */}
-      <section className="admin-panel coordinator-table-panel">
-        <div className="directory-summary">
-          <h2>Templates ({templates.length})</h2>
-          <span>{loading ? "Loading…" : `${templates.length} templates found`}</span>
-        </div>
-
-        {loading ? (
+        {loading && templates.length === 0 ? (
           <p className="admin-hint loading-indicator">Loading standard templates…</p>
         ) : templates.length === 0 ? (
-          <div style={{ padding: "24px 0", textAlign: "center" }}>
+          <div className="standard-template-empty">
             <p className="admin-hint">
               No standard schedule templates found matching the current filters.
             </p>

@@ -314,3 +314,18 @@
 .schedule-history-filters p { flex-basis: 100%; margin: 0; }
 .schedule-history-filters .schedule-history-search { flex: 1 1 100%; min-width: 0; }
 .schedule-history-search input { width: 100%; }
+
+/* Template controls and results share one surface instead of an empty filter card. */
+.workspace-v3 .standard-template-list { margin: 0; padding: 0; }
+.standard-template-list .standard-template-toolbar { gap: 16px; margin: 0; padding: 14px 20px; }
+.standard-template-toolbar h2 { display: flex; align-items: baseline; gap: 7px; }
+.standard-template-toolbar .template-updating { margin-left: 8px; color: var(--ui-accent); font-size: 13px; font-weight: 400; }
+.standard-template-list .coordinator-table-scroll { border-radius: 0 0 18px 18px; }
+.standard-template-list .coordinator-table { margin-top: 0; }
+.workspace-frame .standard-template-list .coordinator-table :is(th,td) { padding: 12px 18px; }
+.standard-template-list > .admin-hint,
+.standard-template-empty { margin: 0; padding: 20px; }
+.standard-template-empty { text-align: center; }
+@media (max-width: 560px) {
+  .standard-template-list .standard-template-toolbar { gap: 12px; padding: 12px 16px; }
+}

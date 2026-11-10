@@ -108,6 +108,14 @@ const details = {
 let browser;
 let checks = 0;
 const check = async (name, run) => { await run(); checks += 1; console.log(`PASS ${name}`); };
+const historyCards = (page) => page.locator("details.extra-hours-history-card");
+const cardWithSettlement = (page, label) => historyCards(page).filter({
+  has: page.locator(".extra-hours-history-status").filter({ hasText: new RegExp(`^${label}$`) }),
+});
+const expandCard = async (card) => {
+  if (!await card.evaluate((element) => element.open)) await card.locator("summary").click();
+  await card.locator(".extra-hours-history-detail").waitFor({ state: "visible" });
+};
 const paymentReceipt = {
   documentType: "PAYMENT_RECEIPT", title: "Extra-Hours Payment Receipt", requestId: ids.paid,
   student: { fullName: "History Owner", studentId }, academicTerm: { academicYear: "2026/2027", season: "WINTER" },
@@ -130,7 +138,7 @@ try {
     localStorage.setItem("gucToken", "student-test-token");
     localStorage.setItem("gucUser", JSON.stringify({ id: "student-user", role: "STUDENT", fullName: "History Owner", email: "owner@student.guc.edu.eg", studentType: "ADVISING" }));
   });
-  await studentContext.route("http://localhost:5000/**", async (route) => {
+  const studentApi = async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/me/extra-hours-requests") && route.request().method() === "GET") {
       return route.fulfill({ json: { count: 0, requests: [] } });
@@ -148,28 +156,82 @@ try {
       return route.fulfill({ status: 200, contentType: "application/pdf", body: Buffer.from("%PDF-demo") });
     }
     return route.fulfill({ status: 404, json: { message: `Unexpected request ${url.pathname}` } });
-  });
+  };
+  await studentContext.route("http://localhost:5000/**", studentApi);
   const studentPage = await studentContext.newPage();
   studentPage.setDefaultTimeout(12000);
   const studentErrors = [];
   studentPage.on("pageerror", (error) => studentErrors.push(error.message));
 
-  await check("student history displays decision and settlement events, with distinct receipt links", async () => {
+  await check("request cards start collapsed while essential identity, statuses, hours and total remain visible", async () => {
     await studentPage.goto(`${webUrl}/my/extra-hours-requests`);
     await studentPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
+    await historyCards(studentPage).first().locator("summary").waitFor();
+    assert.equal(await historyCards(studentPage).count(), 8);
+    assert.deepEqual(await historyCards(studentPage).evaluateAll((cards) => cards.map((card) => card.open)), Array(8).fill(false));
+    const summary = historyCards(studentPage).first().locator("summary");
+    for (const text of ["Extra-hours request", "Winter 2026/2027", "Open", "Awaiting Coordinator Decision", "2 requested hours", "EGP 1,600", "Expand details"]) {
+      assert.ok((await summary.innerText()).toLowerCase().includes(text.toLowerCase()), `Missing collapsed summary detail: ${text}`);
+    }
+    assert.equal(await historyCards(studentPage).first().locator(".extra-hours-history-detail").isVisible(), false);
+    assert.equal(await studentPage.getByRole("link", { name: "View payment receipt" }).count(), 0);
+  });
+
+  await check("request details expand and collapse with pointer and native keyboard controls", async () => {
+    const card = historyCards(studentPage).first();
+    const summary = card.locator("summary");
+    await summary.click();
+    await card.getByText("CSEN 901", { exact: true }).waitFor();
+    await card.getByText("Submitted to Coordinator", { exact: true }).waitFor();
+    await summary.getByText("Collapse details", { exact: true }).waitFor();
+    await summary.click();
+    assert.equal(await card.locator(".extra-hours-history-detail").isVisible(), false);
+    await summary.focus();
+    await studentPage.keyboard.press("Enter");
+    await card.locator(".extra-hours-history-detail").waitFor({ state: "visible" });
+    await studentPage.keyboard.press("Space");
+    await card.locator(".extra-hours-history-detail").waitFor({ state: "hidden" });
+    assert.equal(await card.evaluate((element) => element.open), false);
+  });
+
+  await check("request details expand and collapse on a touch viewport", async () => {
+    const touchContext = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 }, storageState: await studentContext.storageState() });
+    try {
+      await touchContext.route("http://localhost:5000/**", studentApi);
+      const touchPage = await touchContext.newPage();
+      touchPage.setDefaultTimeout(12000);
+      await touchPage.goto(`${webUrl}/my/extra-hours-requests`);
+      const card = historyCards(touchPage).first();
+      const summary = card.locator("summary");
+      await summary.waitFor();
+      await summary.tap();
+      await card.getByText("CSEN 901", { exact: true }).waitFor();
+      assert.equal(await card.evaluate((element) => element.open), true);
+      await summary.tap();
+      await card.locator(".extra-hours-history-detail").waitFor({ state: "hidden" });
+    } finally {
+      await touchContext.close();
+    }
+  });
+
+  await check("expanded student history displays decision and settlement events, with distinct receipt links", async () => {
+    await expandCard(cardWithSettlement(studentPage, "Paid"));
+    await expandCard(cardWithSettlement(studentPage, "Deferred to Next Installment"));
     await studentPage.getByText("Awaiting Payment Choice", { exact: true }).first().waitFor();
-    await studentPage.getByText("Coordinator decision: Approved by Test Coordinator").first().waitFor();
+    await cardWithSettlement(studentPage, "Paid").getByText("Coordinator decision: Approved by Test Coordinator").waitFor();
     await studentPage.getByRole("link", { name: "View payment receipt" }).waitFor();
     await studentPage.getByRole("link", { name: "View deferred-payment confirmation" }).waitFor();
   });
 
   await check("student history renders failed, cancelled, refunded and rejected outcomes", async () => {
+    await expandCard(historyCards(studentPage).filter({ has: studentPage.getByText("Rejected", { exact: true }) }));
     for (const status of ["Failed", "Cancelled", "Refunded", "Rejected"]) {
       await studentPage.getByText(status, { exact: true }).first().waitFor();
     }
   });
 
   await check("paid receipt displays payment method and reference and downloads its PDF", async () => {
+    await expandCard(cardWithSettlement(studentPage, "Paid"));
     await studentPage.getByRole("link", { name: "View payment receipt" }).click();
     await studentPage.getByRole("heading", { name: "Extra-Hours Payment Receipt" }).first().waitFor();
     await studentPage.getByText("Wallet", { exact: true }).waitFor();
@@ -183,6 +245,8 @@ try {
 
   await check("deferred confirmation names the installment and explicitly says it is not paid", async () => {
     await studentPage.goto(`${webUrl}/my/extra-hours-requests`);
+    await historyCards(studentPage).first().locator("summary").waitFor();
+    await expandCard(cardWithSettlement(studentPage, "Deferred to Next Installment"));
     await studentPage.getByRole("link", { name: "View deferred-payment confirmation" }).click();
     await studentPage.getByRole("heading", { name: "Deferred-Payment Confirmation" }).first().waitFor();
     await studentPage.getByText("INST-UI-1", { exact: true }).waitFor();
@@ -221,10 +285,12 @@ try {
   await check("requesting Advisor can withdraw pending request and sees the saved withdrawn state", async () => {
     await advisorPage.goto(`${webUrl}/advising/students/${studentId}`);
     await advisorPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
+    await historyCards(advisorPage).first().locator("summary").waitFor();
+    await expandCard(historyCards(advisorPage).first());
     await advisorPage.getByRole("button", { name: "Withdraw request" }).click();
     await advisorPage.getByRole("status").filter({ hasText: "The pending request was withdrawn." }).waitFor();
     await advisorPage.getByText("Withdrawn", { exact: true }).first().waitFor();
-    assert.equal(await advisorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);
+    assert.equal(await advisorPage.getByRole("button", { name: "Withdraw request", includeHidden: true }).count(), 0);
     assert.equal(withdrawalWrites, 1);
   });
 
@@ -254,8 +320,10 @@ try {
   await check("Coordinator can review request history but has no Advisor withdrawal action", async () => {
     await coordinatorPage.goto(`${webUrl}/advising/students/${studentId}`);
     await coordinatorPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
-    await coordinatorPage.getByText("Coordinator decision: Approved by Test Coordinator").first().waitFor();
-    assert.equal(await coordinatorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);
+    await historyCards(coordinatorPage).first().locator("summary").waitFor();
+    await expandCard(cardWithSettlement(coordinatorPage, "Paid"));
+    await cardWithSettlement(coordinatorPage, "Paid").getByText("Coordinator decision: Approved by Test Coordinator").waitFor();
+    assert.equal(await coordinatorPage.getByRole("button", { name: "Withdraw request", includeHidden: true }).count(), 0);
   });
 
   await check("Coordinator's extra-hours details modal includes the saved decision and settlement timeline", async () => {

@@ -29,7 +29,9 @@ const displayMessage = (message, fallback) =>
 const loadingErrorMessage = (error, fallback) =>
   displayMessage(getApiErrorMessage(error, fallback), fallback);
 
-function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isInDraft, draftVersion, saving, onSave, onRemove }) {
+export function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isInDraft, draftVersion, saving, onSave, onRemove }) {
+  const [selectionError, setSelectionError] = useState("");
+  const assignmentForm = useRef(null);
   const [selection, setSelection] = useState(() => ({
     lectureGroupNumber: view?.data?.assignment?.lectureGroupNumber ?? "",
     tutorialGroupNumber: view?.data?.assignment?.tutorialGroupNumber ?? "",
@@ -71,7 +73,14 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
   const selectionComplete = components.every((component) => Number.isInteger(Number(selection[component.field])) && Number(selection[component.field]) > 0);
   const submit = (event) => {
     event.preventDefault();
-    if (!selectionComplete || !onSave) return;
+    if (saving || !draftVersion || !canEdit || !onSave) return;
+    if (!selectionComplete) {
+      setSelectionError("Choose a group for each required activity before assigning slots.");
+      const missing = components.findIndex(component => !Number.isInteger(Number(selection[component.field])) || Number(selection[component.field]) <= 0);
+      assignmentForm.current?.querySelectorAll("select")[missing]?.focus();
+      return;
+    }
+    setSelectionError("");
     onSave(course, {
       lectureGroupNumber: courseInfo.lectureHours > 0 ? Number(selection.lectureGroupNumber) : null,
       tutorialGroupNumber: courseInfo.tutorialHours > 0 ? Number(selection.tutorialGroupNumber) : null,
@@ -83,7 +92,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
     <div>
       <p className="detail-note">Remaining capacity is shown for each published slot. Full slots cannot be assigned; changing groups releases the student's previous seat.</p>
       {canEdit && isInDraft && components.length > 0 ? (
-        <form className="advising-slot-assignment" onSubmit={submit}>
+        <form ref={assignmentForm} className="advising-slot-assignment" onSubmit={submit} noValidate>
           <fieldset disabled={saving}>
             <legend>{hasAssignment ? "Change assigned groups" : "Assign groups to this draft course"}</legend>
             <div className="advising-slot-assignment-fields">
@@ -93,10 +102,12 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
                   <label key={component.field}>
                     <span>{component.label} group</span>
                     <select value={selection[component.field] ?? ""}
-                      onChange={(event) => setSelection((current) => ({
+                      aria-invalid={Boolean(selectionError) && !selection[component.field]}
+                      aria-describedby={selectionError ? `slot-selection-error-${course.courseId}` : undefined}
+                      onChange={(event) => { setSelectionError(""); setSelection((current) => ({
                         ...current,
                         [component.field]: event.target.value ? Number(event.target.value) : "",
-                      }))}>
+                      })); }}>
                       <option value="">Select a group</option>
                       {options.map((option) => {
                         const isCurrent = Number(selection[component.field]) === option.groupNumber;
@@ -112,7 +123,8 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
                 );
               })}
             </div>
-            <button className="secondary-button" type="submit" disabled={!selectionComplete || saving || !draftVersion}>
+            {selectionError && <p id={`slot-selection-error-${course.courseId}`} className="eligible-courses-error" role="alert">{selectionError}</p>}
+            <button className="secondary-button" type="submit" disabled={saving || !draftVersion}>
               {saving ? "Saving slots..." : hasAssignment ? "Save slot changes" : "Assign selected slots"}
             </button>
             {components.filter((component) => assignment[component.field] != null).map((component) => (
@@ -148,9 +160,9 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
               <tr key={group.id}>
                 <td>{SLOT_TYPE_LABELS[group.type] || group.type}{group.frequency === "BIWEEKLY" ? " (biweekly)" : ""}</td>
                 <td>{group.groupNumber}{selected ? <span className="cell-secondary">Assigned</span> : null}</td>
-                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "?"}</td>
+                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "—"}</td>
                 <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
-                <td>{group.startTime}?{group.endTime}</td>
+                <td>{group.startTime}–{group.endTime}</td>
                 <td>{group.room}</td>
                 <td className="num">
                   {group.remainingCapacity} remaining of {group.maximumCapacity}
@@ -857,7 +869,7 @@ function ExtraHoursRequestSection({
   );
 }
 
-function ExtraHoursRequestControls({
+export function ExtraHoursRequestControls({
   studentId,
   selectedTermId,
   setCoursesRetry,
@@ -870,6 +882,7 @@ function ExtraHoursRequestControls({
   setExtraHoursFeedback,
 }) {
   const [selectedExtraCourseIds, setSelectedExtraCourseIds] = useState([]);
+  const extraCourses = useRef(null);
   const extraOptions = extraHours.options || [];
   const selectedExtraCourses = selectedExtraCourseIds
     .map((id) => extraOptions.find((course) => course.courseId === id))
@@ -945,9 +958,16 @@ function ExtraHoursRequestControls({
   };
 
   const handleRequestExtraHours = async () => {
-    if (!extraHours.canRequest || requestingExtraHours || !selection?.draft ||
-        requestedItems.length === 0 || requestedItems.some((item) => item.requestedHours < 1) ||
-        estimatedAllowedHours > extraHours.maximumCreditHours || companionMessage) return;
+    if (!extraHours.canRequest || requestingExtraHours || !selection?.draft) return;
+    const validationMessage = !requestedItems.length ? "Select at least one course to request extra hours."
+      : requestedItems.some(item => item.requestedHours < 1) ? "Each selected course must require extra hours. Add courses within the standard allowance to the draft first."
+        : estimatedAllowedHours > extraHours.maximumCreditHours ? "This selection exceeds the allowed credit-hour limit. Remove a course before submitting."
+          : companionMessage;
+    if (validationMessage) {
+      setExtraHoursFeedback({ type: "error", text: validationMessage });
+      extraCourses.current?.querySelector("input")?.focus();
+      return;
+    }
     setRequestingExtraHours(true);
     setExtraHoursFeedback(null);
     try {
@@ -978,7 +998,7 @@ function ExtraHoursRequestControls({
     <>
       {extraOptions.length === 0 ? <p className="admin-hint">No eligible courses are available for an extra-hours request.</p> : (
         <>
-          <div className="extra-hours-course-list">
+          <div ref={extraCourses} className="extra-hours-course-list">
             {extraOptions.map((course) => (
               <label className="extra-hours-course" key={course.courseId}>
                 <input type="checkbox" checked={selectedExtraCourseIds.includes(course.courseId)}
@@ -1010,9 +1030,7 @@ function ExtraHoursRequestControls({
           ) : null}
           {companionMessage ? <p className="eligible-courses-error" role="alert">{companionMessage}</p> : null}
           <button className="primary-button" type="button" onClick={handleRequestExtraHours}
-            disabled={requestingExtraHours || selectedExtraCourses.length === 0 ||
-              requestedItems.some((item) => item.requestedHours < 1) ||
-              estimatedAllowedHours > extraHours.maximumCreditHours || Boolean(companionMessage)}>
+            disabled={requestingExtraHours || !extraHours.canRequest || !selection?.draft}>
             {requestingExtraHours ? "Submitting request..." : "Submit extra-hours request"}
           </button>
         </>

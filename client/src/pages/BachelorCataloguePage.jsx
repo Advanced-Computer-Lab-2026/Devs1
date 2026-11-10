@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
@@ -38,6 +38,7 @@ export default function BachelorCataloguePage() {
   const [feedback, setFeedback] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const majorsField = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,6 +68,11 @@ export default function BachelorCataloguePage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (saving) return;
+    if (!form.majors.length) {
+      setFormError("Choose at least one required major.");
+      majorsField.current?.querySelector("input")?.focus();
+      return;
+    }
     setSaving(true);
     setFormError("");
     const body = {
@@ -136,7 +142,7 @@ export default function BachelorCataloguePage() {
               Supervisor email
               <input type="email" value={form.supervisorEmail} onChange={update("supervisorEmail")} placeholder="name@guc.edu.eg" maxLength={120} />
             </label>
-            <fieldset className="bachelor-majors">
+            <fieldset className="bachelor-majors" ref={majorsField}>
               <legend>Required major <span className="required-marker">*</span></legend>
               {Object.entries(MAJOR_LABELS).map(([value, label]) => (
                 <label key={value}>
@@ -152,7 +158,7 @@ export default function BachelorCataloguePage() {
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
               <button className="ghost-button" type="button" onClick={() => setForm(null)} disabled={saving}>Cancel</button>
-              <button className="primary-button" type="submit" disabled={saving || form.majors.length === 0}>
+              <button className="primary-button" type="submit" disabled={saving}>
                 {saving ? "Saving..." : editingId ? "Save changes" : "Create project"}
               </button>
             </div>

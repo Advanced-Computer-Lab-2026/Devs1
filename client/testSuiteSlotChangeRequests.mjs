@@ -123,7 +123,11 @@ try {
     await form.waitFor();
     const options = await page.locator("#slot-change-slot option").allTextContents();
     assert.deepEqual(options, ["Select a course and component", "CSEN 501 · Lecture group 1", "CSEN 501 · Tutorial group 3"]);
-    assert.equal(await form.getByRole("button", { name: "Submit request" }).isDisabled(), true);
+    assert.equal(await form.getByRole("button", { name: "Submit request" }).isDisabled(), false);
+    await form.getByRole("button", { name: "Submit request" }).click();
+    assert.equal(await page.locator("#slot-change-slot").getAttribute("aria-invalid"), "true");
+    assert.equal(await page.locator("#slot-change-slot").evaluate(element => element === document.activeElement), true);
+    assert.equal(state.createBodies.length, 0);
   });
 
   await check("selecting a slot shows all its meetings; submit sends the backend contract", async () => {
@@ -153,7 +157,12 @@ try {
     assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), false);
     await page.locator("#slot-change-note").fill("x".repeat(1001));
     await page.getByText("The note is too long.").waitFor();
-    assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), false);
+    const submitted = state.createBodies.length;
+    await page.getByRole("button", { name: "Submit request" }).click();
+    assert.equal(state.createBodies.length, submitted);
+    assert.equal(await page.locator("#slot-change-note").evaluate(element => element === document.activeElement), true);
+    assert.match(await page.locator("#slot-change-note-error").textContent(), /1,000 characters/);
     await page.locator("#slot-change-note").fill("");
     await page.getByRole("button", { name: "Submit request" }).click();
     await page.getByText("is now awaiting a decision").waitFor();
@@ -221,7 +230,9 @@ try {
     await page.getByRole("alert").filter({ hasText: "The replacement slot is now full." }).waitFor();
     await page.waitForFunction(() => document.querySelector('input[name="slot-change-replacement"][value="2"]')?.disabled === true);
     assert.ok(state.comparisonCalls > before);
-    assert.equal(await page.getByRole("button", { name: "Choose a replacement group" }).isDisabled(), true);
+    assert.equal(await page.getByRole("button", { name: "Choose a replacement group" }).isDisabled(), false);
+    await page.getByRole("button", { name: "Choose a replacement group" }).click();
+    assert.match(await page.locator(`[id="slot-group-error-${REQUEST_ID}"]`).textContent(), /available replacement group/);
   });
 
   await check("approval sends the exact replacement group and shows the saved decision", async () => {

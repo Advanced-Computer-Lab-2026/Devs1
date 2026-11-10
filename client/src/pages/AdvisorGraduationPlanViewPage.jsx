@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyAdvisorSubmittedPlan } from "../api/graduationPlanApi";
@@ -20,8 +20,11 @@ export default function AdvisorGraduationPlanViewPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [decisionNote, setDecisionNote] = useState("");
+  const [decisionNoteError, setDecisionNoteError] = useState("");
   const [decisionFeedback, setDecisionFeedback] = useState({ text: "", type: "" });
   const [savingDecision, setSavingDecision] = useState(false);
+  const decisionNoteInput = useRef(null);
+  const completionHint = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -33,8 +36,16 @@ export default function AdvisorGraduationPlanViewPage() {
   }, [planId, isCoordinator]);
 
   const saveDecision = async (status) => {
-    if (!plan || savingDecision || !decisionNote.trim()) {
-      setDecisionFeedback({ text: "Enter a response note before deciding this plan.", type: "error" });
+    if (!plan || savingDecision || !isCoordinator || plan.status !== "SUBMITTED") return;
+    if (!decisionNote.trim()) {
+      setDecisionNoteError("Enter a response note before deciding this plan.");
+      decisionNoteInput.current?.focus();
+      return;
+    }
+    setDecisionNoteError("");
+    if (status === "ACCEPTED" && !plan.completionWithinOneYear) {
+      setDecisionFeedback({ text: "This plan must show completion within one year before acceptance. Reject it with your response note so the Advisor can revise it.", type: "error" });
+      completionHint.current?.focus();
       return;
     }
     setSavingDecision(true);
@@ -78,11 +89,13 @@ export default function AdvisorGraduationPlanViewPage() {
         </section>
         {isCoordinator && plan.status === "SUBMITTED" ? <section className="admin-panel coordinator-plan-decision" aria-label="Coordinator decision">
           <label htmlFor="graduation-plan-response-note">Response note <span className="required-marker">*</span></label>
-          <textarea id="graduation-plan-response-note" value={decisionNote} onChange={(event) => setDecisionNote(event.target.value)} maxLength={2000} rows={4} placeholder="Explain the Coordinator decision" />
-          {!plan.completionWithinOneYear ? <p className="coordinator-plan-decision-hint">Acceptance is unavailable because the plan does not show completion within one year. Reject it with a note so the Advisor can revise it.</p> : null}
+          <textarea ref={decisionNoteInput} id="graduation-plan-response-note" value={decisionNote} onChange={(event) => { setDecisionNote(event.target.value); setDecisionNoteError(""); }} maxLength={2000} rows={4} placeholder="Explain the Coordinator decision" disabled={savingDecision}
+            aria-invalid={decisionNoteError ? true : undefined} aria-describedby={decisionNoteError ? "graduation-plan-response-error" : undefined} />
+          {decisionNoteError ? <p id="graduation-plan-response-error" className="feedback feedback-error" role="alert">{decisionNoteError}</p> : null}
+          {!plan.completionWithinOneYear ? <p ref={completionHint} tabIndex={-1} className="coordinator-plan-decision-hint">Acceptance requires completion within one year. Reject it with a response note so the Advisor can revise it.</p> : null}
           <div className="coordinator-plan-decision-actions">
-            <button className="secondary-button coordinator-plan-reject" type="button" onClick={() => saveDecision("REJECTED")} disabled={savingDecision || !decisionNote.trim()}>{savingDecision ? "Saving…" : "Reject and return as draft"}</button>
-            <button className="primary-button" type="button" onClick={() => saveDecision("ACCEPTED")} disabled={savingDecision || !decisionNote.trim() || !plan.completionWithinOneYear}>{savingDecision ? "Saving…" : "Accept plan"}</button>
+            <button className="secondary-button coordinator-plan-reject" type="button" onClick={() => saveDecision("REJECTED")} disabled={savingDecision}>{savingDecision ? "Saving…" : "Reject and return as draft"}</button>
+            <button className="primary-button" type="button" onClick={() => saveDecision("ACCEPTED")} disabled={savingDecision}>{savingDecision ? "Saving…" : "Accept plan"}</button>
           </div>
         </section> : null}
         {!plan.detailsAvailable ? <p className="feedback feedback-error" role="alert">{plan.message || "Plan details are unavailable."}</p> : <div className="graduation-builder-layout advisor-plan-view-layout">

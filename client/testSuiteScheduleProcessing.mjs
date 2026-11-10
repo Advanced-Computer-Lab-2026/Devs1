@@ -159,12 +159,21 @@ try {
     await enter("ADVISOR");
     const reopenButton = panel.getByRole("button", { name: "Reopen schedule" });
     await reopenButton.waitFor();
-    assert.equal(await reopenButton.isDisabled(), true);
+    assert.equal(await reopenButton.isEnabled(), true);
+    await reopenButton.click();
+    await panel.getByRole("alert").filter({ hasText: "Enter a reason" }).waitFor();
+    assert.equal(await panel.getByLabel("Reason for reopening (required)").evaluate(element => element === document.activeElement), true);
+    assert.equal(state.bodies.length, 0);
     await panel.getByLabel("Reason for reopening (required)").fill("    ");
-    assert.equal(await reopenButton.isDisabled(), true);
+    await reopenButton.click();
+    assert.equal(await panel.getByLabel("Reason for reopening (required)").inputValue(), "    ");
+    assert.equal(state.bodies.length, 0);
     await panel.getByLabel("Reason for reopening (required)").fill("x".repeat(1001));
     await panel.getByText("The reason is too long.").waitFor();
-    assert.equal(await reopenButton.isDisabled(), true);
+    assert.equal(await reopenButton.isEnabled(), true);
+    await reopenButton.click();
+    await panel.getByRole("alert").filter({ hasText: "within 1000" }).waitFor();
+    assert.equal(state.bodies.length, 0);
   });
 
   await check("Advisor reopens with a reason after confirming; the panel shows the reopened draft", async () => {

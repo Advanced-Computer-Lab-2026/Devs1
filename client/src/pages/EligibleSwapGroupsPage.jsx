@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
@@ -104,6 +104,7 @@ export default function EligibleSwapGroupsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState({ text: "", type: "" });
   const [attempt, setAttempt] = useState(0);
+  const destinationOptions = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -138,12 +139,19 @@ export default function EligibleSwapGroupsPage() {
   };
 
   const toggleDesiredTemplate = (templateId) => {
+    setSubmitMessage({ text: "", type: "" });
     setSelectedTemplates((current) => current.includes(templateId)
       ? current.filter((id) => id !== templateId)
       : [...current, templateId]);
   };
 
   const submitRequest = async () => {
+    if (submitting || activeRequest) return;
+    if (!selectedTemplates.length) {
+      setSubmitMessage({ text: "Select at least one destination lecture before submitting your swap request.", type: "error" });
+      destinationOptions.current?.querySelector("input")?.focus();
+      return;
+    }
     setSubmitting(true);
     setSubmitMessage({ text: "", type: "" });
     try {
@@ -258,7 +266,7 @@ export default function EligibleSwapGroupsPage() {
             </p>
           ) : (
             <>
-              <div className="swap-destination-options">
+              <div className="swap-destination-options" ref={destinationOptions}>
                 {swapData.eligibleGroups
                   .slice()
                   .sort((a, b) => Number(a.groupNumber) - Number(b.groupNumber))
@@ -269,6 +277,7 @@ export default function EligibleSwapGroupsPage() {
                         <input
                           type="checkbox"
                           checked={selectedTemplates.includes(templateId)}
+                          disabled={submitting}
                           onChange={() => toggleDesiredTemplate(templateId)}
                         />
                         <span>{formatGroupSummary(group)}</span>
@@ -276,7 +285,7 @@ export default function EligibleSwapGroupsPage() {
                     );
                   })}
               </div>
-              <button className="primary-button" type="button" onClick={submitRequest} disabled={submitting || selectedTemplates.length === 0}>
+              <button className="primary-button" type="button" onClick={submitRequest} disabled={submitting}>
                 {submitting ? "Submitting..." : "Submit swap request"}
               </button>
             </>

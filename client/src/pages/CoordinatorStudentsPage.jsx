@@ -42,6 +42,9 @@ export default function CoordinatorStudentsPage() {
   const [filterOptions, setFilterOptions] = useState({ advisors: [], blockers: [] });
   const [students, setStudents] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [detailTarget, setDetailTarget] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
   const [assignmentAdvisorEmail, setAssignmentAdvisorEmail] = useState("");
   const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [assignmentFeedback, setAssignmentFeedback] = useState(null);
@@ -122,33 +125,53 @@ export default function CoordinatorStudentsPage() {
     return value.replaceAll("_", " ").toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
   };
 
-  // Requirement 9: load the selected row's student summary.
-  const selectStudent = async (studentId) => {
+  // Open immediately, then load the persisted summary. A slow request must not
+  // leave the Details control looking unresponsive or allow stale-row edits.
+  const loadStudentDetails = async (studentId) => {
     const requestId = ++studentDetailRequestId.current;
-    detailsTrigger.current = document.activeElement;
+    setDetailLoading(true);
+    setDetailError("");
+    setSelected(null);
+    setAssignmentAdvisorEmail("");
+    setAssignmentFeedback(null);
+    setAccountFeedback(null);
+    setAvailableTemplates([]);
+    setSelectedTemplateId("");
+    setTemplateFeedback(null);
     try {
       const response = await getCoordinatorStudent(studentId);
       if (studentDetailRequestId.current !== requestId) return;
+      if (response.data?.studentId !== studentId || typeof response.data.workflow?.label !== "string") {
+        setDetailError("Student details are unavailable. Please try again.");
+        return;
+      }
       setSelected(response.data);
-      setAssignmentAdvisorEmail("");
-      setAssignmentFeedback(null);
-      setAccountFeedback(null);
-      setAvailableTemplates([]);
       setSelectedTemplateId(response.data.schedule?.templateId || "");
-      setTemplateFeedback(null);
-      setMessage("");
     } catch (error) {
-      if (studentDetailRequestId.current === requestId) setMessage(getApiErrorMessage(error, "Unable to load student details."));
+      if (studentDetailRequestId.current === requestId) setDetailError(getApiErrorMessage(error, "Unable to load student details."));
+    } finally {
+      if (studentDetailRequestId.current === requestId) setDetailLoading(false);
     }
+  };
+  const selectStudent = (student, trigger) => {
+    detailsTrigger.current = trigger;
+    setDetailTarget({ studentId: student.studentId, fullName: student.fullName, email: student.email, locationKey: location.key });
+    void loadStudentDetails(student.studentId);
   };
 
   const closeStudentModal = useCallback(() => {
     studentDetailRequestId.current += 1;
+    setDetailTarget(null);
     setSelected(null);
+    setDetailLoading(false);
+    setDetailError("");
   }, []);
 
+  // A response for a closed directory/query must never reopen its dialog.
+  useEffect(() => () => { studentDetailRequestId.current += 1; }, [location.key]);
+
   // Close the details modal with Escape and keep the page behind it from scrolling.
-  const modalOpen = Boolean(selected);
+  const modalOpen = Boolean(detailTarget && detailTarget.locationKey === location.key);
   useEffect(() => {
     if (!modalOpen) return undefined;
     const handleKeyDown = (event) => {
@@ -209,7 +232,12 @@ export default function CoordinatorStudentsPage() {
 
   const assignSelectedTemplate = async (event) => {
     event.preventDefault();
-    if (!selected || !selectedTemplateId) return;
+    if (!selected || templateLoading || templateAssigning) return;
+    if (!selectedTemplateId) {
+      setTemplateFeedback({ type: "error", text: "Select a published schedule group before assigning it." });
+      event.currentTarget.querySelector("select")?.focus();
+      return;
+    }
 
     setTemplateAssigning(true);
     setTemplateFeedback(null);
@@ -416,7 +444,7 @@ export default function CoordinatorStudentsPage() {
       </div>
       {activeFilters.length ? <div className="directory-active-filters" aria-label="Applied filters"><span>Filtered by</span>{activeFilters.map(([key, value]) => <button key={key} type="button" onClick={() => setFilter(key, "")} aria-label={`Remove ${FILTER_LABELS[key]} filter`}>{FILTER_LABELS[key]}: {filterValueLabel(key, value)} <span aria-hidden="true">×</span></button>)}</div> : null}
 
-      {selected ? (
+      {modalOpen ? (
         <div className="modal-overlay" onClick={closeStudentModal}>
         <section
           ref={studentModal}
@@ -424,18 +452,22 @@ export default function CoordinatorStudentsPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="student-detail-title"
+          aria-busy={detailLoading}
           onClick={(event) => event.stopPropagation()}
         >
           <div className="student-detail-heading">
             <div>
               <p className="detail-label">Selected student</p>
-              <h2 id="student-detail-title">{selected.fullName}</h2>
-              <p>{selected.email} · {selected.studentId}</p>
+              <h2 id="student-detail-title">{selected?.fullName || detailTarget.fullName}</h2>
+              <p>{selected?.email || detailTarget.email} · {detailTarget.studentId}</p>
             </div>
             <button className="secondary-button" type="button" onClick={closeStudentModal}>
               Close
             </button>
           </div>
+          {detailLoading ? <p className="admin-hint loading-indicator" role="status">Loading student details…</p> : null}
+          {detailError ? <div className="feedback feedback-error" role="alert"><p>{detailError}</p><button className="secondary-button" type="button" onClick={() => loadStudentDetails(detailTarget.studentId)}>Retry student details</button></div> : null}
+          {selected ? <>
           {isCoordinator && selected.studentType === "ADVISING" ? (
             <div className="student-detail-actions">
               <Link className="secondary-button" to={`/advising/students/${selected.studentId}`} state={{ fromDirectory: `${location.pathname}${location.search}` }}>
@@ -519,7 +551,7 @@ export default function CoordinatorStudentsPage() {
               <button
                 className="secondary-button"
                 type="submit"
-                disabled={templateLoading || templateAssigning || !selectedTemplateId}
+                disabled={templateLoading || templateAssigning}
               >
                 {templateAssigning
                   ? "Assigning..."
@@ -608,6 +640,7 @@ export default function CoordinatorStudentsPage() {
               </Link>
             </div>
           ) : null}
+          </> : null}
         </section>
         </div>
       ) : null}
@@ -666,7 +699,7 @@ export default function CoordinatorStudentsPage() {
                         className="text-link directory-detail-button"
                         type="button"
                         aria-label={`Details for ${student.fullName}`}
-                        onClick={() => selectStudent(student.studentId)}
+                        onClick={(event) => selectStudent(student, event.currentTarget)}
                       >
                         Details →
                       </button>

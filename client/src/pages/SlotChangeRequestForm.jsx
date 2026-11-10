@@ -55,6 +55,9 @@ export default function SlotChangeRequestForm({ schedule }) {
   const submittingRef = useRef(false);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
   const [reloadPending, setReloadPending] = useState(0);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const slotInput = useRef(null);
+  const noteInput = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,12 +82,17 @@ export default function SlotChangeRequestForm({ schedule }) {
   const selected = options.find((option) => option.key === selectedKey) || null;
   const selectedIsPending = selected ? pendingKeys.has(selected.key) : false;
   const noteTooLong = note.trim().length > NOTE_LIMIT;
-  const canSubmit = Boolean(selected) && selected.meetings.length > 0 && !selectedIsPending &&
-    !noteTooLong && !submitting;
-
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!canSubmit || submittingRef.current) return;
+    if (submittingRef.current || !pendingLoaded || selectedIsPending || (selected && !selected.meetings.length)) return;
+    const errors = {};
+    if (!selected) errors.slot = "Select the course and lecture, tutorial or lab slot you want to change.";
+    if (noteTooLong) errors.note = `Keep the preference note to ${NOTE_LIMIT.toLocaleString()} characters or fewer.`;
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      (errors.slot ? slotInput : noteInput).current?.focus();
+      return;
+    }
     submittingRef.current = true;
     setSubmitting(true);
     setFeedback({ text: "", type: "" });
@@ -149,10 +157,13 @@ export default function SlotChangeRequestForm({ schedule }) {
           <label htmlFor="slot-change-slot">Slot to change</label>
           <select
             id="slot-change-slot"
+            ref={slotInput}
             value={selectedKey}
-            onChange={(event) => { setSelectedKey(event.target.value); setFeedback({ text: "", type: "" }); }}
+            onChange={(event) => { setSelectedKey(event.target.value); setFeedback({ text: "", type: "" }); setFieldErrors(current => ({ ...current, slot: "" })); }}
             disabled={submitting}
             required
+            aria-invalid={Boolean(fieldErrors.slot)}
+            aria-describedby={fieldErrors.slot ? "slot-change-slot-error" : undefined}
           >
             <option value="">Select a course and component</option>
             {options.map((option) => (
@@ -162,6 +173,7 @@ export default function SlotChangeRequestForm({ schedule }) {
               </option>
             ))}
           </select>
+          {fieldErrors.slot && <p className="workflow-field-error" id="slot-change-slot-error" role="alert">{fieldErrors.slot}</p>}
 
           {selected ? (
             <div className="slot-change-current" aria-live="polite">
@@ -190,20 +202,22 @@ export default function SlotChangeRequestForm({ schedule }) {
           <label htmlFor="slot-change-note">Preference note (optional)</label>
           <textarea
             id="slot-change-note"
+            ref={noteInput}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => { setNote(event.target.value); setFieldErrors(current => ({ ...current, note: "" })); }}
             placeholder="For example: a preferred group or day."
             rows={3}
             disabled={submitting}
             aria-invalid={noteTooLong}
-            aria-describedby="slot-change-note-count"
+            aria-describedby={`slot-change-note-count${fieldErrors.note ? " slot-change-note-error" : ""}`}
           />
+          {fieldErrors.note && <p className="workflow-field-error" id="slot-change-note-error" role="alert">{fieldErrors.note}</p>}
           <span id="slot-change-note-count" className={`slot-change-note-count${noteTooLong ? " is-over" : ""}`}>
             {note.trim().length}/{NOTE_LIMIT}{noteTooLong ? " · The note is too long." : ""}
           </span>
 
           <div className="slot-change-request-actions">
-            <button className="primary-button" type="submit" disabled={!canSubmit || !pendingLoaded}>
+            <button className="primary-button" type="submit" disabled={submitting || !pendingLoaded || selectedIsPending || Boolean(selected && !selected.meetings.length)}>
               {submitting ? "Submitting request..." : "Submit request"}
             </button>
           </div>

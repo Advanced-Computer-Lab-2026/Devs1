@@ -86,8 +86,14 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
   };
 
   const handleConfirm = async () => {
+    if (busy || outcome?.dryRun === false) return;
     const file = fileInputRef.current?.files?.[0];
-    if (!file) return;
+    if (!file || !/\.csv$/i.test(file.name) || outcome?.dryRun !== true || outcome?.result?.errors?.length) {
+      setFailure(!file ? "Choose a CSV file before importing." : !/\.csv$/i.test(file.name) ? "Please choose a .csv file."
+        : outcome?.result?.errors?.length ? "Fix the listed CSV problems and choose the corrected file before importing." : "Choose a CSV file and wait for its validation to finish before importing.");
+      fileInputRef.current?.focus();
+      return;
+    }
     try {
       setBusy(true);
       const response = await importCourses(await readFile(file), { dryRun: false });
@@ -242,7 +248,7 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
             type="button"
             className="primary-button"
             onClick={handleConfirm}
-            disabled={busy || blocked || !fileName || outcome?.dryRun === false}
+            disabled={busy || outcome?.dryRun === false}
           >
             {busy ? "Working…" : outcome?.dryRun === false ? "Imported" : "Import now"}
           </button>

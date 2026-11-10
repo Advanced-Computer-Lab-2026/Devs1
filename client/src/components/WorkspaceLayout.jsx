@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../api/authApi";
 import GucBrand from "./GucBrand";
 import UiIcon from "./UiIcon";
 import HeaderPopover from "./HeaderPopover";
+import { preloadWorkspaceLink } from "../app/workspacePreload";
 const item = (label, to, icon) => ({ label, to, icon });
 const roleLabels = { ADMINISTRATOR: "Administration", COORDINATOR: "Coordination", ADVISOR: "Academic advising", STUDENT: "Student portal" };
 const notificationRows = (data) => {
@@ -82,7 +83,9 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
     catch (error) { setNotificationError(getApiErrorMessage(error, "Unable to load notifications.")); }
     finally { notificationBusy.current = false; }
   };
-  return <div className={`workspace-frame workspace-v3 role-${user.role.toLowerCase()}`}>
+  return <div className={`workspace-frame workspace-v3 role-${user.role.toLowerCase()}`}
+    onPointerOverCapture={event => { if (event.pointerType === "mouse") preloadWorkspaceLink(event); }}
+    onFocusCapture={preloadWorkspaceLink}>
     <a className="skip-link" href="#workspace-content">Skip to content</a>
     <div className="workspace-main">
       <header className="workspace-topbar">

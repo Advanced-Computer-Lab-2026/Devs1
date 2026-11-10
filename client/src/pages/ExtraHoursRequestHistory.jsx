@@ -108,20 +108,31 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
       {!loading && !message && requests.length > 0 ? (
         <div className="extra-hours-history-list">
           {requests.map((request) => (
-            <article className="extra-hours-history-card" key={request.requestId}>
-              <div className="extra-hours-history-card-heading">
-                <div>
-                  <h3>Extra-hours request</h3>
-                  <p className="section-meta">
+            <details className="extra-hours-history-card" key={request.requestId}>
+              <summary className="extra-hours-history-card-heading">
+                <span className="extra-hours-history-identity">
+                  <strong>Extra-hours request</strong>
+                  <span className="section-meta">
                     {request.academicTerm ? `${seasonLabel(request.academicTerm.season)} ${request.academicTerm.academicYear}` : "Academic term unavailable"}
-                    {request.submittedAt ? ` · Submitted ${formatDateTime(request.submittedAt)}` : ""}
-                  </p>
-                </div>
+                    {request.submittedAt ? ` · ${formatDateTime(request.submittedAt)}` : ""}
+                  </span>
+                  <span className="extra-hours-history-request-status">{request.requestStatusLabel}</span>
+                </span>
                 <span className={`status-badge extra-hours-history-status status-${request.settlement.status?.toLowerCase() || "none"}`}>
                   {request.settlement.label}
                 </span>
-              </div>
+                <span className="extra-hours-history-totals">
+                  <span>{request.totalRequestedHours} requested hour{request.totalRequestedHours === 1 ? "" : "s"}</span>
+                  <strong>{money(request.totalCost)}</strong>
+                </span>
+                <span className="extra-hours-history-toggle">
+                  <span className="extra-hours-history-expand">Expand details</span>
+                  <span className="extra-hours-history-collapse">Collapse details</span>
+                  <span className="extra-hours-history-chevron" aria-hidden="true">⌄</span>
+                </span>
+              </summary>
 
+              <div className="extra-hours-history-detail">
               <dl className="extra-hours-history-summary">
                 <div><dt>Request status</dt><dd>{request.requestStatusLabel}</dd></div>
                 <div><dt>{request.decision.status === "PENDING" || request.decision.actorRole === "COORDINATOR" ? "Coordinator decision" : "Recorded decision"}</dt><dd>{request.decision.label}{request.decision.actor && request.decision.actorRole !== "COORDINATOR" ? ` by ${request.decision.actor}` : ""}</dd></div>
@@ -164,7 +175,8 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
                   </button>
                 ) : null}
               </div>
-            </article>
+              </div>
+            </details>
           ))}
         </div>
       ) : null}

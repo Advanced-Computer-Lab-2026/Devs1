@@ -54,7 +54,9 @@ export default function StaffHomePage() {
       const footerHeight = document.querySelector(".workspace-footer")?.getBoundingClientRect().height || 42;
       const outerPadding = parseFloat(getComputedStyle(document.querySelector(".app-root")).paddingBottom) || 0;
       const bottomPadding = parseFloat(getComputedStyle(overview.current).paddingBottom) || 0;
-      const remaining = innerHeight - body.getBoundingClientRect().top - footerHeight - outerPadding - bottomPadding - 4;
+      const scroller = table.current.parentElement;
+      const scrollbarHeight = scroller.offsetHeight - scroller.clientHeight;
+      const remaining = innerHeight - (body.getBoundingClientRect().top + scrollY) - footerHeight - outerPadding - bottomPadding - scrollbarHeight - 4;
       const availableRows = Math.max(1, Math.min(12, Math.floor(remaining / row.getBoundingClientRect().height)));
       setRowLimit(current => current === availableRows ? current : availableRows);
     };
@@ -87,7 +89,7 @@ export default function StaffHomePage() {
                 <tbody>{recent.map(student => <tr key={student.id}>
                   <th scope="row"><strong title={student.fullName}>{student.fullName}</strong><span className="admin-overview-cell-note">{student.studentId} · {student.major} · Semester {student.currentSemester}</span></th>
                   <td><strong title={student.workflow?.label}>{student.workflow?.label || "Status unavailable"}</strong><span className="admin-overview-cell-note" title={student.workflow?.blockingStep}>{student.workflow?.blockingStep || "No pending step"}</span></td>
-                  <td className="admin-overview-action"><Link to={student.studentType === "ADVISING" ? `/advising/students/${encodeURIComponent(student.studentId)}` : `${directory}?search=${encodeURIComponent(student.studentId)}`} aria-label={`Open ${student.fullName}'s student record`}>Open<UiIcon name="chevron" size={16} /></Link></td>
+                  <td className="admin-overview-action"><Link to={!coordinator || student.studentType === "ADVISING" ? `/advising/students/${encodeURIComponent(student.studentId)}` : `${directory}?search=${encodeURIComponent(student.studentId)}`} aria-label={`Open ${student.fullName}'s student record`}>Open<UiIcon name="chevron" size={16} /></Link></td>
                 </tr>)}</tbody>
               </table>
             </div> : <div className="admin-overview-state"><h3>{coordinator ? "No students available" : "No advising students assigned yet"}</h3><p>Student workflow will appear here when records are available.</p></div>}
