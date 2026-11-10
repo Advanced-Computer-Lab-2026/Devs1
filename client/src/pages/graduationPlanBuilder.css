@@ -740,6 +740,53 @@ main.graduation-builder-page .graduation-editor-table .graduation-course-card.is
   gap: 1px;
 }
 
+.graduation-plan-no-exam {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: grid;
+  flex: none;
+  overflow: hidden;
+  place-items: center;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--ui-muted);
+  pointer-events: none;
+}
+
+.graduation-plan-preview-exam.is-no-exam {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ui-text) 7%, var(--ui-panel));
+  isolation: isolate;
+}
+
+.graduation-plan-preview-exam.is-no-exam::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0L100 100M100 0L0 100' fill='none' stroke='%23687975' stroke-opacity='.2' stroke-width='2.4' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-size: 100% 100%;
+  content: "";
+}
+
+.graduation-plan-preview-exam.is-no-exam > h2 {
+  position: relative;
+  z-index: 1;
+}
+
+.graduation-plan-no-exam span {
+  position: relative;
+  z-index: 1;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ui-panel);
+  color: var(--ui-soft);
+  font-size: .82rem;
+  font-weight: 650;
+}
+
 .graduation-plan-preview-exam-text {
   margin: 8px 0 0;
   color: var(--ui-soft);

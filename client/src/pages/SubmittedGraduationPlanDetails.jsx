@@ -46,7 +46,7 @@ export default function SubmittedGraduationPlanDetails({ plan, loading, message,
             ) : null}
           </div>
         </aside>
-        <section className="graduation-plan-preview-exam" aria-labelledby={examHeadingId}>
+        <section className={`graduation-plan-preview-exam${plan?.detailsAvailable && !exitExamCourses.length ? " is-no-exam" : ""}`} aria-labelledby={examHeadingId}>
           <h2 id={examHeadingId}>Exit exam</h2>
           {exitExamCourses.length ? (
             <div className="graduation-editor-scroll graduation-plan-preview-exam-courses" role="group" aria-label="Exit exam courses" tabIndex={0}>
@@ -77,7 +77,9 @@ export default function SubmittedGraduationPlanDetails({ plan, loading, message,
               })}
             </div>
           ) : plan?.detailsAvailable ? (
-            <p className="graduation-plan-preview-exam-text">No exit exam request</p>
+            <div className="graduation-plan-no-exam" role="status">
+              <span>No exit exam</span>
+            </div>
           ) : null}
           {exitExamAside}
         </section>
