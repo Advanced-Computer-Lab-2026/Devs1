@@ -1,0 +1,2149 @@
+{
+  "source": "advisingStudentService before read optimization; committed mandatory-course extraction retained",
+  "sourceCommit": "680d001",
+  "sourceGitBlob": "537bb47c65a2785a3f6ec577538c8fd849b4553e",
+  "responses": {
+    "list": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "total": 4,
+      "summary": {
+        "assignedToMe": 1,
+        "waitingOnStep": 3,
+        "withoutAdvisor": 2
+      },
+      "students": [
+        {
+          "id": "0000000000000000000000c9",
+          "studentId": "61-00001",
+          "fullName": "Student 1",
+          "email": "student1@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "CS",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "MORE_THAN_TWO_FAILED_COURSES"
+          ],
+          "advisor": {
+            "id": "000000000000000000000191",
+            "fullName": "Advisor 1",
+            "email": "advisor1@guc.edu.eg",
+            "assignedAt": "2026-11-10T12:00:00.000Z"
+          },
+          "isMyStudent": true,
+          "workflow": {
+            "status": "DRAFT",
+            "label": "Draft",
+            "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+            "waitingOn": "COORDINATOR"
+          },
+          "schedule": {
+            "scheduleId": "000000000000000000000259",
+            "scheduleType": "ADVISING",
+            "status": "DRAFT",
+            "registeredCreditHours": 9
+          },
+          "pendingRequestTypes": [
+            "SLOT_CHANGE",
+            "MANDATORY_REMOVAL",
+            "EXTRA_HOURS"
+          ],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        },
+        {
+          "id": "0000000000000000000000ca",
+          "studentId": "61-00002",
+          "fullName": "Student 2",
+          "email": "student2@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "DMET",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": {
+            "id": "000000000000000000000192",
+            "fullName": "Advisor 2",
+            "email": "advisor2@guc.edu.eg",
+            "assignedAt": "2026-11-10T12:00:00.000Z"
+          },
+          "isMyStudent": false,
+          "workflow": {
+            "status": "PROCESSED",
+            "label": "Processed",
+            "blockingStep": null,
+            "waitingOn": null
+          },
+          "schedule": {
+            "scheduleId": "00000000000000000000025a",
+            "scheduleType": "ADVISING",
+            "status": "PROCESSED",
+            "registeredCreditHours": 9
+          },
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        },
+        {
+          "id": "0000000000000000000000cb",
+          "studentId": "61-00003",
+          "fullName": "Student 3",
+          "email": "student3@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "CS",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": null,
+          "isMyStudent": false,
+          "workflow": {
+            "status": "AWAITING_PAYMENT_CHOICE",
+            "label": "Awaiting payment choice",
+            "blockingStep": "Student to choose how to settle the approved extra hours",
+            "waitingOn": "STUDENT"
+          },
+          "schedule": null,
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        },
+        {
+          "id": "0000000000000000000000ce",
+          "studentId": "61-00006",
+          "fullName": "Student 6",
+          "email": "student6@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "DMET",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": null,
+          "isMyStudent": false,
+          "workflow": {
+            "status": "REOPENED",
+            "label": "Reopened",
+            "blockingStep": "Advisor to update the reopened schedule",
+            "waitingOn": "ADVISOR"
+          },
+          "schedule": {
+            "scheduleId": "00000000000000000000025e",
+            "scheduleType": "ADVISING",
+            "status": "REOPENED",
+            "registeredCreditHours": 9
+          },
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        }
+      ],
+      "filterOptions": {
+        "advisors": [
+          {
+            "id": "000000000000000000000191",
+            "fullName": "Advisor 1",
+            "email": "advisor1@guc.edu.eg",
+            "removed": false,
+            "isMe": true
+          },
+          {
+            "id": "000000000000000000000192",
+            "fullName": "Advisor 2",
+            "email": "advisor2@guc.edu.eg",
+            "removed": true,
+            "isMe": false
+          },
+          {
+            "id": "000000000000000000000193",
+            "fullName": "Advisor 3",
+            "email": "advisor3@guc.edu.eg",
+            "removed": false,
+            "isMe": false
+          }
+        ],
+        "advisingReasons": [
+          {
+            "value": "PROBATION",
+            "label": "Probation"
+          },
+          {
+            "value": "MORE_THAN_TWO_FAILED_COURSES",
+            "label": "More than two failed courses in a season"
+          },
+          {
+            "value": "UNATTENDED_COURSES",
+            "label": "Unattended courses"
+          },
+          {
+            "value": "UNDECLARED_MAJOR",
+            "label": "Undeclared CS or DMET major"
+          },
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "scheduleStatuses": [
+          {
+            "value": "NOT_STARTED",
+            "label": "Not started"
+          },
+          {
+            "value": "DRAFT",
+            "label": "Draft"
+          },
+          {
+            "value": "REOPENED",
+            "label": "Reopened"
+          },
+          {
+            "value": "READY_FOR_STUDENT_REVIEW",
+            "label": "Ready for student review"
+          },
+          {
+            "value": "CHANGE_REQUEST_PENDING",
+            "label": "Change request pending"
+          },
+          {
+            "value": "PENDING_APPROVAL",
+            "label": "Pending approval"
+          },
+          {
+            "value": "AWAITING_PAYMENT_CHOICE",
+            "label": "Awaiting payment choice"
+          },
+          {
+            "value": "DEFERRED_TO_NEXT_INSTALLMENT",
+            "label": "Deferred to next installment"
+          },
+          {
+            "value": "READY_TO_PROCESS",
+            "label": "Ready to process"
+          },
+          {
+            "value": "PROCESSED",
+            "label": "Processed"
+          }
+        ],
+        "pendingRequestTypes": [
+          {
+            "value": "SLOT_CHANGE",
+            "label": "Slot change"
+          },
+          {
+            "value": "MANDATORY_REMOVAL",
+            "label": "Mandatory-course removal"
+          },
+          {
+            "value": "EXTRA_HOURS",
+            "label": "Extra hours"
+          }
+        ]
+      }
+    },
+    "listFilters": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "total": 4,
+      "summary": {
+        "assignedToMe": 1,
+        "waitingOnStep": 3,
+        "withoutAdvisor": 2
+      },
+      "students": [
+        {
+          "id": "0000000000000000000000c9",
+          "studentId": "61-00001",
+          "fullName": "Student 1",
+          "email": "student1@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "CS",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "MORE_THAN_TWO_FAILED_COURSES"
+          ],
+          "advisor": {
+            "id": "000000000000000000000191",
+            "fullName": "Advisor 1",
+            "email": "advisor1@guc.edu.eg",
+            "assignedAt": "2026-11-10T12:00:00.000Z"
+          },
+          "isMyStudent": true,
+          "workflow": {
+            "status": "DRAFT",
+            "label": "Draft",
+            "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+            "waitingOn": "COORDINATOR"
+          },
+          "schedule": {
+            "scheduleId": "000000000000000000000259",
+            "scheduleType": "ADVISING",
+            "status": "DRAFT",
+            "registeredCreditHours": 9
+          },
+          "pendingRequestTypes": [
+            "SLOT_CHANGE",
+            "MANDATORY_REMOVAL",
+            "EXTRA_HOURS"
+          ],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        }
+      ],
+      "filterOptions": {
+        "advisors": [
+          {
+            "id": "000000000000000000000191",
+            "fullName": "Advisor 1",
+            "email": "advisor1@guc.edu.eg",
+            "removed": false,
+            "isMe": true
+          },
+          {
+            "id": "000000000000000000000192",
+            "fullName": "Advisor 2",
+            "email": "advisor2@guc.edu.eg",
+            "removed": true,
+            "isMe": false
+          },
+          {
+            "id": "000000000000000000000193",
+            "fullName": "Advisor 3",
+            "email": "advisor3@guc.edu.eg",
+            "removed": false,
+            "isMe": false
+          }
+        ],
+        "advisingReasons": [
+          {
+            "value": "PROBATION",
+            "label": "Probation"
+          },
+          {
+            "value": "MORE_THAN_TWO_FAILED_COURSES",
+            "label": "More than two failed courses in a season"
+          },
+          {
+            "value": "UNATTENDED_COURSES",
+            "label": "Unattended courses"
+          },
+          {
+            "value": "UNDECLARED_MAJOR",
+            "label": "Undeclared CS or DMET major"
+          },
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "scheduleStatuses": [
+          {
+            "value": "NOT_STARTED",
+            "label": "Not started"
+          },
+          {
+            "value": "DRAFT",
+            "label": "Draft"
+          },
+          {
+            "value": "REOPENED",
+            "label": "Reopened"
+          },
+          {
+            "value": "READY_FOR_STUDENT_REVIEW",
+            "label": "Ready for student review"
+          },
+          {
+            "value": "CHANGE_REQUEST_PENDING",
+            "label": "Change request pending"
+          },
+          {
+            "value": "PENDING_APPROVAL",
+            "label": "Pending approval"
+          },
+          {
+            "value": "AWAITING_PAYMENT_CHOICE",
+            "label": "Awaiting payment choice"
+          },
+          {
+            "value": "DEFERRED_TO_NEXT_INSTALLMENT",
+            "label": "Deferred to next installment"
+          },
+          {
+            "value": "READY_TO_PROCESS",
+            "label": "Ready to process"
+          },
+          {
+            "value": "PROCESSED",
+            "label": "Processed"
+          }
+        ],
+        "pendingRequestTypes": [
+          {
+            "value": "SLOT_CHANGE",
+            "label": "Slot change"
+          },
+          {
+            "value": "MANDATORY_REMOVAL",
+            "label": "Mandatory-course removal"
+          },
+          {
+            "value": "EXTRA_HOURS",
+            "label": "Extra hours"
+          }
+        ]
+      }
+    },
+    "listNoRequests": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "total": 4,
+      "summary": {
+        "assignedToMe": 0,
+        "waitingOnStep": 3,
+        "withoutAdvisor": 2
+      },
+      "students": [
+        {
+          "id": "0000000000000000000000ca",
+          "studentId": "61-00002",
+          "fullName": "Student 2",
+          "email": "student2@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "DMET",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": {
+            "id": "000000000000000000000192",
+            "fullName": "Advisor 2",
+            "email": "advisor2@guc.edu.eg",
+            "assignedAt": "2026-11-10T12:00:00.000Z"
+          },
+          "isMyStudent": false,
+          "workflow": {
+            "status": "PROCESSED",
+            "label": "Processed",
+            "blockingStep": null,
+            "waitingOn": null
+          },
+          "schedule": {
+            "scheduleId": "00000000000000000000025a",
+            "scheduleType": "ADVISING",
+            "status": "PROCESSED",
+            "registeredCreditHours": 9
+          },
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        },
+        {
+          "id": "0000000000000000000000cb",
+          "studentId": "61-00003",
+          "fullName": "Student 3",
+          "email": "student3@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "CS",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": null,
+          "isMyStudent": false,
+          "workflow": {
+            "status": "AWAITING_PAYMENT_CHOICE",
+            "label": "Awaiting payment choice",
+            "blockingStep": "Student to choose how to settle the approved extra hours",
+            "waitingOn": "STUDENT"
+          },
+          "schedule": null,
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        },
+        {
+          "id": "0000000000000000000000ce",
+          "studentId": "61-00006",
+          "fullName": "Student 6",
+          "email": "student6@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "DMET",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": null,
+          "isMyStudent": false,
+          "workflow": {
+            "status": "REOPENED",
+            "label": "Reopened",
+            "blockingStep": "Advisor to update the reopened schedule",
+            "waitingOn": "ADVISOR"
+          },
+          "schedule": {
+            "scheduleId": "00000000000000000000025e",
+            "scheduleType": "ADVISING",
+            "status": "REOPENED",
+            "registeredCreditHours": 9
+          },
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        }
+      ],
+      "filterOptions": {
+        "advisors": [
+          {
+            "id": "000000000000000000000191",
+            "fullName": "Advisor 1",
+            "email": "advisor1@guc.edu.eg",
+            "removed": false,
+            "isMe": false
+          },
+          {
+            "id": "000000000000000000000192",
+            "fullName": "Advisor 2",
+            "email": "advisor2@guc.edu.eg",
+            "removed": true,
+            "isMe": false
+          },
+          {
+            "id": "000000000000000000000193",
+            "fullName": "Advisor 3",
+            "email": "advisor3@guc.edu.eg",
+            "removed": false,
+            "isMe": false
+          }
+        ],
+        "advisingReasons": [
+          {
+            "value": "PROBATION",
+            "label": "Probation"
+          },
+          {
+            "value": "MORE_THAN_TWO_FAILED_COURSES",
+            "label": "More than two failed courses in a season"
+          },
+          {
+            "value": "UNATTENDED_COURSES",
+            "label": "Unattended courses"
+          },
+          {
+            "value": "UNDECLARED_MAJOR",
+            "label": "Undeclared CS or DMET major"
+          },
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "scheduleStatuses": [
+          {
+            "value": "NOT_STARTED",
+            "label": "Not started"
+          },
+          {
+            "value": "DRAFT",
+            "label": "Draft"
+          },
+          {
+            "value": "REOPENED",
+            "label": "Reopened"
+          },
+          {
+            "value": "READY_FOR_STUDENT_REVIEW",
+            "label": "Ready for student review"
+          },
+          {
+            "value": "CHANGE_REQUEST_PENDING",
+            "label": "Change request pending"
+          },
+          {
+            "value": "PENDING_APPROVAL",
+            "label": "Pending approval"
+          },
+          {
+            "value": "AWAITING_PAYMENT_CHOICE",
+            "label": "Awaiting payment choice"
+          },
+          {
+            "value": "DEFERRED_TO_NEXT_INSTALLMENT",
+            "label": "Deferred to next installment"
+          },
+          {
+            "value": "READY_TO_PROCESS",
+            "label": "Ready to process"
+          },
+          {
+            "value": "PROCESSED",
+            "label": "Processed"
+          }
+        ],
+        "pendingRequestTypes": [
+          {
+            "value": "SLOT_CHANGE",
+            "label": "Slot change"
+          },
+          {
+            "value": "MANDATORY_REMOVAL",
+            "label": "Mandatory-course removal"
+          },
+          {
+            "value": "EXTRA_HOURS",
+            "label": "Extra hours"
+          }
+        ]
+      }
+    },
+    "details1": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "id": "0000000000000000000000c9",
+        "studentId": "61-00001",
+        "fullName": "Student 1",
+        "email": "student1@student.guc.edu.eg",
+        "faculty": "MET",
+        "major": "CS",
+        "currentSemester": 7,
+        "gpa": 2.6,
+        "academicStanding": "GOOD_ACADEMIC_STANDING",
+        "advisingReasons": [
+          "MORE_THAN_TWO_FAILED_COURSES"
+        ],
+        "advisor": {
+          "id": "000000000000000000000191",
+          "fullName": "Advisor 1",
+          "email": "advisor1@guc.edu.eg",
+          "assignedAt": "2026-11-10T12:00:00.000Z"
+        },
+        "isMyStudent": true,
+        "workflow": {
+          "status": "DRAFT",
+          "label": "Draft",
+          "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+          "waitingOn": "COORDINATOR"
+        },
+        "schedule": {
+          "scheduleId": "000000000000000000000259",
+          "scheduleType": "ADVISING",
+          "status": "DRAFT",
+          "registeredCreditHours": 9
+        },
+        "pendingRequestTypes": [
+          "SLOT_CHANGE",
+          "MANDATORY_REMOVAL",
+          "EXTRA_HOURS"
+        ],
+        "pendingRequests": [
+          {
+            "type": "SLOT_CHANGE",
+            "course": {
+              "code": "CSEN 101",
+              "name": "Programming"
+            },
+            "detail": "Lecture slot change",
+            "submittedAt": "2026-11-10T12:00:00.000Z"
+          },
+          {
+            "type": "MANDATORY_REMOVAL",
+            "requestId": "000000000000000000000386",
+            "course": {
+              "code": "CSEN 101",
+              "name": "Programming"
+            },
+            "detail": "Study plan review",
+            "submittedAt": "2026-11-10T12:00:00.000Z"
+          },
+          {
+            "type": "EXTRA_HOURS",
+            "course": null,
+            "detail": "3 extra credit hours requested",
+            "submittedAt": "2026-11-10T12:00:00.000Z"
+          }
+        ],
+        "lastUpdatedAt": "2026-11-10T12:00:00.000Z",
+        "enrollmentStatus": "ACTIVE"
+      },
+      "preferences": {
+        "submittedAt": "2026-11-10T12:00:00.000Z",
+        "updatedAt": "2026-11-10T12:00:00.000Z",
+        "note": "Thursday preferred",
+        "items": [
+          {
+            "type": "DESIRED_DAY_OFF",
+            "value": "THURSDAY",
+            "priority": 1
+          }
+        ]
+      },
+      "mandatoryCourses": {
+        "candidates": [
+          {
+            "courseId": "0000000000000000000002c6",
+            "code": "CSEN 101",
+            "name": "Programming",
+            "courseType": "CORE",
+            "creditHours": 3,
+            "reasons": [
+              "FAILED"
+            ],
+            "lastAttempt": {
+              "term": {
+                "academicYear": "2026/2027",
+                "season": "WINTER"
+              },
+              "grade": "F",
+              "status": "FAILED"
+            },
+            "offeredThisTerm": true,
+            "inCurrentRegistration": false,
+            "removalPending": true
+          }
+        ],
+        "removedByApproval": []
+      },
+      "advisingSummary": {
+        "advisingReasons": [
+          {
+            "value": "MORE_THAN_TWO_FAILED_COURSES",
+            "label": "More than two failed courses in a season"
+          }
+        ],
+        "creditHourAllowance": {
+          "currentSemester": 7,
+          "standardHours": 28,
+          "allowedHours": 28,
+          "probation": false,
+          "canReceiveIncrease": true
+        },
+        "workflow": {
+          "status": "DRAFT",
+          "label": "Draft",
+          "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+          "waitingOn": "COORDINATOR"
+        },
+        "schedule": {
+          "scheduleId": "000000000000000000000259",
+          "scheduleType": "ADVISING",
+          "status": "DRAFT",
+          "registeredCreditHours": 9
+        },
+        "bachelorProject": {
+          "eligible": true,
+          "reasons": [],
+          "failedCourses": [
+            {
+              "courseId": "0000000000000000000002c6",
+              "code": "CSEN 101",
+              "name": "Programming"
+            }
+          ]
+        }
+      },
+      "bachelorProject": {
+        "academicTerm": {
+          "id": "000000000000000000000001",
+          "academicYear": "2026/2027",
+          "season": "WINTER"
+        },
+        "eligible": true,
+        "reasons": [],
+        "failedCourses": [
+          {
+            "courseId": "0000000000000000000002c6",
+            "code": "CSEN 101",
+            "name": "Programming"
+          }
+        ],
+        "selected": null,
+        "termSeason": "WINTER",
+        "seasonOptions": [
+          {
+            "season": "WINTER",
+            "takenThisTerm": true,
+            "available": false,
+            "message": "To take the project this term, add it before selecting courses. Remove the draft's courses first; courses taken with the project need approved extra hours."
+          },
+          {
+            "season": "SPRING",
+            "takenThisTerm": false,
+            "available": true,
+            "message": ""
+          }
+        ],
+        "draft": {
+          "version": 4,
+          "status": "DRAFT"
+        },
+        "canAdd": true,
+        "canRemove": false,
+        "message": "",
+        "companionLimits": {
+          "maxCourses": 4,
+          "maxCore": 2,
+          "maxHumanities": 2
+        },
+        "companions": {
+          "total": 1,
+          "core": 1,
+          "humanities": 0
+        }
+      },
+      "labels": {
+        "advisingReasons": {
+          "PROBATION": "Probation",
+          "MORE_THAN_TWO_FAILED_COURSES": "More than two failed courses in a season",
+          "UNATTENDED_COURSES": "Unattended courses",
+          "UNDECLARED_MAJOR": "Undeclared CS or DMET major",
+          "TRANSFER_STUDENT": "Transfer from another major or university"
+        },
+        "pendingRequestTypes": {
+          "SLOT_CHANGE": "Slot change",
+          "MANDATORY_REMOVAL": "Mandatory-course removal",
+          "EXTRA_HOURS": "Extra hours"
+        }
+      }
+    },
+    "summary1": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "studentId": "61-00001",
+        "fullName": "Student 1",
+        "major": "CS",
+        "currentSemester": 7
+      },
+      "advisingReasons": [
+        {
+          "value": "MORE_THAN_TWO_FAILED_COURSES",
+          "label": "More than two failed courses in a season"
+        }
+      ],
+      "creditHourAllowance": {
+        "currentSemester": 7,
+        "standardHours": 28,
+        "allowedHours": 28,
+        "probation": false,
+        "canReceiveIncrease": true
+      },
+      "workflow": {
+        "status": "DRAFT",
+        "label": "Draft",
+        "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+        "waitingOn": "COORDINATOR"
+      },
+      "schedule": {
+        "scheduleId": "000000000000000000000259",
+        "scheduleType": "ADVISING",
+        "status": "DRAFT",
+        "registeredCreditHours": 9
+      },
+      "bachelorProject": {
+        "eligible": true,
+        "reasons": [],
+        "failedCourses": [
+          {
+            "courseId": "0000000000000000000002c6",
+            "code": "CSEN 101",
+            "name": "Programming"
+          }
+        ]
+      }
+    },
+    "details2": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "id": "0000000000000000000000ca",
+        "studentId": "61-00002",
+        "fullName": "Student 2",
+        "email": "student2@student.guc.edu.eg",
+        "faculty": "MET",
+        "major": "DMET",
+        "currentSemester": 7,
+        "gpa": 2,
+        "academicStanding": "GOOD_ACADEMIC_STANDING",
+        "advisingReasons": [
+          "TRANSFER_STUDENT"
+        ],
+        "advisor": {
+          "id": "000000000000000000000192",
+          "fullName": "Advisor 2",
+          "email": "advisor2@guc.edu.eg",
+          "assignedAt": "2026-11-10T12:00:00.000Z"
+        },
+        "isMyStudent": false,
+        "workflow": {
+          "status": "PROCESSED",
+          "label": "Processed",
+          "blockingStep": null,
+          "waitingOn": null
+        },
+        "schedule": {
+          "scheduleId": "00000000000000000000025a",
+          "scheduleType": "ADVISING",
+          "status": "PROCESSED",
+          "registeredCreditHours": 9
+        },
+        "pendingRequestTypes": [],
+        "pendingRequests": [],
+        "lastUpdatedAt": "2026-11-10T12:00:00.000Z",
+        "enrollmentStatus": "ACTIVE"
+      },
+      "preferences": null,
+      "mandatoryCourses": {
+        "candidates": [],
+        "removedByApproval": []
+      },
+      "advisingSummary": {
+        "advisingReasons": [
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "creditHourAllowance": {
+          "currentSemester": 7,
+          "standardHours": 28,
+          "allowedHours": 28,
+          "probation": false,
+          "canReceiveIncrease": true
+        },
+        "workflow": {
+          "status": "PROCESSED",
+          "label": "Processed",
+          "blockingStep": null,
+          "waitingOn": null
+        },
+        "schedule": {
+          "scheduleId": "00000000000000000000025a",
+          "scheduleType": "ADVISING",
+          "status": "PROCESSED",
+          "registeredCreditHours": 9
+        },
+        "bachelorProject": {
+          "eligible": true,
+          "reasons": [],
+          "failedCourses": []
+        }
+      },
+      "bachelorProject": {
+        "academicTerm": {
+          "id": "000000000000000000000001",
+          "academicYear": "2026/2027",
+          "season": "WINTER"
+        },
+        "eligible": true,
+        "reasons": [],
+        "failedCourses": [],
+        "selected": null,
+        "termSeason": "WINTER",
+        "seasonOptions": [
+          {
+            "season": "WINTER",
+            "takenThisTerm": true,
+            "available": false,
+            "message": "Taking the project this term needs an open advising draft."
+          },
+          {
+            "season": "SPRING",
+            "takenThisTerm": false,
+            "available": true,
+            "message": ""
+          }
+        ],
+        "draft": {
+          "version": 4,
+          "status": "PROCESSED"
+        },
+        "canAdd": true,
+        "canRemove": false,
+        "message": "",
+        "companionLimits": {
+          "maxCourses": 4,
+          "maxCore": 2,
+          "maxHumanities": 2
+        },
+        "companions": {
+          "total": 1,
+          "core": 1,
+          "humanities": 0
+        }
+      },
+      "labels": {
+        "advisingReasons": {
+          "PROBATION": "Probation",
+          "MORE_THAN_TWO_FAILED_COURSES": "More than two failed courses in a season",
+          "UNATTENDED_COURSES": "Unattended courses",
+          "UNDECLARED_MAJOR": "Undeclared CS or DMET major",
+          "TRANSFER_STUDENT": "Transfer from another major or university"
+        },
+        "pendingRequestTypes": {
+          "SLOT_CHANGE": "Slot change",
+          "MANDATORY_REMOVAL": "Mandatory-course removal",
+          "EXTRA_HOURS": "Extra hours"
+        }
+      }
+    },
+    "summary2": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "studentId": "61-00002",
+        "fullName": "Student 2",
+        "major": "DMET",
+        "currentSemester": 7
+      },
+      "advisingReasons": [
+        {
+          "value": "TRANSFER_STUDENT",
+          "label": "Transfer from another major or university"
+        }
+      ],
+      "creditHourAllowance": {
+        "currentSemester": 7,
+        "standardHours": 28,
+        "allowedHours": 28,
+        "probation": false,
+        "canReceiveIncrease": true
+      },
+      "workflow": {
+        "status": "PROCESSED",
+        "label": "Processed",
+        "blockingStep": null,
+        "waitingOn": null
+      },
+      "schedule": {
+        "scheduleId": "00000000000000000000025a",
+        "scheduleType": "ADVISING",
+        "status": "PROCESSED",
+        "registeredCreditHours": 9
+      },
+      "bachelorProject": {
+        "eligible": true,
+        "reasons": [],
+        "failedCourses": []
+      }
+    },
+    "details3": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "id": "0000000000000000000000cb",
+        "studentId": "61-00003",
+        "fullName": "Student 3",
+        "email": "student3@student.guc.edu.eg",
+        "faculty": "MET",
+        "major": "CS",
+        "currentSemester": 7,
+        "gpa": 2.1,
+        "academicStanding": "GOOD_ACADEMIC_STANDING",
+        "advisingReasons": [
+          "TRANSFER_STUDENT"
+        ],
+        "advisor": null,
+        "isMyStudent": false,
+        "workflow": {
+          "status": "AWAITING_PAYMENT_CHOICE",
+          "label": "Awaiting payment choice",
+          "blockingStep": "Student to choose how to settle the approved extra hours",
+          "waitingOn": "STUDENT"
+        },
+        "schedule": null,
+        "pendingRequestTypes": [],
+        "pendingRequests": [],
+        "lastUpdatedAt": "2026-11-10T12:00:00.000Z",
+        "enrollmentStatus": "ACTIVE"
+      },
+      "preferences": null,
+      "mandatoryCourses": {
+        "candidates": [],
+        "removedByApproval": []
+      },
+      "advisingSummary": {
+        "advisingReasons": [
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "creditHourAllowance": {
+          "currentSemester": 7,
+          "standardHours": 28,
+          "allowedHours": 28,
+          "probation": false,
+          "canReceiveIncrease": true
+        },
+        "workflow": {
+          "status": "AWAITING_PAYMENT_CHOICE",
+          "label": "Awaiting payment choice",
+          "blockingStep": "Student to choose how to settle the approved extra hours",
+          "waitingOn": "STUDENT"
+        },
+        "schedule": null,
+        "bachelorProject": {
+          "eligible": false,
+          "reasons": [
+            "English courses not completed: AS 102, SM 101, CPS 402, RPW 401.",
+            "Semester 1-6 courses not yet taken: AS 102, SM 101, CPS 402, RPW 401, CSEN 101."
+          ],
+          "failedCourses": []
+        }
+      },
+      "bachelorProject": {
+        "academicTerm": {
+          "id": "000000000000000000000001",
+          "academicYear": "2026/2027",
+          "season": "WINTER"
+        },
+        "eligible": false,
+        "reasons": [
+          "English courses not completed: AS 102, SM 101, CPS 402, RPW 401.",
+          "Semester 1-6 courses not yet taken: AS 102, SM 101, CPS 402, RPW 401, CSEN 101."
+        ],
+        "failedCourses": [],
+        "selected": null,
+        "termSeason": "WINTER",
+        "seasonOptions": [],
+        "draft": null,
+        "canAdd": false,
+        "canRemove": false,
+        "message": "The student is not eligible for the bachelor project.",
+        "companionLimits": {
+          "maxCourses": 4,
+          "maxCore": 2,
+          "maxHumanities": 2
+        },
+        "companions": {
+          "total": 0,
+          "core": 0,
+          "humanities": 0
+        }
+      },
+      "labels": {
+        "advisingReasons": {
+          "PROBATION": "Probation",
+          "MORE_THAN_TWO_FAILED_COURSES": "More than two failed courses in a season",
+          "UNATTENDED_COURSES": "Unattended courses",
+          "UNDECLARED_MAJOR": "Undeclared CS or DMET major",
+          "TRANSFER_STUDENT": "Transfer from another major or university"
+        },
+        "pendingRequestTypes": {
+          "SLOT_CHANGE": "Slot change",
+          "MANDATORY_REMOVAL": "Mandatory-course removal",
+          "EXTRA_HOURS": "Extra hours"
+        }
+      }
+    },
+    "summary3": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "studentId": "61-00003",
+        "fullName": "Student 3",
+        "major": "CS",
+        "currentSemester": 7
+      },
+      "advisingReasons": [
+        {
+          "value": "TRANSFER_STUDENT",
+          "label": "Transfer from another major or university"
+        }
+      ],
+      "creditHourAllowance": {
+        "currentSemester": 7,
+        "standardHours": 28,
+        "allowedHours": 28,
+        "probation": false,
+        "canReceiveIncrease": true
+      },
+      "workflow": {
+        "status": "AWAITING_PAYMENT_CHOICE",
+        "label": "Awaiting payment choice",
+        "blockingStep": "Student to choose how to settle the approved extra hours",
+        "waitingOn": "STUDENT"
+      },
+      "schedule": null,
+      "bachelorProject": {
+        "eligible": false,
+        "reasons": [
+          "English courses not completed: AS 102, SM 101, CPS 402, RPW 401.",
+          "Semester 1-6 courses not yet taken: AS 102, SM 101, CPS 402, RPW 401, CSEN 101."
+        ],
+        "failedCourses": []
+      }
+    },
+    "details4": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "id": "0000000000000000000000cc",
+        "studentId": "61-00004",
+        "fullName": "Student 4",
+        "email": "student4@student.guc.edu.eg",
+        "faculty": "MET",
+        "major": "DMET",
+        "currentSemester": 7,
+        "gpa": 2.1,
+        "academicStanding": "GOOD_ACADEMIC_STANDING",
+        "advisingReasons": [
+          "TRANSFER_STUDENT"
+        ],
+        "advisor": null,
+        "isMyStudent": false,
+        "workflow": {
+          "status": "DRAFT",
+          "label": "Draft",
+          "blockingStep": "Advisor to complete the draft and send it for student review",
+          "waitingOn": "ADVISOR"
+        },
+        "schedule": {
+          "scheduleId": "00000000000000000000025c",
+          "scheduleType": "ADVISING",
+          "status": "DRAFT",
+          "registeredCreditHours": 9
+        },
+        "pendingRequestTypes": [],
+        "pendingRequests": [],
+        "lastUpdatedAt": "2026-11-10T12:00:00.000Z",
+        "enrollmentStatus": "INACTIVE"
+      },
+      "preferences": null,
+      "mandatoryCourses": {
+        "candidates": [],
+        "removedByApproval": []
+      },
+      "advisingSummary": {
+        "advisingReasons": [
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "creditHourAllowance": {
+          "currentSemester": 7,
+          "standardHours": 28,
+          "allowedHours": 28,
+          "probation": false,
+          "canReceiveIncrease": true
+        },
+        "workflow": {
+          "status": "DRAFT",
+          "label": "Draft",
+          "blockingStep": "Advisor to complete the draft and send it for student review",
+          "waitingOn": "ADVISOR"
+        },
+        "schedule": {
+          "scheduleId": "00000000000000000000025c",
+          "scheduleType": "ADVISING",
+          "status": "DRAFT",
+          "registeredCreditHours": 9
+        },
+        "bachelorProject": {
+          "eligible": false,
+          "reasons": [
+            "English courses not completed: AS 102, SM 101, CPS 402, RPW 401.",
+            "Semester 1-6 courses not yet taken: AS 102, SM 101, CPS 402, RPW 401, CSEN 101."
+          ],
+          "failedCourses": []
+        }
+      },
+      "bachelorProject": {
+        "academicTerm": {
+          "id": "000000000000000000000001",
+          "academicYear": "2026/2027",
+          "season": "WINTER"
+        },
+        "eligible": false,
+        "reasons": [
+          "English courses not completed: AS 102, SM 101, CPS 402, RPW 401.",
+          "Semester 1-6 courses not yet taken: AS 102, SM 101, CPS 402, RPW 401, CSEN 101."
+        ],
+        "failedCourses": [],
+        "selected": null,
+        "termSeason": "WINTER",
+        "seasonOptions": [],
+        "draft": {
+          "version": 4,
+          "status": "DRAFT"
+        },
+        "canAdd": false,
+        "canRemove": false,
+        "message": "The student is not eligible for the bachelor project.",
+        "companionLimits": {
+          "maxCourses": 4,
+          "maxCore": 2,
+          "maxHumanities": 2
+        },
+        "companions": {
+          "total": 1,
+          "core": 1,
+          "humanities": 0
+        }
+      },
+      "labels": {
+        "advisingReasons": {
+          "PROBATION": "Probation",
+          "MORE_THAN_TWO_FAILED_COURSES": "More than two failed courses in a season",
+          "UNATTENDED_COURSES": "Unattended courses",
+          "UNDECLARED_MAJOR": "Undeclared CS or DMET major",
+          "TRANSFER_STUDENT": "Transfer from another major or university"
+        },
+        "pendingRequestTypes": {
+          "SLOT_CHANGE": "Slot change",
+          "MANDATORY_REMOVAL": "Mandatory-course removal",
+          "EXTRA_HOURS": "Extra hours"
+        }
+      }
+    },
+    "summary4": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "studentId": "61-00004",
+        "fullName": "Student 4",
+        "major": "DMET",
+        "currentSemester": 7
+      },
+      "advisingReasons": [
+        {
+          "value": "TRANSFER_STUDENT",
+          "label": "Transfer from another major or university"
+        }
+      ],
+      "creditHourAllowance": {
+        "currentSemester": 7,
+        "standardHours": 28,
+        "allowedHours": 28,
+        "probation": false,
+        "canReceiveIncrease": true
+      },
+      "workflow": {
+        "status": "DRAFT",
+        "label": "Draft",
+        "blockingStep": "Advisor to complete the draft and send it for student review",
+        "waitingOn": "ADVISOR"
+      },
+      "schedule": {
+        "scheduleId": "00000000000000000000025c",
+        "scheduleType": "ADVISING",
+        "status": "DRAFT",
+        "registeredCreditHours": 9
+      },
+      "bachelorProject": {
+        "eligible": false,
+        "reasons": [
+          "English courses not completed: AS 102, SM 101, CPS 402, RPW 401.",
+          "Semester 1-6 courses not yet taken: AS 102, SM 101, CPS 402, RPW 401, CSEN 101."
+        ],
+        "failedCourses": []
+      }
+    },
+    "details6": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "id": "0000000000000000000000ce",
+        "studentId": "61-00006",
+        "fullName": "Student 6",
+        "email": "student6@student.guc.edu.eg",
+        "faculty": "MET",
+        "major": "DMET",
+        "currentSemester": 7,
+        "gpa": 2,
+        "academicStanding": "GOOD_ACADEMIC_STANDING",
+        "advisingReasons": [
+          "TRANSFER_STUDENT"
+        ],
+        "advisor": null,
+        "isMyStudent": false,
+        "workflow": {
+          "status": "REOPENED",
+          "label": "Reopened",
+          "blockingStep": "Advisor to update the reopened schedule",
+          "waitingOn": "ADVISOR"
+        },
+        "schedule": {
+          "scheduleId": "00000000000000000000025e",
+          "scheduleType": "ADVISING",
+          "status": "REOPENED",
+          "registeredCreditHours": 9
+        },
+        "pendingRequestTypes": [],
+        "pendingRequests": [],
+        "lastUpdatedAt": "2026-11-10T12:00:00.000Z",
+        "enrollmentStatus": "ACTIVE"
+      },
+      "preferences": null,
+      "mandatoryCourses": {
+        "candidates": [],
+        "removedByApproval": []
+      },
+      "advisingSummary": {
+        "advisingReasons": [
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "creditHourAllowance": {
+          "currentSemester": 7,
+          "standardHours": 28,
+          "allowedHours": 28,
+          "probation": false,
+          "canReceiveIncrease": true
+        },
+        "workflow": {
+          "status": "REOPENED",
+          "label": "Reopened",
+          "blockingStep": "Advisor to update the reopened schedule",
+          "waitingOn": "ADVISOR"
+        },
+        "schedule": {
+          "scheduleId": "00000000000000000000025e",
+          "scheduleType": "ADVISING",
+          "status": "REOPENED",
+          "registeredCreditHours": 9
+        },
+        "bachelorProject": {
+          "eligible": true,
+          "reasons": [],
+          "failedCourses": []
+        }
+      },
+      "bachelorProject": {
+        "academicTerm": {
+          "id": "000000000000000000000001",
+          "academicYear": "2026/2027",
+          "season": "WINTER"
+        },
+        "eligible": true,
+        "reasons": [],
+        "failedCourses": [],
+        "selected": {
+          "season": "SPRING",
+          "addedAt": "2026-11-10T12:00:00.000Z",
+          "takenThisTerm": false,
+          "offering": null
+        },
+        "termSeason": "WINTER",
+        "seasonOptions": [],
+        "draft": {
+          "version": 4,
+          "status": "REOPENED"
+        },
+        "canAdd": false,
+        "canRemove": true,
+        "message": "",
+        "companionLimits": {
+          "maxCourses": 4,
+          "maxCore": 2,
+          "maxHumanities": 2
+        },
+        "companions": {
+          "total": 1,
+          "core": 1,
+          "humanities": 0
+        }
+      },
+      "labels": {
+        "advisingReasons": {
+          "PROBATION": "Probation",
+          "MORE_THAN_TWO_FAILED_COURSES": "More than two failed courses in a season",
+          "UNATTENDED_COURSES": "Unattended courses",
+          "UNDECLARED_MAJOR": "Undeclared CS or DMET major",
+          "TRANSFER_STUDENT": "Transfer from another major or university"
+        },
+        "pendingRequestTypes": {
+          "SLOT_CHANGE": "Slot change",
+          "MANDATORY_REMOVAL": "Mandatory-course removal",
+          "EXTRA_HOURS": "Extra hours"
+        }
+      }
+    },
+    "summary6": {
+      "academicTerm": {
+        "id": "000000000000000000000001",
+        "academicYear": "2026/2027",
+        "season": "WINTER"
+      },
+      "student": {
+        "studentId": "61-00006",
+        "fullName": "Student 6",
+        "major": "DMET",
+        "currentSemester": 7
+      },
+      "advisingReasons": [
+        {
+          "value": "TRANSFER_STUDENT",
+          "label": "Transfer from another major or university"
+        }
+      ],
+      "creditHourAllowance": {
+        "currentSemester": 7,
+        "standardHours": 28,
+        "allowedHours": 28,
+        "probation": false,
+        "canReceiveIncrease": true
+      },
+      "workflow": {
+        "status": "REOPENED",
+        "label": "Reopened",
+        "blockingStep": "Advisor to update the reopened schedule",
+        "waitingOn": "ADVISOR"
+      },
+      "schedule": {
+        "scheduleId": "00000000000000000000025e",
+        "scheduleType": "ADVISING",
+        "status": "REOPENED",
+        "registeredCreditHours": 9
+      },
+      "bachelorProject": {
+        "eligible": true,
+        "reasons": [],
+        "failedCourses": []
+      }
+    },
+    "noTermList": {
+      "academicTerm": null,
+      "total": 4,
+      "summary": {
+        "assignedToMe": 1,
+        "waitingOnStep": 4,
+        "withoutAdvisor": 2
+      },
+      "students": [
+        {
+          "id": "0000000000000000000000c9",
+          "studentId": "61-00001",
+          "fullName": "Student 1",
+          "email": "student1@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "CS",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "MORE_THAN_TWO_FAILED_COURSES"
+          ],
+          "advisor": {
+            "id": "000000000000000000000191",
+            "fullName": "Advisor 1",
+            "email": "advisor1@guc.edu.eg",
+            "assignedAt": "2026-11-10T12:00:00.000Z"
+          },
+          "isMyStudent": true,
+          "workflow": {
+            "status": "NOT_STARTED",
+            "label": "Not started",
+            "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+            "waitingOn": "COORDINATOR"
+          },
+          "schedule": null,
+          "pendingRequestTypes": [
+            "SLOT_CHANGE",
+            "MANDATORY_REMOVAL"
+          ],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        },
+        {
+          "id": "0000000000000000000000ca",
+          "studentId": "61-00002",
+          "fullName": "Student 2",
+          "email": "student2@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "DMET",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": {
+            "id": "000000000000000000000192",
+            "fullName": "Advisor 2",
+            "email": "advisor2@guc.edu.eg",
+            "assignedAt": "2026-11-10T12:00:00.000Z"
+          },
+          "isMyStudent": false,
+          "workflow": {
+            "status": "NOT_STARTED",
+            "label": "Not started",
+            "blockingStep": "Advisor to create a draft schedule",
+            "waitingOn": "ADVISOR"
+          },
+          "schedule": null,
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        },
+        {
+          "id": "0000000000000000000000cb",
+          "studentId": "61-00003",
+          "fullName": "Student 3",
+          "email": "student3@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "CS",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": null,
+          "isMyStudent": false,
+          "workflow": {
+            "status": "NOT_STARTED",
+            "label": "Not started",
+            "blockingStep": "Advisor to create a draft schedule",
+            "waitingOn": "ADVISOR"
+          },
+          "schedule": null,
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        },
+        {
+          "id": "0000000000000000000000ce",
+          "studentId": "61-00006",
+          "fullName": "Student 6",
+          "email": "student6@student.guc.edu.eg",
+          "faculty": "MET",
+          "major": "DMET",
+          "currentSemester": 7,
+          "gpa": 2.1,
+          "academicStanding": "GOOD_ACADEMIC_STANDING",
+          "advisingReasons": [
+            "TRANSFER_STUDENT"
+          ],
+          "advisor": null,
+          "isMyStudent": false,
+          "workflow": {
+            "status": "NOT_STARTED",
+            "label": "Not started",
+            "blockingStep": "Advisor to create a draft schedule",
+            "waitingOn": "ADVISOR"
+          },
+          "schedule": null,
+          "pendingRequestTypes": [],
+          "lastUpdatedAt": "2026-11-10T12:00:00.000Z"
+        }
+      ],
+      "filterOptions": {
+        "advisors": [
+          {
+            "id": "000000000000000000000191",
+            "fullName": "Advisor 1",
+            "email": "advisor1@guc.edu.eg",
+            "removed": false,
+            "isMe": true
+          },
+          {
+            "id": "000000000000000000000192",
+            "fullName": "Advisor 2",
+            "email": "advisor2@guc.edu.eg",
+            "removed": true,
+            "isMe": false
+          },
+          {
+            "id": "000000000000000000000193",
+            "fullName": "Advisor 3",
+            "email": "advisor3@guc.edu.eg",
+            "removed": false,
+            "isMe": false
+          }
+        ],
+        "advisingReasons": [
+          {
+            "value": "PROBATION",
+            "label": "Probation"
+          },
+          {
+            "value": "MORE_THAN_TWO_FAILED_COURSES",
+            "label": "More than two failed courses in a season"
+          },
+          {
+            "value": "UNATTENDED_COURSES",
+            "label": "Unattended courses"
+          },
+          {
+            "value": "UNDECLARED_MAJOR",
+            "label": "Undeclared CS or DMET major"
+          },
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "scheduleStatuses": [
+          {
+            "value": "NOT_STARTED",
+            "label": "Not started"
+          },
+          {
+            "value": "DRAFT",
+            "label": "Draft"
+          },
+          {
+            "value": "REOPENED",
+            "label": "Reopened"
+          },
+          {
+            "value": "READY_FOR_STUDENT_REVIEW",
+            "label": "Ready for student review"
+          },
+          {
+            "value": "CHANGE_REQUEST_PENDING",
+            "label": "Change request pending"
+          },
+          {
+            "value": "PENDING_APPROVAL",
+            "label": "Pending approval"
+          },
+          {
+            "value": "AWAITING_PAYMENT_CHOICE",
+            "label": "Awaiting payment choice"
+          },
+          {
+            "value": "DEFERRED_TO_NEXT_INSTALLMENT",
+            "label": "Deferred to next installment"
+          },
+          {
+            "value": "READY_TO_PROCESS",
+            "label": "Ready to process"
+          },
+          {
+            "value": "PROCESSED",
+            "label": "Processed"
+          }
+        ],
+        "pendingRequestTypes": [
+          {
+            "value": "SLOT_CHANGE",
+            "label": "Slot change"
+          },
+          {
+            "value": "MANDATORY_REMOVAL",
+            "label": "Mandatory-course removal"
+          },
+          {
+            "value": "EXTRA_HOURS",
+            "label": "Extra hours"
+          }
+        ]
+      }
+    },
+    "noTermDetails": {
+      "academicTerm": null,
+      "student": {
+        "id": "0000000000000000000000c9",
+        "studentId": "61-00001",
+        "fullName": "Student 1",
+        "email": "student1@student.guc.edu.eg",
+        "faculty": "MET",
+        "major": "CS",
+        "currentSemester": 7,
+        "gpa": 2.6,
+        "academicStanding": "GOOD_ACADEMIC_STANDING",
+        "advisingReasons": [
+          "MORE_THAN_TWO_FAILED_COURSES"
+        ],
+        "advisor": {
+          "id": "000000000000000000000191",
+          "fullName": "Advisor 1",
+          "email": "advisor1@guc.edu.eg",
+          "assignedAt": "2026-11-10T12:00:00.000Z"
+        },
+        "isMyStudent": true,
+        "workflow": {
+          "status": "NOT_STARTED",
+          "label": "Not started",
+          "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+          "waitingOn": "COORDINATOR"
+        },
+        "schedule": null,
+        "pendingRequestTypes": [
+          "SLOT_CHANGE",
+          "MANDATORY_REMOVAL"
+        ],
+        "pendingRequests": [
+          {
+            "type": "SLOT_CHANGE",
+            "course": {
+              "code": "CSEN 101",
+              "name": "Programming"
+            },
+            "detail": "Lecture slot change",
+            "submittedAt": "2026-11-10T12:00:00.000Z"
+          },
+          {
+            "type": "MANDATORY_REMOVAL",
+            "requestId": "000000000000000000000386",
+            "course": {
+              "code": "CSEN 101",
+              "name": "Programming"
+            },
+            "detail": "Study plan review",
+            "submittedAt": "2026-11-10T12:00:00.000Z"
+          }
+        ],
+        "lastUpdatedAt": "2026-11-10T12:00:00.000Z",
+        "enrollmentStatus": "ACTIVE"
+      },
+      "preferences": null,
+      "mandatoryCourses": {
+        "candidates": [
+          {
+            "courseId": "0000000000000000000002c6",
+            "code": "CSEN 101",
+            "name": "Programming",
+            "courseType": "CORE",
+            "creditHours": 3,
+            "reasons": [
+              "FAILED"
+            ],
+            "lastAttempt": {
+              "term": {
+                "academicYear": "2026/2027",
+                "season": "WINTER"
+              },
+              "grade": "F",
+              "status": "FAILED"
+            },
+            "offeredThisTerm": false,
+            "inCurrentRegistration": false,
+            "removalPending": true
+          }
+        ],
+        "removedByApproval": []
+      },
+      "advisingSummary": {
+        "advisingReasons": [
+          {
+            "value": "MORE_THAN_TWO_FAILED_COURSES",
+            "label": "More than two failed courses in a season"
+          }
+        ],
+        "creditHourAllowance": {
+          "currentSemester": 7,
+          "standardHours": 28,
+          "allowedHours": 28,
+          "probation": false,
+          "canReceiveIncrease": true
+        },
+        "workflow": {
+          "status": "NOT_STARTED",
+          "label": "Not started",
+          "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+          "waitingOn": "COORDINATOR"
+        },
+        "schedule": null,
+        "bachelorProject": {
+          "eligible": true,
+          "reasons": [],
+          "failedCourses": [
+            {
+              "courseId": "0000000000000000000002c6",
+              "code": "CSEN 101",
+              "name": "Programming"
+            }
+          ]
+        }
+      },
+      "bachelorProject": null,
+      "labels": {
+        "advisingReasons": {
+          "PROBATION": "Probation",
+          "MORE_THAN_TWO_FAILED_COURSES": "More than two failed courses in a season",
+          "UNATTENDED_COURSES": "Unattended courses",
+          "UNDECLARED_MAJOR": "Undeclared CS or DMET major",
+          "TRANSFER_STUDENT": "Transfer from another major or university"
+        },
+        "pendingRequestTypes": {
+          "SLOT_CHANGE": "Slot change",
+          "MANDATORY_REMOVAL": "Mandatory-course removal",
+          "EXTRA_HOURS": "Extra hours"
+        }
+      }
+    },
+    "noTermSummary": {
+      "academicTerm": null,
+      "student": {
+        "studentId": "61-00001",
+        "fullName": "Student 1",
+        "major": "CS",
+        "currentSemester": 7
+      },
+      "advisingReasons": [
+        {
+          "value": "MORE_THAN_TWO_FAILED_COURSES",
+          "label": "More than two failed courses in a season"
+        }
+      ],
+      "creditHourAllowance": {
+        "currentSemester": 7,
+        "standardHours": 28,
+        "allowedHours": 28,
+        "probation": false,
+        "canReceiveIncrease": true
+      },
+      "workflow": {
+        "status": "NOT_STARTED",
+        "label": "Not started",
+        "blockingStep": "Coordinator to decide on 1 mandatory-course removal request",
+        "waitingOn": "COORDINATOR"
+      },
+      "schedule": null,
+      "bachelorProject": {
+        "eligible": true,
+        "reasons": [],
+        "failedCourses": [
+          {
+            "courseId": "0000000000000000000002c6",
+            "code": "CSEN 101",
+            "name": "Programming"
+          }
+        ]
+      }
+    },
+    "emptyList": {
+      "academicTerm": null,
+      "total": 0,
+      "summary": {
+        "assignedToMe": 0,
+        "waitingOnStep": 0,
+        "withoutAdvisor": 0
+      },
+      "students": [],
+      "filterOptions": {
+        "advisors": [
+          {
+            "id": "000000000000000000000191",
+            "fullName": "Advisor 1",
+            "email": "advisor1@guc.edu.eg",
+            "removed": false,
+            "isMe": false
+          },
+          {
+            "id": "000000000000000000000193",
+            "fullName": "Advisor 3",
+            "email": "advisor3@guc.edu.eg",
+            "removed": false,
+            "isMe": false
+          }
+        ],
+        "advisingReasons": [
+          {
+            "value": "PROBATION",
+            "label": "Probation"
+          },
+          {
+            "value": "MORE_THAN_TWO_FAILED_COURSES",
+            "label": "More than two failed courses in a season"
+          },
+          {
+            "value": "UNATTENDED_COURSES",
+            "label": "Unattended courses"
+          },
+          {
+            "value": "UNDECLARED_MAJOR",
+            "label": "Undeclared CS or DMET major"
+          },
+          {
+            "value": "TRANSFER_STUDENT",
+            "label": "Transfer from another major or university"
+          }
+        ],
+        "scheduleStatuses": [
+          {
+            "value": "NOT_STARTED",
+            "label": "Not started"
+          },
+          {
+            "value": "DRAFT",
+            "label": "Draft"
+          },
+          {
+            "value": "REOPENED",
+            "label": "Reopened"
+          },
+          {
+            "value": "READY_FOR_STUDENT_REVIEW",
+            "label": "Ready for student review"
+          },
+          {
+            "value": "CHANGE_REQUEST_PENDING",
+            "label": "Change request pending"
+          },
+          {
+            "value": "PENDING_APPROVAL",
+            "label": "Pending approval"
+          },
+          {
+            "value": "AWAITING_PAYMENT_CHOICE",
+            "label": "Awaiting payment choice"
+          },
+          {
+            "value": "DEFERRED_TO_NEXT_INSTALLMENT",
+            "label": "Deferred to next installment"
+          },
+          {
+            "value": "READY_TO_PROCESS",
+            "label": "Ready to process"
+          },
+          {
+            "value": "PROCESSED",
+            "label": "Processed"
+          }
+        ],
+        "pendingRequestTypes": [
+          {
+            "value": "SLOT_CHANGE",
+            "label": "Slot change"
+          },
+          {
+            "value": "MANDATORY_REMOVAL",
+            "label": "Mandatory-course removal"
+          },
+          {
+            "value": "EXTRA_HOURS",
+            "label": "Extra hours"
+          }
+        ]
+      }
+    }
+  },
+  "measurements": {
+    "list": {
+      "queries": 7,
+      "populations": 6,
+      "bytes": 152153
+    },
+    "listFilters": {
+      "queries": 7,
+      "populations": 6,
+      "bytes": 152153
+    },
+    "listNoRequests": {
+      "queries": 7,
+      "populations": 6,
+      "bytes": 152153
+    },
+    "details1": {
+      "queries": 13,
+      "populations": 7,
+      "bytes": 113623
+    },
+    "summary1": {
+      "queries": 8,
+      "populations": 7,
+      "bytes": 72622
+    },
+    "details2": {
+      "queries": 13,
+      "populations": 5,
+      "bytes": 83773
+    },
+    "summary2": {
+      "queries": 8,
+      "populations": 5,
+      "bytes": 43072
+    },
+    "details3": {
+      "queries": 12,
+      "populations": 1,
+      "bytes": 2186
+    },
+    "summary3": {
+      "queries": 8,
+      "populations": 1,
+      "bytes": 1463
+    },
+    "details4": {
+      "queries": 13,
+      "populations": 1,
+      "bytes": 81184
+    },
+    "summary4": {
+      "queries": 8,
+      "populations": 1,
+      "bytes": 40761
+    },
+    "details6": {
+      "queries": 13,
+      "populations": 5,
+      "bytes": 83637
+    },
+    "summary6": {
+      "queries": 8,
+      "populations": 5,
+      "bytes": 43099
+    },
+    "noTermList": {
+      "queries": 5,
+      "populations": 6,
+      "bytes": 3950
+    },
+    "noTermDetails": {
+      "queries": 7,
+      "populations": 7,
+      "bytes": 4301
+    },
+    "noTermSummary": {
+      "queries": 6,
+      "populations": 7,
+      "bytes": 4064
+    },
+    "emptyList": {
+      "queries": 5,
+      "populations": 1,
+      "bytes": 412
+    }
+  }
+}

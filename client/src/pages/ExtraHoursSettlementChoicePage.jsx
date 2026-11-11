@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   getMyExtraHoursRequestsAwaitingChoice,
@@ -36,14 +36,17 @@ export default function ExtraHoursSettlementChoicePage() {
   const [message, setMessage] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  const paymentTriggerRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
     let latestLoad = 0;
+    let activeRefresh = null;
     const refreshRequests = (showLoading = false) => {
+      if (activeRefresh) return activeRefresh;
       const loadId = ++latestLoad;
       if (showLoading) setLoading(true);
-      getMyExtraHoursRequestsAwaitingChoice()
+      activeRefresh = getMyExtraHoursRequestsAwaitingChoice()
       .then((response) => {
         if (cancelled || loadId !== latestLoad) return;
         const refreshedRequests = response.data.requests || [];
@@ -61,12 +64,17 @@ export default function ExtraHoursSettlementChoicePage() {
         }
       })
       .finally(() => {
+        activeRefresh = null;
         if (!cancelled && loadId === latestLoad) setLoading(false);
       });
+      return activeRefresh;
     };
 
     const refreshOnReturn = () => {
-      if (document.visibilityState === "visible") refreshRequests();
+      if (document.visibilityState === "visible" && !activeRefresh) {
+        refreshRequests();
+        setHistoryRefreshVersion(current => current + 1);
+      }
     };
 
     refreshRequests(true);
@@ -79,8 +87,9 @@ export default function ExtraHoursSettlementChoicePage() {
     };
   }, [attempt]);
 
-  const handleChoose = async (request, settlementIntent) => {
+  const handleChoose = async (request, settlementIntent, trigger) => {
     if (savingRequestId || processingPaymentRequestId) return;
+    if (settlementIntent === "PAY_NOW") paymentTriggerRef.current = trigger;
     if (settlementIntent === "PAY_NOW" && request.settlementIntent === "PAY_NOW") {
       setPayNowRequest(request);
       setPaymentFailureOpen(false);
@@ -119,6 +128,7 @@ export default function ExtraHoursSettlementChoicePage() {
       const response = await payMyExtraHoursRequest(request.requestId, method);
       setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
       setPayNowRequest(null);
+      setHistoryRefreshVersion(current => current + 1);
       setFeedback({ type: "success", text: response.data.message });
     } catch (error) {
       if (method === "WALLET" && error.response?.status === 402) {
@@ -145,7 +155,9 @@ export default function ExtraHoursSettlementChoicePage() {
       setHistoryRefreshVersion((current) => current + 1);
       setFeedback({
         type: "success",
-        text: `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`,
+        text: installment
+          ? `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`
+          : `EGP ${Number(amount).toLocaleString("en-US")} was recorded and will be added to your next installment when it is created. Your approved extra hours are active.`,
       });
     } catch (error) {
       setFeedback({
@@ -249,7 +261,7 @@ export default function ExtraHoursSettlementChoicePage() {
                     key={choice.value}
                     disabled={busy}
                     aria-pressed={request.settlementIntent === choice.value}
-                    onClick={() => handleChoose(request, choice.value)}
+                    onClick={(event) => handleChoose(request, choice.value, event.currentTarget)}
                   >
                     {saving ? "Saving choice..." : choice.label}
                   </button>
@@ -281,10 +293,11 @@ export default function ExtraHoursSettlementChoicePage() {
           );
         })}
       </div>
-      <ExtraHoursRequestHistory key={historyRefreshVersion} />
+      <ExtraHoursRequestHistory refreshVersion={historyRefreshVersion} />
       {payNowRequest ? (
         <ExtraHoursPaymentWindow
           request={payNowRequest}
+          returnFocusRef={paymentTriggerRef}
           onClose={() => {
             setPayNowRequest(null);
             setPaymentFailureOpen(false);

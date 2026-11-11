@@ -41,6 +41,11 @@
 .graduation-exam-selection button { border: 0; background: none; color: var(--ui-accent); cursor: pointer; }
 .graduation-builder-empty { grid-column: 1 / -1; margin: 8px 0; padding: 14px; color: var(--ui-muted); font-size: .83rem; }
 .graduation-builder-status { color: var(--ui-muted); font-size: .84rem; }
+.graduation-course-placement { display: grid; gap: 5px; margin-top: 6px; color: var(--ui-soft); font-size: 13px; }
+.graduation-course-placement select { width: 100%; min-height: 38px; padding: 7px 8px; border: 1px solid var(--ui-line); border-radius: 7px; background: var(--ui-panel); color: var(--ui-text); font: inherit; }
+.graduation-course-card:focus-visible { outline: 3px solid var(--ui-accent); outline-offset: 3px; }
+.graduation-course-remove:disabled { opacity: .5; cursor: default; }
+.graduation-course-card .graduation-prereq-warning { color: var(--ui-danger); }
 
 @media (max-width: 980px) {
   .graduation-builder-layout { grid-template-columns: 1fr; }

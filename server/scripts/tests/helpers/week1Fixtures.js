@@ -123,7 +123,10 @@ async function seedWeek1() {
   for (const [key, decision, option, status] of [['pending','PENDING',null,'NONE'], ['approved','APPROVED',null,'AWAITING_PAYMENT_CHOICE'],
     ['rejected','REJECTED',null,'NONE'], ['wallet','APPROVED','WALLET','PAID'], ['gateway','APPROVED','GATEWAY','FAILED'],
     ['deferred','APPROVED','DEFERRED','DEFERRED_TO_NEXT_INSTALLMENT']]) {
-    filterRequests[key] = await put('ExtraHoursRequest', `filter:${key}`, { student: students.extra._id,
+    // Each historical state belongs to a separate valid student, so these
+    // filter fixtures are not duplicates of an approved same-course request.
+    const filterStudent = await student(`filter-${key}`, 'ADVISING');
+    filterRequests[key] = await put('ExtraHoursRequest', `filter:${key}`, { student: filterStudent._id,
       requestingAdvisor: key === 'rejected' ? advisor2._id : advisor._id, academicTerm: previous._id,
       requestedItems: [{ course: courses.new3._id, requestedHours: 3, pricingCategory: 'NEW_COURSE', pricePerHour: 800, subtotal: 2400 }],
       totalRequestedHours: 3, standardCreditHourAllowance: 30, totalAllowedCreditHours: 33, totalCost: 2400,

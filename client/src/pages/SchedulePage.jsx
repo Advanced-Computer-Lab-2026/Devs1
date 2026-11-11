@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
+import { getActiveAcademicTerm } from "../api/academicTermApi";
 import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
@@ -242,9 +243,43 @@ function StudentSchedule({ studentId }) {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+  const [swapDeadline, setSwapDeadline] = useState(null);
+  const [swapDeadlineError, setSwapDeadlineError] = useState("");
+  const [swapDeadlineAttempt, setSwapDeadlineAttempt] = useState(0);
+  const [swapClock, setSwapClock] = useState(() => Date.now());
+  const swapDeadlinePassed = Boolean(swapDeadline && swapClock > new Date(swapDeadline).getTime());
   // Requirement 80: keep a confirmed status even if its separate view refresh
   // fails, and prevent late refreshes from replacing another student's view.
   const scheduleChangeRef = useRef(0);
+
+  useEffect(() => {
+    if (!isStudent || studentType !== "NORMAL" || schedule?.status !== "PROCESSED") return undefined;
+    let cancelled = false;
+    let request = 0;
+    const refreshDeadline = () => {
+      const current = ++request;
+      getActiveAcademicTerm().then(({ data }) => {
+        if (cancelled || current !== request) return;
+        setSwapDeadline(data.term?.wholeScheduleSwapDeadline || null);
+        setSwapDeadlineError(data.term?.wholeScheduleSwapDeadline ? "" : "The swap deadline is unavailable.");
+        setSwapClock(Date.now());
+      }).catch(error => {
+        if (cancelled || current !== request) return;
+        setSwapDeadline(null);
+        setSwapDeadlineError(getApiErrorMessage(error, "Unable to check the swap deadline."));
+      });
+    };
+    refreshDeadline();
+    window.addEventListener("focus", refreshDeadline);
+    return () => { cancelled = true; window.removeEventListener("focus", refreshDeadline); };
+  }, [isStudent, studentType, schedule?.status, swapDeadlineAttempt]);
+
+  useEffect(() => {
+    if (!swapDeadline || swapDeadlinePassed) return undefined;
+    const deadlineTime = new Date(swapDeadline).getTime();
+    const timer = window.setTimeout(() => setSwapClock(Date.now()), Math.min(Math.max(deadlineTime - Date.now() + 1, 1), 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [swapDeadline, swapClock, swapDeadlinePassed]);
 
   // Determine the back-navigation destination based on the viewer's role.
   const backTo = isStudent ? "/home" : getStudentDirectoryReturn(user?.role, location.state);
@@ -467,22 +502,6 @@ function StudentSchedule({ studentId }) {
         </div>
       </div>
 
-      {/* Requirement 34: Schedule Swap Options for Normal Students */}
-      {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" && (
-        <div className="admin-panel swap-options-panel">
-          <h3 className="panel-title">Schedule Options</h3>
-          <p className="panel-description">
-            You can view other groups with the same course set and swap to them if you prefer a different schedule.
-          </p>
-          <Link className="primary-button" to="/schedule/swap-groups">
-            Swap options <span aria-hidden="true">→</span>
-          </Link>
-          <Link className="secondary-button" to="/schedule/swap-requests">
-            Swap requests
-          </Link>
-        </div>
-      )}
-
       {canRequestSlotChange && <details className="schedule-change-disclosure no-print">
         <summary>Request a slot change <span>Ask your advisor to adjust a lecture, tutorial or lab</span></summary>
         <SlotChangeRequestForm schedule={schedule} />
@@ -541,6 +560,39 @@ function StudentSchedule({ studentId }) {
             ))}
           </div>
         </div>
+      )}
+
+      {/* Requirement 34: Schedule Swap Options for Normal Students */}
+      {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" && (
+        <section className="admin-panel swap-options-panel" aria-labelledby="swap-options-heading">
+          <h3 className="panel-title" id="swap-options-heading">Schedule options</h3>
+          <p className="panel-description">Explore whole-schedule swaps with students taking the same courses.</p>
+          <div className="swap-options-actions">
+            <div className="swap-options-action">
+              <div>
+                <h4>Find a schedule</h4>
+                <p>Compare eligible lecture and tutorial groups, then choose the schedules you would accept in a swap request.</p>
+                {swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
+                  : swapDeadlineError ? <div className="swap-deadline-message" role="alert"><p>{swapDeadlineError}</p><button className="secondary-button" type="button" onClick={() => { setSwapDeadlineError(""); setSwapDeadlineAttempt(value => value + 1); }}>Retry deadline</button></div>
+                    : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null}
+              </div>
+              <div className="swap-options-entry">
+                {swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
+                  <Link className="primary-button" to="/schedule/swap-groups">Submit swap request <span aria-hidden="true">→</span></Link>
+                ) : (
+                  <button className="primary-button" type="button" disabled>Submit swap request <span aria-hidden="true">→</span></button>
+                )}
+              </div>
+            </div>
+            <div className="swap-options-action">
+              <div>
+                <h4>Track your requests</h4>
+                <p>See requests you submitted, their current status, and schedules received after a completed swap.</p>
+              </div>
+              <Link className="secondary-button" to="/schedule/swap-requests">View swap requests <span aria-hidden="true">→</span></Link>
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Requirement 33: Course Details Modal */}

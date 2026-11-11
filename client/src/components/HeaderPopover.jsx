@@ -8,7 +8,7 @@ export default function HeaderPopover({ label, trigger, children, className = ""
   const root = useRef(null);
   const button = useRef(null);
   const id = useId();
-  const show = () => { document.dispatchEvent(new CustomEvent("guc:header-popover", { detail: id })); setOpen(true); onOpen?.(); };
+  const show = () => { if (open) return; document.dispatchEvent(new CustomEvent("guc:header-popover", { detail: id })); setOpen(true); onOpen?.(); };
   const close = () => { clearTimeout(timer.current); pinned.current = false; setOpen(false); };
   useEffect(() => {
     const outside = (event) => {

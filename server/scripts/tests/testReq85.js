@@ -41,6 +41,7 @@ const main = async () => {
   let requestQuery;
   let requestReads = 0;
   let lookupFails = false;
+  let duplicateRows = [];
   let server;
   let passed = 0;
   const oldSecret = process.env.JWT_SECRET;
@@ -54,9 +55,11 @@ const main = async () => {
     stub(User, "find", () => queryResult([{ _id: "advisor-user" }]));
     stub(Advisor, "find", () => ({ distinct: async () => [ids.advisor] }));
     stub(ExtraHoursRequest, "find", (query) => {
+      if (query.requestStatus?.$in) return queryResult(duplicateRows);
       requestReads++;
       requestQuery = query;
-      const matches = rows.filter((row) => (!query.student || query.student.$in.includes(row.student)) &&
+      const matches = [...rows, ...duplicateRows].filter((row) => (!query.student || query.student.$in.includes(row.student)) &&
+        (!query._id?.$nin || !query._id.$nin.includes(row._id)) &&
         (!query.decisionStatus || row.decisionStatus === query.decisionStatus) &&
         (!query.settlementStatus || row.settlementStatus === query.settlementStatus) &&
         (!query.settlementOption || row.settlementOption === query.settlementOption) &&
@@ -135,6 +138,39 @@ const main = async () => {
     await test("clearing search retains the existing unfiltered behavior", async () => {
       assert.equal((await getExtraHoursRequests({ studentId: "" })).length, 3);
       assert.deepEqual(requestQuery, {});
+    });
+    await test("coordinator view hides fully covered duplicate requests but keeps unique courses", async () => {
+      const term = "term-one";
+      const courseA = "course-a";
+      const courseB = "course-b";
+      const courseC = "course-c";
+      duplicateRows = [
+        { _id: "approved-keeper", student: ids.first, academicTerm: term, requestStatus: "OPEN",
+          decisionStatus: "APPROVED", submittedAt: new Date("2026-01-01"), requestedItems: [{ course: courseA }, { course: courseB }] },
+        { _id: "pending-duplicate", student: ids.first, academicTerm: term, requestStatus: "OPEN",
+          decisionStatus: "PENDING", submittedAt: new Date("2026-01-02"), requestedItems: [{ course: courseA }] },
+        { _id: "partial-overlap", student: ids.first, academicTerm: term, requestStatus: "OPEN",
+          decisionStatus: "PENDING", submittedAt: new Date("2026-01-03"), requestedItems: [{ course: courseA }, { course: courseC }] },
+        { _id: "other-term", student: ids.first, academicTerm: "term-two", requestStatus: "OPEN",
+          decisionStatus: "PENDING", submittedAt: new Date("2026-01-04"), requestedItems: [{ course: courseA }] },
+        { _id: "rejected-duplicate", student: ids.first, academicTerm: term, requestStatus: "OPEN",
+          decisionStatus: "REJECTED", submittedAt: new Date("2026-01-05"), requestedItems: [{ course: courseB }] },
+      ];
+
+      const all = await getExtraHoursRequests({ studentId: "01-00001" });
+      const idsInView = all.map((request) => request.id);
+      assert.ok(idsInView.includes("approved-keeper"));
+      assert.ok(idsInView.includes("partial-overlap"));
+      assert.ok(idsInView.includes("other-term"));
+      assert.ok(!idsInView.includes("pending-duplicate"));
+      assert.ok(!idsInView.includes("rejected-duplicate"));
+
+      const pending = await getExtraHoursRequests({ studentId: "01-00001", decisionStatus: "PENDING" });
+      assert.ok(!pending.some((request) => request.id === "pending-duplicate"),
+        "filtering to pending must not expose a duplicate whose approved keeper is filtered out");
+      assert.ok(pending.some((request) => request.id === "partial-overlap"));
+      assert.ok(pending.some((request) => request.id === "other-term"));
+      duplicateRows = [];
     });
 
     process.env.JWT_SECRET = "req85-isolated-test-secret";
@@ -236,6 +272,41 @@ const integration = async () => {
     assert.equal((await get({ studentId: ".*" })).status, 400);
     assert.equal((await get({ studentId: "" })).body.requests.length, 2);
     assert.deepEqual(await ExtraHoursRequest.find().sort({ _id: 1 }).lean(), before);
+
+    const originalPending = await ExtraHoursRequest.findOne({ student: f.students.s1._id, decisionStatus: "PENDING" })
+      .select("_id").lean();
+    const requestData = (courseIds, decisionStatus) => {
+      const requestedItems = courseIds.map((course) => ({ course, requestedHours: 1,
+        pricingCategory: "NEW_COURSE", pricePerHour: 800, subtotal: 800 }));
+      const totalRequestedHours = requestedItems.reduce((total, item) => total + item.requestedHours, 0);
+      const totalCost = requestedItems.reduce((total, item) => total + item.subtotal, 0);
+      return {
+        student: f.students.s1._id, requestingAdvisor: advisor._id, academicTerm: f.term._id,
+        requestedItems, totalRequestedHours, standardCreditHourAllowance: 18,
+        totalAllowedCreditHours: Math.max(18 + totalRequestedHours, 20), totalCost, decisionStatus,
+        eligibilitySnapshot: { academicStanding: "GOOD_ACADEMIC_STANDING", probationStudent: false,
+          graduatingWithinOneYear: false, currentCreditHours: 18, resultingCreditHours: 20,
+          maximumCreditHours: 21, eligible: true },
+      };
+    };
+    const approvedKeeper = await ExtraHoursRequest.create(requestData([f.courses.cX._id], "APPROVED"));
+    const partialOverlap = await ExtraHoursRequest.create(requestData([f.courses.cX._id, f.courses.cA._id], "PENDING"));
+    const rejectedDuplicate = await ExtraHoursRequest.create(requestData([f.courses.cX._id], "REJECTED"));
+    const beforeDuplicateViews = await ExtraHoursRequest.find().sort({ _id: 1 }).lean();
+    const deduped = await get({ studentId: f.students.s1.studentId });
+    assert.equal(deduped.status, 200);
+    const dedupedIds = deduped.body.requests.map((row) => row.id);
+    assert.ok(dedupedIds.includes(String(approvedKeeper._id)));
+    assert.ok(dedupedIds.includes(String(partialOverlap._id)), "a request with a unique course stays visible");
+    assert.ok(!dedupedIds.includes(String(originalPending._id)),
+      "the pending duplicate is hidden when an approved request covers its course");
+    assert.ok(!dedupedIds.includes(String(rejectedDuplicate._id)));
+    const pendingOnly = await get({ studentId: f.students.s1.studentId, decisionStatus: "PENDING" });
+    assert.ok(!pendingOnly.body.requests.some((row) => row.id === String(originalPending._id)),
+      "status filters do not reveal duplicates whose keeper is filtered out");
+    assert.ok(pendingOnly.body.requests.some((row) => row.id === String(partialOverlap._id)));
+    assert.deepEqual(await ExtraHoursRequest.find().sort({ _id: 1 }).lean(), beforeDuplicateViews,
+      "the coordinator view filters duplicates without changing persisted request or financial history");
     console.log("PASS Req85 MongoDB integration: persisted relationships, 61- prefix, full ID, suffix, filters, no match, clear, validation, authorization and read-only behavior");
   } finally {
     await stopDb();

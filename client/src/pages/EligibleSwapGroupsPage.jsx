@@ -16,10 +16,10 @@ function formatGroupSummary(group) {
   const groupNumber = Number(group?.groupNumber);
   const tutorialNumbers = [...new Set((group?.selectedGroups || [])
     .map((selection) => Number(selection?.tutorialGroupNumber))
-    .filter((value) => Number.isFinite(value)))];
+    .filter((value) => Number.isInteger(value) && value > 0))];
   const lectureNumbers = [...new Set((group?.selectedGroups || [])
     .map((selection) => Number(selection?.lectureGroupNumber))
-    .filter((value) => Number.isFinite(value)))];
+    .filter((value) => Number.isInteger(value) && value > 0))];
 
   const parts = [lectureNumbers.length === 1 ? `Lecture ${lectureNumbers[0]}` : `Lecture ${groupNumber}`];
   if (tutorialNumbers.length === 1) {
@@ -105,6 +105,27 @@ export default function EligibleSwapGroupsPage() {
   const [submitMessage, setSubmitMessage] = useState({ text: "", type: "" });
   const [attempt, setAttempt] = useState(0);
   const destinationOptions = useRef(null);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const swapDeadline = swapData?.academicTerm?.wholeScheduleSwapDeadline;
+  const deadlinePassed = Boolean(swapDeadline && currentTime > new Date(swapDeadline).getTime());
+
+  useEffect(() => {
+    if (!swapDeadline || deadlinePassed) return undefined;
+    const deadlineTime = new Date(swapDeadline).getTime();
+    const timer = window.setTimeout(() => setCurrentTime(Date.now()), Math.min(Math.max(deadlineTime - Date.now() + 1, 1), 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [swapDeadline, currentTime, deadlinePassed]);
+
+  useEffect(() => {
+    if (!deadlinePassed || !swapData) return undefined;
+    let cancelled = false;
+    getMySwapRequests().then(({ data }) => {
+      if (!cancelled) setActiveRequest(data.requests?.find(request => request.status === "OPEN") || null);
+    }).catch(error => {
+      if (!cancelled) setSubmitMessage({ text: getApiErrorMessage(error, "Unable to refresh swap request status."), type: "error" });
+    });
+    return () => { cancelled = true; };
+  }, [deadlinePassed, swapData]);
 
   useEffect(() => {
     let cancelled = false;
@@ -128,6 +149,27 @@ export default function EligibleSwapGroupsPage() {
     };
   }, [attempt]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const refreshOnFocus = () => {
+      Promise.all([getEligibleSwapGroups(), getMySwapRequests()])
+        .then(([groupsResponse, requestsResponse]) => {
+          if (cancelled) return;
+          setSwapData(groupsResponse.data);
+          setActiveRequest(requestsResponse.data.requests?.find((request) => request.status === "OPEN") || null);
+          setCurrentTime(Date.now());
+        })
+        .catch((error) => {
+          if (!cancelled) setSubmitMessage({ text: getApiErrorMessage(error, "Unable to refresh the swap deadline."), type: "error" });
+        });
+    };
+    window.addEventListener("focus", refreshOnFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshOnFocus);
+    };
+  }, []);
+
   const toggleGroupExpanded = (groupId) => {
     const newExpanded = new Set(expandedGroups);
     if (newExpanded.has(groupId)) {
@@ -147,6 +189,11 @@ export default function EligibleSwapGroupsPage() {
 
   const submitRequest = async () => {
     if (submitting || activeRequest) return;
+    if (swapDeadline && Date.now() > new Date(swapDeadline).getTime()) {
+      setCurrentTime(Date.now());
+      setSubmitMessage({ text: "The academic term's swap deadline has passed. You can no longer submit a swap request.", type: "error" });
+      return;
+    }
     if (!selectedTemplates.length) {
       setSubmitMessage({ text: "Select at least one destination lecture before submitting your swap request.", type: "error" });
       destinationOptions.current?.querySelector("input")?.focus();
@@ -163,6 +210,7 @@ export default function EligibleSwapGroupsPage() {
       setSelectedTemplates([]);
       setActiveRequest(response.data);
     } catch (error) {
+      setCurrentTime(Date.now());
       setSubmitMessage({ text: getApiErrorMessage(error, "Unable to submit the swap request."), type: "error" });
     } finally {
       setSubmitting(false);
@@ -174,8 +222,8 @@ export default function EligibleSwapGroupsPage() {
       <AppPageShell
         eyebrow="SCHEDULE"
         title="Swap options"
-        backTo="/home"
-        backLabel="Home"
+        backTo="/my/schedule"
+        backLabel="My schedule"
       >
         <div className="admin-panel">
           <p className="admin-hint loading-indicator" role="status">Loading eligible destination schedules...</p>
@@ -189,8 +237,8 @@ export default function EligibleSwapGroupsPage() {
       <AppPageShell
         eyebrow="SCHEDULE"
         title="Swap options"
-        backTo="/home"
-        backLabel="Home"
+        backTo="/my/schedule"
+        backLabel="My schedule"
       >
         <div className="admin-panel error-panel">
           <p className="error-message" role="alert">{message}</p>
@@ -205,8 +253,8 @@ export default function EligibleSwapGroupsPage() {
       <AppPageShell
         eyebrow="SCHEDULE"
         title="Swap options"
-        backTo="/home"
-        backLabel="Home"
+        backTo="/my/schedule"
+        backLabel="My schedule"
       >
         <div className="admin-panel">
           <p className="admin-hint">Unable to load swap information.</p>
@@ -234,12 +282,15 @@ export default function EligibleSwapGroupsPage() {
           </div>
           <div className="info-content">
             <div className="info-item">
-              <span className="info-label">Current Lecture</span>
-              <span className="info-value">Lecture {swapData.currentGroupNumber}</span>
+              <span className="info-label">Current group</span>
+              <span className="info-value">{formatGroupSummary({
+                groupNumber: swapData.currentGroupNumber,
+                selectedGroups: currentSchedule?.courses || [],
+              })}</span>
             </div>
             <div className="info-item">
               <span className="info-label">Schedule Type</span>
-              <span className="info-value">{swapData.currentScheduleType || "Not assigned"}</span>
+              <span className="info-value">{swapData.currentScheduleType === "STANDARD" ? "Standard schedule" : swapData.currentScheduleType === "ADVISING" ? "Advising schedule" : "Not assigned"}</span>
             </div>
             <div className="info-item">
               <span className="info-label">Courses</span>
@@ -258,11 +309,11 @@ export default function EligibleSwapGroupsPage() {
         <div className="admin-panel">
           <div className="panel-header">
             <h2 className="panel-title">Submit a whole-schedule swap request</h2>
-            <span className="section-meta">Select one or more destination lectures</span>
+            <span className="section-meta">Select one or more destination groups</span>
           </div>
-          {activeRequest ? (
+          {activeRequest && !deadlinePassed ? (
             <p className="admin-hint" role="status">
-              You already have an open request for lecture{activeRequest.desiredGroupNumbers?.length === 1 ? "" : "s"} {activeRequest.desiredGroupNumbers?.join(" · ")}. <Link to="/schedule/swap-requests">View or withdraw it</Link>.
+              You already have an open request for {(activeRequest.desiredOptionLabels?.length ? activeRequest.desiredOptionLabels : activeRequest.desiredGroupNumbers.map((group) => `Lecture ${group}`)).join("; ")}. <Link to="/schedule/swap-requests">View or withdraw it</Link>.
             </p>
           ) : (
             <>
@@ -285,13 +336,14 @@ export default function EligibleSwapGroupsPage() {
                     );
                   })}
               </div>
-              <button className="primary-button" type="button" onClick={submitRequest} disabled={submitting}>
+              <button className="primary-button" type="button" onClick={submitRequest} disabled={submitting || deadlinePassed}>
                 {submitting ? "Submitting..." : "Submit swap request"}
               </button>
+              {deadlinePassed && <p className="admin-hint" role="status">The academic term’s swap deadline has passed. You can no longer submit a swap request.</p>}
             </>
           )}
           {submitMessage.text && <p className={`feedback feedback-${submitMessage.type}`} role={submitMessage.type === "error" ? "alert" : "status"}>{submitMessage.text}</p>}
-          <p className="admin-hint">Your current lecture and schedule are taken from your processed record and cannot be edited. Requests close at the academic term’s swap deadline.</p>
+          <p className="admin-hint">Your current schedule is taken from your processed record and cannot be edited. Requests expire at the academic term’s swap deadline.</p>
         </div>
       )}
 
@@ -299,9 +351,9 @@ export default function EligibleSwapGroupsPage() {
       {hasEligibleGroups ? (
         <div className="admin-panel swap-groups-panel">
           <div className="panel-header">
-            <h2 className="panel-title">Available Lectures for Swap</h2>
+            <h2 className="panel-title">Available groups for Swap</h2>
             <span className="section-meta">
-              {swapData.eligibleGroups.length} lecture option{swapData.eligibleGroups.length === 1 ? "" : "s"}
+              {swapData.eligibleGroups.length} group option{swapData.eligibleGroups.length === 1 ? "" : "s"}
             </span>
           </div>
 
@@ -318,10 +370,6 @@ export default function EligibleSwapGroupsPage() {
                   aria-controls={`swap-group-${encodeURIComponent(groupId)}`}
                 >
                   <div className="group-header-content">
-                    <div className="group-number-badge">
-                      <span className="badge-label">Lecture</span>
-                      <span className="badge-value">{group.groupNumber}</span>
-                    </div>
                     <div className="group-info">
                       <h4 className="group-name">{formatGroupSummary(group)}</h4>
                       <p className="group-meta">

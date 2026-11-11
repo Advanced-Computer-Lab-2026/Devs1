@@ -21,7 +21,7 @@ const historyText = (event) => {
   return event.label;
 };
 
-export default function ExtraHoursRequestHistory({ studentId, canWithdraw = false }) {
+export default function ExtraHoursRequestHistory({ studentId, canWithdraw = false, refreshVersion = 0 }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -52,7 +52,7 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [studentId, studentView, attempt]);
+  }, [studentId, studentView, attempt, refreshVersion]);
 
   const refreshHistory = async () => {
     const response = studentView

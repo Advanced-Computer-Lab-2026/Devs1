@@ -72,9 +72,11 @@ export async function runExtraHoursGatewayRetryUi({ baseUrl, user, token, reques
       await page.bringToFront();
       await page.reload();
       const receiptSelector = `a[href="/my/extra-hours-requests/${requestId}/receipt"]`;
-      const receiptLink = page.locator(`.extra-hours-history-card ${receiptSelector}`);
-      await receiptLink.waitFor();
       const historyCard = page.locator(".extra-hours-history-card").filter({ has: page.locator(receiptSelector) });
+      await historyCard.locator("summary").waitFor();
+      if (!await historyCard.evaluate((element) => element.open)) await historyCard.locator("summary").click();
+      const receiptLink = historyCard.locator(receiptSelector);
+      await receiptLink.waitFor();
       await historyCard.getByText(/Payment confirmed.*Payment gateway/).waitFor();
       assert.deepEqual(pageErrors, []);
     });

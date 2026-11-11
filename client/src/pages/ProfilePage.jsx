@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyProfile } from "../api/profileApi";
 import AppPageShell from "./AppPageShell";
 import CalendarConnectionPanel from "./CalendarConnectionPanel";
+import UiIcon from "../components/UiIcon";
 import "./profile.css";
 
 const ROLE_LABELS = {
@@ -50,6 +52,30 @@ function ProfileField({ label, value }) {
   );
 }
 
+function AccountActions({ role }) {
+  const workspace = {
+    ADMINISTRATOR: { to: "/admin/students", label: "Student directory", note: "Open student records", icon: "users" },
+    COORDINATOR: { to: "/coordinator/students", label: "Student directory", note: "Continue student workflows", icon: "users" },
+    ADVISOR: { to: "/advising/students?advisor=me", label: "My advising students", note: "Return to your assigned students", icon: "users" },
+    STUDENT: { to: "/my/schedule", label: "My schedule", note: "Open your current timetable", icon: "calendar" },
+  }[role] || { to: "/home", label: "Workspace home", note: "Return to your daily work", icon: "home" };
+  const links = [
+    { to: "/notifications", label: "Notifications", note: "Read your updates and decisions", icon: "bell" },
+    { to: "/forgot-password", label: "Reset password", note: "Receive a code at your GUC email", icon: "profile" },
+    workspace,
+  ];
+  return <aside className="admin-panel profile-actions-panel" aria-labelledby="profile-actions-heading">
+    <h2 className="panel-title" id="profile-actions-heading">Account and workspace</h2>
+    <nav className="profile-account-actions" aria-label="Account and workspace actions">
+      {links.map((link) => <Link to={link.to} key={link.to}>
+        <UiIcon name={link.icon} size={20} />
+        <span><strong>{link.label}</strong><small>{link.note}</small></span>
+        <UiIcon name="chevron" size={16} />
+      </Link>)}
+    </nav>
+  </aside>;
+}
+
 export default function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [message, setMessage] = useState("");
@@ -93,9 +119,13 @@ export default function ProfilePage() {
       {loading ? <p className="admin-hint loading-indicator" role="status">Loading your profile...</p> : null}
 
       {profile ? (
-        <>
-          <section className="admin-panel profile-panel" aria-labelledby="profile-account-heading">
-            <h2 className="panel-title" id="profile-account-heading">Account details</h2>
+        <div className={`profile-workspace${student ? " has-student" : ""}`}>
+          <section className="admin-panel profile-panel profile-account-panel" aria-labelledby="profile-account-heading">
+            <header className="profile-identity">
+              <span className="profile-identity-avatar" aria-hidden="true">{profile.fullName?.trim().split(/\s+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join("") || <UiIcon name="profile" size={25} />}</span>
+              <div><p className="profile-section-note">{ROLE_LABELS[profile.role] || profile.role} account</p>
+                <h2 className="panel-title" id="profile-account-heading">Account details</h2></div>
+            </header>
             <dl className="profile-grid">
               <ProfileField label="Full name" value={profile.fullName} />
               <ProfileField label="GUC email" value={profile.email} />
@@ -103,8 +133,10 @@ export default function ProfilePage() {
             </dl>
           </section>
 
+          <AccountActions role={profile.role} />
+
           {student ? (
-            <section className="admin-panel profile-panel" aria-labelledby="profile-student-heading">
+            <section className="admin-panel profile-panel profile-student-panel" aria-labelledby="profile-student-heading">
               <h2 className="panel-title" id="profile-student-heading">Student details</h2>
               <dl className="profile-grid">
                 <ProfileField label="Student ID" value={student.studentId} />
@@ -128,7 +160,7 @@ export default function ProfilePage() {
             </section>
           ) : null}
           {profile.role === "STUDENT" && student && <CalendarConnectionPanel />}
-        </>
+        </div>
       ) : null}
     </AppPageShell>
   );

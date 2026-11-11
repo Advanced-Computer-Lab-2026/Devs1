@@ -1,0 +1,72 @@
+/* One compact, recognisable filter control at the edge of its result toolbar. */
+.filter-panel.filter-panel-compact > .filter-trigger.filter-trigger-icon {
+  position: relative;
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 50%;
+  background: var(--ui-panel);
+  color: var(--ui-soft);
+  cursor: pointer;
+  overflow: visible;
+  transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.filter-panel.filter-panel-compact > .filter-trigger:is(:hover,:focus-visible),
+.filter-panel.filter-panel-compact[open] > .filter-trigger {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent) 9%, transparent);
+}
+.filter-panel.filter-panel-compact .filter-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border: 2px solid var(--ui-panel);
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+}
+.filter-trigger-tooltip {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 9px);
+  z-index: 40;
+  width: max-content;
+  max-width: 220px;
+  padding: 6px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-text);
+  color: var(--ui-panel);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 500;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 120ms ease, visibility 120ms ease;
+}
+.filter-panel:not([open]) > .filter-trigger:focus-visible .filter-trigger-tooltip { opacity: 1; visibility: visible; }
+.filter-panel.filter-panel-narrow .filter-popover .filter-row { grid-template-columns: minmax(0,1fr); }
+@media (min-width: 781px) {
+  .filter-panel.filter-panel-narrow > .filter-popover { width: min(340px, calc(100vw - 52px)); }
+}
+@media (hover: hover) {
+  .filter-panel:not([open]) > .filter-trigger:hover .filter-trigger-tooltip { opacity: 1; visibility: visible; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-panel.filter-panel-compact > .filter-trigger.filter-trigger-icon,
+  .filter-trigger-tooltip { transition: none; }
+}

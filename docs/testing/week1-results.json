@@ -1,6 +1,6 @@
 {
-  "executedAt": "2026-11-09T03:30:32.773Z",
-  "database": "devs1_week1_test_1794195027906",
+  "executedAt": "2026-11-10T02:59:07.694Z",
+  "database": "devs1_week1_test_1794279543370",
   "scope": [
     35,
     36,
@@ -722,14 +722,14 @@
     }
   ],
   "requests": {
-    "swap": "6af13e574d60a82dcfe10ebb",
+    "swap": "6af2887a4da7ff34f676fac9",
     "winner": "swap-b",
-    "withdraw": "6af13e574d60a82dcfe10ec4",
-    "expired": "6af13e584d60a82dcfe10eca",
-    "extra": "6af13e584d60a82dcfe10ed5",
-    "repeat": "6af13e584d60a82dcfe10ed7",
-    "graduate": "6af13e584d60a82dcfe10ed9",
-    "reject": "6af13e584d60a82dcfe10edc"
+    "withdraw": "6af2887b4da7ff34f676fad4",
+    "expired": "6af2887b4da7ff34f676fada",
+    "extra": "6af2887b4da7ff34f676fae7",
+    "repeat": "6af2887b4da7ff34f676fae9",
+    "graduate": "6af2887b4da7ff34f676faeb",
+    "reject": "6af2887b4da7ff34f676faee"
   },
   "results": [
     {
@@ -1048,6 +1048,12 @@
         },
         {
           "actor": "swap-a",
+          "method": "GET",
+          "route": "/notifications",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
           "method": "POST",
           "route": "/schedules/me/swap-requests",
           "status": 409,
@@ -1125,42 +1131,42 @@
         {
           "actor": "swap-a",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 400,
           "message": "You cannot complete your own swap request."
         },
         {
           "actor": "swap-same",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 403,
           "message": "Your exact lecture, tutorial and lab schedule was not selected for this request."
         },
         {
           "actor": "swap-mismatch",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 409,
           "message": "The students' registered course-code sets no longer match exactly."
         },
         {
           "actor": "swap-draft",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 409,
           "message": "Both students must still have processed standard schedules in this term."
         },
         {
           "actor": "swap-old",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 409,
           "message": "Both students must still have processed standard schedules in this term."
         },
         {
           "actor": "swap-b",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 409,
           "message": "Both students must still have processed standard schedules in this term."
         }
@@ -1175,7 +1181,7 @@
         {
           "actor": "swap-b",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 500,
           "message": "Unable to complete the swap request."
         }
@@ -1190,21 +1196,21 @@
         {
           "actor": "swap-b",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 409,
           "message": "The requester's course or component assignments changed after the request was submitted."
         },
         {
           "actor": "swap-b",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 409,
           "message": "Both students must still have processed standard schedules in this term."
         },
         {
           "actor": "swap-b",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 409,
           "message": "This request does not belong to the active academic term."
         }
@@ -1217,22 +1223,22 @@
       "status": "PASS",
       "actual": [
         {
+          "actor": "swap-c",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
+          "status": 409,
+          "message": "This swap request is completed and cannot be completed."
+        },
+        {
           "actor": "swap-b",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 200
         },
         {
           "actor": "swap-c",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
-          "status": 409,
-          "message": "This swap request is completed and cannot be completed."
-        },
-        {
-          "actor": "swap-c",
-          "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb/complete",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9/complete",
           "status": 409,
           "message": "This swap request is completed and cannot be completed."
         }
@@ -1260,6 +1266,18 @@
           "actor": "swap-a",
           "method": "GET",
           "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-b",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/notifications",
           "status": 200
         },
         {
@@ -1291,27 +1309,27 @@
         {
           "actor": "swap-same",
           "method": "DELETE",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ec4",
+          "route": "/schedules/me/swap-requests/6af2887b4da7ff34f676fad4",
           "status": 404,
           "message": "No open swap request belonging to you was found for the active term."
         },
         {
           "actor": "swap-a",
           "method": "DELETE",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ec4",
+          "route": "/schedules/me/swap-requests/6af2887b4da7ff34f676fad4",
           "status": 200
         },
         {
           "actor": "swap-a",
           "method": "DELETE",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ec4",
+          "route": "/schedules/me/swap-requests/6af2887b4da7ff34f676fad4",
           "status": 404,
           "message": "No open swap request belonging to you was found for the active term."
         },
         {
           "actor": "swap-a",
           "method": "DELETE",
-          "route": "/schedules/me/swap-requests/6af13e574d60a82dcfe10ebb",
+          "route": "/schedules/me/swap-requests/6af2887a4da7ff34f676fac9",
           "status": 404,
           "message": "No open swap request belonging to you was found for the active term."
         },
@@ -1346,14 +1364,14 @@
         {
           "actor": "swap-same",
           "method": "POST",
-          "route": "/schedules/me/swap-requests/6af13e584d60a82dcfe10eca/complete",
+          "route": "/schedules/me/swap-requests/6af2887b4da7ff34f676fada/complete",
           "status": 403,
           "message": "The whole-schedule swap deadline has passed; the request has expired."
         },
         {
           "actor": "swap-a",
           "method": "DELETE",
-          "route": "/schedules/me/swap-requests/6af13e584d60a82dcfe10eca",
+          "route": "/schedules/me/swap-requests/6af2887b4da7ff34f676fada",
           "status": 404,
           "message": "No open swap request belonging to you was found for the active term."
         },
@@ -1361,6 +1379,57 @@
           "actor": "swap-a",
           "method": "GET",
           "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-groups",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "key": "35-39-EXTEND",
+      "title": "Extending the deadline restores the latest expired request",
+      "expected": "OPEN with cleared expiredAt; duplicate submission rejected; terminal requests unchanged",
+      "status": "PASS",
+      "actual": [
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-b",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests/open",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "POST",
+          "route": "/schedules/me/swap-requests",
+          "status": 409,
+          "message": "You already have an active whole-schedule swap request."
+        },
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "GET",
+          "route": "/schedules/me/swap-requests",
+          "status": 200
+        },
+        {
+          "actor": "swap-a",
+          "method": "DELETE",
+          "route": "/schedules/me/swap-requests/6af2887b4da7ff34f676fada",
           "status": 200
         }
       ]
@@ -1670,106 +1739,14 @@
       "key": "86-FILTER",
       "title": "Advisor/decision/option/status filters individually and combined",
       "expected": "Only matching records; empty combinations return zero",
-      "status": "PASS",
+      "status": "FAIL",
+      "error": "The expression evaluated to a falsy value:\n\n  assert.ok(data.requests.length)\n",
       "actual": [
         {
           "actor": "coordinator",
           "method": "GET",
           "route": "/coordinator/extra-hours-requests?requestingAdvisor=week1.advisor2%40guc.edu.eg",
           "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?decisionStatus=REJECTED",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementOption=NOT_SELECTED",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementOption=WALLET",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementOption=GATEWAY",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementOption=DEFERRED",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementStatus=NONE",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementStatus=AWAITING_PAYMENT_CHOICE",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementStatus=PAID",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementStatus=FAILED",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?settlementStatus=DEFERRED_TO_NEXT_INSTALLMENT",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?requestingAdvisor=week1.advisor%40guc.edu.eg&decisionStatus=APPROVED&settlementOption=WALLET&settlementStatus=PAID",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?decisionStatus=REJECTED&settlementStatus=PAID",
-          "status": 200
-        },
-        {
-          "actor": "coordinator",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests?decisionStatus=INVALID",
-          "status": 400,
-          "message": "Invalid request."
-        },
-        {
-          "actor": "advisor",
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests",
-          "status": 403,
-          "message": "Access denied. Requires one of the following roles: COORDINATOR."
-        },
-        {
-          "actor": null,
-          "method": "GET",
-          "route": "/coordinator/extra-hours-requests",
-          "status": 401,
-          "message": "Authentication required."
         }
       ]
     },
@@ -1782,49 +1759,49 @@
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 400,
           "message": "Invalid request."
         },
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 400,
           "message": "Invalid request."
         },
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 400,
           "message": "Invalid request."
         },
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 400,
           "message": "Invalid request."
         },
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 400,
           "message": "Invalid request."
         },
         {
           "actor": "advisor",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 403,
           "message": "Access denied. Requires one of the following roles: COORDINATOR."
         },
         {
           "actor": null,
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 401,
           "message": "Authentication required."
         },
@@ -1853,7 +1830,7 @@
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 409,
           "message": "This request does not satisfy the extra-hours eligibility rules and cannot be approved."
         }
@@ -1868,14 +1845,14 @@
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 200,
           "message": "Extra-hours request approved and made available for the student to settle."
         },
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed5/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676fae7/decision",
           "status": 409,
           "message": "This request has already been decided or withdrawn."
         }
@@ -1897,7 +1874,7 @@
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10edc/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676faee/decision",
           "status": 200,
           "message": "Extra-hours request rejected."
         },
@@ -1914,12 +1891,12 @@
       "title": "Approval rechecks graduation eligibility after accepted plan is withdrawn",
       "expected": "409: no accepted graduation plan remains, so 34 exceeds the 33-hour limit",
       "status": "FAIL",
-      "error": "{\"message\":\"Extra-hours request approved and made available for the student to settle.\",\"decision\":{\"requestId\":\"6af13e584d60a82dcfe10ed9\",\"status\":\"APPROVED\",\"responseNote\":\"Week1 stale graduation eligibility check\",\"settlementStatus\":\"AWAITING_PAYMENT_CHOICE\",\"decidedAt\":\"2026-11-09T03:30:32.713Z\"}}\n\n200 !== 409\n",
+      "error": "{\"message\":\"Extra-hours request approved and made available for the student to settle.\",\"decision\":{\"requestId\":\"6af2887b4da7ff34f676faeb\",\"status\":\"APPROVED\",\"responseNote\":\"Week1 stale graduation eligibility check\",\"settlementStatus\":\"AWAITING_PAYMENT_CHOICE\",\"decidedAt\":\"2026-11-10T02:59:07.637Z\"}}\n\n200 !== 409\n",
       "actual": [
         {
           "actor": "coordinator",
           "method": "PATCH",
-          "route": "/coordinator/extra-hours-requests/6af13e584d60a82dcfe10ed9/decision",
+          "route": "/coordinator/extra-hours-requests/6af2887b4da7ff34f676faeb/decision",
           "status": 200,
           "message": "Extra-hours request approved and made available for the student to settle."
         }
@@ -1934,7 +1911,7 @@
         {
           "actor": "extra",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 200,
           "message": "Your settlement choice has been saved. The request remains awaiting confirmation."
         },
@@ -1947,7 +1924,7 @@
         {
           "actor": "extra",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 200,
           "message": "Your settlement choice has been saved. The request remains awaiting confirmation."
         },
@@ -1968,42 +1945,42 @@
         {
           "actor": "reject",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 404,
           "message": "Extra-hours request not found."
         },
         {
           "actor": "repeat",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed7/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae9/settlement-choice",
           "status": 409,
           "message": "This request is no longer awaiting a settlement choice."
         },
         {
           "actor": "reject",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10edc/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676faee/settlement-choice",
           "status": 409,
           "message": "This request is no longer awaiting a settlement choice."
         },
         {
           "actor": "extra",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 400,
           "message": "Invalid request."
         },
         {
           "actor": "extra",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 400,
           "message": "Invalid request."
         },
         {
           "actor": "extra",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 400,
           "message": "Invalid request."
         },
@@ -2017,21 +1994,21 @@
         {
           "actor": "advisor",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 403,
           "message": "Access denied. Requires one of the following roles: STUDENT."
         },
         {
           "actor": "swap-a",
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 403,
           "message": "Extra-hours settlement choices are available to Advising Students only."
         },
         {
           "actor": null,
           "method": "PATCH",
-          "route": "/advising-students/me/extra-hours-requests/6af13e584d60a82dcfe10ed5/settlement-choice",
+          "route": "/advising-students/me/extra-hours-requests/6af2887b4da7ff34f676fae7/settlement-choice",
           "status": 401,
           "message": "Authentication required."
         }

@@ -1,5 +1,49 @@
 /* Requirement 57: Scheduling Preferences Styling */
 
+.preferences-context { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr); gap: 12px 20px; margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--ui-line); border-radius: 16px; background: var(--ui-panel); }
+.preferences-context dt { margin-bottom: 4px; color: var(--ui-muted); font-size: 12px; }
+.preferences-context dd { margin: 0; color: var(--ui-text); font-size: 14px; font-weight: 600; line-height: 1.5; }
+.preferences-context-updated { display: block; color: var(--ui-muted); font-size: 12px; font-weight: 400; }
+.preferences-context :is(.deadline-open-tag,.deadline-passed-tag) { margin-left: 4px; background: var(--ui-accent-soft); color: var(--ui-accent); text-transform: none; letter-spacing: 0; font: 600 11px "Segoe UI",sans-serif; }
+.preferences-context .deadline-passed-tag { background: var(--ui-panel-raised); color: var(--ui-danger); }
+.preferences-count { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; min-height: 26px; padding: 0 6px; border-radius: 8px; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 13px; vertical-align: middle; }
+.workspace-frame .preferences-workspace .preferences-form .admin-panel { margin: 0 0 14px; padding: 18px; }
+.preferences-workspace .preferences-form .panel-header { margin-bottom: 14px; }
+.preferences-workspace .preferences-form .section-meta { max-width: 72ch; line-height: 1.5; }
+.preferences-workspace .empty-prefs-box { padding: 16px; }
+.preferences-workspace .empty-prefs-box > .admin-hint { margin: 0; line-height: 1.5; }
+.preferences-workspace .prefs-items-list { margin-top: 0; gap: 10px; }
+.preferences-workspace .pref-card-row { padding: 12px 14px; background: var(--ui-panel-raised); }
+.preferences-workspace .pref-card-body { min-width: 0; grid-template-columns: minmax(140px,.65fr) minmax(0,1fr); }
+.preferences-workspace .pref-row-actions { flex-direction: row; }
+.preferences-workspace :is(.reorder-btn,.remove-pref-btn) { width: 44px; height: 44px; }
+.preferences-workspace .reorder-btn { background: var(--ui-panel); color: var(--ui-text); }
+.preferences-workspace .remove-pref-btn { background: var(--ui-panel); color: var(--ui-danger); border-color: var(--ui-line); }
+.preferences-workspace .remove-pref-btn:hover { background: var(--ui-panel-raised); border-color: var(--ui-danger); }
+.preferences-staff-help { margin: 0 0 14px; font-size: 13px; }
+.preferences-staff-help > summary { display: flex; align-items: center; width: fit-content; min-height: 44px; color: var(--ui-accent); cursor: pointer; }
+.preferences-staff-help > p { margin-top: 8px; }
+.preference-finalize-panel { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 16px; align-items: start; }
+.preference-note-disclosure { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+.preference-note-disclosure > summary { width: fit-content; max-width: calc(100% - 300px); min-height: 44px; padding-top: 10px; color: var(--ui-text); cursor: pointer; font-size: 14px; font-weight: 600; line-height: 1.5; }
+.preference-note-summary { margin-left: 10px; color: var(--ui-muted); font-size: 13px; font-weight: 400; }
+.preference-note-content { margin-top: 12px; }
+.preference-note-content > .section-meta { margin: 0 0 12px; }
+.preference-submit-button { grid-column: 2; grid-row: 1; align-self: start; white-space: nowrap; }
+.preference-readonly-note { grid-column: 1 / -1; margin: 10px 0 0; }
+.preference-finalize-panel:not(:has(.preference-submit-button)) .preference-note-disclosure > summary { max-width: 100%; }
+@media (max-width: 650px) {
+  .preferences-context { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .preferences-context > div { display: grid; grid-template-columns: minmax(100px,.6fr) minmax(0,1fr); gap: 10px; }
+  .preferences-context dt { margin: 0; }
+  .workspace-frame .preferences-workspace .preferences-form .admin-panel { padding: 16px; }
+  .preference-finalize-panel { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .preference-note-disclosure > summary { max-width: 100%; padding-top: 0; }
+  .preference-note-summary { display: block; margin: 2px 0 0 14px; }
+  .preference-submit-button { grid-column: 1; grid-row: 2; justify-self: end; max-width: 100%; white-space: normal; }
+}
+@media (max-width: 820px) { .preferences-workspace .pref-card-body { grid-template-columns: minmax(0,1fr); } }
+
 .deadline-open-tag {
   display: inline-block;
   padding: 2px 8px;
@@ -110,7 +154,7 @@
   background: var(--surface, var(--canvas));
   border: 1px solid var(--ui-line);
   border-radius: 8px;
-  transition: all 180ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .pref-card-row:hover {
@@ -281,7 +325,7 @@
   color: var(--text-primary);
   font: 700 13px sans-serif;
   cursor: pointer;
-  transition: all 150ms ease;
+  transition: border-color 150ms ease;
 }
 
 .reorder-btn:hover:not(:disabled) {
@@ -307,7 +351,7 @@
   color: #ef4444;
   font: 700 13px sans-serif;
   cursor: pointer;
-  transition: all 150ms ease;
+  transition: border-color 150ms ease;
 }
 
 .remove-pref-btn:hover {
@@ -347,12 +391,6 @@
   font: 11px "Avenir Next", "Trebuchet MS", sans-serif;
   color: var(--muted);
   text-align: right;
-}
-
-.pref-form-bottom-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
 }
 
 /* Responsive */

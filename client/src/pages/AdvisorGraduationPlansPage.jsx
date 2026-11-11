@@ -64,7 +64,7 @@ function SubmittedPlanTable({ plans }) {
         <td><strong className="advisor-plans-name">{plan.studentName}</strong></td>
         <td className="advisor-plans-date" title={formatDateTime(plan.submittedAt || plan.updatedAt)}>{formatRelative(plan.submittedAt || plan.updatedAt)}</td>
         <td><span className={`advisor-plan-status is-${statusClass(plan.status)}`}>{statusText(plan.status)}</span></td>
-        <td><Link className="advisor-plan-view-button" to={`/advising/graduation-plans/${encodeURIComponent(plan.id)}`}>View</Link></td>
+        <td><Link className="advisor-plan-view-button" to={`/advising/graduation-plans/${encodeURIComponent(plan.id)}`}>Details</Link></td>
       </tr>)}</tbody>
     </table>
   </div>;
@@ -76,13 +76,18 @@ export default function AdvisorGraduationPlansPage() {
   const [feedback, setFeedback] = useState({ text: "", type: "" });
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   const loadPlans = useCallback(() => getMyAdvisorGraduationPlans()
-    .then(({ data }) => { setData(data); setFeedback({ text: "", type: "" }); })
-    .catch(error => setFeedback({ text: getApiErrorMessage(error, "Unable to load your graduation plans."), type: "error" }))
-    .finally(() => setLoading(false)), []);
+    .then(({ data }) => { setData(data); setLoadError(""); }), []);
 
-  useEffect(() => { loadPlans(); }, [loadPlans]);
+  useEffect(() => {
+    let cancelled = false;
+    loadPlans().catch(error => { if (!cancelled) setLoadError(getApiErrorMessage(error, "Unable to load your graduation plans.")); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [loadPlans, attempt]);
 
   const confirmDelete = async () => {
     if (!pendingDelete || deleting) return;
@@ -91,8 +96,11 @@ export default function AdvisorGraduationPlansPage() {
     try {
       const response = await deleteMyDraftGraduationPlan(pendingDelete.id);
       setFeedback({ text: response.data.message, type: "success" });
+      setData(current => ({ ...current, students: current.students.map(student => student.draft?.id === pendingDelete.id ? { ...student, draft: null } : student) }));
       setPendingDelete(null);
-      await loadPlans();
+      try { await loadPlans(); } catch (error) {
+        setLoadError(getApiErrorMessage(error, "The draft was deleted, but the latest list could not be loaded."));
+      }
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to delete the draft."), type: "error" });
     } finally {
@@ -109,21 +117,22 @@ export default function AdvisorGraduationPlansPage() {
       wide
     >
       {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading your graduation plans…</p> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading your graduation plans…</p> : null}
+      {loadError ? <div className="feedback feedback-error" role="alert"><p>{loadError}</p><button className="secondary-button" type="button" onClick={() => { setLoading(true); setLoadError(""); setAttempt(value => value + 1); }}>Retry graduation plans</button></div> : null}
       <div className="advisor-plans-grid" aria-busy={loading}>
         <section className="admin-panel advisor-plans-panel" aria-labelledby="advisor-drafts-heading">
           <header className="advisor-plans-panel-heading">
             <div><h2 id="advisor-drafts-heading">Unsubmitted plans</h2><p>Advising students and their draft status</p></div>
             <span className="advisor-plans-count">{data.students.length}</span>
           </header>
-          <StudentTable students={data.students} onDelete={setPendingDelete} />
+          {!loading && !loadError ? <StudentTable students={data.students} onDelete={setPendingDelete} /> : null}
         </section>
         <section className="admin-panel advisor-plans-panel" aria-labelledby="advisor-submitted-heading">
           <header className="advisor-plans-panel-heading">
             <div><h2 id="advisor-submitted-heading">Submitted plans</h2><p>Plans sent for Coordinator review</p></div>
             <span className="advisor-plans-count">{data.submitted.length}</span>
           </header>
-          <SubmittedPlanTable plans={data.submitted} />
+          {!loading && !loadError ? <SubmittedPlanTable plans={data.submitted} /> : null}
         </section>
       </div>
     </AppPageShell>

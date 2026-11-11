@@ -162,7 +162,12 @@ async function input(selector, value) {
   await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); const set = Object.getOwnPropertyDescriptor(el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype, 'value').set; set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await sleep(120);
 }
-async function viewport(width, height = 1000) { await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); }
+async function viewport(width, height = 1000) {
+  await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  // Responsive row fitting runs after layout. Check the painted viewport,
+  // rather than the old row count immediately after the protocol response.
+  await evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+}
 async function screenshot(name) {
   if (process.argv.includes("--no-screenshots")) return;
   if (process.argv.includes("--review-captures") && !["admin-compact-light", "coordinator-home-compact-light", "advisor-home-compact-light", "student-compact-light", "return-catalogue-light", "return-mobile", "templates-compact-light", "templates-compact-dark", "templates-compact-mobile", "membership-compact-light", "membership-compact-dark", "membership-compact-mobile", "coordinator-home-filled-light", "coordinator-home-filled-large", "extra-hours-collapsed-light", "extra-hours-expanded-light"].includes(name)) return;
@@ -269,7 +274,8 @@ try {
   await click(".theme-switch"); await screenshot("admin-dark");
   await check("Admin overview restores real offering tables without a left sidebar or self-return", async () => {
     assert.equal(await evaluate("location.pathname"), "/home");
-    assert.equal(await evaluate("document.querySelector('.admin-overview-table tbody').rows.length"), 3);
+    const count = await evaluate("document.querySelector('.admin-overview-table tbody').rows.length");
+    assert(count >= 3 && count <= 5, `Offering preview adapts to available height: ${count}`);
     assert.equal(await evaluate("document.querySelectorAll('.workspace-sidebar').length"), 0);
     assert.equal(await evaluate("document.querySelectorAll('.page-back-button').length"), 0);
   });
@@ -318,9 +324,22 @@ try {
     await click(".notification-popover > button");
     assert.equal(await evaluate("document.querySelectorAll('.notification-preview-list').length"), 0);
   });
+  await check("Administrator draft shortcut opens the existing offering list filtered to drafts", async () => {
+    await load("ADMINISTRATOR", "/home"); await ready(".admin-draft-shortcut a");
+    await click(".admin-draft-shortcut a"); await ready(".offerings-table tbody tr");
+    assert.equal(await evaluate("document.querySelector('select[name=publicationStatus]').value"), "DRAFT");
+    assert.equal(await evaluate("document.querySelectorAll('.offerings-table tbody tr').length"), 2);
+    assert.equal(await evaluate("document.querySelector('#offering-preview').hidden"), true);
+  });
   await load("ADMINISTRATOR", "/admin/course-offerings");
   await ready(".offerings-table");
   await screenshot("offerings-light");
+  await check("Offering results use the full width until Details is requested", async () => {
+    const geometry = await evaluate("(() => { const workbench=document.querySelector('.offering-workbench').getBoundingClientRect(); const results=document.querySelector('.offering-results-surface').getBoundingClientRect(); return {width:workbench.width,results:results.width,hidden:document.querySelector('#offering-preview').hidden}; })()");
+    assert(geometry.hidden, JSON.stringify(geometry));
+    assert(Math.abs(geometry.width - geometry.results) < 2, JSON.stringify(geometry));
+    assert.equal(await evaluate("document.querySelectorAll('.offering-preview-empty').length"), 0);
+  });
   await check("Offering search reduces results and exposes a recoverable empty state", async () => {
     await input('input[type="search"]', "Software");
     assert.equal(await evaluate("document.querySelectorAll('.offerings-table tbody tr').length"), 1);
@@ -341,11 +360,13 @@ try {
   await check("Offering Details previews the selected course without losing search and Escape restores focus", async () => {
     await input("#offering-search", "Software"); await ready(".offering-preview-button");
     await click(".offering-preview-button"); await ready("#offering-preview-title");
+    assert.equal(await evaluate("document.querySelector('#offering-preview').hidden"), false);
     assert.match(await evaluate("document.querySelector('.offering-preview-name').textContent"), /Software Engineering/);
     assert.equal(await evaluate("document.querySelector('#offering-search').value"), "Software");
     await screenshot("offering-search-preview-light");
     await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(120);
     assert(await evaluate("document.activeElement.classList.contains('offering-preview-button')"));
+    assert.equal(await evaluate("document.querySelector('#offering-preview').hidden"), true);
     await click(".offering-search-input > button");
     assert.equal(await evaluate("document.querySelector('#offering-search').value"), "");
   });
@@ -358,6 +379,18 @@ try {
     assert(await evaluate("document.querySelector('.filter-popover').getBoundingClientRect().right <= innerWidth"));
   });
   await screenshot("offerings-filters-mobile");
+  await check("Offering preview opens on demand on mobile and closing restores the full-width list", async () => {
+    await click(".filter-popover-footer button");
+    await input("#offering-search", "Software"); await click(".offering-preview-button"); await ready("#offering-preview-title");
+    assert.equal(await evaluate("document.querySelector('#offering-preview').hidden"), false);
+    assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+    await click(".theme-switch");
+    assert.equal(await evaluate("document.documentElement.dataset.theme"), "dark");
+    await click('.offering-preview-top button');
+    assert.equal(await evaluate("document.querySelector('#offering-preview').hidden"), true);
+    assert.equal(await evaluate("document.querySelector('#offering-search').value"), "Software");
+    assert(await evaluate("document.activeElement.classList.contains('offering-preview-button')"));
+  });
   await load("COORDINATOR", "/coordinator/students"); await ready(".coordinator-table tbody tr");
   await screenshot("coordinator-students-light");
   await check("Coordinator sees both student types under one navigation destination", async () => {
@@ -704,7 +737,9 @@ try {
       await click(".filter-trigger"); await input(".filter-popover select", oldTerm._id); await click(".filter-popover-footer button");
       for (let count = 0; count < 30 && !filterRequests.some(url => url.pathname.endsWith("/bachelor-offerings") && url.searchParams.get("academicTerm") === oldTerm._id); count++) await sleep(50);
       assert(filterRequests.some(url => url.pathname.endsWith("/bachelor-offerings") && url.searchParams.get("academicTerm") === oldTerm._id));
-      assert.match(await evaluate("document.querySelector('.directory-toolbar').textContent"), /2025\/2026/);
+      assert.equal(await evaluate("document.querySelectorAll('.directory-toolbar').length"), 0);
+      assert.match(await evaluate("document.querySelector('.bachelor-offerings-heading .panel-title').textContent"), /2025\/2026/);
+      assert(await evaluate("Boolean(document.querySelector('.bachelor-offerings-heading .filter-trigger'))"));
     });
     unavailableFeatureFixtures = true;
     const planId = "111111111111111111111111";

@@ -5,9 +5,54 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Student = require("../models/Student");
 const User = require("../models/User");
 const { notifyStudentOnExtraHoursDecision } = require("./notificationService");
+const { graduatingWithinOneYear } = require("./graduationEligibilityService");
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+
+const decisionPriority = (request) => {
+  if (request.requestStatus !== "OPEN") return 2;
+  if (request.decisionStatus === "APPROVED") return 0;
+  if (request.decisionStatus === "PENDING") return 1;
+  return 2;
+};
+
+// Keep one active approved or pending request for each student, term and course.
+// A whole request is hidden only when every course in it is already covered by
+// earlier retained requests, so unique courses in multi-course requests remain visible.
+const findFullyCoveredDuplicateRequestIds = (requests) => {
+  const groups = new Map();
+  for (const request of requests) {
+    if (!request.student || !request.academicTerm) continue;
+    const key = `${request.student}:${request.academicTerm}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(request);
+  }
+
+  const duplicateIds = [];
+  for (const group of groups.values()) {
+    group.sort((left, right) => decisionPriority(left) - decisionPriority(right) ||
+      new Date(left.submittedAt || 0) - new Date(right.submittedAt || 0) ||
+      String(left._id).localeCompare(String(right._id)));
+
+    const coveredCourses = new Set();
+    for (const request of group) {
+      const courseIds = [...new Set((request.requestedItems || [])
+        .map((item) => item.course)
+        .filter(Boolean)
+        .map((course) => String(course).toLowerCase()))];
+
+      if (courseIds.length && courseIds.every((courseId) => coveredCourses.has(courseId))) {
+        duplicateIds.push(request._id);
+      }
+
+      if (decisionPriority(request) < 2) {
+        courseIds.forEach((courseId) => coveredCourses.add(courseId));
+      }
+    }
+  }
+  return duplicateIds;
+};
 
 // Requirements 85-86: apply student search and request filters before loading display data.
 const getExtraHoursRequests = async (filters = {}) => {
@@ -45,6 +90,14 @@ const getExtraHoursRequests = async (filters = {}) => {
   }
 
   if (filters.settlementStatus) query.settlementStatus = filters.settlementStatus;
+
+  // Apply duplicate suppression before the coordinator's filters. Otherwise a
+  // status filter could hide the retained request and expose its duplicate.
+  const duplicateCandidates = await ExtraHoursRequest.find({
+    requestStatus: { $in: ["OPEN", "WITHDRAWN"] },
+  }).select("_id student academicTerm requestedItems.course decisionStatus requestStatus submittedAt").lean();
+  const duplicateIds = findFullyCoveredDuplicateRequestIds(duplicateCandidates);
+  if (duplicateIds.length) query._id = { $nin: duplicateIds };
 
   const rows = await ExtraHoursRequest.find(query)
     .sort({ submittedAt: -1, _id: -1 })
@@ -145,6 +198,12 @@ const verifyExtraHoursRequestForApproval = async (request, session) => {
       request.totalAllowedCreditHours > expectedMaximum || request.totalAllowedCreditHours > 34 ||
       request.totalAllowedCreditHours !== Math.max(standardAllowance + request.totalRequestedHours, snapshot.resultingCreditHours)) {
     throw httpError(409, "The stored eligibility details do not satisfy the extra-hours credit limits.");
+  }
+  const ordinaryMaximum = Math.min(34, standardAllowance + 3);
+  if (!bachelor && snapshot.graduatingWithinOneYear &&
+      (snapshot.resultingCreditHours > ordinaryMaximum || request.totalAllowedCreditHours > ordinaryMaximum) &&
+      !await graduatingWithinOneYear(request.student, new Date(), session)) {
+    throw httpError(409, "An accepted graduation plan confirming completion within one year is required to approve these extra hours. Reload the student's eligibility before deciding.");
   }
 
   const items = request.requestedItems || [];

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { listAcademicTerms, listCatalogueCourses } from "../api/catalogueApi";
 import {
   COURSE_OFFERING_REQUEST_TIMEOUT_MS,
@@ -1136,11 +1136,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           <button className="ghost-button action-button" type="button" onClick={onCancel}>
             Close
           </button>
-        ) : (
-          <Link className="ghost-button action-button" to="/admin/course-offerings">
-            Back to offerings
-          </Link>
-        )
+        ) : null
       }
     >
       {message ? (

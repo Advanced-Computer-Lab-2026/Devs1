@@ -666,7 +666,9 @@ const notifyStudentOnDeferredCharge = async ({
     recipient,
     type: "DEFERRED_CHARGE_RECORDED",
     title: "Deferred Charge Recorded",
-    message: `A deferred charge of ${amount} EUR has been added to your next installment${refStr}.`,
+    message: deferredChargeReference
+      ? `A deferred charge of EGP ${amount} has been added to your next installment${refStr}.`
+      : `A deferred charge of EGP ${amount} was recorded and will be added to your next installment when it is created.`,
     channels: ["IN_APP"],
     relatedEntity: recordId
       ? { entityType: "FinancialRecord", entityId: recordId }

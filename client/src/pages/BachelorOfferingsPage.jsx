@@ -145,21 +145,6 @@ export default function BachelorOfferingsPage() {
         </>
       )}
     >
-      <section className="directory-toolbar" aria-label="Bachelor offering filters">
-        <span className="section-meta">{term ? termLabel(term) : "No academic term selected"}</span>
-        <FilterPanel activeCount={termId ? 1 : 0}>
-        <div className="filter-row">
-          <label>
-            Academic term <span className="required-marker">*</span>
-            <select value={termId} onChange={(event) => { setTermId(event.target.value); setForm(null); setState((s) => ({ ...s, loading: true })); }}>
-              {terms.map((item) => <option key={item._id} value={item._id}>{termLabel(item)}</option>)}
-            </select>
-          </label>
-        </div>
-        </FilterPanel>
-        {!terms.length && !state.loading ? <p className="admin-hint">No Winter or Spring academic terms exist yet.</p> : null}
-      </section>
-
       {form ? (
         <section className="admin-panel bachelor-form-panel" aria-labelledby="offering-form-heading">
           <h2 className="panel-title" id="offering-form-heading">
@@ -224,14 +209,27 @@ export default function BachelorOfferingsPage() {
         </section>
       ) : null}
 
-      <section className="admin-panel">
-        <div className="panel-header">
+      <section className="admin-panel bachelor-offerings-results" aria-busy={state.loading}>
+        <div className="panel-header bachelor-offerings-heading">
           <h2 className="panel-title">{term ? termLabel(term) : "Offerings"}</h2>
-          <span className="section-meta">{state.offerings.length} offering{state.offerings.length === 1 ? "" : "s"}</span>
+          <div className="bachelor-offerings-controls">
+            <span className="section-meta" aria-live="polite">{state.loading ? "Loading…" : `${state.offerings.length} offering${state.offerings.length === 1 ? "" : "s"}`}</span>
+            <FilterPanel activeCount={termId ? 1 : 0} narrow>
+              <div className="filter-row">
+                <label>
+                  Academic term
+                  <select value={termId} onChange={(event) => { setTermId(event.target.value); setForm(null); setState((s) => ({ ...s, loading: true })); }}>
+                    {terms.map((item) => <option key={item._id} value={item._id}>{termLabel(item)}</option>)}
+                  </select>
+                </label>
+              </div>
+            </FilterPanel>
+          </div>
         </div>
         {feedback ? <p className="admin-hint" role="status">{feedback}</p> : null}
         {state.loading ? <p className="admin-hint loading-indicator">Loading bachelor offerings...</p> : null}
         {state.message ? <p className="eligible-courses-error" role="alert">{state.message}</p> : null}
+        {!terms.length && !state.loading && !state.message ? <p className="admin-hint">No Winter or Spring academic terms exist yet.</p> : null}
         {!state.loading && !state.message && termId && state.offerings.length === 0 ? (
           <p className="admin-hint">No bachelor projects are offered in this term yet.</p>
         ) : null}

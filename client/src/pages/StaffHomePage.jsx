@@ -6,6 +6,7 @@ import { getApiErrorMessage } from "../api/authApi";
 import { useAuth } from "../context/useAuth";
 import WorkspaceWelcome, { WorkspaceQuickAccess } from "../components/WorkspaceWelcome";
 import UiIcon from "../components/UiIcon";
+import useOverviewRowLimit from "../components/useOverviewRowLimit";
 
 const coordinatorLinks = [
   { label: "Pending work", to: "/coordinator/pending-work", icon: "requests" },
@@ -20,6 +21,45 @@ const advisorLinks = [
   { label: "Graduation plans", to: "/advising/graduation-plans", icon: "book" },
 ];
 
+function WorkflowStages({ rows, role, coordinator, filterOptions }) {
+  const disclosure = useRef(null);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 650px), (max-height: 680px)");
+    const adapt = () => { if (disclosure.current) disclosure.current.open = !media.matches; };
+    adapt();
+    media.addEventListener("change", adapt);
+    return () => media.removeEventListener("change", adapt);
+  }, []);
+  const groups = new Map();
+  for (const student of rows) {
+    const status = student.workflow?.status || "";
+    const label = student.workflow?.label || "Status unavailable";
+    const key = status || label;
+    const group = groups.get(key) || { status, label, count: 0, awaiting: 0 };
+    group.count += 1;
+    if (student.workflow?.waitingOn === role) group.awaiting += 1;
+    groups.set(key, group);
+  }
+  const ordered = [...groups.values()].sort((a, b) => b.awaiting - a.awaiting || b.count - a.count || a.label.localeCompare(b.label));
+  const others = ordered.slice(3).reduce((total, group) => total + group.count, 0);
+  const supported = filterOptions?.scheduleStatuses?.map(option => option.value) || [];
+  const destination = status => {
+    const params = new URLSearchParams(coordinator ? {} : { advisor: "me" });
+    if (status && (coordinator || supported.includes(status))) params.set(coordinator ? "workflowStatus" : "scheduleStatus", status);
+    const query = params.toString();
+    return `${coordinator ? "/coordinator/students" : "/advising/students"}${query ? `?${query}` : ""}`;
+  };
+  return <details className="staff-workflow-stages admin-overview-panel" ref={disclosure} open>
+    <summary><h2>Workflow stages</h2>{others > 0 ? <span className="staff-workflow-other" aria-label={`${others} student${others === 1 ? "" : "s"} in other stages`}>{others} other</span> : null}<UiIcon name="chevron" size={14} /></summary>
+    <ul>{ordered.slice(0, 3).map(group => <li key={group.status || group.label}>
+      <Link to={destination(group.status)} className={group.awaiting ? "is-awaiting-role" : undefined}
+        aria-label={`${group.label}: ${group.count} student${group.count === 1 ? "" : "s"}`}>
+        <span>{group.label}</span><strong>{group.count}</strong><UiIcon name="chevron" size={14} />
+      </Link>
+    </li>)}</ul>
+  </details>;
+}
+
 // An everyday overview. Full directories keep their search, filters and actions.
 export default function StaffHomePage() {
   const { user } = useAuth();
@@ -27,7 +67,6 @@ export default function StaffHomePage() {
   const directory = coordinator ? "/coordinator/students" : "/advising/students";
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const [rowLimit, setRowLimit] = useState(3);
   const table = useRef(null);
   const overview = useRef(null);
   const key = `${user.id}:${user.role}:${attempt}`;
@@ -36,7 +75,7 @@ export default function StaffHomePage() {
     const request = coordinator ? listCoordinatorStudents({}) : listAdvisingStudents({ advisor: "me" });
     request.then(({ data }) => {
       if (!Array.isArray(data.students)) throw new Error("Student records are unavailable. Please try again.");
-      if (!cancelled) setResult({ key, rows: data.students });
+      if (!cancelled) setResult({ key, rows: data.students, filterOptions: data.filterOptions });
     }).catch(error => {
       if (!cancelled) setResult({ key, error: getApiErrorMessage(error, "Unable to load student records.") });
     });
@@ -44,29 +83,7 @@ export default function StaffHomePage() {
   }, [coordinator, key]);
   const loading = result?.key !== key;
   const rows = !loading ? result?.rows || [] : [];
-  useEffect(() => {
-    if (loading || !rows.length) return undefined;
-    let cancelled = false;
-    const measure = () => {
-      const body = table.current?.tBodies[0];
-      const row = body?.rows[0];
-      if (cancelled || !row || !overview.current) return;
-      const footerHeight = document.querySelector(".workspace-footer")?.getBoundingClientRect().height || 42;
-      const outerPadding = parseFloat(getComputedStyle(document.querySelector(".app-root")).paddingBottom) || 0;
-      const bottomPadding = parseFloat(getComputedStyle(overview.current).paddingBottom) || 0;
-      const scroller = table.current.parentElement;
-      const scrollbarHeight = scroller.offsetHeight - scroller.clientHeight;
-      const remaining = innerHeight - (body.getBoundingClientRect().top + scrollY) - footerHeight - outerPadding - bottomPadding - scrollbarHeight - 4;
-      const availableRows = Math.max(1, Math.min(12, Math.floor(remaining / row.getBoundingClientRect().height)));
-      setRowLimit(current => current === availableRows ? current : availableRows);
-    };
-    const frame = requestAnimationFrame(measure);
-    const observer = new ResizeObserver(measure);
-    if (overview.current) observer.observe(overview.current);
-    window.addEventListener("resize", measure);
-    document.fonts?.ready.then(measure);
-    return () => { cancelled = true; cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("resize", measure); };
-  }, [loading, rows.length]);
+  const rowLimit = useOverviewRowLimit({ containerRef: overview, tableRef: table, recordCount: rows.length, enabled: !loading });
   const waiting = rows.filter(student => student.workflow?.waitingOn === user.role).length;
   const recent = [...rows].sort((a, b) => Number(b.workflow?.waitingOn === user.role) - Number(a.workflow?.waitingOn === user.role)
     || a.studentId.localeCompare(b.studentId)).slice(0, rowLimit);
@@ -75,7 +92,10 @@ export default function StaffHomePage() {
       title={coordinator ? "Your coordination workspace" : "Your advising workspace"}
       greeting={`Welcome back${user.fullName ? `, ${user.fullName}` : ""}`} />
     <div className="role-workspace-columns">
-      <WorkspaceQuickAccess links={coordinator ? coordinatorLinks : advisorLinks} />
+      <div className="staff-home-support">
+        <WorkspaceQuickAccess links={coordinator ? coordinatorLinks : advisorLinks} />
+        {!loading && !result.error && rows.length > 0 ? <WorkflowStages rows={rows} role={user.role} coordinator={coordinator} filterOptions={result.filterOptions} /> : null}
+      </div>
       <section className="admin-overview-panel role-workspace-primary" aria-labelledby="staff-home-students" aria-busy={loading}>
         <div className="admin-overview-section-heading"><h2 id="staff-home-students">{coordinator ? "Student workflow" : "My advising students"}</h2>
           <Link className="admin-overview-section-link" to={directory}>{coordinator ? "All students" : "All advising students"}<UiIcon name="arrow" size={16} /></Link>

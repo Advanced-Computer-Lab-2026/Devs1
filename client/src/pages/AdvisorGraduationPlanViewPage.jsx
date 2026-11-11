@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyAdvisorSubmittedPlan } from "../api/graduationPlanApi";
 import { decideCoordinatorGraduationPlan, getCoordinatorGraduationPlan } from "../api/coordinatorApi";
@@ -14,6 +14,7 @@ const hours = (value) => Number.isInteger(value) ? String(value) : Number(value 
 export default function AdvisorGraduationPlanViewPage() {
   const { planId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const isCoordinator = user?.role === "COORDINATOR";
   const [plan, setPlan] = useState(null);
@@ -25,6 +26,10 @@ export default function AdvisorGraduationPlanViewPage() {
   const [savingDecision, setSavingDecision] = useState(false);
   const decisionNoteInput = useRef(null);
   const completionHint = useRef(null);
+  const [attempt, setAttempt] = useState(0);
+  const listPath = isCoordinator ? "/coordinator/graduation-plans" : "/advising/graduation-plans";
+  const fromPlans = location.state?.fromPlans;
+  const returnPath = typeof fromPlans === "string" && (fromPlans === listPath || (fromPlans.startsWith(`${listPath}?`) && !fromPlans.includes("#"))) ? fromPlans : listPath;
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +38,7 @@ export default function AdvisorGraduationPlanViewPage() {
       .catch((error) => { if (!cancelled) setMessage(getApiErrorMessage(error, "Unable to load the submitted plan.")); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [planId, isCoordinator]);
+  }, [planId, isCoordinator, attempt]);
 
   const saveDecision = async (status) => {
     if (!plan || savingDecision || !isCoordinator || plan.status !== "SUBMITTED") return;
@@ -56,7 +61,7 @@ export default function AdvisorGraduationPlanViewPage() {
       setDecisionFeedback({ text: response.data.message, type: "success" });
       setDecisionNote("");
       if (status === "REJECTED") {
-        window.setTimeout(() => navigate("/coordinator/graduation-plans", { replace: true }), 900);
+        navigate(returnPath, { replace: true, state: { message: response.data.message } });
       }
     } catch (error) {
       setDecisionFeedback({ text: getApiErrorMessage(error, "Unable to save the plan decision."), type: "error" });
@@ -72,11 +77,11 @@ export default function AdvisorGraduationPlanViewPage() {
     <AppPageShell
       eyebrow="SUBMITTED GRADUATION PLAN"
       title={plan?.student?.fullName ? `${plan.student.fullName}'s plan.` : "Submitted plan."}
-      backTo={isCoordinator ? "/coordinator/graduation-plans" : "/advising/graduation-plans"}
+      backTo={returnPath}
       backLabel="All plans"
       wide
     >
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+      {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p><button className="secondary-button" type="button" onClick={() => { setLoading(true); setMessage(""); setAttempt(value => value + 1); }}>Retry submitted plan</button></div> : null}
       {decisionFeedback.text ? <p className={`feedback feedback-${decisionFeedback.type}`} role={decisionFeedback.type === "error" ? "alert" : "status"}>{decisionFeedback.text}</p> : null}
       {loading ? <p className="admin-hint loading-indicator">Loading submitted plan…</p> : null}
       {plan ? <>

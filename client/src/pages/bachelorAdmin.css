@@ -88,6 +88,15 @@
 .bachelor-status-published { background: #e6f6ef; color: #287e5e; }
 .bachelor-status-draft { background: #eef1f7; color: #5c6a86; }
 
+.bachelor-offerings-heading { gap: 16px; }
+.bachelor-offerings-heading .panel-title { min-width: 0; }
+.bachelor-offerings-controls { display: flex; align-items: center; gap: 16px; margin-left: auto; flex: none; }
+@media (max-width: 540px) {
+  .bachelor-offerings-heading { align-items: flex-start; }
+  .bachelor-offerings-controls { gap: 8px; }
+  .bachelor-offerings-controls .section-meta { max-width: 70px; text-align: right; }
+}
+
 @media (max-width: 720px) {
   .bachelor-form-wide { grid-column: 1 / -1; }
   .bachelor-meeting { grid-template-columns: 1fr; }

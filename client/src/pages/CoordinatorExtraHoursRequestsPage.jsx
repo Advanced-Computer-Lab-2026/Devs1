@@ -69,6 +69,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
   const [savingDecision, setSavingDecision] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
+  const debounceNextSearch = useRef(false);
   const dialogRef = useRef(null);
   const decisionNoteInput = useRef(null);
 
@@ -100,6 +101,8 @@ export default function CoordinatorExtraHoursRequestsPage() {
 
   useEffect(() => {
     const id = ++requestId.current;
+    const delay = debounceNextSearch.current ? 250 : 0;
+    debounceNextSearch.current = false;
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
@@ -117,12 +120,13 @@ export default function CoordinatorExtraHoursRequestsPage() {
       } finally {
         if (id === requestId.current) setLoading(false);
       }
-    }, filters.requestingAdvisor ? 250 : 0);
+    }, delay);
 
-    return () => window.clearTimeout(timer);
+    return () => { window.clearTimeout(timer); requestId.current += 1; };
   }, [filters, reloadKey]);
 
   const updateFilter = (event) => {
+    debounceNextSearch.current = event.target.name === "requestingAdvisor" && event.target.value !== "";
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
@@ -159,6 +163,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
       setFeedback({ type: "success", text: response.data.message });
       setDecisionRequest(null);
       setDecisionNote("");
+      debounceNextSearch.current = false;
       setReloadKey((current) => current + 1);
     } catch (error) {
       setFeedback({
@@ -194,7 +199,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
           />
         </label></div>
         <FilterPanel activeCount={[filters.decisionStatus, filters.settlementOption, filters.settlementStatus].filter(Boolean).length}
-          onReset={() => setFilters((current) => ({ ...initialFilters, requestingAdvisor: current.requestingAdvisor }))}>
+          onReset={() => { debounceNextSearch.current = false; setFilters((current) => ({ ...initialFilters, requestingAdvisor: current.requestingAdvisor })); }}>
         <div className="coordinator-filters">
         <label>
           Coordinator decision

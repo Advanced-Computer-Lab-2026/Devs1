@@ -1,0 +1,40 @@
+/* Work pages share one section rhythm; legacy panel margins must not add a
+   second gap after the heading/search bar. Dialogs and nested panels keep their
+   own layouts. */
+.workspace-v3 .admin-content > .admin-panel,
+.workspace-v3 .admin-content > form > .admin-panel { margin: 0 0 16px; }
+.workspace-v3 .admin-content > .admin-panel + .admin-panel,
+.workspace-v3 .admin-content > form > .admin-panel + .admin-panel { margin-top: 0; }
+.workspace-v3 .admin-content > :is(.workspace-disclosure,.schedule-change-disclosure,.schedule-course-disclosure) { margin-block: 0 16px; }
+.workspace-v3 .admin-content > :is(.directory-toolbar,.directory-search-toolbar) { margin-block: 0 16px; }
+.workspace-v3 .admin-content > :is(.directory-context-line,.directory-active-filters) { margin-bottom: 12px; }
+.workspace-v3 .admin-content > :is(.advisor-plans-grid,.graduation-plans-list,.exit-exam-requests-list) { margin-top: 0; }
+.workspace-v3 .admin-content > .advisor-plans-grid { gap: 16px; }
+.workspace-v3 .admin-content > :is([role="dialog"],[role="alertdialog"]).admin-panel { margin: 0; }
+
+/* Grid/list containers already supply their section gap. Legacy panel margins
+   inside them would otherwise add another 28px around each real record. */
+.workspace-v3 .admin-content > .advisor-plans-grid > .admin-panel { margin: 0; }
+.workspace-v3 .admin-content > :is(.graduation-plans-list,.exit-exam-requests-list) > .admin-panel { margin: 0 0 16px; }
+.workspace-v3 .admin-content > .extra-hours-choice-list > .admin-panel { margin: 0; }
+.workspace-v3 .advisor-plans-panel { padding: 20px; }
+.workspace-v3 .advisor-plans-panel-heading { margin-bottom: 16px; }
+
+/* A page owns one gutter. These pages formerly subtracted another 32px from
+   their content width before applying the shared inner padding. */
+.workspace-v3 :is(.financial-records-page,.payment-history-page,.graduation-plans-page,.exit-exam-requests-page) .admin-content.is-wide { width: 100%; }
+
+/* Empty result states need a clear message/action, not a fixed tall card. */
+.workspace-v3 :is(.academic-terms-page,.course-catalogue-page) :is(.loading-state,.empty-state) { min-height: 120px; padding: 20px; }
+
+/* One full working canvas and one gutter, regardless of the route's legacy
+   "wide" flag. Reading documents and dialog interiors retain their own limits. */
+.workspace-v3.workspace-frame { --workspace-gutter: 24px; max-width: none; }
+.workspace-v3 .workspace-content :is(.admin-content,.home-content,.admin-overview,.academic-terms-page,.course-catalogue-page),
+.workspace-v3 .workspace-content .admin-content.is-wide { width: 100%; max-width: none; padding-inline: var(--workspace-gutter); }
+.workspace-v3 .workspace-topbar { padding-inline: var(--workspace-gutter); }
+.workspace-v3 .workspace-footer { max-width: none; width: calc(100% - 2 * var(--workspace-gutter)); }
+.workspace-v3 .profile-workspace { max-width: 1280px; }
+@media (max-width: 780px) {
+  .workspace-v3.workspace-frame { --workspace-gutter: 16px; }
+}

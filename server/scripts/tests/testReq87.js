@@ -3,6 +3,8 @@ const AcademicTerm = require("../../src/models/AcademicTerm");
 const Advisor = require("../../src/models/Advisor");
 const Course = require("../../src/models/Course");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
+const GraduationPlan = require("../../src/models/GraduationPlan");
+const Notification = require("../../src/models/Notification");
 const Student = require("../../src/models/Student");
 const User = require("../../src/models/User");
 const { decideExtraHoursRequest } = require("../../src/services/coordinatorExtraHoursService");
@@ -19,6 +21,7 @@ const ids = {
   advisor: "64a000000000000000000004",
   term: "64a000000000000000000005",
   course: "64a000000000000000000006",
+  studentUser: "64a000000000000000000007",
 };
 
 const makeRequest = (overrides = {}) => ({
@@ -62,26 +65,33 @@ const leanQuery = (value) => ({
   async lean() { return value; },
 });
 
-const withMocks = async ({ request = makeRequest(), student = { studentId: "70-71577", studentType: "ADVISING", academicStanding: "GOOD_ACADEMIC_STANDING" } } = {}, run) => {
+const makePlan = (changes = {}) => ({ student: ids.student, status: "ACCEPTED",
+  terms: [{ academicTerm: { termEndDate: new Date(Date.now() + 180 * 86400000) } }], ...changes });
+
+const withMocks = async ({ request = makeRequest(), student = { studentId: "70-71577", studentType: "ADVISING", academicStanding: "GOOD_ACADEMIC_STANDING" }, plans = [makePlan()] } = {}, run) => {
   const originals = {
     userFindById: User.findById,
     studentFindById: Student.findById,
+    studentFindOne: Student.findOne,
     advisorFindById: Advisor.findById,
     termFindById: AcademicTerm.findById,
     courseFind: Course.find,
     requestStartSession: ExtraHoursRequest.startSession,
     requestFindById: ExtraHoursRequest.findById,
     requestFindOneAndUpdate: ExtraHoursRequest.findOneAndUpdate,
+    planFind: GraduationPlan.find,
+    notificationCreate: Notification.create,
   };
-  const calls = { updateFilter: null, update: null, options: null };
+  const calls = { updateFilter: null, update: null, options: null, planReads: 0, notifications: [] };
   const session = {
     async withTransaction(callback) { await callback(); },
     async endSession() {},
   };
 
   try {
-    User.findById = () => leanQuery({ _id: ids.coordinator, role: "COORDINATOR", accountStatus: "ACTIVE" });
+    User.findById = key => leanQuery({ _id: key, role: key === ids.coordinator ? "COORDINATOR" : "STUDENT", accountStatus: "ACTIVE" });
     Student.findById = () => leanQuery(student);
+    Student.findOne = () => leanQuery({ user: ids.studentUser, studentType: "ADVISING" });
     Advisor.findById = () => leanQuery({ _id: ids.advisor });
     AcademicTerm.findById = () => leanQuery({ _id: ids.term });
     Course.find = () => ({
@@ -97,16 +107,29 @@ const withMocks = async ({ request = makeRequest(), student = { studentId: "70-7
       calls.options = options;
       return { ...request, ...update.$set };
     };
+    GraduationPlan.find = filter => {
+      calls.planReads++;
+      calls.planFilter = filter;
+      return {
+        select() { return this; }, populate() { return this; },
+        session(value) { calls.planSession = value; return this; },
+        async lean() { return plans.filter(plan => plan.student === filter.student && plan.status === filter.status); },
+      };
+    };
+    Notification.create = async value => { calls.notifications.push(value); return value; };
     await run(calls);
   } finally {
     User.findById = originals.userFindById;
     Student.findById = originals.studentFindById;
+    Student.findOne = originals.studentFindOne;
     Advisor.findById = originals.advisorFindById;
     AcademicTerm.findById = originals.termFindById;
     Course.find = originals.courseFind;
     ExtraHoursRequest.startSession = originals.requestStartSession;
     ExtraHoursRequest.findById = originals.requestFindById;
     ExtraHoursRequest.findOneAndUpdate = originals.requestFindOneAndUpdate;
+    GraduationPlan.find = originals.planFind;
+    Notification.create = originals.notificationCreate;
   }
 };
 
@@ -167,6 +190,10 @@ const testApproval = async () => withMocks({}, async (calls) => {
     decisionStatus: "PENDING",
   });
   assert.equal(calls.options.runValidators, true);
+  assert.deepEqual(calls.planFilter, { student: ids.student, status: "ACCEPTED" });
+  assert.equal(calls.planSession, calls.options.session);
+  assert.equal(calls.notifications.length, 1);
+  assert.equal(calls.notifications[0].type, "EXTRA_HOURS_APPROVED");
 });
 
 const testRepeatedCourseApproval = async () => withMocks({
@@ -231,6 +258,41 @@ const testPendingOnlyAndRoleChecks = async () => {
   );
 };
 
+const testCurrentGraduationException = async () => {
+  const invalidPlans = [[], [makePlan({ status: "DRAFT" })], [makePlan({ status: "REJECTED" })],
+    [makePlan({ status: "SUBMITTED" })], [makePlan({ student: ids.studentUser })],
+    [makePlan({ terms: [] })], [makePlan({ terms: [{ academicTerm: null }] })],
+    [makePlan({ terms: [{ academicTerm: { termEndDate: new Date(Date.now() + 400 * 86400000) } }] })],
+    [makePlan({ terms: [{ academicTerm: { termEndDate: new Date(Date.now() - 86400000) } }] })]];
+  for (const plans of invalidPlans) {
+    const request = makeRequest();
+    const original = JSON.stringify(request);
+    await withMocks({ plans, request }, async calls => {
+      await assert.rejects(decideExtraHoursRequest({ id: ids.coordinator, role: "COORDINATOR" }, ids.request,
+        { status: "APPROVED", responseNote: "Current plan must justify the exception." }),
+      error => error.statusCode === 409 && /accepted graduation plan/i.test(error.message));
+      assert.equal(calls.update, null, "failed eligibility must not activate or change the request");
+      assert.equal(calls.notifications.length, 0, "failed eligibility must not notify approval");
+      assert.equal(JSON.stringify(request), original, "the audit snapshot is retained");
+    });
+  }
+};
+
+const testOrdinaryApprovalDoesNotNeedGraduationPlan = async () => {
+  for (const wasGraduating of [false, true]) await withMocks({ plans: [], request: makeRequest({
+    totalAllowedCreditHours: 33,
+    eligibilitySnapshot: { ...makeRequest().eligibilitySnapshot, graduatingWithinOneYear: wasGraduating,
+      currentCreditHours: 30, resultingCreditHours: 33, maximumCreditHours: wasGraduating ? 34 : 33 },
+  }) }, async calls => {
+    const result = await decideExtraHoursRequest({ id: ids.coordinator, role: "COORDINATOR" }, ids.request,
+      { status: "APPROVED", responseNote: "Ordinary allowance remains valid." });
+    assert.equal(result.status, "APPROVED");
+    assert.equal(calls.planReads, 0, "ordinary requests do not use the graduation exception");
+    assert.equal(calls.notifications.length, 1);
+    assert(!Object.hasOwn(calls.update.$set, "eligibilitySnapshot"), "never rewrite the submission audit snapshot");
+  });
+};
+
 const main = async () => {
   testValidatorsAndAuthorization();
   await testApproval();
@@ -240,6 +302,8 @@ const main = async () => {
   await testInvalidApproval(makeRequest({ eligibilitySnapshot: { ...makeRequest().eligibilitySnapshot, probationStudent: true } }));
   await testInvalidApproval(makeRequest(), { studentId: "70-71577", studentType: "ADVISING", academicStanding: "PROBATION" });
   await testPendingOnlyAndRoleChecks();
+  await testCurrentGraduationException();
+  await testOrdinaryApprovalDoesNotNeedGraduationPlan();
   console.log("Requirement 87 tests passed.");
 };
 

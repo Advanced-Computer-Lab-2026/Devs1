@@ -85,6 +85,15 @@
 .student-workflow-explainer dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 28px; margin: 20px 0 0; }
 .student-workflow-explainer dt { font-weight: 600; color: var(--ui-text); margin-bottom: 6px; }
 .student-workflow-explainer dd { margin: 0; line-height: 1.7; color: var(--ui-muted); }
+.workspace-frame .student-workflow.is-inline { padding: 12px 16px; margin: 0 0 14px; border: 1px solid var(--ui-line); border-radius: 16px; }
+.student-workflow.is-inline .student-step-list { margin: 0; gap: 12px; }
+.student-step-jump { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; border-radius: 10px; color: var(--ui-soft); font-size: 14px; font-weight: 600; text-decoration: none; }
+.student-step-jump:is(:hover,:focus-visible) { color: var(--ui-accent); background: var(--ui-panel-raised); }
+.student-step-jump .student-step-number { width: 30px; height: 30px; }
+.student-workflow.is-inline .student-workflow-explainer { margin-top: 8px; padding-top: 8px; }
+.student-workflow.is-inline .student-workflow-explainer > p { margin: 12px 0 0; color: var(--ui-muted); line-height: 1.6; }
+.student-workflow.is-inline .student-workflow-explainer dl { margin-top: 14px; gap: 12px 20px; }
+.student-workflow.is-inline .student-workflow-explainer .pref-advisory-text { padding-top: 12px; border-top: 1px solid var(--ui-line); }
 .preference-form-fields { min-width: 0; padding: 0; border: 0; margin: 0; }
 .preference-policy-copy { padding: 0 24px 22px; color: var(--ui-soft); line-height: 1.7; }
 #preferences-list, #preferences-submit { scroll-margin-top: 28px; }

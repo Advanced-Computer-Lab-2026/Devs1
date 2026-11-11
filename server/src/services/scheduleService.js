@@ -759,6 +759,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
         id: String(currentTerm._id),
         academicYear: currentTerm.academicYear,
         season: currentTerm.season,
+        wholeScheduleSwapDeadline: currentTerm.wholeScheduleSwapDeadline,
       },
       currentScheduleType: null,
       currentGroupNumber: null,
@@ -777,6 +778,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
         id: String(currentTerm._id),
         academicYear: currentTerm.academicYear,
         season: currentTerm.season,
+        wholeScheduleSwapDeadline: currentTerm.wholeScheduleSwapDeadline,
       },
       currentScheduleType: currentSchedule.scheduleType,
       currentGroupNumber: null,
@@ -814,6 +816,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
         id: String(currentTerm._id),
         academicYear: currentTerm.academicYear,
         season: currentTerm.season,
+        wholeScheduleSwapDeadline: currentTerm.wholeScheduleSwapDeadline,
       },
       currentScheduleType: currentSchedule.scheduleType,
       currentGroupNumber,
@@ -872,6 +875,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
         id: String(currentTerm._id),
         academicYear: currentTerm.academicYear,
         season: currentTerm.season,
+        wholeScheduleSwapDeadline: currentTerm.wholeScheduleSwapDeadline,
       },
       currentScheduleType: currentSchedule.scheduleType,
       currentGroupNumber,
@@ -1123,6 +1127,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
       id: String(currentTerm._id),
       academicYear: currentTerm.academicYear,
       season: currentTerm.season,
+      wholeScheduleSwapDeadline: currentTerm.wholeScheduleSwapDeadline,
     },
     currentScheduleType: currentSchedule.scheduleType,
     currentGroupNumber,
@@ -1146,6 +1151,41 @@ const requireNormalStudent = async (viewer, session) => {
 const ensureSwapDeadlineOpen = (term, now = new Date()) => {
   if (now > new Date(term.wholeScheduleSwapDeadline)) {
     throw httpError(403, "The whole-schedule swap deadline has passed.");
+  }
+};
+
+const syncSwapRequestDeadlineStatuses = async (term, requester = null) => {
+  const scope = { academicTerm: term._id, ...(requester ? { requester } : {}) };
+  const now = new Date();
+  if (now > new Date(term.wholeScheduleSwapDeadline)) {
+    await WholeScheduleSwapRequest.updateMany(
+      { ...scope, status: "OPEN" },
+      { $set: { status: "EXPIRED", expiredAt: now } },
+      { runValidators: true }
+    );
+    return;
+  }
+
+  const expired = await WholeScheduleSwapRequest.find({ ...scope, status: "EXPIRED" })
+    .sort({ submittedAt: -1, _id: -1 })
+    .select("_id requester")
+    .lean();
+  if (!expired.length) return;
+  const open = await WholeScheduleSwapRequest.find({
+    academicTerm: term._id,
+    status: "OPEN",
+    requester: { $in: expired.map((request) => request.requester) },
+  }).select("requester").lean();
+  const activeRequesters = new Set(open.map((request) => String(request.requester)));
+  for (const request of expired) {
+    const studentId = String(request.requester);
+    if (activeRequesters.has(studentId)) continue;
+    const revived = await WholeScheduleSwapRequest.updateOne(
+      { _id: request._id, status: "EXPIRED" },
+      { $set: { status: "OPEN" }, $unset: { expiredAt: "" } },
+      { runValidators: true }
+    );
+    if (revived.modifiedCount) activeRequesters.add(studentId);
   }
 };
 
@@ -1261,6 +1301,8 @@ const createSwapRequest = async (viewer, data) => {
   if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
   ensureSwapDeadlineOpen(currentTerm);
 
+  await syncSwapRequestDeadlineStatuses(currentTerm, student._id);
+
   const existingOpenRequest = await WholeScheduleSwapRequest.findOne({ requester: student._id, status: "OPEN" }).lean();
   if (existingOpenRequest) throw httpError(409, "You already have an active whole-schedule swap request.");
 
@@ -1360,6 +1402,7 @@ const createSwapRequest = async (viewer, data) => {
       currentGroupNumber: request.currentGroupNumber,
       desiredGroupNumbers: request.desiredGroupNumbers,
       currentOptionLabel: scheduleOptionLabel(request.currentScheduleSnapshot, request.currentGroupNumber),
+      desiredOptionLabels: request.desiredScheduleSnapshots.map((option) => scheduleOptionLabel(option.entries, option.groupNumber)),
       desiredTemplateIds: request.desiredScheduleSnapshots.map((snapshot) => String(snapshot.template)),
       submittedAt: request.submittedAt,
       academicTerm: { id: String(currentTerm._id), academicYear: currentTerm.academicYear, season: currentTerm.season },
@@ -1372,6 +1415,11 @@ const createSwapRequest = async (viewer, data) => {
 
 const completeSwapRequest = async (viewer, requestId) => {
   const student = await requireNormalStudent(viewer);
+  const currentTerm = await getCurrentActiveAcademicTerm();
+  if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
+  if (new Date() <= new Date(currentTerm.wholeScheduleSwapDeadline)) {
+    await syncSwapRequestDeadlineStatuses(currentTerm);
+  }
   const session = await mongoose.startSession();
   let result;
   let deadlineFailure = null;
@@ -1580,7 +1628,7 @@ const withdrawSwapRequest = async (viewer, requestId) => {
   const student = await requireNormalStudent(viewer);
   const term = await getCurrentActiveAcademicTerm();
   if (!term) throw httpError(503, "No active academic term is currently set. Please contact administration.");
-  await expireOpenSwapRequests(term);
+  await syncSwapRequestDeadlineStatuses(term, student._id);
   const request = await WholeScheduleSwapRequest.findOne({
     _id: requestId, requester: student._id, academicTerm: term._id, status: "OPEN",
   });
@@ -1619,7 +1667,7 @@ const getOpenEligibleSwapRequests = async (viewer) => {
   const currentTerm = await getCurrentActiveAcademicTerm();
   if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
 
-  await expireOpenSwapRequests(currentTerm);
+  await syncSwapRequestDeadlineStatuses(currentTerm);
   const viewerContext = await getProcessedStandardSwapContext(viewerStudent, currentTerm);
   if (!viewerContext) return { requests: [], message: "Only processed standard schedules can complete swaps." };
 
@@ -1752,6 +1800,8 @@ const getMySwapRequests = async (viewer) => {
   const currentTerm = await getCurrentActiveAcademicTerm();
   if (!currentTerm) throw httpError(503, "No active academic term is currently set. Please contact administration.");
 
+  await syncSwapRequestDeadlineStatuses(currentTerm, student._id);
+
   const viewerContext = await getProcessedStandardSwapContext(student, currentTerm);
   const viewerTemplateId = viewerContext ? String(viewerContext.template._id) : null;
   const visibility = [{ requester: student._id }, { completedByStudent: student._id }];
@@ -1765,12 +1815,20 @@ const getMySwapRequests = async (viewer) => {
   const termMap = new Map(requestedTerms.map((term) => [String(term._id), term]));
   const termIdsToExpire = requestedTerms.filter((term) => new Date() > new Date(term.wholeScheduleSwapDeadline)).map((term) => term._id);
   if (termIdsToExpire.length) {
+    const expiringRequests = requests.filter((request) => request.status === "OPEN" &&
+      termIdsToExpire.some((id) => String(id) === String(request.academicTerm)));
     await WholeScheduleSwapRequest.updateMany(
       { requester: student._id, academicTerm: { $in: termIdsToExpire }, status: "OPEN" },
-      { $set: { status: "EXPIRED", expiredAt: new Date() } }
+      { $set: { status: "EXPIRED", expiredAt: new Date() } },
+      { runValidators: true }
     );
-    requests.forEach((request) => {
-      if (request.status === "OPEN" && termIdsToExpire.some((id) => String(id) === String(request.academicTerm))) request.status = "EXPIRED";
+    const savedStates = await WholeScheduleSwapRequest.find({
+      _id: { $in: expiringRequests.map((request) => request._id) },
+    }).lean();
+    const stateById = new Map(savedStates.map((request) => [String(request._id), request]));
+    expiringRequests.forEach((request) => {
+      const saved = stateById.get(String(request._id));
+      if (saved) Object.assign(request, saved);
     });
   }
 
@@ -1813,19 +1871,12 @@ const getMySwapRequests = async (viewer) => {
         })
         : null;
       const completedDestinationSchedules = resultingSchedule
-        ? desiredSchedules.map((destination) => destination.optionStatus === "COMPLETED"
-          ? {
-            ...resultingSchedule,
-            optionStatus: "COMPLETED",
-            resolutionNote: "You selected this schedule, and the swap was completed with it.",
-            resolvedAt: destination.resolvedAt,
-            description: `Schedule selected and received · ${destination.optionLabel}`,
-          }
-          : {
-            ...destination,
-            resolutionNote: "This alternative was automatically withdrawn because another selected schedule was accepted.",
-            description: `Alternative schedule · ${destination.optionLabel}`,
-          })
+        ? [{
+          ...resultingSchedule,
+          optionStatus: "COMPLETED",
+          resolutionNote: "You selected this schedule, and the swap was completed with it.",
+          description: `Schedule selected and received · ${resultingSchedule.optionLabel}`,
+        }]
         : [];
       const displaySchedules = completedDestinationSchedules.length
         ? completedDestinationSchedules
@@ -1859,6 +1910,9 @@ const getMySwapRequests = async (viewer) => {
         desiredOptionLabels: request.desiredScheduleSnapshots?.length
           ? request.desiredScheduleSnapshots.map((option) => scheduleOptionLabel(option.entries, option.groupNumber))
           : desiredSchedules.map((option) => option.optionLabel),
+        completedOptionLabel: request.status === "COMPLETED" && request.resultingGroupNumber
+          ? scheduleOptionLabel(request.resultingScheduleSnapshot, request.resultingGroupNumber)
+          : null,
         resultingGroupNumber: request.resultingGroupNumber || null,
         myResultingGroupNumber: completedByMe
           ? request.currentGroupNumber
@@ -1876,20 +1930,12 @@ const getMySwapRequests = async (viewer) => {
         expiredAt: request.expiredAt || null,
         academicTerm: term ? { id: String(term._id), academicYear: term.academicYear, season: term.season } : null,
         displaySchedules,
-        // Keep the first display schedule for older clients while the current UI
-        // renders the full list for multi-destination requests.
+        // Keep the first display schedule for older clients. Open requests
+        // expose all choices; completed requests expose only the accepted one.
         schedule: displaySchedules[0]?.schedule || sourceSchedule?.schedule || null,
       };
     })),
   };
-};
-
-const expireOpenSwapRequests = async (term) => {
-  if (new Date() <= new Date(term.wholeScheduleSwapDeadline)) return;
-  await WholeScheduleSwapRequest.updateMany(
-    { academicTerm: term._id, status: "OPEN" },
-    { $set: { status: "EXPIRED", expiredAt: new Date() } }
-  );
 };
 
 const sameCourseCodeSet = (left, right) =>

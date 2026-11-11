@@ -4,12 +4,12 @@ const focusableSelector = 'button:not([disabled]), a[href], input:not([disabled]
 
 // Contain keyboard focus in an open dialog and restore the triggering control.
 // Escape remains owned by each dialog so a pending save can keep it disabled.
-export default function useDialogFocus(isOpen = true) {
+export default function useDialogFocus(isOpen = true, returnFocusRef) {
   const dialogRef = useRef(null);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!isOpen || !dialog) return undefined;
-    const previousFocus = document.activeElement;
+    const previousFocus = returnFocusRef?.current || document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const focusable = () => [...dialog.querySelectorAll(focusableSelector)].filter((element) => element.getClientRects().length > 0);
@@ -30,6 +30,6 @@ export default function useDialogFocus(isOpen = true) {
       document.body.style.overflow = previousOverflow;
       if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [isOpen]);
+  }, [isOpen, returnFocusRef]);
   return dialogRef;
 }

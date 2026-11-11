@@ -7,6 +7,7 @@ import { useAuth } from "../context/useAuth";
 import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
+import DeferredDisclosure from "../components/DeferredDisclosure";
 import BachelorProjectPanel from "./BachelorProjectPanel";
 import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
@@ -581,12 +582,12 @@ function AdvisingStudentDetail({ studentId }) {
           </details>
 
           {/* Requirement 70: refresh eligibility when the student's details change. */}
-          <details className="workspace-disclosure" open={student.schedule?.status === "DRAFT"}>
-            <summary>Course selection <span>Draft courses, eligible courses and extra hours</span></summary>
+          <DeferredDisclosure className="workspace-disclosure" open={student.schedule?.status === "DRAFT"}
+            summary={<>Course selection <span>Draft courses, eligible courses and extra hours</span></>}>
             <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
               refreshVersion={courseRefreshVersion}
               onCourseAdded={handleCourseAdded} canRequestExtraHours={user?.role === "ADVISOR"} />
-          </details>
+          </DeferredDisclosure>
 
           <details className="workspace-disclosure" open={student.pendingRequests.length > 0 || Boolean(decisionFeedback.text)}>
           <summary>Pending requests <span>{student.pendingRequests.length} pending</span></summary>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import api from "../api/axios";
 import AppPageShell from "./AppPageShell";
@@ -18,27 +18,47 @@ const formatDate = (value) => {
 
 export default function NotificationsPage() {
   const { user } = useAuth();
+  const userKey = user?.id || user?._id || user?.email || "";
+  return <NotificationList key={userKey} userKey={userKey} />;
+}
+
+function NotificationList({ userKey }) {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
-  const [markingId, setMarkingId] = useState(null);
+  const [markingIds, setMarkingIds] = useState(new Set());
+  const [rowErrors, setRowErrors] = useState({});
+  const [actionMessage, setActionMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const pending = useRef(new Set());
 
   useEffect(() => {
     let cancelled = false;
-    const key = `notifications:last-opened:${user?.id || user?._id || user?.email}`;
-    localStorage.setItem(key, String(Date.now()));
-
+    const invalidResponse = new Error("Invalid notification response.");
     api
       .get("/api/notifications")
       .then(({ data }) => {
-        if (!cancelled) setNotifications(data.notifications);
+        if (cancelled) return;
+        if (!Array.isArray(data?.notifications) || data.notifications.some((notification) =>
+          !notification || typeof notification._id !== "string" || !notification._id ||
+          typeof notification.title !== "string" || typeof notification.message !== "string" ||
+          typeof notification.isRead !== "boolean")) {
+          throw invalidResponse;
+        }
+        setNotifications(data.notifications);
+        setMessage("");
+        // A failed visit must not acknowledge notifications the user never saw.
+        const viewedAt = Date.now();
+        try { localStorage.setItem(`notifications:last-opened:${userKey}`, String(viewedAt)); }
+        catch { /* Reading notifications remains usable when storage is unavailable. */ }
+        window.dispatchEvent(new CustomEvent("guc:notifications-seen", { detail: { userKey, viewedAt } }));
       })
       .catch((error) => {
         if (!cancelled) {
-          setMessage(
-            getApiErrorMessage(error, "Unable to load your notifications.")
-          );
+          setNotifications([]);
+          const fallback = "Unable to load your notifications. Please try again.";
+          const text = error === invalidResponse ? fallback : getApiErrorMessage(error, fallback);
+          setMessage(typeof text === "string" ? text : fallback);
         }
       })
       .finally(() => {
@@ -48,11 +68,14 @@ export default function NotificationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [attempt, user?.id, user?._id, user?.email]);
+  }, [attempt, userKey]);
 
   const handleMarkAsRead = async (notificationId) => {
-    setMarkingId(notificationId);
-    setMessage("");
+    if (pending.current.has(notificationId) || !notifications.some((notification) => notification._id === notificationId && !notification.isRead)) return;
+    pending.current.add(notificationId);
+    setMarkingIds((current) => new Set(current).add(notificationId));
+    setRowErrors((current) => { const next = { ...current }; delete next[notificationId]; return next; });
+    setActionMessage("");
 
     try {
       await api.patch(
@@ -66,12 +89,14 @@ export default function NotificationsPage() {
             : notification
         )
       );
+      setActionMessage(`Marked "${notifications.find((notification) => notification._id === notificationId)?.title || "Notification"}" as read.`);
     } catch (error) {
-      setMessage(
-        getApiErrorMessage(error, "Unable to mark the notification as read.")
-      );
+      const fallback = "Unable to mark the notification as read. Try again.";
+      const text = getApiErrorMessage(error, fallback);
+      setRowErrors((current) => ({ ...current, [notificationId]: typeof text === "string" ? text : fallback }));
     } finally {
-      setMarkingId(null);
+      pending.current.delete(notificationId);
+      setMarkingIds((current) => { const next = new Set(current); next.delete(notificationId); return next; });
     }
   };
 
@@ -95,6 +120,8 @@ export default function NotificationsPage() {
         </div>
       ) : null}
 
+      {actionMessage ? <p className="feedback feedback-success" role="status">{actionMessage}</p> : null}
+
       {loading ? (
         <p className="admin-hint loading-indicator" role="status">
           Loading notifications...
@@ -113,13 +140,14 @@ export default function NotificationsPage() {
           {notifications.map((notification) => (
             <tr
               key={notification._id}
+              aria-busy={markingIds.has(notification._id)}
               aria-label={
                 notification.isRead ? "Read notification" : "Unread notification"
               }
             >
               <td><span className="cell-primary">{notification.title}</span>
                 <span className="cell-secondary">{notification.isRead ? "Read" : "Unread"}</span>
-                <details className="request-row-details"><summary>Details</summary><p>{notification.message}</p></details>
+                <details className="request-row-details"><summary aria-label={`Details for ${notification.title}`}>Details</summary><p>{notification.message}</p></details>
               </td>
               <td className="cell-nowrap">{formatDate(notification.createdAt)}</td>
               <td>
@@ -128,13 +156,15 @@ export default function NotificationsPage() {
                   className="secondary-button"
                   type="button"
                   onClick={() => handleMarkAsRead(notification._id)}
-                  disabled={markingId === notification._id}
+                  disabled={markingIds.has(notification._id)}
+                  aria-describedby={rowErrors[notification._id] ? `notification-error-${notification._id}` : undefined}
                 >
-                  {markingId === notification._id
+                  {markingIds.has(notification._id)
                     ? "Marking..."
                     : "Mark as read"}
                 </button>
               ) : null}
+              {rowErrors[notification._id] ? <p id={`notification-error-${notification._id}`} className="feedback feedback-error" role="alert">{rowErrors[notification._id]}</p> : null}
               </td>
             </tr>
           ))}

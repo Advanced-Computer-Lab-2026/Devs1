@@ -1,6 +1,24 @@
-.profile-panel {
-  margin-top: 28px;
-}
+.profile-workspace { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(270px, .9fr); align-items: start; gap: 16px; }
+.workspace-v3 .profile-workspace > .admin-panel { min-width: 0; margin: 0; padding: 20px; }
+.profile-identity { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.profile-identity-avatar { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 19px; font-weight: 650; }
+.profile-identity .panel-title { margin: 0; }
+.profile-section-note { margin: 0 0 4px; color: var(--ui-muted); font-size: 13px; }
+.profile-account-panel .profile-grid { display: block; }
+.profile-account-panel .profile-field { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: baseline; column-gap: 18px; }
+.profile-account-panel .profile-field dd { margin: 0; font-size: 16px; }
+.profile-account-actions { display: grid; gap: 3px; }
+.profile-actions-panel > .panel-title { margin-bottom: 12px; }
+.profile-account-actions a { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px; border-radius: 10px; color: var(--ui-text); text-decoration: none; transition: background-color .15s ease; }
+.profile-account-actions a > svg:first-child { flex: none; color: var(--ui-accent); }
+.profile-account-actions a > svg:last-child { flex: none; margin-left: auto; color: var(--ui-muted); }
+.profile-account-actions a > span { min-width: 0; }
+.profile-account-actions strong { display: block; font-size: 14px; font-weight: 600; }
+.profile-account-actions small { display: block; margin-top: 3px; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.profile-account-actions a:is(:hover,:focus-visible) { background: var(--ui-accent-soft); }
+.profile-workspace .profile-student-panel .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile-workspace .profile-student-panel .profile-field dd { font-size: 15px; }
+.profile-workspace .calendar-connection { margin: 0; }
 
 .profile-grid {
   display: grid;
@@ -11,7 +29,7 @@
 
 .profile-field {
   min-width: 0;
-  padding: 15px 0;
+  padding: 12px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -29,3 +47,16 @@
 .calendar-connection-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .calendar-connection .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border-color: var(--ui-line); }
 .calendar-connection p { overflow-wrap: anywhere; }
+@media (max-width: 850px) {
+  .profile-workspace { grid-template-columns: minmax(0, 1fr); }
+  .profile-account-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .profile-account-actions a { align-items: flex-start; }
+  .profile-account-actions a > svg:last-child { display: none; }
+}
+@media (max-width: 560px) {
+  .workspace-v3 .profile-workspace > .admin-panel { padding: 18px; }
+  .profile-account-panel .profile-field { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .profile-account-actions { grid-template-columns: minmax(0, 1fr); }
+  .profile-workspace .profile-student-panel .profile-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .profile-account-actions a { transition: none; } }

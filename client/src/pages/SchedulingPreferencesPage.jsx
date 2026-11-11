@@ -52,6 +52,14 @@ const getInitialValueForType = (type) => {
   return "";
 };
 
+function PreferencePolicy() {
+  return <p className="pref-advisory-text">
+    Preferences are considered by your academic advisor when preparing draft timetables.{" "}
+    <strong>Preferences are not guaranteed</strong> and cannot override mandatory courses, prerequisites,
+    published offerings, group capacity, timetable-clash rules, credit-hour limits, or approved extra-hour rules.
+  </p>;
+}
+
 export default function SchedulingPreferencesPage() {
   const { studentId } = useParams();
   return <SchedulingPreferencesForm key={studentId || "me"} studentId={studentId} />;
@@ -62,6 +70,7 @@ function SchedulingPreferencesForm({ studentId }) {
 
   const [preferences, setPreferences] = useState([]);
   const [note, setNote] = useState("");
+  const [noteExpanded, setNoteExpanded] = useState(false);
   const [term, setTerm] = useState(null);
   const [studentInfo, setStudentInfo] = useState(null);
   const [advisingDeadline, setAdvisingDeadline] = useState(null);
@@ -95,6 +104,7 @@ function SchedulingPreferencesForm({ studentId }) {
           }))
         );
         setNote(data.note || "");
+        setNoteExpanded(Boolean(data.note));
         setTerm(data.academicTerm || null);
         setStudentInfo({
           studentGucId: data.studentGucId,
@@ -398,7 +408,7 @@ function SchedulingPreferencesForm({ studentId }) {
     <AppPageShell
       eyebrow={studentId ? `SCHEDULING PREFERENCES · ${studentId}` : "SCHEDULING PREFERENCES"}
       title={studentId ? `${studentHeading}'s preferences` : "Scheduling preferences"}
-      description="Share the days, times and groups that work for you. Rank your preferences before saving them for your advisor."
+      description="Choose and rank the days, times or course groups that matter most to you."
       backTo={backTo}
       backLabel={backLabel}
       backState={location.state}
@@ -416,8 +426,13 @@ function SchedulingPreferencesForm({ studentId }) {
       ) : loadFailed ? (
         <section className="admin-panel"><p className="admin-hint">Your preferences could not be loaded. Try again before making changes.</p><button className="secondary-button" type="button" onClick={() => { setLoading(true); setLoadFailed(false); setMessage(""); setAttempt((value) => value + 1); }}>Try again</button></section>
       ) : (
-        <>
-          {!studentId ? <StudentWorkflow compact journey={{
+        <div className="preferences-workspace">
+          <dl className="preferences-context" aria-label="Term and submission status">
+            <div><dt>Academic term</dt><dd>{term ? `${seasonLabel(term.season)} ${term.academicYear}` : "Current term"}</dd></div>
+            <div><dt>Advising deadline</dt><dd>{advisingDeadline ? formatDateTime(advisingDeadline) : "Not set"} <span className={isDeadlineOpen ? "deadline-open-tag" : "deadline-passed-tag"}>{isDeadlineOpen ? "Open" : "Closed"}</span></dd></div>
+            <div><dt>Submission</dt><dd>{lastSubmittedAt ? "Submitted" : "Not yet submitted"}{lastSubmittedAt ? <span className="preferences-context-updated">Updated {formatDateTime(lastUpdatedAt || lastSubmittedAt)}</span> : null}</dd></div>
+          </dl>
+          {!studentId ? <StudentWorkflow compact inline journey={{
             current: lastSubmittedAt ? 2 : preferences.length ? 1 : 0,
             message: "Choose what matters to you, put it in priority order, then save. You can update your preferences until the deadline.",
             steps: [
@@ -425,61 +440,10 @@ function SchedulingPreferencesForm({ studentId }) {
               { title: "Set priorities", description: "Use the arrows to put your most important preference first.", to: "#preferences-list", action: "Priorities" },
               { title: "Save for your advisor", description: lastSubmittedAt ? "Your previous submission is saved. Save again after making changes." : "Add an optional note and save your choices.", to: "#preferences-submit", action: "Save section" },
             ],
-          }} /> : null}
-          {/* Term and Deadline Overview Panel */}
-          <section className="admin-panel">
-            <div className="detail-header summary-grid">
-              <div>
-                <p className="detail-label">Academic Term</p>
-                <p className="detail-value">
-                  {term ? `${seasonLabel(term.season)} ${term.academicYear}` : "Current Term"}
-                </p>
-                <p className="detail-sub">Term being scheduled</p>
-              </div>
-
-              <div>
-                <p className="detail-label">Advising Deadline</p>
-                <p className="detail-value">
-                  {advisingDeadline ? formatDateTime(advisingDeadline) : "Not set"}
-                </p>
-                <p className="detail-sub">
-                  {isDeadlineOpen ? (
-                    <span className="deadline-open-tag">Open for submissions</span>
-                  ) : (
-                    <span className="deadline-passed-tag">Deadline passed</span>
-                  )}
-                </p>
-              </div>
-
-              <div>
-                <p className="detail-label">Preferences Count</p>
-                <p className="detail-value">{preferences.length} ranked</p>
-                <p className="detail-sub">Priority 1 = Highest</p>
-              </div>
-
-              <div>
-                <p className="detail-label">Submission Status</p>
-                <p className="detail-value">
-                  {lastSubmittedAt ? "Submitted" : "Not yet submitted"}
-                </p>
-                <p className="detail-sub">
-                  {lastSubmittedAt ? `Updated ${formatDateTime(lastUpdatedAt || lastSubmittedAt)}` : "Awaiting your input"}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* Critical Advisory Notice Requirement Banner */}
-          <details className="workspace-disclosure">
-            <summary>How your preferences are considered <span>Preferences guide your advisor and are not guaranteed</span></summary>
-            <div className="preference-policy-copy">
-            <p className="pref-advisory-text">
-              Preferences are considered by your academic advisor when preparing draft timetables.{" "}
-              <strong>Preferences are not guaranteed</strong> and cannot override mandatory courses, prerequisites,
-              published offerings, group capacity, timetable-clash rules, credit-hour limits, or approved extra-hour rules.
-            </p>
-            </div>
-          </details>
+          }}>
+            <PreferencePolicy />
+          </StudentWorkflow> : null}
+          {studentId ? <details className="preferences-staff-help"><summary>Preferences help</summary><PreferencePolicy /></details> : null}
 
           {!isDeadlineOpen && (
             <div className="admin-panel deadline-locked-panel">
@@ -498,10 +462,10 @@ function SchedulingPreferencesForm({ studentId }) {
               <div className="panel-header">
                 <div>
                   <h2 className="panel-title" id="prefs-heading">
-                    Ranked Preferences
+                    Ranked Preferences <span className="preferences-count">{preferences.length}</span>
                   </h2>
                   <p className="section-meta">
-                    Rank your preferences by priority. Your top priority (Rank 1) will be given highest precedence by your advisor.
+                    Rank 1 is your highest priority. Preferences are not guaranteed.
                   </p>
                 </div>
                 {isDeadlineOpen && (
@@ -597,18 +561,11 @@ function SchedulingPreferencesForm({ studentId }) {
               )}
             </section>
 
-            {/* Optional Note Section */}
-            <section className="admin-panel" aria-labelledby="note-heading">
-              <div className="panel-header">
-                <div>
-                  <h2 className="panel-title" id="note-heading">
-                    Optional Note to Advisor
-                  </h2>
-                  <p className="section-meta">
-                    Provide any additional context or circumstances (e.g. work commitments, travel time) to help your advisor plan your timetable.
-                  </p>
-                </div>
-              </div>
+            <section className="admin-panel preference-finalize-panel" id="preferences-submit" aria-label="Save preferences">
+              <details className="preference-note-disclosure" open={noteExpanded} onToggle={(event) => setNoteExpanded(event.currentTarget.open)}>
+                <summary><span>Optional note to advisor</span><span className="preference-note-summary">{note.length ? `${note.length} characters added` : "Add context if helpful"}</span></summary>
+                <div className="preference-note-content">
+                  <p className="section-meta">Provide any additional context or circumstances (e.g. work commitments, travel time) to help your advisor plan your timetable.</p>
               <label className="visually-hidden" htmlFor="preference-advisor-note">Optional note to your advisor</label>
               <textarea
                 id="preference-advisor-note"
@@ -621,24 +578,22 @@ function SchedulingPreferencesForm({ studentId }) {
                 maxLength={1000}
               />
               <span className="char-count-meta">{note.length} / 1000 characters</span>
-            </section>
-
-            {/* Submit Action */}
+                </div>
+              </details>
             {isDeadlineOpen && (
-              <div className="pref-form-bottom-actions" id="preferences-submit">
                 <button
                   type="submit"
-                  className="primary-button"
+                  className="primary-button preference-submit-button"
                   disabled={saving}
                 >
                   {saving ? "Saving preferences..." : "Save scheduling preferences"} <span aria-hidden="true">→</span>
                 </button>
-              </div>
             )}
-            {!isDeadlineOpen ? <p className="admin-hint" id="preferences-submit">Saved preferences are read-only after the advising deadline.</p> : null}
+            {!isDeadlineOpen ? <p className="admin-hint preference-readonly-note">Saved preferences are read-only after the advising deadline.</p> : null}
+            </section>
             </fieldset>
           </form>
-        </>
+        </div>
       )}
     </AppPageShell>
   );

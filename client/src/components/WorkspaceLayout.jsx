@@ -10,7 +10,7 @@ import { preloadWorkspaceLink } from "../app/workspacePreload";
 const item = (label, to, icon) => ({ label, to, icon });
 const roleLabels = { ADMINISTRATOR: "Administration", COORDINATOR: "Coordination", ADVISOR: "Academic advising", STUDENT: "Student portal" };
 const notificationRows = (data) => {
-  if (!Array.isArray(data?.notifications)) throw new Error("Unable to load notifications. Please try again.");
+  if (!Array.isArray(data?.notifications) || data.notifications.some(entry => !entry || typeof entry._id !== "string" || typeof entry.title !== "string" || typeof entry.message !== "string" || typeof entry.isRead !== "boolean")) throw new Error("Unable to load notifications. Please try again.");
   return data.notifications;
 };
 function NavigationEntry({ entry, directoryDetail, onNavigate }) {
@@ -49,6 +49,20 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
   const [notifications, setNotifications] = useState(null);
   const [notificationError, setNotificationError] = useState("");
   const notificationBusy = useRef(false);
+  const notificationUserKey = user?.id || user?._id || user?.email;
+  const notificationSeenKey = `notifications:last-opened:${notificationUserKey}`;
+  const [lastOpened, setLastOpened] = useState(() => typeof window === "undefined" ? 0 : Number(window.localStorage?.getItem(notificationSeenKey) || 0));
+  useEffect(() => {
+    const onSeen = event => {
+      if (event.detail?.userKey === notificationUserKey) setLastOpened(Number(event.detail.viewedAt) || 0);
+    };
+    const onStorage = event => {
+      if (event.key === notificationSeenKey) setLastOpened(Number(event.newValue) || 0);
+    };
+    window.addEventListener("guc:notifications-seen", onSeen);
+    window.addEventListener("storage", onStorage);
+    return () => { window.removeEventListener("guc:notifications-seen", onSeen); window.removeEventListener("storage", onStorage); };
+  }, [notificationUserKey, notificationSeenKey]);
   useEffect(() => {
     if (!isAuthenticated || !user) return undefined;
     let cancelled = false;
@@ -68,7 +82,6 @@ export default function WorkspaceLayout({ theme, setTheme, children }) {
   const directoryDetail = user.role === "COORDINATOR" && location.pathname.startsWith("/advising/students/");
   const current = entries.filter(entry => location.pathname === entry.to || location.pathname.startsWith(`${entry.to}/`)).sort((a,b) => b.to.length - a.to.length)[0];
   const initials = (user.fullName || "Campus User").split(" ").filter(Boolean).slice(0, 2).map(name => name[0]).join("");
-  const lastOpened = typeof window === "undefined" ? 0 : Number(window.localStorage?.getItem(`notifications:last-opened:${user.id || user._id || user.email}`) || 0);
   const hasNewNotifications = notifications?.some(entry => Date.parse(entry.createdAt) > lastOpened);
   const handleLogout = async () => {
     setLoggingOut(true);

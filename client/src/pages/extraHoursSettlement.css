@@ -71,8 +71,8 @@
 .extra-hours-payment-icon { flex: 0 0 36px; width: 36px; height: 36px; color: var(--ui-accent); }
 .extra-hours-payment-result-backdrop { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px; border-radius: inherit; background: rgba(5, 20, 22, .68); }
 .extra-hours-payment-result { display: grid; justify-items: center; gap: 14px; width: min(420px, 100%); padding: 28px; border-radius: 14px; background: var(--ui-panel); color: var(--ui-text); text-align: center; box-shadow: 0 20px 55px rgba(0, 0, 0, .35); }
-.extra-hours-payment-failed-icon { width: 54px; height: 54px; color: #dc2626; }
-.extra-hours-payment-result h3 { margin: 0; color: #c62828; font-size: 1.05rem; }
+.extra-hours-payment-failed-icon { width: 54px; height: 54px; color: var(--ui-danger); }
+.extra-hours-payment-result h3 { margin: 0; color: var(--ui-danger); font-size: 1.05rem; }
 .extra-hours-card-demo-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, .9fr); gap: 18px; align-items: start; }
 .extra-hours-card-demo-summary,
 .extra-hours-card-demo-checkout { min-width: 0; }

@@ -5,6 +5,7 @@ import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from 
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import TranscriptByYear from "./TranscriptByYear";
+import DeferredDisclosure from "../components/DeferredDisclosure";
 import "./academicHistory.css";
 import "./studentWorkflow.css";
 import {
@@ -161,10 +162,10 @@ function AcademicHistory({ studentId }) {
             <p className="detail-note">{student.email}</p>
           </section>
 
-          <details className="workspace-disclosure" open={Boolean(searchParams.get("year"))}>
-            <summary>Transcript by academic year <span>Results, makeup exams and yearly totals</span></summary>
+          <DeferredDisclosure className="workspace-disclosure" open={Boolean(searchParams.get("year"))}
+            summary={<>Transcript by academic year <span>Results, makeup exams and yearly totals</span></>}>
             <TranscriptByYear studentId={isStudent ? undefined : studentId} />
-          </details>
+          </DeferredDisclosure>
 
           <details className="workspace-disclosure">
           <summary>Completed semesters <span>{totals.completedCourses} courses passed · {formatHours(totals.completedHours)} credit hours</span></summary>

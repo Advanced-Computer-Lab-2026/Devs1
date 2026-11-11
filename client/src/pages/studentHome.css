@@ -1,0 +1,28 @@
+/* A small daily timetable beside the student's existing study/payment tools. */
+.student-home-utilities { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.student-home-workspace .student-home-utilities .role-task-section { padding-top: 14px; padding-bottom: 6px; }
+.workspace-frame .student-home-utilities .role-task-link { min-height: 44px; padding-block: 6px; }
+.student-home-schedule { min-width: 0; border: 1px solid var(--ui-line); border-radius: 18px; background: var(--ui-panel); color: var(--ui-text); }
+.student-home-schedule-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 8px; padding: 6px 12px; }
+.workspace-frame .student-home-schedule h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; line-height: 1.4; font-weight: 650; }
+.student-home-schedule-heading > a { display: inline-flex; align-items: center; gap: 5px; min-height: 24px; font-size: 12px; color: var(--ui-accent); text-decoration: none; font-weight: 600; }
+.student-home-class-count { color: var(--ui-muted); font-size: 11px; font-weight: 500; }
+.student-home-schedule-heading > a:is(:hover,:focus-visible) { text-decoration: underline; }
+.student-home-classes { list-style: none; padding: 0; margin: 0; }
+.student-home-classes > li { display: grid; grid-template-columns: 83px minmax(0,1fr); align-items: start; gap: 10px; min-height: 44px; padding: 4px 12px; border-top: 1px solid var(--ui-line); }
+.student-home-class-time, .student-home-class-course { min-width: 0; display: grid; gap: 2px; }
+.student-home-class-time strong, .student-home-class-course strong { font-size: 13px; font-weight: 600; line-height: 1.4; }
+.student-home-class-time span, .student-home-class-course span { color: var(--ui-muted); font-size: 12px; line-height: 1.4; }
+.student-home-class-time span { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 11px; }
+.student-home-class-course > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-home-class-code { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.student-home-class-code strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-home-class-code small { flex: none; color: var(--ui-muted); font-size: 10px; }
+.student-home-schedule-state { margin: 0; padding: 4px 16px 16px; color: var(--ui-muted); font-size: 13px; line-height: 1.6; }
+.student-home-schedule-state.is-error { color: var(--ui-danger); }
+.student-home-schedule-state p { margin: 0 0 6px; }
+.student-home-schedule-state button { min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--ui-accent); font-size: 13px; font-weight: 600; }
+@media (max-width: 780px) {
+  .student-home-utilities { gap: 14px; }
+  .student-home-schedule-heading > a { min-height: 44px; }
+}

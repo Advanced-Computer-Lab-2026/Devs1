@@ -67,9 +67,12 @@ async function run() {
     await check('35-POS', 'Submit multiple destinations and lock source schedule', '201; OPEN; source group 1 and complete component snapshot', async () => {
       const eligibleBeforeSubmission=await api('swap-a','GET','/schedules/me/swap-groups',undefined,200);
       assert.equal(eligibleBeforeSubmission.data.eligibleGroups.filter(group=>group.groupNumber===2).length,1);
-      requests.swap = (await api('swap-a','POST',swap,{
+      assert.ok(new Date(eligibleBeforeSubmission.data.academicTerm.wholeScheduleSwapDeadline).getTime()>Date.now());
+      const createdSwap = await api('swap-a','POST',swap,{
         desiredTemplateIds:[String(f.templates.g2._id),String(f.templates.g3._id)],
-      },201)).data.requestId;
+      },201);
+      requests.swap = createdSwap.data.requestId;
+      assert.deepEqual([...createdSwap.data.desiredOptionLabels].sort(), ['Lecture 2 · Tutorial 2', 'Lecture 3 · Tutorial 3']);
       const r = await M.WholeScheduleSwapRequest.findById(requests.swap).lean();
       assert.equal(r.status,'OPEN'); assert.equal(r.currentGroupNumber,1); assert.deepEqual(r.desiredGroupNumbers,[2,3]);
       assert.equal(r.currentScheduleSnapshot.length,1);
@@ -166,13 +169,15 @@ async function run() {
       const completedNotifications = await api('swap-a', 'GET', '/notifications', undefined, 200);
       assert.equal(completedNotifications.data.notifications.find(item=>item._id===String(oldCompletedNotification._id)).message,
         'Your whole-schedule swap was completed. Your schedule changed from Lecture 1 · Tutorial 1 to Lecture 2 · Tutorial 2.');
-      assert.equal(completedCard.displaySchedules.length,2);
-      const selected=completedCard.displaySchedules.find(item=>item.groupNumber===2);
-      const unselected=completedCard.displaySchedules.find(item=>item.groupNumber===3);
+      assert.equal(completedCard.completedOptionLabel, 'Lecture 2 · Tutorial 2');
+      assert.equal(completedCard.displaySchedules.length,1);
+      const selected=completedCard.displaySchedules[0];
+      assert.equal(selected.groupNumber,2);
       assert.equal(selected.optionStatus,'COMPLETED');
       assert.ok(selected.description.includes('Schedule selected and received'));
-      assert.equal(unselected.optionStatus,'WITHDRAWN');
-      assert.match(unselected.resolutionNote,/automatically withdrawn because another selected schedule was accepted/i);
+      assert.equal(completedCard.displaySchedules.some(item=>item.groupNumber===3),false);
+      const storedRequest=await M.WholeScheduleSwapRequest.findById(requests.swap).lean();
+      assert.equal(storedRequest.desiredScheduleSnapshots.find(option=>option.groupNumber===3).status,'WITHDRAWN');
       const nonWinningRecipient=requests.winner==='swap-b'?'swap-c':'swap-b';
       const nonWinnerHistory=await api(nonWinningRecipient,'GET',swap,undefined,200);
       const nonWinnerCard=nonWinnerHistory.data.requests.find(item=>item.requestId===requests.swap);
@@ -198,7 +203,36 @@ async function run() {
         await api('swap-a','DELETE',`${swap}/${requests.expired}`,undefined,404);
         const {data}=await api('swap-a','GET',swap,undefined,200);
         for(const status of ['COMPLETED','WITHDRAWN','EXPIRED']) assert.ok(data.requests.some(r=>r.status===status));
+        const expired=data.requests.find(r=>r.requestId===requests.expired);
+        assert.equal(expired.status,'EXPIRED');
+        assert.ok(expired.expiredAt);
+        const storedExpired=await M.WholeScheduleSwapRequest.findById(requests.expired).lean();
+        assert.equal(storedExpired.status,'EXPIRED');
+        assert.ok(storedExpired.expiredAt);
+        const eligibleAfterDeadline=await api('swap-a','GET','/schedules/me/swap-groups',undefined,200);
+        assert.ok(new Date(eligibleAfterDeadline.data.academicTerm.wholeScheduleSwapDeadline).getTime()<Date.now());
       });
+    });
+    await check('35-39-EXTEND', 'Extending the deadline restores the latest expired request', 'OPEN with cleared expiredAt; duplicate submission rejected; terminal requests unchanged', async () => {
+      const {data}=await api('swap-a','GET',swap,undefined,200);
+      const restored=data.requests.find(r=>r.requestId===requests.expired);
+      assert.equal(restored.status,'OPEN');
+      assert.equal(restored.expiredAt,null);
+      const saved=await M.WholeScheduleSwapRequest.findById(requests.expired).lean();
+      assert.equal(saved.status,'OPEN');
+      assert.equal(saved.expiredAt,undefined);
+      const available=await api(requests.winner,'GET',`${swap}/open`,undefined,200);
+      assert.ok(available.data.requests.some(r=>r.requestId===requests.expired));
+      await api('swap-a','POST',swap,{desiredGroupNumbers:[1]},409);
+      assert.equal((await M.WholeScheduleSwapRequest.findById(requests.swap).lean()).status,'COMPLETED');
+      assert.equal((await M.WholeScheduleSwapRequest.findById(requests.withdraw).lean()).status,'WITHDRAWN');
+      await temporary(M.AcademicTerm,f.term._id,{wholeScheduleSwapDeadline:new Date(Date.now()-1000)},async()=>{
+        const history=await api('swap-a','GET',swap,undefined,200);
+        assert.equal(history.data.requests.find(r=>r.requestId===requests.expired).status,'EXPIRED');
+      });
+      const reopenedAgain=await api('swap-a','GET',swap,undefined,200);
+      assert.equal(reopenedAgain.data.requests.find(r=>r.requestId===requests.expired).status,'OPEN');
+      await api('swap-a','DELETE',`${swap}/${requests.expired}`,undefined,200);
     });
     await check('72-NEG', 'Mandatory, stale, missing, malformed, unknown-field and unauthorized removal', '400/401/403/404/409; draft unchanged', async()=>{
       const before=signature(await schedule('remove'));
@@ -289,10 +323,26 @@ async function run() {
       const r=await M.ExtraHoursRequest.findById(requests.reject);assert.equal(r.decisionStatus,'REJECTED');assert.equal(r.settlementStatus,'NONE');
       const {data}=await api('reject','GET','/advising-students/me/extra-hours-requests',undefined,200);assert.equal(data.requests.length,0);
     });
-    await check('87-STALE-GRAD', 'Approval rechecks graduation eligibility after accepted plan is withdrawn', '409: no accepted graduation plan remains, so 34 exceeds the 33-hour limit',async()=>{
+    await check('87-STALE-GRAD', 'Approval rechecks graduation eligibility after accepted plan is withdrawn', '409/no writes without a valid plan; 200 after the accepted plan is restored',async()=>{
+      const before = await M.ExtraHoursRequest.findById(requests.graduate).lean();
+      const notificationsBefore = await Notification.countDocuments();
+      const financialBefore = await M.FinancialRecord.countDocuments();
+      const scheduleBefore = signature(await schedule('graduate'));
+      const walletBefore = (await M.Student.findById(f.students.graduate._id)).walletBalance;
       await temporary(M.GraduationPlan,id('graduate-plan'),{status:'REJECTED'},async()=>{
         await api('coordinator','PATCH',decision(requests.graduate),{status:'APPROVED',responseNote:'Week1 stale graduation eligibility check'},409);
       });
+      assert.deepEqual(await M.ExtraHoursRequest.findById(requests.graduate).lean(), before);
+      assert.equal(await Notification.countDocuments(), notificationsBefore);
+      assert.equal(await M.FinancialRecord.countDocuments(), financialBefore);
+      assert.deepEqual(signature(await schedule('graduate')), scheduleBefore);
+      assert.equal((await M.Student.findById(f.students.graduate._id)).walletBalance, walletBefore);
+      await api('coordinator','PATCH',decision(requests.graduate),{status:'APPROVED',responseNote:'Accepted graduation plan restored and rechecked'},200);
+      const approved = await M.ExtraHoursRequest.findById(requests.graduate).lean();
+      assert.equal(approved.decisionStatus, 'APPROVED');
+      assert.deepEqual(approved.eligibilitySnapshot, before.eligibilitySnapshot);
+      assert.equal(await Notification.countDocuments(), notificationsBefore + 1);
+      assert.equal(await M.FinancialRecord.countDocuments(), financialBefore);
     });
     await check('90-POS', 'Choose each path, reload and preserve awaiting status without financial side effects', '200; PAY_NOW then NEXT_INSTALLMENT persist; no charges, wallet/draft changes',async()=>{
       const before=signature(await schedule('extra')),wallet=(await M.Student.findById(f.students.extra._id)).walletBalance;

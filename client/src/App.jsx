@@ -9,6 +9,7 @@ import "./frontendTheme.css";
 import "./workspace.css";
 import "./pages/auth/auth.css";
 import "./portalShell.css";
+import "./workspaceDensity.css";
 import WorkspaceLayout from "./components/WorkspaceLayout";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
 import { useAuth } from "./context/useAuth";

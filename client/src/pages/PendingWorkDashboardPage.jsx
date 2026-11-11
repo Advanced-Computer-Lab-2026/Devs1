@@ -15,7 +15,7 @@ const formatDate = (value) => (value ? new Date(value).toLocaleString() : "—")
 
 const studentLink = (student) => (student.studentType === "ADVISING"
   ? `/advising/students/${encodeURIComponent(student.studentId)}`
-  : `/coordinator/students/${encodeURIComponent(student.studentId)}/schedule`);
+  : `/coordinator/students?search=${encodeURIComponent(student.studentId)}`);
 
 function StudentCell({ student }) {
   return (

@@ -1,0 +1,6 @@
+.audit-reason-cell { min-width: 210px; }
+.audit-reason-preview { display: block; max-width: 260px; overflow-wrap: anywhere; color: var(--ui-soft); line-height: 1.5; }
+.audit-full-reason { max-width: 300px; margin-top: 6px; }
+.audit-full-reason summary { width: fit-content; padding: 5px 0; color: var(--ui-accent); font-size: 13px; cursor: pointer; }
+.audit-full-reason summary:is(:hover,:focus-visible) { text-decoration: underline; }
+.audit-full-reason p { margin: 7px 0 0; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -39,16 +39,19 @@ export default function BachelorCataloguePage() {
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const majorsField = useRef(null);
+  const debounceNextSearch = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    const delay = debounceNextSearch.current ? 250 : 0;
+    debounceNextSearch.current = false;
     const timer = setTimeout(() => {
       listBachelorProjects({ ...(search.trim() ? { search: search.trim() } : {}), ...(major ? { major } : {}) })
         .then((response) => { if (!cancelled) setState({ loading: false, projects: response.data.projects, message: "" }); })
         .catch((error) => {
           if (!cancelled) setState({ loading: false, projects: [], message: getApiErrorMessage(error, "Unable to load the bachelor catalogue.") });
         });
-    }, 250);
+    }, delay);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [search, major, reload]);
 
@@ -86,6 +89,7 @@ export default function BachelorCataloguePage() {
       const response = editingId ? await updateBachelorProject(editingId, body) : await createBachelorProject(body);
       setFeedback(response.data.message);
       setForm(null);
+      debounceNextSearch.current = false;
       setReload((value) => value + 1);
     } catch (error) {
       const details = error.response?.data?.errors?.map((item) => item.message).join(" ");
@@ -101,6 +105,7 @@ export default function BachelorCataloguePage() {
     try {
       const response = await deleteBachelorProject(pendingDelete.id);
       setFeedback(response.data.message);
+      debounceNextSearch.current = false;
       setReload((value) => value + 1);
     } catch (error) {
       setFeedback(getApiErrorMessage(error, "Unable to delete the bachelor project."));
@@ -170,11 +175,11 @@ export default function BachelorCataloguePage() {
         <div className="directory-toolbar">
           <label className="directory-search">
             Search
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Code, title or supervisor" maxLength={100} />
+            <input value={search} onChange={(event) => { debounceNextSearch.current = Boolean(event.target.value.trim()); setSearch(event.target.value); }} placeholder="Code, title or supervisor" maxLength={100} />
           </label>
-          <FilterPanel activeCount={major ? 1 : 0} onReset={() => setMajor("")}><label>
+          <FilterPanel activeCount={major ? 1 : 0} onReset={() => { debounceNextSearch.current = false; setMajor(""); }} narrow><label>
             Major
-            <select value={major} onChange={(event) => setMajor(event.target.value)}>
+            <select value={major} onChange={(event) => { debounceNextSearch.current = false; setMajor(event.target.value); }}>
               <option value="">All majors</option>
               {Object.entries(MAJOR_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>

@@ -33,8 +33,8 @@ export const getCourseOfferingErrorMessage = (error, fallback) => {
   );
 };
 
-export const listCourseOfferings = (params) =>
-  api.get("/api/course-offerings", { ...offeringRequestConfig, params });
+export const listCourseOfferings = (params, { signal } = {}) =>
+  api.get("/api/course-offerings", { ...offeringRequestConfig, params, signal });
 
 export const getCourseOffering = (offeringId) =>
   api.get(`/api/course-offerings/${offeringId}`, offeringRequestConfig);

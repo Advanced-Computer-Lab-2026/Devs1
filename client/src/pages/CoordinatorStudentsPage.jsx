@@ -58,6 +58,8 @@ export default function CoordinatorStudentsPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const studentListRequestId = useRef(0);
+  const pendingListRead = useRef(null);
+  const debounceNextSearch = useRef(false);
   const studentDetailRequestId = useRef(0);
   const studentModal = useRef(null);
   const detailsTrigger = useRef(null);
@@ -69,7 +71,17 @@ export default function CoordinatorStudentsPage() {
       const params = Object.fromEntries(
         Object.entries(filters).filter(([, value]) => value !== "")
       );
-      const response = await listCoordinatorStudents(params);
+      const query = JSON.stringify(params);
+      // Reuse only an identical in-flight read during effect replay. A refresh
+      // after a mutation always starts a new read; settled records are not cached.
+      if (showLoading || pendingListRead.current?.query !== query) {
+        const entry = { query, promise: null };
+        entry.promise = listCoordinatorStudents(params).finally(() => {
+          if (pendingListRead.current === entry) pendingListRead.current = null;
+        });
+        pendingListRead.current = entry;
+      }
+      const response = await pendingListRead.current.promise;
       if (requestId === studentListRequestId.current) {
         setStudents(response.data.students);
         setFilterOptions((previous) => ({
@@ -91,14 +103,21 @@ export default function CoordinatorStudentsPage() {
   }, [filters]);
 
   useEffect(() => {
-    const loadTimer = window.setTimeout(() => {
-      void loadStudents();
-    }, 250);
-    return () => window.clearTimeout(loadTimer);
+    // Initial visits, filters, clearing and browser navigation are immediate.
+    // Only typing waits briefly so several keystrokes produce one query.
+    const delay = debounceNextSearch.current ? 250 : 0;
+    debounceNextSearch.current = false;
+    const loadTimer = delay ? window.setTimeout(() => { void loadStudents(); }, delay) : null;
+    if (!delay) void loadStudents();
+    return () => {
+      if (loadTimer) window.clearTimeout(loadTimer);
+      studentListRequestId.current += 1;
+    };
   }, [loadStudents]);
 
   const setFilter = (name, value) => {
     if (filters[name] === value) return;
+    debounceNextSearch.current = name === "search" && value !== "";
     studentListRequestId.current += 1;
     setLoading(true);
     setSearchParams((current) => {
@@ -110,6 +129,7 @@ export default function CoordinatorStudentsPage() {
   const updateFilter = (event) => setFilter(event.target.name, event.target.value);
   const clearFilters = () => {
     if (!Object.entries(filters).some(([key, value]) => key !== "search" && value)) return;
+    debounceNextSearch.current = false;
     studentListRequestId.current += 1;
     setLoading(true);
     setSearchParams(filters.search ? { search: filters.search } : {}, { replace: true });

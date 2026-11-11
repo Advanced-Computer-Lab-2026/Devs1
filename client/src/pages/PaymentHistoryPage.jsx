@@ -115,7 +115,7 @@ export default function PaymentHistoryPage() {
                   <td><span className="cell-primary">{record.date ? formatDateTime(record.date) : "Unavailable"}</span>
                     <span className="cell-secondary">{termLabel(record.relatedRequest?.academicTerm) || "Term unavailable"}</span></td>
                   <td className="payment-history-reference"><span className="cell-primary">{paymentsActive ? LABELS[record.recordType] || record.recordType || "Payment" : "Deferred charge"}</span>
-                    <span className="cell-secondary">{record.reference || "No reference recorded"}</span></td>
+                    <span className="cell-secondary">{record.reference || (record.status === "OUTSTANDING" && record.settlementOption === "DEFERRED" ? "Pending installment creation" : "No reference recorded")}</span></td>
                   <td className="payment-history-amount">{currency(record.amount)}</td>
                   <td><span className="cell-primary">{LABELS[record.settlementOption] || record.settlementOption}</span>
                     <span className="payment-history-status" data-status={record.status}>

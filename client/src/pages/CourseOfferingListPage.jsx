@@ -15,13 +15,17 @@ const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
 
 export default function CourseOfferingListPage() {
   const location = useLocation();
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS,
+    publicationStatus: PUBLICATION_STATUSES.includes(location.state?.publicationStatus) ? location.state.publicationStatus : "" }));
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const previewTrigger = useRef(null);
   const [offerings, setOfferings] = useState([]);
   const [terms, setTerms] = useState([]);
-  const [termResolved, setTermResolved] = useState(false);
+  const [termsLoaded, setTermsLoaded] = useState(false);
+  // Only a create/duplicate return needs the term lookup before its list read.
+  // Ordinary visits can load their records and filter options in parallel.
+  const [termResolved, setTermResolved] = useState(() => !location.state?.academicTerm);
   const [message, setMessage] = useState(location.state?.message || "");
   const [messageType, setMessageType] = useState("success");
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -36,7 +40,8 @@ export default function CourseOfferingListPage() {
 
   useEffect(() => {
     let cancelled = false;
-    getAcademicTerms({ timeout: COURSE_OFFERING_REQUEST_TIMEOUT_MS }).then(({ data }) => {
+    const controller = new AbortController();
+    getAcademicTerms({ timeout: COURSE_OFFERING_REQUEST_TIMEOUT_MS, signal: controller.signal }).then(({ data }) => {
       if (cancelled) return;
       const available = data.terms || [];
       setTerms(available);
@@ -46,22 +51,23 @@ export default function CourseOfferingListPage() {
     }).catch((error) => {
       if (cancelled) return;
       setTermError(getCourseOfferingErrorMessage(error, "Unable to load academic terms."));
-    }).finally(() => { if (!cancelled) setTermResolved(true); });
-    return () => { cancelled = true; };
+    }).finally(() => { if (!cancelled) { setTermResolved(true); setTermsLoaded(true); } });
+    return () => { cancelled = true; controller.abort(); };
   }, [location.state?.academicTerm, termAttempt]);
 
   useEffect(() => {
     if (!termResolved) return undefined;
     const serial = ++requestSerial.current;
+    const controller = new AbortController();
     const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== "" && value !== false));
-    listCourseOfferings(params).then(({ data }) => {
+    listCourseOfferings(params, { signal: controller.signal }).then(({ data }) => {
       if (requestSerial.current === serial) { setOfferings(data.offerings); setLoadError(""); setLoading(false); }
     }).catch((error) => {
-      if (requestSerial.current !== serial) return;
+      if (requestSerial.current !== serial || controller.signal.aborted) return;
       setLoadError(getCourseOfferingErrorMessage(error, "Unable to load course offerings."));
       setLoading(false);
     });
-    return () => { requestSerial.current += 1; };
+    return () => { requestSerial.current += 1; controller.abort(); };
   }, [filters, termResolved, attempt]);
 
   const update = (event) => {
@@ -88,6 +94,7 @@ export default function CourseOfferingListPage() {
   const visibleOfferings = offerings.filter((offering) => `${offering.courseDetails?.code || ""} ${offering.courseDetails?.name || ""}`.toLowerCase().includes(search.trim().toLowerCase()));
   const activeCount = Object.values(filters).filter((value) => value !== "" && value !== false).length;
   const selected = visibleOfferings.find((entry) => entry.id === selectedId);
+  const showPreview = Boolean(selected && !loading && !loadError);
   const preview = (offering, event) => {
     previewTrigger.current = event.currentTarget;
     setSelectedId(offering.id);
@@ -108,15 +115,15 @@ export default function CourseOfferingListPage() {
       }} />}
       <ConfirmDialog isOpen={Boolean(pendingDelete)} title={`Delete ${pendingDelete?.label || "this offering"}?`} description="This permanently removes the offering and all its lecture, tutorial and lab slots. This action cannot be undone." confirmLabel="Delete offering" busy={deleting} onConfirm={confirmDelete} onCancel={() => setPendingDelete(null)} />
       {message && <div className={`feedback feedback-${messageType}`} role={messageType === "error" ? "alert" : "status"}>{message}</div>}
-      {termError && <div className="feedback feedback-error" role="alert">{termError} <button type="button" className="ghost-button" onClick={() => { setTermError(""); setTermAttempt((value) => value + 1); }}>Retry academic terms</button></div>}
+      {termError && <div className="feedback feedback-error" role="alert">{termError} <button type="button" className="ghost-button" onClick={() => { setTermError(""); setTermsLoaded(false); setTermAttempt((value) => value + 1); }}>Retry academic terms</button></div>}
       {loadError && <div className="feedback feedback-error" role="alert">{loadError} <button type="button" className="ghost-button" onClick={() => { setLoading(true); setAttempt((value) => value + 1); }}>Try again</button></div>}
-      <div className="offering-workbench">
+      <div className={`offering-workbench${showPreview ? " has-preview" : ""}`}>
       <section className="offering-results-surface" aria-label="Find course offerings">
       <div className="offering-search-toolbar">
         <div className="offering-search"><label htmlFor="offering-search">Find a course offering</label><div className="offering-search-input"><UiIcon name="search" size={19} /><input id="offering-search" type="search" placeholder="Course code or name" value={search} onChange={(event) => setSearch(event.target.value)} />{search && <button type="button" aria-label="Clear course search" onClick={() => { setSearch(""); document.getElementById("offering-search")?.focus(); }}>×</button>}</div></div>
         <FilterPanel activeCount={activeCount} onReset={resetFilters}>
           <div className="offering-filter-fields">
-            <label>Academic term<select name="academicTerm" value={filters.academicTerm} onChange={update}><option value="">All academic terms</option>{terms.map((term) => <option key={term._id} value={term._id}>{termLabel(term)}</option>)}</select></label>
+            <label>Academic term<select name="academicTerm" value={filters.academicTerm} onChange={update} disabled={!termsLoaded}><option value="">{termsLoaded ? "All academic terms" : "Loading academic terms…"}</option>{terms.map((term) => <option key={term._id} value={term._id}>{termLabel(term)}</option>)}</select></label>
             <label>Publication status<select name="publicationStatus" value={filters.publicationStatus} onChange={update}><option value="">Any status</option>{PUBLICATION_STATUSES.map((status) => <option key={status} value={status}>{statusLabel(status)}</option>)}</select></label>
             <label>Eligible major<select name="major" value={filters.major} onChange={update}><option value="">Any major</option>{MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}</select></label>
             <label>Eligible semester<input name="semester" type="number" min="1" max="10" value={filters.semester} onChange={update} /></label>
@@ -126,7 +133,7 @@ export default function CourseOfferingListPage() {
         </FilterPanel>
       </div>
       <div className="list-caption" aria-live="polite"><span>{loading ? "Loading offerings…" : loadError ? "Offerings unavailable" : `${visibleOfferings.length} offering${visibleOfferings.length === 1 ? "" : "s"}${search ? ` matching “${search}”` : ""}`}</span>{activeCount > 0 && <span>{activeCount} active filter{activeCount === 1 ? "" : "s"}</span>}</div>
-      {loading ? <p className="admin-hint loading-indicator" role="status">Loading course offerings…</p> : loadError ? null : <section className="workspace-section"><div className="table-scroll"><table className="offerings-table"><caption className="visually-hidden">Course offerings and publication status. Details opens an adjacent preview.</caption><thead><tr><th scope="col">Course</th><th scope="col">Academic term</th><th scope="col">Status</th><th scope="col">Places available</th><th scope="col" className="actions-column">Details</th></tr></thead><tbody>
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading course offerings…</p> : loadError ? null : <section className="workspace-section"><div className="table-scroll"><table className="offerings-table"><caption className="visually-hidden">Course offerings and publication status. Select Details to open a preview.</caption><thead><tr><th scope="col">Course</th><th scope="col">Academic term</th><th scope="col">Status</th><th scope="col">Places available</th><th scope="col" className="actions-column">Details</th></tr></thead><tbody>
         {visibleOfferings.map((offering) => {
           const warningCount = (offering.curriculumWarnings?.length || 0) + (offering.conflictFlags?.length || 0);
           return <tr key={offering.id} className={selectedId === offering.id ? "is-selected" : ""}><th scope="row"><strong className="offering-course-code">{offering.courseDetails?.code || "Course"}</strong><span className="cell-secondary">{offering.courseDetails?.name || "Course name unavailable"}</span></th><td>{offering.academicTermDetails ? termLabel(offering.academicTermDetails) : "Term unavailable"}</td><td><span className={`status-badge status-${offering.publicationStatus.toLowerCase()}`}>{statusLabel(offering.publicationStatus)}</span>{warningCount > 0 && <span className="offering-note">Needs review</span>}</td><td><strong>{offering.totalRemainingCapacity ?? "—"}</strong><span className="cell-secondary">of {offering.totalCapacity ?? "—"} places</span></td><td className="actions-column"><button className="offering-preview-button" type="button" aria-controls="offering-preview" aria-expanded={selected?.id === offering.id} aria-label={`Details for ${offering.courseDetails?.code || "course offering"}`} onClick={(event) => preview(offering, event)}>Details<UiIcon name="arrow" size={15} /></button></td></tr>;
@@ -134,8 +141,8 @@ export default function CourseOfferingListPage() {
         {visibleOfferings.length === 0 && <tr><td colSpan="5"><div className="table-empty-state"><strong>{offerings.length === 0 && !activeCount && !search ? "No course offerings yet" : "No matching offerings"}</strong><p>{search || activeCount ? "Try another search or reset the filters." : "Create an offering to assign instructors, groups and teaching slots."}</p>{(search || activeCount > 0) && <button type="button" className="ghost-button" onClick={() => { setSearch(""); resetFilters(); }}>Clear search and filters</button>}</div></td></tr>}
       </tbody></table></div></section>}
       </section>
-      <aside className="offering-preview" id="offering-preview" aria-label="Offering preview" onKeyDown={(event) => { if (event.key === "Escape" && selected) { event.preventDefault(); closePreview(); } }}>
-        {selected && !loading && !loadError ? <>
+      <aside className="offering-preview" id="offering-preview" hidden={!showPreview} aria-label="Offering preview" onKeyDown={(event) => { if (event.key === "Escape" && selected) { event.preventDefault(); closePreview(); } }}>
+        {showPreview ? <>
           <div className="offering-preview-top"><span>Selected offering</span><button type="button" aria-label="Close offering preview" onClick={closePreview}>×</button></div>
           <span className="offering-preview-icon"><UiIcon name="book" size={25} /></span>
           <h2 id="offering-preview-title" tabIndex={-1}>{selected.courseDetails?.code}</h2>
@@ -149,7 +156,7 @@ export default function CourseOfferingListPage() {
           </dl>
           {((selected.curriculumWarnings?.length || 0) + (selected.conflictFlags?.length || 0)) > 0 && <p className="offering-preview-notice">This offering has setup notices. Open it to review the affected groups.</p>}
           <div className="offering-preview-actions"><Link className="primary-button" to={`/admin/course-offerings/${selected.id}`}>Open offering<UiIcon name="arrow" size={16} /></Link><Link className="secondary-button" to={`/admin/course-offerings/${selected.id}/edit`}>Edit offering</Link><button className="text-link danger-link" type="button" onClick={() => setPendingDelete({ id: selected.id, label: selected.courseDetails?.code || "this offering" })}>Delete offering</button></div>
-        </> : <div className="offering-preview-empty"><span className="offering-preview-icon"><UiIcon name="book" size={25} /></span><h2>Keep your place.</h2><p>Select Details on a course to check its setup and available places here.</p><div className="offering-preview-tip"><UiIcon name="search" size={17} /><span>Search by code or name. Use Filters for a specific term or major.</span></div></div>}
+        </> : null}
       </aside>
       </div>
     </AdminPageShell>

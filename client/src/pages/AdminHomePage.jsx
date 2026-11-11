@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { getApiErrorMessage } from "../api/authApi";
@@ -9,6 +9,7 @@ import {
 } from "../api/courseOfferingApi";
 import { statusLabel } from "./courseOfferingConstants";
 import UiIcon from "../components/UiIcon";
+import useOverviewRowLimit from "../components/useOverviewRowLimit";
 import "./adminOverview.css";
 
 const termLabel = (term) => term
@@ -38,6 +39,11 @@ export default function AdminHomePage() {
   const [offeringAttempt, setOfferingAttempt] = useState(0);
   const [termAttempt, setTermAttempt] = useState(0);
   const isAdministrator = user?.role === "ADMINISTRATOR";
+  const overview = useRef(null);
+  const table = useRef(null);
+  const tableNote = useRef(null);
+  const rowLimit = useOverviewRowLimit({ containerRef: overview, tableRef: table, afterTableRef: tableNote,
+    recordCount: offeringResult?.rows?.length || 0, enabled: isAdministrator && offeringResult?.attempt === offeringAttempt });
 
   useEffect(() => {
     if (!isAdministrator) return undefined;
@@ -69,11 +75,12 @@ export default function AdminHomePage() {
   const termsLoading = termResult?.attempt !== termAttempt;
   const offerings = !offeringsLoading ? offeringResult?.rows : null;
   const terms = !termsLoading ? termResult?.rows : null;
-  const recentOfferings = [...(offerings || [])].sort((a, b) => updatedTime(b) - updatedTime(a)).slice(0, 3);
+  const recentOfferings = [...(offerings || [])].sort((a, b) => updatedTime(b) - updatedTime(a)).slice(0, rowLimit);
   const recentTerms = (terms || []).slice(0, 1);
+  const draftCount = (offerings || []).filter(offering => offering.publicationStatus === "DRAFT").length;
 
   return (
-    <section className="admin-overview" aria-labelledby="admin-overview-title">
+    <section ref={overview} className="admin-overview" aria-labelledby="admin-overview-title">
       <header className="admin-overview-heading">
         <div className="admin-overview-notch"><span>Administration</span></div>
         <div className="admin-overview-welcome">
@@ -94,23 +101,24 @@ export default function AdminHomePage() {
         {offerings ? <div className="admin-overview-counts" aria-label="Course offering totals">
           <span><strong>{offerings.length}</strong> total offerings</span>
           <span><strong>{offerings.filter((offering) => offering.publicationStatus === "PUBLISHED").length}</strong> published</span>
-          <span><strong>{offerings.filter((offering) => offering.publicationStatus === "DRAFT").length}</strong> drafts</span>
+          <span><strong>{draftCount}</strong> drafts</span>
         </div> : null}
         {offeringsLoading ? <p className="admin-overview-state" role="status">Loading course offerings…</p>
           : offeringResult?.error ? <div className="admin-overview-state is-error" role="alert"><p>{offeringResult.error}</p><button className="secondary-button" type="button" onClick={() => setOfferingAttempt((attempt) => attempt + 1)}>Retry offerings</button></div>
             : recentOfferings.length ? <div className="admin-overview-table-scroll" role="region" aria-labelledby="admin-offerings-title" tabIndex={0}>
-              <table className="admin-overview-table">
-                <caption className="visually-hidden">Most recently updated course offerings across all terms, up to three records</caption>
-                <thead><tr><th scope="col">Course</th><th scope="col">Academic term</th><th scope="col">Publication</th><th scope="col" className="admin-overview-action">Details</th></tr></thead>
+              <table ref={table} className="admin-overview-table">
+                <caption className="visually-hidden">Most recently updated course offerings across all terms. More records appear as space permits.</caption>
+                <thead><tr><th scope="col">Course</th><th scope="col">Academic term</th><th scope="col">Publication</th><th scope="col">Available places</th><th scope="col" className="admin-overview-action">Details</th></tr></thead>
                 <tbody>{recentOfferings.map((offering) => <tr key={offering.id}>
-                  <th scope="row"><strong>{offering.courseDetails?.code || "Course unavailable"}</strong><span className="admin-overview-cell-note">{offering.courseDetails?.name || "Course name unavailable"}</span></th>
+                  <th scope="row"><strong>{offering.courseDetails?.code || "Course unavailable"}</strong><span className="admin-overview-cell-note" title={offering.courseDetails?.name}>{offering.courseDetails?.name || "Course name unavailable"}</span></th>
                   <td>{termLabel(offering.academicTermDetails)}</td>
                   <td><span className={`admin-overview-status${offering.publicationStatus === "PUBLISHED" ? " is-published" : ""}`}>{statusLabel(offering.publicationStatus || "UNKNOWN")}</span></td>
+                  <td>{offering.totalRemainingCapacity ?? "—"}<span className="admin-overview-cell-note">of {offering.totalCapacity ?? "—"} places</span></td>
                   <td className="admin-overview-action"><Link to={`/admin/course-offerings/${offering.id}`} aria-label={`Details for ${offering.courseDetails?.code || "course offering"}`}>Details<UiIcon name="chevron" size={16} /></Link></td>
                 </tr>)}</tbody>
               </table>
             </div> : <div className="admin-overview-state"><h3>No course offerings yet</h3><p>Create an offering to organize its instructors, groups and teaching slots.</p><Link className="secondary-button" to="/admin/course-offerings/new">Create an offering</Link></div>}
-        {recentOfferings.length > 0 && <p className="admin-overview-table-note">Most recently updated · Showing {recentOfferings.length} of {offerings.length} offerings</p>}
+        {recentOfferings.length > 0 && <p ref={tableNote} className="admin-overview-table-note">Most recently updated · Showing {recentOfferings.length} of {offerings.length} offerings</p>}
       </section>
 
       <aside className="admin-overview-support" aria-label="Academic dates and quick access">
@@ -119,6 +127,7 @@ export default function AdminHomePage() {
         <ul className="admin-overview-quick-links">
           <li><Link to="/admin/students"><UiIcon name="users" size={18} /><span>Students</span><UiIcon name="chevron" size={16} /></Link></li>
           <li><Link to="/courses"><UiIcon name="book" size={18} /><span>Course catalogue</span><UiIcon name="chevron" size={16} /></Link></li>
+          {draftCount > 0 && <li className="admin-draft-shortcut"><Link to="/admin/course-offerings" state={{ publicationStatus: "DRAFT" }} aria-label={`Review ${draftCount} draft offering${draftCount === 1 ? "" : "s"}`}><UiIcon name="requests" size={18} /><span>Review drafts</span><strong>{draftCount}</strong></Link></li>}
         </ul>
       </section>
       <section className="admin-overview-panel admin-overview-dates" aria-labelledby="admin-terms-title" aria-busy={termsLoading}>

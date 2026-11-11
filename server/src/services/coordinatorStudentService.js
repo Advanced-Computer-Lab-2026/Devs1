@@ -104,9 +104,20 @@ const filterStudentRows = (rows, filters = {}) => {
 
 // Requirement 6: list all GUC students with workflow status derived from
 // schedule and request actions, including the step currently blocking progress.
-const listStudents = async (filters = {}) => {
-  const term = await getCurrentActiveAcademicTerm();
-  const students = await Student.find().populate("user", "fullName email accountStatus").sort({ studentId: 1 }).lean();
+const readStudents = async (filters, studentQuery = {}) => {
+  // These exact Student fields can narrow the database read before fetching
+  // related records. Keep the shared post-filters as the response authority.
+  const query = { ...studentQuery };
+  for (const field of ["studentType", "major", "academicStanding"]) {
+    if (filters[field]) query[field] = filters[field].toUpperCase();
+  }
+  if (filters.currentSemester && Number.isFinite(Number(filters.currentSemester))) {
+    query.currentSemester = Number(filters.currentSemester);
+  }
+  const [term, students] = await Promise.all([
+    getCurrentActiveAcademicTerm(),
+    Student.find(query).populate("user", "fullName email accountStatus").sort({ studentId: 1 }).lean(),
+  ]);
   const ids = students.map((student) => student._id);
   const [assignments, schedules, swaps, slotChanges, removals, extraHours] = await Promise.all([
     AdvisorAssignment.find({ student: { $in: ids }, status: "ACTIVE" })
@@ -198,9 +209,13 @@ const listStudents = async (filters = {}) => {
   return { academicTerm: term ? { id: String(term._id), academicYear: term.academicYear, season: term.season } : null, count: rows.length, students: rows };
 };
 
+const listStudents = async (filters = {}) => readStudents(filters);
+
 // Requirement 9: open a student's summary from a selected directory result.
 const getStudentDetails = async (studentId) => {
-  const result = await listStudents();
+  // Reuse the directory's workflow derivation while reading only this student
+  // and their related records. Opening Details must not rebuild every row.
+  const result = await readStudents({}, { studentId });
   const student = result.students.find((row) => row.studentId === studentId);
   if (!student) {
     const error = new Error("Student not found.");

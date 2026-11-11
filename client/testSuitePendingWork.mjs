@@ -108,7 +108,7 @@ try {
     await advising.getByText("Waiting on Advisor").waitFor();
     await advising.getByRole("cell", { name: "Sara Advisor" }).waitFor();
     assert.equal(await advising.getByRole("link", { name: "Advising One" }).getAttribute("href"), "/advising/students/61-00001");
-    assert.equal(await normal.getByRole("link", { name: "Normal Three" }).getAttribute("href"), "/coordinator/students/61-00003/schedule");
+    assert.equal(await normal.getByRole("link", { name: "Normal Three" }).getAttribute("href"), "/coordinator/students?search=61-00003");
   });
 
   await check("grouped by request type: open and completed swaps, details and empty groups", async () => {

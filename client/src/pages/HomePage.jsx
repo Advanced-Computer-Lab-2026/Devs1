@@ -6,7 +6,9 @@ import StudentWorkflow from "./StudentWorkflow";
 import UiIcon from "../components/UiIcon";
 import AdminHomePage from "./AdminHomePage";
 import StaffHomePage from "./StaffHomePage";
+import StudentHomeSchedule from "./StudentHomeSchedule";
 import "./studentWorkflow.css";
+import "./studentHome.css";
 
 function TaskList({ title, tasks, compact = false }) {
   return (
@@ -52,6 +54,8 @@ export default function HomePage() {
       { to: "/schedule/swap-requests", label: "Your swap requests", description: "Track an open request, complete a match or withdraw a request.", action: "Requests" },
     ] : []),
   ];
+  const academicTasks = <TaskList title="Academic tasks" tasks={studentTasks} />;
+  const schedulePreview = student ? <StudentHomeSchedule key={`${user.id || user._id || user.email}:${studentType}:${student.scheduleStatus}`} studentType={studentType} status={student.scheduleStatus} /> : null;
 
   return (
     <AppPageShell
@@ -67,12 +71,15 @@ export default function HomePage() {
           {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p><button className="secondary-button" type="button" onClick={refreshStudentProfile}>Try again</button></div> : null}
           <div className={`student-home-workspace${isAdvising ? " is-advising" : ""}`}>
           {student ? <StudentWorkflow compact studentType={studentType} status={student.scheduleStatus} /> : null}
-          <TaskList title="Academic tasks" tasks={studentTasks} />
+          {isAdvising ? academicTasks : null}
+          <div className="student-home-utilities">
           {isAdvising ? <TaskList compact title="Payments and wallet" tasks={[
             { to: "/my/extra-hours-requests", label: "Extra-hours settlement", description: "Choose a settlement path when an extra-hours request is approved.", action: "Requests" },
             { to: "/my/wallet", label: "Wallet", description: "Your balance, refund credits and payment debits.", action: "Wallet" },
             { to: "/my/payment-history", label: "Payments and deferred charges", description: "Payment records, settlement options and current statuses.", action: "History" },
-          ]} /> : null}
+          ]} /> : academicTasks}
+          {schedulePreview}
+          </div>
           </div>
         </>
     </AppPageShell>

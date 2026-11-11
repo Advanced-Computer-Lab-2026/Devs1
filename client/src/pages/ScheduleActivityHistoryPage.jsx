@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   listScheduleActivities,
@@ -7,7 +7,9 @@ import {
 } from "../api/scheduleActivityApi";
 import AppPageShell from "./AppPageShell";
 import FilterPanel from "../components/FilterPanel";
+import { readBlobErrorMessage } from "../api/advisingApi";
 import "./coordinator.css";
+import "./scheduleActivityHistory.css";
 
 const ACTION_BADGE_STYLES = {
   PROCESSED: {
@@ -35,13 +37,18 @@ export default function ScheduleActivityHistoryPage() {
   const searchText = searchDraft.source === searchParam ? searchDraft.value : searchParam;
   const setSearchText = value => setSearchDraft({ source: searchParam, value });
   const contextKey = JSON.stringify([searchParam, actionParam, fromParam, toParam, studentIdParam]);
-  const [loadedContext, setLoadedContext] = useState(null);
-  const loading = loadedContext !== contextKey;
-  const [activities, setActivities] = useState([]);
-  const [exporting, setExporting] = useState(false);
-  const [errorMessage, setError] = useState("");
-  const error = loading ? "" : errorMessage;
-  const [successMessage, setSuccessMessage] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = `${contextKey}:${attempt}`;
+  const [result, setResult] = useState(null);
+  const loading = result?.key !== requestKey;
+  const activities = !loading && Array.isArray(result?.activities) ? result.activities : [];
+  const loadError = !loading ? result?.error || "" : "";
+  const canExport = !loading && !loadError && Array.isArray(result?.activities);
+  const [exportResult, setExportResult] = useState(null);
+  const exporting = exportResult?.key === contextKey && exportResult.status === "loading";
+  const exportFeedback = exportResult?.key === contextKey ? exportResult : null;
+  const exportSerial = useRef(0);
+  const activeExport = useRef(null);
 
 
   useEffect(() => {
@@ -57,27 +64,32 @@ export default function ScheduleActivityHistoryPage() {
     listScheduleActivities(params)
       .then((res) => {
         if (!cancelled) {
-          setActivities(res.data.activities || []);
-          setError("");
-          setLoadedContext(contextKey);
+          if (!Array.isArray(res.data?.activities) || res.data.activities.some(activity =>
+            !activity || ["id", "action", "reopeningReason"].some(key => typeof activity[key] !== "string") ||
+            typeof activity.student?.fullName !== "string" || typeof activity.student?.studentId !== "string" ||
+            typeof activity.staff?.fullName !== "string" || typeof activity.staff?.email !== "string" || typeof activity.staff?.role !== "string")) {
+            setResult({ key: requestKey, error: "Schedule activity history is unavailable. Please try again." });
+            return;
+          }
+          setResult({ key: requestKey, activities: res.data.activities });
         }
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(
-            getScheduleActivityErrorMessage(
+          setResult({ key: requestKey, error: getScheduleActivityErrorMessage(
               err,
               "Failed to load schedule activity history."
-            )
-          );
-          setLoadedContext(contextKey);
+            ) });
         }
       });
 
     return () => {
       cancelled = true;
+      exportSerial.current += 1;
+      activeExport.current = null;
+      setExportResult(null);
     };
-  }, [searchParam, actionParam, fromParam, toParam, studentIdParam, contextKey]);
+  }, [searchParam, actionParam, fromParam, toParam, studentIdParam, requestKey]);
 
   const updateParam = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
@@ -105,9 +117,10 @@ export default function ScheduleActivityHistoryPage() {
   };
 
   const handleExportCsv = async () => {
-    setExporting(true);
-    setError("");
-    setSuccessMessage("");
+    if (!canExport || activeExport.current?.key === contextKey) return;
+    const serial = ++exportSerial.current;
+    activeExport.current = { key: contextKey, serial };
+    setExportResult({ key: contextKey, status: "loading" });
 
     try {
       const params = {};
@@ -118,6 +131,7 @@ export default function ScheduleActivityHistoryPage() {
       if (studentIdParam.trim()) params.studentId = studentIdParam.trim();
 
       const response = await exportScheduleActivitiesCsv(params);
+      if (serial !== exportSerial.current) return;
 
       const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -131,16 +145,15 @@ export default function ScheduleActivityHistoryPage() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      setSuccessMessage(`Successfully exported ${activities.length} activity record(s) to CSV.`);
+      setExportResult({ key: contextKey, status: "success", text: `Successfully exported ${activities.length} activity record(s) to CSV.` });
     } catch (err) {
-      setError(
-        getScheduleActivityErrorMessage(
-          err,
-          "Failed to export schedule activity history."
-        )
-      );
+      const fallback = "Failed to export schedule activity history.";
+      const message = err.response?.data instanceof Blob
+        ? await readBlobErrorMessage(err, fallback)
+        : getScheduleActivityErrorMessage(err, fallback);
+      if (serial === exportSerial.current) setExportResult({ key: contextKey, status: "error", text: message });
     } finally {
-      setExporting(false);
+      if (serial === exportSerial.current) activeExport.current = null;
     }
   };
 
@@ -175,41 +188,30 @@ export default function ScheduleActivityHistoryPage() {
           </div>
           <p className="admin-hint">Dates include both selected days (UTC).</p>
         </FilterPanel>
-        <button type="button" className="secondary-button" disabled={exporting || loading} onClick={handleExportCsv}>
+        <button type="button" className="secondary-button" disabled={exporting || !canExport} onClick={handleExportCsv}>
           {exporting ? "Exporting CSV..." : "Export CSV"}
         </button>
       </div>
 
-      {error && (
+      {loadError && (
         <div className="feedback feedback-error" role="alert" style={{ marginBottom: "16px" }}>
-          {error}
+          <p>{loadError}</p>
+          <button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Retry history</button>
         </div>
       )}
 
-      {successMessage && (
-        <div
-          role="status"
-          style={{
-            padding: "12px 16px",
-            borderRadius: "8px",
-            background: "rgba(86, 199, 160, 0.15)",
-            border: "1px solid rgba(86, 199, 160, 0.3)",
-            color: "#56c7a0",
-            fontSize: "13px",
-            fontWeight: "600",
-            marginBottom: "16px",
-          }}
-        >
-          {successMessage}
+      {exportFeedback?.text && (
+        <div className={`feedback feedback-${exportFeedback.status === "error" ? "error" : "success"}`} role={exportFeedback.status === "error" ? "alert" : "status"}>
+          {exportFeedback.text}
         </div>
       )}
 
       {/* ── Table & List Display ─────────────────────────────────────── */}
       {loading ? (
-        <div className="loading-state">
+        <div className="loading-state" role="status">
           <span>Loading schedule activity history...</span>
         </div>
-      ) : activities.length === 0 ? (
+      ) : loadError ? null : activities.length === 0 ? (
         <div className="empty-state">
           <p>No schedule activity records found matching your query.</p>
           {hasActiveFilters && (
@@ -249,8 +251,8 @@ export default function ScheduleActivityHistoryPage() {
               <tbody>
                 {activities.map((act) => {
                   const badgeStyle = ACTION_BADGE_STYLES[act.action] || {
-                    background: "rgba(255, 255, 255, 0.1)",
-                    color: "#fff",
+                    background: "var(--ui-panel-raised)",
+                    color: "var(--ui-text)",
                   };
                   return (
                     <tr
@@ -329,20 +331,12 @@ export default function ScheduleActivityHistoryPage() {
                           : "—"}
                       </td>
 
-                      <td style={{ padding: "14px 18px", maxWidth: "260px" }}>
+                      <td className="audit-reason-cell" style={{ padding: "14px 18px", maxWidth: "260px" }}>
                         {act.action === "REOPENED" ? (
-                          <div
-                            style={{
-                              color: act.reopeningReason ? "var(--ui-soft)" : "var(--ui-muted)",
-                              fontStyle: act.reopeningReason ? "normal" : "italic",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                            title={act.reopeningReason}
-                          >
-                            {act.reopeningReason || "No reason recorded"}
-                          </div>
+                          act.reopeningReason ? <>
+                            <span className="audit-reason-preview">{act.reopeningReason.length > 120 ? `${act.reopeningReason.slice(0, 117)}…` : act.reopeningReason}</span>
+                            {(act.reopeningReason.length > 120 || act.reopeningReason.includes("\n")) && <details className="audit-full-reason"><summary>Full reason</summary><p>{act.reopeningReason}</p></details>}
+                          </> : <span className="cell-muted">No reason recorded</span>
                         ) : (
                           <span style={{ color: "var(--ui-muted)", fontStyle: "italic" }}>
                             N/A (Schedule processed)

@@ -7,7 +7,6 @@ const Schedule = require("../models/Schedule");
 const SlotChangeRequest = require("../models/SlotChangeRequest");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
-const GraduationPlan = require("../models/GraduationPlan");
 const AcademicRecord = require("../models/AcademicRecord");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const Course = require("../models/Course");
@@ -18,6 +17,7 @@ const { COMPONENTS: SLOT_COMPONENTS, rowsForGroup, updateGroupSeatCount, release
 const { timeToMinutes, overlaps } = require("../utils/timetable");
 const { getCurrentActiveAcademicTerm, getAcademicTermById } = require("./academicTermService");
 const { calculateGpa, compareAttempts, isPassingGrade, standingForGpa } = require("./gpaService");
+const { graduatingWithinOneYear } = require("./graduationEligibilityService");
 const { getMandatoryCourseCandidates, mandatoryCourseOffering, buildMandatoryCourseSelection,
   findMissingMandatoryCourseIssues } = require("./mandatoryCourseService");
 const { verifyAdvisingDeadline, getDeadlineStatus } = require("./deadlineService");
@@ -201,28 +201,36 @@ const titleCase = (value) => value.charAt(0) + value.slice(1).toLowerCase();
 
 // Builds one row per advising student, with the advisor, workflow, pending
 // requests and last update time, from a single batch of queries.
-const buildAdvisingRows = async (students, term, currentAdvisorId) => {
+const buildAdvisingRows = async (students, term, currentAdvisorId, { includeRequestDetails = true } = {}) => {
   const studentIds = students.map((student) => student._id);
+  // Directories expose request types, while details expose course names/text.
+  // Avoid two course-population reads when those details will be discarded.
+  const slotQuery = SlotChangeRequest.find({ student: { $in: studentIds }, status: "PENDING" })
+    .select("student course componentType submittedAt createdAt updatedAt");
+  const removalQuery = MandatoryCourseRemovalRequest.find({ student: { $in: studentIds }, status: "PENDING" })
+    .select("student course reason submittedAt createdAt updatedAt");
+  if (includeRequestDetails) {
+    slotQuery.populate("course", "code name");
+    removalQuery.populate("course", "code name");
+  }
 
   const [assignments, schedules, slotChanges, removals, extraHours] = await Promise.all([
     AdvisorAssignment.find({ student: { $in: studentIds }, status: "ACTIVE" })
+      .select("student advisor assignedAt updatedAt")
       .populate({ path: "advisor", populate: { path: "user", select: "fullName email" } })
       .lean(),
     term
-      ? Schedule.find({ student: { $in: studentIds }, academicTerm: term._id }).lean()
+      ? Schedule.find({ student: { $in: studentIds }, academicTerm: term._id })
+        .select("student scheduleType status registeredCreditHours updatedAt").lean()
       : [],
-    SlotChangeRequest.find({ student: { $in: studentIds }, status: "PENDING" })
-      .populate("course", "code name")
-      .lean(),
-    MandatoryCourseRemovalRequest.find({ student: { $in: studentIds }, status: "PENDING" })
-      .populate("course", "code name")
-      .lean(),
+    slotQuery.lean(),
+    removalQuery.lean(),
     term
       ? ExtraHoursRequest.find({
           student: { $in: studentIds },
           academicTerm: term._id,
           requestStatus: "OPEN",
-        }).lean()
+        }).select("student decisionStatus settlementStatus totalRequestedHours submittedAt createdAt updatedAt").lean()
       : [],
   ]);
 
@@ -399,9 +407,8 @@ const getLatestPreferences = async (studentObjectId, term) => {
 // Requirements 50-52. List rows leave out the request details, which only the
 // advising details page (requirement 53) shows.
 const listAdvisingStudents = async ({ currentAdvisorId, filters = {} } = {}) => {
-  const term = await getCurrentActiveAcademicTerm();
-
-  const [students, advisors] = await Promise.all([
+  const [term, students, advisors] = await Promise.all([
+    getCurrentActiveAcademicTerm(),
     Student.find({ studentType: "ADVISING", enrollmentStatus: "ACTIVE" })
       .populate("user", "fullName email accountStatus")
       .sort({ studentId: 1 })
@@ -409,7 +416,7 @@ const listAdvisingStudents = async ({ currentAdvisorId, filters = {} } = {}) => 
     Advisor.find({ advisingSystemStatus: "ACTIVE" }).populate("user", "fullName email").lean(),
   ]);
 
-  const allRows = await buildAdvisingRows(students, term, currentAdvisorId);
+  const allRows = await buildAdvisingRows(students, term, currentAdvisorId, { includeRequestDetails: false });
   const rows = filterRows(searchRows(allRows, filters.search), filters);
 
   // The Advisor filter offers every Advisor in the advising system, plus any
@@ -1110,22 +1117,6 @@ const draftCourseAllowance = (context) => {
 // to bachelor-project courses; their limit is the four-course mix instead.
 const maximumExtraCreditHours = (allowance, graduatingSoon) =>
   allowance.bachelorProject || graduatingSoon ? 34 : Math.min(34, allowance.hours + 3);
-
-const graduatingWithinOneYear = async (studentId, referenceDate = new Date()) => {
-  const cutoff = new Date(referenceDate);
-  cutoff.setFullYear(cutoff.getFullYear() + 1);
-  const plans = await GraduationPlan.find({ student: studentId, status: "ACCEPTED" })
-    .populate("terms.academicTerm", "termEndDate")
-    .lean();
-
-  return plans.some((plan) => {
-    if (!plan.terms?.length || plan.terms.some((term) => !term.academicTerm?.termEndDate)) return false;
-    const finalTermEnd = plan.terms.reduce((latest, term) =>
-      term.academicTerm.termEndDate > latest ? term.academicTerm.termEndDate : latest,
-    plan.terms[0].academicTerm.termEndDate);
-    return finalTermEnd >= referenceDate && finalTermEnd <= cutoff;
-  });
-};
 
 const getApprovedExtraHoursCourseIds = async (studentId, academicTermId, session = null) => {
   let query = ExtraHoursRequest.find({

@@ -29,11 +29,14 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
   const [selectedId, setSelectedId] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
+  const debounceNextSearch = useRef(false);
   const invalidRange = Boolean(filters.submittedFrom && filters.submittedTo && filters.submittedTo < filters.submittedFrom);
 
   useEffect(() => {
     if (invalidRange) return undefined;
     const id = ++requestId.current;
+    const delay = debounceNextSearch.current ? 250 : 0;
+    debounceNextSearch.current = false;
     const timer = window.setTimeout(async () => {
       setLoading(true);
       try {
@@ -58,12 +61,13 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
       } finally {
         if (id === requestId.current) setLoading(false);
       }
-    }, filters.search ? 250 : 0);
+    }, delay);
 
-    return () => window.clearTimeout(timer);
+    return () => { window.clearTimeout(timer); requestId.current += 1; };
   }, [filters, invalidRange, reloadKey]);
 
   const updateFilter = (event) => {
+    debounceNextSearch.current = event.target.name === "search" && event.target.value !== "";
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
@@ -89,7 +93,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
           />
         </label></div>
         <FilterPanel activeCount={[filters.advisor, filters.status, filters.submittedFrom, filters.submittedTo].filter(Boolean).length}
-          onReset={() => setFilters((current) => ({ ...initialFilters, search: current.search }))}>
+          onReset={() => { debounceNextSearch.current = false; setFilters((current) => ({ ...initialFilters, search: current.search })); }}>
         <div className="coordinator-filters">
         <label>
           Advisor
@@ -195,7 +199,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
       </section>
       {selectedId ? (
         <MandatoryRemovalRequestDetails requestId={selectedId} onClose={() => setSelectedId("")}
-          onDecided={() => setReloadKey((value) => value + 1)} />
+          onDecided={() => { debounceNextSearch.current = false; setReloadKey((value) => value + 1); }} />
       ) : null}
     </AppPageShell>
   );

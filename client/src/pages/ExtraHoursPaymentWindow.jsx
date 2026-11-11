@@ -1,3 +1,6 @@
+import { useEffect, useRef } from "react";
+import useDialogFocus from "../components/useDialogFocus";
+
 const formatCurrency = (amount) =>
   `EGP ${Number(amount || 0).toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -31,15 +34,37 @@ export default function ExtraHoursPaymentWindow({
   busy,
   insufficientBalance,
   onCloseInsufficientBalance,
+  returnFocusRef,
 }) {
+  const isOpen = Boolean(request);
+  const dialog = useDialogFocus(isOpen, returnFocusRef);
+  const previousFailure = useRef(false);
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onEscape = event => {
+      if (event.key !== "Escape" || busy) return;
+      event.stopPropagation();
+      if (insufficientBalance) onCloseInsufficientBalance();
+      else onClose();
+    };
+    const current = dialog.current;
+    current?.addEventListener("keydown", onEscape);
+    return () => current?.removeEventListener("keydown", onEscape);
+  }, [isOpen, busy, insufficientBalance, onClose, onCloseInsufficientBalance, dialog]);
+  useEffect(() => {
+    if (insufficientBalance) dialog.current?.querySelector('[role="alertdialog"] button')?.focus();
+    else if (previousFailure.current) dialog.current?.querySelector(".extra-hours-payment-method-card")?.focus();
+    previousFailure.current = insufficientBalance;
+  }, [insufficientBalance, dialog]);
   if (!request) return null;
   const term = request.academicTerm
     ? `${request.academicTerm.season} ${request.academicTerm.academicYear}`
     : "Academic term unavailable";
 
   return (
-    <div className="extra-hours-pay-window-backdrop" onMouseDown={onClose}>
+    <div className="extra-hours-pay-window-backdrop" onMouseDown={() => { if (!busy && !insufficientBalance) onClose(); }}>
       <section
+        ref={dialog}
         className="admin-panel extra-hours-pay-window"
         role="dialog"
         aria-modal="true"
@@ -51,7 +76,7 @@ export default function ExtraHoursPaymentWindow({
             <h2 className="panel-title" id="extra-hours-pay-window-title">Pay now</h2>
             <p className="section-meta">Extra-hours request · {term}</p>
           </div>
-          <button className="secondary-button" type="button" onClick={onClose} disabled={busy}>Close</button>
+          <button className="secondary-button" type="button" onClick={onClose} disabled={busy || insufficientBalance}>Close</button>
         </div>
 
         <section className="extra-hours-pay-request-summary" aria-label="Request details">
@@ -80,11 +105,11 @@ export default function ExtraHoursPaymentWindow({
         <section className="extra-hours-payment-choice" aria-labelledby="extra-hours-payment-choice-title">
           <h3 id="extra-hours-payment-choice-title">Choose your payment method:</h3>
           <div className="extra-hours-payment-method-grid">
-            <button className="extra-hours-payment-method-card" type="button" onClick={onPayWithWallet} disabled={busy}>
+            <button className="extra-hours-payment-method-card" type="button" onClick={onPayWithWallet} disabled={busy || insufficientBalance}>
               <WalletIcon />
               <span><strong>Wallet</strong><small>Pay from your wallet balance</small></span>
             </button>
-            <button className="extra-hours-payment-method-card" type="button" onClick={onPayWithCard} disabled={busy}>
+            <button className="extra-hours-payment-method-card" type="button" onClick={onPayWithCard} disabled={busy || insufficientBalance}>
               <CardIcon />
               <span><strong>Credit/Debit</strong><small>Open the test checkout tab</small></span>
             </button>
