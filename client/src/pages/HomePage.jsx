@@ -7,6 +7,7 @@ import UiIcon from "../components/UiIcon";
 import AdminHomePage from "./AdminHomePage";
 import StaffHomePage from "./StaffHomePage";
 import StudentHomeSchedule from "./StudentHomeSchedule";
+import { getStudentWorkflow } from "./studentWorkflowLogic";
 import "./studentWorkflow.css";
 import "./studentHome.css";
 
@@ -27,6 +28,37 @@ function TaskList({ title, tasks, compact = false }) {
       </ul>
     </section>
   );
+}
+
+const paymentTasks = [
+  { to: "/my/extra-hours-requests", label: "Extra-hours settlement", description: "Choose a settlement path when an extra-hours request is approved." },
+  { to: "/my/wallet", label: "Wallet", description: "Your balance, refund credits and payment debits." },
+  { to: "/my/payment-history", label: "Payments and deferred charges", description: "Payment records, settlement options and current statuses." },
+];
+
+function StudentTools({ tasks, advising }) {
+  return <aside className="student-home-utilities student-home-tools" aria-label="Student tools">
+    <TaskList title={advising ? "Study tools" : "Schedule tools"} tasks={advising ? tasks.slice(0, 3) : tasks} />
+    {advising ? <details className="student-home-more">
+      <summary>More tools<UiIcon name="chevron" size={16} /></summary>
+      <TaskList compact title="Records and requests" tasks={tasks.slice(3)} />
+      <TaskList compact title="Payments and wallet" tasks={paymentTasks} />
+    </details> : null}
+  </aside>;
+}
+
+function NormalScheduleFocus({ status, children }) {
+  const ready = status === "PROCESSED";
+  const journey = getStudentWorkflow("NORMAL", status);
+  return <section className="student-home-normal-focus" aria-labelledby="student-schedule-heading">
+    <div className="student-home-focus-copy">
+      <span className="student-home-focus-label"><UiIcon name="calendar" size={18} />Your timetable</span>
+      <h2 id="student-schedule-heading">{ready ? "Your week, in one place." : status === "NO_CURRENT_TERM" ? "A new term is on its way." : "Your timetable is being arranged."}</h2>
+      <p>{journey.message}</p>
+      <Link className="primary-button" to="/my/schedule">{ready ? "Open my schedule" : "Check schedule"}<UiIcon name="arrow" size={17} /></Link>
+    </div>
+    {children}
+  </section>;
 }
 
 export default function HomePage() {
@@ -54,8 +86,7 @@ export default function HomePage() {
       { to: "/schedule/swap-requests", label: "Your swap requests", description: "Track an open request, complete a match or withdraw a request.", action: "Requests" },
     ] : []),
   ];
-  const academicTasks = <TaskList title="Academic tasks" tasks={studentTasks} />;
-  const schedulePreview = student ? <StudentHomeSchedule key={`${user.id || user._id || user.email}:${studentType}:${student.scheduleStatus}`} studentType={studentType} status={student.scheduleStatus} /> : null;
+  const schedulePreview = student ? <StudentHomeSchedule key={`${user.id || user._id || user.email}:${studentType}:${student.scheduleStatus}`} studentType={studentType} status={student.scheduleStatus} disclosure={isAdvising} /> : null;
 
   return (
     <AppPageShell
@@ -63,23 +94,16 @@ export default function HomePage() {
       title={`Your semester, ${firstName}`}
       welcome={{ label: "Your studies", greeting: student ? `${student.studentId} · ${student.major} · Semester ${student.currentSemester}${student.advisor ? ` · Advisor: ${student.advisor.fullName}` : isAdvising ? " · Advisor not assigned yet" : ""}` : undefined }}
       description="A clear next step. Everything you need for the semester."
-      actions={<Link className="primary-button" to="/my/schedule">My schedule<UiIcon name="arrow" size={17} /></Link>}
       wide hideBack
     >
       <>
           {loading ? <p className="admin-hint loading-indicator" role="status">Loading your semester…</p> : null}
           {message ? <div className="feedback feedback-error" role="alert"><p>{message}</p><button className="secondary-button" type="button" onClick={refreshStudentProfile}>Try again</button></div> : null}
-          <div className={`student-home-workspace${isAdvising ? " is-advising" : ""}`}>
-          {student ? <StudentWorkflow compact studentType={studentType} status={student.scheduleStatus} /> : null}
-          {isAdvising ? academicTasks : null}
-          <div className="student-home-utilities">
-          {isAdvising ? <TaskList compact title="Payments and wallet" tasks={[
-            { to: "/my/extra-hours-requests", label: "Extra-hours settlement", description: "Choose a settlement path when an extra-hours request is approved.", action: "Requests" },
-            { to: "/my/wallet", label: "Wallet", description: "Your balance, refund credits and payment debits.", action: "Wallet" },
-            { to: "/my/payment-history", label: "Payments and deferred charges", description: "Payment records, settlement options and current statuses.", action: "History" },
-          ]} /> : academicTasks}
-          {schedulePreview}
-          </div>
+          <div className={`student-home-workspace is-calm${isAdvising ? " is-advising" : " is-normal"}`}>
+          {student ? isAdvising
+            ? <StudentWorkflow compact focus studentType={studentType} status={student.scheduleStatus}>{schedulePreview}</StudentWorkflow>
+            : <NormalScheduleFocus status={student.scheduleStatus}>{schedulePreview}</NormalScheduleFocus> : null}
+          <StudentTools tasks={studentTasks} advising={isAdvising} />
           </div>
         </>
     </AppPageShell>

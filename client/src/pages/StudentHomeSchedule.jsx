@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getStudentSchedule } from "../api/scheduleApi";
 import { getApiErrorMessage } from "../api/authApi";
 import UiIcon from "../components/UiIcon";
+import DeferredDisclosure from "../components/DeferredDisclosure";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const TIME = /^\d{2}:\d{2}$/;
@@ -10,9 +11,12 @@ const sessionLabel = (type) => type ? type.charAt(0) + type.slice(1).toLowerCase
 
 // Do not ask for a timetable while it is private/in preparation. The endpoint
 // independently enforces access to the signed-in student's own schedule.
-export default function StudentHomeSchedule({ studentType, status }) {
+export default function StudentHomeSchedule({ studentType, status, disclosure = false }) {
   const visible = status === "PROCESSED" || studentType === "ADVISING" && ["READY_FOR_STUDENT_REVIEW", "CHANGE_REQUEST_PENDING"].includes(status);
-  return visible ? <WeeklyClassPreview key={`${studentType}:${status}`} /> : null;
+  if (!visible) return null;
+  return disclosure ? <DeferredDisclosure className="student-home-preview" key={`${studentType}:${status}`}
+    summary={<>Weekly classes<UiIcon name="chevron" size={16} /></>}><WeeklyClassPreview /></DeferredDisclosure>
+    : <WeeklyClassPreview key={`${studentType}:${status}`} />;
 }
 
 function WeeklyClassPreview() {

@@ -20,7 +20,7 @@ let previewServer;
   }
   origin = `http://127.0.0.1:${previewServer.httpServer.address().port}`;
 }
-const output = fileURLToPath(new URL("../docs/screenshots/workspace-polish/", import.meta.url));
+const output = process.argv.includes("--no-screenshots") ? await mkdtemp(join(tmpdir(), "campus-ui-review-")) : fileURLToPath(new URL("../docs/screenshots/workspace-polish/", import.meta.url));
 await mkdir(output, { recursive: true });
 const profileDir = await mkdtemp(join(tmpdir(), "guc-ui-review-"));
 const browser = spawn(process.env.EDGE_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", [
@@ -588,7 +588,8 @@ try {
     });
     await check("Normal-student Home fits desktop and offers processed-schedule actions only", async () => {
       profileType = "NORMAL"; profileStatus = "PROCESSED";
-      await load("STUDENT", "/home", "light", 1366,768); await ready(".student-workflow");
+      await load("STUDENT", "/home", "light", 1366,768); await ready(".student-home-normal-focus");
+      assert.equal(await evaluate("document.querySelectorAll('.student-home-workspace .student-step-list').length"), 0);
       assert(await evaluate("document.documentElement.scrollHeight <= innerHeight + 1"));
       assert.equal(await evaluate("document.querySelectorAll('.student-home-workspace .role-task-link').length"), 3);
       assert(await evaluate("Boolean(document.querySelector('.student-home-workspace a[href=\"/schedule/swap-groups\"]'))"));

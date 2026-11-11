@@ -3,11 +3,15 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
-const captures = new URL("../docs/screenshots/student-home-schedule/", import.meta.url);
-const evidence = new URL("../docs/review-2026-11-10/student-home-schedule-ui.json", import.meta.url);
+const artifacts = await mkdtemp(join(tmpdir(), "student-home-review-"));
+const captures = join(artifacts, "screenshots");
+const evidence = join(artifacts, "results.json");
+console.log(`Artifacts: ${artifacts}`);
 const state = { type: "ADVISING", status: "READY_FOR_STUDENT_REVIEW", mode: "ok", gate: null };
 const profile = () => ({ role: "STUDENT", fullName: "Mariam Hassan", email: "mariam@student.guc.edu.eg", student: {
   studentId: "70-10001", fullName: "Mariam Hassan", major: "CS", currentSemester: 7, studentType: state.type,
@@ -66,13 +70,21 @@ try {
   const open = async (type, status) => {
     state.type = type; state.status = status;
     await page.goto(`${origin}/home`);
-    await page.locator(".student-workflow").waitFor();
+    await page.locator(type === "ADVISING" ? ".student-workflow.is-focus" : ".student-home-normal-focus").waitFor();
   };
   const preview = target => target.getByRole("region", { name: "Weekly classes", exact: true });
+  const revealPreview = async target => {
+    const disclosure = target.locator("details.student-home-preview");
+    if (await disclosure.count() && !await disclosure.evaluate(element => element.open)) await disclosure.locator(":scope > summary").click();
+    await preview(target).waitFor();
+  };
   const noOverflow = async (target, desktop = false) => {
     const size = await target.evaluate(() => ({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight, viewportWidth: innerWidth, viewportHeight: innerHeight,
       sections: Object.fromEntries([".workspace-welcome", ".student-home-workspace", ".student-home-utilities", ".student-home-schedule", ".student-home-utilities .role-task-section", ".workspace-footer"].map(selector => { const rect = document.querySelector(selector)?.getBoundingClientRect(); return [selector, rect ? { top: rect.top, height: rect.height, bottom: rect.bottom } : null]; }))
     }));
+    if (size.width > size.viewportWidth || desktop && size.height > size.viewportHeight + 1) {
+      await target.screenshot({ path: join(captures, `overflow-${Date.now()}.png`), fullPage: true });
+    }
     assert.ok(size.width <= size.viewportWidth, JSON.stringify(size));
     if (desktop) assert.ok(size.height <= size.viewportHeight + 1, JSON.stringify(size));
   };
@@ -81,13 +93,81 @@ try {
       const before = readCount();
       await open(type, status);
       assert.equal(await preview(page).count(), 0, `${type}/${status}`);
+      assert.equal(await page.locator("details.student-home-preview").count(), 0, `${type}/${status} offered a private preview`);
       assert.equal(readCount(), before, `${type}/${status} started a timetable read`);
     }
+  });
+  await check("Advising Home gives scheduling the broad focal area and keeps secondary tools quiet", async () => {
+    await open("ADVISING", "READY_FOR_STUDENT_REVIEW");
+    const focus = page.locator(".student-workflow.is-focus");
+    assert.equal(await focus.locator('[aria-current="step"]').count(), 1);
+    assert.equal(await focus.locator(".student-step-list > li").count(), 4);
+    assert.equal(await focus.locator(".primary-button").count(), 1);
+    assert.equal(await focus.locator(".primary-button").getAttribute("href"), "/my/schedule");
+    assert.equal(await page.locator(".workspace-welcome .primary-button").count(), 0, "No duplicate primary action in the welcome");
+    assert.equal(await page.locator(".student-home-workspace .role-task-link:visible").count(), 3);
+    assert.equal(await page.locator(".student-home-workspace .role-task-link").count(), 9);
+    assert.equal(await page.locator(".student-home-more").evaluate(element => element.open), false);
+    const mainBox = await focus.boundingBox();
+    const sideBox = await page.locator(".student-home-utilities").boundingBox();
+    assert.ok(mainBox.width >= sideBox.width * 1.5, JSON.stringify({ mainBox, sideBox }));
+    await noOverflow(page, true);
+    await page.screenshot({ path: join(captures, "advising-focus-light.png"), fullPage: true });
+  });
+  await check("Authorized advising previews stay closed and issue no timetable read until requested", async () => {
+    for (const status of ["READY_FOR_STUDENT_REVIEW", "CHANGE_REQUEST_PENDING", "PROCESSED"]) {
+      const before = readCount();
+      await open("ADVISING", status);
+      const disclosure = page.locator("details.student-home-preview");
+      await disclosure.waitFor();
+      assert.equal(await disclosure.evaluate(element => element.open), false);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await preview(page).count(), 0);
+      assert.equal(readCount(), before, `${status} fetched unopened preview`);
+    }
+  });
+  await check("The focal action follows the student's real next step across review, payment and request states", async () => {
+    for (const [status, destination] of [
+      ["NOT_STARTED", "/my/scheduling-preferences"],
+      ["READY_FOR_STUDENT_REVIEW", "/my/schedule"],
+      ["CHANGE_REQUEST_PENDING", "/my/slot-change-requests"],
+      ["AWAITING_PAYMENT_CHOICE", "/my/extra-hours-requests"],
+      ["PROCESSED", "/my/schedule"],
+    ]) {
+      const before = readCount();
+      await open("ADVISING", status);
+      const focus = page.locator(".student-workflow.is-focus");
+      assert.equal(await focus.locator('[aria-current="step"]').count(), 1, status);
+      assert.equal(await focus.locator(".primary-button").count(), 1, status);
+      assert.equal(await focus.locator(".primary-button").getAttribute("href"), destination, status);
+      assert.equal(readCount(), before, `${status} fetched schedule to display guidance`);
+    }
+    for (const status of ["DRAFT", "REOPENED", "PENDING_APPROVAL", "READY_TO_PROCESS", "NO_CURRENT_TERM"]) {
+      await open("ADVISING", status);
+      assert.equal(await page.locator('.student-workflow.is-focus .primary-button[href="/my/schedule"]').count(), 0, `${status} promoted a premature schedule`);
+      assert.equal(await page.locator("details.student-home-preview").count(), 0, status);
+    }
+  });
+  await check("All study and payment destinations remain reachable through a keyboard-operated native disclosure", async () => {
+    await open("ADVISING", "READY_FOR_STUDENT_REVIEW");
+    const more = page.locator(".student-home-more");
+    const summary = more.locator(":scope > summary");
+    await summary.focus(); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector(".student-home-more").open);
+    assert.equal(await page.locator(".student-home-workspace .role-task-link:visible").count(), 9);
+    for (const href of ["/my/schedule", "/my/academic-history", "/my/scheduling-preferences", "/my/slot-change-requests", "/my/graduation-plans", "/my/exit-exam-requests", "/my/extra-hours-requests", "/my/wallet", "/my/payment-history"]) {
+      assert.equal(await page.locator(`.student-home-workspace .role-task-link[href="${href}"]`).isVisible(), true, href);
+    }
+    await summary.focus(); await page.keyboard.press("Space");
+    await page.waitForFunction(() => !document.querySelector(".student-home-more").open);
+    assert.equal(await page.locator(".student-home-workspace .role-task-link:visible").count(), 3);
+    assert.equal(await summary.evaluate(element => element === document.activeElement), true);
   });
   await check("Visible advising timetable has honest loading and one coalesced read, then three real sessions in week/time order", async () => {
     let release; state.gate = new Promise(resolve => { release = resolve; }); releases.push(release);
     const before = readCount();
     await open("ADVISING", "READY_FOR_STUDENT_REVIEW");
+    await revealPreview(page);
     await preview(page).getByRole("status").filter({ hasText: "Loading classes" }).waitFor();
     assert.equal(await preview(page).locator("li").count(), 0);
     release(); state.gate = null;
@@ -97,29 +177,47 @@ try {
     assert.match(await preview(page).locator("li").first().textContent(), /Sunday.*08:15.*09:45.*Lecture.*C5.201/);
     assert.equal(await preview(page).getByLabel("First 3 of 5 scheduled sessions", { exact: true }).textContent(), "3/5");
     assert.equal(await preview(page).getByRole("link", { name: "Full timetable", exact: true }).getAttribute("href"), "/my/schedule");
-    assert.equal(await page.getByRole("link", { name: "Extra-hours settlement" }).count(), 1);
+    assert.equal(await page.locator('.role-task-link[href="/my/extra-hours-requests"]').count(), 1);
+  });
+  await check("Closing and reopening a timetable preserves its mounted data and does not fetch it again", async () => {
+    const disclosure = page.locator("details.student-home-preview");
+    const summary = disclosure.locator(":scope > summary");
+    const before = readCount();
+    await summary.focus(); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => !document.querySelector("details.student-home-preview").open);
+    assert.equal(await page.locator(".student-home-class-code strong").count(), 3, "Mounted preview is retained when closed");
+    assert.equal(await preview(page).count(), 0, "Closed classes are not exposed in the accessibility tree");
+    await page.keyboard.press("Enter");
+    await preview(page).getByText("HUMA 101", { exact: true }).waitFor();
+    assert.equal(readCount(), before);
+    assert.equal(await summary.evaluate(element => element === document.activeElement), true);
   });
   await check("Advising and Normal Home fit a desktop with their useful timetable and original shortcuts", async () => {
     for (const type of ["ADVISING", "NORMAL"]) {
       await open(type, "PROCESSED");
-      await preview(page).getByText("HUMA 101", { exact: true }).waitFor();
       await noOverflow(page, true);
-      assert.ok((await preview(page).boundingBox()).height <= 180, "Three-session preview stays proportionate to the Home tools");
+      await revealPreview(page);
+      await preview(page).getByText("HUMA 101", { exact: true }).waitFor();
+      await noOverflow(page, type === "NORMAL");
+      assert.ok((await preview(page).boundingBox()).height <= (type === "NORMAL" ? 300 : 180), "Three sessions stay bounded inside their intended focal or optional preview");
+      for (const row of await preview(page).locator("li").all()) assert.ok((await row.boundingBox()).height >= 44, "Class rows retain readable spacing");
       assert.ok((await page.locator(".student-home-utilities").boundingBox()).height <= 430, "Utility stack fits the desktop workspace");
       if (type === "NORMAL") {
         assert.equal(await page.locator('.student-home-workspace .role-task-section a[href="/schedule/swap-groups"]').count(), 1);
         assert.equal(await page.locator('.student-home-workspace a[href="/my/wallet"]').count(), 0);
       } else assert.equal(await page.locator('.student-home-workspace a[href="/my/payment-history"]').count(), 1);
-      await page.screenshot({ path: fileURLToPath(new URL(`${type.toLowerCase()}-home-light.png`, captures)), fullPage: true });
+      await page.screenshot({ path: join(captures, `${type.toLowerCase()}-home-light.png`), fullPage: true });
     }
   });
   await check("Visible derived change-request status still shows the existing authorized schedule preview", async () => {
     await open("ADVISING", "CHANGE_REQUEST_PENDING");
+    await revealPreview(page);
     await preview(page).getByText("HUMA 101", { exact: true }).waitFor();
     assert.equal(await page.locator('.student-workflow a[href="/my/slot-change-requests"]').count(), 1);
   });
   await check("Failed reads explain the error and Retry requests fresh data without an empty/success state", async () => {
     state.mode = "error"; await open("ADVISING", "PROCESSED");
+    await revealPreview(page);
     await preview(page).getByRole("alert").filter({ hasText: "temporarily unavailable" }).waitFor();
     assert.equal(await preview(page).locator("li").count(), 0);
     assert.equal(await preview(page).getByText("No weekly classes have been added", { exact: false }).count(), 0);
@@ -143,28 +241,36 @@ try {
     activities[3].courseName = "A long academic course title from the existing schedule response";
     activities[3].frequency = "BIWEEKLY";
     await open("ADVISING", "PROCESSED");
+    await revealPreview(page);
     await preview(page).getByText("Biweekly", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Switch to dark mode", exact: true }).click();
-    await noOverflow(page, true);
+    await noOverflow(page);
     assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-    await page.screenshot({ path: fileURLToPath(new URL("advising-home-dark.png", captures)), fullPage: true });
+    await page.screenshot({ path: join(captures, "advising-home-dark.png"), fullPage: true });
   });
   await check("The preview and existing guidance remain usable with touch on a phone", async () => {
     const mobile = await setup({ hasTouch: true, viewport: { width: 390, height: 844 } });
     try {
       const touchPage = await mobile.newPage(); touchPage.setDefaultTimeout(12000); touchPage.on("pageerror", error => errors.push(error.message));
       await touchPage.goto(`${origin}/home`);
+      await touchPage.locator("details.student-home-preview").waitFor();
+      assert.equal(await touchPage.locator("details.student-home-preview").evaluate(element => element.open), false);
+      await touchPage.locator("details.student-home-preview > summary").tap();
       await preview(touchPage).getByText("HUMA 101", { exact: true }).waitFor();
       await noOverflow(touchPage);
       await touchPage.locator(".student-workflow-explainer summary").tap();
       assert.equal(await touchPage.locator(".student-workflow-explainer").evaluate(element => element.open), true);
       assert.equal(await preview(touchPage).getByRole("link", { name: "Full timetable", exact: true }).getAttribute("href"), "/my/schedule");
-      await touchPage.screenshot({ path: fileURLToPath(new URL("advising-home-mobile.png", captures)), fullPage: true });
+      await touchPage.locator(".student-home-more > summary").tap();
+      assert.equal(await touchPage.locator('.student-home-more a[href="/my/wallet"]').isVisible(), true);
+      await noOverflow(touchPage);
+      await touchPage.screenshot({ path: join(captures, "advising-home-mobile.png"), fullPage: true });
     } finally { await mobile.close(); }
   });
   await check("No additional API families, writes or unhandled browser errors", async () => { assert.deepEqual(unexpected, []); assert.deepEqual(errors, []); });
-  await writeFile(evidence, JSON.stringify({ passed: results.length, results, errors, unexpected, scheduleReads: readCount(), api: "isolated profile/timetable fixtures", database: "not used", screenshots: fileURLToPath(captures) }, null, 2));
+  await writeFile(evidence, JSON.stringify({ passed: results.length, results, errors, unexpected, scheduleReads: readCount(), api: "isolated profile/timetable fixtures", database: "not used", screenshots: captures }, null, 2));
   console.log(`${results.length} student Home schedule checks passed.`);
+  console.log(`Artifacts: ${artifacts}`);
 } finally {
   releases.forEach(release => release());
   await context?.unrouteAll({ behavior: "wait" });

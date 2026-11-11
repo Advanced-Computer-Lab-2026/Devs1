@@ -26,3 +26,76 @@
   .student-home-utilities { gap: 14px; }
   .student-home-schedule-heading > a { min-height: 44px; }
 }
+
+/* One generous study area, with a quieter set of destinations alongside it. */
+.student-home-workspace.is-calm { grid-template-columns: minmax(0, 1fr) minmax(270px, 320px); gap: 20px; }
+.workspace-frame .student-home-workspace.is-calm > .student-workflow.is-focus,
+.workspace-frame .student-home-normal-focus {
+  min-width: 0; min-height: clamp(340px, calc(100dvh - 330px), 600px);
+  display: flex; flex-direction: column; gap: 20px; padding: 32px;
+  margin: 0; border: 1px solid var(--ui-line); border-radius: 22px;
+  background: var(--ui-panel); color: var(--ui-text);
+}
+.student-home-focus-copy { min-width: 0; }
+.student-home-focus-label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; color: var(--ui-accent); font-size: 14px; font-weight: 600; }
+.student-home-focus-label > span { color: var(--ui-muted); font-size: 12px; font-weight: 400; }
+.workspace-frame .student-home-focus-copy h2 { max-width: 25ch; margin: 20px 0 12px; font-size: clamp(27px, 2.5vw, 36px); line-height: 1.2; letter-spacing: -.025em; font-weight: 650; }
+.student-home-focus-copy > p { max-width: 58ch; margin: 0; color: var(--ui-muted); font-size: 16px; line-height: 1.7; }
+.student-home-focus-copy > .primary-button { margin-top: 24px; }
+.student-home-workspace .student-workflow.is-focus .student-step-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: auto 0 0; }
+.student-home-workspace .student-workflow.is-focus .student-step-list > li { display: flex; flex-direction: column; gap: 10px; padding: 0; }
+.student-workflow.is-focus .student-step-list > li::after { display: none; }
+.student-workflow.is-focus .student-step-number { width: 30px; height: 30px; font-size: 13px; }
+.student-home-stage-title { max-width: 18ch; color: var(--ui-muted); font-size: 13px; line-height: 1.5; }
+.student-step-list .is-current .student-home-stage-title { color: var(--ui-text); font-weight: 650; }
+.student-home-focus-options { border-top: 1px solid var(--ui-line); }
+.student-home-workspace .student-workflow.is-focus .student-workflow-explainer { margin: 0; padding: 0; border: 0; }
+.student-home-focus-options summary { min-height: 44px; align-content: center; color: var(--ui-accent); font-size: 13px; cursor: pointer; }
+.student-home-focus-options summary:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+.student-home-workspace .student-workflow.is-focus .student-workflow-explainer dl { margin: 4px 0 12px; }
+.student-home-preview > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; }
+.student-home-preview > summary::-webkit-details-marker { display: none; }
+.student-home-preview > summary svg, .student-home-more > summary svg { transition: transform 150ms ease; }
+.student-home-preview[open] > summary svg, .student-home-more[open] > summary svg { transform: rotate(90deg); }
+.student-home-preview .student-home-schedule { margin-block: 0 10px; }
+.student-home-tools { gap: 0; padding: 16px 10px 6px; border: 1px solid var(--ui-line); border-radius: 22px; background: var(--ui-panel); }
+.student-home-workspace .student-home-tools .role-task-section { border: 0; border-radius: 0; padding: 0; background: transparent; }
+.student-home-workspace .student-home-tools .role-task-section > .panel-header { padding: 4px 12px 0; margin-bottom: 8px; }
+.workspace-frame .student-home-tools .panel-title { font-size: 17px; }
+.workspace-frame .student-home-tools .role-task-link { min-height: 52px; padding: 10px 12px; }
+.student-home-more { margin: 6px 2px 0; border-top: 1px solid var(--ui-line); }
+.student-home-more > summary { display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 8px 12px; color: var(--ui-accent); font-size: 14px; font-weight: 550; cursor: pointer; border-radius: 10px; list-style: none; }
+.student-home-more > summary::-webkit-details-marker { display: none; }
+.student-home-more > summary:is(:hover, :focus-visible) { background: var(--ui-accent-soft); }
+.student-home-workspace .student-home-tools .student-home-more .role-task-section { padding-block: 10px; }
+.workspace-frame .student-home-more .panel-title { font-size: 13px; color: var(--ui-muted); font-weight: 600; }
+.workspace-frame .student-home-tools .student-home-more .role-task-link { min-height: 44px; padding-block: 6px; }
+.student-home-normal-focus .student-home-schedule { margin-top: auto; border: 0; border-top: 1px solid var(--ui-line); border-radius: 0; }
+.student-home-normal-focus .student-home-focus-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; }
+.student-home-normal-focus .student-home-focus-copy > :not(.primary-button) { grid-column: 1; }
+.workspace-frame .student-home-normal-focus .student-home-focus-copy h2 { margin: 8px 0 0; font-size: clamp(27px, 2.2vw, 32px); }
+.student-home-normal-focus .student-home-focus-copy > p { font-size: 15px; }
+.student-home-normal-focus .student-home-focus-copy > .primary-button { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; }
+.student-home-normal-focus .student-home-schedule-heading { padding: 14px 0 12px; }
+.student-home-normal-focus .student-home-classes > li { grid-template-columns: 120px minmax(0, 1fr); min-height: 64px; padding: 12px 0; }
+.student-home-normal-focus .student-home-class-course strong { font-size: 15px; }
+.student-home-normal-focus .student-home-schedule-state { padding-inline: 0; }
+@media (max-height: 680px) {
+  .workspace-frame .student-home-workspace.is-calm > .student-workflow.is-focus,
+  .workspace-frame .student-home-normal-focus { min-height: 0; gap: 20px; padding: 24px; }
+}
+@media (max-width: 780px) {
+  .student-home-workspace.is-calm { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .workspace-frame .student-home-workspace.is-calm > .student-workflow.is-focus,
+  .workspace-frame .student-home-normal-focus { min-height: 0; padding: 24px 20px; gap: 28px; }
+  .student-home-focus-label { font-size: 13px; }
+  .student-home-workspace .student-workflow.is-focus .student-step-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .student-home-stage-title { max-width: none; }
+  .student-home-normal-focus .student-home-classes > li { grid-template-columns: 95px minmax(0, 1fr); }
+  .student-home-normal-focus .student-home-focus-copy { display: block; }
+  .workspace-frame .student-home-normal-focus .student-home-focus-copy h2 { margin-block: 18px 12px; }
+  .student-home-normal-focus .student-home-focus-copy > .primary-button { margin-top: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .student-home-preview > summary svg, .student-home-more > summary svg { transition: none; }
+}
