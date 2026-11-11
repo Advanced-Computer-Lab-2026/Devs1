@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { listAdvisingStudents } from "../api/advisingApi";
-import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 import "./coordinator.css";
 import "./advisorGraduationPlans.css";
@@ -20,7 +18,6 @@ const WAITING_ON_LABELS = {
 // (requirement 53) can link back to exactly the same results.
 const FILTER_KEYS = ["advisor", "major", "advisingReason", "scheduleStatus", "pendingRequestType"];
 const SEARCH_DELAY_MS = 300;
-const DESCRIPTION = "All advising students, including those assigned to other Advisors. Workflow status is calculated from each student's schedule and pending requests for the current term. Search and filter the list, then open a student to see their advising details.";
 const COLUMNS = ["Student", "Major", "Assigned advisor", "Workflow status", "Blocking step", "Last update", "Actions"];
 
 const readParams = (searchParams) =>
@@ -38,8 +35,6 @@ const readParams = (searchParams) =>
 // reason, schedule status and pending-request type; filters combine and clear.
 // Requirement 53: open a student from the displayed results.
 export default function AdvisingStudentsPage() {
-  const { user } = useAuth();
-  const isAdvisor = user?.role === "ADVISOR";
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchText, setSearchText] = useState(searchParams.get("search") || "");
@@ -212,7 +207,7 @@ export default function AdvisingStudentsPage() {
         </select>
       </label>
 
-      <div className={isAdvisor ? "coordinator-filter-actions" : "filter-clear"}>
+      <div className="coordinator-filter-actions">
         <button className="secondary-button" type="button" onClick={clearFilters} disabled={!hasFilters}>
           Clear filters
         </button>
@@ -244,17 +239,17 @@ export default function AdvisingStudentsPage() {
       : "There are no active advising students yet.";
   const errorMessage = message ? <p className="feedback feedback-error" role="alert">{message}</p> : null;
   const table = (
-    <table className={`${isAdvisor ? "advisor-plans-table advisor-directory-table" : "group-table"} advising-table${loading ? " is-refreshing" : ""}`}>
+    <table className={`advisor-plans-table advisor-directory-table advising-table${loading ? " is-refreshing" : ""}`}>
       <caption className="visually-hidden">Advising students</caption>
       <thead>
         <tr>
           {COLUMNS.map((column) => (
-            <th key={column} scope="col">{column === "Actions" && !isAdvisor ? <span className="visually-hidden">{column}</span> : column}</th>
+            <th key={column} scope="col">{column}</th>
           ))}
         </tr>
       </thead>
       <tbody>
-        {isAdvisor && students.length === 0 && !message && (
+        {students.length === 0 && !message && (
           <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{emptyMessage}</td></tr>
         )}
         {students.map((student) => {
@@ -315,11 +310,11 @@ export default function AdvisingStudentsPage() {
                 )}
               </td>
               <td className="cell-action">
-                <Link className={isAdvisor ? "advisor-plan-action" : "text-link"} to={detailsLink} state={{ from: location.search }}>
+                <Link className="advisor-plan-action" to={detailsLink} state={{ from: location.search }}>
                   Open details <span aria-hidden="true">→</span>
                 </Link>
                 <Link
-                  className={isAdvisor ? "advisor-plan-action" : "text-link"}
+                  className="advisor-plan-action"
                   to={`/advising/students/${student.studentId}/academic-history`}
                 >
                   Academic history <span aria-hidden="true">→</span>
@@ -327,7 +322,7 @@ export default function AdvisingStudentsPage() {
                 {student.schedule &&
                 ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
                   <Link
-                    className={isAdvisor ? "advisor-plan-action" : "text-link"}
+                    className="advisor-plan-action"
                     to={`/advising/students/${student.studentId}/schedule`}
                   >
                     Schedule <span aria-hidden="true">→</span>
@@ -337,49 +332,31 @@ export default function AdvisingStudentsPage() {
             </tr>
           );
         })}
-        {isAdvisor && (
-          <tr className="advisor-plans-grid-fill" aria-hidden="true">
-            {COLUMNS.map((column) => <td key={column} />)}
-          </tr>
-        )}
+        <tr className="advisor-plans-grid-fill" aria-hidden="true">
+          {COLUMNS.map((column) => <td key={column} />)}
+        </tr>
       </tbody>
     </table>
   );
 
-  if (isAdvisor) {
-    return (
-      <AdvisorDirectoryLayout filters={filters} busy={loading}>
-        <p className="advisor-directory-description">{DESCRIPTION}</p>
-        {summaryTiles}
-        {resultsHeading}
-        {errorMessage}
-        <div className="advisor-plans-table-wrap" role="group" aria-label="Advising students table" tabIndex={0}>
-          {table}
-        </div>
-      </AdvisorDirectoryLayout>
-    );
-  }
-
   return (
-    <AppPageShell eyebrow="ADVISING" title="Advising students." description={DESCRIPTION} backTo="/home" backLabel="Home" wide>
+    <AdvisingDirectoryLayout filters={filters} busy={loading}>
+      {summaryTiles && (
+        <details className="advisor-directory-summary" open>
+          <summary>Summary</summary>
+          {summaryTiles}
+        </details>
+      )}
+      {resultsHeading}
       {errorMessage}
-      {summaryTiles}
-      <section className="admin-panel coordinator-filters" aria-label="Search and filter advising students">
-        {filters}
-      </section>
-      <section className="admin-panel table-panel coordinator-table-panel">
-        {resultsHeading}
-        {students.length === 0 ? (
-          <p className={loading && !result ? "admin-hint loading-indicator" : "admin-hint"}>{emptyMessage}</p>
-        ) : (
-          <div className="coordinator-table-scroll">{table}</div>
-        )}
-      </section>
-    </AppPageShell>
+      <div className="advisor-plans-table-wrap" role="group" aria-label="Advising students table" tabIndex={0}>
+        {table}
+      </div>
+    </AdvisingDirectoryLayout>
   );
 }
 
-function AdvisorDirectoryLayout({ filters, busy, children }) {
+function AdvisingDirectoryLayout({ filters, busy, children }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
   const filterCloseRef = useRef(null);

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { listMandatoryCourseRemovalRequests } from "../api/coordinatorApi";
-import AppPageShell from "./AppPageShell";
 import MandatoryRemovalRequestDetails from "./MandatoryRemovalRequestDetails";
 import "./coordinator.css";
+import "./advisorGraduationPlans.css";
+import "./coordinatorGraduationPlans.css";
 
 const initialFilters = { search: "", advisor: "", status: "", submittedFrom: "", submittedTo: "" };
 const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" };
@@ -28,6 +29,17 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
   const [selectedId, setSelectedId] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterToggleRef = useRef(null);
+  const filterCloseRef = useRef(null);
+
+  const toggleFilters = (open) => {
+    setFiltersOpen(open);
+    window.requestAnimationFrame(() => {
+      (open ? filterCloseRef : filterToggleRef).current?.focus();
+    });
+  };
+
   const invalidRange = Boolean(filters.submittedFrom && filters.submittedTo && filters.submittedTo < filters.submittedFrom);
 
   useEffect(() => {
@@ -67,147 +79,173 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
   };
 
   return (
-    <AppPageShell
-      eyebrow="COORDINATOR WORKSPACE"
-      title="Mandatory-course removal requests."
-      description="Review the removals Advisors have requested. Search by student ID, course code or Advisor, and filter by Advisor, status or submission date."
-      backTo="/home"
-      backLabel="Home"
-      wide
-    >
-      <section className="admin-panel extra-hours-filters" aria-label="Removal request search and filters">
-        <label className="coordinator-search">
-          Search
-          <input
-            name="search"
-            type="search"
-            value={filters.search}
-            onChange={updateFilter}
-            placeholder="Student ID, course code, Advisor name or GUC email"
-            maxLength={100}
-          />
-        </label>
-        <label>
-          Advisor
-          <select name="advisor" value={filters.advisor} onChange={updateFilter}>
-            <option value="">All Advisors</option>
-            {advisors.map((advisor) => (
-              <option key={advisor.id} value={advisor.id}>{advisor.fullName} ({advisor.email})</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Status
-          <select name="status" value={filters.status} onChange={updateFilter}>
-            <option value="">All statuses</option>
-            {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label>
-          Submitted from
-          <input name="submittedFrom" type="date" value={filters.submittedFrom} onChange={updateFilter} />
-        </label>
-        <label>
-          Submitted to
-          <input name="submittedTo" type="date" value={filters.submittedTo} min={filters.submittedFrom || undefined}
-            onChange={updateFilter} />
-        </label>
-        <button className="secondary-button extra-hours-reset" type="button" onClick={() => setFilters(initialFilters)}>
-          Clear filters
-        </button>
-      </section>
-
-      {invalidRange ? (
-        <p className="feedback feedback-error" role="alert">The submission end date must not be before the start date.</p>
-      ) : null}
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-
-      <section className="admin-panel table-panel coordinator-table-panel">
-        <div className="directory-summary">
-          <h2>Removal requests</h2>
-          <span>{loading ? "Loading…" : `${requests.length} of ${total} requests`}</span>
+    <main className="advisor-plans-workspace coordinator-plan-list-page coordinator-removal-page">
+      <div className="advisor-plans-board">
+        <header className="coordinator-removal-intro">
+          <h1 id="removal-requests-heading">Mandatory-course removal requests.</h1>
+        </header>
+        <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
+          <aside id="coordinator-removal-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="removal-filters-heading" hidden={!filtersOpen}>
+            <header className="advisor-plan-block-heading coordinator-filters-heading">
+              <h2 id="removal-filters-heading">Filters</h2>
+              <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
+            </header>
+            <div className="advisor-plan-block-body coordinator-graduation-filters">
+              <label className="coordinator-search">
+                Search
+                <input
+                  name="search"
+                  type="search"
+                  value={filters.search}
+                  onChange={updateFilter}
+                  placeholder="Student ID, course code, Advisor name or GUC email"
+                  maxLength={100}
+                />
+              </label>
+              <label>
+                Advisor
+                <select name="advisor" value={filters.advisor} onChange={updateFilter}>
+                  <option value="">All Advisors</option>
+                  {advisors.map((advisor) => (
+                    <option key={advisor.id} value={advisor.id}>{advisor.fullName} ({advisor.email})</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Status
+                <select name="status" value={filters.status} onChange={updateFilter}>
+                  <option value="">All statuses</option>
+                  {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <label>
+                Submitted from
+                <input name="submittedFrom" type="date" value={filters.submittedFrom} onChange={updateFilter} />
+              </label>
+              <label>
+                Submitted to
+                <input name="submittedTo" type="date" value={filters.submittedTo} min={filters.submittedFrom || undefined}
+                  onChange={updateFilter} />
+              </label>
+              <div className="coordinator-filter-actions">
+                <button className="secondary-button" type="button" onClick={() => setFilters(initialFilters)}>Clear filters</button>
+              </div>
+            </div>
+          </aside>
+          <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="removal-requests-heading" aria-busy={loading}>
+            <header className="advisor-plan-block-heading">
+              <div className="advisor-plans-home-slot">
+                <div className="advisor-plans-home-cutout">
+                  <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
+                </div>
+              </div>
+              <div className="coordinator-removal-heading-fill" aria-hidden="true" />
+              {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">
+                <div className="advisor-plans-home-cutout coordinator-filter-cutout">
+                  <button ref={filterToggleRef} className="page-back-button coordinator-filter-toggle" type="button" aria-label="Open filters"
+                    aria-expanded={filtersOpen} aria-controls="coordinator-removal-filters" title="Open filters" onClick={() => toggleFilters(true)}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z" />
+                    </svg>
+                  </button>
+                </div>
+              </div> : null}
+            </header>
+            <div className="advisor-plan-block-body coordinator-plan-list">
+              <p className="admin-hint coordinator-removal-count">{loading ? "Loading…" : `${requests.length} of ${total} requests`}</p>
+              {invalidRange ? (
+                <p className="feedback feedback-error" role="alert">The submission end date must not be before the start date.</p>
+              ) : null}
+              {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+              {loading ? (
+                <p className="admin-hint loading-indicator">Loading requests…</p>
+              ) : requests.length === 0 ? (
+                <p className="admin-hint">
+                  {total === 0 ? "No mandatory-course removal requests have been submitted." : "No removal requests match this search and these filters."}
+                </p>
+              ) : (
+                <div className="advisor-plans-table-wrap" role="group" aria-label="Removal requests table" tabIndex={0}>
+                  <table className="advisor-plans-table coordinator-graduation-table removal-request-table" aria-labelledby="removal-requests-heading">
+                    <thead>
+                      <tr>
+                        <th scope="col">Student</th>
+                        <th scope="col">Course</th>
+                        <th scope="col">Advisor</th>
+                        <th scope="col">Reason</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Submitted</th>
+                        <th scope="col">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {requests.map((request) => (
+                        <tr key={request.id} className={request.id === selectedId ? "is-selected" : undefined}>
+                          <td>
+                            {request.student ? (
+                              <>
+                                <Link className="cell-primary extra-hours-student-link" to={`/advising/students/${encodeURIComponent(request.student.studentId)}`}>
+                                  {request.student.fullName}
+                                </Link>
+                                <span className="cell-secondary mono">{request.student.studentId}</span>
+                              </>
+                            ) : <span className="cell-muted">Student unavailable</span>}
+                          </td>
+                          <td>
+                            {request.course ? (
+                              <>
+                                <span className="cell-primary mono">{request.course.code}</span>
+                                <span className="cell-secondary">{request.course.name}</span>
+                              </>
+                            ) : <span className="cell-muted">Course unavailable</span>}
+                          </td>
+                          <td>
+                            <span className="cell-primary">{request.advisor?.fullName || "Advisor unavailable"}</span>
+                            {request.advisor?.email ? <span className="cell-secondary">{request.advisor.email}</span> : null}
+                          </td>
+                          <td className="removal-request-reason">
+                            <span className="cell-primary">{request.reasonTypeLabel}</span>
+                            <span className="cell-secondary">{request.reason}</span>
+                          </td>
+                          <td>
+                            <span className={`status-badge removal-status-${request.status.toLowerCase()}`}>
+                              {STATUS_LABELS[request.status] || request.status}
+                            </span>
+                            {request.status !== "PENDING" ? (
+                              <>
+                                {request.responseNote ? <span className="cell-secondary">{request.responseNote}</span> : null}
+                                <span className="cell-secondary">
+                                  {request.decidedBy ? `${request.decidedBy} · ` : ""}{formatDate(request.decidedAt)}
+                                </span>
+                              </>
+                            ) : null}
+                          </td>
+                          <td className="cell-nowrap">{formatDate(request.submittedAt)}</td>
+                          <td>
+                            <button className="advisor-plan-view-button" type="button"
+                              aria-label={`View details of the ${request.course?.code || "course"} removal request for ${request.student?.studentId || "this student"}`}
+                              onClick={() => setSelectedId(request.id)}>
+                              View details
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="advisor-plans-grid-fill" aria-hidden="true">
+                        <td /><td /><td /><td /><td /><td /><td />
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
-        {loading ? (
-          <p className="admin-hint loading-indicator">Loading requests…</p>
-        ) : requests.length === 0 ? (
-          <p className="admin-hint">
-            {total === 0 ? "No mandatory-course removal requests have been submitted." : "No removal requests match this search and these filters."}
-          </p>
-        ) : (
-          <div className="coordinator-table-scroll">
-            <table className="group-table advising-table coordinator-table removal-request-table">
-              <thead>
-                <tr>
-                  <th>Student</th>
-                  <th>Course</th>
-                  <th>Advisor</th>
-                  <th>Reason</th>
-                  <th>Status</th>
-                  <th>Submitted</th>
-                  <th>Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((request) => (
-                  <tr key={request.id} className={request.id === selectedId ? "is-selected" : undefined}>
-                    <td>
-                      {request.student ? (
-                        <>
-                          <Link className="cell-primary extra-hours-student-link" to={`/advising/students/${encodeURIComponent(request.student.studentId)}`}>
-                            {request.student.fullName}
-                          </Link>
-                          <span className="cell-secondary mono">{request.student.studentId}</span>
-                        </>
-                      ) : <span className="cell-muted">Student unavailable</span>}
-                    </td>
-                    <td>
-                      {request.course ? (
-                        <>
-                          <span className="cell-primary mono">{request.course.code}</span>
-                          <span className="cell-secondary">{request.course.name}</span>
-                        </>
-                      ) : <span className="cell-muted">Course unavailable</span>}
-                    </td>
-                    <td>
-                      <span className="cell-primary">{request.advisor?.fullName || "Advisor unavailable"}</span>
-                      {request.advisor?.email ? <span className="cell-secondary">{request.advisor.email}</span> : null}
-                    </td>
-                    <td className="removal-request-reason">
-                      <span className="cell-primary">{request.reasonTypeLabel}</span>
-                      <span className="cell-secondary">{request.reason}</span>
-                    </td>
-                    <td>
-                      <span className={`status-badge removal-status-${request.status.toLowerCase()}`}>
-                        {STATUS_LABELS[request.status] || request.status}
-                      </span>
-                      {request.status !== "PENDING" ? (
-                        <>
-                          {request.responseNote ? <span className="cell-secondary">{request.responseNote}</span> : null}
-                          <span className="cell-secondary">
-                            {request.decidedBy ? `${request.decidedBy} · ` : ""}{formatDate(request.decidedAt)}
-                          </span>
-                        </>
-                      ) : null}
-                    </td>
-                    <td className="cell-nowrap">{formatDate(request.submittedAt)}</td>
-                    <td>
-                      <button className="secondary-button extra-hours-review-button" type="button"
-                        aria-label={`View details of the ${request.course?.code || "course"} removal request for ${request.student?.studentId || "this student"}`}
-                        onClick={() => setSelectedId(request.id)}>
-                        View details
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      </div>
       {selectedId ? (
         <MandatoryRemovalRequestDetails requestId={selectedId} onClose={() => setSelectedId("")}
           onDecided={() => setReloadKey((value) => value + 1)} />
       ) : null}
-    </AppPageShell>
+    </main>
   );
 }

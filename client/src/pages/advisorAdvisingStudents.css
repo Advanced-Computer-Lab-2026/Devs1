@@ -2,13 +2,6 @@
   filter: var(--advisor-card-drop-shadow);
 }
 
-.advisor-directory-description {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: .8rem;
-  line-height: 1.5;
-}
-
 .advisor-directory-page .stat-row {
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 8px;
@@ -20,6 +13,7 @@
   border: 1px solid var(--ui-line);
   border-radius: 12px;
   background: var(--ui-panel-raised);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ui-text) 9%, transparent);
 }
 
 .advisor-directory-page .stat-tile .detail-value {
@@ -63,4 +57,29 @@
   gap: 4px;
   margin: 4px auto;
   white-space: nowrap;
+}
+
+.advisor-directory-page .advisor-directory-summary {
+  flex: none;
+}
+
+.advisor-directory-page .advisor-directory-summary > summary {
+  width: fit-content;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 30%, transparent);
+  border-radius: 8px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: .85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.advisor-directory-page .advisor-directory-summary > summary:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.advisor-directory-page .advisor-directory-summary[open] > summary {
+  margin-bottom: 6px;
 }

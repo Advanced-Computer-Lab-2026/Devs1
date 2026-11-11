@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getPendingWorkDashboard } from "../api/coordinatorApi";
 import AppPageShell from "./AppPageShell";
+import { getPendingWorkMetrics, pendingWorkWaitingOn } from "./pendingWorkMetrics";
 import "./coordinator.css";
 
 const GROUPINGS = [
@@ -10,7 +11,6 @@ const GROUPINGS = [
   { key: "requestType", label: "Request type" },
   { key: "advisor", label: "Advisor" },
 ];
-const WAITING_ON = { ADVISOR: "Advisor", COORDINATOR: "Coordinator", STUDENT: "Student" };
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : "—");
 
 const studentLink = (student) => (student.studentType === "ADVISING"
@@ -65,7 +65,7 @@ function StudentTable({ students, showAdvisor }) {
                     {student.requestsAwaitingAction.map((item) => (
                       <li key={item.type}>
                         {item.label} × {item.count}
-                        <span className="cell-secondary">Waiting on {WAITING_ON[item.waitingOn] || item.waitingOn}</span>
+                        <span className="cell-secondary">Waiting on {pendingWorkWaitingOn[item.waitingOn] || item.waitingOn}</span>
                       </li>
                     ))}
                   </ul>
@@ -150,12 +150,9 @@ export default function PendingWorkDashboardPage() {
       {data ? (
         <>
           <section className="pending-work-summary" aria-label="Pending work summary">
-            <div className="admin-panel"><span className="detail-label">Students</span><strong>{data.summary.studentCount}</strong></div>
-            <div className="admin-panel"><span className="detail-label">With pending work</span><strong>{data.summary.withPendingWork}</strong></div>
-            <div className="admin-panel"><span className="detail-label">Requests awaiting action</span><strong>{data.summary.requestsAwaitingAction}</strong></div>
-            {Object.entries(WAITING_ON).map(([key, label]) => (
-              <div className="admin-panel" key={key}>
-                <span className="detail-label">Waiting on {label}</span><strong>{data.summary.waitingOn[key] || 0}</strong>
+            {getPendingWorkMetrics(data.summary).map(([label, value]) => (
+              <div className="admin-panel" key={label}>
+                <span className="detail-label">{label}</span><strong>{value}</strong>
               </div>
             ))}
           </section>
@@ -201,7 +198,7 @@ export default function PendingWorkDashboardPage() {
               <h2 className="panel-title">{group.label}</h2>
               <p className="admin-hint">
                 {group.count} request{group.count === 1 ? "" : "s"} ·{" "}
-                {group.awaitingAction ? `waiting on ${WAITING_ON[group.waitingOn] || group.waitingOn}` : "completed, no action needed"}
+                {group.awaitingAction ? `waiting on ${pendingWorkWaitingOn[group.waitingOn] || group.waitingOn}` : "completed, no action needed"}
               </p>
               {group.requests.length ? (
                 <div className="coordinator-table-scroll">
