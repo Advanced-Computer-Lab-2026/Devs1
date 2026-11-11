@@ -38,10 +38,12 @@ function RequestDetails({ requestId, onClose, onDecided }) {
   }, [requestId, reload]);
 
   useEffect(() => {
-    const closeOnEscape = (event) => { if (event.key === "Escape" && !savingRef.current) onClose(); };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape" && !showComparison && !savingRef.current) onClose();
+    };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
+  }, [onClose, showComparison]);
 
   const current = state?.reload === reload ? state : null;
   const request = current?.request || (state?.request?.id === requestId ? state.request : null);
@@ -84,7 +86,11 @@ function RequestDetails({ requestId, onClose, onDecided }) {
           <h2 className="panel-title" id="slot-change-details-title">
             Slot-change request{request ? ` · ${request.course.code} ${request.componentType.toLowerCase()}` : ""}
           </h2>
-          <button className="secondary-button" type="button" onClick={close} disabled={saving}>Close</button>
+          <button className="slot-change-details-close" type="button" aria-label="Close request details" onClick={close} disabled={saving}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
         </div>
 
         {!state ? <p className="admin-hint loading-indicator" role="status">Loading request...</p> : null}
@@ -176,9 +182,8 @@ function RequestDetails({ requestId, onClose, onDecided }) {
             ) : request.status === "PENDING" ? (
               <>
                 <div className="slot-change-request-actions">
-                  <button type="button" className="secondary-button" onClick={() => setShowComparison((value) => !value)}
-                    aria-expanded={showComparison}>
-                    {showComparison ? "Hide comparison" : "Compare alternatives"}
+                  <button type="button" className="secondary-button" onClick={() => setShowComparison(true)} aria-haspopup="dialog">
+                    Compare alternatives
                   </button>
                 </div>
                 {showComparison ? (

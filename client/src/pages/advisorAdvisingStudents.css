@@ -1,0 +1,62 @@
+.advisor-directory-description {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+
+.advisor-directory-page .stat-row {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.advisor-directory-page .stat-tile {
+  padding: 9px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel-raised);
+}
+
+.advisor-directory-page .stat-tile .detail-value {
+  margin: 4px 0 0;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.advisor-directory-page .directory-summary {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.advisor-directory-page .directory-summary span { color: var(--ui-muted); }
+
+.advisor-directory-page .advisor-directory-table { min-width: 1060px; }
+
+.advisor-directory-page .advisor-directory-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: auto;
+  background: color-mix(in srgb, var(--ui-accent) 12%, var(--ui-panel-raised));
+}
+
+.advisor-directory-page .advisor-directory-table tr.is-mine td {
+  background: color-mix(in srgb, var(--ui-accent) 6%, var(--ui-panel-raised));
+}
+
+.advisor-directory-page .advisor-directory-table .cell-action {
+  text-align: center;
+}
+
+.advisor-directory-page .cell-action .advisor-plan-action {
+  display: flex;
+  width: max-content;
+  min-height: 28px;
+  gap: 4px;
+  margin: 4px auto;
+  white-space: nowrap;
+}

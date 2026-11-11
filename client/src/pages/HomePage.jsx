@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { getMyProfile } from "../api/profileApi";
 import { useAuth } from "../context/useAuth";
 import AdminHomePage from "./AdminHomePage";
+import AdvisorHomePage from "./AdvisorHomePage";
 import BrandMark from "../components/BrandMark";
 
 export default function HomePage() {
@@ -36,6 +37,7 @@ export default function HomePage() {
   };
 
   if (isAdministrator) return <AdminHomePage />;
+  if (isAdvisor) return <AdvisorHomePage />;
 
   return (
     <main className="home-shell">
