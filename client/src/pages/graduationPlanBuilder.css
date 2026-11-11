@@ -188,6 +188,12 @@
   flex: none;
 }
 
+main.graduation-builder-page .graduation-editor-plan,
+.graduation-plan-preview-dialog .graduation-editor-plan,
+.graduation-plan-preview-dialog .graduation-plan-preview-sidebar {
+  filter: var(--advisor-card-drop-shadow);
+}
+
 .graduation-editor-back-slot {
   display: flex;
   flex-direction: column;
@@ -557,6 +563,7 @@ main.graduation-builder-page .graduation-editor-table .graduation-course-card.is
   padding: 14px;
   border-radius: var(--editor-radius);
   background: var(--ui-panel);
+  box-shadow: var(--advisor-card-shadow);
 }
 
 .graduation-editor-remaining .graduation-builder-panel-heading {

@@ -1,3 +1,7 @@
+.advisor-directory-page .advisor-plan-block {
+  filter: var(--advisor-card-drop-shadow);
+}
+
 .advisor-directory-description {
   margin: 0;
   color: var(--ui-muted);

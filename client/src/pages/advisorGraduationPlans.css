@@ -94,6 +94,10 @@
   flex-direction: column;
 }
 
+.advisor-plans-grid > .advisor-plan-block {
+  filter: var(--advisor-card-drop-shadow);
+}
+
 .advisor-plan-block-heading {
   display: flex;
   flex: none;

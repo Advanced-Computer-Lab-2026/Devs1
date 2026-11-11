@@ -10,6 +10,9 @@
   --ui-accent: #28bdd2;
   --ui-accent-soft: rgba(40, 189, 210, .14);
   --ui-shadow: 0 24px 60px rgba(5, 20, 22, .24);
+  --advisor-shadow-color: rgba(16, 43, 46, .14);
+  --advisor-card-shadow: 0 5px 14px -4px var(--advisor-shadow-color);
+  --advisor-card-drop-shadow: drop-shadow(0 5px 7px var(--advisor-shadow-color));
   color-scheme: dark;
 
   /* Legacy page styles resolve through the same dashboard tokens. */
@@ -25,8 +28,8 @@
 }
 
 :root[data-theme="light"] {
-  --ui-bg: #a6c9ce;
-  --ui-panel: #f9fbfb;
+  --ui-bg: #ebebeb;
+  --ui-panel: #ffffff;
   --ui-panel-raised: #ffffff;
   --ui-line: rgba(16, 44, 47, .1);
   --ui-text: #142426;
@@ -340,6 +343,33 @@ body:not(:has(.academic-terms-page, .course-catalogue-page)) {
   border-color: var(--ui-accent);
   color: var(--ui-accent);
   transform: translateX(-2px);
+}
+
+.advisor-plans-grid .page-back-button,
+.advisor-directory-page .page-back-button,
+main.graduation-builder-page .graduation-editor-back .page-back-button {
+  position: relative;
+}
+
+/* Keep button shadows inside the gaps around the card cutouts. */
+.advisor-plans-grid .page-back-button::before,
+.advisor-directory-page .page-back-button::before,
+main.graduation-builder-page .graduation-editor-back .page-back-button::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: var(--advisor-card-shadow);
+  clip-path: inset(-20px -6px -6px -20px);
+  pointer-events: none;
+}
+
+.advisor-directory-page .coordinator-filter-toggle::before {
+  clip-path: inset(-20px -20px -6px -6px);
+}
+
+.advisor-directory-page .coordinator-filters-card .coordinator-filter-actions .secondary-button {
+  box-shadow: var(--advisor-card-shadow);
 }
 
 /* Keep all product pages on the reference's flat surface system. */

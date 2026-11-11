@@ -1,25 +1,94 @@
-.admin-home-page.page.advisor-home-page { height: auto; min-height: 100dvh; overflow: visible; padding: clamp(8px, 2dvh, 24px); align-items: stretch; }
-.advisor-home-page .advisor-board { --advisor-card-inline: clamp(16px, 2.5vw, 36px); width: min(1500px, 100%); display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); grid-template-rows: auto auto; gap: clamp(8px, 1.5dvh, 16px); padding: clamp(8px, 1.5dvh, 16px); border: 1px solid var(--line); border-radius: 28px; background: var(--bg); box-shadow: 0 30px 80px rgba(5,20,22,.34); }
+.admin-home-page.page.advisor-home-page {
+  height: auto;
+  min-height: 100vh;
+  overflow: visible;
+  padding: 0;
+  align-items: stretch;
+  background: #102b2e;
+}
+.advisor-home-page .advisor-board {
+  --advisor-card-inline: clamp(16px, 2.5vw, 36px);
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: 100%;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: clamp(8px, 1.5dvh, 16px);
+  padding: clamp(8px, 1.5dvh, 16px);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--ui-bg);
+  box-shadow: 0 30px 80px rgba(5,20,22,.34);
+}
 .advisor-home-page .advisor-students { grid-row: 1 / 3; display: flex; flex-direction: column; min-width: 0; }
 .advisor-home-page .advisor-plans { display: flex; flex-direction: column; min-width: 0; }
-.advisor-home-page .advisor-card-body { background: var(--panel); border-radius: 20px; padding: clamp(12px, 2.6dvh, 30px) var(--advisor-card-inline); display: flex; flex-direction: column; color: var(--text); }
+.advisor-home-page .advisor-card-body {
+  background: var(--panel);
+  border-radius: 20px;
+  padding: clamp(12px, 2.6dvh, 30px) var(--advisor-card-inline);
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+}
+.advisor-home-page .advisor-slots { box-shadow: var(--advisor-card-shadow); }
 .advisor-home-page .advisor-students-body { flex: 1; border-top-right-radius: 0; }
 .advisor-home-page .advisor-plans-body { flex: 1; border-top-left-radius: 0; padding-top: 4px; }
+.advisor-home-page .advisor-students-body,
+.advisor-home-page .advisor-plans-body,
+.advisor-home-page .advisor-nav,
+.advisor-home-page .advisor-utilities { position: relative; }
+.advisor-home-page .advisor-students-body::before,
+.advisor-home-page .advisor-plans-body::before,
+.advisor-home-page .advisor-nav::before,
+.advisor-home-page .advisor-utilities::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--advisor-card-shadow);
+  pointer-events: none;
+}
+/* Keep the shadow off the seam between each card's header and body. */
+.advisor-home-page .advisor-students-body::before,
+.advisor-home-page .advisor-plans-body::before {
+  clip-path: inset(0 -20px -20px);
+}
 .advisor-home-page .advisor-nav-row, .advisor-home-page .advisor-utilities-row { display: flex; }
 .advisor-home-page .advisor-nav-notch,
 .advisor-home-page .advisor-utilities-notch { display: flex; background: var(--panel); border-radius: 30px 30px 30px 0; }
 .advisor-home-page .advisor-nav-notch { border-radius: 30px 30px 0 30px; }
 .advisor-home-page .advisor-nav-cutout,
-.advisor-home-page .advisor-utilities-cutout { background: var(--bg); border-radius: 30px; }
+.advisor-home-page .advisor-utilities-cutout { background: var(--ui-bg); border-radius: 30px; }
 .advisor-home-page .advisor-nav-cutout { padding: 0 8px 8px 0; }
-.advisor-home-page .advisor-nav { display: flex; gap: 4px; min-height: 44px; padding: 5px; border-radius: 30px; background: var(--panel); }
+.advisor-home-page .advisor-nav {
+  display: flex;
+  gap: 4px;
+  min-height: 44px;
+  padding: 5px;
+  border-radius: 30px;
+  background: var(--panel);
+}
+.advisor-home-page .advisor-nav::before {
+  clip-path: inset(-20px -8px -8px -20px);
+}
 .advisor-home-page .advisor-nav a { display: flex; align-items: center; padding: 8px clamp(6px, 1vw, 14px); border-radius: 22px; color: var(--soft); text-decoration: none; font-size: 12px; font-weight: 600; text-align: center; justify-content: center; }
 .advisor-home-page .advisor-nav a:hover { background: var(--accent-soft); color: var(--accent); }
 .advisor-home-page .advisor-nav-fill, .advisor-home-page .advisor-utilities-fill { flex: 1; background: var(--panel); border-radius: 20px 20px 0 0; min-width: 16px; }
 .advisor-home-page .advisor-utilities-fill { display: flex; align-items: flex-start; padding: 12px var(--advisor-card-inline) 0; color: var(--text); }
 .advisor-home-page .advisor-utilities-fill h2 { margin: 0; position: relative; inset-block-start: 8px; }
 .advisor-home-page .advisor-utilities-cutout { padding: 0 0 8px 8px; border-radius: 0 0 0 30px; }
-.advisor-home-page .advisor-utilities { display: flex; gap: 8px; padding: 5px; background: var(--panel); border-radius: 30px; }
+.advisor-home-page .advisor-utilities {
+  display: flex;
+  gap: 8px;
+  padding: 5px;
+  background: var(--panel);
+  border-radius: 30px;
+}
+.advisor-home-page .advisor-utilities::before {
+  clip-path: inset(-20px -20px -8px -8px);
+}
 .advisor-home-page .advisor-bell, .advisor-home-page .advisor-profile summary { height: 34px; width: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--panel-raised); color: var(--soft); text-decoration: none; cursor: pointer; }
 .advisor-home-page .advisor-profile summary { list-style: none; background: var(--accent); color: #072f34; font-size: 13px; font-weight: 700; }
 .advisor-home-page .advisor-profile summary::-webkit-details-marker { display: none; }
@@ -97,7 +166,6 @@
 }
 
 @media (max-width: 760px) {
-  .admin-home-page.page.advisor-home-page { padding: clamp(8px, 1.1dvh, 16px); }
   .advisor-home-page .advisor-board {
     --advisor-card-inline: 14px;
     grid-template-columns: minmax(0, 1fr);
@@ -140,7 +208,6 @@
 }
 
 @media (max-width: 760px) and (max-height: 640px) {
-  .admin-home-page.page.advisor-home-page { padding: 4px; }
   .advisor-home-page .advisor-board { position: relative; gap: 6px; padding: 4px; }
   .advisor-home-page .advisor-card-body { padding-block: 7px; }
   .advisor-home-page .advisor-nav-row { padding-right: 80px; }
@@ -151,6 +218,7 @@
   .advisor-home-page .advisor-utilities-notch { position: absolute; top: 4px; right: 4px; background: transparent; }
   .advisor-home-page .advisor-utilities-cutout { padding: 0; }
   .advisor-home-page .advisor-utilities { gap: 4px; }
+  .advisor-home-page .advisor-utilities::before { clip-path: none; }
   .advisor-home-page .advisor-bell,
   .advisor-home-page .advisor-profile summary { width: 30px; height: 30px; }
   .advisor-home-page .advisor-plans-body { border-top-right-radius: 0; padding-top: 0; }
