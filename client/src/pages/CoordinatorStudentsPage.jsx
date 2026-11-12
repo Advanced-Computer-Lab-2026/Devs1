@@ -15,6 +15,7 @@ import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import AdvisingSummary from "./AdvisingSummary";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./coordinator.css";
 
 
@@ -325,6 +326,451 @@ export default function CoordinatorStudentsPage() {
     (template) => String(template._id) === String(selectedTemplateId)
   );
 
+  const directoryFilters = (
+    <>
+    {/* Requirement 7: search by student ID, full name, or GUC email. */}
+    <label className="coordinator-search">
+      Search students
+      <input
+        name="search"
+        value={filters.search}
+        onChange={updateFilter}
+        placeholder="Student ID, name, or GUC email"
+      />
+    </label>
+
+    {/* Requirement 8: filter by type, advisor, major, semester, standing, workflow, blocker, or account status. */}
+    <label>
+      Student type
+      <select name="studentType" value={filters.studentType} onChange={updateFilter}>
+        <option value="">All types</option>
+        <option value="NORMAL">Normal</option>
+        <option value="ADVISING">Advising</option>
+      </select>
+    </label>
+    <label>
+      Assigned advisor
+      <input
+        name="advisor"
+        value={filters.advisor}
+        onChange={updateFilter}
+        placeholder="Name or GUC email"
+      />
+    </label>
+    <label>
+      Major
+      <select name="major" value={filters.major} onChange={updateFilter}>
+        <option value="">All majors</option>
+        <option value="CS">CS</option>
+        <option value="DMET">DMET</option>
+      </select>
+    </label>
+    <label>
+      Semester
+      <select name="currentSemester" value={filters.currentSemester} onChange={updateFilter}>
+        <option value="">All semesters</option>
+        {Array.from({ length: 10 }, (_, index) => (
+          <option key={index + 1} value={index + 1}>{index + 1}</option>
+        ))}
+      </select>
+    </label>
+    <label>
+      Academic standing
+      <select name="academicStanding" value={filters.academicStanding} onChange={updateFilter}>
+        <option value="">All standings</option>
+        <option value="GOOD_ACADEMIC_STANDING">Good standing</option>
+        <option value="PROBATION">Probation</option>
+      </select>
+    </label>
+    <label>
+      Workflow status
+      <select name="workflowStatus" value={filters.workflowStatus} onChange={updateFilter}>
+        <option value="">All workflow statuses</option>
+        {workflowStatusOptions.map((status) => <option key={status}>{status}</option>)}
+      </select>
+    </label>
+    <label>
+      Blocking step
+      <input
+        name="blockingStep"
+        value={filters.blockingStep}
+        onChange={updateFilter}
+        placeholder="Search blocking action"
+      />
+    </label>
+    <label>
+      Account status
+      <select name="accountStatus" value={filters.accountStatus} onChange={updateFilter}>
+        <option value="">All account statuses</option>
+        <option value="ACTIVE">Active</option>
+        <option value="INACTIVE">Inactive</option>
+      </select>
+    </label>
+    </>
+  );
+
+  const membershipPanel = isCoordinator ? (
+    <section className="admin-panel advisor-membership-panel">
+      <div>
+        <h2>Advisor membership</h2>
+        <p className="admin-hint">Look up an advisor by GUC email, then add or remove them from the advising system.</p>
+      </div>
+      <form className="advisor-lookup-form" onSubmit={previewAdvisor}>
+        <label>
+          Advisor GUC email
+          <input
+            type="email"
+            value={advisorEmail}
+            disabled={membershipLoading}
+            onChange={(event) => {
+              setAdvisorEmail(event.target.value);
+              setAdvisorPreview(null);
+              setMembershipFeedback(null);
+            }}
+            placeholder="name@guc.edu.eg"
+            required
+          />
+        </label>
+        <button className="secondary-button" type="submit" disabled={membershipLoading}>
+          {membershipLoading ? "Working..." : "Look up"}
+        </button>
+      </form>
+      {advisorPreview ? (
+        <div className="advisor-preview">
+          <span>
+            <strong>{advisorPreview.fullName}</strong>
+            <span>{advisorPreview.email}</span>
+          </span>
+          <button className="secondary-button" type="button" onClick={() => changeAdvisor("add")} disabled={membershipLoading}>
+            Add advisor
+          </button>
+          <button className="secondary-button" type="button" onClick={() => changeAdvisor("remove")} disabled={membershipLoading}>
+            Remove advisor
+          </button>
+        </div>
+      ) : null}
+      {membershipFeedback ? (
+        <p
+          className={`feedback feedback-${membershipFeedback.type}`}
+          role={membershipFeedback.type === "error" ? "alert" : "status"}
+        >
+          {membershipFeedback.text}
+        </p>
+      ) : null}
+    </section>
+  ) : null;
+
+  const studentModal = selected ? (
+    <div className="modal-overlay" onClick={closeStudentModal}>
+      <section
+        className="admin-panel student-detail-panel student-detail-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="student-detail-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="student-detail-heading">
+          <div>
+            <p className="detail-label">Selected student</p>
+            <h2 id="student-detail-title">{selected.fullName}</h2>
+            <p>{selected.email} · {selected.studentId}</p>
+          </div>
+          <button className="secondary-button" type="button" onClick={closeStudentModal}>
+            Close
+          </button>
+        </div>
+        {isCoordinator && selected.studentType === "ADVISING" ? (
+          <div className="student-detail-actions">
+            <Link className="secondary-button" to={`/advising/students/${selected.studentId}`}>
+              Manage advising draft
+            </Link>
+          </div>
+        ) : null}
+        <dl className="student-detail-grid">
+          <div><dt>Student type</dt><dd>{selected.studentType}</dd></div>
+          <div><dt>Major</dt><dd>{selected.major}</dd></div>
+          <div><dt>Current semester</dt><dd>{selected.currentSemester}</dd></div>
+          <div><dt>Academic standing</dt><dd>{selected.academicStanding}</dd></div>
+          <div>
+            <dt>Advisor</dt>
+            <dd>{selected.advisor ? `${selected.advisor.fullName} · ${selected.advisor.email}` : "Not assigned"}</dd>
+          </div>
+          <div><dt>Workflow</dt><dd>{selected.workflow.label}</dd></div>
+          <div><dt>Blocking step</dt><dd>{selected.workflow.blockingStep || "Nothing blocking"}</dd></div>
+          <div><dt>Account status</dt><dd>{selected.accountStatus}</dd></div>
+          <div>
+            <dt>Last update</dt>
+            <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString() : "—"}</dd>
+          </div>
+        </dl>
+        {/* Requirement 59: advising summary for Coordinators and Administrators. */}
+        {selected.studentType === "ADVISING" ? (
+          <AdvisingSummary key={selected.studentId} studentId={selected.studentId} />
+        ) : null}
+        {isCoordinator && selected.studentType === "ADVISING" ? (
+          <form className="advisor-lookup-form" onSubmit={saveAdvisorAssignment}>
+            <label>
+              Advisor GUC email
+              <input
+                type="email"
+                value={assignmentAdvisorEmail}
+                onChange={(event) => {
+                  setAssignmentAdvisorEmail(event.target.value);
+                  setAssignmentFeedback(null);
+                }}
+                placeholder="name@guc.edu.eg"
+                required
+              />
+            </label>
+            <button className="secondary-button" type="submit" disabled={assignmentLoading}>
+              {assignmentLoading
+                ? "Saving..."
+                : selected.advisor ? "Reassign advisor" : "Assign advisor"}
+            </button>
+          </form>
+        ) : null}
+        {isCoordinator && selected.studentType === "NORMAL" ? (
+          <form
+            className="advisor-lookup-form"
+            onSubmit={assignSelectedTemplate}
+            style={{ marginTop: 18, alignItems: "flex-end" }}
+          >
+            <label>
+              Standard schedule group
+              <select
+                value={selectedTemplateId}
+                onChange={(event) => {
+                  setSelectedTemplateId(event.target.value);
+                  setTemplateFeedback(null);
+                }}
+                disabled={templateLoading || templateAssigning}
+                required
+              >
+                <option value="">
+                  {templateLoading
+                    ? "Loading published templates..."
+                    : "Select a published schedule group"}
+                </option>
+                {availableTemplates.map((template) => (
+                  <option key={template._id} value={template._id}>
+                    Group {template.groupNumber || template.studyGroup} ·{" "}
+                    {template.name || `${template.major} Semester ${template.semester}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="secondary-button"
+              type="submit"
+              disabled={templateLoading || templateAssigning || !selectedTemplateId}
+            >
+              {templateAssigning
+                ? "Assigning..."
+                : selected.schedule?.templateId
+                  ? "Reassign schedule group"
+                  : "Assign schedule group"}
+            </button>
+          </form>
+        ) : null}
+        {isCoordinator &&
+        selected.studentType === "NORMAL" &&
+        selectedTemplateId ? (
+          <div className="admin-hint" style={{ marginTop: 12 }}>
+            {selectedTemplate ? (
+              <>
+                <strong>
+                  Preview: Group{" "}
+                  {selectedTemplate.groupNumber || selectedTemplate.studyGroup} ·{" "}
+                  {selectedTemplate.registeredCreditHours || 0} registered credit hours
+                </strong>
+                {selectedTemplate.courses?.length ? (
+                  <ul>
+                    {selectedTemplate.courses.map((course, index) => (
+                      <li key={`${course.course || course.courseOffering || index}`}>
+                        {course.courseCode ||
+                          course.courseName ||
+                          course.course?.code ||
+                          "Course"}{" "}
+                        ({course.creditHours || 0} credit hours)
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span> No courses are configured in this template.</span>
+                )}
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {templateFeedback ? (
+          <p
+            className={`feedback feedback-${templateFeedback.type}`}
+            role={templateFeedback.type === "error" ? "alert" : "status"}
+          >
+            {templateFeedback.text}
+          </p>
+        ) : null}
+        {assignmentFeedback ? (
+          <p
+            className={`feedback feedback-${assignmentFeedback.type}`}
+            role={assignmentFeedback.type === "error" ? "alert" : "status"}
+          >
+            {assignmentFeedback.text}
+          </p>
+        ) : null}
+        {isAdministrator ? (
+          <>
+            <button className="secondary-button" type="button" onClick={changeAccountStatus} disabled={accountLoading}>
+              {accountLoading
+                ? "Updating account..."
+                : selected.accountStatus === "ACTIVE" ? "Deactivate account" : "Activate account"}
+            </button>
+            {accountFeedback ? (
+              <p
+                className={`feedback feedback-${accountFeedback.type}`}
+                role={accountFeedback.type === "error" ? "alert" : "status"}
+              >
+                {accountFeedback.text}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+        {(isCoordinator || isAdministrator) && selected.schedule &&
+        ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(selected.schedule.status) ? (
+          <div style={{ marginTop: 18 }}>
+            <Link
+              className="secondary-button"
+              to={
+                isAdministrator
+                  ? `/admin/students/${selected.studentId}/schedule`
+                  : `/coordinator/students/${selected.studentId}/schedule`
+              }
+              style={{ display: "inline-block", marginBottom: 10 }}
+            >
+              View schedule →
+            </Link>
+          </div>
+        ) : null}
+      </section>
+    </div>
+  ) : null;
+
+  const table = (
+    <table className={isCoordinator ? "advisor-plans-table advisor-directory-table advising-table" : "group-table advising-table coordinator-table"}>
+      <thead>
+        <tr>
+          <th scope="col">Student</th>
+          <th scope="col">Type / major</th>
+          <th scope="col">Semester / standing</th>
+          <th scope="col">Advisor</th>
+          <th scope="col">Workflow status</th>
+          <th scope="col">Blocking step</th>
+          <th scope="col">Last update</th>
+          <th scope="col">Account</th>
+          <th scope="col">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {students.map((student) => (
+          <tr key={student.id}>
+            <td>
+              <span className="cell-primary">{student.fullName}</span>
+              <span className="cell-secondary mono">{student.studentId}</span>
+              <span className="cell-secondary">{student.email}</span>
+            </td>
+            <td>
+              {student.studentType}
+              <span className="cell-secondary">{student.major}</span>
+            </td>
+            <td>
+              {student.currentSemester}
+              <span className="cell-secondary">{student.academicStanding.replaceAll("_", " ")}</span>
+            </td>
+            <td>
+              {student.advisor ? (
+                <>
+                  <span className="cell-primary">{student.advisor.fullName}</span>
+                  <span className="cell-secondary">{student.advisor.email}</span>
+                </>
+              ) : (
+                <span className="cell-muted">Not assigned</span>
+              )}
+            </td>
+            <td>
+              <span className={`status-badge workflow-${student.workflow.status.toLowerCase()}`}>
+                {student.workflow.label}
+              </span>
+            </td>
+            <td>
+              {student.workflow.blockingStep || <span className="cell-muted">Nothing blocking</span>}
+            </td>
+            <td className="cell-nowrap">
+              {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString() : "—"}
+            </td>
+            <td>{student.accountStatus}</td>
+            <td className={isCoordinator ? "cell-action" : undefined}>
+              <button
+                className={isCoordinator ? "advisor-plan-action" : "text-link directory-detail-button"}
+                type="button"
+                aria-label={`View details for ${student.fullName}`}
+                onClick={() => selectStudent(student.studentId)}
+              >
+                View details →
+              </button>
+              {student.schedule &&
+              ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
+                <Link
+                  className={isCoordinator ? "advisor-plan-action" : "text-link"}
+                  style={isCoordinator ? undefined : { display: "block", marginTop: 4 }}
+                  to={
+                    isAdministrator
+                      ? `/admin/students/${student.studentId}/schedule`
+                      : `/coordinator/students/${student.studentId}/schedule`
+                  }
+                  aria-label={`View schedule for ${student.fullName}`}
+                >
+                  View schedule →
+                </Link>
+              ) : null}
+            </td>
+          </tr>
+        ))}
+        {isCoordinator && (
+          <tr className="advisor-plans-grid-fill" aria-hidden="true">
+            <td /><td /><td /><td /><td /><td /><td /><td /><td />
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
+  const studentCount = loading ? "Loading…" : `${students.length} students`;
+  const feedback = message ? <p className="feedback feedback-error" role="alert">{message}</p> : null;
+  const emptyState = loading
+    ? <p className="admin-hint loading-indicator">Loading students…</p>
+    : <p className="admin-hint">No students match these search and filter values.</p>;
+
+  if (isCoordinator) {
+    return (
+      <>
+        <AdvisingDirectoryLayout
+          title="Student Directory"
+          filters={directoryFilters}
+          busy={loading}
+          headerStudentCount={studentCount}
+          topContent={membershipPanel}
+        >
+          {feedback}
+          {loading || students.length === 0 ? emptyState : (
+            <div className="advisor-plans-table-wrap" role="group" aria-label="Student directory table" tabIndex={0}>
+              {table}
+            </div>
+          )}
+        </AdvisingDirectoryLayout>
+        {studentModal}
+      </>
+    );
+  }
+
   return (
     <AppPageShell
       eyebrow={isAdministrator ? "ADMIN WORKSPACE" : "COORDINATOR WORKSPACE"}
@@ -334,429 +780,17 @@ export default function CoordinatorStudentsPage() {
       backLabel="Home"
       wide
     >
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-
+      {feedback}
       <section className="admin-panel coordinator-filters" aria-label="Student search and filters">
-        {/* Requirement 7: search by student ID, full name, or GUC email. */}
-        <label className="coordinator-search">
-          Search students
-          <input
-            name="search"
-            value={filters.search}
-            onChange={updateFilter}
-            placeholder="Student ID, name, or GUC email"
-          />
-        </label>
-
-        {/* Requirement 8: filter by type, advisor, major, semester, standing, workflow, blocker, or account status. */}
-        <label>
-          Student type
-          <select name="studentType" value={filters.studentType} onChange={updateFilter}>
-            <option value="">All types</option>
-            <option value="NORMAL">Normal</option>
-            <option value="ADVISING">Advising</option>
-          </select>
-        </label>
-        <label>
-          Assigned advisor
-          <input
-            name="advisor"
-            value={filters.advisor}
-            onChange={updateFilter}
-            placeholder="Name or GUC email"
-          />
-        </label>
-        <label>
-          Major
-          <select name="major" value={filters.major} onChange={updateFilter}>
-            <option value="">All majors</option>
-            <option value="CS">CS</option>
-            <option value="DMET">DMET</option>
-          </select>
-        </label>
-        <label>
-          Semester
-          <select name="currentSemester" value={filters.currentSemester} onChange={updateFilter}>
-            <option value="">All semesters</option>
-            {Array.from({ length: 10 }, (_, index) => (
-              <option key={index + 1} value={index + 1}>{index + 1}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Academic standing
-          <select name="academicStanding" value={filters.academicStanding} onChange={updateFilter}>
-            <option value="">All standings</option>
-            <option value="GOOD_ACADEMIC_STANDING">Good standing</option>
-            <option value="PROBATION">Probation</option>
-          </select>
-        </label>
-        <label>
-          Workflow status
-          <select name="workflowStatus" value={filters.workflowStatus} onChange={updateFilter}>
-            <option value="">All workflow statuses</option>
-            {workflowStatusOptions.map((status) => <option key={status}>{status}</option>)}
-          </select>
-        </label>
-        <label>
-          Blocking step
-          <input
-            name="blockingStep"
-            value={filters.blockingStep}
-            onChange={updateFilter}
-            placeholder="Search blocking action"
-          />
-        </label>
-        <label>
-          Account status
-          <select name="accountStatus" value={filters.accountStatus} onChange={updateFilter}>
-            <option value="">All account statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="INACTIVE">Inactive</option>
-          </select>
-        </label>
+        {directoryFilters}
       </section>
-
-      {isCoordinator ? (
-        <section className="admin-panel advisor-membership-panel">
-          <div>
-            <h2>Advisor membership</h2>
-            <p className="admin-hint">Look up an advisor by GUC email, then add or remove them from the advising system.</p>
-          </div>
-          <form className="advisor-lookup-form" onSubmit={previewAdvisor}>
-            <label>
-              Advisor GUC email
-              <input
-                type="email"
-                value={advisorEmail}
-                disabled={membershipLoading}
-                onChange={(event) => {
-                  setAdvisorEmail(event.target.value);
-                  setAdvisorPreview(null);
-                  setMembershipFeedback(null);
-                }}
-                placeholder="name@guc.edu.eg"
-                required
-              />
-            </label>
-            <button className="secondary-button" type="submit" disabled={membershipLoading}>
-              {membershipLoading ? "Working..." : "Look up"}
-            </button>
-          </form>
-          {advisorPreview ? (
-            <div className="advisor-preview">
-              <span>
-                <strong>{advisorPreview.fullName}</strong>
-                <span>{advisorPreview.email}</span>
-              </span>
-              <button className="secondary-button" type="button" onClick={() => changeAdvisor("add")} disabled={membershipLoading}>
-                Add advisor
-              </button>
-              <button className="secondary-button" type="button" onClick={() => changeAdvisor("remove")} disabled={membershipLoading}>
-                Remove advisor
-              </button>
-            </div>
-          ) : null}
-          {membershipFeedback ? (
-            <p
-              className={`feedback feedback-${membershipFeedback.type}`}
-              role={membershipFeedback.type === "error" ? "alert" : "status"}
-            >
-              {membershipFeedback.text}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-
-      {selected ? (
-        <div className="modal-overlay" onClick={closeStudentModal}>
-        <section
-          className="admin-panel student-detail-panel student-detail-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="student-detail-title"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <div className="student-detail-heading">
-            <div>
-              <p className="detail-label">Selected student</p>
-              <h2 id="student-detail-title">{selected.fullName}</h2>
-              <p>{selected.email} · {selected.studentId}</p>
-            </div>
-            <button className="secondary-button" type="button" onClick={closeStudentModal}>
-              Close
-            </button>
-          </div>
-          {isCoordinator && selected.studentType === "ADVISING" ? (
-            <div className="student-detail-actions">
-              <Link className="secondary-button" to={`/advising/students/${selected.studentId}`}>
-                Manage advising draft
-              </Link>
-            </div>
-          ) : null}
-          <dl className="student-detail-grid">
-            <div><dt>Student type</dt><dd>{selected.studentType}</dd></div>
-            <div><dt>Major</dt><dd>{selected.major}</dd></div>
-            <div><dt>Current semester</dt><dd>{selected.currentSemester}</dd></div>
-            <div><dt>Academic standing</dt><dd>{selected.academicStanding}</dd></div>
-            <div>
-              <dt>Advisor</dt>
-              <dd>{selected.advisor ? `${selected.advisor.fullName} · ${selected.advisor.email}` : "Not assigned"}</dd>
-            </div>
-            <div><dt>Workflow</dt><dd>{selected.workflow.label}</dd></div>
-            <div><dt>Blocking step</dt><dd>{selected.workflow.blockingStep || "Nothing blocking"}</dd></div>
-            <div><dt>Account status</dt><dd>{selected.accountStatus}</dd></div>
-            <div>
-              <dt>Last update</dt>
-              <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString() : "—"}</dd>
-            </div>
-          </dl>
-          {/* Requirement 59: advising summary for Coordinators and Administrators. */}
-          {selected.studentType === "ADVISING" ? (
-            <AdvisingSummary key={selected.studentId} studentId={selected.studentId} />
-          ) : null}
-          {isCoordinator && selected.studentType === "ADVISING" ? (
-            <form className="advisor-lookup-form" onSubmit={saveAdvisorAssignment}>
-              <label>
-                Advisor GUC email
-                <input
-                  type="email"
-                  value={assignmentAdvisorEmail}
-                  onChange={(event) => {
-                    setAssignmentAdvisorEmail(event.target.value);
-                    setAssignmentFeedback(null);
-                  }}
-                  placeholder="name@guc.edu.eg"
-                  required
-                />
-              </label>
-              <button className="secondary-button" type="submit" disabled={assignmentLoading}>
-                {assignmentLoading
-                  ? "Saving..."
-                  : selected.advisor ? "Reassign advisor" : "Assign advisor"}
-              </button>
-            </form>
-          ) : null}
-          {isCoordinator && selected.studentType === "NORMAL" ? (
-            <form
-              className="advisor-lookup-form"
-              onSubmit={assignSelectedTemplate}
-              style={{ marginTop: 18, alignItems: "flex-end" }}
-            >
-              <label>
-                Standard schedule group
-                <select
-                  value={selectedTemplateId}
-                  onChange={(event) => {
-                    setSelectedTemplateId(event.target.value);
-                    setTemplateFeedback(null);
-                  }}
-                  disabled={templateLoading || templateAssigning}
-                  required
-                >
-                  <option value="">
-                    {templateLoading
-                      ? "Loading published templates..."
-                      : "Select a published schedule group"}
-                  </option>
-                  {availableTemplates.map((template) => (
-                    <option key={template._id} value={template._id}>
-                      Group {template.groupNumber || template.studyGroup} ·{" "}
-                      {template.name || `${template.major} Semester ${template.semester}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                className="secondary-button"
-                type="submit"
-                disabled={templateLoading || templateAssigning || !selectedTemplateId}
-              >
-                {templateAssigning
-                  ? "Assigning..."
-                  : selected.schedule?.templateId
-                    ? "Reassign schedule group"
-                    : "Assign schedule group"}
-              </button>
-            </form>
-          ) : null}
-          {isCoordinator &&
-          selected.studentType === "NORMAL" &&
-          selectedTemplateId ? (
-            <div className="admin-hint" style={{ marginTop: 12 }}>
-              {selectedTemplate ? (
-                <>
-                  <strong>
-                    Preview: Group{" "}
-                    {selectedTemplate.groupNumber || selectedTemplate.studyGroup} ·{" "}
-                    {selectedTemplate.registeredCreditHours || 0} registered credit hours
-                  </strong>
-                  {selectedTemplate.courses?.length ? (
-                    <ul>
-                      {selectedTemplate.courses.map((course, index) => (
-                        <li key={`${course.course || course.courseOffering || index}`}>
-                          {course.courseCode ||
-                            course.courseName ||
-                            course.course?.code ||
-                            "Course"}{" "}
-                          ({course.creditHours || 0} credit hours)
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <span> No courses are configured in this template.</span>
-                  )}
-                </>
-              ) : null}
-            </div>
-          ) : null}
-          {templateFeedback ? (
-            <p
-              className={`feedback feedback-${templateFeedback.type}`}
-              role={templateFeedback.type === "error" ? "alert" : "status"}
-            >
-              {templateFeedback.text}
-            </p>
-          ) : null}
-          {assignmentFeedback ? (
-            <p
-              className={`feedback feedback-${assignmentFeedback.type}`}
-              role={assignmentFeedback.type === "error" ? "alert" : "status"}
-            >
-              {assignmentFeedback.text}
-            </p>
-          ) : null}
-          {isAdministrator ? (
-            <>
-              <button className="secondary-button" type="button" onClick={changeAccountStatus} disabled={accountLoading}>
-                {accountLoading
-                  ? "Updating account..."
-                  : selected.accountStatus === "ACTIVE" ? "Deactivate account" : "Activate account"}
-              </button>
-              {accountFeedback ? (
-                <p
-                  className={`feedback feedback-${accountFeedback.type}`}
-                  role={accountFeedback.type === "error" ? "alert" : "status"}
-                >
-                  {accountFeedback.text}
-                </p>
-              ) : null}
-            </>
-          ) : null}
-          {(isCoordinator || isAdministrator) && selected.schedule &&
-          ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(selected.schedule.status) ? (
-            <div style={{ marginTop: 18 }}>
-              <Link
-                className="secondary-button"
-                to={
-                  isAdministrator
-                    ? `/admin/students/${selected.studentId}/schedule`
-                    : `/coordinator/students/${selected.studentId}/schedule`
-                }
-                style={{ display: "inline-block", marginBottom: 10 }}
-              >
-                View schedule →
-              </Link>
-            </div>
-          ) : null}
-        </section>
-        </div>
-      ) : null}
-
+      {studentModal}
       <section className="admin-panel table-panel coordinator-table-panel">
         <div className="directory-summary">
           <h2>GUC students</h2>
-          <span>{loading ? "Loading…" : `${students.length} students`}</span>
+          <span>{studentCount}</span>
         </div>
-        {loading ? (
-          <p className="admin-hint loading-indicator">Loading students…</p>
-        ) : students.length === 0 ? (
-          <p className="admin-hint">No students match these search and filter values.</p>
-        ) : (
-          <div className="coordinator-table-scroll">
-            <table className="group-table advising-table coordinator-table">
-              <thead>
-                <tr>
-                  <th>Student</th>
-                  <th>Type / major</th>
-                  <th>Semester / standing</th>
-                  <th>Advisor</th>
-                  <th>Workflow status</th>
-                  <th>Blocking step</th>
-                  <th>Last update</th>
-                  <th>Account</th>
-                  <th>Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {students.map((student) => (
-                  <tr key={student.id}>
-                    <td>
-                      <span className="cell-primary">{student.fullName}</span>
-                      <span className="cell-secondary mono">{student.studentId}</span>
-                      <span className="cell-secondary">{student.email}</span>
-                    </td>
-                    <td>
-                      {student.studentType}
-                      <span className="cell-secondary">{student.major}</span>
-                    </td>
-                    <td>
-                      {student.currentSemester}
-                      <span className="cell-secondary">{student.academicStanding.replaceAll("_", " ")}</span>
-                    </td>
-                    <td>
-                      {student.advisor ? (
-                        <>
-                          <span className="cell-primary">{student.advisor.fullName}</span>
-                          <span className="cell-secondary">{student.advisor.email}</span>
-                        </>
-                      ) : (
-                        <span className="cell-muted">Not assigned</span>
-                      )}
-                    </td>
-                    <td>
-                      <span className={`status-badge workflow-${student.workflow.status.toLowerCase()}`}>
-                        {student.workflow.label}
-                      </span>
-                    </td>
-                    <td>
-                      {student.workflow.blockingStep || <span className="cell-muted">Nothing blocking</span>}
-                    </td>
-                    <td className="cell-nowrap">
-                      {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString() : "—"}
-                    </td>
-                    <td>{student.accountStatus}</td>
-                    <td>
-                      <button
-                        className="text-link directory-detail-button"
-                        type="button"
-                        aria-label={`View details for ${student.fullName}`}
-                        onClick={() => selectStudent(student.studentId)}
-                      >
-                        View details →
-                      </button>
-                      {student.schedule &&
-                      ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
-                        <Link
-                          className="text-link"
-                          style={{ display: "block", marginTop: 4 }}
-                          to={
-                            isAdministrator
-                              ? `/admin/students/${student.studentId}/schedule`
-                              : `/coordinator/students/${student.studentId}/schedule`
-                          }
-                          aria-label={`View schedule for ${student.fullName}`}
-                        >
-                          View schedule →
-                        </Link>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {loading || students.length === 0 ? emptyState : <div className="coordinator-table-scroll">{table}</div>}
       </section>
     </AppPageShell>
   );

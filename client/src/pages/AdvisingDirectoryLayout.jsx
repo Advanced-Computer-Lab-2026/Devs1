@@ -1,0 +1,73 @@
+import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import "./advisorGraduationPlans.css";
+import "./coordinatorGraduationPlans.css";
+import "./advisorAdvisingStudents.css";
+
+export default function AdvisingDirectoryLayout({ title = "Advising Students", filters, busy, headerLeading, headerSummary, headerStudentCount, headerAction, filterAdjacentAction, topContent, children }) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterToggleRef = useRef(null);
+  const filterCloseRef = useRef(null);
+
+  const toggleFilters = (open) => {
+    setFiltersOpen(open);
+    window.requestAnimationFrame(() => (open ? filterCloseRef : filterToggleRef).current?.focus());
+  };
+
+  return (
+    <main className="advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page">
+      <div className="advisor-plans-board">
+        {topContent}
+        <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
+          <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="advisor-directory-heading" aria-busy={busy}>
+            <header className="advisor-plan-block-heading">
+              <div className="advisor-plans-home-slot">
+                <div className="advisor-plans-home-cutout">
+                  <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
+                </div>
+              </div>
+              {headerStudentCount ? (
+                <div className="coordinator-directory-title-row">
+                  {headerLeading}
+                  <h2 id="advisor-directory-heading">{title}</h2>
+                  <span className="coordinator-directory-student-count">{headerStudentCount}</span>
+                  {headerSummary}
+                </div>
+              ) : <h2 id="advisor-directory-heading">{title}</h2>}
+              {(filterAdjacentAction || headerAction || (filters && !filtersOpen)) && (
+                <div className="advisor-plans-home-slot coordinator-filter-slot">
+                  <div className="advisor-plans-home-cutout coordinator-filter-cutout">
+                    {filterAdjacentAction}
+                    {headerAction || (filters && !filtersOpen && (
+                      <button ref={filterToggleRef} className="page-back-button coordinator-filter-toggle" type="button"
+                        aria-label="Open filters" title="Open filters" aria-controls="advisor-directory-filters"
+                        aria-expanded={filtersOpen} onClick={() => toggleFilters(true)}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M4 5h16l-6 7v6l-4 2v-8L4 5Z" />
+                        </svg>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </header>
+            <div className="advisor-plan-block-body coordinator-plan-list">{children}</div>
+          </section>
+          {filters && (
+            <aside id="advisor-directory-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="advisor-directory-filter-heading" hidden={!filtersOpen}>
+              <header className="advisor-plan-block-heading coordinator-filters-heading">
+                <h2 id="advisor-directory-filter-heading">Filters</h2>
+                <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              </header>
+              <div className="advisor-plan-block-body coordinator-graduation-filters">{filters}</div>
+            </aside>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

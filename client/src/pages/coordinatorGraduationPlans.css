@@ -462,16 +462,11 @@
   }
 }
 
-.coordinator-removal-intro {
-  flex: none;
-  margin: 0 0 14px;
+.coordinator-removal-heading-fill h1 {
+  margin: 0;
   text-align: center;
-}
-
-.coordinator-removal-intro h1 {
-  margin: 4px 0;
   color: var(--ui-text);
-  font-size: clamp(1.3rem, 2.4vw, 2rem);
+  font-size: clamp(1rem, 2vw, 1.6rem);
   line-height: 1.2;
 }
 
@@ -615,6 +610,13 @@
 
 .coordinator-removal-heading-fill {
   flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: 4px 16px;
+  min-width: 0;
+  padding: 6px clamp(12px, 1.5vw, 24px);
   border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0;
   background: var(--ui-panel);
 }
@@ -702,4 +704,14 @@
 
 .coordinator-removal-page .removal-detail-course-name {
   font-size: .75rem;
+}
+
+.coordinator-removal-page .coordinator-plan-list {
+  padding-top: 0;
+}
+
+@media (max-width: 700px) {
+  .coordinator-removal-heading-fill {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

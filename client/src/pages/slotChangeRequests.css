@@ -1,9 +1,44 @@
+.slot-requests-title-row {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0;
+  background: var(--ui-panel);
+}
+
+.slot-requests-title-row > h2 {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.slot-requests-count {
+  grid-column: 3;
+  grid-row: 1;
+  place-self: start end;
+  padding: 12px 12px 0 0;
+  color: var(--ui-muted);
+  text-align: right;
+}
+
+@media (max-width: 680px) {
+  .slot-requests-title-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .slot-requests-title-row > h2 {
+    grid-column: 1;
+    overflow-wrap: anywhere;
+  }
+
+  .slot-requests-count {
+    grid-column: 2;
+    max-width: 68px;
+  }
+}
+
 .slot-requests-page .slot-requests-summary {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
-  flex-wrap: wrap;
   color: var(--ui-muted);
   font-size: .8rem;
 }

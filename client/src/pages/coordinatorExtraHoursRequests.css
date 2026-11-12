@@ -1,0 +1,46 @@
+.extra-hours-request-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.extra-hours-request-filters .feedback,
+.extra-hours-request-description {
+  margin: 0;
+}
+
+.extra-hours-request-description {
+  font-size: .8rem;
+}
+
+.extra-hours-request-status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #fff0d6;
+  color: #775019;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.extra-hours-request-status[data-status="APPROVED"] {
+  background: #e1f4ed;
+  color: #176349;
+}
+
+.extra-hours-request-status[data-status="REJECTED"] {
+  background: #fce6ea;
+  color: #91384c;
+}
+
+.extra-hours-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.extra-hours-request-actions button {
+  white-space: nowrap;
+  cursor: pointer;
+}

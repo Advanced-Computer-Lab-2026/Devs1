@@ -81,9 +81,6 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
   return (
     <main className="advisor-plans-workspace coordinator-plan-list-page coordinator-removal-page">
       <div className="advisor-plans-board">
-        <header className="coordinator-removal-intro">
-          <h1 id="removal-requests-heading">Mandatory-course removal requests.</h1>
-        </header>
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <aside id="coordinator-removal-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="removal-filters-heading" hidden={!filtersOpen}>
             <header className="advisor-plan-block-heading coordinator-filters-heading">
@@ -141,7 +138,10 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
               </div>
-              <div className="coordinator-removal-heading-fill" aria-hidden="true" />
+              <div className="coordinator-removal-heading-fill">
+                <p className="admin-hint coordinator-removal-count">{loading ? "Loading…" : `${requests.length} of ${total} requests`}</p>
+                <h1 id="removal-requests-heading">Mandatory-course removal requests.</h1>
+              </div>
               {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">
                 <div className="advisor-plans-home-cutout coordinator-filter-cutout">
                   <button ref={filterToggleRef} className="page-back-button coordinator-filter-toggle" type="button" aria-label="Open filters"
@@ -154,7 +154,6 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
               </div> : null}
             </header>
             <div className="advisor-plan-block-body coordinator-plan-list">
-              <p className="admin-hint coordinator-removal-count">{loading ? "Loading…" : `${requests.length} of ${total} requests`}</p>
               {invalidRange ? (
                 <p className="feedback feedback-error" role="alert">The submission end date must not be before the start date.</p>
               ) : null}

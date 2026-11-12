@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { listFinancialRecords, downloadFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { termLabel } from "./advisingFormat";
 import "./financialRecords.css";
 
@@ -19,7 +20,7 @@ function FinancialFilters({ params, onApply }) {
   const [values, setValues] = useState(() => Object.fromEntries(inputNames.map((key) => [key, params.get(key) || ""])));
   const [error, setError] = useState("");
   const change = (event) => setValues((current) => ({ ...current, [event.target.name]: event.target.value }));
-  return <form className="admin-panel financial-record-filters" aria-label="Financial record search and filters" onSubmit={(event) => {
+  return <form className="financial-record-filters" aria-label="Financial record search and filters" onSubmit={(event) => {
     event.preventDefault();
     if (values.dateFrom && values.dateTo && values.dateFrom > values.dateTo) {
       setError("The start date must not be after the end date."); return;
@@ -92,40 +93,53 @@ function FinancialRecordsList() {
       setExportMessage({ text: "Unable to export financial records.", success: false });
     } finally { setExporting(false); }
   };
-  return <AppPageShell eyebrow="FINANCIAL RECORDS" title="Extra-hours financial records"
-    description="Search payments, deferred charges, refunds and reversals. Dates are shown and filtered in Cairo time."
-    backTo="/home" backLabel="Home" wide>
+  const recordCount = data ? `${data.total} record${data.total === 1 ? "" : "s"}` : null;
+  const filters = (
     <FinancialFilters key={query} params={params} onApply={(values) => {
       setParams(values); if (new URLSearchParams(values).toString() === query) setAttempt((current) => current + 1);
     }} />
-    <section className="admin-panel" aria-busy={loading}>
+  );
+
+  return (
+    <AdvisingDirectoryLayout title="Extra-hours Financial Records" filters={filters} busy={loading}
+      headerStudentCount={recordCount}
+      filterAdjacentAction={data && (
+        <button className="page-back-button financial-export-button" type="button" onClick={exportFilteredRecords} disabled={exporting}
+          aria-label={exporting ? "Exporting..." : "Export CSV"} title={exporting ? "Exporting..." : "Export CSV"}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
+          <span className="financial-export-label">{exporting ? "Exporting..." : "Export CSV"}</span>
+        </button>
+      )}
+    >
+      <p className="admin-hint financial-list-description">Search payments, deferred charges, refunds and reversals. Dates are shown and filtered in Cairo time. Newest first.</p>
       {loading ? <p role="status" className="admin-hint">Loading financial records...</p> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>
-        <div className="panel-header"><h2 className="panel-title">Financial records</h2>
-          <div className="financial-export-actions">
-            <span className="section-meta">{data.total} record{data.total === 1 ? "" : "s"} · Newest first</span>
-            <button className="secondary-button" type="button" onClick={exportFilteredRecords} disabled={exporting}>
-              {exporting ? "Exporting..." : "Export CSV"}
-            </button>
-          </div>
-        </div>
         {exportMessage ? <p className="financial-action-feedback" role={exportMessage.success ? "status" : "alert"}>{exportMessage.text}</p> : null}
-        {data.records.length ? <div className="financial-table-scroll"><table className="group-table advising-table">
-          <caption>Search and filter results</caption>
-          <thead><tr>{["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"].map((name) =>
-            <th scope="col" key={name}>{name}</th>)}</tr></thead>
-          <tbody>{data.records.map((record) => <tr key={record.id}>
-            <td><span className="cell-primary">{record.student?.fullName || "Unavailable"}</span>
-              <span className="cell-secondary">{record.student?.studentId || "Unavailable"}</span></td>
-            <td className="financial-reference">{record.requestId}</td><td>{label(record.recordType)}</td>
-            <td className="financial-amount">{money(record.amount)}</td><td>{label(record.settlementOption)}</td>
-            <td className="financial-reference">{record.transactionReference || record.deferredChargeReference || "—"}</td>
-            <td>{dateTime(record.relevantDate)}</td><td><span className="financial-status">{label(record.status)}</span></td>
-            <td><Link className="secondary-button" aria-label={`View details for ${record.transactionReference || record.deferredChargeReference || record.id}`}
-              to={`/financial-records/${record.id}${suffix}`}>View details</Link></td>
-          </tr>)}</tbody>
-        </table></div> : <p className="admin-hint">{data.total ? "No financial records on this page." : "No financial records match your search and filters."}</p>}
+        {data.records.length ? <div className="advisor-plans-table-wrap" role="group" aria-label="Financial records table" tabIndex={0}>
+          <table className="advisor-plans-table advisor-directory-table advising-table">
+            <caption className="visually-hidden">Search and filter results</caption>
+            <thead><tr>{["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"].map((name) =>
+              <th scope="col" key={name}>{name}</th>)}</tr></thead>
+            <tbody>{data.records.map((record) => <tr key={record.id}>
+              <td><span className="cell-primary">{record.student?.fullName || "Unavailable"}</span>
+                <span className="cell-secondary">{record.student?.studentId || "Unavailable"}</span></td>
+              <td className="financial-reference">{record.requestId}</td><td><FinancialTag value={record.recordType} /></td>
+              <td className="financial-amount">{money(record.amount)}</td><td><FinancialTag value={record.settlementOption} /></td>
+              <td className="financial-reference">{record.transactionReference || record.deferredChargeReference || "—"}</td>
+              <td>{dateTime(record.relevantDate)}</td><td><FinancialTag value={record.status} /></td>
+              <td><Link className="advisor-plan-action" aria-label={`View details for ${record.transactionReference || record.deferredChargeReference || record.id}`}
+                to={`/financial-records/${record.id}${suffix}`}>View details</Link></td>
+            </tr>)}
+              <tr className="advisor-plans-grid-fill" aria-hidden="true">
+                <td /><td /><td /><td /><td /><td /><td /><td /><td />
+              </tr>
+            </tbody>
+          </table>
+        </div> : <p className="admin-hint">{data.total ? "No financial records on this page." : "No financial records match your search and filters."}</p>}
         <div className="financial-pagination" aria-label="Results pagination">
           {data.page > 1 ? <button className="secondary-button" type="button" onClick={() => pageTo(1)}>First page</button> : null}
           <button className="secondary-button" type="button" disabled={data.page <= 1} onClick={() => pageTo(data.page - 1)}>Previous</button>
@@ -133,8 +147,12 @@ function FinancialRecordsList() {
           <button className="secondary-button" type="button" disabled={data.page >= data.totalPages} onClick={() => pageTo(data.page + 1)}>Next</button>
         </div>
       </> : null}
-    </section>
-  </AppPageShell>;
+    </AdvisingDirectoryLayout>
+  );
+}
+
+function FinancialTag({ value }) {
+  return <span className="financial-tag" data-value={value}>{label(value)}</span>;
 }
 
 function Field({ name, children }) {

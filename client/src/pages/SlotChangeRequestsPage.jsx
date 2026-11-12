@@ -140,7 +140,12 @@ export default function SlotChangeRequestsPage() {
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
               </div>
-              <h2 id="slot-requests-heading">Slot-Change Requests</h2>
+              <div className="slot-requests-title-row">
+                <h2 id="slot-requests-heading">Slot-Change Requests</h2>
+                {!loading && !error && (
+                  <small className="slot-requests-count">{requests.length} {requests.length === 1 ? "request" : "requests"}</small>
+                )}
+              </div>
               {!filtersOpen && (
                 <div className="advisor-plans-home-slot coordinator-filter-slot">
                   <div className="advisor-plans-home-cutout coordinator-filter-cutout">
@@ -165,8 +170,7 @@ export default function SlotChangeRequestsPage() {
 
             <div className="advisor-plan-block-body coordinator-plan-list">
               <div className="slot-requests-summary">
-                <p>Review and manage student slot-change requests.</p>
-                {!loading && !error && <small>{requests.length} {requests.length === 1 ? "request" : "requests"}</small>}
+                {/* <p>Review and manage student slot-change requests.</p> */}
               </div>
               {error && <p className="feedback feedback-error" role="alert">{error}</p>}
               <div className="advisor-plans-table-wrap" role="group" aria-label="Slot-change requests table" tabIndex={0} aria-busy={loading}>
