@@ -41,6 +41,8 @@ const groups = [
   },
 ];
 
+const railPages = [groups[0], groups[2], groups[1], groups[3]].flatMap(({ pages }) => pages);
+
 const home = "m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7";
 const arrow = "M4 12h16m-7-7 7 7-7 7";
 const bell = "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4";
@@ -124,10 +126,10 @@ export default function CoordinatorHomePage({ newNotificationCount = 0 }) {
 
   return (
     <main className="admin-home-page page advisor-home-page coordinator-home-page">
-      <div className="coordinator-board">
+      <div className="coordinator-board" style={{ "--coordinator-rail-items": railPages.length + 1 }}>
         <nav className="coordinator-rail" aria-label="Coordinator pages" onScroll={() => setRailLabel(null)}>
           <Link to="/home" aria-label="Home" aria-current="page" {...railLabelEvents}><Icon path={home} /></Link>
-          {[groups[0], groups[2], groups[1], groups[3]].flatMap(({ pages }) => pages).map(([label, , to, icon]) => (
+          {railPages.map(([label, , to, icon]) => (
             <Link key={to} to={to} aria-label={label} {...railLabelEvents}><Icon path={icon} /></Link>
           ))}
         </nav>

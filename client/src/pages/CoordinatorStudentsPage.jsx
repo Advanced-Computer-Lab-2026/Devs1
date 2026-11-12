@@ -13,7 +13,6 @@ import {
 } from "../api/coordinatorApi";
 import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
 import AdvisingSummary from "./AdvisingSummary";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./coordinator.css";
@@ -656,7 +655,7 @@ export default function CoordinatorStudentsPage() {
   ) : null;
 
   const table = (
-    <table className={isCoordinator ? "advisor-plans-table advisor-directory-table advising-table" : "group-table advising-table coordinator-table"}>
+    <table className="advisor-plans-table advisor-directory-table advising-table">
       <thead>
         <tr>
           <th scope="col">Student</th>
@@ -708,9 +707,9 @@ export default function CoordinatorStudentsPage() {
               {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString() : "—"}
             </td>
             <td>{student.accountStatus}</td>
-            <td className={isCoordinator ? "cell-action" : undefined}>
+            <td className="cell-action">
               <button
-                className={isCoordinator ? "advisor-plan-action" : "text-link directory-detail-button"}
+                className="advisor-plan-action"
                 type="button"
                 aria-label={`View details for ${student.fullName}`}
                 onClick={() => selectStudent(student.studentId)}
@@ -720,8 +719,7 @@ export default function CoordinatorStudentsPage() {
               {student.schedule &&
               ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
                 <Link
-                  className={isCoordinator ? "advisor-plan-action" : "text-link"}
-                  style={isCoordinator ? undefined : { display: "block", marginTop: 4 }}
+                  className="advisor-plan-action"
                   to={
                     isAdministrator
                       ? `/admin/students/${student.studentId}/schedule`
@@ -735,11 +733,9 @@ export default function CoordinatorStudentsPage() {
             </td>
           </tr>
         ))}
-        {isCoordinator && (
-          <tr className="advisor-plans-grid-fill" aria-hidden="true">
-            <td /><td /><td /><td /><td /><td /><td /><td /><td />
-          </tr>
-        )}
+        <tr className="advisor-plans-grid-fill" aria-hidden="true">
+          <td /><td /><td /><td /><td /><td /><td /><td /><td />
+        </tr>
       </tbody>
     </table>
   );
@@ -749,49 +745,23 @@ export default function CoordinatorStudentsPage() {
     ? <p className="admin-hint loading-indicator">Loading students…</p>
     : <p className="admin-hint">No students match these search and filter values.</p>;
 
-  if (isCoordinator) {
-    return (
-      <>
-        <AdvisingDirectoryLayout
-          title="Student Directory"
-          filters={directoryFilters}
-          busy={loading}
-          headerStudentCount={studentCount}
-          topContent={membershipPanel}
-        >
-          {feedback}
-          {loading || students.length === 0 ? emptyState : (
-            <div className="advisor-plans-table-wrap" role="group" aria-label="Student directory table" tabIndex={0}>
-              {table}
-            </div>
-          )}
-        </AdvisingDirectoryLayout>
-        {studentModal}
-      </>
-    );
-  }
-
   return (
-    <AppPageShell
-      eyebrow={isAdministrator ? "ADMIN WORKSPACE" : "COORDINATOR WORKSPACE"}
-      title="Student directory."
-      description="Review each student's current scheduling workflow, search and filter the directory, and open student details."
-      backTo="/home"
-      backLabel="Home"
-      wide
-    >
-      {feedback}
-      <section className="admin-panel coordinator-filters" aria-label="Student search and filters">
-        {directoryFilters}
-      </section>
+    <>
+      <AdvisingDirectoryLayout
+        title="Student Directory"
+        filters={directoryFilters}
+        busy={loading}
+        headerStudentCount={studentCount}
+        topContent={membershipPanel}
+      >
+        {feedback}
+        {loading || students.length === 0 ? emptyState : (
+          <div className="advisor-plans-table-wrap" role="group" aria-label="Student directory table" tabIndex={0}>
+            {table}
+          </div>
+        )}
+      </AdvisingDirectoryLayout>
       {studentModal}
-      <section className="admin-panel table-panel coordinator-table-panel">
-        <div className="directory-summary">
-          <h2>GUC students</h2>
-          <span>{studentCount}</span>
-        </div>
-        {loading || students.length === 0 ? emptyState : <div className="coordinator-table-scroll">{table}</div>}
-      </section>
-    </AppPageShell>
+    </>
   );
 }

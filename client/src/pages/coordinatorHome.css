@@ -24,15 +24,18 @@
   grid-row: 1 / 3;
   align-self: center;
   max-height: 100%;
+  min-height: 0;
   overflow-y: auto;
   z-index: 2;
   display: grid;
+  align-content: start;
+  grid-auto-rows: var(--coordinator-rail-link);
   gap: var(--coordinator-rail-gap);
   padding: var(--coordinator-rail-padding);
   border: 1px solid var(--line);
   border-radius: 30px;
   background: var(--panel);
-  box-shadow: var(--advisor-card-shadow);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .1);
 }
 
 .coordinator-home-page .coordinator-rail a,
@@ -132,7 +135,7 @@
 }
 
 @supports (clip-path: shape(from 0 0, line to 100% 0, close)) {
-  @media (min-width: 761px) and (min-height: 560px) {
+  @media (min-width: 761px) and (min-height: 620px) {
     .coordinator-home-page .coordinator-rail {
       --rail-widening: calc(var(--coordinator-board-gap) - 8px);
       margin-inline-end: calc(-1 * var(--rail-widening));
@@ -141,7 +144,11 @@
 
     .coordinator-home-page .coordinator-panel:nth-of-type(odd) {
       --rail-reach: calc(var(--coordinator-rail-link) + 2 * var(--coordinator-rail-padding) + 2px + var(--coordinator-board-gap));
-      --rail-height: calc(11 * var(--coordinator-rail-link) + 10 * var(--coordinator-rail-gap) + 2 * var(--coordinator-rail-padding) + 2px);
+      --rail-height: calc(
+        var(--coordinator-rail-items) * var(--coordinator-rail-link) +
+        (var(--coordinator-rail-items) - 1) * var(--coordinator-rail-gap) +
+        2 * var(--coordinator-rail-padding) + 2px
+      );
       --rail-inset: calc((100vh - 2 * var(--coordinator-board-padding) - 2px - var(--rail-height)) / 2);
       position: relative;
       box-shadow: none;
@@ -195,15 +202,9 @@
 
   .coordinator-home-page .coordinator-rail {
     grid-row: auto;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: 0;
+    grid-template-columns: repeat(auto-fit, minmax(var(--coordinator-rail-link), 1fr));
+    justify-items: center;
     overflow: visible;
-  }
-
-  .coordinator-home-page .coordinator-rail a {
-    width: min(100%, 38px);
-    height: 36px;
   }
 
   .coordinator-home-page .advisor-utilities-notch {
