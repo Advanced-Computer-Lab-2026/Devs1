@@ -286,22 +286,235 @@
 }
 
 /* Requirement 122: the Coordinator's pending-work dashboard. */
-.pending-work-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
-.pending-work-summary .admin-panel { display: grid; gap: 4px; margin: 0; padding: 14px 16px; }
-.pending-work-summary strong { font-size: 1.6rem; }
-.pending-work-groupings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0 18px; }
-.pending-work-groupings .primary-button,
-.pending-work-groupings .secondary-button { width: auto; margin-top: 0; padding: 8px 14px; }
-.pending-work-table { min-width: 860px; }
+.pending-work-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pending-work-group {
+  --pending-work-group-gap: 8px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pending-work-group + .pending-work-group { margin-block-start: 16px; }
+.pending-work-group .admin-hint { margin: 0; }
+.pending-work-group > :not(:first-child, .pending-work-group-summary) {
+  margin-block-start: var(--pending-work-group-gap);
+}
+.pending-work-group-title {
+  display: flex;
+  align-items: center;
+  min-block-size: 32px;
+  margin: 0;
+  color: var(--ui-text);
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.pending-work-group:has(> .pending-work-group-summary) > .pending-work-group-title { padding-inline-end: 7rem; }
+
+.pending-work-header-actions { display: flex; align-items: flex-start; gap: 8px; white-space: nowrap; }
+.pending-work-table-controls {
+  display: flex;
+  align-items: center;
+  min-block-size: 38px;
+  border: 1px solid var(--ui-line);
+  border-radius: 20px;
+  background: var(--ui-panel);
+}
+
+.pending-work-table-controls .pending-work-grouping summary.page-back-button {
+  min-block-size: 36px;
+  border-color: transparent;
+  background: transparent;
+  transform: none;
+}
+
+.pending-work-table-controls .pending-work-grouping + .pending-work-grouping {
+  border-inline-start: 1px solid var(--ui-line);
+}
+
+.pending-work-grouping { position: relative; z-index: 3; }
+.pending-work-grouping summary { display: flex; align-items: center; gap: 5px; list-style: none; cursor: pointer; }
+.pending-work-selection-width {
+  flex: none;
+  overflow: hidden;
+  transition: inline-size 220ms ease;
+}
+
+.pending-work-selection-label {
+  display: block;
+  inline-size: max-content;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pending-work-selection-width { transition: none; }
+}
+
+.pending-work-grouping summary::-webkit-details-marker { display: none; }
+.pending-work-grouping-options {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  display: grid;
+  gap: 4px;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 32px));
+  max-height: min(50dvh, 20rem);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel-raised);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ui-text) 15%, transparent);
+}
+
+.pending-work-grouping-options button { width: 100%; white-space: normal; cursor: pointer; }
+.pending-work-grouping-options button[aria-pressed="true"] { background: var(--ui-accent-soft); }
+
+.advisor-plan-block-heading:has(.pending-work-header-actions) > .coordinator-directory-title-row {
+  grid-template-rows: minmax(60px, auto) auto;
+}
+
+@media (max-width: 680px) {
+  .advisor-plan-block-heading:has(.pending-work-header-actions) > .coordinator-directory-title-row {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 112px);
+  }
+}
+
+@media (max-width: 600px) {
+  .advisor-plan-block-heading:has(.pending-work-header-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .advisor-plan-block-heading:has(.pending-work-header-actions) > .advisor-plans-home-slot:first-child {
+    justify-self: start;
+  }
+
+  .advisor-plan-block-heading:has(.pending-work-header-actions) .coordinator-filter-slot {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .advisor-plan-block-heading:has(.pending-work-header-actions) > :is(.coordinator-directory-title-row, h2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 380px) {
+  .pending-work-header-actions { gap: 4px; }
+  .coordinator-filter-cutout .pending-work-header-actions .page-back-button { padding-inline: 6px; }
+}
+
 .pending-work-requests { margin: 0; padding-left: 16px; }
 .pending-work-requests .cell-secondary { display: block; }
-.pending-work-status-counts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pending-work-group-summary > button.coordinator-directory-summary-toggle {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 12px;
+  padding: 0;
+}
+
+.pending-work-group-summary-panel {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 220ms ease, opacity 180ms ease;
+}
+
+.pending-work-group-summary-panel[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.pending-work-group-summary-clip {
+  min-block-size: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.pending-work-group-summary-content {
+  margin-block-start: var(--pending-work-group-gap);
+  padding: 12px 12px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-soft);
+  font-size: .85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending-work-group-summary-panel { transition: none; }
+}
+
+.pending-work-summary-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.pending-work-summary-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: min(100%, 8rem);
+  max-inline-size: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel);
+}
+
+.pending-work-summary-metrics dt { color: var(--ui-soft); font-size: .8rem; }
+.pending-work-summary-metrics dd {
+  order: -1;
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 1.3rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.pending-work-summary-metrics .pending-work-summary-status { font-size: 1rem; }
+.pending-work-status-counts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+
 .pending-work-chip {
-  padding: 3px 8px; border: 1px solid var(--ui-line); border-radius: 999px;
-  background: var(--ui-panel-raised); color: var(--ui-soft); font-size: 12px;
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--pending-status-bg, var(--ui-accent-soft));
+  color: var(--pending-status-text, var(--ui-text));
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.pending-work-chip:is([data-status="Swap Completed"], [data-status="Schedule Assigned"], [data-status="Processed"]) {
+  --pending-status-bg: #e1f4ed;
+  --pending-status-text: #176349;
+}
+
+.pending-work-chip:is([data-status="Swap Request Open"], [data-status="Change request pending" i], [data-status="Pending approval"], [data-status="Awaiting payment choice"]) {
+  --pending-status-bg: #fff0d6;
+  --pending-status-text: #775019;
+}
+
+.pending-work-chip:is([data-status="Swap Withdrawn"], [data-status="Swap Expired"], [data-status="Not started"], [data-status="Reopened"]) {
+  --pending-status-bg: #eef1f7;
+  --pending-status-text: #4c5c78;
 }
 
 /* Requirement 123: schedule processing and reopening history. */
+.schedule-history-refresh + .coordinator-filter-toggle { margin-inline-start: 8px; }
 .schedule-history-table { min-width: 820px; }
 .schedule-history-table .cell-secondary { display: block; }
 .schedule-history-reason { max-width: 320px; white-space: normal; overflow-wrap: anywhere; }

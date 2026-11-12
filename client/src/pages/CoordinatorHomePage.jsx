@@ -21,7 +21,6 @@ const groups = [
       ["Schedule activity history", "View Audit History", "/coordinator/schedule-history", "M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"],
       ["Schedule history", "View History", "/schedule-history", "M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l3 2"],
       ["Standard Schedule Templates", "Manage Templates", "/coordinator/standard-schedules", "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4m-7 3v11m6-11v11"],
-      ["Graduation Plans", "View Plans", "/coordinator/graduation-plans", "m2 9 10-5 10 5-10 5-10-5Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"],
       ["Slot-Change Requests", "View Requests", "/advising/slot-change-requests", "M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"],
     ],
   },
@@ -30,6 +29,7 @@ const groups = [
     pages: [
       ["Student Directory", "View Students", "/coordinator/students", "M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4m3-1h7m-5-7a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z"],
       ["Advising Students", "View Students", "/advising/students", "M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m3-7a5 5 0 0 1 3 5v2M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm4-3a3 3 0 0 1 0 6"],
+      ["Graduation Plans", "View Plans", "/coordinator/graduation-plans", "m2 9 10-5 10 5-10 5-10-5Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"],
     ],
   },
   {

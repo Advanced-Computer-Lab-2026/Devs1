@@ -51,7 +51,7 @@ export default function ScheduleHistoryPage() {
     return (
       <AdvisingDirectoryLayout title="Schedule History" busy={loading} headerStudentCount={countLabel}
         filters={historyFilters} filterAdjacentAction={(
-          <button type="button" className="page-back-button coordinator-filter-toggle" aria-label={refreshLabel}
+          <button type="button" className="page-back-button coordinator-filter-toggle schedule-history-refresh" aria-label={refreshLabel}
             title={refreshLabel} onClick={() => setReload((value) => value + 1)} disabled={loading}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

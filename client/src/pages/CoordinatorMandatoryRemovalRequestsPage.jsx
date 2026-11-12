@@ -139,8 +139,8 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                 </div>
               </div>
               <div className="coordinator-removal-heading-fill">
-                <p className="admin-hint coordinator-removal-count">{loading ? "Loading…" : `${requests.length} of ${total} requests`}</p>
                 <h1 id="removal-requests-heading">Mandatory-course removal requests.</h1>
+                <p className="admin-hint coordinator-removal-count">{loading ? "Loading…" : `${requests.length} of ${total} requests`}</p>
               </div>
               {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">
                 <div className="advisor-plans-home-cutout coordinator-filter-cutout">

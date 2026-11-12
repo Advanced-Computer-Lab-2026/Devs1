@@ -1,10 +1,7 @@
 .financial-records-page .admin-content.is-wide { width: min(1500px, calc(100% - 32px)); }
-.financial-record-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.financial-search-field, .financial-filter-actions, .financial-record-filters .financial-inline-error { grid-column: 1 / -1; }
-.financial-record-filters label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 8px; }
-.financial-record-filters input, .financial-record-filters select { width: 100%; min-height: 42px; box-sizing: border-box; }
+.financial-search-field, .financial-record-filters .financial-inline-error { grid-column: 1 / -1; }
 .financial-record-filters .financial-help { color: var(--ui-muted); font-size: .85rem; margin: 8px 0 0; }
-.financial-filter-actions, .financial-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.financial-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .financial-pagination { justify-content: flex-end; margin-top: 20px; }
 .financial-records-page .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border: 1px solid var(--ui-line); text-decoration: none; }
 .financial-records-page button:disabled { opacity: .5; cursor: default; }
@@ -72,30 +69,4 @@
 .advisor-directory-page .financial-pagination {
   flex: none;
   margin: 0;
-}
-
-.advisor-plan-block-heading:has(.financial-export-button) .coordinator-directory-title-row {
-  grid-template-rows: minmax(60px, auto);
-}
-
-.coordinator-filter-cutout:has(.financial-export-button) {
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.coordinator-filter-cutout .financial-export-button {
-  min-height: 38px;
-  gap: 5px;
-  white-space: nowrap;
-}
-
-@media (max-width: 520px) {
-  .financial-export-label {
-    display: none;
-  }
-
-  .coordinator-filter-cutout .financial-export-button {
-    justify-content: center;
-    width: 38px;
-  }
 }

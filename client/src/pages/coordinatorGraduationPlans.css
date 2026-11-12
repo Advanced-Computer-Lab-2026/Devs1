@@ -463,6 +463,7 @@
 }
 
 .coordinator-removal-heading-fill h1 {
+  grid-area: title;
   margin: 0;
   text-align: center;
   color: var(--ui-text);
@@ -471,7 +472,11 @@
 }
 
 .coordinator-removal-page .coordinator-removal-count {
+  grid-area: count;
+  align-self: start;
+  justify-self: end;
   margin: 0;
+  text-align: end;
 }
 
 .coordinator-removal-page .coordinator-plan-list .removal-request-table {
@@ -612,11 +617,11 @@
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: ". title count";
   align-items: center;
-  align-content: center;
   gap: 4px 16px;
   min-width: 0;
-  padding: 6px clamp(12px, 1.5vw, 24px);
+  padding: 10px clamp(12px, 1.5vw, 24px);
   border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0;
   background: var(--ui-panel);
 }
@@ -713,5 +718,6 @@
 @media (max-width: 700px) {
   .coordinator-removal-heading-fill {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "count" "title";
   }
 }

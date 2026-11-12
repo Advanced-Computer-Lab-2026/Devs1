@@ -20,7 +20,7 @@ function FinancialFilters({ params, onApply }) {
   const [values, setValues] = useState(() => Object.fromEntries(inputNames.map((key) => [key, params.get(key) || ""])));
   const [error, setError] = useState("");
   const change = (event) => setValues((current) => ({ ...current, [event.target.name]: event.target.value }));
-  return <form className="financial-record-filters" aria-label="Financial record search and filters" onSubmit={(event) => {
+  return <form className="directory-record-filters financial-record-filters" aria-label="Financial record search and filters" onSubmit={(event) => {
     event.preventDefault();
     if (values.dateFrom && values.dateTo && values.dateFrom > values.dateTo) {
       setError("The start date must not be after the end date."); return;
@@ -45,7 +45,7 @@ function FinancialFilters({ params, onApply }) {
         <option value="">All statuses</option>{STATUSES.map((value) => <option key={value} value={value}>{label(value)}</option>)}
       </select></div>
     {error ? <p className="financial-inline-error" role="alert">{error}</p> : null}
-    <div className="financial-filter-actions"><button className="primary-button" type="submit">Search & filter</button>
+    <div className="directory-filter-actions"><button className="primary-button" type="submit">Search & filter</button>
       <button className="secondary-button" type="button" onClick={() => {
         setValues(Object.fromEntries(inputNames.map((name) => [name, ""]))); setError(""); onApply({});
       }}>Reset</button></div>
@@ -104,13 +104,13 @@ function FinancialRecordsList() {
     <AdvisingDirectoryLayout title="Extra-hours Financial Records" filters={filters} busy={loading}
       headerStudentCount={recordCount}
       filterAdjacentAction={data && (
-        <button className="page-back-button financial-export-button" type="button" onClick={exportFilteredRecords} disabled={exporting}
+        <button className="page-back-button directory-export-button" type="button" onClick={exportFilteredRecords} disabled={exporting}
           aria-label={exporting ? "Exporting..." : "Export CSV"} title={exporting ? "Exporting..." : "Export CSV"}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
           </svg>
-          <span className="financial-export-label">{exporting ? "Exporting..." : "Export CSV"}</span>
+          <span className="directory-export-label">{exporting ? "Exporting..." : "Export CSV"}</span>
         </button>
       )}
     >

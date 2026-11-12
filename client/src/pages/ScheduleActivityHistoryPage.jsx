@@ -5,25 +5,12 @@ import {
   exportScheduleActivitiesCsv,
   getScheduleActivityErrorMessage,
 } from "../api/scheduleActivityApi";
-import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./coordinator.css";
 
-const ACTION_BADGE_STYLES = {
-  PROCESSED: {
-    background: "rgba(86, 199, 160, 0.15)",
-    color: "#56c7a0",
-    border: "1px solid rgba(86, 199, 160, 0.3)",
-  },
-  REOPENED: {
-    background: "rgba(234, 179, 8, 0.15)",
-    color: "#fde047",
-    border: "1px solid rgba(234, 179, 8, 0.3)",
-  },
-};
+const columns = ["Student", "Action", "Version", "Staff member", "Date & time", "Reopening reason"];
 
 export default function ScheduleActivityHistoryPage() {
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const searchParam = searchParams.get("search") || "";
@@ -33,51 +20,43 @@ export default function ScheduleActivityHistoryPage() {
   const studentIdParam = searchParams.get("studentId") || "";
 
   const [searchText, setSearchText] = useState(searchParam);
-  const [activities, setActivities] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [previousSearch, setPreviousSearch] = useState(searchParam);
+  const [result, setResult] = useState(null);
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+  const [exportFeedback, setExportFeedback] = useState(null);
+  const query = JSON.stringify({
+    search: searchParam.trim() || undefined,
+    action: actionParam.trim() || undefined,
+    from: fromParam.trim() || undefined,
+    to: toParam.trim() || undefined,
+    studentId: studentIdParam.trim() || undefined,
+  });
 
-  useEffect(() => {
+  if (previousSearch !== searchParam) {
+    setPreviousSearch(searchParam);
     setSearchText(searchParam);
-  }, [searchParam]);
+  }
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError("");
 
-    const params = {};
-    if (searchParam.trim()) params.search = searchParam.trim();
-    if (actionParam.trim()) params.action = actionParam.trim();
-    if (fromParam.trim()) params.from = fromParam.trim();
-    if (toParam.trim()) params.to = toParam.trim();
-    if (studentIdParam.trim()) params.studentId = studentIdParam.trim();
-
-    listScheduleActivities(params)
-      .then((res) => {
-        if (!cancelled) {
-          setActivities(res.data.activities || []);
-          setLoading(false);
-        }
+    listScheduleActivities(JSON.parse(query))
+      .then(({ data }) => {
+        if (!cancelled) setResult({ query, activities: data.activities || [] });
       })
-      .catch((err) => {
+      .catch((error) => {
         if (!cancelled) {
-          setError(
-            getScheduleActivityErrorMessage(
-              err,
-              "Failed to load schedule activity history."
-            )
-          );
-          setLoading(false);
+          setResult({ query, error: getScheduleActivityErrorMessage(error, "Failed to load schedule activity history.") });
         }
       });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [searchParam, actionParam, fromParam, toParam, studentIdParam]);
+    return () => { cancelled = true; };
+  }, [query]);
+
+  const loading = result?.query !== query;
+  const activities = loading ? null : result.activities;
+  const loadError = loading ? "" : result.error;
+  const feedback = exportFeedback?.query === query ? exportFeedback : null;
 
   const updateParam = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
@@ -106,18 +85,10 @@ export default function ScheduleActivityHistoryPage() {
 
   const handleExportCsv = async () => {
     setExporting(true);
-    setError("");
-    setSuccessMessage("");
+    setExportFeedback(null);
 
     try {
-      const params = {};
-      if (searchParam.trim()) params.search = searchParam.trim();
-      if (actionParam.trim()) params.action = actionParam.trim();
-      if (fromParam.trim()) params.from = fromParam.trim();
-      if (toParam.trim()) params.to = toParam.trim();
-      if (studentIdParam.trim()) params.studentId = studentIdParam.trim();
-
-      const response = await exportScheduleActivitiesCsv(params);
+      const response = await exportScheduleActivitiesCsv(JSON.parse(query));
 
       const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -131,14 +102,13 @@ export default function ScheduleActivityHistoryPage() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      setSuccessMessage(`Successfully exported ${activities.length} activity record(s) to CSV.`);
-    } catch (err) {
-      setError(
-        getScheduleActivityErrorMessage(
-          err,
-          "Failed to export schedule activity history."
-        )
-      );
+      setExportFeedback({ query, message: "Schedule activity history exported.", success: true });
+    } catch (error) {
+      setExportFeedback({
+        query,
+        message: getScheduleActivityErrorMessage(error, "Failed to export schedule activity history."),
+        success: false,
+      });
     } finally {
       setExporting(false);
     }
@@ -148,397 +118,99 @@ export default function ScheduleActivityHistoryPage() {
     searchParam || actionParam || fromParam || toParam || studentIdParam
   );
 
+  const filters = (
+    <form className="directory-record-filters" aria-label="Schedule activity filters" onSubmit={handleSearchSubmit}>
+      <div>
+        <label htmlFor="activity-search">Search history</label>
+        <input id="activity-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)}
+          placeholder="Student ID, staff name, or email" />
+      </div>
+      <div>
+        <label htmlFor="activity-action">Action type</label>
+        <select id="activity-action" value={actionParam} onChange={(event) => updateParam("action", event.target.value)}>
+          <option value="">All actions</option>
+          <option value="PROCESSED">Processed</option>
+          <option value="REOPENED">Reopened</option>
+        </select>
+      </div>
+      <div>
+        <label htmlFor="filter-from">From date</label>
+        <input id="filter-from" type="date" value={fromParam} onChange={(event) => updateParam("from", event.target.value)} />
+      </div>
+      <div>
+        <label htmlFor="filter-to">To date</label>
+        <input id="filter-to" type="date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
+      </div>
+      <div className="directory-filter-actions">
+        <button className="primary-button" type="submit">Search</button>
+        {searchText ? <button className="secondary-button" type="button" onClick={handleClearSearch}>Clear search</button> : null}
+        {hasActiveFilters ? <button className="secondary-button" type="button" onClick={handleResetAllFilters}>Clear filters</button> : null}
+      </div>
+    </form>
+  );
+
+  const exportLabel = exporting ? "Exporting..." : "Export CSV";
+
   return (
-    <AppPageShell
-      eyebrow="AUDIT & COMPLIANCE"
-      title="Schedule Activity History."
-      description="View, search, filter, and export the automatically recorded history of schedule processing and reopening actions."
-      backTo="/home"
-      backLabel="Back to overview"
-    >
-      {/* ── Top Bar: Search, Filters & Export Button ──────────────────────── */}
-      <div style={{ display: "flex", gap: "12px", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", marginBottom: "18px" }}>
-        <form onSubmit={handleSearchSubmit} style={{ display: "flex", gap: "10px", flex: 1, minWidth: "280px", maxWidth: "600px" }}>
-          <div style={{ flex: 1, position: "relative" }}>
-            <input
-              type="text"
-              placeholder="Search by student ID (e.g. 61-10001), staff name, or email..."
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              style={{
-                width: "100%",
-                padding: "12px 14px",
-                paddingRight: searchText ? "40px" : "14px",
-                background: "var(--ui-panel-raised, #202223)",
-                border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.15))",
-                borderRadius: "10px",
-                color: "var(--ui-text, #f2f6f6)",
-                fontSize: "14px",
-              }}
-            />
-            {searchText && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                style={{
-                  position: "absolute",
-                  right: "12px",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  background: "transparent",
-                  border: "none",
-                  color: "var(--ui-muted, #879091)",
-                  cursor: "pointer",
-                  fontSize: "16px",
-                  lineHeight: 1,
-                }}
-                title="Clear search"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            className="primary-button"
-            style={{
-              width: "auto",
-              marginTop: 0,
-              padding: "12px 22px",
-              borderRadius: "10px",
-            }}
-          >
-            Search
-          </button>
-        </form>
-
-        {/* ── Export Button (Requirement 126) ─────────────────────────── */}
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          disabled={exporting || loading}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "8px",
-            background: "var(--ui-accent, #28bdd2)",
-            color: "#101112",
-            border: "none",
-            borderRadius: "10px",
-            padding: "12px 20px",
-            fontSize: "13px",
-            fontWeight: "700",
-            letterSpacing: "0.5px",
-            cursor: exporting || loading ? "not-allowed" : "pointer",
-            opacity: exporting || loading ? 0.7 : 1,
-            transition: "all 150ms ease",
-          }}
-          title="Export displayed history to CSV file"
-        >
-          <span aria-hidden="true" style={{ fontSize: "16px" }}>📥</span>
-          {exporting ? "Exporting CSV..." : "Export Displayed History (CSV)"}
+    <AdvisingDirectoryLayout title="Schedule Activity History" filters={filters} busy={loading}
+      headerStudentCount={activities ? `${activities.length} record${activities.length === 1 ? "" : "s"}` : null}
+      filterAdjacentAction={
+        <button className="page-back-button directory-export-button" type="button" onClick={handleExportCsv}
+          disabled={exporting || !activities} aria-label={exportLabel} title={exportLabel}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
+          <span className="directory-export-label">{exportLabel}</span>
         </button>
-      </div>
-
-      {/* ── Action Filter Pills (Requirement 124) ────────────────────── */}
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
-        {[
-          { label: "ALL ACTIONS", value: "" },
-          { label: "PROCESSED", value: "PROCESSED" },
-          { label: "REOPENED", value: "REOPENED" },
-        ].map(({ label, value }) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => updateParam("action", value)}
-            style={{
-              padding: "8px 14px",
-              borderRadius: "8px",
-              fontSize: "12px",
-              fontWeight: "700",
-              letterSpacing: "0.5px",
-              border:
-                actionParam === value
-                  ? "1px solid var(--ui-accent, #28bdd2)"
-                  : "1px solid var(--ui-line, rgba(255, 255, 255, 0.1))",
-              background:
-                actionParam === value
-                  ? "rgba(40, 189, 210, 0.16)"
-                  : "var(--ui-panel-raised, #202223)",
-              color:
-                actionParam === value
-                  ? "var(--ui-accent, #28bdd2)"
-                  : "var(--ui-soft, #b9c1c1)",
-              cursor: "pointer",
-              transition: "all 150ms ease",
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Date Range Filter Bar (Requirement 124) ──────────────────── */}
-      <div
-        style={{
-          display: "flex",
-          gap: "14px",
-          alignItems: "center",
-          flexWrap: "wrap",
-          padding: "12px 16px",
-          background: "var(--ui-panel-raised, #202223)",
-          border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.1))",
-          borderRadius: "10px",
-          marginBottom: "20px",
-        }}
-      >
-        <span style={{ fontSize: "12px", fontWeight: "700", color: "var(--ui-muted)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-          Date Range:
-        </span>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <label htmlFor="filter-from" style={{ fontSize: "12px", color: "var(--ui-soft)" }}>
-            From:
-          </label>
-          <input
-            id="filter-from"
-            type="date"
-            value={fromParam}
-            onChange={(e) => updateParam("from", e.target.value)}
-            style={{
-              background: "var(--ui-bg, #101112)",
-              color: "var(--ui-text, #f2f6f6)",
-              border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.15))",
-              borderRadius: "6px",
-              padding: "5px 8px",
-              fontSize: "12px",
-              cursor: "pointer",
-            }}
-          />
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <label htmlFor="filter-to" style={{ fontSize: "12px", color: "var(--ui-soft)" }}>
-            To:
-          </label>
-          <input
-            id="filter-to"
-            type="date"
-            value={toParam}
-            onChange={(e) => updateParam("to", e.target.value)}
-            style={{
-              background: "var(--ui-bg, #101112)",
-              color: "var(--ui-text, #f2f6f6)",
-              border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.15))",
-              borderRadius: "6px",
-              padding: "5px 8px",
-              fontSize: "12px",
-              cursor: "pointer",
-            }}
-          />
-        </div>
-
-        {hasActiveFilters && (
-          <button
-            type="button"
-            onClick={handleResetAllFilters}
-            style={{
-              marginLeft: "auto",
-              background: "rgba(239, 68, 68, 0.12)",
-              border: "1px solid rgba(239, 68, 68, 0.3)",
-              color: "#fca5a5",
-              borderRadius: "6px",
-              padding: "6px 12px",
-              fontSize: "12px",
-              fontWeight: "600",
-              cursor: "pointer",
-            }}
-          >
-            Clear filters ✕
-          </button>
-        )}
-      </div>
-
-      {/* ── Status Feedback ─────────────────────────────────────────── */}
-      {error && (
-        <div className="feedback feedback-error" role="alert" style={{ marginBottom: "16px" }}>
-          {error}
-        </div>
-      )}
-
-      {successMessage && (
-        <div
-          role="status"
-          style={{
-            padding: "12px 16px",
-            borderRadius: "8px",
-            background: "rgba(86, 199, 160, 0.15)",
-            border: "1px solid rgba(86, 199, 160, 0.3)",
-            color: "#56c7a0",
-            fontSize: "13px",
-            fontWeight: "600",
-            marginBottom: "16px",
-          }}
-        >
-          {successMessage}
-        </div>
-      )}
-
-      {/* ── Table & List Display ─────────────────────────────────────── */}
+      }
+    >
+      {loadError ? <p className="feedback feedback-error" role="alert">{loadError}</p> : null}
+      {feedback ? (
+        <p className={feedback.success ? "feedback feedback-success" : "feedback feedback-error"}
+          role={feedback.success ? "status" : "alert"}>{feedback.message}</p>
+      ) : null}
       {loading ? (
-        <div className="loading-state">
-          <span>Loading schedule activity history...</span>
-        </div>
-      ) : activities.length === 0 ? (
-        <div className="empty-state">
-          <p>No schedule activity records found matching your query.</p>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={handleResetAllFilters}
-              style={{ marginTop: "12px" }}
-            >
-              Reset all filters
-            </button>
-          )}
-        </div>
+        <p className="admin-hint" role="status">Loading schedule activity history...</p>
+      ) : loadError ? null : activities.length === 0 ? (
+        <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (
-        <div className="admin-panel" style={{ padding: 0, overflow: "hidden" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--ui-line)" }}>
-            <span style={{ fontSize: "12px", color: "var(--ui-muted)", textTransform: "uppercase", letterSpacing: "1px", fontWeight: "700" }}>
-              Showing {activities.length} Activity Entry/Entries
-            </span>
-            <span style={{ fontSize: "12px", color: "var(--ui-soft)" }}>
-              Ready for export
-            </span>
-          </div>
-
-          <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "13px" }}>
-              <thead>
-                <tr style={{ borderBottom: "1px solid var(--ui-line)", color: "var(--ui-muted)", fontSize: "11px", letterSpacing: "0.8px", textTransform: "uppercase" }}>
-                  <th style={{ padding: "14px 18px" }}>Student</th>
-                  <th style={{ padding: "14px 18px" }}>Action</th>
-                  <th style={{ padding: "14px 18px" }}>Version</th>
-                  <th style={{ padding: "14px 18px" }}>Staff Member</th>
-                  <th style={{ padding: "14px 18px" }}>Date & Time</th>
-                  <th style={{ padding: "14px 18px" }}>Reopening Reason</th>
+        <div className="advisor-plans-table-wrap" role="group" aria-label="Schedule activity history table" tabIndex={0}>
+          <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table">
+            <thead>
+              <tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr>
+            </thead>
+            <tbody>
+              {activities.map((activity) => (
+                <tr key={activity.id}>
+                  <td>
+                    <span className="cell-primary">{activity.student.fullName}</span>
+                    <span className="cell-secondary mono">{activity.student.studentId}</span>
+                    {activity.student.major ? (
+                      <span className="cell-secondary">{activity.student.major} · Sem {activity.student.currentSemester}</span>
+                    ) : null}
+                  </td>
+                  <td><span className={`status-badge schedule-history-${activity.action.toLowerCase()}`}>{activity.action}</span></td>
+                  <td className="mono">v{activity.scheduleVersion}</td>
+                  <td>
+                    <span className="cell-primary">{activity.staff.fullName}</span>
+                    <span className="cell-secondary">{activity.staff.role} · {activity.staff.email}</span>
+                  </td>
+                  <td className="cell-nowrap">{activity.occurredAt ? new Date(activity.occurredAt).toLocaleString() : "—"}</td>
+                  <td className="schedule-history-reason">
+                    {activity.action === "REOPENED" ? activity.reopeningReason || "No reason recorded" : (
+                      <span className="cell-muted">Not applicable</span>
+                    )}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {activities.map((act) => {
-                  const badgeStyle = ACTION_BADGE_STYLES[act.action] || {
-                    background: "rgba(255, 255, 255, 0.1)",
-                    color: "#fff",
-                  };
-                  return (
-                    <tr
-                      key={act.id}
-                      style={{
-                        borderBottom: "1px solid var(--ui-line)",
-                        transition: "background 150ms ease",
-                      }}
-                    >
-                      <td style={{ padding: "14px 18px" }}>
-                        <div style={{ fontWeight: "700", color: "var(--ui-text)" }}>
-                          {act.student.fullName}
-                        </div>
-                        <div style={{ display: "flex", gap: "6px", alignItems: "center", marginTop: "3px" }}>
-                          <span
-                            style={{
-                              fontFamily: "monospace",
-                              fontSize: "11px",
-                              background: "rgba(255, 255, 255, 0.08)",
-                              padding: "2px 5px",
-                              borderRadius: "4px",
-                              color: "var(--ui-accent)",
-                            }}
-                          >
-                            {act.student.studentId}
-                          </span>
-                          {act.student.major && (
-                            <span style={{ fontSize: "11px", color: "var(--ui-muted)" }}>
-                              {act.student.major} · Sem {act.student.currentSemester}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td style={{ padding: "14px 18px" }}>
-                        <span
-                          style={{
-                            display: "inline-block",
-                            padding: "4px 10px",
-                            borderRadius: "6px",
-                            fontSize: "11px",
-                            fontWeight: "800",
-                            letterSpacing: "0.5px",
-                            ...badgeStyle,
-                          }}
-                        >
-                          {act.action}
-                        </span>
-                      </td>
-
-                      <td style={{ padding: "14px 18px" }}>
-                        <span
-                          style={{
-                            fontFamily: "monospace",
-                            fontSize: "12px",
-                            color: "var(--ui-soft)",
-                            fontWeight: "600",
-                          }}
-                        >
-                          v{act.scheduleVersion}
-                        </span>
-                      </td>
-
-                      <td style={{ padding: "14px 18px" }}>
-                        <div style={{ fontWeight: "600", color: "var(--ui-text)" }}>
-                          {act.staff.fullName}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "var(--ui-muted)" }}>
-                          {act.staff.role} · {act.staff.email}
-                        </div>
-                      </td>
-
-                      <td style={{ padding: "14px 18px", color: "var(--ui-soft)", fontSize: "12px", whiteSpace: "nowrap" }}>
-                        {act.occurredAt
-                          ? new Date(act.occurredAt).toLocaleString()
-                          : "—"}
-                      </td>
-
-                      <td style={{ padding: "14px 18px", maxWidth: "260px" }}>
-                        {act.action === "REOPENED" ? (
-                          <div
-                            style={{
-                              color: act.reopeningReason ? "var(--ui-soft)" : "var(--ui-muted)",
-                              fontStyle: act.reopeningReason ? "normal" : "italic",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                            title={act.reopeningReason}
-                          >
-                            {act.reopeningReason || "No reason recorded"}
-                          </div>
-                        ) : (
-                          <span style={{ color: "var(--ui-muted)", fontStyle: "italic" }}>
-                            N/A (Schedule processed)
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+              ))}
+              <tr className="advisor-plans-grid-fill" aria-hidden="true">
+                {columns.map((column) => <td key={column} />)}
+              </tr>
+            </tbody>
+          </table>
         </div>
       )}
-    </AppPageShell>
+    </AdvisingDirectoryLayout>
   );
 }
-

@@ -96,7 +96,7 @@
   background: var(--ui-panel);
 }
 
-.coordinator-directory-title-row .coordinator-directory-summary-toggle {
+:is(.coordinator-directory-title-row, .pending-work-group-summary) .coordinator-directory-summary-toggle {
   display: flex;
   align-items: center;
   place-self: start;
@@ -253,4 +253,35 @@
 
 .standard-template-row-actions button:disabled {
   cursor: wait;
+}
+
+.directory-record-filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.directory-record-filters label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 8px; }
+.directory-record-filters input, .directory-record-filters select { width: 100%; min-height: 42px; box-sizing: border-box; }
+.directory-filter-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+
+.advisor-plan-block-heading:has(.directory-export-button) .coordinator-directory-title-row {
+  grid-template-rows: minmax(60px, auto);
+}
+
+.coordinator-filter-cutout:has(.directory-export-button) {
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.coordinator-filter-cutout .directory-export-button {
+  min-height: 38px;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .directory-export-label {
+    display: none;
+  }
+
+  .coordinator-filter-cutout .directory-export-button {
+    justify-content: center;
+    width: 38px;
+  }
 }
