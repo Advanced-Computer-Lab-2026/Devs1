@@ -1,5 +1,4 @@
 .advisor-graduation-plans-page .admin-content.is-wide { width: min(100%, 1500px); }
-.advisor-plans-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; margin-top: 24px; }
 .advisor-plans-panel { min-width: 0; padding: 26px 24px; overflow: hidden; }
 .advisor-plans-panel-heading { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 22px; padding: 0 2px; }
 .advisor-plans-panel-heading h2 { margin: 0; color: var(--ui-text); font-size: clamp(1.35rem, 2vw, 1.75rem); letter-spacing: -.035em; }
@@ -14,14 +13,8 @@
 .advisor-plans-name { display: block; line-height: 1.35; }
 .advisor-plans-table td small { display: block; margin-top: 5px; color: var(--ui-muted); font-size: .72rem; }
 .advisor-plans-date { color: var(--ui-muted) !important; white-space: nowrap; font-size: .78rem !important; }
-.advisor-plans-actions-heading { text-align: center; }
-.advisor-plans-row-actions { text-align: center; white-space: nowrap; }
-.advisor-plan-icon-button { display: inline-grid; width: 32px; height: 32px; margin: 0 3px; place-items: center; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ui-muted); cursor: pointer; vertical-align: middle; }
-.advisor-plan-icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
-.advisor-plan-icon-button:hover { border-color: var(--ui-line); background: var(--ui-panel-raised); color: var(--ui-accent); }
-.advisor-plan-icon-button.is-delete:hover { color: #d64e5a; }
-.advisor-plan-create-button, .advisor-plan-view-button { display: inline-block; padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--ui-accent) 34%, var(--ui-line)); border-radius: 8px; color: var(--ui-accent); font-size: .76rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.advisor-plan-create-button:hover, .advisor-plan-view-button:hover { background: var(--ui-accent-soft); }
+.advisor-plan-view-button { display: inline-block; padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--ui-accent) 34%, var(--ui-line)); border-radius: 8px; color: var(--ui-accent); font-size: .76rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.advisor-plan-view-button:hover { background: var(--ui-accent-soft); }
 .advisor-plan-status { display: inline-flex; padding: 6px 10px; border: 1px solid transparent; border-radius: 999px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
 .advisor-plan-status.is-pending { border-color: color-mix(in srgb, #d18a31 22%, var(--ui-line)); background: color-mix(in srgb, #d18a31 9%, var(--ui-panel)); color: #a56213; }
 .advisor-plan-status.is-accepted { border-color: color-mix(in srgb, #248968 24%, var(--ui-line)); background: color-mix(in srgb, #248968 9%, var(--ui-panel)); color: #187654; }
@@ -47,12 +40,250 @@
 .advisor-plan-view-table td { padding: 12px 10px; border-top: 1px solid var(--ui-line); color: var(--ui-text); font-size: .82rem; }
 .advisor-plan-view-table td small { display: block; margin-top: 4px; color: var(--ui-muted); font-size: .74rem; }
 
-@media (max-width: 1050px) {
-  .advisor-plans-grid { grid-template-columns: 1fr; }
-}
 @media (max-width: 600px) {
   .advisor-plans-panel { padding: 20px 14px; }
   .advisor-plans-table { min-width: 520px; }
   .advisor-plan-view-summary { grid-template-columns: 1fr; }
   .advisor-plan-view-note { grid-column: 1; }
+}
+
+.advisor-plans-workspace {
+  height: 100vh;
+  padding: 0;
+  background:
+    radial-gradient(circle at 72% 12%, rgba(40, 189, 210, .24), transparent 33%),
+    linear-gradient(145deg, #102b2e, #1b6068);
+}
+
+.advisor-plans-board {
+  --plan-block-radius: 18px;
+  --plan-row-height: 48px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  margin: 0;
+  /* padding: clamp(10px, 1.7vw, 24px); */
+  padding: 15px;
+  border-radius: 28px;
+  background: var(--ui-bg);
+  box-shadow: var(--ui-shadow);
+}
+
+.advisor-plans-title {
+  margin: 0 0 14px;
+  color: var(--ui-text);
+  font-size: clamp(1.5rem, 2.4vw, 2rem);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.advisor-plans-grid {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(10px, 1.25vw, 18px);
+}
+
+.advisor-plan-block {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.advisor-plans-grid > .advisor-plan-block {
+  filter: var(--advisor-card-drop-shadow);
+}
+
+.advisor-plan-block-heading {
+  display: flex;
+  flex: none;
+  height: fit-content;
+  min-height: 60px;
+}
+
+.advisor-plan-block-heading h2 {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-size: clamp(1rem, 1.65vw, 1.4rem);
+  letter-spacing: -.025em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.advisor-plans-home-slot {
+  display: flex;
+  flex-direction: column;
+}
+
+.advisor-plans-home-slot::after {
+  flex: 1;
+  min-height: var(--plan-block-radius);
+  border-top-left-radius: var(--plan-block-radius);
+  background: var(--ui-panel);
+  content: "";
+}
+
+.advisor-plans-home-cutout {
+  position: relative;
+  display: flex;
+  padding: 0 6px 6px 0;
+}
+
+/* Round the inside corner where the Home cutout meets the draft panel. */
+.advisor-plans-home-cutout::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: var(--plan-block-radius);
+  height: var(--plan-block-radius);
+  background: radial-gradient(circle at top left, transparent calc(var(--plan-block-radius) - 1px), var(--ui-panel) var(--plan-block-radius));
+  content: "";
+  pointer-events: none;
+}
+
+.advisor-plans-home-cutout .page-back-button {
+  min-height: 32px;
+  padding: 8px 10px;
+  border-radius: 20px;
+}
+
+.advisor-plan-block-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* padding: 0 clamp(8px, 1.4vw, 20px) clamp(8px, 1.4vw, 20px); */
+  padding: 10px;
+  border-radius: 0 0 var(--plan-block-radius) var(--plan-block-radius);
+  background: var(--ui-panel);
+}
+
+.advisor-plan-block .advisor-plans-table-wrap {
+  width: 100%;
+  overflow: auto;
+  background: var(--ui-panel-raised);
+}
+
+.advisor-plan-block .advisor-plans-table-wrap:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+
+.advisor-plan-block .advisor-plans-table {
+  min-width: 400px;
+  height: 100%;
+}
+
+.advisor-plan-block .advisor-plans-table th,
+.advisor-plan-block .advisor-plans-table td {
+  padding: 5px clamp(6px, 1.15vw, 16px);
+}
+
+.advisor-plan-block .advisor-plans-table tr:not(.advisor-plans-grid-fill) {
+  height: var(--plan-row-height);
+}
+
+.advisor-plan-block th {
+  background: var(--ui-accent-soft);
+  color: var(--ui-soft);
+  letter-spacing: .05em;
+}
+
+.advisor-plan-block th + th,
+.advisor-plan-block td + td {
+  border-left: 1px solid var(--ui-line);
+}
+
+.advisor-plan-block th:first-child,
+.advisor-plan-block th:nth-child(n + 3) {
+  width: 1%;
+}
+
+.advisor-plan-block th:last-child,
+.advisor-plan-block td:last-child {
+  text-align: center;
+}
+
+.advisor-plan-block .advisor-plans-empty-cell {
+  color: var(--ui-soft);
+}
+
+/* The last row fills the remaining table height and continues the column borders. */
+.advisor-plans-grid-fill {
+  height: 100%;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--plan-row-height) - 1px),
+    var(--ui-line) calc(var(--plan-row-height) - 1px) var(--plan-row-height)
+  );
+}
+
+.advisor-plan-block .advisor-plans-grid-fill td {
+  padding: 0;
+}
+
+.advisor-plans-row-actions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.advisor-plan-action {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 4px clamp(5px, .8vw, 12px);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.advisor-plan-action.is-create,
+.advisor-plan-action:hover {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.advisor-plan-action.is-delete {
+  color: #b83342;
+}
+
+.advisor-plan-action.is-delete:hover {
+  background: color-mix(in srgb, #d64e5a 12%, var(--ui-panel));
+}
+
+.advisor-plan-block .advisor-plans-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .advisor-plans-workspace,
+  .advisor-plans-board {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .advisor-plans-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: clamp(290px, 44svh, 480px);
+  }
 }

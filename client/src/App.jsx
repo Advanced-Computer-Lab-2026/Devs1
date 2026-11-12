@@ -35,7 +35,8 @@ import PaymentHistoryPage from "./pages/PaymentHistoryPage";
 import GraduationPlansPage from "./pages/GraduationPlansPage";
 import GraduationPlanBuilderPage from "./pages/GraduationPlanBuilderPage";
 import AdvisorGraduationPlansPage from "./pages/AdvisorGraduationPlansPage";
-import AdvisorGraduationPlanViewPage from "./pages/AdvisorGraduationPlanViewPage";
+import CoordinatorGraduationPlanDetail from "./pages/CoordinatorGraduationPlanDetail";
+import AdvisorGraduationPlanModal from "./pages/AdvisorGraduationPlanModal";
 import ExitExamRequestsPage from "./pages/ExitExamRequestsPage";
 import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
@@ -77,15 +78,16 @@ function App() {
         <Route path="/coordinator/extra-hours-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorExtraHoursRequestsPage /></RoleRoute>} />
         <Route path="/coordinator/mandatory-course-removal-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorMandatoryRemovalRequestsPage /></RoleRoute>} />
         <Route path="/coordinator/graduation-plans" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorGraduationPlansPage /></RoleRoute>} />
-        <Route path="/coordinator/graduation-plans/:planId" element={<RoleRoute roles={["COORDINATOR"]}><AdvisorGraduationPlanViewPage /></RoleRoute>} />
+        <Route path="/coordinator/graduation-plans/:planId" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorGraduationPlanDetail /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><StandardScheduleListPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules/new" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules/:templateId/edit" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentDetailPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/academic-history" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AcademicHistoryPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/graduation-plan" element={<RoleRoute roles={["ADVISOR"]}><GraduationPlanBuilderPage /></RoleRoute>} />
-        <Route path="/advising/graduation-plans" element={<RoleRoute roles={["ADVISOR"]}><AdvisorGraduationPlansPage /></RoleRoute>} />
-        <Route path="/advising/graduation-plans/:planId" element={<RoleRoute roles={["ADVISOR"]}><AdvisorGraduationPlanViewPage /></RoleRoute>} />
+        <Route path="/advising/graduation-plans" element={<RoleRoute roles={["ADVISOR"]}><AdvisorGraduationPlansPage /></RoleRoute>}>
+          <Route path=":planId" element={<AdvisorGraduationPlanModal />} />
+        </Route>
         <Route path="/my/academic-history" element={<RoleRoute roles={["STUDENT"]}><AcademicHistoryPage /></RoleRoute>} />
         <Route path="/my/wallet" element={<RoleRoute roles={["STUDENT"]}><WalletPage /></RoleRoute>} />
         <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />

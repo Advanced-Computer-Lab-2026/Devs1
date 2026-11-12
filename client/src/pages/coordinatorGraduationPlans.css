@@ -1,25 +1,717 @@
-.coordinator-graduation-plans-page .admin-content.is-wide { width: min(100%, 1500px); }
-.coordinator-graduation-filters { display: grid; grid-template-columns: minmax(240px, 1.6fr) repeat(4, minmax(135px, .8fr)) auto; gap: 12px; align-items: end; margin: 20px 0; }
-.coordinator-graduation-filters label { display: flex; min-width: 0; flex-direction: column; gap: 7px; color: var(--ui-muted); font-size: .74rem; font-weight: 650; }
-.coordinator-graduation-filters input, .coordinator-graduation-filters select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); font: inherit; font-size: .8rem; }
-.coordinator-graduation-clear { min-height: 40px; white-space: nowrap; }
-.coordinator-submitted-panel { margin-top: 20px; }
-.coordinator-graduation-table { min-width: 760px; }
-.coordinator-graduation-table .coordinator-plan-advisor-name { display: block; color: var(--ui-text); font-size: .79rem; line-height: 1.3; }
-.coordinator-graduation-table td small { overflow-wrap: anywhere; }
-.coordinator-plan-decision { display: grid; gap: 12px; margin: 18px 0 22px; }
-.coordinator-plan-decision > label { color: var(--ui-text); font-size: .84rem; font-weight: 700; }
-.coordinator-plan-decision textarea { width: 100%; resize: vertical; padding: 11px 12px; border: 1px solid var(--ui-line); border-radius: 9px; background: var(--ui-panel-raised); color: var(--ui-text); font: inherit; font-size: .86rem; }
-.coordinator-plan-decision-hint { margin: 0; color: #a56213; font-size: .8rem; }
-.coordinator-plan-decision-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-.coordinator-plan-reject { border-color: color-mix(in srgb, #d64e5a 35%, var(--ui-line)); color: #b83342; }
-
-@media (max-width: 1100px) {
-  .coordinator-graduation-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .coordinator-graduation-filters label:first-child { grid-column: span 2; }
+.coordinator-graduation-plans-page .advisor-plan-block {
+  flex: 1;
 }
-@media (max-width: 650px) {
-  .coordinator-graduation-filters { grid-template-columns: 1fr; }
-  .coordinator-graduation-filters label:first-child { grid-column: auto; }
-  .coordinator-graduation-clear { justify-self: start; }
+
+.coordinator-plan-list-layout {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) 0px;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "plans filters";
+  gap: 0;
+  transition: grid-template-columns .22s ease, gap .22s ease;
+}
+
+.coordinator-plan-list-layout.is-filters-open {
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: clamp(10px, 1.25vw, 18px);
+}
+
+.coordinator-filters-card[hidden] {
+  display: none;
+}
+
+/* Mirror the Home cutout so the table hugs the filter control on the right. */
+.coordinator-filter-slot::after {
+  border-top-left-radius: 0;
+  border-top-right-radius: var(--plan-block-radius);
+}
+
+.coordinator-filter-cutout {
+  padding: 0 0 6px 6px;
+}
+
+.coordinator-filter-cutout::after {
+  right: auto;
+  left: 0;
+  background: radial-gradient(circle at top right, transparent calc(var(--plan-block-radius) - 1px), var(--ui-panel) var(--plan-block-radius));
+}
+
+.coordinator-filter-cutout .coordinator-filter-toggle {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+
+.coordinator-filters-heading {
+  position: relative;
+  align-items: center;
+  min-height: 64px;
+  margin-bottom: 10px;
+}
+
+.coordinator-filters-card .coordinator-filters-heading h2 {
+  display: block;
+  padding: 0 46px 0 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 1.5rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+.coordinator-filter-close {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #087f90;
+  cursor: pointer;
+}
+
+.coordinator-filter-close:hover {
+  color: #b42335;
+}
+
+.coordinator-filter-close:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coordinator-plan-list-layout { transition: none; }
+}
+
+.coordinator-plans-card {
+  grid-area: plans;
+}
+
+.coordinator-filters-card {
+  grid-area: filters;
+  padding: 16px 20px 22px;
+  border-radius: var(--plan-block-radius);
+  background: linear-gradient(145deg, #f5fbfc, #e5f3f5);
+  color: #142426;
+  overflow: hidden;
+}
+
+.coordinator-plan-list,
+.coordinator-plan-details {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.coordinator-graduation-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  overflow: auto;
+}
+
+.coordinator-filters-card .coordinator-graduation-filters {
+  padding: 2px;
+  border-radius: 0;
+  background: transparent;
+}
+
+.coordinator-graduation-filters label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+  color: #506f75;
+  font-size: .74rem;
+  font-weight: 650;
+}
+
+.coordinator-graduation-filters label:nth-child(-n+2),
+.coordinator-filter-actions {
+  grid-column: 1 / -1;
+}
+
+.coordinator-graduation-filters input,
+.coordinator-graduation-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #b9e7ed;
+  border-radius: 20px;
+  background: #f5fcfc;
+  color: #142426;
+  font: inherit;
+  font-size: .8rem;
+}
+
+.coordinator-graduation-filters :is(input, select):focus-visible {
+  border-color: #19b5ca;
+  outline: 2px solid #19b5ca;
+  outline-offset: 1px;
+}
+
+.coordinator-filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid #d4e7ea;
+  color: #506f75;
+}
+
+.coordinator-filters-card .coordinator-filter-actions button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #b9dce1;
+  border-radius: 999px;
+  background: transparent;
+  color: #365d64;
+  box-shadow: none;
+}
+
+.coordinator-filters-card .coordinator-filter-actions button:hover {
+  background: #def0f2;
+  border-color: #93c6ce;
+}
+
+.coordinator-plan-notice,
+.coordinator-plan-list .feedback {
+  margin: 0 0 4px;
+}
+
+.coordinator-plan-list .advisor-plans-table-wrap {
+  flex: 1;
+  min-height: 0;
+}
+
+.coordinator-plan-list .coordinator-graduation-table {
+  min-width: 680px;
+  table-layout: fixed;
+}
+
+.coordinator-plan-list .coordinator-graduation-table :is(th, td) {
+  padding-inline: 7px;
+}
+
+.coordinator-plan-list .coordinator-graduation-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: auto;
+}
+
+.coordinator-plan-student-name,
+.coordinator-plan-advisor-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coordinator-plan-detail-page {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 15px;
+  background: var(--ui-bg);
+}
+
+.coordinator-plan-details {
+  --editor-radius: 18px;
+  --editor-season-width: clamp(80px, 9vw, 122px);
+  --submitted-plan-sidebar-width: minmax(290px, .48fr);
+  display: flex;
+  flex: 1;
+}
+
+.coordinator-plan-details .submitted-graduation-plan-details {
+  flex: 1;
+  width: 100%;
+}
+
+.coordinator-plan-details .graduation-plan-preview-sidebar {
+  grid-template-rows: fit-content(45%) minmax(0, 1fr);
+}
+
+.coordinator-plan-details .graduation-plan-preview-meta div {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+  text-align: left;
+}
+
+.coordinator-plan-details .graduation-plan-preview-exam {
+  min-height: 0;
+  overflow: auto;
+}
+
+.coordinator-plan-details .graduation-plan-preview-exam > * {
+  flex: none;
+}
+
+.coordinator-plan-details .graduation-editor-columns > * {
+  padding-block: 8px;
+}
+
+.coordinator-plan-details .graduation-editor-plan-content {
+  gap: 18px;
+}
+
+.coordinator-plan-details .graduation-editor-table .graduation-builder-term {
+  grid-template-rows: auto;
+  height: auto;
+  min-height: 112px;
+}
+
+.coordinator-plan-details .graduation-editor-table .graduation-builder-course-area {
+  padding-block: 4px;
+}
+
+.coordinator-plan-details .graduation-plan-preview-exam-courses {
+  max-height: 220px;
+}
+
+.coordinator-plan-decision {
+  display: grid;
+  gap: 12px;
+}
+
+.coordinator-plan-decision h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.coordinator-response-note {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 6px;
+}
+
+.coordinator-response-note label {
+  color: var(--ui-text);
+  font-size: .84rem;
+  font-weight: 700;
+}
+
+.coordinator-response-note textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 9px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .86rem;
+}
+
+.coordinator-plan-decision-hint {
+  margin: 0;
+  color: #a56213;
+  font-size: .8rem;
+}
+
+.coordinator-plan-decision-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  max-width: 100%;
+  min-width: 0;
+  justify-self: end;
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--ui-line);
+  border-radius: 24px;
+  background: var(--ui-accent-soft);
+}
+
+.coordinator-decision-option {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.coordinator-decision-option,
+.coordinator-review-submit-button {
+  --review-color: var(--ui-accent);
+}
+
+:is(.coordinator-decision-option, .coordinator-review-submit-button)[data-decision="REJECTED"] {
+  --review-color: #a82f40;
+}
+
+.coordinator-decision-option span,
+.coordinator-review-submit-button {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--review-color);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+
+.coordinator-decision-option span {
+  flex: 1;
+  min-height: 30px;
+  padding: 4px 9px;
+  color: var(--ui-soft);
+  font-size: .75rem;
+  transform: scale(.96);
+  transition: background-color .18s ease, color .18s ease, transform .18s ease;
+}
+
+.coordinator-decision-option input:not(:checked, :disabled) + span:hover {
+  background: var(--ui-panel);
+  color: var(--review-color);
+}
+
+.coordinator-decision-option input:checked + span {
+  background: var(--review-color);
+  color: #fff;
+  transform: scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coordinator-decision-option span {
+    transition: none;
+  }
+}
+
+.coordinator-decision-option input:focus-visible + span,
+.coordinator-review-submit-button:focus-visible {
+  outline: 2px solid var(--ui-text);
+  outline-offset: 2px;
+}
+
+.coordinator-decision-option input:disabled + span,
+.coordinator-review-submit-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.coordinator-review-submit-button {
+  width: min(100%, 180px);
+  margin-inline: auto;
+  border: 1px solid var(--review-color);
+  background: #fff;
+  color: #142426;
+}
+
+@media (max-width: 980px) {
+  .coordinator-plan-list-page,
+  .coordinator-plan-list-page .advisor-plans-board {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .coordinator-plan-list-layout,
+  .coordinator-plan-list-layout.is-filters-open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "plans" "filters";
+    grid-template-rows: auto auto;
+    transition: none;
+  }
+
+  .coordinator-graduation-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .coordinator-plan-list .advisor-plans-table-wrap {
+    min-height: 240px;
+    max-height: 54svh;
+  }
+}
+
+@media (max-width: 680px) {
+  .coordinator-plan-detail-page {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .coordinator-plan-details .graduation-editor-layout.submitted-graduation-plan-details {
+    flex: 1 0 auto;
+    grid-template-areas: "plan" "sidebar";
+    grid-template-rows: auto 1fr;
+  }
+
+  .coordinator-plan-details .graduation-plan-preview-sidebar {
+    grid-template-rows: auto 1fr;
+  }
+}
+
+.coordinator-removal-heading-fill h1 {
+  margin: 0;
+  text-align: center;
+  color: var(--ui-text);
+  font-size: clamp(1rem, 2vw, 1.6rem);
+  line-height: 1.2;
+}
+
+.coordinator-removal-page .coordinator-removal-count {
+  margin: 0;
+}
+
+.coordinator-removal-page .coordinator-plan-list .removal-request-table {
+  min-width: 1100px;
+}
+
+.coordinator-removal-page .removal-request-table th {
+  background: linear-gradient(var(--ui-accent-soft), var(--ui-accent-soft)), var(--ui-panel-raised);
+}
+
+.coordinator-removal-page .removal-request-table th:nth-child(4) {
+  width: 23%;
+}
+
+.coordinator-removal-page .removal-request-table th:last-child {
+  width: 110px;
+}
+
+.coordinator-removal-page .removal-request-table td {
+  overflow-wrap: anywhere;
+}
+
+.coordinator-removal-page .removal-request-table .cell-secondary {
+  display: block;
+}
+
+.coordinator-removal-page .advisor-plan-view-button {
+  background: var(--ui-panel-raised);
+  cursor: pointer;
+}
+
+.coordinator-removal-page .advisor-plan-view-button:hover {
+  background: var(--ui-accent-soft);
+}
+
+.coordinator-removal-page .removal-request-details {
+  --removal-divider: #d8e6e8;
+  --removal-accent: #087f90;
+  --ui-text: #192f37;
+  --ui-soft: #36545d;
+  --ui-muted: #536d75;
+  --muted: var(--ui-muted);
+  width: min(880px, 100%);
+  max-height: calc(100dvh - 40px);
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--removal-accent);
+  border-radius: 26px;
+  background: linear-gradient(#fff, #f5f9fa);
+  color: var(--ui-text);
+}
+
+.coordinator-removal-page .removal-request-details .panel-header {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.coordinator-removal-page .removal-request-details .panel-title {
+  color: var(--ui-text);
+  font-size: clamp(1.2rem, 2.8vw, 1.65rem);
+}
+
+.coordinator-removal-page .removal-request-details .removal-detail-close {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--removal-divider);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--removal-accent);
+}
+
+.coordinator-removal-page .removal-detail-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: clamp(24px, 4vw, 40px) 22px;
+}
+
+.coordinator-removal-page .removal-detail-group {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.coordinator-removal-page .removal-detail-group:first-child {
+  padding-inline-end: 22px;
+}
+
+.coordinator-removal-page .removal-detail-group + .removal-detail-group {
+  padding-inline-start: 22px;
+  border-inline-start: 1px solid var(--removal-divider);
+}
+
+.coordinator-removal-page .removal-detail-group h3 {
+  margin: 0;
+  color: #000;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+  font-weight: 750;
+}
+
+.coordinator-removal-page .removal-detail-group .removal-details-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 16px 0 0;
+}
+
+.coordinator-removal-page .removal-request-details .removal-details-grid dt {
+  color: var(--removal-accent);
+}
+
+.coordinator-removal-page .removal-saved-decision,
+.coordinator-removal-page .removal-request-details .removal-decision-form {
+  min-width: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--removal-divider);
+}
+
+@media (max-width: 560px) {
+  .coordinator-removal-page .removal-detail-groups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .coordinator-removal-page .removal-detail-group:first-child {
+    padding-inline-end: 0;
+  }
+
+  .coordinator-removal-page .removal-detail-group + .removal-detail-group {
+    padding: 18px 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid var(--removal-divider);
+  }
+}
+
+.coordinator-removal-heading-fill {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  align-content: center;
+  gap: 4px 16px;
+  min-width: 0;
+  padding: 6px clamp(12px, 1.5vw, 24px);
+  border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0;
+  background: var(--ui-panel);
+}
+
+.coordinator-removal-page .advisor-plans-table-wrap {
+  scrollbar-width: none;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .coordinator-removal-page .advisor-plans-table-wrap {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-track,
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-track:vertical {
+    margin-top: var(--plan-row-height);
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-thumb {
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ui-accent) 80%, var(--ui-panel-raised)) padding-box;
+  }
+}
+
+.coordinator-removal-page .removal-attempt-list {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.coordinator-removal-page .removal-attempt-list li {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--removal-accent);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.coordinator-removal-page .removal-attempt-list .detail-list-name {
+  color: var(--ui-text);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.coordinator-removal-page .removal-attempt-list .detail-list-meta {
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: .82em;
+  line-height: 1.4;
+}
+
+.coordinator-removal-page .removal-detail-reason-label {
+  font-size: .875rem;
+  font-weight: 550;
+}
+
+.coordinator-removal-page .removal-detail-reason-note {
+  font-size: .8rem;
+}
+
+.coordinator-removal-page .removal-detail-course-code {
+  font-size: 1em;
+}
+
+.coordinator-removal-page .removal-detail-course-name {
+  font-size: .75rem;
+}
+
+.coordinator-removal-page .coordinator-plan-list {
+  padding-top: 0;
+}
+
+@media (max-width: 700px) {
+  .coordinator-removal-heading-fill {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 import { deleteMyDraftGraduationPlan, getMyAdvisorGraduationPlans } from "../api/graduationPlanApi";
 import { getApiErrorMessage } from "../api/authApi";
-import AppPageShell from "./AppPageShell";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatDateTime, formatRelative } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
@@ -19,55 +18,97 @@ const statusClass = (status) => ({
   REJECTED: "rejected",
 })[status] || "default";
 
-function PencilIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5 4 4M4 20l4.4-.9L19 8.5a2.1 2.1 0 0 0-3-3L5.4 16.1 4 20Z" /></svg>;
+function PlanTable({ headingId, columns, emptyMessage, children }) {
+  return (
+    <div className="advisor-plans-table-wrap" role="group" aria-labelledby={headingId} tabIndex={0}>
+      <table className="advisor-plans-table" aria-labelledby={headingId}>
+        <thead><tr>
+          {columns.map((column) => <th key={column} scope="col">{column}</th>)}
+        </tr></thead>
+        <tbody>
+          {children}
+          {emptyMessage ? <tr><td className="advisor-plans-empty-cell" colSpan={columns.length}>{emptyMessage}</td></tr> : null}
+          <tr className="advisor-plans-grid-fill" aria-hidden="true">
+            {columns.map((column) => <td key={column} />)}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
-function TrashIcon() {
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 3v6m4-6v6" /></svg>;
+function PlanDate({ value, emptyLabel = "Date unavailable" }) {
+  const hasDate = value && Number.isFinite(new Date(value).getTime());
+  return (
+    <td className="advisor-plans-date" title={hasDate ? formatDateTime(value) : undefined}>
+      {hasDate ? formatRelative(value) : emptyLabel}
+    </td>
+  );
 }
 
-function StudentTable({ students, onDelete }) {
-  if (!students.length) return <p className="advisor-plans-empty">No advising students are currently assigned to you.</p>;
-  return <div className="advisor-plans-table-wrap">
-    <table className="advisor-plans-table">
-      <thead><tr>
-        <th scope="col">ID</th>
-        <th scope="col">Student</th>
-        <th scope="col">Updated</th>
-        <th scope="col" className="advisor-plans-actions-heading">Actions</th>
-      </tr></thead>
-      <tbody>{students.map((student) => <tr key={student.id}>
+function StudentTable({ students, onDelete, showEmpty }) {
+  return (
+    <PlanTable
+      headingId="advisor-drafts-heading"
+      columns={["ID", "Name", "Updated", "Operations"]}
+      emptyMessage={showEmpty && !students.length ? "No assigned advising students in semester 8 or above have an unsubmitted plan." : ""}
+    >
+      {students.map((student) => <tr key={student.id}>
         <td className="advisor-plans-id">{student.studentId}</td>
-        <td><strong className="advisor-plans-name">{student.studentName}</strong></td>
-        <td className="advisor-plans-date" title={student.draft ? formatDateTime(student.draft.updatedAt) : "No draft saved"}>
-          {student.draft ? formatRelative(student.draft.updatedAt) : "No draft"}
+        <td><strong className="advisor-plans-name" title={student.studentName}>{student.studentName}</strong></td>
+        <PlanDate value={student.draft?.updatedAt} emptyLabel={student.draft ? undefined : "No draft"} />
+        <td>
+          <div className="advisor-plans-row-actions">
+            <Link
+              className={student.draft ? "advisor-plan-action" : "advisor-plan-action is-create"}
+              to={`/advising/students/${encodeURIComponent(student.studentId)}/graduation-plan`}
+              aria-label={`${student.draft ? "Edit" : "Create"} draft for ${student.studentName}`}
+            >
+              {student.draft ? "Edit" : "Create"}
+            </Link>
+            {student.draft ? (
+              <button
+                className="advisor-plan-action is-delete"
+                type="button"
+                onClick={() => onDelete({ ...student.draft, studentName: student.studentName })}
+                aria-label={`Delete draft for ${student.studentName}`}
+              >
+                Delete
+              </button>
+            ) : null}
+          </div>
         </td>
-        <td className="advisor-plans-row-actions">
-          {student.draft ? <>
-            <Link className="advisor-plan-icon-button" to={`/advising/students/${encodeURIComponent(student.studentId)}/graduation-plan`} aria-label={`Edit draft for ${student.studentName}`} title="Edit draft"><PencilIcon /></Link>
-            <button className="advisor-plan-icon-button is-delete" type="button" onClick={() => onDelete({ ...student.draft, studentName: student.studentName })} aria-label={`Delete draft for ${student.studentName}`} title="Delete draft"><TrashIcon /></button>
-          </> : <Link className="advisor-plan-create-button" to={`/advising/students/${encodeURIComponent(student.studentId)}/graduation-plan`}>Create</Link>}
-        </td>
-      </tr>)}</tbody>
-    </table>
-  </div>;
+      </tr>)}
+    </PlanTable>
+  );
 }
 
-function SubmittedPlanTable({ plans }) {
-  if (!plans.length) return <p className="advisor-plans-empty">No submitted plans yet.</p>;
-  return <div className="advisor-plans-table-wrap">
-    <table className="advisor-plans-table advisor-submitted-plans-table">
-      <thead><tr><th scope="col">ID</th><th scope="col">Student</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-      <tbody>{plans.map((plan) => <tr key={plan.id}>
+function SubmittedPlanTable({ plans, showEmpty }) {
+  return (
+    <PlanTable
+      headingId="advisor-submitted-heading"
+      columns={["ID", "Name", "Submitted", "Status", "Action"]}
+      emptyMessage={showEmpty && !plans.length ? "No submitted plans yet." : ""}
+    >
+      {plans.map((plan) => <tr key={plan.id}>
         <td className="advisor-plans-id">{plan.studentId}</td>
-        <td><strong className="advisor-plans-name">{plan.studentName}</strong></td>
-        <td className="advisor-plans-date" title={formatDateTime(plan.submittedAt || plan.updatedAt)}>{formatRelative(plan.submittedAt || plan.updatedAt)}</td>
+        <td><strong className="advisor-plans-name" title={plan.studentName}>{plan.studentName}</strong></td>
+        <PlanDate value={plan.submittedAt || plan.updatedAt} />
         <td><span className={`advisor-plan-status is-${statusClass(plan.status)}`}>{statusText(plan.status)}</span></td>
-        <td><Link className="advisor-plan-view-button" to={`/advising/graduation-plans/${encodeURIComponent(plan.id)}`}>View</Link></td>
-      </tr>)}</tbody>
-    </table>
-  </div>;
+        <td>
+          <Link
+            className="advisor-plan-view-button"
+            to={`/advising/graduation-plans/${encodeURIComponent(plan.id)}`}
+            state={{ fromGraduationPlans: true }}
+            aria-haspopup="dialog"
+            aria-label={`View submitted plan for ${plan.studentName}`}
+          >
+            View
+          </Link>
+        </td>
+      </tr>)}
+    </PlanTable>
+  );
 }
 
 export default function AdvisorGraduationPlansPage() {
@@ -108,33 +149,37 @@ export default function AdvisorGraduationPlansPage() {
     }
   };
 
-  return <div className="advisor-graduation-plans-page">
-    <AppPageShell
-      eyebrow="ADVISOR WORKSPACE"
-      title="Graduation plans."
-      backTo="/home"
-      backLabel="Home"
-      wide
-    >
+  const showEmpty = !loading && feedback.type !== "error";
+
+  return <main className="advisor-plans-workspace">
+    <div className="advisor-plans-board">
+      <h1 className="advisor-plans-title">Graduation Plans</h1>
       {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading your graduation plans…</p> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading your graduation plans…</p> : null}
       <div className="advisor-plans-grid" aria-busy={loading}>
-        <section className="admin-panel advisor-plans-panel" aria-labelledby="advisor-drafts-heading">
-          <header className="advisor-plans-panel-heading">
-            <div><h2 id="advisor-drafts-heading">Unsubmitted plans</h2><p>Advising students and their draft status</p></div>
-            <span className="advisor-plans-count">{data.students.length}</span>
+        <section className="advisor-plan-block" aria-labelledby="advisor-drafts-heading">
+          <header className="advisor-plan-block-heading">
+            <div className="advisor-plans-home-slot">
+              <div className="advisor-plans-home-cutout">
+                <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
+              </div>
+            </div>
+            <h2 id="advisor-drafts-heading">Unsubmitted graduation plans</h2>
           </header>
-          <StudentTable students={data.students} onDelete={setPendingDelete} />
+          <div className="advisor-plan-block-body">
+            <StudentTable students={data.students} onDelete={setPendingDelete} showEmpty={showEmpty} />
+          </div>
         </section>
-        <section className="admin-panel advisor-plans-panel" aria-labelledby="advisor-submitted-heading">
-          <header className="advisor-plans-panel-heading">
-            <div><h2 id="advisor-submitted-heading">Submitted plans</h2><p>Plans sent for Coordinator review</p></div>
-            <span className="advisor-plans-count">{data.submitted.length}</span>
+        <section className="advisor-plan-block" aria-labelledby="advisor-submitted-heading">
+          <header className="advisor-plan-block-heading">
+            <h2 id="advisor-submitted-heading">Submitted graduation plans</h2>
           </header>
-          <SubmittedPlanTable plans={data.submitted} />
+          <div className="advisor-plan-block-body">
+            <SubmittedPlanTable plans={data.submitted} showEmpty={showEmpty} />
+          </div>
         </section>
       </div>
-    </AppPageShell>
+    </div>
     <ConfirmDialog
       isOpen={Boolean(pendingDelete)}
       title="Delete this graduation draft?"
@@ -144,5 +189,6 @@ export default function AdvisorGraduationPlansPage() {
       onConfirm={confirmDelete}
       onCancel={() => setPendingDelete(null)}
     />
-  </div>;
+    <Outlet />
+  </main>;
 }
