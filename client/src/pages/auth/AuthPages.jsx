@@ -8,10 +8,31 @@ import {
 import { useAuth } from "../../context/useAuth";
 import BrandMark from "../../components/BrandMark";
 import HistoryBackLink from "../../components/HistoryBackLink";
+import "./login.css";
 
-function AuthLayout({ children, title, description, backTo }) {
+const loginPhrases = [
+  "Plan.",
+  "Stay focused.",
+  "Track your progress.",
+  "Stay organized.",
+  "Excel.",
+];
+
+function AuthLayout({ children, title, description, backTo, login = false }) {
   return (
-    <main className="auth-shell">
+    <main className={login ? "auth-shell login-shell" : "auth-shell"}>
+      {login ? (
+        <section className="login-visual" aria-label="University Schedule Management System">
+          <div className="login-visual-copy" aria-hidden="true">
+            <p>Make progress.</p>
+            <div className="login-phrases">
+              {loginPhrases.map((phrase, index) => (
+                <span key={phrase} style={{ animationDelay: `${index * 3}s` }}>{phrase}</span>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : (
       <section className="auth-visual" aria-label="University Schedule Management System">
         <div className="visual-topline"><BrandMark /><span>University Schedule<br />Management System</span></div>
         <div className="visual-copy">
@@ -27,6 +48,7 @@ function AuthLayout({ children, title, description, backTo }) {
         </div>
         <div className="visual-footer">Secure access for every GUC account</div>
       </section>
+      )}
 
       <section className="auth-area">
         {backTo ? <HistoryBackLink className="page-back-button auth-page-back" to={backTo}>← Back</HistoryBackLink> : null}
@@ -78,6 +100,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout
+      login
       title="Welcome back."
       description="Sign in with your GUC credentials to continue."
     >

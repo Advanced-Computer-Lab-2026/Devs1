@@ -1,8 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getPendingWorkDashboard } from "../api/coordinatorApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DashboardMenu from "./DashboardMenu";
 import { getPendingWorkMetrics, pendingWorkWaitingOn } from "./pendingWorkMetrics";
 import "./advising.css";
 import "./coordinator.css";
@@ -78,48 +79,6 @@ function StudentTable({ students, showAdvisor }) {
         </tbody>
       </table>
     </div>
-  );
-}
-
-function DashboardMenu({ label, options, selected, onSelect }) {
-  const selectedLabel = options.find((option) => option.key === selected)?.label ?? label;
-  const labelRef = useRef(null);
-
-  useLayoutEffect(() => {
-    const text = labelRef.current;
-    const viewport = text.parentElement;
-    const updateWidth = () => {
-      viewport.style.inlineSize = `${text.getBoundingClientRect().width}px`;
-    };
-
-    updateWidth();
-    const observer = new ResizeObserver(updateWidth);
-    observer.observe(text);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <details className="pending-work-grouping" name="pending-work-header-menu">
-      <summary className="page-back-button" title={label} aria-label={`${label}: ${selectedLabel}`}>
-        <span className="pending-work-selection-width">
-          <span className="pending-work-selection-label" ref={labelRef}>{selectedLabel}</span>
-        </span>
-        <span aria-hidden="true">▾</span>
-      </summary>
-      <div className="pending-work-grouping-options" role="group" aria-label={label}>
-        {options.map(({ key, label: optionLabel }) => (
-          <button key={key} type="button" aria-pressed={selected === key}
-            className="advisor-plan-action" onClick={(event) => {
-              const dropdown = event.currentTarget.closest("details");
-              dropdown.open = false;
-              dropdown.querySelector("summary").focus();
-              onSelect(key);
-            }}>
-            {optionLabel}
-          </button>
-        ))}
-      </div>
-    </details>
   );
 }
 

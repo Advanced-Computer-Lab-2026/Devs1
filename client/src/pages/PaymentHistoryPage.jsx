@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyPaymentHistory } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { formatDateTime, termLabel } from "./advisingFormat";
+import "./advising.css";
+import "./coordinator.css";
 import "./paymentHistory.css";
 
 const LABELS = {
@@ -12,6 +14,28 @@ const LABELS = {
   REFUNDED: "Refunded", REVERSED: "Reversed", OUTSTANDING: "Outstanding",
   REMOVED: "Removed", SETTLED: "Settled", CHARGE: "Payment", REFUND: "Refund", REVERSAL: "Reversal",
 };
+const TAG_STYLES = {
+  CHARGE: "workflow-draft",
+  REFUND: "workflow-processed",
+  WALLET: "workflow-draft",
+  GATEWAY: "workflow-ready_to_process",
+  DEFERRED: "workflow-awaiting_payment_choice",
+  PAID: "workflow-processed",
+  SETTLED: "workflow-processed",
+  REFUNDED: "workflow-processed",
+  PENDING: "workflow-awaiting_payment_choice",
+  OUTSTANDING: "workflow-awaiting_payment_choice",
+  FAILED: "payment-history-tag-failed",
+};
+
+function PaymentTag({ value }) {
+  return (
+    <span className={`status-badge ${TAG_STYLES[value] || "workflow-not_started"}`}>
+      {LABELS[value] || value || "Unavailable"}
+    </span>
+  );
+}
+
 const currency = (amount) => amount == null ? "Unavailable" : `EGP ${Number(amount).toLocaleString("en-US", {
   minimumFractionDigits: 2, maximumFractionDigits: 2,
 })}`;
@@ -22,6 +46,7 @@ export default function PaymentHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [summaryOpen, setSummaryOpen] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,16 +62,55 @@ export default function PaymentHistoryPage() {
   const paymentsActive = activeTab === "payments";
   const rows = history?.[activeTab] || [];
   const title = paymentsActive ? "Extra-hours payments" : "Deferred charges";
+  const recordCount = history ? history.payments.length + history.deferredCharges.length : 0;
 
   return (
     <div className="payment-history-page">
-    <AppPageShell eyebrow="ADVISING STUDENT" title="Payments & Deferred Charges"
-      description="Review your extra-hours payment records and deferred charges, with their recorded settlement options and current statuses."
-      backTo="/home" backLabel="Home" wide
-      actions={<>
-        <Link className="secondary-button" to="/my/wallet">My wallet</Link>
-        <Link className="secondary-button" to="/my/extra-hours-requests">Request history</Link>
-      </>}>
+    <AdvisingDirectoryLayout
+      title="Payments & Deferred Charges"
+      busy={loading}
+      headerStudentCount={history && `${recordCount} record${recordCount === 1 ? "" : "s"}`}
+      headerLeading={history && (
+        <button type="button" className="coordinator-directory-summary-toggle"
+          aria-expanded={summaryOpen} aria-controls="payment-history-summary"
+          onClick={() => setSummaryOpen((open) => !open)}>
+          Summary
+          <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m5 5 14 14M9 19h10V9" />
+          </svg>
+        </button>
+      )}
+      headerSummary={history && (
+        <div className="coordinator-directory-summary-cards" id="payment-history-summary"
+          aria-hidden={!summaryOpen} inert={!summaryOpen}>
+          <div className="coordinator-directory-summary-clip">
+            <div className="coordinator-directory-summary-content">
+              <section className="stat-row" aria-label="Payment history summary">
+                <div className="stat-tile">
+                  <p className="detail-label">Extra-hours payments</p>
+                  <p className="detail-value">{history.payments.length}</p>
+                </div>
+                <div className="stat-tile">
+                  <p className="detail-label">Deferred charges</p>
+                  <p className="detail-value">{history.deferredCharges.length}</p>
+                </div>
+                <div className="stat-tile">
+                  <p className="detail-label">Outstanding deferred charges</p>
+                  <p className="detail-value">{history.deferredCharges.filter(({ status }) => status === "OUTSTANDING").length}</p>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+      headerAction={(
+        <div className="pending-work-header-actions">
+          <Link className="page-back-button" to="/my/wallet">My wallet</Link>
+          <Link className="page-back-button" to="/my/extra-hours-requests">Request history</Link>
+        </div>
+      )}
+    >
       <section className="admin-panel payment-history-panel" aria-busy={loading}>
         <div className="payment-history-tabs" role="tablist" aria-label="History type" onKeyDown={(event) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -77,12 +141,13 @@ export default function PaymentHistoryPage() {
               <span className="section-meta">Newest first</span></div>
             {rows.length === 0 ? <p className="admin-hint">
               {paymentsActive ? "No extra-hours payment records have been recorded yet." : "No deferred charges have been recorded yet."}
-            </p> : <div className="payment-history-table-scroll">
-              <table className="group-table advising-table">
-                <caption className="payment-history-caption">{title} — all academic terms</caption>
+            </p> : <div className="payment-history-table-scroll" role="region" aria-label={title} tabIndex={0}>
+              <table className="group-table">
+                <caption className="visually-hidden">{title} — all academic terms</caption>
                 <thead><tr>
                   <th scope="col">Date</th><th scope="col">Academic term</th>
-                  <th scope="col">Related request</th><th scope="col">Reference</th>
+                  <th scope="col" className="payment-history-reference">Related request</th>
+                  <th scope="col" className="payment-history-reference">Reference</th>
                   {paymentsActive ? <th scope="col">Type</th> : null}
                   <th scope="col">Amount</th><th scope="col">Settlement option</th><th scope="col">Status</th>
                 </tr></thead>
@@ -94,19 +159,17 @@ export default function PaymentHistoryPage() {
                     (record.status === "OUTSTANDING" && record.settlementOption === "DEFERRED"
                       ? "Pending installment creation"
                       : "—")}</td>
-                  {paymentsActive ? <td>{LABELS[record.recordType] || record.recordType}</td> : null}
+                  {paymentsActive ? <td><PaymentTag value={record.recordType} /></td> : null}
                   <td className="payment-history-amount">{currency(record.amount)}</td>
-                  <td>{LABELS[record.settlementOption] || record.settlementOption}</td>
-                  <td><span className="payment-history-status" data-status={record.status}>
-                    {LABELS[record.status] || record.status}
-                  </span></td>
+                  <td><PaymentTag value={record.settlementOption} /></td>
+                  <td><PaymentTag value={record.status} /></td>
                 </tr>)}</tbody>
               </table>
             </div>}
           </> : null}
         </div>
       </section>
-    </AppPageShell>
+    </AdvisingDirectoryLayout>
     </div>
   );
 }

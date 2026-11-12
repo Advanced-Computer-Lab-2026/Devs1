@@ -94,49 +94,51 @@ export default function TranscriptByYear({ studentId }) {
                 </span>
               </h3>
               {section.courses.length > 0 ? (
-                <table className="group-table history-table year-table">
-                  <caption className="visually-hidden">
-                    {section.label} results, {transcript.academicYear}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Code</th>
-                      <th scope="col">Course</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Term</th>
-                      <th scope="col" className="num">Hours</th>
-                      <th scope="col" className="num">Grade</th>
-                      <th scope="col">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {section.courses.map((course) => (
-                      <tr
-                        key={course.recordId}
-                        className={course.status === "FAILED" || course.status === "UNATTENDED" ? "is-failed" : undefined}
-                      >
-                        <td className="mono">{course.code}</td>
-                        <td>
-                          {course.name}
-                          {course.isRetake ? (
-                            <span className="attempt-badge retake-badge inline-badge">Retake</span>
-                          ) : null}
-                        </td>
-                        <td>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</td>
-                        <td>{seasonLabel(course.season)}</td>
-                        <td className="num">{formatHours(course.creditHours)}</td>
-                        <td className="num">
-                          <span
-                            className={`grade${course.status === "FAILED" || course.status === "UNATTENDED" ? " grade-fail" : ""}`}
-                          >
-                            {course.grade || "—"}
-                          </span>
-                        </td>
-                        <td>{STATUS_LABELS[course.status] || course.status}</td>
+                <div className="history-table-scroll">
+                  <table className="group-table history-table year-table">
+                    <caption className="visually-hidden">
+                      {section.label} results, {transcript.academicYear}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Course</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Term</th>
+                        <th scope="col" className="num">Hours</th>
+                        <th scope="col" className="num">Grade</th>
+                        <th scope="col">Result</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {section.courses.map((course) => (
+                        <tr
+                          key={course.recordId}
+                          className={course.status === "FAILED" || course.status === "UNATTENDED" ? "is-failed" : undefined}
+                        >
+                          <td className="mono">{course.code}</td>
+                          <td>
+                            {course.name}
+                            {course.isRetake ? (
+                              <span className="attempt-badge retake-badge inline-badge">Retake</span>
+                            ) : null}
+                          </td>
+                          <td>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</td>
+                          <td>{seasonLabel(course.season)}</td>
+                          <td className="num">{formatHours(course.creditHours)}</td>
+                          <td className="num">
+                            <span
+                              className={`grade${course.status === "FAILED" || course.status === "UNATTENDED" ? " grade-fail" : ""}`}
+                            >
+                              {course.grade || "—"}
+                            </span>
+                          </td>
+                          <td>{STATUS_LABELS[course.status] || course.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : null}
             </div>
           ))}

@@ -1,14 +1,60 @@
-/* Wallet page-specific spacing; shared colors and surfaces come from frontendTheme.css. */
-.wallet-page .admin-panel,
-.wallet-page .admin-card {
+.wallet-page .advisor-plans-workspace,
+.wallet-page .advisor-plans-board {
+  height: auto;
+  min-height: 100dvh;
+}
+
+.wallet-page .coordinator-plan-list-layout {
+  grid-template-rows: auto;
+}
+
+.wallet-content {
+  flex: 1;
   min-width: 0;
+  padding: 2px 4px 10px;
 }
 
-.wallet-page .summary-grid {
-  gap: 16px;
+.wallet-content .admin-panel {
+  min-width: 0;
+  margin: 0;
 }
 
-.wallet-page .panel-header,
-.wallet-page .detail-header {
-  border-color: var(--ui-line);
+.wallet-page #wallet-summary .stat-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+}
+
+.wallet-page #wallet-summary .stat-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wallet-table-scroll {
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+}
+
+.wallet-table-scroll .group-table {
+  display: table;
+  min-width: 44rem;
+  margin: 0;
+  table-layout: auto;
+}
+
+.wallet-table-scroll th {
+  white-space: nowrap;
+}
+
+.wallet-table-scroll .wallet-transaction-details {
+  width: 100%;
+  min-width: 19rem;
+}
+
+.wallet-table-scroll .wallet-transaction-type {
+  width: 1%;
+}
+
+.wallet-table-scroll td:nth-child(2) {
+  white-space: nowrap;
 }

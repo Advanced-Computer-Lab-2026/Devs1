@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DashboardMenu from "./DashboardMenu";
 import TranscriptByYear from "./TranscriptByYear";
 import "./academicHistory.css";
 import {
@@ -19,6 +21,12 @@ const REMAINING_STATUS = {
   FAILED: { label: "Failed", className: "remaining-failed" },
   UNATTENDED: { label: "Unattended", className: "remaining-unattended" },
 };
+
+const HISTORY_VIEWS = [
+  { key: "previous", label: "Previous semesters" },
+  { key: "current", label: "Current courses" },
+  { key: "remaining", label: "Remaining courses" },
+];
 
 function SectionHeader({ title, count, hours, suffix = "" }) {
   return (
@@ -38,8 +46,17 @@ export default function AcademicHistoryPage() {
   const { studentId } = useParams();
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const historyView = HISTORY_VIEWS.find(({ key }) => key === searchParams.get("view"))?.key ?? "previous";
+
+  const selectView = (param, value) => {
+    const next = new URLSearchParams(searchParams);
+    next.set(param, value);
+    setSearchParams(next, { replace: true });
+  };
 
   const [history, setHistory] = useState(null);
+  const [summaryOpen, setSummaryOpen] = useState(true);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
@@ -90,27 +107,76 @@ export default function AcademicHistoryPage() {
 
   const student = history?.student;
   const totals = history?.totals;
+  const completedTerms = history?.completedTerms ?? [];
+  const requestedTranscript = searchParams.get("transcript") ?? (searchParams.has("year") ? "year" : "full");
+  const selectedTerm = isStudent ? completedTerms.find(({ term }) => term.id === requestedTranscript) : null;
+  const transcriptView = selectedTerm ? requestedTranscript : requestedTranscript === "year" ? "year" : "full";
+  const transcriptOptions = [
+    { key: "full", label: "Full transcript" },
+    ...completedTerms.map(({ term }) => ({ key: term.id, label: termLabel(term) })),
+  ];
+  if (transcriptView === "year") {
+    transcriptOptions.push({ key: "year", label: searchParams.get("year") || "Academic year" });
+  }
 
-  return (
-    <div className="academic-history-page">
-    <AppPageShell
-      eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
-      title={student ? `${student.fullName}.` : isStudent ? "My academic history." : "Academic history."}
-      backTo={isStudent ? "/home" : "/advising/students"}
-      backLabel={isStudent ? "Home" : "Advising students"}
-      actions={
-        history ? (
-          <button
-            className="primary-button action-button download-button"
-            type="button"
-            onClick={handleDownload}
-            disabled={downloading}
-          >
-            {downloading ? "Preparing PDF..." : "Download PDF"} <span aria-hidden="true">↓</span>
-          </button>
-        ) : null
-      }
+  const downloadAction = history ? (
+    <button
+      className={isStudent ? "page-back-button coordinator-filter-toggle download-button" : "primary-button action-button download-button"}
+      aria-label={isStudent ? (downloading ? "Preparing PDF" : "Download as PDF") : undefined}
+      title={isStudent ? "Download as PDF" : undefined}
+      type="button"
+      onClick={handleDownload}
+      disabled={downloading}
     >
+      {isStudent ? (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+          strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" />
+        </svg>
+      ) : (
+        <>{downloading ? "Preparing PDF..." : "Download PDF"} <span aria-hidden="true">↓</span></>
+      )}
+    </button>
+  ) : null;
+
+  const summary = history ? (
+    <section className="admin-panel" aria-label="Academic summary">
+      <div className="detail-header summary-grid">
+        <div>
+          {/* Requirement 15: an advising student can view their assigned Advisor's full name and GUC email. */}
+          <p className="detail-label">Advisor</p>
+          <p className="detail-value">{student.advisor?.fullName || "Not assigned"}</p>
+          {student.advisor ? <p className="detail-sub">{student.advisor.email}</p> : null}
+        </div>
+        <div>
+          <p className="detail-label">Major</p>
+          <p className="detail-value">{student.major}</p>
+          <p className="detail-sub">{student.faculty}</p>
+        </div>
+        <div>
+          <p className="detail-label">GPA</p>
+          <p className="detail-value">{student.gpa.toFixed(2)}</p>
+          <p className="detail-sub">
+            {student.academicStanding === "PROBATION" ? "On probation" : "Good standing"}
+          </p>
+        </div>
+        <div>
+          <p className="detail-label">Completed hours</p>
+          <p className="detail-value">{formatHours(student.completedHours)}</p>
+          <p className="detail-sub">{totals.completedCourses} courses passed</p>
+        </div>
+        <div>
+          <p className="detail-label">Current semester</p>
+          <p className="detail-value">{student.currentSemester}</p>
+          <p className="detail-sub">{formatHours(totals.currentHours)} hours in progress</p>
+        </div>
+      </div>
+      {!isStudent && <p className="detail-note">{student.email}</p>}
+    </section>
+  ) : null;
+
+  const content = (
+    <>
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
       {downloadMessage.text ? (
         <p className={`feedback feedback-${downloadMessage.type}`} role="alert">{downloadMessage.text}</p>
@@ -119,53 +185,24 @@ export default function AcademicHistoryPage() {
 
       {history ? (
         <>
-          <section className="admin-panel">
-            <div className="detail-header summary-grid">
-              <div>
-                {/* Requirement 15: an advising student can view their assigned Advisor's full name and GUC email. */}
-                <p className="detail-label">Advisor</p>
-                <p className="detail-value">{student.advisor?.fullName || "Not assigned"}</p>
-                {student.advisor ? <p className="detail-sub">{student.advisor.email}</p> : null}
-              </div>
-              <div>
-                <p className="detail-label">Major</p>
-                <p className="detail-value">{student.major}</p>
-                <p className="detail-sub">{student.faculty}</p>
-              </div>
-              <div>
-                <p className="detail-label">GPA</p>
-                <p className="detail-value">{student.gpa.toFixed(2)}</p>
-                <p className="detail-sub">
-                  {student.academicStanding === "PROBATION" ? "On probation" : "Good standing"}
-                </p>
-              </div>
-              <div>
-                <p className="detail-label">Completed hours</p>
-                <p className="detail-value">{formatHours(student.completedHours)}</p>
-                <p className="detail-sub">{totals.completedCourses} courses passed</p>
-              </div>
-              <div>
-                <p className="detail-label">Current semester</p>
-                <p className="detail-value">{student.currentSemester}</p>
-                <p className="detail-sub">{formatHours(totals.currentHours)} hours in progress</p>
-              </div>
-            </div>
-            <p className="detail-note">{student.email}</p>
-          </section>
+          {!isStudent && summary}
 
-          <TranscriptByYear studentId={isStudent ? undefined : studentId} />
+          {(!isStudent || (historyView === "previous" && transcriptView === "year")) && (
+            <TranscriptByYear studentId={isStudent ? undefined : studentId} />
+          )}
 
-          <section className="admin-panel" aria-labelledby="completed-heading">
+          <section className="admin-panel" aria-labelledby="completed-heading"
+            hidden={isStudent && (historyView !== "previous" || transcriptView === "year")}>
             <SectionHeader
               title={<span id="completed-heading">Completed semesters</span>}
-              count={totals.completedCourses}
-              hours={totals.completedHours}
+              count={selectedTerm ? selectedTerm.courses.filter(({ status }) => status === "COMPLETED").length : totals.completedCourses}
+              hours={selectedTerm?.creditHours ?? totals.completedHours}
               suffix=" passed"
             />
             {history.completedTerms.length === 0 ? (
               <p className="admin-hint">No completed semesters on record yet.</p>
             ) : null}
-            {history.completedTerms.map((group) => (
+            {(selectedTerm ? [selectedTerm] : completedTerms).map((group) => (
               <div className="term-block" key={group.term.id}>
                 <h3 className="term-heading">
                   {termLabel(group.term)}
@@ -175,51 +212,53 @@ export default function AcademicHistoryPage() {
                       : `${formatHours(group.creditHours)} of ${formatHours(group.attemptedHours)} credit hours passed`}
                   </span>
                 </h3>
-                <table className="group-table history-table completed-table">
-                  <caption className="visually-hidden">Results, {termLabel(group.term)}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Code</th>
-                      <th scope="col">Course</th>
-                      <th scope="col">Type</th>
-                      <th scope="col">Attempt</th>
-                      <th scope="col" className="num">Hours</th>
-                      <th scope="col" className="num">Grade</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.courses.map((course) => (
-                      <tr key={course.recordId} className={course.status === "COMPLETED" ? undefined : "is-failed"}>
-                        <td className="mono">{course.code}</td>
-                        <td>{course.name}</td>
-                        <td>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</td>
-                        <td>
-                          {course.isRetake ? (
-                            <span className="attempt-badge retake-badge">Retake</span>
-                          ) : course.attemptType === "REGULAR" ? (
-                            ATTEMPT_LABELS.REGULAR
-                          ) : (
-                            <span className="attempt-badge">{ATTEMPT_LABELS[course.attemptType]}</span>
-                          )}
-                        </td>
-                        <td className="num">{formatHours(course.creditHours)}</td>
-                        <td className="num">
-                          <span
-                            className={`grade${course.status === "COMPLETED" ? "" : " grade-fail"}`}
-                            title={course.status === "UNATTENDED" ? "Unattended" : course.status === "FAILED" ? "Failed" : undefined}
-                          >
-                            {course.grade || "—"}
-                          </span>
-                        </td>
+                <div className="history-table-scroll">
+                  <table className="group-table history-table completed-table">
+                    <caption className="visually-hidden">Results, {termLabel(group.term)}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Code</th>
+                        <th scope="col">Course</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Attempt</th>
+                        <th scope="col" className="num">Hours</th>
+                        <th scope="col" className="num">Grade</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {group.courses.map((course) => (
+                        <tr key={course.recordId} className={course.status === "COMPLETED" ? undefined : "is-failed"}>
+                          <td className="mono">{course.code}</td>
+                          <td>{course.name}</td>
+                          <td>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</td>
+                          <td>
+                            {course.isRetake ? (
+                              <span className="attempt-badge retake-badge">Retake</span>
+                            ) : course.attemptType === "REGULAR" ? (
+                              ATTEMPT_LABELS.REGULAR
+                            ) : (
+                              <span className="attempt-badge">{ATTEMPT_LABELS[course.attemptType]}</span>
+                            )}
+                          </td>
+                          <td className="num">{formatHours(course.creditHours)}</td>
+                          <td className="num">
+                            <span
+                              className={`grade${course.status === "COMPLETED" ? "" : " grade-fail"}`}
+                              title={course.status === "UNATTENDED" ? "Unattended" : course.status === "FAILED" ? "Failed" : undefined}
+                            >
+                              {course.grade || "—"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ))}
           </section>
 
-          <section className="admin-panel" aria-labelledby="current-heading">
+          <section className="admin-panel" aria-labelledby="current-heading" hidden={isStudent && historyView !== "current"}>
             <SectionHeader
               title={<span id="current-heading">Current courses</span>}
               count={totals.currentCourses}
@@ -228,36 +267,38 @@ export default function AcademicHistoryPage() {
             {history.currentCourses.length === 0 ? (
               <p className="admin-hint">No courses in progress.</p>
             ) : (
-              <table className="group-table history-table current-table">
-                <caption className="visually-hidden">Current courses</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Code</th>
-                    <th scope="col">Course</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Term</th>
-                    <th scope="col" className="num">Hours</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.currentCourses.map((course) => (
-                    <tr key={course.recordId}>
-                      <td className="mono">{course.code}</td>
-                      <td>
-                        {course.name}
-                        {course.isRetake ? <span className="attempt-badge retake-badge inline-badge">Retake</span> : null}
-                      </td>
-                      <td>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</td>
-                      <td>{termLabel(course.term)}</td>
-                      <td className="num">{formatHours(course.creditHours)}</td>
+              <div className="history-table-scroll">
+                <table className="group-table history-table current-table">
+                  <caption className="visually-hidden">Current courses</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Code</th>
+                      <th scope="col">Course</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Term</th>
+                      <th scope="col" className="num">Hours</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {history.currentCourses.map((course) => (
+                      <tr key={course.recordId}>
+                        <td className="mono">{course.code}</td>
+                        <td>
+                          {course.name}
+                          {course.isRetake ? <span className="attempt-badge retake-badge inline-badge">Retake</span> : null}
+                        </td>
+                        <td>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</td>
+                        <td>{termLabel(course.term)}</td>
+                        <td className="num">{formatHours(course.creditHours)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
 
-          <section className="admin-panel" aria-labelledby="remaining-heading">
+          <section className="admin-panel" aria-labelledby="remaining-heading" hidden={isStudent && historyView !== "remaining"}>
             <SectionHeader
               title={<span id="remaining-heading">Remaining courses</span>}
               count={totals.remainingCourses}
@@ -266,76 +307,131 @@ export default function AcademicHistoryPage() {
             {history.remainingCourses.length === 0 ? (
               <p className="admin-hint">Every curriculum course has been completed or is in progress.</p>
             ) : (
-              <table className="group-table history-table remaining-table">
-                <caption className="visually-hidden">Remaining courses</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Code</th>
-                    <th scope="col">Course</th>
-                    <th scope="col" className="num">Hours</th>
-                    <th scope="col">Prerequisites</th>
-                    <th scope="col">Offered in</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.remainingCourses.map((course) => {
-                    const status = REMAINING_STATUS[course.status] || REMAINING_STATUS.NOT_TAKEN;
-                    return (
-                      <tr key={course.courseId}>
-                        <td className="mono">{course.code}</td>
-                        <td>
-                          {course.name}
-                          {course.recommendedSemester ? (
-                            <span className="cell-secondary">Semester {course.recommendedSemester}</span>
-                          ) : null}
-                        </td>
-                        <td className="num">{formatHours(course.creditHours)}</td>
-                        <td>
-                          {course.prerequisites.length === 0 ? (
-                            <span className="cell-muted">None</span>
-                          ) : (
-                            <ul className="prereq-list">
-                              {course.prerequisites.map((prerequisite) => (
-                                <li
-                                  key={prerequisite.code}
-                                  className={prerequisite.completed ? "is-met" : "is-missing"}
-                                  title={`${prerequisite.name} — ${prerequisite.completed ? "completed" : "not completed"}`}
-                                >
-                                  <span aria-hidden="true">{prerequisite.completed ? "✓" : "○"}</span>
-                                  {prerequisite.code}
-                                  <span className="visually-hidden">
-                                    {prerequisite.completed ? " (completed)" : " (not completed)"}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </td>
-                        <td>
-                          {course.offeringSeasons.length > 0
-                            ? course.offeringSeasons.map(seasonLabel).join(", ")
-                            : <span className="cell-muted">Not scheduled</span>}
-                        </td>
-                        <td>
-                          <span className={`status-badge ${status.className}`}>{status.label}</span>
-                          {course.lastAttempt ? (
-                            <span className="cell-secondary">
-                              {termLabel(course.lastAttempt.term)}
-                              {course.lastAttempt.grade ? ` · ${course.lastAttempt.grade}` : ""}
-                            </span>
-                          ) : null}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="history-table-scroll">
+                <table className="group-table history-table remaining-table">
+                  <caption className="visually-hidden">Remaining courses</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Code</th>
+                      <th scope="col">Course</th>
+                      <th scope="col" className="num">Hours</th>
+                      <th scope="col">Prerequisites</th>
+                      <th scope="col">Offered in</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.remainingCourses.map((course) => {
+                      const status = REMAINING_STATUS[course.status] || REMAINING_STATUS.NOT_TAKEN;
+                      return (
+                        <tr key={course.courseId}>
+                          <td className="mono">{course.code}</td>
+                          <td>
+                            {course.name}
+                            {course.recommendedSemester ? (
+                              <span className="cell-secondary">Semester {course.recommendedSemester}</span>
+                            ) : null}
+                          </td>
+                          <td className="num">{formatHours(course.creditHours)}</td>
+                          <td>
+                            {course.prerequisites.length === 0 ? (
+                              <span className="cell-muted">None</span>
+                            ) : (
+                              <ul className="prereq-list">
+                                {course.prerequisites.map((prerequisite) => (
+                                  <li
+                                    key={prerequisite.code}
+                                    className={prerequisite.completed ? "is-met" : "is-missing"}
+                                    title={`${prerequisite.name} — ${prerequisite.completed ? "completed" : "not completed"}`}
+                                  >
+                                    <span aria-hidden="true">{prerequisite.completed ? "✓" : "○"}</span>
+                                    {prerequisite.code}
+                                    <span className="visually-hidden">
+                                      {prerequisite.completed ? " (completed)" : " (not completed)"}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </td>
+                          <td>
+                            {course.offeringSeasons.length > 0
+                              ? course.offeringSeasons.map(seasonLabel).join(", ")
+                              : <span className="cell-muted">Not scheduled</span>}
+                          </td>
+                          <td>
+                            <span className={`status-badge ${status.className}`}>{status.label}</span>
+                            {course.lastAttempt ? (
+                              <span className="cell-secondary">
+                                {termLabel(course.lastAttempt.term)}
+                                {course.lastAttempt.grade ? ` · ${course.lastAttempt.grade}` : ""}
+                              </span>
+                            ) : null}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </>
       ) : null}
-    </AppPageShell>
+    </>
+  );
+
+  return (
+    <div className={`academic-history-page${isStudent ? " academic-history-student" : ""}`}>
+      {isStudent ? (
+        <AdvisingDirectoryLayout
+          title="Academic History"
+          busy={loading}
+          headerStudentCount={student && `${student.fullName} · ${student.studentId}`}
+          headerLeading={history && (
+            <button type="button" className="coordinator-directory-summary-toggle"
+              aria-expanded={summaryOpen} aria-controls="academic-history-summary"
+              onClick={() => setSummaryOpen((open) => !open)}>
+              Summary
+              <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m5 5 14 14M9 19h10V9" />
+              </svg>
+            </button>
+          )}
+          headerSummary={history && (
+            <div className="coordinator-directory-summary-cards" id="academic-history-summary" aria-hidden={!summaryOpen} inert={!summaryOpen}>
+              <div className="coordinator-directory-summary-clip">
+                <div className="coordinator-directory-summary-content">{summary}</div>
+              </div>
+            </div>
+          )}
+          headerAction={history && (
+            <div className="pending-work-header-actions academic-history-header-actions">
+              <div className="pending-work-table-controls" role="group" aria-label="Academic history views">
+                <DashboardMenu label="View" options={HISTORY_VIEWS} selected={historyView}
+                  name="academic-history-menu" onSelect={(key) => selectView("view", key)} />
+                {historyView === "previous" && (
+                  <DashboardMenu label="Transcript" options={transcriptOptions} selected={transcriptView}
+                    name="academic-history-menu" onSelect={(key) => selectView("transcript", key)} />
+                )}
+              </div>
+              {downloadAction}
+            </div>
+          )}
+        >
+          <div className="pending-work-content academic-history-content">{content}</div>
+        </AdvisingDirectoryLayout>
+      ) : (
+        <AppPageShell
+          eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
+          title={student ? `${student.fullName}.` : "Academic history."}
+          backTo="/advising/students"
+          actions={downloadAction}
+        >
+          {content}
+        </AppPageShell>
+      )}
     </div>
   );
 }
