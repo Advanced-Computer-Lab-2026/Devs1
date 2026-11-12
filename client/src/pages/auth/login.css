@@ -1,28 +1,40 @@
 .app-root:has(.auth-shell.login-shell) {
   --bg: var(--ui-bg);
   --login-frame-spacing: clamp(12px, 3vw, 48px);
-  position: relative;
-  isolation: isolate;
   min-height: 100svh;
   padding: var(--login-frame-spacing);
-  overflow: clip;
   background: var(--bg);
 }
 
-.app-root:has(.auth-shell.login-shell)::before {
+.login-visual::before,
+.login-visual::after {
   content: "";
   position: absolute;
-  inset: 0;
-  z-index: -1;
+  inset: -40%;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 36% 42% at 50% 50%, color-mix(in srgb, var(--ui-accent) 40%, transparent), transparent 100%);
-  animation: login-gradient-drift 8s ease-in-out infinite alternate;
 }
 
-@keyframes login-gradient-drift {
-  from { transform: translate(-32%, -24%); }
-  to { transform: translate(30%, 24%); }
+.login-visual::before {
+  z-index: -1;
+  background: radial-gradient(
+    ellipse 35% 36% at 43% 44%,
+    color-mix(in srgb, var(--ui-accent) 47%, transparent),
+    rgb(199 228 242 / 54%) 65%,
+    transparent 100%
+  );
+  transform: var(--login-teal-transform, translate(-13%, -9%) rotate(-10deg) scale(1));
+  transition: transform 4.9s ease-in-out;
+}
+
+.login-visual::after {
+  z-index: -2;
+  background: radial-gradient(
+    ellipse 28% 31% at 61% 59%,
+    rgb(199 228 242 / 58%),
+    transparent 100%
+  );
+  transform: var(--login-blue-transform, translate(10%, 7%) rotate(12deg) scale(1));
+  transition: transform 6.5s ease-in-out;
 }
 
 .auth-shell.login-shell {
@@ -46,11 +58,23 @@
 }
 
 .login-visual {
+  --login-visual-padding: clamp(24px, 4vw, 64px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: clamp(24px, 4vw, 64px);
+  padding: var(--login-visual-padding);
   color: var(--ui-text);
   background: color-mix(in srgb, var(--ui-panel) 28%, transparent);
+}
+
+.login-panel-logo {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-start: 16px;
+  width: clamp(24px, 2.5vw, 34px);
+  height: auto;
 }
 
 .login-visual-copy {
@@ -133,7 +157,7 @@
 }
 
 .login-shell .auth-form .primary-button {
-  width: 92%;
+  width: 100%;
   justify-self: center;
   justify-content: center;
   gap: 8px;
@@ -175,8 +199,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-root:has(.auth-shell.login-shell)::before {
-    animation: none;
+  .login-visual::before,
+  .login-visual::after {
+    transform: none;
+    transition: none;
   }
 
   .login-shell .auth-form .primary-button,

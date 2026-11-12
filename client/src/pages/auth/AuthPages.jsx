@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   getApiErrorMessage,
@@ -8,6 +8,7 @@ import {
 import { useAuth } from "../../context/useAuth";
 import BrandMark from "../../components/BrandMark";
 import HistoryBackLink from "../../components/HistoryBackLink";
+import loginLogo from "../../assets/login-logo.png";
 import "./login.css";
 
 const loginPhrases = [
@@ -19,10 +20,41 @@ const loginPhrases = [
 ];
 
 function AuthLayout({ children, title, description, backTo, login = false }) {
+  const visualRef = useRef(null);
+
+  useEffect(() => {
+    const background = visualRef.current;
+    if (!background) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const randomGlowTransform = () => {
+      const x = Math.random() * 36 - 18;
+      const y = Math.random() * 26 - 13;
+      const angle = Math.random() * 42 - 21;
+      const scale = 0.9 + Math.random() * 0.22;
+      return `translate(${x}%, ${y}%) rotate(${angle}deg) scale(${scale})`;
+    };
+    const moveGlow = () => {
+      if (reducedMotion.matches) return;
+      background.style.setProperty("--login-teal-transform", randomGlowTransform());
+      background.style.setProperty("--login-blue-transform", randomGlowTransform());
+    };
+
+    const firstMove = window.setTimeout(moveGlow, 100);
+    const drift = window.setInterval(moveGlow, 5000);
+    return () => {
+      window.clearTimeout(firstMove);
+      window.clearInterval(drift);
+      background.style.removeProperty("--login-teal-transform");
+      background.style.removeProperty("--login-blue-transform");
+    };
+  }, [login]);
+
   return (
     <main className={login ? "auth-shell login-shell" : "auth-shell"}>
       {login ? (
-        <section className="login-visual" aria-label="University Schedule Management System">
+        <section ref={visualRef} className="login-visual" aria-label="University Schedule Management System">
+          <img className="login-panel-logo" src={loginLogo} alt="1DEVS" />
           <div className="login-visual-copy" aria-hidden="true">
             <p>Make progress.</p>
             <div className="login-phrases">
