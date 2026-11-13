@@ -3,6 +3,10 @@ const CourseOffering = require("../models/CourseOffering");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const Schedule = require("../models/Schedule");
 const AcademicRecord = require("../models/AcademicRecord");
+const Student = require("../models/Student");
+const Advisor = require("../models/Advisor");
+const AdvisorAssignment = require("../models/AdvisorAssignment");
+const { notifyAffectedUsers } = require("./notificationService");
 
 const createAcademicTerm = async (termData) => {
   const existingTerm = await AcademicTerm.findOne({
@@ -86,7 +90,26 @@ const updateAcademicTerm = async (termId, updateData) => {
   }
 
   Object.assign(current, updateData);
+  const changed = current.isModified();
   await current.save();
+  if (changed) try {
+    const [scheduled, recorded] = await Promise.all([
+      Schedule.find({ academicTerm: termId }).distinct("student"),
+      AcademicRecord.find({ academicTerm: termId }).distinct("student"),
+    ]);
+    const studentIds = [...new Set([...scheduled, ...recorded].map(String))];
+    if (studentIds.length) {
+      const [students, assignments] = await Promise.all([
+        Student.find({ _id: { $in: studentIds } }).select("user").lean(),
+        AdvisorAssignment.find({ student: { $in: studentIds }, status: "ACTIVE" }).select("advisor").lean(),
+      ]);
+      const advisors = assignments.length ? await Advisor.find({ _id: { $in: assignments.map((item) => item.advisor) } }).select("user").lean() : [];
+      await notifyAffectedUsers({ recipientUserIds: [...students.map((student) => student.user), ...advisors.map((advisor) => advisor.user)],
+        type: "LINKED_ACADEMIC_TERM_UPDATED", title: "Academic term updated",
+        message: `Dates or details for ${current.season} ${current.academicYear} were updated.`,
+        relatedEntity: { entityType: "AcademicTerm", entityId: current._id } });
+    }
+  } catch (error) { console.error("Failed to announce linked term update:", error); }
   return current;
 };
 

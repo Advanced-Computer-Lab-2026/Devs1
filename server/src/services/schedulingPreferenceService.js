@@ -1,6 +1,9 @@
 const Student = require("../models/Student");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const AcademicTerm = require("../models/AcademicTerm");
+const AdvisorAssignment = require("../models/AdvisorAssignment");
+const Advisor = require("../models/Advisor");
+const { notifyAffectedUsers } = require("./notificationService");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { getDeadlineStatus } = require("./deadlineService");
 
@@ -185,6 +188,18 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
   }
 
   await prefRecord.save();
+
+  try {
+    const assignment = await AdvisorAssignment.findOne({ student: student._id, status: "ACTIVE" }).select("advisor").lean();
+    const advisor = assignment ? await Advisor.findById(assignment.advisor).select("user").lean() : null;
+    await notifyAffectedUsers({ actorUserId: viewer.id,
+      recipientUserIds: [student.user?._id || student.user, advisor?.user],
+      type: "SCHEDULING_PREFERENCES_UPDATED", title: "Scheduling preferences updated",
+      message: `Scheduling preferences for student ${student.studentId} were updated.`,
+      relatedEntity: { entityType: "SchedulingPreference", entityId: prefRecord._id } });
+  } catch (error) {
+    console.error("Failed to announce scheduling preference change:", error);
+  }
 
   return {
     studentId: String(student._id),

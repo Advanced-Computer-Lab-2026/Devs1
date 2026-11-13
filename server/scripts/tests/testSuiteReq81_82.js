@@ -13,6 +13,7 @@ const { createSlotChangeRequest, decideSlotChangeRequest } = require("../../src/
 const { processAdvisingSchedule } = require("../../src/services/advisingScheduleProcessingService");
 const MandatoryCourseRemovalRequest = require("../../src/models/MandatoryCourseRemovalRequest");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
+const Notification = require("../../src/models/Notification");
 
 const { Schedule, Advisor, SlotChangeRequest, CourseOffering } = models;
 const STUDENT = "61-00001";
@@ -72,6 +73,10 @@ const base = `/api/advising-students/${STUDENT}/schedule`;
       assert.equal(saved.entries[0].lectureGroupNumber, 1, "entries unchanged");
       assert.deepEqual(await CourseOffering.find().lean(), before, "seat counts unchanged");
       assert.equal((await Schedule.findById(f.schedules.sch2._id).lean()).status, "READY_FOR_STUDENT_REVIEW", "other student untouched");
+      assert.equal(await Notification.countDocuments({ recipient: f.viewers.advisor.id, type: "ADVISEE_SCHEDULE_PROCESSED",
+        "relatedEntity.entityId": saved._id }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: f.viewers.coordinator.id, type: "ADVISEE_SCHEDULE_PROCESSED",
+        "relatedEntity.entityId": saved._id }), 0);
     });
 
     await test("after processing the student can view and download the final schedule", async () => {
@@ -316,6 +321,8 @@ const base = `/api/advising-students/${STUDENT}/schedule`;
       assert.equal(saved.version, 3);
       assert.equal(String(saved.lastUpdatedBy), f.viewers.advisor.id);
       assert.equal(res.body.schedule.reopenReason, "Student failed a prerequisite in the makeup exam.");
+      assert.equal(await Notification.countDocuments({ recipient: f.viewers.advisor.id, type: "ADVISEE_SCHEDULE_REOPENED",
+        "relatedEntity.entityId": saved._id }), 0);
     });
 
     await test("the reopened schedule is hidden from the student, including download", async () => {

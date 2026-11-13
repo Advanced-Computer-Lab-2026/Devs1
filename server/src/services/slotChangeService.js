@@ -12,7 +12,19 @@ const {
   notifyAdvisorOnSlotChangeSubmission,
   notifyAdvisorOnSlotChangeWithdrawal,
   notifyStudentOnSlotChangeDecision,
+  notifyAffectedUsers,
 } = require("./notificationService");
+
+const announceSlotDecisionToAdvisor = async (viewer, request) => {
+  try {
+    const assignment = await AdvisorAssignment.findOne({ student: request.student, status: "ACTIVE" }).select("advisor").lean();
+    const advisor = assignment ? await Advisor.findById(assignment.advisor).select("user").lean() : null;
+    await notifyAffectedUsers({ actorUserId: viewer.id, recipientUserIds: [advisor?.user],
+      type: "SLOT_CHANGE_DECIDED_ADVISOR", title: "Slot-change request decided",
+      message: `A slot-change request for your assigned student was ${request.status.toLowerCase()}.`,
+      relatedEntity: { entityType: "SlotChangeRequest", entityId: request._id } });
+  } catch (error) { console.error("Failed to announce slot-change decision to advisor:", error); }
+};
 const { verifyAdvisingDeadline } = require("./deadlineService");
 
 class SlotChangeError extends Error {
@@ -666,6 +678,8 @@ const decideSlotChangeRequest = async (viewer, requestId, body) => {
       console.error("Failed to notify student on slot-change decision:", notifErr);
     }
 
+    await announceSlotDecisionToAdvisor(viewer, updated);
+
     return { message: "Slot-change request rejected successfully.", request: decisionResult(updated) };
   }
 
@@ -785,6 +799,7 @@ const decideSlotChangeRequest = async (viewer, requestId, body) => {
     } catch (notifErr) {
       console.error("Failed to notify student on slot-change decision:", notifErr);
     }
+    await announceSlotDecisionToAdvisor(viewer, approved);
   }
 
   return { message: "Slot-change request approved successfully.", request: decisionResult(approved) };

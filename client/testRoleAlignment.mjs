@@ -131,7 +131,7 @@ try {
       assert.equal(await page.locator('.standard-student-content .admin-action-card').count(), 4);
       assert.equal(await page.locator('.standard-student-content a[href="/my/schedule"]').getAttribute('href'), '/my/schedule');
       await page.locator('.standard-student-bell').click();
-      await page.getByRole('heading', { name: 'Notifications.' }).waitFor();
+      await page.getByRole('heading', { name: 'Notifications' }).waitFor();
       await page.locator('.page-back-button').click();
       await page.waitForURL('**/home');
       await page.goto(new URL('/my/profile', url).href);
