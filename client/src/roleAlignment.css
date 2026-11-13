@@ -58,164 +58,13 @@
   text-transform: capitalize;
 }
 
-/* Normal student home: keep the same destinations and controls in a clear grid. */
-.standard-student-home .standard-student-header {
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.standard-student-header .home-brand {
-  margin-right: auto;
-  order: -1;
-}
-
-.standard-student-header .logout-button {
-  order: 2;
-  width: auto;
-  min-height: 42px;
-  padding: 8px 16px;
-  border-radius: 22px;
-  box-shadow: none;
-}
-
-.standard-student-bell {
-  position: relative;
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--ui-panel);
-  color: var(--ui-soft);
-  font-size: 20px;
-  text-decoration: none;
-  box-shadow: var(--advisor-card-shadow);
-}
-
-.standard-student-bell svg {
-  display: block;
-}
-
-.standard-student-bell:hover {
-  color: var(--ui-accent);
-  background: var(--ui-accent-soft);
-}
-
-.standard-student-bell-count {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  border: 2px solid var(--ui-panel);
-  border-radius: 999px;
-  background: #b42318;
-  color: #fff;
-  font: 700 11px/16px "DM Sans", system-ui, sans-serif;
-  text-align: center;
-}
-
-.standard-student-content {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: start;
-  column-gap: clamp(12px, 2vw, 24px);
-  row-gap: 12px;
-  width: min(1240px, calc(100% - 56px));
-  padding-block: clamp(28px, 5vw, 64px) 72px;
-}
-
-.standard-student-content > .kicker {
-  grid-column: 1;
-  align-self: end;
+/* Normal student pages fill the viewport while keeping their rounded frame. */
+.app-root[data-normal-student] .home-shell {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
-  text-align: left;
-}
-
-.standard-student-content > h1 {
-  grid-column: 1;
-  margin: 0;
-  font-size: clamp(32px, 4vw, 52px);
-  line-height: 1.1;
-  text-align: left;
-}
-
-.standard-student-content > .home-intro {
-  grid-column: 1;
-  align-self: start;
-  margin: 0 0 18px;
-  font: 15px/1.6 "DM Sans", system-ui, sans-serif;
-  text-align: left;
-}
-
-.standard-student-content > .identity-card {
-  grid-column: 2;
-  grid-row: 1 / 4;
-  align-self: stretch;
-  margin: 0 0 18px;
-  padding: clamp(20px, 3vw, 38px);
-  gap: 18px;
-}
-
-.standard-student-content .avatar {
-  flex: none;
-  width: 58px;
-  height: 58px;
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent);
-  font: 700 23px "DM Sans", system-ui, sans-serif;
-}
-
-.standard-student-content .identity-name {
-  color: var(--ui-text);
-  font: 700 17px "DM Sans", system-ui, sans-serif;
-}
-
-.standard-student-content .identity-email {
-  color: var(--ui-muted);
-  font: 13px "DM Sans", system-ui, sans-serif;
-  overflow-wrap: anywhere;
-}
-
-.standard-student-content > .admin-action-card {
-  min-height: 142px;
-  margin: 0;
-  padding: clamp(18px, 2vw, 28px);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.standard-student-content .admin-action-card h3 {
-  margin: 0 0 8px;
-  color: var(--ui-text);
-  font-size: 19px;
-  letter-spacing: -.025em;
-}
-
-.standard-student-content .admin-action-card p {
-  margin: 0;
-  color: var(--ui-soft);
-  font: 13px/1.5 "DM Sans", system-ui, sans-serif;
-}
-
-.standard-student-content .admin-nav-button {
-  flex: none;
-  align-self: flex-end;
-  min-height: 40px;
-  padding: 9px 12px;
-  border-radius: 22px;
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent);
-  box-shadow: none;
-  white-space: nowrap;
-}
-
-.standard-student-content .admin-nav-button:hover {
-  background: var(--ui-accent);
-  color: #fff;
+  border: 0;
 }
 
 /* The advising student dashboard already uses the reference card composition. */
@@ -448,47 +297,11 @@
   .admin-home-page:not(.advisor-home-page) .quick-action {
     margin-top: 8px;
   }
-
-  .standard-student-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 8px;
-  }
-
-  .standard-student-header .home-brand,
-  .standard-student-header .logout-button {
-    margin: 0;
-  }
-
-  .standard-student-header .logout-button {
-    order: 0;
-  }
-
-  .standard-student-content {
-    grid-template-columns: minmax(0, 1fr);
-    width: min(100% - 32px, 640px);
-  }
-
-  .standard-student-content > :is(.kicker, h1, .home-intro, .identity-card) {
-    grid-column: 1;
-  }
-
-  .standard-student-content > .identity-card {
-    grid-row: auto;
-    margin: 0 0 12px;
-  }
-
-  .standard-student-content > .admin-action-card {
-    min-height: 0;
-  }
 }
 
 @media (max-width: 480px) {
-  .home-shell { width: 100%; margin: 0; border-radius: 0; }
-  .standard-student-header .home-brand > span:last-child { display: none; }
-  .standard-student-header .logout-button { padding-inline: 10px; }
-  .standard-student-content > .admin-action-card { flex-direction: column; }
-  .standard-student-content .admin-nav-button { align-self: flex-start; }
+  .home-shell { width: 100%; margin: 0; }
+  .home-shell:not(:where([data-normal-student] .home-shell)) { border-radius: 0; }
 }
 
 @media (max-height: 760px) {
@@ -718,6 +531,15 @@
 }
 
 /* Shared admin and student detail pages inherit the same board hierarchy. */
+:root[data-theme="light"] .app-root[data-normal-student] .course-catalogue-page {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  border: 0;
+  border-radius: 28px;
+}
+
 .home-shell:is([data-role="student"], [data-role="administrator"]) .admin-content {
   width: min(1400px, calc(100% - 48px));
   padding: clamp(20px, 3vw, 40px) 0 72px;

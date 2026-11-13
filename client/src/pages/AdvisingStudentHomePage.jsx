@@ -4,7 +4,7 @@ import api from "../api/axios";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
 import { getStudentSchedule } from "../api/scheduleApi";
 import { termLabel } from "./advisingFormat";
-import { DAYS, SLOT_TIME_PAIRS, statusLabel } from "./courseOfferingConstants";
+import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import "./advisingStudentHome.css";
 
 const scheduleLinks = [
@@ -25,7 +25,6 @@ const paymentLinks = [
 const notificationsPath = "/notifications";
 const forwardArrow = "M5 12h14m-5-5 5 5-5 5";
 const profilePath = "/my/profile";
-const slotLabels = ["1st", "2nd", "3rd", "4th", "5th"];
 const shortcuts = [
   ["Home", "/home", "m4 11 8-7 8 7v7a2 2 0 0 1-2 2h-3v-6H9v6H6a2 2 0 0 1-2-2Z"],
   ...scheduleLinks,
@@ -58,67 +57,6 @@ function ActionPanel({ id, title, links, children }) {
       </ul>
       {children}
     </section>
-  );
-}
-
-function WeeklyTimetable({ activities }) {
-  const cells = new Map();
-  const otherActivities = [];
-  for (const activity of activities) {
-    const day = activity.dayName.toUpperCase();
-    const slot = SLOT_TIME_PAIRS.findIndex(({ start }) => start === activity.startTime);
-    if (slot === -1 || !DAYS.includes(day)) {
-      otherActivities.push(activity);
-      continue;
-    }
-    const cell = `${day}-${slot}`;
-    if (!cells.has(cell)) cells.set(cell, []);
-    cells.get(cell).push(activity);
-  }
-
-  return (
-    <>
-      <div className="student-home-table-scroll" tabIndex={0} role="region" aria-label="Weekly timetable">
-        <table className="student-home-timetable" aria-label="Classes by weekday and slot">
-          <thead>
-            <tr>
-              <th scope="col">Slot</th>
-              {DAYS.map((day) => (
-                <th key={day} scope="col"><abbr title={statusLabel(day)}>{statusLabel(day).slice(0, 3)}</abbr></th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {SLOT_TIME_PAIRS.map(({ start }, slot) => (
-              <tr key={start}>
-                <th scope="row">{slotLabels[slot]}<small>{start}</small></th>
-                {DAYS.map((day) => (
-                  <td key={day}>
-                    {cells.get(`${day}-${slot}`)?.map((activity, index) => (
-                      <div className="student-home-class" key={index} title={activity.courseName}>
-                        <strong>{activity.courseCode}</strong>
-                        <small>{statusLabel(activity.type)}{activity.frequency === "BIWEEKLY" && " · Biweekly"}</small>
-                        {activity.room && <small>{activity.room}</small>}
-                      </div>
-                    ))}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {otherActivities.length > 0 && (
-        <div className="student-home-other-times">
-          <h3>Activities outside standard slots</h3>
-          <ul>
-            {otherActivities.map((activity, index) => (
-              <li key={index}>{activity.courseCode} · {activity.dayName} · {activity.startTime}–{activity.endTime}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </>
   );
 }
 
@@ -201,7 +139,7 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
                 <h2 id="student-home-week-heading">Weekly Schedule</h2>
                 <Link to="/my/schedule">Full schedule <span aria-hidden="true">→</span></Link>
               </div>
-              <WeeklyTimetable activities={schedule.weeklyActivities} />
+              <StudentWeeklyTimetable activities={schedule.weeklyActivities} />
             </section>
           )}
           <section className="student-home-panel student-home-notifications" aria-labelledby="student-home-notifications-heading">
