@@ -1,0 +1,10 @@
+# Ignore application folders
+/client/
+/server/
+
+# Ignore installed dependencies
+node_modules/
+
+# Ignore environment variables
+.env
+.env.*
