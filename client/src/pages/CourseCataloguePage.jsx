@@ -1008,7 +1008,7 @@ export default function CourseCataloguePage() {
       {/* Search & Filter Controls */}
       <section className="catalogue-controls-card">
         <div className="search-bar-wrap">
-          <span className="search-icon" aria-hidden="true">🔍</span>
+          <span className="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></span>
           <input
             type="text"
             placeholder="Search by course code or title (e.g., CSEN 501, Data Base)..."

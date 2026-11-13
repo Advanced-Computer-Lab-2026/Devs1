@@ -294,11 +294,11 @@ export default function AdminHomePage() {
               </p>
               <div className="weekly-streak">
                 <div className="streak-icon">
-                  <Icon name="spark" />
+                  <Icon name="home" />
                 </div>
                 <div>
-                  <strong>System active</strong>
-                  <span>All services running</span>
+                  <strong>Administration workspace</strong>
+                  <span>Courses, terms, schedules and student records</span>
                 </div>
               </div>
             </div>
@@ -334,11 +334,7 @@ export default function AdminHomePage() {
                 </div>
               </div>
             </div>
-            <div className="empty-space-assessment-right">
-              <button className="search-button" aria-label="Search">
-                <Icon name="search" />
-              </button>
-            </div>
+            <div className="empty-space-assessment-right" aria-hidden="true" />
           </div>
 
           <div className="assessment-header">
@@ -353,7 +349,6 @@ export default function AdminHomePage() {
               <span className="featured-icon">
                 <Icon name="target" />
               </span>
-              <span className="status-pill">ACTIVE</span>
               <button
                 aria-label="Open course offerings"
                 onClick={() => navigate("/admin/course-offerings")}
@@ -367,15 +362,6 @@ export default function AdminHomePage() {
               <p>
                 Create, edit, and publish course offerings for current and upcoming academic terms.
               </p>
-            </div>
-            <div className="featured-progress">
-              <div>
-                <span>Platform ready</span>
-                <strong>100%</strong>
-              </div>
-              <div className="progress-track">
-                <i style={{ width: "100%" }} />
-              </div>
             </div>
           </article>
 
@@ -398,13 +384,6 @@ export default function AdminHomePage() {
                 <strong>Academic Terms</strong>
                 <small>Terms & deadlines</small>
               </span>
-              <span className="row-progress">
-                <i style={{ width: "100%" }} />
-              </span>
-              <span className="row-due">
-                <small>Status</small>
-                <strong>Active</strong>
-              </span>
               <Icon name="chevron" />
             </button>
             <button
@@ -417,13 +396,6 @@ export default function AdminHomePage() {
               <span className="row-copy">
                 <strong>Student Directory</strong>
                 <small>All students</small>
-              </span>
-              <span className="row-progress">
-                <i style={{ width: "75%" }} />
-              </span>
-              <span className="row-due">
-                <small>Status</small>
-                <strong>Active</strong>
               </span>
               <Icon name="chevron" />
             </button>
@@ -438,13 +410,6 @@ export default function AdminHomePage() {
                 <strong>Course Catalogue</strong>
                 <small>All courses</small>
               </span>
-              <span className="row-progress">
-                <i style={{ width: "60%" }} />
-              </span>
-              <span className="row-due">
-                <small>Status</small>
-                <strong>Active</strong>
-              </span>
               <Icon name="chevron" />
             </button>
           </div>
@@ -457,11 +422,8 @@ export default function AdminHomePage() {
               <div className="calendar-empty" aria-hidden="true">
                 <div className="section-heading">
                   <div>
-                    <h1>Upcoming</h1>
+                    <h1>This week</h1>
                   </div>
-                  <button aria-label="Open calendar">
-                    <Icon name="calendar" />
-                  </button>
                 </div>
               </div>
               <div className="profile-notch-wrapper">
@@ -600,22 +562,7 @@ export default function AdminHomePage() {
                   </span>
                 ))}
               </div>
-              <div className="due-item">
-                <i />
-                <div>
-                  <strong>Course Offerings</strong>
-                  <span>Review pending · Today</span>
-                </div>
-                <Icon name="chevron" />
-              </div>
-              <div className="due-item muted">
-                <i />
-                <div>
-                  <strong>Term Configuration</strong>
-                  <span>Upcoming deadlines</span>
-                </div>
-                <Icon name="chevron" />
-              </div>
+              <p className="calendar-note">See Academic Terms for configured dates and deadlines.</p>
             </div>
           </div>
         </section>
@@ -650,44 +597,11 @@ export default function AdminHomePage() {
         <section className="insights-panel panel">
           <div className="section-heading">
             <div>
-              <span className="kicker">SYSTEM STATUS</span>
-              <h1>Overview</h1>
-            </div>
-            <span className="score">
-              <Icon name="check" size={20} />
-            </span>
-          </div>
-          <div className="skill-orbit">
-            <div className="orbit-ring">
-              <span>
-                <strong>OK</strong>
-                <small>all systems</small>
-              </span>
+              <span className="kicker">ADMINISTRATION</span>
+              <h1>Workspace</h1>
             </div>
           </div>
-          <div className="skill-bars">
-            <div>
-              <span>Offerings</span>
-              <i>
-                <b style={{ width: "88%" }} />
-              </i>
-              <strong>88</strong>
-            </div>
-            <div>
-              <span>Terms</span>
-              <i>
-                <b style={{ width: "76%" }} />
-              </i>
-              <strong>76</strong>
-            </div>
-            <div>
-              <span>Students</span>
-              <i>
-                <b style={{ width: "81%" }} />
-              </i>
-              <strong>81</strong>
-            </div>
-          </div>
+          <p className="insights-note">Open course offerings, academic terms and student records from the sections on this page.</p>
           <button
             className="insight-link"
             onClick={() => navigate("/admin/course-offerings")}

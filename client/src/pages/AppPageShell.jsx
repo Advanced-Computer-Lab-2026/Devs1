@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
 import HistoryBackLink from "../components/HistoryBackLink";
 import "./courseOffering.css";
 import "./advising.css";
@@ -10,8 +11,9 @@ function BrandMark() {
 // Page frame for any signed-in role. Every page gets an explicit back link so
 // navigation never depends on the browser's back button.
 export default function AppPageShell({ eyebrow, title, description, backTo, actions, wide = false, children }) {
+  const { user } = useAuth();
   return (
-    <main className="home-shell">
+    <main className="home-shell" data-role={user?.role?.toLowerCase()}>
       <header className="home-header">
         <HistoryBackLink className="page-back-button" to={backTo || "/home"}>
           <span aria-hidden="true">←</span>Back
@@ -22,14 +24,16 @@ export default function AppPageShell({ eyebrow, title, description, backTo, acti
         </Link>
       </header>
       <section className={`admin-content${wide ? " is-wide" : ""}`}>
-        <div className="page-heading">
-          <div>
-            <p className="kicker">{eyebrow}</p>
-            <h1 className="admin-title">{title}</h1>
+        <div className="workspace-heading">
+          <div className="page-heading">
+            <div>
+              <p className="kicker">{eyebrow}</p>
+              <h1 className="admin-title">{title}</h1>
+            </div>
+            {actions ? <div className="page-heading-actions">{actions}</div> : null}
           </div>
-          {actions ? <div className="page-heading-actions">{actions}</div> : null}
+          {description ? <p className="page-description">{description}</p> : null}
         </div>
-        {description ? <p className="page-description">{description}</p> : null}
         {children}
       </section>
     </main>

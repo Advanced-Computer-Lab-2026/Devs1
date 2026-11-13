@@ -56,22 +56,22 @@ export default function HomePage() {
   if (isCoordinator) return <CoordinatorHomePage newNotificationCount={newNotificationCount} />;
 
   return (
-    <main className="home-shell">
-      <header className="home-header">
+    <main className="home-shell standard-student-home">
+      <header className="home-header standard-student-header">
         <button className={`primary-button logout-button${loading ? " loading-button" : ""}`} type="button" onClick={handleLogout} disabled={loading}>
           <span aria-hidden="true">←</span>{loading ? "Logging out..." : "Log out"}
         </button>
-        <Link to="/notifications" aria-label={`${newNotificationCount} new notifications`} style={{ position: "relative", fontSize: "1.5rem", textDecoration: "none" }}>
-          <span aria-hidden="true">🔔</span>
-          {newNotificationCount > 0 ? <span style={{ position: "absolute", top: "-0.55rem", right: "-0.75rem", minWidth: "1.25rem", height: "1.25rem", padding: "0 0.25rem", borderRadius: "999px", background: "#b42318", color: "white", fontSize: "0.75rem", lineHeight: "1.25rem", textAlign: "center" }}>{newNotificationCount > 99 ? "99+" : newNotificationCount}</span> : null}
+        <Link className="standard-student-bell" to="/notifications" aria-label={`${newNotificationCount} new notifications`}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>
+          {newNotificationCount > 0 ? <span className="standard-student-bell-count">{newNotificationCount > 99 ? "99+" : newNotificationCount}</span> : null}
         </Link>
-        <Link className="home-brand" to="/home">
+        <Link className="home-brand" to="/home" aria-label="Home">
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>
         </Link>
       </header>
 
-      <section className="home-content">
+      <section className="home-content standard-student-content">
         <p className="kicker">YOUR CAMPUS AT A GLANCE</p>
         <h1>Welcome, {user.fullName.split(" ")[0]}.</h1>
         <p className="home-intro">Your account is ready. More of your university workspace will appear here as you move through the system.</p>
