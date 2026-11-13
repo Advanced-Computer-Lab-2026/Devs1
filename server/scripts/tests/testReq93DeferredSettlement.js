@@ -16,6 +16,7 @@ const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const FinancialRecord = require("../../src/models/FinancialRecord");
 const Installment = require("../../src/models/Installment");
 const WalletTransaction = require("../../src/models/WalletTransaction");
+const Notification = require("../../src/models/Notification");
 const { activatedExtraHoursByCourse } = require("../../src/services/advisingStudentService");
 const { findProcessingBlockers } = require("../../src/services/advisingScheduleProcessingService");
 const { availableFinancialActions } = require("../../src/services/financialAdjustmentRules");
@@ -128,6 +129,8 @@ const create = (Model, input) => new Model(input).save();
       assert.equal((await call(otherUser, confirmPath(pendingPayNowRequest._id), { method: "POST" })).status, 409);
       assert.equal(await FinancialRecord.countDocuments({ extraHoursRequest: request._id }), 0);
       assert.equal((await ExtraHoursRequest.findById(request._id)).settlementStatus, "AWAITING_PAYMENT_CHOICE");
+      assert.equal(await Notification.countDocuments({ relatedEntity: { entityType: "ExtraHoursRequest", entityId: request._id },
+        type: "EXTRA_HOURS_DEFERRED" }), 0);
     });
 
     await check("confirmation records an unassigned charge and the next created installment receives it", async () => {
@@ -135,6 +138,8 @@ const create = (Model, input) => new Model(input).save();
         method: "PATCH", body: JSON.stringify({ settlementIntent: "NEXT_INSTALLMENT" }),
       });
       assert.equal(selected.status, 200);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_SETTLEMENT_CHOSEN", "relatedEntity.entityId": noInstallmentRequest._id }), 0);
 
       const confirmed = await call(otherUser, confirmPath(noInstallmentRequest._id), { method: "POST" });
       assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
@@ -153,6 +158,8 @@ const create = (Model, input) => new Model(input).save();
       assert.equal(saved.deferredCharge.installmentReference, undefined);
       assert.equal(charge.status, "OUTSTANDING");
       assert.equal(charge.deferredChargeReference, undefined);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_DEFERRED", "relatedEntity.entityId": noInstallmentRequest._id }), 1);
       assert.deepEqual(availableFinancialActions(charge, saved), ["CANCEL_DEFERRED"]);
       const pendingGrant = activatedExtraHoursByCourse([saved], { hours: 20, probation: false, bachelorProject: false });
       assert.equal(pendingGrant.get(String(course._id))[0].hours, 2);
@@ -192,6 +199,8 @@ const create = (Model, input) => new Model(input).save();
       });
       assert.equal(selected.status, 200);
       assert.equal(selected.data.request.settlementStatus, "AWAITING_PAYMENT_CHOICE");
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_SETTLEMENT_CHOSEN", "relatedEntity.entityId": request._id }), 1);
       const response = await call(ownerUser, confirmPath(request._id), { method: "POST" });
       assert.equal(response.status, 200);
       assert.equal(response.data.deferredCharge.installment.reference, earliestInstallment.reference);
@@ -233,6 +242,8 @@ const create = (Model, input) => new Model(input).save();
         method: "POST", body: JSON.stringify({ method: "WALLET" }),
       })).status, 409);
       assert.equal(await FinancialRecord.countDocuments({ extraHoursRequest: request._id }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_DEFERRED", "relatedEntity.entityId": request._id }), 1);
     });
 
     await check("concurrent deferred confirmations settle once and keep the installment total consistent", async () => {
@@ -265,6 +276,10 @@ const create = (Model, input) => new Model(input).save();
       assert.equal(payment.data.payment.status, "PAID");
       assert.equal((await Student.findById(owner._id)).walletBalance, 3400);
       assert.equal(await FinancialRecord.countDocuments({ extraHoursRequest: payRequest._id, recordType: "CHARGE" }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_PAID", "relatedEntity.entityId": payRequest._id }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: ownerUser._id,
+        type: "EXTRA_HOURS_PAID", "relatedEntity.entityId": payRequest._id }), 0);
     });
 
     if (process.argv.includes("--ui")) {

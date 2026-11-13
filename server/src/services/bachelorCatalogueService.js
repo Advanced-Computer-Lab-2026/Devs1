@@ -1,6 +1,24 @@
 const BachelorProject = require("../models/BachelorProject");
 const BachelorOffering = require("../models/BachelorOffering");
 const AcademicTerm = require("../models/AcademicTerm");
+const Student = require("../models/Student");
+const Advisor = require("../models/Advisor");
+const AdvisorAssignment = require("../models/AdvisorAssignment");
+const { notifyAffectedUsers } = require("./notificationService");
+
+const announceAssignedBachelorChange = async (studentIds, title, message, relatedEntity) => {
+  try {
+    const ids = [...new Set(studentIds.filter(Boolean).map(String))];
+    if (!ids.length) return;
+    const [students, assignments] = await Promise.all([
+      Student.find({ _id: { $in: ids } }).select("user").lean(),
+      AdvisorAssignment.find({ student: { $in: ids }, status: "ACTIVE" }).select("advisor").lean(),
+    ]);
+    const advisors = assignments.length ? await Advisor.find({ _id: { $in: assignments.map((item) => item.advisor) } }).select("user").lean() : [];
+    await notifyAffectedUsers({ recipientUserIds: [...students.map((student) => student.user), ...advisors.map((advisor) => advisor.user)],
+      type: "ASSIGNED_BACHELOR_UPDATED", title, message, relatedEntity });
+  } catch (error) { console.error("Failed to announce assigned bachelor change:", error); }
+};
 
 // Requirement 60: the bachelor catalogue and its per-term offerings, managed
 // by Administrators like the course catalogue and course offerings.
@@ -78,8 +96,18 @@ const updateProject = async (id, data) => {
   const project = await BachelorProject.findById(id);
   if (!project) throw httpError(404, "Bachelor project not found.");
   project.set(normalizeProject(data));
+  const changed = project.isModified();
   try {
-    return toProject(await project.save());
+    const saved = await project.save();
+    if (changed) {
+      try {
+        const offerings = await BachelorOffering.find({ bachelorProject: id, assignedStudent: { $ne: null } }).select("assignedStudent").lean();
+        await announceAssignedBachelorChange(offerings.map((offering) => offering.assignedStudent),
+          "Assigned bachelor project updated", `The details for ${saved.code} were updated.`,
+          { entityType: "BachelorProject", entityId: saved._id });
+      } catch (error) { console.error("Failed to inspect assigned bachelor offerings:", error); }
+    }
+    return toProject(saved);
   } catch (error) {
     return duplicateKey(error, `A bachelor project with code ${String(data.code).toUpperCase()} already exists.`);
   }
@@ -137,11 +165,17 @@ const createOffering = async ({ bachelorProject, academicTerm, meetings }) => {
 // them); the project and term stay fixed once the offering exists.
 const updateOffering = async (id, { meetings }) => {
   const offering = await loadOffering(id);
+  const previousMeetings = JSON.stringify(offering.meetings);
   offering.meetings = meetings;
   try {
     await offering.save();
   } catch (error) {
     return duplicateKey(error, "This project is already offered in the selected term.");
+  }
+  if (offering.assignedStudent && previousMeetings !== JSON.stringify(offering.meetings)) {
+    await announceAssignedBachelorChange([offering.assignedStudent], "Bachelor meetings updated",
+      "The weekly meetings for your assigned bachelor offering were updated.",
+      { entityType: "BachelorOffering", entityId: offering._id });
   }
   return toOffering(await populateOffering(BachelorOffering.findById(id)).lean());
 };

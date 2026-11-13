@@ -6,6 +6,7 @@ const Student = require("../models/Student");
 const WalletTransaction = require("../models/WalletTransaction");
 const { getActiveAdvisingStudent } = require("./extraHoursSettlementChoiceService");
 const { createSandboxCharge } = require("./sandboxPaymentGateway");
+const { notifyRequestAdvisor } = require("./notificationService");
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
@@ -129,6 +130,9 @@ const payForExtraHoursRequest = async (viewer, requestId, method) => {
         walletBalance,
       };
     });
+    if (outcome) await notifyRequestAdvisor({ actorUserId: viewer.id, requestId: outcome.requestId,
+      type: "EXTRA_HOURS_PAID", title: "Extra-hours request paid",
+      message: "The student paid the approved extra-hours request." });
     return outcome;
   } finally {
     await session.endSession();
@@ -224,6 +228,9 @@ const simulateSandboxGatewayOutcome = async (viewer, requestId, outcome, previou
         transactionReference,
       };
     });
+    if (result) await notifyRequestAdvisor({ actorUserId: viewer.id, requestId: result.requestId,
+      type: `EXTRA_HOURS_GATEWAY_${result.status}`, title: `Extra-hours payment ${result.status.toLowerCase()}`,
+      message: `The student's extra-hours payment attempt ${result.status.toLowerCase()}.` });
     return result;
   } finally {
     await session.endSession();

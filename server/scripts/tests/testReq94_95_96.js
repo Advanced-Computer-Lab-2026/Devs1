@@ -16,6 +16,7 @@ const AcademicTerm = require("../../src/models/AcademicTerm");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const FinancialRecord = require("../../src/models/FinancialRecord");
 const Installment = require("../../src/models/Installment");
+const Notification = require("../../src/models/Notification");
 const router = require("../../src/routes/advisingStudentRoutes");
 const coordinatorRouter = require("../../src/routes/coordinatorRoutes");
 const { installControlledModels } = require("./req69TestDatabase");
@@ -335,6 +336,8 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
       const failedRow = failedHistory.data.requests.find((request) => request.requestId === String(failed._id));
       assert.deepEqual(failedRow.statusHistory.filter((event) => event.type === "PAYMENT_ATTEMPT").map((event) => event.status), ["FAILED", "FAILED"]);
       assert.equal((await FinancialRecord.find({ extraHoursRequest: failed._id }).lean()).length, 0);
+      if (integration) assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_GATEWAY_FAILED", "relatedEntity.entityId": failed._id }), 1);
 
       const staleAfterRetry = await call(ownerUser, attemptPath(failed._id), {
         method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalFailedReference }),
@@ -353,6 +356,8 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
       const charges = await FinancialRecord.find({ extraHoursRequest: cancelled._id, recordType: "CHARGE" }).lean();
       assert.equal(charges.length, 1);
       assert.equal(charges[0].transactionReference, successfulRetry.data.payment.transactionReference);
+      if (integration) assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_GATEWAY_PAID", "relatedEntity.entityId": cancelled._id }), 1);
       const paymentHistory = await call(ownerUser, "/me/payment-history");
       assert.equal(paymentHistory.status, 200);
       const paidHistoryRecord = paymentHistory.data.payments.find((record) => record.relatedRequest?.id === String(cancelled._id));
@@ -371,6 +376,8 @@ const check = async (name, run) => { await run(); passed += 1; console.log(`PASS
       assert.equal((await call(ownerUser, attemptPath(cancelled._id), {
         method: "POST", body: JSON.stringify({ outcome: "SUCCESS", previousAttemptReference: originalCancelledReference }),
       })).status, 409);
+      if (integration) assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_GATEWAY_PAID", "relatedEntity.entityId": cancelled._id }), 1);
     });
 
     await check("Advisor withdrawal is allowed only for its own pending request and is recorded", async () => {
