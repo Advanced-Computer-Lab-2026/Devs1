@@ -5,6 +5,7 @@ const Installment = require("../models/Installment");
 const Student = require("../models/Student");
 const User = require("../models/User");
 const { getActiveAdvisingStudent } = require("./extraHoursSettlementChoiceService");
+const { notifyAffectedUsers } = require("./notificationService");
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
@@ -282,7 +283,20 @@ const withdrawExtraHoursRequest = async (viewer, studentId, requestId) => {
     { returnDocument: "after", runValidators: true }
   );
 
-  if (updated) return { requestId: String(requestId), requestStatus: "WITHDRAWN", withdrawnAt };
+  if (updated) {
+    try {
+      const [recipient, coordinators] = await Promise.all([
+        Student.findById(student._id).select("user").lean(),
+        User.find({ role: "COORDINATOR", accountStatus: "ACTIVE" }).select("_id").lean(),
+      ]);
+      await notifyAffectedUsers({ actorUserId: viewer.id,
+        recipientUserIds: [recipient?.user, ...coordinators.map((coordinator) => coordinator._id)],
+        type: "EXTRA_HOURS_WITHDRAWN", title: "Extra-hours request withdrawn",
+        message: `The extra-hours request for student ${studentId} was withdrawn.`,
+        relatedEntity: { entityType: "ExtraHoursRequest", entityId: requestId } });
+    } catch (error) { console.error("Failed to announce extra-hours withdrawal:", error); }
+    return { requestId: String(requestId), requestStatus: "WITHDRAWN", withdrawnAt };
+  }
 
   const current = await ExtraHoursRequest.findOne({ _id: requestId, student: student._id }).select("requestingAdvisor requestStatus decisionStatus settlementStatus").lean();
   if (!current || String(current.requestingAdvisor) !== String(advisor._id)) {

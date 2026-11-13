@@ -5,7 +5,7 @@ const Student = require("../models/Student");
 const User = require("../models/User");
 const CourseOffering = require("../models/CourseOffering");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
-const { notifyStudentOnScheduleProcessed } = require("./notificationService");
+const { notifyStudentOnScheduleProcessed, notifyAffectedUsers } = require("./notificationService");
 const { recordScheduleActivity } = require("./scheduleActivityService");
 const {
   validateStandardScheduleTemplateData,
@@ -197,6 +197,7 @@ const updateTemplate = async (coordinatorUser, templateId, data) => {
   });
 
   const validated = await validateStandardScheduleTemplateData(data, templateId);
+  const nameChanged = template.name !== validated.name;
 
   if (assignedStudentCount > 0) {
     const currentScope = {
@@ -246,6 +247,16 @@ const updateTemplate = async (coordinatorUser, templateId, data) => {
   template.templateIdentityKey = validated.templateIdentityKey;
 
   await saveTemplateOrReportDuplicate(template, validated);
+
+  if (assignedStudentCount > 0 && nameChanged) {
+    try {
+      const studentIds = await Schedule.find({ standardScheduleTemplate: templateId }).distinct("student");
+      const students = await Student.find({ _id: { $in: studentIds } }).select("user").lean();
+      await notifyAffectedUsers({ actorUserId: coordinatorUser.id, recipientUserIds: students.map((student) => student.user),
+        type: "STANDARD_SCHEDULE_TEMPLATE_UPDATED", title: "Standard schedule template updated",
+        message: "The name of your assigned standard schedule template was updated." });
+    } catch (error) { console.error("Failed to announce template update:", error); }
+  }
 
   return StandardScheduleTemplate.findById(template._id)
     .populate("academicTerm")
@@ -342,6 +353,7 @@ const deleteTemplate = async (coordinatorUser, templateId) => {
 
   const session = await mongoose.startSession();
   let deletedSchedules = 0;
+  let affectedStudentIds = [];
 
   try {
     await session.withTransaction(async () => {
@@ -381,6 +393,7 @@ const deleteTemplate = async (coordinatorUser, templateId) => {
       }
 
       const scheduleIds = assignedSchedules.map((schedule) => schedule._id);
+      affectedStudentIds = assignedSchedules.map((schedule) => schedule.student);
       if (scheduleIds.length > 0) {
         const deletion = await Schedule.deleteMany({
           _id: { $in: scheduleIds },
@@ -437,6 +450,15 @@ const deleteTemplate = async (coordinatorUser, templateId) => {
     });
   } finally {
     await session.endSession();
+  }
+
+  if (affectedStudentIds.length) {
+    try {
+      const students = await Student.find({ _id: { $in: affectedStudentIds } }).select("user").lean();
+      await notifyAffectedUsers({ actorUserId: coordinatorUser.id, recipientUserIds: students.map((student) => student.user),
+        type: "STANDARD_SCHEDULE_REMOVED", title: "Standard schedule removed",
+        message: "Your assigned standard schedule was removed. Contact the coordinator for your new assignment." });
+    } catch (error) { console.error("Failed to announce standard schedule removal:", error); }
   }
 
   return {

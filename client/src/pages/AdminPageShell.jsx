@@ -35,7 +35,7 @@ export default function AdminPageShell({ eyebrow, title, description, actions, b
   }
 
   return (
-    <main className="home-shell">
+    <main className="home-shell" data-role="administrator">
       <header className="home-header">
         <HistoryBackLink className="page-back-button" to={backTo}>
           <span aria-hidden="true">←</span>Back
@@ -44,12 +44,18 @@ export default function AdminPageShell({ eyebrow, title, description, actions, b
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>
         </Link>
-        <div className="home-header-actions">{actions}</div>
       </header>
       <section className="admin-content">
-        <p className="kicker">{eyebrow}</p>
-        <h1 className="admin-title">{title}</h1>
-        {description ? <p className="home-intro">{description}</p> : null}
+        <div className="workspace-heading">
+          <div className="page-heading">
+            <div>
+              <p className="kicker">{eyebrow}</p>
+              <h1 className="admin-title">{title}</h1>
+            </div>
+            {actions ? <div className="page-heading-actions">{actions}</div> : null}
+          </div>
+          {description ? <p className="home-intro">{description}</p> : null}
+        </div>
         {children}
       </section>
     </main>

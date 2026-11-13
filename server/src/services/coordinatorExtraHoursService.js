@@ -4,7 +4,7 @@ const Course = require("../models/Course");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Student = require("../models/Student");
 const User = require("../models/User");
-const { notifyStudentOnExtraHoursDecision } = require("./notificationService");
+const { notifyStudentOnExtraHoursDecision, notifyAffectedUsers } = require("./notificationService");
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
@@ -302,6 +302,14 @@ const decideExtraHoursRequest = async (viewer, requestId, input = {}) => {
       } catch (notifErr) {
         console.error("Failed to notify student on extra-hours decision:", notifErr);
       }
+      try {
+        const request = await ExtraHoursRequest.findById(requestId).select("requestingAdvisor").lean();
+        const advisor = request ? await Advisor.findById(request.requestingAdvisor).select("user").lean() : null;
+        await notifyAffectedUsers({ actorUserId: viewer.id, recipientUserIds: [advisor?.user],
+          type: "EXTRA_HOURS_DECIDED_ADVISOR", title: "Extra-hours request decision",
+          message: `Your extra-hours request was ${result.status.toLowerCase()}. ${result.responseNote}`,
+          relatedEntity: { entityType: "ExtraHoursRequest", entityId: requestId } });
+      } catch (error) { console.error("Failed to notify requesting advisor:", error); }
     }
 
     return result;

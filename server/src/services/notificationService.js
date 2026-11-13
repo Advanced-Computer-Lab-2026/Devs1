@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const Notification = require("../models/Notification");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
+const Advisor = require("../models/Advisor");
+const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Student = require("../models/Student");
 const Course = require("../models/Course");
 const User = require("../models/User");
@@ -106,6 +108,52 @@ const createNotification = async ({
     channels,
     relatedEntity,
   });
+};
+
+// Notification delivery is supplemental to the completed business operation.
+// Recipients always come from persisted relationships, never request bodies.
+const notifyAffectedUsers = async ({ actorUserId, recipientUserIds, type, title, message, relatedEntity }) => {
+  const actor = String(actorUserId || "");
+  const recipients = [...new Set((recipientUserIds || []).filter(Boolean).map(String))]
+    .filter((id) => id !== actor && mongoose.Types.ObjectId.isValid(id));
+  if (!recipients.length) return [];
+  const delivered = [];
+  for (let index = 0; index < recipients.length; index += 50) {
+    const batch = recipients.slice(index, index + 50);
+    const results = await Promise.allSettled(batch.map((recipient) => createNotification({
+      recipient, type, title, message, relatedEntity,
+    })));
+    for (const result of results) {
+      if (result.status === "rejected") console.error("Failed to deliver stakeholder notification:", result.reason);
+      else delivered.push(result.value);
+    }
+  }
+  return delivered;
+};
+
+const notifyRequestAdvisor = async ({ actorUserId, requestId, type, title, message }) => {
+  try {
+    const request = await ExtraHoursRequest.findById(requestId).select("requestingAdvisor").lean();
+    if (!request?.requestingAdvisor) return [];
+    const advisor = await Advisor.findById(request.requestingAdvisor).select("user").lean();
+    return notifyAffectedUsers({ actorUserId, recipientUserIds: [advisor?.user], type, title, message,
+      relatedEntity: { entityType: "ExtraHoursRequest", entityId: requestId } });
+  } catch (error) {
+    console.error("Failed to announce extra-hours request update to advisor:", error);
+    return [];
+  }
+};
+
+const notifyAssignedAdvisorOnScheduleChange = async ({ actorUserId, studentObjectId, scheduleId, type, title, message }) => {
+  try {
+    const assignment = await AdvisorAssignment.findOne({ student: studentObjectId, status: "ACTIVE" })
+      .populate({ path: "advisor", select: "user" });
+    return notifyAffectedUsers({ actorUserId, recipientUserIds: [assignment?.advisor?.user],
+      type, title, message, relatedEntity: { entityType: "Schedule", entityId: scheduleId } });
+  } catch (error) {
+    console.error("Failed to announce advising schedule change to advisor:", error);
+    return [];
+  }
 };
 
 /**
@@ -776,6 +824,9 @@ module.exports = {
   getMyNotifications,
   markNotificationAsRead,
   createNotification,
+  notifyAffectedUsers,
+  notifyRequestAdvisor,
+  notifyAssignedAdvisorOnScheduleChange,
   resolveStudentRecipient,
   notifyAdvisorOnStudentAssignment,
   notifyAdvisorOnSlotChangeSubmission,

@@ -19,6 +19,7 @@ const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const FinancialRecord = require("../../src/models/FinancialRecord");
 const Installment = require("../../src/models/Installment");
 const WalletTransaction = require("../../src/models/WalletTransaction");
+const Notification = require("../../src/models/Notification");
 const { availableFinancialActions } = require("../../src/services/financialAdjustmentRules");
 const { validateFinancialAdjustmentBody } = require("../../src/validators/financialRecordValidator");
 const { activatedExtraHoursByCourse, addEligibleAdvisingCourse } = require("../../src/services/advisingStudentService");
@@ -137,7 +138,11 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
         assert.equal(audit.settlementOption, "WALLET"); assert.equal(audit.reversedFrom, String(fixture.record._id)); assert.equal(audit.createdBy, String(actor._id));
         assert.equal(audit.reversalReason, "Cancelled at student's request"); assert.equal(transactions.length, 1); assert.equal(transactions[0].type, "REFUND_CREDIT");
         assert.equal(transactions[0].balanceAfterTransaction, 2100); assert.equal(transactions[0].amount, 1600);
+        assert.equal(await Notification.countDocuments({ recipient: advisorUser._id, type: "EXTRA_HOURS_REFUNDED_ADVISOR",
+          "relatedEntity.entityId": audit._id }), 1);
         assert.equal((await perform(fixture, "refund", actor)).status, 409);
+        assert.equal(await Notification.countDocuments({ recipient: advisorUser._id, type: "EXTRA_HOURS_REFUNDED_ADVISOR",
+          "relatedEntity.entityId": audit._id }), 1);
         assert.deepEqual(await state(fixture), [student, request, records, transactions, [], []]);
       }
     });
@@ -153,6 +158,10 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
       assert.equal(audit.deferredChargeReference, fixture.record.deferredChargeReference);
       const installment = await Installment.findOne({ student: fixture.student._id, reference: fixture.record.deferredChargeReference }).lean();
       assert.equal(installment.deferredCharges.length, 0); assert.equal(installment.deferredChargeTotal, 0); assert.equal(installment.totalAmount, 9000);
+      assert.equal(await Notification.countDocuments({ recipient: fixture.user._id, type: "DEFERRED_CHARGE_CANCELLED",
+        "relatedEntity.entityId": audit._id }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id, type: "DEFERRED_CHARGE_CANCELLED",
+        "relatedEntity.entityId": audit._id }), 1);
       assert.equal((await perform(fixture, "cancel-deferred")).status, 409);
     });
     await check("unassigned deferred charges can be cancelled before an installment is created", async () => {
