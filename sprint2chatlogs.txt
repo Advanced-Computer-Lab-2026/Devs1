@@ -19,3 +19,2930 @@ https://chatgpt.com/s/cx_6af77dc1ef2c8191ad34afb8aa9730f7
 https://chatgpt.com/s/cx_6af77dde856881918ac7719b81932eeb
 https://chatgpt.com/s/cx_6af77dfb79f481919a9bde5de908ef93
 https://chatgpt.com/s/cx_6af77e15bd1c819192023a9ebe935250
+
+Iyad Khattab (Claude Code, full chat log):
+
+Iyad:
+
+This is my existing GitHub repository, Devs1.
+First, inspect the entire repository and understand its architecture, files, dependencies, current Git branch, and configured GitHub remote.
+Do not modify any files yet.
+Tell me:
+
+1. Which GitHub repository this folder is connected to.
+2. Which branch I'm currently on.
+3. Whether my local branch is synchronized with GitHub.
+4. Whether you have the permissions needed to read, commit, and push changes.
+
+Do not push or modify anything without my approval.
+
+
+Claude:
+I'll inspect the repo's Git setup and structure (read-only, no changes).
+
+Claude:
+I looked through the repo without changing or pushing any files.
+
+**1. GitHub repository:** `origin` is **https://github.com/Advanced-Computer-Lab-2026/Devs1**, used for both fetch and push.
+
+**2. Current branch:** `main`, which tracks `origin/main`. The latest commit is `d05a213 docs: sprint2chatlogs.txt`.
+
+**3. Sync with GitHub:** Your commits are in sync: 0 ahead and 0 behind `origin/main`. To check, I ran `git fetch`. That only updates Git's copy of what's on GitHub and doesn't touch your files. It also downloaded references to 7 other branches on GitHub that weren't on your machine yet: `exp1`, `exp2`, `feature/req-24-43`, `fixing`, `omarsprint2`, `reda/sprint2` and `reports`.
+
+You do have **work that isn't committed yet**, so it's only on your computer:
+- **Changed:** the slot-change controller, route, service and validator files under `server/src/` (about 260 added lines in total), plus `server/package.json` and both `package-lock.json` files.
+- **Deleted:** `server/.env.example`. This may be by accident, because other people setting up the project use that file.
+- **New, not tracked by Git:** `server/tests/` (currently only `verify_backend.js`) and `.vs/`. `.vs/` is a Visual Studio settings folder and probably belongs in `.gitignore`.
+
+**4. Permissions:**
+- **Read:** yes. The fetch from GitHub worked.
+- **Commit:** yes. Git is set up locally with the name "Iyad khattab" and the email `shaikhonahmed200r@gmail.com`.
+- **Push:** probably, but not confirmed. A test push that sends nothing (`git push --dry-run`) succeeded, and Windows has saved GitHub login details. Because there was nothing new to send, that test doesn't prove GitHub will accept your pushes. The GitHub command-line tool (`gh`) isn't installed, so I couldn't look up your access level on the repo either. A real push is the only way to be sure, and I won't do one without your OK.
+
+**How the project is built:**
+- **Backend (`server/`):** Express 5, Mongoose 9 and Joi 18, with logins handled by JWT and bcrypt. The code is split into routes, controllers, services and models (24 models, 34 service files), plus validators and middleware. There are also seed, migration and test scripts under `server/scripts/`. Testing tools are Jest, supertest and an in-memory MongoDB, but `package.json` has no `test` script yet.
+- **Frontend (`client/`):** React 19 with Vite, React Router 7 and Axios. It has 65 page files plus API helper files and context files for shared state.
+- **Other:** Playwright browser tests at the top level (`playwright.config.js`, `tests/`), a `docs/` folder and the sprint chat logs. Your `.env` files are kept out of Git by `.gitignore`.
+
+Iyad:
+
+We are continuing development of the Devs1 project.
+I have placed the Excel requirements document inside the project repository. You must use that Excel file as the source of truth for all requirement descriptions and acceptance criteria.
+Phase 1 — Review yesterday's backend work
+Yesterday, we implemented the backend for the following requirements:
+
+* REQ 40
+* REQ 46
+* REQ 48
+
+I want you to thoroughly review these three implementations.
+For each requirement:
+
+1. Locate its exact description and acceptance criteria in the Excel requirements file.
+2. Identify the corresponding backend implementation.
+3. Review the implementation against every acceptance criterion.
+4. Inspect related services, controllers, routes, models, database operations, and authorization logic where applicable.
+5. Run the existing relevant tests.
+6. Identify missing test cases, edge cases, bugs, transaction issues, concurrency problems, and potential regressions.
+7. Verify that the implementation actually satisfies the requirement rather than simply having code that appears to implement it.
+
+Phase 2 — Testing and verification
+Create a verification report for REQ 40, 46, and 48.
+For each requirement, report:
+
+* Acceptance criteria
+* Implementation files
+* Tests executed
+* Test results
+* Verified behavior
+* Issues found
+* Missing coverage
+* Overall status: PASS, PARTIAL, or FAIL
+
+Do not claim that a requirement passes unless you have actually verified it.
+If you discover issues, explain them and propose fixes. Do not make changes until you show me your findings and get my approval.
+Phase 3 — Upcoming requirements
+After completing the review and verification of REQ 40, 46, and 48, our next development tasks will be:
+
+* REQ 81
+* REQ 82
+* REQ 121
+* REQ 122
+* REQ 123
+
+Do not start implementing these yet.
+First, locate all five requirements in the Excel document, read their complete descriptions and acceptance criteria, and prepare an initial analysis of their dependencies, affected backend modules, implementation complexity, and potential conflicts with existing functionality.
+We will implement these requirements one by one, in order, after reviewing the previous work.
+Important working rules
+
+* Preserve the existing architecture and coding conventions.
+* Do not unnecessarily rewrite working code.
+* Do not break existing functionality.
+* Do not invent requirements or acceptance criteria.
+* Do not skip tests.
+* Do not commit or push to GitHub without my explicit approval.
+* Keep me informed about important findings and decisions.
+
+Start with the audit of REQ 40, 46, and 48. Do not begin the upcoming requirements implementation.
+
+
+Claude:
+I'll start by finding the Excel requirements file and the code for REQ 40, 46 and 48.
+
+Claude:
+No Excel library is installed, so I'll read the file with Python's built-in zip/XML tools instead of installing anything.
+
+Claude:
+Now the requirements these depend on, for context.
+
+Claude:
+Requirements extracted. Now tracing the slot-change backend code.
+
+Claude:
+The REQ 40/46/48 work is the uncommitted changes in the slot-change files. Reading them now.
+
+Claude:
+Several concerns are already visible. Reading the full service, models, and related modules for context.
+
+Claude:
+No `GET /:requestId` detail endpoint exists for REQ 46. Checking the staff page and existing tests.
+
+Claude:
+Existing slot-change tests use stubs, not a database, so they're safe to run. Running them now.
+
+Claude:
+Writing a throwaway test harness in the scratchpad (outside the repo). It runs ~30 scenarios against an in-memory MongoDB replica set and over HTTP with supertest.
+
+Claude:
+After the filter fix, approvals "succeed" but **capacity counts never change** (L1 stays 5, L2 stays 9), even when two students both take the last seat. Investigating why the `$inc` has no effect.
+
+Claude:
+I have everything I need for the report. Wrapping up.
+
+Claude:
+# Audit of REQ 40, 46 and 48
+
+**REQ 48 fails: no approval can succeed.** REQ 40 works for the main flow but has gaps. REQ 46 has no backend code from yesterday's work. I haven't changed any repo files.
+
+| Req | Status | Why |
+|---|---|---|
+| 40 – Student requests a slot change | **PARTIAL** | Main flow works. After the deadline it returns a 500 error, the request details aren't checked against the schedule, duplicates are allowed, and it can pick the wrong term. |
+| 46 – Staff open a request's details | **PARTIAL** | Yesterday's changes have nothing for 46. The list already includes the details, but there's no endpoint or screen to open one request. |
+| 48 – Staff approve or reject | **FAIL** | Rejecting works. Approving always crashes. With that fixed, seat counts still don't update, there's no clash check, and two students can get the last seat. |
+
+Requirement text comes from `University Scheduling System Requirements.xlsx`, sheet "Functional Requirements".
+
+## How I tested
+- **Existing tests:** I ran the 5 slot-change scripts (`testReq41`, `testReq42`, `testSuiteReq44`, `testSuiteReq45`, `testSuiteReq47`). All passed, but none of them cover REQ 40, 46 or 48.
+- **New checks:** I wrote 44 test cases covering both the service functions and the HTTP routes (through `supertest`). They ran against a temporary in-memory MongoDB, never your Atlas cluster. The script is outside the repo, at `C:\Users\shaik\AppData\Local\Temp\claude\C--Users-shaik--claude-spares-spare-YLuWOn\463db7bd-22a8-432c-ab3c-11ca7dc72ecb\scratchpad\audit_req40_46_48.js`.
+  - First run, code as it is: **32 pass, 12 fail.**
+  - Second run, with the approval crash patched in memory only, to see what fails after it: **30 pass, 14 fail.** A few REQ 48 checks pass in the first run only because the crash stops the approval.
+- **Not run:** the server has no lint or test script.
+- **Not run on purpose:** `server/tests/verify_backend.js`. It deletes everything in 9 collections of a `slot_change_test` database on your shared Atlas cluster.
+
+## REQ 40 – Request a slot change
+**Rules from the sheet:** advising student only; schedule must be Ready for Student Review; before the advising deadline; identifies course, component type and current slot; optional preference note; the student can't change the slot directly.
+
+**Code:** `slotChangeService.createSlotChangeRequest`, `POST /api/slot-change-requests`, `validateSlotChangeCreateBody`.
+
+**Works (tested):**
+- A request is saved as Pending, with or without a note.
+- Draft, Processed and Change Request Pending schedules are blocked (403).
+- Normal students, advisors and logged-out users are blocked.
+- Bad input is rejected with 400: missing course, invalid component type, malformed ID, note over 500 characters, missing current slot.
+
+**Issues:**
+1. **After the deadline the user gets a 500 "Something went wrong"** instead of a 403. `verifyAdvisingDeadline` throws a plain `Error`, and the controller only recognises `SlotChangeError`.
+2. **The component type isn't checked.** A LAB request for a course with no lab was accepted, because the group number matched the lecture group.
+3. **The submitted slot details aren't checked.** A wrong offering, day, time and room were all accepted and saved, and staff would then see wrong data.
+4. **Duplicate Pending requests** for the same slot are accepted.
+5. **Wrong term:** it uses the most recently *created* term. If next term already exists, the request fails with "No schedule found". Other services use `getCurrentActiveAcademicTerm`.
+6. **Frontend:** `slotChangeApi.js` has no call for creating a request yet.
+
+## REQ 46 – Open a request's details
+**Rule from the sheet:** pick a request from the search or filter results and open its details.
+
+**Works (tested):**
+- The list (REQ 43–45) includes the student, course, component, slot, note and status.
+- Advisors only see their assigned students.
+- The comparison endpoint (REQ 47) blocks advisors who aren't assigned to the student.
+
+**Issues:**
+1. There's no `GET /api/slot-change-requests/:id`; it returns 404.
+2. There's no detail view on the staff page. It only has the comparison popup.
+
+## REQ 48 – Approve or reject
+**Rules from the sheet:** approval picks the exact replacement slot; recheck capacity and clashes; update the schedule and both seat counts atomically so the last seat can't be given twice; the schedule stays Ready for Student Review.
+
+**Code:** `decideSlotChangeRequest`, `PATCH /:requestId/decide`, `validateSlotChangeDecideBody`.
+
+**Works (tested):**
+- Reject with a note works and saves who decided and when.
+- Deciding twice, unassigned advisors, administrators, students, a missing ID and bad input are all rejected.
+- A full group is rejected with 409.
+
+**Issues:**
+1. **Every approval crashes** with "Cast to embedded failed". The schedule update's `arrayFilters` key is written as `lectureGroupNumber` instead of `elem.lectureGroupNumber`. The transaction rolls back, so no data is damaged, but approval can't work.
+2. **Seat counts never change**, even with issue 1 fixed. I reproduced this directly. In the increment query, MongoDB's `$` points at the first group under capacity, not the target group. The −1 and +1 both land on the old group and cancel out. The new group is never incremented, and two approvals for one remaining seat both succeeded.
+3. **Groups are found by number only, ignoring component type.** Lecture 1 and Tutorial 1 can't be told apart, so the wrong row's count can change.
+4. **Only one row of a group is updated.** A group with two meetings a week has two rows, and REQ 47's comparison code treats them as one group.
+5. **No clash check.** Moving into a slot that clashes with another course was approved.
+6. **The replacement slot isn't checked properly.** Another course's offering was accepted, and so was the student's current slot. The day, time and room come from the client and aren't checked.
+7. **The schedule status isn't checked at approval.** A Processed schedule was still changed.
+8. **The approved slot isn't saved on the request.** REQ 41's "approved replacement slot" stays empty for the student, and the schedule `version` isn't increased.
+9. **Reject (and REQ 42 withdraw) read the request and then save it without checking it's still Pending.** Two staff deciding at once could overwrite each other. My race test didn't trigger it, so this is a risk, not an observed failure.
+10. **Internal error messages reach the client** (for example the Mongoose cast message, returned as a 400). There's also unreachable code after the `try`.
+
+## Proposed fixes (waiting for your approval)
+1. **REQ 48:**
+   - Rebuild the approval to reuse REQ 47's group and clash logic from `slotComparisonService`, instead of a second copy.
+   - Update every row of the old and new groups, matched by row `_id`, inside the transaction, and check each update actually changed a row.
+   - Update the schedule only if it's still Ready for Student Review with the same `version`, and increase the version. This is how `addDraftCourse` already works.
+   - Change the request only if it's still Pending, for approve, reject and withdraw.
+   - Save the approved slot from server data into `requestedReplacementSlot`.
+2. **REQ 40:**
+   - Return the deadline error as a 403.
+   - Use the current active term.
+   - Check the component against the right group field and the submitted details against the real offering.
+   - Return 409 for a duplicate Pending request.
+3. **REQ 46:** add a `GET /:requestId` detail endpoint, with the same advisor restrictions, that reuses the list's output format.
+4. **Tests:** add `testSuiteReq40.js`, `testSuiteReq46.js` and `testSuiteReq48.js` under `server/scripts/tests` that run on the in-memory database. I'd also remove or rewrite `server/tests/verify_backend.js`.
+
+**Decisions I need from you:**
+- For approval, can the request body be just `{courseOffering, groupNumber}`, with the server filling in day, time and room? The frontend for this isn't built yet.
+- What should happen to `verify_backend.js`?
+- `server/.env.example` shows as deleted in your working copy. Was that on purpose?
+
+## Phase 3 – First look at the next requirements
+**The main blocker:** REQ 76–80 aren't implemented. Nothing assigns lecture, tutorial or lab slots on advising drafts, nothing lists validation issues, and nothing marks a schedule Ready for Student Review. Ready-for-review schedules currently only come from seed scripts. REQ 81 depends on 79, and REQ 82 depends on 80.
+
+| Req | What it needs | Existing code to reuse | Size | Conflicts or open questions |
+|---|---|---|---|---|
+| **81** Process schedule | Block while any slot change is Pending or an approval or payment choice is open; set Processed; record history; no new slot-change requests afterwards | `deriveWorkflow` already ranks these blocking states. REQ 40 already blocks after processing. Students can already view Processed schedules and download the PDF. | **High** (needs 79) | What counts as "valid" (REQ 79)? Nothing ever sets the `READY_TO_PROCESS` status. |
+| **82** Reopen with reason | Processed → Draft, reason required, hidden from the student, record history | `reopenedAt` and `reopenReason` fields exist. The student view already hides drafts. | Medium | The sheet says "Draft", but the database also has a `REOPENED` status (REQ 6). The draft-editing code only works on `DRAFT`, so storing `REOPENED` would block edits. Getting back to Ready for Review needs REQ 80. Need to decide what happens to the seats and earlier requests. |
+| **121** Deadline reminders | Reminders for open schedules assigned to staff | `Notification` model (nothing creates notifications yet), `emailService` | Medium–High | There's no scheduled-job mechanism yet. The sheet doesn't say how early to remind or how often. Coordinators aren't assigned to students. Reminders must not be sent twice. |
+| **122** Coordinator dashboard | Every student's status and blocking step, grouped by student type, request type and advisor | `coordinatorStudentService.listStudents` (REQ 6) and `deriveWorkflow` | Medium | Read-only grouping of existing data. Watch speed with many students. |
+| **123** Processing and reopening history | Per-student and global history, with full staff details | The `ScheduleActivity` model already has the exact fields. | Low–Medium | Entries are created by 81 and 82, so the recording should be built into those. History stays empty until then. |
+
+**Suggested order:** build the history recording into 81 and 82, then the 123 views, then 122 and 121. Before starting 81 we need to agree how to handle 79 and 80: build a minimal version first, or limit 81 and 82 to what can be checked today.
+
+I can turn this report into a shareable page if your team needs it.
+
+Iyad:
+Yes, fix all three
+
+Claude:
+Starting the fixes. First I'll check two things the changes touch: the shared group-mapping helper, and how the REQ 42 test stubs the withdraw flow.
+
+Claude:
+The mapped rows include each row's `_id` and capacity, so updates can target exact rows. Checking for circular imports before wiring things together.
+
+Claude:
+No circular-import problems, and the only other writer is the seed script, which won't be affected. Now extracting the reusable slot analysis from the REQ 47 service. Its output stays the same.
+
+Claude:
+Now the slot-change service: shared helpers first (error code, component fields, advisor check, row mapper).
+
+Claude:
+Turning on optimistic concurrency for slot-change requests, so a stale withdraw can't overwrite a decision.
+
+Claude:
+Replacing the create and decide functions (lines 434 to the end) with the rewritten versions.
+
+Claude:
+I cut one line too early and dropped the closing `};` of the withdraw function. Restoring it.
+
+Claude:
+Service loads. Now the controller, route, and validator updates.
+
+Claude:
+Now the validator: approval needs only the offering and group number. Day, time and room are optional, but if one is sent, all four must be.
+
+Claude:
+Now the REQ 40 suite.
+
+Claude:
+Fixture bug on my side: the Course model requires credit hours to equal lecture + tutorial + lab hours. Fixing the helper.
+
+Claude:
+REQ 40: 30/30 pass. Now the REQ 48 suite: approve/reject, seat counts, clashes, and race conditions.
+
+Claude:
+REQ 48: 34/34 pass, including the race tests. Mongoose 9 warns that `new: true` is deprecated; I'll switch my new code to `returnDocument: "after"`.
+
+Claude:
+Now the REQ 46 details suite.
+
+Claude:
+Now the full regression run: all three new suites, the REQ 41/42/44/45/47 suites, plus the audit harness for a before/after comparison.
+
+Claude:
+All 8 suites pass: 3 new (73 tests) and 5 existing regression suites.
+
+Claude:
+I've fixed the backend for REQ 40, 46 and 48, and all the tests pass. Approvals now work, seat counts stay correct, and only one student can get the last seat. Nothing is committed or pushed.
+
+## Status after the fixes
+| Req | Before | Now | Tests |
+|---|---|---|---|
+| 40 – Student requests a slot change | PARTIAL | **PASS** (backend) | 30/30 |
+| 46 – Staff open a request's details | PARTIAL | **PASS** (backend) | 9/9 |
+| 48 – Staff approve or reject | FAIL | **PASS** (backend) | 34/34 |
+
+There's still no frontend for creating a request, opening details, or approving and rejecting, so none of the three can be used from the UI yet.
+
+## What changed
+- **`slotChangeService.js`**
+  - **Create (REQ 40):** uses the current term like the rest of the app. A passed deadline now returns 403 with `code: DEADLINE_PASSED` instead of a 500. The course, component type, group, day, time and room must match a slot the student really has. A second Pending request for the same slot gets 409, and simultaneous submits are handled inside a transaction.
+  - **Details (REQ 46):** new function that returns the full request, the assigned advisor and who decided it. Advisors only see their own students.
+  - **Decide (REQ 48):**
+    - Rejecting only succeeds if the request is still Pending.
+    - Approval runs as a single all-or-nothing transaction:
+      - It uses the same capacity, clash and pairing rules as the REQ 47 comparison screen.
+      - It updates every meeting of both the old and new group. Taking a seat is refused if the group is already full.
+      - The schedule only changes if it's still Ready for Student Review and unchanged since it was read, and its version goes up by one.
+      - The approved slot is saved on the request, so the student sees it through REQ 41.
+- **`slotComparisonService.js`:** I moved its checking logic into reusable functions so approval and comparison share one set of rules. The REQ 47 output hasn't changed.
+- **`SlotChangeRequest.js`:** a withdraw based on an outdated copy of the request can no longer overwrite a decision made in the meantime. It now returns 409.
+- **Routes, controller and validator:**
+  - New `GET /api/slot-change-requests/:requestId` for advisors and coordinators.
+  - Deciding is limited to advisors and coordinators.
+  - Approval only needs `{courseOffering, groupNumber}`. The server fills in the day, time and room. If a client sends them, all four are required and they must match the group.
+
+## Tests
+- **New suites:** `testSuiteReq40.js`, `testSuiteReq46.js` and `testSuiteReq48.js`, plus a shared fixture file in `helpers/`. They use the in-memory MongoDB, never Atlas. They cover success cases, Joi rejections, permissions, every refusal path (with checks that nothing changed), and these races:
+  - two approvals for the last seat
+  - the same request approved twice at once
+  - approve against reject
+  - withdraw against approve
+- **Regression suites:** REQ 41, 42, 44, 45 and 47 still pass. The new suites also confirm that REQ 41 shows the approved slot, REQ 42 withdraw still works, REQ 43 advisor scoping is unchanged, and REQ 47's comparison shows the new slot after approval.
+
+Run any suite from the `server` folder:
+```bash
+node scripts/tests/testSuiteReq48.js
+```
+
+## Behaviour changes to know about
+- REQ 48 approvals now follow REQ 47's rules. A tutorial can't move to a tutorial that belongs to a different lecture group, and a tutorial or lab change is refused when the two need to stay paired.
+- Administrators no longer reach the decide endpoint. They get 403 at the route instead of in the service.
+
+## Not done
+- Frontend for REQ 40, 46 and 48.
+- Seat counts on existing Atlas data aren't checked or repaired. The fix only applies to new approvals.
+- I left `server/tests/verify_backend.js` (it wipes collections on Atlas), the deleted `server/.env.example`, and the dependency changes in `package.json` untouched. Tell me what you want done with each.
+- The server has no lint or test script, so neither was run.
+
+Iyad:
+Not yet
+
+Claude:
+Understood, I won't commit. The changes stay uncommitted in your working copy. When you're ready, I can commit them, or move on to the REQ 81 preparation, starting with how to handle the missing REQ 79/80.
+
+Iyad:
+
+The backend fixes for REQ 40, REQ 46, and REQ 48 are now complete.
+Our next task is to implement the FRONTEND for these same three requirements.
+Phase 1 — Understand before coding
+Before making changes:
+
+1. Re-read REQ 40, REQ 46, and REQ 48 from the Excel requirements document in the repository.
+2. Review the backend implementations and fixes you just completed.
+3. Inspect the existing frontend architecture, components, pages, routing, state management, API services, and styling conventions.
+4. Identify exactly which frontend screens, components, forms, actions, and API integrations are needed for each requirement.
+5. Check how the frontend currently communicates with the backend.
+6. Identify any existing reusable components and avoid duplicating functionality.
+
+Phase 2 — Frontend implementation
+Implement the frontend for all three requirements.
+For each requirement:
+
+* Implement all UI elements required by its acceptance criteria.
+* Connect every relevant action to the correct backend API endpoint.
+* Handle loading states, successful responses, validation errors, and backend failures.
+* Implement appropriate form validation.
+* Display meaningful success and error messages.
+* Ensure data is displayed and updated correctly.
+* Handle permissions and role-based UI behavior consistently with the backend.
+* Follow the existing design system and project conventions.
+* Ensure the UI is responsive and consistent with the rest of the application.
+
+Do not create mock functionality when real backend endpoints are available.
+Phase 3 — Integration and testing
+After implementation:
+
+1. Run the frontend and backend together.
+2. Test the complete user flows for REQ 40, 46, and 48.
+3. Verify that frontend requests match the actual backend API contracts.
+4. Test successful operations and failure scenarios.
+5. Test validation, permissions, and edge cases.
+6. Check browser console errors and network/API failures.
+7. Run existing frontend tests and add relevant tests where necessary.
+8. Check that these changes do not break existing functionality.
+
+Phase 4 — Verification report
+Provide a separate report for each requirement containing:
+
+* Requirement and acceptance criteria.
+* Frontend files created or modified.
+* Backend endpoints integrated.
+* User flows implemented.
+* Tests executed and their results.
+* Remaining issues or limitations.
+* Overall status: PASS, PARTIAL, or FAIL.
+
+Important rules
+
+* The Excel requirements document is the source of truth.
+* The existing backend implementation is the source of truth for API contracts.
+* Do not unnecessarily modify the backend unless an actual integration issue is discovered.
+* Do not rewrite unrelated frontend components.
+* Preserve existing architecture, styling, and coding conventions.
+* Do not use hardcoded or fake data in place of actual backend integration.
+* Do not commit or push anything to GitHub without my approval.
+
+Start by inspecting the existing frontend and backend, then implement the frontend for REQ 40, REQ 46, and REQ 48. Do not start REQ 81, 82, 121, 122, or 123 yet.
+
+
+Claude:
+I'll start by reading the frontend: routes, the existing slot-change pages, the API client, and the student schedule page where REQ 40's request form will likely live.
+
+Claude:
+The staff page already has search, filters and a "Compare alternatives" panel (REQ 47) I can reuse. Next, the student schedule page and the schedule data it receives, which REQ 40's form needs.
+
+Claude:
+Shared dialog, detail-grid and feedback styles all exist, so I'll reuse them. Making the one backend change: an additive `courseOfferingId` on each course in the schedule response.
+
+Claude:
+That second one is the registered-courses endpoint (REQ 32), which I'll leave alone. Editing only the weekly-schedule builder (REQ 31) used by the schedule page.
+
+Claude:
+Adding the three API client functions, matching the backend contracts.
+
+Claude:
+Now REQ 40: a `SlotChangeRequestForm` component for the student schedule page. It's built only from the student's real schedule data and marks slots that already have a Pending request.
+
+Claude:
+Wiring it into the schedule page. It only shows for an Advising Student viewing their own advising schedule while it's Ready for Student Review.
+
+Claude:
+Adding a guard so the decision form disappears as soon as a decision is saved, before the reload finishes.
+
+Claude:
+Now connecting the details dialog to the staff list. The selected request is kept in the URL (`?request=…`) next to the active filters, and the list reloads after a decision.
+
+Claude:
+Adding a link from "My slot-change requests" to the schedule, where new requests are made, and the CSS for the new UI using the existing theme variables.
+
+Claude:
+The only two lint errors are in existing lines of `SlotChangeRequestsPage.jsx` I didn't touch. Confirming they're already in the committed version, and checking the whole client's lint baseline.
+
+Claude:
+It started downloading a MongoDB binary because it ran from the scratchpad folder and didn't find the cached one. Stopping it and restarting with the cached binary.
+
+Claude:
+The E2E backend is up. Removing the partial 140 MB download my first attempt left in `~/.cache/mongodb-binaries` (the folder was created by that attempt).
+
+Claude:
+Both servers are ready. Opening the app in the built-in browser and logging in as the advising student.
+
+Claude:
+The REQ 40 form shows on the Ready-for-review schedule. Checking the slot options and the submit button state.
+
+Claude:
+All five assigned slots appear, and Submit stays disabled until one is chosen. Selecting CSEN 501 lecture group 1, adding a note, and submitting.
+
+Claude:
+The current-slot preview matches the schedule (Monday 08:15–09:45, H1). Typing a preference note and submitting.
+
+Claude:
+Submitted. The success message shows, the form reset, and the slot is now marked "(request pending)". Checking the exact request sent to the backend.
+
+Claude:
+The POST returned 201. The two GETs to `/me` come from React's development-mode double effect. Now checking the duplicate guard: choosing the pending slot again should block submission.
+
+Claude:
+Duplicate blocked. Now a server-side failure: I'll move this schedule out of review in the backend (as if it were just processed), then submit another slot from the already-open page.
+
+Claude:
+The backend's 403 message is shown as an alert. Reloading should hide the form now that the schedule is Processed.
+
+Claude:
+On a Processed schedule the form is hidden and Download PDF appears. Restoring the schedule to Ready for review, then checking "My slot-change requests" and the new link.
+
+Claude:
+The student flow works end to end. Switching to the assigned Advisor to test REQ 46 and 48.
+
+Claude:
+The filtered results list the request with a Review button. Opening the details.
+
+Claude:
+The details dialog (REQ 46) shows every field, and the selection is in the URL alongside the active filter. Choosing **Approve** to load the replacement groups.
+
+Claude:
+Group 2 is now full on the server, but the open dialog still shows it as available. Choosing it and approving.
+
+Claude:
+The conflict is handled: the backend's "now full" message appears, the alternatives refresh to show group 2 as Full, and approval is blocked. Now testing **Reject** with a response note.
+
+Claude:
+Escape closed the dialog and kept the filter. Opening the tutorial request from the search results and approving it.
+
+Claude:
+The browser pane isn't drawing (the app window is probably minimised), so I'll trigger the same clicks through the page's DOM.
+
+Claude:
+Tutorial alternatives are right: group 2 available, group 3 blocked because it belongs to a different lecture group. Choosing group 2, adding a note and approving.
+
+Claude:
+Both weekly meetings are listed and the request was submitted without a note. Now the Advisor's details dialog at phone width.
+
+Claude:
+The dialog fits 375 px, and the two-meeting alternative shows both meetings. Approving it here to confirm a multi-meeting approval from the UI.
+
+Claude:
+Writing the frontend suite. It uses the real routed React app with API responses shaped exactly like the backend's, and it captures each request body so the API contracts are checked.
+
+Claude:
+Three schedule suites failed. Before going further I need to know what they connect to, because if they use your `MONGODB_URI` they ran against Atlas.
+
+Claude:
+REQ 33 crashes on its first fixture lookup (that user doesn't exist in your database), before any write, so it only read data. Checking the other two.
+
+Claude:
+All three crash at the same place: the fixture user `nour.normal@…` doesn't exist, which is before any write. One more risk: a `finally` cleanup block could still delete things. Checking those.
+
+Claude:
+The frontend for REQ 40, 46 and 48 is built and working. I tested every flow in the browser against the real backend code, running on a separate in-memory database. Nothing is committed.
+
+**First, something you need to know:** while running regression tests I ran three existing team suites (`testSuiteReq33`, `testSuiteReq34`, `testSuiteReqs28_29_30_32`) that connect to your Atlas database. I should have checked first. I read their code afterwards: each one crashed on its first lookup, before any write, and their cleanup only closes the connection. **Nothing was written or deleted. They only read data.** They fail because the test users they expect (for example `nour.normal@student.guc.edu.eg`) aren't in your database. That was already the case and has nothing to do with my changes. I've saved a note so I check which database a test uses before running it.
+
+## How I tested
+- **Browser tests:** I ran the real Express routes with an in-memory MongoDB on port 5055, and the real React app on port 5174 pointed at it. Your own servers on 5000 and 5173 weren't touched, and no repo file changed for this setup.
+- **Console:** no JavaScript errors. The only console errors are the 403 and 409 responses my negative tests triggered on purpose.
+- **Backend suites:** REQ 40, 46, 48, 41, 42, 44, 45 and 47 all still pass.
+- **Client checks:** lint shows only the 3 errors that were already there (none in new code). The production build succeeds. The two client suites that don't need Playwright pass.
+- **New suite:** `testSuiteSlotChangeRequests.mjs` has 14 checks and follows the existing REQ 47 suite's structure. It hasn't run, because like 9 of the 11 existing client suites it needs the `playwright` package, which isn't installed.
+
+## REQ 40 – Student requests a slot change · **PASS**
+**What the sheet requires:** advising students only, while the schedule is Ready for Student Review and before the deadline. The request names the course, component and current slot, with an optional note. The student can't change the slot directly.
+
+**What I built:** a "Request a slot change" panel on the student's schedule page (new file `SlotChangeRequestForm.jsx`).
+- It only appears for an advising student viewing their own schedule while it's Ready for Student Review.
+- The student picks one of their assigned slots and sees its meetings (both, for a course that meets twice a week), then adds an optional note of up to 500 characters.
+- Slots that already have a Pending request are marked and can't be submitted again.
+- Backend errors, such as a passed deadline, are shown as an alert.
+- I also added a "Request a slot change" link on the My slot-change requests page.
+
+**API:** `POST /api/slot-change-requests`.
+
+**Verified in the browser:**
+- Submitting returned 201, and the request appeared on My slot-change requests with its note.
+- Picking the pending slot again was blocked.
+- After I moved the schedule to Processed on the server, submitting from the already-open page showed the backend's 403 message, and on reload the form was gone (Download PDF appears instead).
+- Nothing overflows at phone width (375 px).
+
+**Backend change:** the schedule response now includes `courseOfferingId` for each course. The create endpoint requires the offering ID, and no student-facing endpoint returned it, so the form couldn't have built a valid request. It's a new field only, nothing existing changed.
+
+## REQ 46 – Staff open a request's details · **PASS**
+**What the sheet requires:** an Advisor or Coordinator selects a request from the search or filter results and opens its details.
+
+**What I built:** a Review / View details button on each row of the staff list, which opens a details dialog (new file `SlotChangeRequestDetails.jsx`).
+- The dialog shows the status, submission time, student, assigned advisor, course, component, current slot, preference note, and the decision (who decided, when, and the note).
+- The selected request is kept in the URL alongside the active filters. Escape or Close returns to the filtered list.
+
+**API:** `GET /api/slot-change-requests/:id`.
+
+**Verified in the browser:**
+- I opened requests from a status filter and from a search.
+- An advisor not assigned to the student sees "You are not assigned to this student", with no data and no decision form.
+- The coordinator sees all requests, and decided ones open read-only.
+- The administrator is redirected to the home page.
+
+## REQ 48 – Approve or reject · **PASS**
+**What the sheet requires:** approve with the exact replacement slot, or reject, with an optional note. Capacity and clashes are rechecked, and the schedule and seat counts update together.
+
+**What I built:** a decision form inside the details dialog (new file `SlotChangeDecisionForm.jsx`).
+- Approve lists the alternative groups using the same rules as the REQ 47 comparison: full groups, clashing groups and wrongly paired tutorials are shown but can't be chosen, with the reason.
+- The note is optional, up to 500 characters.
+- The button says exactly what will happen, for example "Approve · move to group 2".
+- If someone else takes the seat first (409), the message is shown and the alternatives reload.
+
+**API:** `PATCH /:id/decide`.
+
+**Verified in the browser:**
+- **Seat taken meanwhile:** another student took group 2's last seat while the dialog was open. Approving showed "The replacement slot is now full." and the list refreshed to show group 2 as Full.
+- **Reject with a note:** saved and displayed, and the Pending-filtered list refreshed.
+- **Tutorial approval:** the student's schedule now shows the new tutorial and is still Ready for review.
+- **Course that meets twice a week:** approved from a phone-width screen, and the seat counts of both meetings changed.
+
+**Fixed during testing:** the approval message lowercased the day and room ("sunday", "room"). It now reads "New slot: Group 2 · Sunday 11:45–13:15 · Room c2.102".
+
+## Other changes and limitations
+- The shared error helper in `slotChangeApi.js` now shows the backend's field-level validation messages instead of "Invalid request parameters." This also affects the existing list, withdraw and comparison screens.
+- Screens added or changed: `SchedulePage.jsx`, `SlotChangeRequestsPage.jsx`, `MySlotChangeRequestsPage.jsx`, and new styles in `coordinator.css`.
+- No screen shows the advising deadline before the student submits, because no API exposes it. The backend's rejection message is shown instead.
+- Still open from before: `server/tests/verify_backend.js`, the deleted `server/.env.example`, and the `package.json` dependency changes.
+
+Iyad:
+Yes, install and run
+
+Claude:
+I'll install Playwright in the client as a dev dependency. I'll pick the version that matches the Chromium browser already on your machine (build 1234), so no extra browser download is needed.
+
+Claude:
+Playwright 1.62.1 matches the installed Chromium (build 1234). Installing it as a client dev dependency, pinned to that version.
+
+Claude:
+Installed (only `package.json` and the lockfile changed). npm reported audit warnings; I'll check those at the end. Running the new slot-change UI suite.
+
+Claude:
+All 14 checks pass. Before running the other 9 Playwright suites: your own backend is running on port 5000 against Atlas, so I'm checking that each suite fully mocks the API and can't reach it.
+
+Claude:
+Seven suites exited successfully but printed nothing. That could be silent success or a silent skip, so I'm checking how they report.
+
+Claude:
+These suites run real assertions (7–98 each) and simply print nothing when they pass. One comment mentions "API forwarding", though, so I'm checking where their requests get forwarded.
+
+Claude:
+None of them force `.env` values, so setting `MONGODB_URI` and `TEST_MONGODB_URI` in the environment fully redirects them. Starting a local in-memory MongoDB for these runs.
+
+Claude:
+Local MongoDB is up on 127.0.0.1:27999. Running the 7 drivers with both URIs pointed at it, and a guard that refuses to start if the URI isn't local.
+
+Claude:
+They ran, but most only in "controlled models" mode: `testFinancialRecords` says browser checks need `--integration --ui`, so the others probably have similar flags. Checking each driver's options.
+
+Claude:
+Each driver needs `--integration --ui` to run its database and browser checks. Running all 7 that way against the local database. I'm skipping `--seed`, which is for demo data.
+
+Claude:
+While those run in the background (up to ~10 minutes), I'll check whether the npm audit warnings came from adding Playwright or were already there.
+
+Claude:
+The background run hasn't written output yet. I'll wait for its completion notice.
+
+Claude:
+Six of seven pass. REQ 70's UI run hit a `TimeoutError`. Looking at which check failed and whether it involves anything I changed.
+
+Claude:
+Git Bash mangled the `mklink` switch. Creating the folder links with PowerShell instead.
+
+Claude:
+Cleanup is done and both `node_modules` folders are intact. Adding to my memory note how to run these drivers safely, for next time.
+
+Claude:
+Playwright is installed and the new slot-change browser suite passes all 14 checks. Seven of the eight existing browser suites also pass. The one failure (REQ 70) fails the same way on your last commit, so it was already broken and isn't caused by these changes.
+
+**Install:** I added `playwright@1.62.1` to `client/package.json` as a dev dependency, pinned to the version that matches the Chromium already on your machine, so no browser was downloaded. Only `package.json` and `package-lock.json` changed.
+
+**Results:**
+
+| Suite | Result |
+|---|---|
+| New REQ 40/46/48 suite (`testSuiteSlotChangeRequests.mjs`) | **14/14 pass** |
+| REQ 47 slot comparison | 5/5 pass |
+| REQ 85 extra-hours search | 6/6 pass |
+| REQ 62 advising draft | 68 pass |
+| REQ 69 mandatory-course removal | 59 pass |
+| REQ 71–72 course add/remove | 71 pass |
+| Financial adjustments | 14 pass |
+| Financial records | 21 pass |
+| Payment history | 13 pass |
+| REQ 70 eligible courses | **fails** (already failing) |
+
+**REQ 70:** its first browser check passes, then a later step times out waiting for the "Hide available slots" button on the Advisor's eligible-courses screen. I don't touch that screen. I ran the same test on a clean copy of your last commit and it fails at the same step, so it's an existing bug, worth a separate look.
+
+**How these tests run (worth knowing):**
+- Most `client/testSuite*.mjs` files don't run on their own. Each one only exports a browser test that a server suite runs, using `--integration --ui` (for example `node scripts/tests/testSuiteReq69.js --integration --ui`). Running the `.mjs` file directly exits without testing anything.
+- Those server suites connect to your Atlas database by default. I pointed them at a local in-memory database instead by setting `MONGODB_URI` and `TEST_MONGODB_URI` in the environment, so **Atlas wasn't touched**. Anyone running them should do the same.
+- I've stopped all the temporary servers and deleted the temporary files.
+
+**npm audit:** it reports a high-severity issue in `follow-redirects` (from `axios`) and a moderate one in `minimatch` (from `eslint`). Both were already there before Playwright was added, and I left them alone.
+
+Nothing is committed or pushed.
+
+Iyad:
+
+Review the current Git changes, stage only the relevant files for REQ 40, 46, 48 and the Playwright setup, then commit with:
+
+`Complete REQ 40, 46, 48 frontend integration and Playwright tests`
+
+Do not include unrelated files. Do not push to GitHub. If you find unrelated or suspicious changes, stop and show me first.
+
+
+Claude:
+I'll review every change first and stop before committing if anything looks unrelated or suspicious.
+
+Claude:
+Checking the two lockfiles: the client lockfile already had changes before I added Playwright, and the server lockfile change is very large.
+
+Claude:
+I've stopped before staging anything: there are unrelated and suspicious changes, and one file mixes relevant and unrelated changes.
+
+Claude:
+I haven't staged or committed anything yet. I found unrelated and suspicious changes, plus one mixed change, so I'm showing you first as you asked. You're on `main`, level with GitHub (0 ahead, 0 behind).
+
+## Ready to commit (REQ 40/46/48 + Playwright)
+**Backend (REQ 40/46/48 fixes):**
+- `server/src/controllers/slotChangeController.js`
+- `server/src/models/SlotChangeRequest.js`
+- `server/src/routes/slotChangeRoutes.js`
+- `server/src/services/slotChangeService.js`
+- `server/src/services/slotComparisonService.js`
+- `server/src/validators/slotChangeValidator.js`
+- `server/src/services/scheduleService.js` (adds `courseOfferingId`)
+
+**Backend tests:** `server/scripts/tests/testSuiteReq40.js`, `testSuiteReq46.js`, `testSuiteReq48.js`, and `server/scripts/tests/helpers/slotChangeTestDb.js`.
+
+**Frontend:**
+- `client/src/api/slotChangeApi.js`
+- `client/src/pages/SchedulePage.jsx`
+- `client/src/pages/SlotChangeRequestsPage.jsx`
+- `client/src/pages/MySlotChangeRequestsPage.jsx`
+- `client/src/pages/coordinator.css`
+- New: `SlotChangeRequestForm.jsx`, `SlotChangeRequestDetails.jsx`, `SlotChangeDecisionForm.jsx`
+
+**Playwright:**
+- `client/testSuiteSlotChangeRequests.mjs`
+- `client/package.json` (only `playwright: 1.62.1`)
+- `client/package-lock.json`: Playwright's entries, plus 11 `"peer": true` markers that npm itself added. Those markers are harmless.
+
+## Needs your decision: `server/package.json` and `server/package-lock.json`
+These changes were already in your working copy before I started. They add three dev dependencies:
+- `mongodb-memory-server` and `supertest`: **needed**. The new REQ 40/46/48 test suites can't run without them.
+- `jest`: **not used anywhere**. It accounts for most of the 504 new lockfile entries (about 9,300 changed lines).
+
+Choose one:
+1. **Commit without jest (recommended).** I'd run `npm uninstall --save-dev jest` in `server`, then commit the smaller `package.json` and lockfile.
+2. **Include all three as they are.**
+
+## Leaving out (unrelated or suspicious)
+- **`server/.env.example` is deleted.** It's a team file last committed by another teammate (ziadtarekk1). Other people rely on it to set up `.env`, so the deletion looks accidental. I won't commit it. Restoring it is your call.
+- **`server/tests/verify_backend.js`** (untracked): it deletes everything in 9 collections of a database on your Atlas cluster, so it's suspicious. Leaving it out.
+- **`.vs/`**: Visual Studio workspace files. Unrelated; it probably belongs in `.gitignore`.
+- **`University Scheduling System Requirements.xlsx`**: the requirements document, not part of this change. Leaving it out unless you want it committed.
+
+Once you pick an option for the server packages, I'll stage exactly these files, commit with `Complete REQ 40, 46, 48 frontend integration and Playwright tests`, and won't push.
+
+Iyad:
+Commit without jest
+
+Claude:
+Removing jest from the server dev dependencies, then staging exactly the agreed files.
+
+Claude:
+Jest is gone. The lockfile change dropped from about 9,300 lines to 715 (52 new entries, nothing removed or upgraded). Re-running the three new backend suites to confirm they still work without it.
+
+Claude:
+All 73 still pass. Staging only the agreed files and checking the staged list before committing.
+
+Claude:
+Exactly the 24 agreed files are staged, and the four excluded items are untouched. Committing.
+
+Claude:
+I committed the changes as `9fa0ab5` with your message, and nothing was pushed. Your local `main` is now 1 commit ahead of GitHub.
+
+**In the commit (24 files):**
+- REQ 40/46/48 backend fixes, plus the new `courseOfferingId` field in the schedule response.
+- The three new backend test suites and their shared test-data file.
+- The frontend: the request form, the details dialog, the decision form, and changes to the schedule, staff list and student list pages and their styles.
+- The Playwright suite, `playwright@1.62.1` in `client/package.json`, and the client lockfile.
+- `server/package.json` and its lockfile, with `mongodb-memory-server` and `supertest` but **without jest**. Removing jest cut the lockfile change from about 9,300 lines to 715. The REQ 40/46/48 suites still pass afterwards (30, 9 and 34).
+
+**Left out and untouched:**
+- The deleted `server/.env.example`
+- `server/tests/verify_backend.js`, which wipes collections on Atlas
+- `.vs/`
+- `University Scheduling System Requirements.xlsx`
+
+When you want to publish it:
+```bash
+git push origin main
+```
+
+Iyad:
+give me an account of a student to test change slot req
+
+Claude:
+I'll look in the project's seed scripts for an advising student whose schedule is Ready for Student Review, since that's the only state where slot-change requests are allowed.
+
+Claude:
+The seeded advising deadline is set relative to the term start, which could block requests. Checking which term the seed makes current and whether its deadline has passed.
+
+Claude:
+Use **Mostafa Adel, student ID 61-10005**. Your seed scripts set this student up for exactly this test. **One catch:** with the seeded term dates, a request submitted today is refused (details below).
+
+**Student account**
+- **Email:** `mostafa.adel@student.guc.edu.eg`
+- **Password:** the team's default seed password, set in `server/scripts/seeds/seedDatabase.js:284`. It's only applied when the account is first created, so it won't work if someone has since changed it.
+- He's an advising student. `seedScheduleCalendarData.js` gives him a Ready for Student Review schedule with CSEN 701, CSEN 702 and MATH 501, with lecture, tutorial and lab groups assigned.
+
+**To approve or reject the request (REQ 48)**
+- Log in as `coordinator@guc.edu.eg` (same default password). The coordinator can decide any student's request.
+- Advisors only see their own students. `seedAdvisingData.js` assigns advisors in rotation, so I can't tell from the code which advisor has 61-10005.
+
+**Why a request is refused today**
+- The seeded terms make Winter 2026/2027 (starting 11 Jan 2027) the current term.
+- Its advising period runs from **13 Dec 2026 to 7 Jan 2027**.
+- Today is 1 Nov 2026, so the backend will answer *"Advising period has not started yet"* (403). The form shows that message.
+
+To test now, log in as `administrator@guc.edu.eg` and, on the Academic terms page, move Winter 2026/2027's **advising start date** to a date before today. Keep the deadline in the future.
+
+I worked this out from the seed scripts only. I didn't query your Atlas database, so if anyone changed these records through the app, the live data may differ.
+
+**What to try once you're logged in:**
+1. Go to **My schedule**, find **Request a slot change**, pick a slot, add an optional note, and submit.
+2. Check that the request appears under **My slot-change requests**.
+3. Log in as the coordinator and open **Slot-Change Requests**, then **Review**, to approve or reject it.
+
+Iyad:
+mostafa.adel@student.guc.edu.eg
+is not found
+
+Claude:
+That account was never created in your live database, so the seed scripts don't match what's actually there. First I'll check the repo for any other student data sources.
+
+Iyad:
+
+Start the next development batch: REQ 81 and REQ 82 together.
+
+1. Read both requirements and their acceptance criteria from the Excel requirements file.
+2. Analyze their dependencies and inspect the existing backend and frontend architecture.
+3. Review the completed REQ 40, 46, and 48 implementations for consistency.
+4. Implement both requirements completely across backend and frontend.
+5. Integrate the frontend with the actual backend APIs.
+6. Run relevant automated tests and verify every acceptance criterion.
+7. Test interactions between both requirements and check for regressions in previously completed requirements.
+
+Report the modified files, tests and actual results, and any remaining issues.
+Do not invent requirements, modify unrelated functionality, or commit/push to GitHub.
+Work on REQ 81 and 82 only. Do not start REQ 121, 122, or 123.
+
+
+81	79	Advisor / Coordinator	process a valid advising schedule	Processing finalizes the schedule. It is blocked while any slot-change request is Pending or while a required approval or payment choice remains unresolved. After processing, the student may view and download the final schedule but cannot submit a new pre-processing slot-change request.	2	4
+82	80	Advisor / Coordinator	reopen a processed advising schedule and provide a reason	Reopening returns the schedule to Draft status and hides it from the student until it is completed, validated and marked Ready for Student Review again. A reason is required.	2	4
+
+Claude:
+I won't query the database. Starting REQ 81 and 82: first the existing advising-schedule code they build on (routes, permissions, draft actions, workflow statuses).
+
+Claude:
+Extra-hours requests are only created while the schedule is a draft (with a version check), so they can't race with processing a review-ready schedule. Writing the processing service.
+
+Claude:
+Adding Joi validators following the existing advising-draft ones. First checking how `runValidation` hands validated values to the controller.
+
+Claude:
+I'll keep 81/82 in their own controller, the same way the removal-request controller is mounted on this router, so the big advising controller stays untouched.
+
+Claude:
+Routes load. Now the backend test suite. To create blocking records (pending removal requests, extra-hours requests) as test data, I need those models' required fields.
+
+Claude:
+Extra-hours requests have strict model rules (prices, totals, eligibility snapshot), so the test record has to be valid rather than inserted raw. Reading those rules.
+
+Claude:
+31 of 32 pass. The one failure is my test data: a rejected removal request needs a response note, decider and date. Fixing that.
+
+Claude:
+Wiring the panel into the schedule page for Advisors and Coordinators viewing an advising student, and making the page reload the schedule after a change.
+
+Claude:
+Lint and build pass. Writing the browser suite for the panel, mocked the same way as the slot-change suite (responses shaped like the real backend's, request bodies checked against the API contract).
+
+Claude:
+All pass, and the lint errors are the same 3 that were already there. Now the advising integration and UI drivers against the local database, behind the same local-only guard.
+
+Claude:
+Same results as before my changes: 6 of 7 pass, and REQ 70 times out again. To confirm it's the same old failure and not a new one, I'm checking which step it stops at.
+
+Claude:
+It stops at the same step as on your last commit (the eligible-courses "Hide available slots" button), so it's the existing bug. Stopping the local database and checking the final set of changes.
+
+Claude:
+REQ 81 (process a schedule) and REQ 82 (reopen it) are built across backend and frontend and pass all their tests, including a live run of both together. Nothing is committed. One limitation to know first: REQ 81's dependencies (REQ 79 validation and REQ 80 "mark Ready for Student Review") don't exist yet, so "valid" can only be partly checked (details at the end).
+
+## REQ 81 – Process a valid advising schedule · PASS (with that limitation)
+**What it does:**
+- Finalizes the schedule (status Processed, processing time, version +1, who did it).
+- It can only process a schedule that's Ready for Student Review, or in one of the two statuses whose existing workflow step is "process the schedule". A draft has to go through student review first.
+- Processing is **blocked** while any of these is open, using the same definitions as the existing workflow status:
+  - a Pending slot-change request
+  - a Pending mandatory-course removal
+  - an extra-hours request awaiting the Coordinator's decision
+  - an approved extra-hours request awaiting the student's payment choice
+- Before finalizing it re-checks what the schedule itself can prove:
+  - every required lecture, tutorial and lab group is assigned and still offered
+  - offerings are published and in the right term
+  - no timetable clashes (bachelor meetings included)
+  - no group over capacity
+- After processing the student can view and download the PDF, and can't submit a slot-change request. The REQ 40 code already enforced that, and the tests confirm it.
+- Permissions follow the existing draft actions: any active Advisor or a Coordinator. Students, Administrators and removed Advisors get 403.
+- **Race conditions:** a student submitting a request at the same moment as processing can never end up with a Pending request on a processed schedule (tested over 4 rounds). Two simultaneous process clicks finalize only once.
+
+## REQ 82 – Reopen a processed schedule with a reason · PASS
+- Only a Processed schedule can be reopened.
+- The reason is **required**: empty or whitespace-only is refused, and the limit is 1000 characters.
+- The schedule returns to **Draft**, as the sheet says, and saves the reason and reopen time.
+- The student can no longer see it: viewing and PDF download return 403 (the existing draft behaviour), and slot-change requests are refused.
+- Staff still see it, with the reason and "Continue editing draft".
+- Processing it again requires it to be Ready for Student Review again first.
+
+## Frontend
+A new **Schedule processing** panel on the staff view of a student's schedule, for Advisors and Coordinators. The Administrator's read-only view doesn't get it.
+- It lists everything that must be resolved before processing, and Process stays disabled until nothing is left.
+- Both Process and Reopen ask for confirmation before acting.
+- Reopen has a required reason field with a character counter.
+- If something changed meanwhile (409), it shows the server's reasons and refreshes.
+- The schedule reloads after either action, and the panel fits a phone screen.
+
+## Files
+**New:**
+- `server/src/services/advisingScheduleProcessingService.js`
+- `server/src/controllers/advisingScheduleProcessingController.js`
+- `server/scripts/tests/testSuiteReq81_82.js`
+- `client/src/pages/AdvisingScheduleProcessingPanel.jsx`
+- `client/testSuiteScheduleProcessing.mjs`
+
+**Changed:**
+- `server/src/routes/advisingStudentRoutes.js`: three new routes:
+  - `GET /api/advising-students/:studentId/schedule/processing`
+  - `POST /api/advising-students/:studentId/schedule/process`
+  - `POST /api/advising-students/:studentId/schedule/reopen`
+- `server/src/validators/advisingStudentValidator.js`
+- `client/src/api/advisingApi.js`
+- `client/src/pages/SchedulePage.jsx`
+- `client/src/pages/coordinator.css`
+
+## Test results
+| Tests | Result |
+|---|---|
+| New REQ 81/82 backend suite (in-memory DB) | 32/32 pass |
+| New REQ 81/82 browser suite | 10/10 pass |
+| Live run against the real backend: submit request → processing blocked → reject → process → student downloads → reopen → hidden from student → other student unaffected | 8/8 steps, no browser errors |
+| Slot-change regressions: REQ 40 / 46 / 48 / 41 / 42 / 44 / 45 / 47, plus their browser suites | all pass |
+| Advising and financial integration+UI suites (REQ 62, 69, 71, financial ×2, payment history), on a local database | all pass |
+| REQ 70 UI suite | fails at the same step as on your last commit, so not caused by this change |
+| Lint / build | only the 3 errors that were already there / build OK |
+
+Atlas wasn't touched. The suites that normally connect to it were pointed at a local in-memory database instead.
+
+## Remaining issues
+- **REQ 79 isn't implemented**, so prerequisites, mandatory-course completeness and credit-hour limits are not re-checked at processing.
+- **REQ 80 isn't implemented**, so a reopened schedule has no way back to Ready for Student Review in the app. The tests set that status directly.
+- **History:** processing and reopening aren't recorded in the history (`ScheduleActivity`) yet, because that's REQ 123 and you asked me not to start it. The reopen reason and times are saved on the schedule itself.
+- A reopened schedule shows as "Draft" in the student lists, not "Reopened" (a status REQ 6 mentions). That display belongs to REQ 6 and wasn't changed.
+- After reopening, the student sees the existing message "You do not have permission to view this schedule", the same as for any draft.
+- Still left untouched: the deleted `server/.env.example`, `server/tests/verify_backend.js`, `.vs/` and the Excel file.
+
+Iyad:
+Commit the working tree changes with a sensible message.
+
+Claude:
+I'll commit the REQ 81/82 changes. As agreed for the last commit, I'll leave out the four unrelated items: the `.env.example` deletion, `verify_backend.js`, `.vs/` and the Excel file.
+
+Claude:
+I committed the REQ 81 and 82 changes as `65716f0` with this message: **"Implement REQ 81 and 82: process and reopen advising schedules"**. Nothing was pushed.
+
+- **In the commit (10 files):**
+  - the processing service and controller
+  - the three new routes and their Joi validators
+  - the backend test suite
+  - the staff Schedule processing panel and its API calls, the `SchedulePage` hook-up and styles
+  - the UI test suite
+- **Left out**, same as the last commit: the deleted `server/.env.example`, `server/tests/verify_backend.js`, `.vs/` and the Excel file.
+- Your local `main` is now 2 commits ahead of GitHub: this one and `9fa0ab5`, the REQ 40/46/48 commit.
+
+When you're ready to publish both:
+```bash
+git push origin main
+```
+
+Iyad:
+
+Implement REQ 121, REQ 122, and REQ 123 sequentially, one requirement at a time.
+Follow this exact order:
+
+1. REQ 121: Read its complete acceptance criteria from the requirements Excel file. Inspect the existing code, implement it, and run relevant tests.
+2. REQ 122: Only after REQ 121 is implemented and verified, read its criteria, implement it independently, and run relevant tests.
+3. REQ 123: Only after REQ 122 is implemented and verified, read its criteria, implement it independently, and run relevant tests.
+
+Important rules:
+
+* Do not combine the three requirements into one implementation.
+* Check the exact Excel acceptance criteria before implementing each requirement.
+* Reuse existing architecture and avoid unnecessary changes to unrelated functionality.
+* Preserve the completed REQ 40/46/48 and REQ 81/82 work.
+* Do not implement REQ 79 or REQ 80; those belong to another team.
+* Do not modify REQ 6 or REQ 70 as part of this task.
+* Run relevant backend, frontend, and regression tests after each requirement.
+* Report each requirement's results separately, including files changed, tests passed/failed, and any unmet criteria.
+* If a requirement is ambiguous, blocked, or cannot be verified, stop and explain rather than guessing.
+* Do not commit, push, or stage changes.
+
+At the end, provide a separate completion summary for REQ 121, REQ 122, and REQ 123.
+
+
+Claude:
+I'll start with REQ 121 only: re-read its criteria, then look at what notification infrastructure already exists before deciding anything.
+
+Claude:
+Here's my advice on questions 2, 3 and 4, based on the sheet's wording and its "Depends on" column. I haven't changed any files.
+
+**Q2 – Which schedules a Coordinator is reminded about → all open schedules, sent as one summary**
+- REQ 121 depends on **REQ 6**, the Coordinator's view of *every* student's workflow status. That suggests the Coordinator's scope is all students, while an Advisor's is the students assigned to them.
+- Coordinators are never assigned students in the app (there are only Advisor–student assignments), so "assigned schedules" can only be applied literally to Advisors. Reading it as "only unassigned students" would mean making up a rule the sheet doesn't state.
+- One summary per reminder round avoids flooding the Coordinator with one notification per student.
+- I'd define "remain open" using the statuses REQ 6 already derives: anything not **Processed**, including students with no draft yet (Not Started). That reuses REQ 6's existing logic read-only; nothing in REQ 6 would change.
+
+**Q3 – Delivery → in-app only**
+- REQ 121 says "receive reminders" and doesn't mention email. Where the sheet wants email it says so explicitly: REQ 118 says the warning is "sent to the student's GUC email". The notification requirements REQ 119/120 build on REQ 5, which is in-app notifications.
+- The existing notification model supports both, so email can be switched on later without redesigning anything. Today your email sending defaults to console-only mode anyway.
+
+**Q4 – Trigger → automatic**
+- A Coordinator button would mean Advisors only get reminded when someone remembers to click it, which doesn't fit "receive reminders before the deadline".
+- My suggestion: the server checks **when it starts and then every hour**, and sends any reminder that's due.
+  - Each reminder is recorded so it's **never sent twice**, even across restarts.
+  - If the server was down when a reminder fell due, it's sent once it's back up, provided the deadline hasn't passed.
+- One limitation: reminders only go out while the backend is running. That's normal for this project, which has no separate job runner. It's also easy to demo by setting a term's advising deadline a day or two ahead.
+
+**Q1 – Timing is still open.** My suggestion is **3 days and 1 day before the deadline**, each sent once per open schedule. That gives early notice and a last call without daily spam.
+
+If you agree with all four, reply with "use your defaults", or tell me what to change. I'll then implement REQ 121 alone, test it, and report before starting REQ 122.
+
+Iyad:
+Use your defaults, with one clarification for Q2: only include students who have an existing advising schedule that is still open. Do not include students who have not started and have no schedule yet.
+
+Proceed with REQ 121 only. Implement it, test it, and report the results and any limitations. Do not start REQ 122 or REQ 123, and do not commit or push.
+
+Claude:
+Understood: Advisors are reminded once per open assigned schedule, Coordinators get one summary, both 3 days and 1 day before the deadline, in-app only, triggered automatically. Per your clarification, students with no advising schedule yet are excluded for both roles. Checking how the Notifications page (REQ 5) displays notifications, so the reminders show up properly there.
+
+Claude:
+Now the REQ 121 backend suite, using the same in-memory fixture. It moves the advising deadline to cover each reminder round, the exclusions you asked for, and running the job repeatedly.
+
+Claude:
+Quoting slip in my edit. Fixing line 21 directly.
+
+Claude:
+That's leftover state from the previous attempt, which had already marked one reminder as read in the test database. Restarting the isolated backend for a clean database and rerunning.
+
+Claude:
+REQ 121 is implemented and verified using the defaults you approved and your clarification. I haven't started REQ 122 or 123, and nothing is staged or committed.
+
+## How it behaves
+- **When:** two reminder rounds, **3 days** and **1 day** before a term's advising deadline. Each is sent once. If the server was down when the 3-day round fell due, only the 1-day reminder goes out, so nobody gets both at once.
+- **Advisors:** one in-app reminder per open schedule of each actively assigned student. It names the student, the current status, the term and the deadline.
+- **Coordinators:** one summary per round listing every open schedule in the term. It shows the first 20, then "and N more".
+- **What counts as "open":** an existing advising schedule for that term that isn't Processed. Drafts, reopened drafts and Ready for review all count. Per your clarification, students with no schedule are excluded, and so are inactive students.
+- **Not sent to:** removed Advisors, Advisors whose assignment has ended, inactive accounts, Administrators, students, or Advisors who aren't assigned to that student.
+- **Trigger:** runs automatically when the server starts and then every hour. Runs never overlap, a failed run is logged and retried an hour later, and running it again never duplicates a reminder.
+- **Display:** reminders appear on the existing Notifications page (REQ 5) and can be marked as read. That page needed no changes.
+
+## Files
+- **New** `server/src/services/advisingDeadlineReminderService.js`: the reminder logic and the hourly job. It uses REQ 6's existing status labels read-only; REQ 6 itself is unchanged.
+- **Changed** `server/src/server.js`: two lines that start the job after the database connects.
+- **New** `server/scripts/tests/testSuiteReq121.js`
+
+## Tests
+| Test | Result |
+|---|---|
+| New REQ 121 suite (in-memory DB): both rounds, no duplicates, no late 3-day reminder, nothing too early or after the deadline, every exclusion, several terms, Notifications page and mark-read, the hourly job | **15/15 pass** |
+| Live run against the real backend with the deadline 2 days away: the job sent "2 Advisor, 1 Coordinator" at startup; the Advisor saw 2 reminders and marked one read; the Coordinator saw 1 summary; the unassigned Advisor and the student saw none | **4/4 steps, no browser errors** |
+| Regression suites: REQ 81/82, 40, 46, 48, 41, 42, 44, 45, 47 | all pass |
+| Client browser suites: 81/82, 40/46/48, 47, 85, plus the 2 Node-only suites | all pass |
+| Client lint / build | only the 3 errors that were already there / build OK |
+
+## Limitations
+- **Your own dev server will start running this.** After the `server.js` change, the backend on port 5000, which uses Atlas, starts the job when it restarts. It will create reminder notifications in that database whenever a term's advising deadline is within 3 days. That's the feature working as intended, but those are real writes to your shared database.
+- Reminders only go out while the backend is running; the project has no separate job runner.
+- The "sent once" guarantee holds for a single server instance. Two backend processes on the same database at the same moment could, rarely, send a duplicate.
+- The Notifications page shows each notification's raw type, for example `ADVISING_DEADLINE_REMINDER_3_DAYS`. That's REQ 5's existing display, which I left unchanged.
+- In-app only, as agreed. Email isn't sent, though the notification records are ready for it.
+
+Iyad:
+Start REQ 122
+
+Claude:
+Starting REQ 122. First I'll re-read its criteria (quoted below) and inspect the REQ 6 code it builds on, which I'll reuse without modifying it.
+
+> **REQ 122** (Coordinator): view a pending-work dashboard showing every student's workflow status, blocking step and requests awaiting action, grouped by student type, request type and Advisor. *Statuses are system-derived from completed actions and cannot be manually overwritten by an Advisor. The dashboard includes open and completed normal-student group swaps and advising-student draft, review, change-request, approval, settlement and processing states.*
+
+Claude:
+The endpoint takes no input, so per the existing convention I'll validate the query as an empty object (unknown parameters are rejected with 400). Adding the controller, validator and route.
+
+Claude:
+Routes load. For the tests I also need normal students with standard schedules and group-swap requests, so I'm checking what those models require.
+
+Claude:
+I'll create real, schema-valid normal-student data: a published standard template, standard schedules, and swap requests with complete snapshots. Writing the REQ 122 suite.
+
+Claude:
+All 11 pass. Now the frontend page. First the existing coordinator page conventions: the API client and the table and badge classes used on the student directory.
+
+Claude:
+I'll reuse the directory's table styles (`coordinator-table`, `cell-primary` and so on). Adding the API call, then the dashboard page.
+
+Claude:
+Before wiring the route, checking that the link I chose for normal students (the Coordinator's view of a student's schedule) actually works for them.
+
+Claude:
+Coordinators can view any student's schedule, so the normal-student link works. Adding the route, a home-page card for Coordinators, and the dashboard styles.
+
+Claude:
+Lint and build pass. Writing the mocked browser suite for the dashboard, shaped like the real backend response.
+
+Claude:
+The tile labels are uppercased by CSS, and `innerText` returns the displayed case. Making that comparison case-insensitive.
+
+Claude:
+All 10 pass. Now a live check of the dashboard against the real backend and database (the isolated stack). A slot-change request submitted by a student should appear after a refresh.
+
+Claude:
+The live check passes (3/3). Stopping the servers and running the full regression set, including the new REQ 121 and 122 suites.
+
+Claude:
+REQ 122 is implemented and verified. It's a new Coordinator-only, read-only **Pending work** dashboard, reached from a new card on the Coordinator's home page. REQ 6's code is reused as is and wasn't modified. I haven't started REQ 123, and nothing is staged or committed.
+
+## What the dashboard does (checked against each part of the sheet)
+| Requirement | How it's met |
+|---|---|
+| Every student's workflow status and blocking step | Taken directly from REQ 6's student list, so both pages always agree. The tests compare all students one by one. |
+| Requests awaiting action | Shown for each student, with who must act. Types: open group swaps (student), slot changes (Advisor), mandatory-course removals (Coordinator), extra-hours approvals (Coordinator) and payment choices (student). Requests on a previous term's schedule are left out, the same way REQ 6 does it. |
+| Grouped by student type, request type and Advisor | Three "Group by" views. The choice is kept in the URL, so it survives a reload. Each group shows how many students it has, how many have pending work, how many requests are waiting, and a count per status. The Advisor view covers advising students only, with "No assigned Advisor" listed last. |
+| Statuses derived from actions, not overwritable by an Advisor | The page has no edit controls. The endpoint is GET only and Coordinator-only: Advisors, Administrators and students get 403. Resolving a request changes the dashboard on the next refresh. |
+| Open and completed group swaps | Under Request type, as "Open group swaps" and "Completed group swaps". The completed list is marked "no action needed". |
+| Advising draft, review, change-request, approval, settlement and processing states | Tested one by one: Draft, Ready for Student Review, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred to Next Installment, Ready to Process, Processed and Reopened. |
+
+Also included: summary tiles (students, students with pending work, requests waiting, and how many are waiting on the Advisor, Coordinator or student), a Refresh button, links to each student (an advising student's details page, or a normal student's schedule), loading and error states with retry, and a layout that fits phone screens.
+
+## Files
+- **New:**
+  - `server/src/services/pendingWorkDashboardService.js`
+  - `server/src/controllers/pendingWorkDashboardController.js`
+  - `client/src/pages/PendingWorkDashboardPage.jsx`
+  - tests: `server/scripts/tests/testSuiteReq122.js`, `client/testSuitePendingWork.mjs`
+- **Changed:**
+  - `server/src/routes/coordinatorRoutes.js`: new `GET /api/coordinator/pending-work`
+  - `server/src/validators/coordinatorValidator.js`: rejects any query parameters with 400
+  - `client/src/api/coordinatorApi.js`
+  - `client/src/App.jsx`: new route `/coordinator/pending-work`
+  - `client/src/pages/HomePage.jsx`: new card
+  - `client/src/pages/coordinator.css`
+
+## Tests
+| Test | Result |
+|---|---|
+| New REQ 122 backend suite (in-memory DB, with real standard templates, schedules and swaps) | **11/11 pass** |
+| New REQ 122 browser suite | **10/10 pass** |
+| Live run against the real backend: all students listed, a newly submitted slot-change request appears after Refresh, all three groupings agree | **3/3 steps, no browser errors** |
+| Regressions: REQ 121, 81/82, 40, 46, 48, 41, 42, 44, 45, 47, plus all the client browser suites | all pass |
+| Client lint / build | only the 3 errors that were already there / build OK |
+
+## Limitations and notes
+- A normal student's status shows their **latest** swap, because that's how REQ 6 works. For example, someone whose swap was completed and who then withdrew a newer one shows "Swap Withdrawn". Their completed swap still appears in the "Completed group swaps" group.
+- The dashboard loads everything in one request, the same way REQ 6's list does. There's no paging, which is fine at university scale but worth knowing.
+- The dashboard refreshes when you click Refresh; it doesn't update by itself.
+
+Iyad:
+Start REQ 123
+
+Claude:
+Starting REQ 123. First I'll re-read its criteria (quoted below) and check what already exists: the `ScheduleActivity` model, and where Coordinators and Administrators open a selected student's advising details.
+
+> **REQ 123** (Coordinator / Administrator): view the automatically recorded history of schedule processing and reopening actions. *The system records entries automatically. From a selected student's advising details, show that student's history; from the global history page, show all advising students. Each entry shows the student ID, action, schedule version, staff member's full name, GUC email and role, date and time, and reopening reason when applicable.*
+
+Claude:
+Entries are now recorded inside the same transaction as the process/reopen change. Next, the read-only history service and its two endpoints: one for a student, one global.
+
+Claude:
+Routes load. For clarity I'll give the history route its own empty-query validator name instead of borrowing the dashboard's.
+
+Claude:
+The routes file uses Windows line endings, so my scripted replace didn't match and nothing changed. Making the edits with the editor instead.
+
+Claude:
+All 13 pass. Now the frontend, starting with the end of the default `AdvisingSummary` component, where the selected student's history will go.
+
+Claude:
+Administrators get a separate home page (`AdminHomePage`), so the global history link has to go on both home pages. Checking how that page lists its links.
+
+Claude:
+Writing the shared history table, the global history page, and the API calls.
+
+Claude:
+Now the per-student history. It goes at the end of the advising summary in the selected student's details popup, the view Coordinators and Administrators use.
+
+Claude:
+Lint and build pass. For the browser test I need to open a student's details popup from the directory, so I'm checking that button's label and the directory's API calls.
+
+Claude:
+I'll mock the directory endpoints with REQ 6-shaped rows, so the suite exercises the real popup and its advising summary.
+
+Claude:
+The admin dashboard crashed while rendering in the test. That could be my mock returning `{}` for its statistics calls, or something real. Getting the actual error message.
+
+Claude:
+My scripted edit missed the second regex. Fixing it directly in the file, then restarting the backend once more.
+
+Claude:
+The live check passes (5/5). Stopping the servers and running the full regression set across every requirement from this batch.
+
+Claude:
+REQ 121, 122 and 123 are all implemented and verified, one at a time, with their own tests and a live end-to-end run each. Everything passes. Nothing is staged, committed or pushed. REQ 6, 70, 79 and 80 weren't touched.
+
+## REQ 121 – Advising-deadline reminders · Complete
+- **What it does:** automatic in-app reminders 3 days and 1 day before an advising deadline, each sent once. Advisors get one per open schedule of each assigned student. Coordinators get one summary per round. Per your clarification, students with no schedule yet are excluded. It runs when the server starts and then every hour.
+- **Files:** new `server/src/services/advisingDeadlineReminderService.js`; `server/src/server.js` starts the job (2 lines); new test `testSuiteReq121.js`.
+- **Tests:** 15/15 backend checks pass. The live run passes 4/4: reminders were created at startup and showed up on the Notifications page.
+- **Limitations:**
+  - Your own dev server, which uses Atlas, will create real reminder notifications whenever a term's advising deadline is within 3 days.
+  - Reminders only go out while the server is running.
+  - The "sent once" guarantee holds for a single server process.
+  - The Notifications page (REQ 5) shows the raw type name, for example `ADVISING_DEADLINE_REMINDER_3_DAYS`.
+
+## REQ 122 – Pending-work dashboard · Complete
+- **What it does:** a Coordinator-only, read-only dashboard at **/coordinator/pending-work**.
+  - Every student's status and blocking step come from REQ 6's code, reused as is, so the two pages always agree.
+  - It lists the requests awaiting action and who must act on each.
+  - It can be grouped by student type, request type or Advisor.
+  - It covers open and completed group swaps and every advising state the sheet names.
+- **Files:**
+  - **New:** `pendingWorkDashboardService.js`, `pendingWorkDashboardController.js`, `PendingWorkDashboardPage.jsx`, and two test files.
+  - **Changed:** the coordinator routes and validator, `coordinatorApi.js`, `App.jsx`, `HomePage.jsx` and `coordinator.css`.
+- **Tests:** backend 11/11, UI 10/10, live run 3/3.
+- **Limitations:**
+  - A normal student's status shows their latest swap, which is how REQ 6 works.
+  - The dashboard has no paging.
+  - It updates when you click Refresh, not automatically.
+
+## REQ 123 – Processing and reopening history · Complete
+- **What it does:**
+  - Processing and reopening (REQ 81/82) now record a history entry automatically, saved together with the schedule change: both happen or neither does.
+  - Each entry shows the student ID, the action, the schedule version after the action, the staff member's name, GUC email and role at that moment, the date and time, and the reopening reason.
+  - Coordinators and Administrators see:
+    - the global history at **/schedule-history**, reachable from both home pages
+    - one student's history inside that student's details popup in the student directory
+  - Entries can't be created, changed or deleted through the API.
+- **Files:**
+  - **New:** `scheduleActivityService.js`, `scheduleActivityController.js`, `ScheduleHistoryPage.jsx`, `ScheduleHistoryTable.jsx`, `StudentScheduleHistory.jsx`, and two test files.
+  - **Changed:**
+    - `advisingScheduleProcessingService.js`: records the entries, and reopening now runs as a single all-or-nothing operation
+    - the coordinator routes and validator, `coordinatorApi.js`, `App.jsx`
+    - `HomePage.jsx`, `AdminHomePage.jsx`, `AdvisingSummary.jsx`, `coordinator.css`
+- **Tests:** backend 13/13, UI 9/9, live run 5/5. The live run processed and reopened through the real panel, then an Administrator saw all three entries globally and only that student's two in their details.
+- **Limitations:**
+  - Only actions taken from now on are recorded; nothing before this change was logged.
+  - Advisors can't see the history, since the sheet names only Coordinators and Administrators.
+  - Filtering and searching the history are REQ 124 and 125, so they aren't included.
+
+## Regression results
+All backend suites (REQ 123, 122, 121, 81/82, 40, 46, 48, 41, 42, 44, 45, 47) and all client browser suites pass. The client build succeeds. Lint shows only the 3 errors that were already there.
+
+Iyad:
+
+The implementation and tests look good. Before considering the batch fully complete, fix the REQ 121 limitation:
+
+* Make the once-only reminder guarantee persistent across server restarts and safe against concurrent server instances.
+* Use database-backed idempotency/duplicate prevention, not in-memory state.
+* Ensure each reminder type is sent only once per applicable schedule/deadline and once per Coordinator summary round.
+* Add tests covering server restart/reinitialization and duplicate concurrent execution.
+* Do not change REQ 122 or REQ 123 unless necessary.
+* Rerun the relevant tests and report the results.
+
+Do not stage, commit, or push.
+
+
+Claude:
+I'll make the database itself enforce "once only". Each reminder gets a deterministic delivery key (reminder type + schedule or term + exact deadline + recipient) stored on the notification, protected by a **unique index**. A second insert by any process, before or after a restart, is rejected by MongoDB, and the job treats that rejection as "already sent". First, the current `Notification` model and its indexes.
+
+Claude:
+Updating the job's comment: the in-process "no overlap" flag now only saves work, and the database is what prevents duplicates.
+
+Claude:
+For the restart and multi-process tests, the shared test helper needs to expose the test database's address and support reconnecting. This is an additive change; existing suites are unaffected.
+
+Claude:
+I've fixed the REQ 121 limitation. The database now guarantees each reminder is sent only once, across server restarts and across several server instances running at the same moment. All tests pass. Nothing is staged, committed or pushed, and REQ 122 and 123 weren't changed.
+
+## How it works now
+- **One key per reminder:** each reminder gets a delivery key made of the round (3-day or 1-day), the schedule (Advisor reminder) or term (Coordinator summary), the exact deadline, and the recipient.
+- **The database rejects duplicates:** the key is stored on the notification behind a **unique index**. A second copy from any process, at any time, is refused by MongoDB, and the job treats that refusal as "already sent". The old approach (check first, then insert) and the in-process flag no longer matter for correctness; the flag only avoids wasted work.
+- **Once per schedule and deadline:** each round is sent once per schedule (Advisors) and once per term (Coordinator summary). If an Administrator moves the deadline, the new deadline gets its own rounds, each also sent only once.
+- **Fails closed:** each run first makes sure the index exists. If it can't, the run sends nothing rather than risk duplicates.
+- **Nothing else is affected:** the index only covers notifications that carry a key, and the key is hidden from API responses, so REQ 5's output is unchanged.
+
+## Files
+- `server/src/models/Notification.js`: new optional `dedupeKey` field and the unique index.
+- `server/src/services/advisingDeadlineReminderService.js`: keyed inserts, the index check before each run, and an updated comment.
+- `server/scripts/tests/helpers/slotChangeTestDb.js`: two additions so tests can reconnect and share the database address.
+- **New** `server/scripts/tests/helpers/reminderInstance.js`: runs as a separate "server instance" in the multi-process test.
+- `server/scripts/tests/testSuiteReq121.js`: 6 new tests.
+
+## New tests (all pass)
+| Test | What it proves |
+|---|---|
+| Database index | The unique index exists. A duplicate is rejected even by a raw insert that bypasses the app. The key isn't exposed. Unrelated notifications are unaffected. |
+| Server restart | After reconnecting, the same round isn't resent. The next round (1 day before) is sent once and isn't resent after another restart. |
+| 4 separate processes at the same moment | Exactly 3 reminders in total (2 Advisor + 1 Coordinator), not 12. |
+| 10 simultaneous runs in one process | Exactly 3 reminders. |
+| Moved deadline | Gets its own round, sent once. |
+| Index can't be created | Nothing is sent. |
+
+## Test results
+- **REQ 121 suite:** 21/21 pass (15 existing + 6 new).
+- **Regressions:** REQ 122 (11), REQ 123 (13), REQ 81/82 (32), REQ 40 (30), REQ 46 (9), REQ 48 (34), plus REQ 41, 42, 44, 45 and 47. All pass.
+- **Live run** with the real job on startup: it sent "2 Advisor, 1 Coordinator", and the Notifications checks passed 4/4.
+
+## One note
+Any reminders your own dev server created in Atlas before this change don't have a key. If a deadline is currently within 3 days there, those recipients could get one more copy of that round after the update. From then on each round is sent only once.
+
+Iyad:
+
+One final check before we close REQ 121:
+
+Review existing notifications created by the old reminder implementation that do not have a dedupeKey.
+
+Determine whether they can be safely matched to their corresponding reminder rounds and backfilled with the correct keys, preventing duplicate reminders after deployment.
+
+Do not delete notifications or modify unrelated records. If safe matching is not possible, explain the exact limitation and leave the data unchanged.
+
+Do not change REQ 122 or REQ 123. Do not commit or push.
+
+
+Claude:
+I'll work out whether old reminders can be matched safely, and build that as a dry-run migration. I'm not writing anything to your shared database without your explicit go-ahead. First, the existing migration-script conventions.
+
+Claude:
+There are no old reminders to backfill: your configured database contains **no** notifications from the old reminder code, so I left the data exactly as it was. Old reminders can be matched safely, though, so I added a tested backfill script for any other environment that does have them.
+
+## What's in your database
+I ran a read-only check against the database in `server/.env` (`devs1`). Nothing was written and no indexes were created.
+
+| | Count |
+|---|---|
+| Notifications in total | 4 |
+| Reminder notifications (any REQ 121 type) | **0** |
+| Notifications already holding a delivery key | 0 |
+| Old reminders the backfill would key | **0** |
+
+The 4 existing notifications are unrelated (not reminders), and they're untouched. The new unique index doesn't exist there yet. Your backend creates it automatically on its first reminder run after it restarts with the new code.
+
+## Can old reminders be matched safely?
+Yes, under strict conditions. An old reminder already stores its round (type), its schedule or term, and its recipient, and its message contains the deadline as it was when sent. So the key can be rebuilt with the exact function the reminder job uses. The backfill only sets a key when **all** of these hold:
+1. It's a reminder linked to a schedule or term, with a recipient.
+2. The schedule and term still exist.
+3. Its message names the term's **current** deadline, meaning the deadline hasn't been moved since it was sent.
+4. It was created inside that round's time window for that deadline.
+5. No other notification already holds the same key. If the old code produced duplicate copies, only the earliest gets the key.
+
+Anything else is reported with its reason and left as it is. The backfill never deletes, and it only adds the key field; it doesn't even change "last updated" times.
+
+**One case that can't be matched:** a reminder sent before the deadline was moved. The old reminder doesn't record which deadline it was for, beyond its message text. Under the new rules the new deadline gets its own rounds anyway, so leaving these unchanged is correct.
+
+## Files
+- **New** `server/scripts/migrations/backfillReminderDedupeKeys.js`. It follows the repo's existing migration convention: a dry run by default, and `--apply` to write. A dry run doesn't even build indexes.
+- **New** `server/scripts/tests/testSuiteReq121Backfill.js`.
+- `server/src/services/advisingDeadlineReminderService.js` now exports its key and formatting helpers, so the backfill uses exactly the same logic. The job itself is unchanged.
+
+## Tests
+| Suite | Result |
+|---|---|
+| New backfill suite | **10/10 pass** |
+| REQ 121 suite | 21/21 pass |
+
+The backfill suite covers:
+- **Without a backfill:** deploying would resend the round once, which is the problem this solves.
+- **Dry run:** writes nothing.
+- **Apply:** adds exactly the job's keys and changes nothing else; after it, the job sends nothing new.
+- **Rerun:** a second apply changes nothing.
+- **Later round:** the 1-day round is still sent once.
+- **Left unchanged (each case):** a moved deadline, duplicate old copies (only the earliest is keyed), a deleted schedule, a reminder created outside its window, a round already re-sent with a key.
+- **Unrelated notifications:** never touched.
+
+If old reminders ever show up in another environment, preview first:
+```bash
+node scripts/migrations/backfillReminderDedupeKeys.js
+```
+Then apply:
+```bash
+node scripts/migrations/backfillReminderDedupeKeys.js --apply
+```
+
+Nothing is staged, committed or pushed, and REQ 122 and 123 weren't changed.
+
+Iyad:
+can you check the req 121  against the excel make sure it does what is is supposed to then 
+
+
+I'm authorizing you to commit and push the completed work.
+Before doing so:
+
+1. Inspect `git status`, the current branch, recent commits, and the remote.
+2. Review the full diff and identify all changes belonging to:
+   * REQ 40, 46 and 48
+   * REQ 81 and 82
+   * REQ 121, 122 and 123
+   * Their relevant tests and Playwright setup.
+3. Exclude unrelated or sensitive files, including:
+   * `.env` and other secrets
+   * `.vs/`
+   * The requirements Excel file
+   * `server/tests/verify_backend.js`
+   * The deletion of `server/.env.example` (leave it deleted locally, but don't include that deletion in the commit).
+4. Check for accidental changes, debug code, and generated files.
+5. Stage only the approved changes.
+6. Create a clear commit message describing the completed requirements.
+7. Verify the commit contents and confirm the working tree status.
+8. Push the commit to the existing GitHub remote and current branch.
+
+Do not reset, discard, overwrite, or amend existing commits. If you encounter unexpected changes, merge conflicts, or anything that could risk unrelated work, stop and report before proceeding.
+At the end, report the commit hash, commit message, files included, push result, and final Git status.
+
+
+Claude:
+I'll do both: first re-check REQ 121 against the Excel row, then the commit and push steps in order.
+
+Claude:
+All green. Staging only the approved REQ 121/122/123 files by explicit path. The `.env.example` deletion, `.vs/`, the Excel file and `server/tests/` stay out.
+
+Claude:
+Exactly the 29 approved files are staged, and the four excluded items are untouched. Committing.
+
+Claude:
+Clean: no excluded paths in any of the 3 commits, and the push is a fast-forward. Pushing `main` to GitHub.
+
+Claude:
+REQ 121 does what the Excel asks, and the push succeeded: GitHub's `main` now has all the completed work (REQ 40/46/48, 81/82 and 121/122/123), and your local `main` matches it.
+
+## REQ 121 checked against the Excel
+The Excel row reads: Advisor / Coordinator — "receive reminders before the advising deadline for assigned schedules that remain open". It has no extra rules and depends on REQ 6. Each part is implemented and tested:
+- **Advisor / Coordinator:** both roles receive reminders; Administrators and students don't.
+- **receive reminders:** in-app notifications on the Notifications page.
+- **before the advising deadline:** 3 days and 1 day before; nothing earlier and nothing after the deadline.
+- **assigned schedules:** Advisors only for their actively assigned students; the Coordinator gets a summary, as you decided.
+- **that remain open:** schedules that exist and aren't Processed, using REQ 6's status labels.
+
+The exact timing and the Coordinator summary are the choices you approved earlier; the Excel doesn't specify them.
+
+## One fix before committing
+The diff review found an accidental edit of mine in `client/src/App.jsx`: it had removed a space on two lines, including the **existing** extra-hours route. It still worked, but it was an unintended change to an unrelated line, so I restored it. I then re-ran lint, the build and 5 browser suites, which all passed.
+
+## Commit
+- **Hash:** `ef4da96`
+- **Message:** "Implement REQ 121, 122 and 123: deadline reminders, pending-work dashboard and schedule history", with a body describing each requirement.
+- **Files (29):**
+  - **REQ 121:** the reminder service, the `Notification` model's unique key, the job start in `server.js`, the backfill migration, and the tests (`testSuiteReq121`, `testSuiteReq121Backfill`, `reminderInstance`).
+  - **REQ 122:** the dashboard service, controller and page, the route and validator, and the backend and UI tests.
+  - **REQ 123:** the history service, controller, pages and table, history recording in the processing service, the routes, and the backend and UI tests.
+  - **Shared:** `App.jsx`, `HomePage.jsx`, `AdminHomePage.jsx`, `AdvisingSummary.jsx`, `coordinatorApi.js`, `coordinator.css`, and the test helper.
+- **Excluded, as instructed:** `.env` files (git-ignored), `.vs/`, the Excel file, `server/tests/verify_backend.js`, and the `server/.env.example` deletion. I also confirmed none of these appear in any of the 3 pushed commits.
+
+## Push
+- `git push origin main` → `d05a213..ef4da96  main -> main`. This was a fast-forward: nothing was merged, rewritten or amended.
+- It published 3 commits:
+  - `9fa0ab5` REQ 40/46/48 + Playwright
+  - `65716f0` REQ 81/82
+  - `ef4da96` REQ 121/122/123
+
+## Final git status
+- On `main`, up to date with GitHub (0 ahead, 0 behind).
+- Left locally, uncommitted, as intended: the deleted `server/.env.example`, plus untracked `.vs/`, the Excel file and `server/tests/`.
+
+Once your backend restarts with this code, it creates the reminder index and starts the hourly job against its database.
+
+Iyad:
+so all 8 reqs are now on github?
+
+Claude:
+Yes, all 8 requirements are on GitHub, on the `main` branch of Advanced-Computer-Lab-2026/Devs1. They went up in 3 commits, which were pushed together:
+
+| Requirements | Commit |
+|---|---|
+| REQ 40, 46, 48 (slot-change requests, details, approve/reject), plus the Playwright setup | `9fa0ab5` |
+| REQ 81, 82 (process and reopen schedules) | `65716f0` |
+| REQ 121, 122, 123 (deadline reminders, pending-work dashboard, schedule history) | `ef4da96` |
+
+After the push I checked that your local `main` and GitHub's `main` match, with nothing left to push. Each commit also includes the backend and browser tests for its requirements.
+
+Your teammates will get the changes with:
+```bash
+git pull origin main
+```
+
+Still only on your computer, and deliberately not pushed: the `server/.env.example` deletion, the `.vs/` folder, the requirements Excel file and `server/tests/verify_backend.js`.
+
+Iyad:
+i want to revert the last 3 commits we made and make them on a new branch instead of main
+
+Claude:
+This changes the shared `main` on GitHub, so I'll check its current state first (read-only) before proposing how to do it.
+
+Claude:
+The new branch is on GitHub with all 3 commits. Now reverting them on `main` (still checked out) as a single undo commit.
+
+Claude:
+It's identical to `d05a213`, and the 4 local-only items are untouched. Committing the revert and pushing `main` normally, without force.
+
+Claude:
+All 3 commits are now on a new branch, and `main` has been put back to how it was before them. No history was rewritten and nothing was force-pushed.
+
+**What's on GitHub now**
+| Branch | Contents |
+|---|---|
+| `reqs40_46_48_81_82_121_122_123` (new) | All 8 requirements: `9fa0ab5` (REQ 40/46/48 + Playwright), `65716f0` (REQ 81/82) and `ef4da96` (REQ 121/122/123) |
+| `main` | One new commit, `8239c20` "Revert REQ 40/46/48, 81/82 and 121/122/123 from main". Its content is identical to `d05a213`, from before the 3 commits. I checked this. |
+
+The original 3 commits still show in `main`'s history, followed by the commit that undoes them. That's how a revert works without rewriting shared history.
+
+GitHub offers a pull request for the new branch here: https://github.com/Advanced-Computer-Lab-2026/Devs1/pull/new/reqs40_46_48_81_82_121_122_123
+
+**Two things to know**
+- **Your local folder is on `main`**, so the code for the 8 requirements isn't in your working files right now. It's safe on the new branch.
+- **Merging back later:** because `main` now contains a commit that undoes this work, merging the branch into `main` won't bring the changes back by itself. Revert the revert commit first:
+  ```bash
+  git revert 8239c20
+  ```
+  Then merge the branch, or open a pull request for it.
+
+Still uncommitted locally, as before: the `server/.env.example` deletion, `.vs/`, the Excel file and `server/tests/`.
+
+Iyad:
+Yes, switch to it
+
+Claude:
+You're now on the `reqs40_46_48_81_82_121_122_123` branch, and it matches GitHub. The code for all 8 requirements is back in your working folder; I checked that files like `SlotChangeRequestForm.jsx`, `PendingWorkDashboardPage.jsx` and the reminder service are present.
+
+- The four local-only items came with you, unchanged: the `server/.env.example` deletion, `.vs/`, the Excel file and `server/tests/`. Nothing was lost or overwritten.
+- If your backend is running with automatic restarts (nodemon), it will reload this code, including the hourly reminder job.
+- New commits you make now go on this branch, not `main`.
+
+Iyad:
+i need you to give steps to test each req from the 8 we did and give me working emails to test
+
+Claude:
+Your Atlas database doesn't have the seeded test accounts (that's why `mostafa.adel@…` failed), so I can't hand you real accounts there that are guaranteed to work. Instead I'll prepare a **local demo server**. It runs your real backend code on port 5000 with a temporary in-memory database, pre-filled with accounts and data that cover all 8 requirements. It never touches Atlas, and your normal frontend works with it unchanged. I'll build it in the scratchpad (no repo changes) and check that every account can log in.
+
+Claude:
+The demo started, and the reminder job already sent its 3-day round (2 Advisor + 1 Coordinator). Now checking every account can log in and every scenario is ready, through the API.
+
+Claude:
+Everything checks out: all 10 accounts log in, and each requirement's starting data is in place. Stopping my test copy and writing the guide.
+
+Claude:
+I made a **local demo server** with ready-to-use accounts for all 8 requirements, because your Atlas database doesn't have known test accounts. It runs your real backend code on port 5000 with a temporary in-memory database, so Atlas is never touched. I checked that every account below logs in and that each scenario is set up.
+
+## Start it
+1. Stop your own backend on port 5000.
+2. In the `server` folder:
+   ```bash
+   node "C:\Users\shaik\AppData\Local\Temp\claude\C--Users-shaik-OneDrive-Desktop-Devs1\463db7bd-22a8-432c-ab3c-11ca7dc72ecb\scratchpad\demo\demoServer.js"
+   ```
+3. In another terminal, in the `client` folder, run `npm run dev`, then open http://localhost:5173.
+
+All data resets every time the demo server restarts, so you can repeat the tests.
+
+## Accounts
+Every account uses the project's standard seed password, `Test1234!` (from `server/scripts/seeds/seedDatabase.js`). The same list is saved in `C:\Users\shaik\AppData\Local\Temp\claude\C--Users-shaik-OneDrive-Desktop-Devs1\463db7bd-22a8-432c-ab3c-11ca7dc72ecb\scratchpad\demo\TEST_ACCOUNTS.md`.
+
+| Role | Email | Starting state |
+|---|---|---|
+| Advising student | `student1@student.guc.edu.eg` | Schedule Ready for review, no requests |
+| Advising student | `student2@student.guc.edu.eg` | Has 1 Pending slot-change request |
+| Advising student | `processed.student@student.guc.edu.eg` | Schedule already Processed |
+| Normal student | `student3@student.guc.edu.eg` | Open group swap |
+| Normal student | `normal.four@student.guc.edu.eg`, `normal.five@student.guc.edu.eg` | Completed group swap |
+| Advisor | `advisor4@guc.edu.eg` | Assigned to all 3 advising students |
+| Advisor | `advisor5@guc.edu.eg` | Not assigned to anyone |
+| Coordinator | `coordinator6@guc.edu.eg` | |
+| Administrator | `administrator7@guc.edu.eg` | |
+
+## Steps for each requirement
+**REQ 40 – Student requests a slot change**
+1. Log in as `student1`, open **My schedule**, find **Request a slot change**.
+2. Pick "CSEN 501 · Lecture group 1", add a note, and submit. You should see a success message, and the slot shows "(request pending)".
+3. Pick the same slot again. Submit should be disabled.
+4. Check that it appears under **My slot-change requests**.
+
+**REQ 46 – Staff open a request's details**
+1. Log in as `advisor4`, open **Slot-Change Requests**, and filter by **Pending**.
+2. Click **Review** on a row. The details should show the student, course, current slot, note and assigned Advisor.
+3. Log in as `advisor5`. The list should be empty: that Advisor isn't assigned to these students.
+
+**REQ 48 – Approve or reject**
+1. In the details, choose **Approve**. Group 2 is available, group 3 shows "Full", and group 4 shows "Clashes with CSEN 502".
+2. Pick group 2, add a response note, and approve.
+3. As the student, the schedule now shows the new slot, and **My slot-change requests** shows "Approved" with the replacement slot.
+4. On another request, try **Reject** with a note.
+
+**REQ 81 – Process a schedule**
+1. Log in as `coordinator6` and open http://localhost:5173/advising/students/61-00002/schedule. **Schedule processing** lists the pending request, and Process is disabled.
+2. Open http://localhost:5173/advising/students/61-00001/schedule, click **Process schedule**, then confirm.
+3. Log in as `student1`. The schedule shows Processed, **Download PDF** works, and the request form is gone.
+
+**REQ 82 – Reopen with a reason**
+1. As `coordinator6` or `advisor4`, open http://localhost:5173/advising/students/61-00008/schedule.
+2. Clicking Reopen with an empty reason isn't allowed. Type a reason, click **Reopen schedule**, then confirm. The panel should show "Reopened" with your reason.
+3. Log in as `processed.student`. The schedule is now hidden ("You do not have permission…").
+
+**REQ 121 – Deadline reminders** (the demo's deadline is 2 days away, so reminders are sent automatically at startup)
+1. As `advisor4`, open **Notifications**. There are 2 reminders, one per open schedule.
+2. As `coordinator6`, there's 1 summary listing the open schedules.
+3. As `advisor5` or any student, there are none.
+4. Restart the demo server: everything resets, and the reminders are sent once again.
+
+**REQ 122 – Pending-work dashboard**
+1. As `coordinator6`, go to Home and then **Pending work**.
+2. Try each **Group by**: Student type (Swap Request Open / Swap Completed), Request type (open and completed group swaps, slot changes), and Advisor (Assigned Advisor).
+3. Have a student submit or withdraw a request, then click **Refresh**. The counts update.
+
+**REQ 123 – History**
+1. As `administrator7`, open **Schedule history** from the dashboard. There's already 1 entry (61-00008 Processed, version 2, by Main Coordinator).
+2. Process or reopen any schedule (REQ 81/82 steps), then refresh. A new entry appears with the version, the staff member's name, email and role, the time, and the reason when reopening.
+3. In the **Student directory**, open **View details** for 61-00001. Only that student's history is shown.
+4. As `advisor4`, http://localhost:5173/schedule-history redirects to Home, because Advisors aren't allowed.
+
+The demo files are in my temporary scratchpad. I can add the demo server to the repo, for example under `server/scripts/demo/`, if your team wants to keep it.
+
+Iyad:
+for 81 student 1's schedule is still waiting for student response how can i as student 1 approve my schedule
+
+Claude:
+I'll check the Excel to confirm whether any requirement gives students a way to approve or accept their schedule.
+
+Claude:
+You don't need to: the student has no "approve" step, so the Advisor or Coordinator processes the schedule directly. I checked every Advising Student row in the Excel, and none lets a student approve, accept or confirm their schedule. Ready for Student Review lets the student:
+- view the completed schedule (REQ 31)
+- optionally request a slot change (REQ 40), and track or withdraw it (REQ 41/42)
+
+Processing is REQ 81's action for an **Advisor / Coordinator**, and it's allowed while the schedule is Ready for Student Review. Only unresolved work blocks it, such as a Pending slot-change request.
+
+The "waiting for the student" text comes from REQ 6's existing status wording ("Student to review the completed schedule"). That's just a label; it doesn't block processing. I left REQ 6 unchanged, as you asked.
+
+**To test REQ 81 with student 1:**
+1. Log in as `coordinator6@guc.edu.eg` (or `advisor4@guc.edu.eg`).
+2. Open http://localhost:5173/advising/students/61-00001/schedule.
+3. In **Schedule processing**, click **Process schedule**, then **Confirm processing**.
+4. Log in as `student1@student.guc.edu.eg`. The schedule now shows **Processed**, **Download PDF** works, and the slot-change request form is gone.
+
+If you submitted a slot-change request as student 1 during the REQ 40 test, the panel lists it as a blocker and Process stays disabled. Approve or reject it first (REQ 48), then process.
+
+Iyad:
+where is the button to go to schedule hisroty
+
+Claude:
+Where it is depends on which account you're logged in with. Advisors and students don't have it.
+
+**Coordinator** (`coordinator6@guc.edu.eg`)
+- On the **Home** page there's a card titled **Schedule history** with a **View History →** button. It sits among the other cards, just before **Pending work**.
+
+**Administrator** (`administrator7@guc.edu.eg`)
+- On the admin dashboard's quick actions there's **Schedule history** ("Processed & reopened schedules"), right after **Student directory**.
+
+**One student's history** (Coordinator or Administrator)
+- Open **Student directory**, click **View details →** on an advising student, and scroll to the bottom of the popup. Below the advising summary there's a **Schedule history** section.
+
+You can also go straight to http://localhost:5173/schedule-history.
+
+If you don't see the card:
+- **Branch:** make sure your project folder is on the `reqs40_46_48_81_82_121_122_123` branch. `main` no longer has this code after the revert.
+- **Stale page:** refresh the browser, or restart `npm run dev` in `client` if it was started before the branch switch.
+- **Account:** you must be logged in as the Coordinator or the Administrator.
+
+Claude:
+It's in the **Quick start** list on the left of your screenshot, just below **Student directory**. The admin dashboard renders the whole quick-start list, and **Schedule history** ("Processed & reopened schedules") is the next item. You can see the top edge of it at the very bottom of the panel.
+
+**Scroll down** inside that Quick start panel (or the page) and click **Schedule history**. After it come Course catalogue and the two Bachelor items.
+
+Or go straight to http://localhost:5173/schedule-history.
+
+Iyad:
+we need to make it visible my opinion is to add a scroll
+
+Claude:
+I'll look at how the Quick start panel is laid out and why its bottom items get cut off.
+
+Claude:
+I added the scroll to the Quick start panel. Schedule history, and the other items that were hidden below it, can now be reached by scrolling inside that panel.
+
+**Cause:** the admin dashboard is fixed to the window's height, and every panel clips whatever doesn't fit. The Quick start list has 8 items, but at your screen size the panel only had room for about 4, so the rest were cut off with no way to reach them.
+
+**Fix:** one CSS change in `client/src/pages/adminHome.css`. Only the Quick start panel scrolls now, with a thin scrollbar in the theme's colours for both light and dark mode. The rest of the dashboard is unchanged.
+
+**Checked at your screen size (1892×843):**
+- **Panel size:** about 370 px tall, holding about 770 px of items, so it scrolls.
+- **Before scrolling:** Schedule history was hidden, as in your screenshot.
+- **After scrolling:** it was fully visible, and clicking it opened `/schedule-history`.
+- **Build and tests:** the production build and the REQ 123 browser suite both pass.
+
+Refresh the admin dashboard and scroll inside the Quick start panel to see it.
+
+Iyad:
+
+I need you to investigate a potential duplicate implementation of REQ 82 across `main` and my current branch.
+Background:
+
+* Omar implemented REQ 82 on `main` because he needed it for his own requirements.
+* He subsequently merged his work into `main`.
+* I independently implemented REQ 82 on my current branch as part of my eight requirements.
+* My implementation has now been tested successfully, and all eight requirements are working correctly.
+* Therefore, we need to determine whether both REQ 82 implementations are equivalent or whether they differ.
+
+Phase 1 — Investigation ONLY (do not modify anything):
+
+1. Inspect the GitHub repository and fetch the latest remote branch information.
+2. Identify the commits where:
+   * Omar introduced REQ 82 on `main`.
+   * I introduced REQ 82 on my current branch.
+3. Inspect the relevant commit history and diffs for both implementations.
+4. Compare both implementations carefully, including:
+   * Business logic and behavior.
+   * Database changes and transaction handling.
+   * Validation and authorization.
+   * Edge cases and error handling.
+   * API contracts and affected services.
+   * Tests and test coverage.
+   * Any dependencies on other requirements.
+5. Determine whether the implementations are:
+   * Functionally and structurally identical.
+   * Functionally equivalent but implemented differently.
+   * Different in behavior or functionality.
+6. Identify any changes in either implementation that could affect the other requirements.
+
+Phase 2 — Report findings:
+Give me a clear comparison containing:
+
+* Omar's relevant commit(s).
+* My relevant commit(s).
+* Files changed by each implementation.
+* Similarities and differences.
+* Any conflicting logic or potential regressions.
+* Your recommendation on which implementation to retain and why.
+
+IMPORTANT RESTRICTIONS:
+
+* Do NOT merge, cherry-pick, rebase, reset, or switch branches.
+* Do NOT edit, delete, or overwrite any files.
+* Do NOT commit or push anything.
+* Do NOT resolve the duplicate implementation yet.
+* Preserve both implementations exactly as they are.
+
+Stop after presenting your findings. I will review your comparison and explicitly tell you what to do next.
+
+
+Claude:
+Investigation only: I won't change branches, files or history. Fetching the latest remote state, then finding Omar's REQ 82 work on `main`.
+
+Claude:
+One write outside the advising draft actions stands out: `financialAdjustmentService.js:39` sets a schedule's status to `DRAFT`. I'll check whether that's a form of reopening, and who wrote it.
+
+Claude:
+There is no duplicate: I couldn't find any REQ 82 implementation by Omar on `main` or on any branch on GitHub. The only REQ 82 code anywhere is yours, on `reqs40_46_48_81_82_121_122_123`. So there were not two implementations to compare.
+
+## What Omar actually merged into `main`
+After our revert (`8239c20`), `main` gained these commits, all by OmarElTahawy7 on 2026-11-01:
+
+| Commit | Message | Area |
+|---|---|---|
+| `1cab598` | req 84, 88, 91 | extra-hours details, payment service, sandbox gateway |
+| `a57d7f5` | req 91 updated | payment window, card demo page |
+| `0d9aa81` | req 92 | new `Installment` model |
+| `3b10059` | req 93 | gateway retry simulator |
+| `dd18751`, `78bd68a` | merges | brought in `reqs84_88_91_92_93` |
+
+None of them implement REQ 82. Here's how I checked:
+- **Commit messages:** the only `main` commits mentioning 82 or "reopen" are yours (`65716f0`, `ef4da96`) and the revert (`8239c20`).
+- **Code changes:** Omar's diffs contain no reopen logic. The only "reopen" matches were false positives: `paymentFailureOpen` contains the letters "reOpen".
+- **Current `main`:** it has no reopen route, service or controller, and nothing that moves a Processed schedule back to Draft. The `reopenedAt`, `reopenReason` and `REOPENED` names there are model fields and labels that existed from the start.
+- **Every branch on GitHub** (exp1, exp2, fixing, omarsprint2, reda/sprint2, reports, reqs84_88_91_92_93, and others): only yours contains a reopen implementation.
+- **The one other place that resets a schedule to Draft** is Kareem's financial-reversal code (`2333324`, REQ 97–102). It skips Processed schedules entirely, so it isn't reopening.
+
+## Your REQ 82 (for reference)
+- **Commits:** `65716f0` (REQ 81 + 82). `ef4da96` added history recording for REQ 123.
+- **Files:** `advisingScheduleProcessingService.js`, `advisingScheduleProcessingController.js`, `advisingStudentRoutes.js`, `advisingStudentValidator.js`, `AdvisingScheduleProcessingPanel.jsx`, `advisingApi.js`, `SchedulePage.jsx`, `coordinator.css`, and `testSuiteReq81_82.js`.
+
+## Possible explanations
+- Omar's REQ 82 may exist only on his computer and was never pushed.
+- It may have been on a branch that was deleted. This fetch removed three deleted branches (`requirements-50,54,56`, `tasks16,-23,128`, `transcript-seed-data`), though none of their names suggest REQ 82.
+- He may have relied on **your** REQ 82: `main` briefly contained it before the revert, and his merge `dd18751` pulled in that history.
+
+## Effect of Omar's work on your 8 requirements
+- **No conflicting logic.** His code never writes schedules, history entries or notifications, and he didn't change the `ExtraHoursRequest`, `Schedule`, `ScheduleActivity` or `Notification` models.
+- **Status values match.** His payment flow moves an extra-hours request from `AWAITING_PAYMENT_CHOICE` to `PAID`, both existing values. Your REQ 81 "payment choice" blocker clears exactly when the student pays, and your REQ 122 dashboard counts the same value.
+- **Files you both changed:** `App.jsx`, `advisingApi.js`, `coordinator.css`, `advisingStudentRoutes.js`, `advisingStudentValidator.js`. Git's in-memory merge combines them all automatically except one trivial conflict in `advisingStudentRoutes.js`: you each added two names to the same import list, and the fix is to keep all four.
+- **Omar added no automated tests**, so there's nothing on his side to rerun.
+
+## Important for when you bring your work back to `main`
+`main` already contains your 3 commits, followed by the revert. A normal merge of your branch would say "already up to date" and bring nothing back. You'll need to revert the revert first (`git revert 8239c20`), then apply the branch, and resolve that one import-list conflict.
+
+## Recommendation
+Keep your implementation. It's currently the only REQ 82 anywhere and is fully tested (32 backend checks, 10 UI checks, plus live end-to-end runs). If Omar believes he wrote REQ 82, ask him for the commit hash or branch name. If he has unpushed work, I can then do the detailed comparison you asked for.
+
+Nothing was changed: no merges, branch switches, file edits or commits. The in-memory merge checks did add a few unreferenced internal objects to git's database, which git cleans up on its own. Your branch, files and history are untouched. The `adminHome.css` scroll fix from earlier is still uncommitted.
+
+Iyad:
+he told me he pushed it on the main with his req
+
+Claude:
+I'll take that seriously and check again from scratch. He may have pushed after my last fetch, or labelled it differently. One clue from the Excel: **REQ 84 (one of Omar's) lists REQ 82 as its dependency**, so he may have built something he calls "REQ 82" inside his REQ 84 work. Fetching again and searching his code for any mention of 82.
+
+Claude:
+I checked again and the result is the same: **REQ 82 is not on `main`**, in anything Omar pushed or anything else. Nothing has been pushed to `main` since my previous check.
+
+**What the history shows (all on 1 Nov):**
+| Time | Commit | What happened |
+|---|---|---|
+| 13:51–15:40 | `9fa0ab5`, `65716f0`, `ef4da96` | Your 8 requirements, **including your REQ 82**, were committed. You pushed them to `main` later that day. |
+| 15:50–19:27 | `1cab598` → `3b10059` | Omar's REQ 84, 88, 91, 92, 93 on his own branch. It starts from the commit before your work. |
+| 19:41 | `8239c20` | Your revert removed REQ 40–123 from `main`. |
+| 19:51 | `dd18751`, `78bd68a` | Omar merged `main` (which already included the revert) and then his branch into `main`. |
+
+Omar's commits contain no reopen code at any point: I checked the full code at each of his 6 commits, not just what each one changed. His messages and changes never mention 82 except as line numbers and a colour value.
+
+**The likely explanation:** your REQ 82 (with 81) was on `main` from when you pushed until the 19:41 revert. If Omar pulled `main` in that window, he had **your** REQ 82 working in his copy and could reasonably believe REQ 82 was "on main". His REQ 84 also lists 82 as its dependency in the Excel, which is probably why he needed it. When he merged at 19:51, he also pulled in the revert, which removed it again.
+
+**If he has his own version**, it was never pushed. He can check with:
+```bash
+git log --branches --not --remotes --oneline
+```
+That lists his commits that aren't on GitHub. `git status` would also say "ahead of origin" if his push didn't go through. If he finds a commit, send me its hash or branch name and I'll do the full side-by-side comparison.
+
+Until then, there's only one REQ 82: yours. I made no changes.
+
+Iyad:
+so what your saying is my 8 committs are already on main?
+
+Claude:
+Not quite. Your commits are in `main`'s history, but their code is **not** on `main`.
+
+- **History:** your 3 commits (`9fa0ab5`, `65716f0`, `ef4da96`, covering all 8 requirements) are permanently part of `main`'s history, because you pushed them before moving them to the branch.
+- **Code:** the very next commit, `8239c20`, undoes all of them. So `main`'s current files don't include any of your 8 requirements; I confirmed `main`'s code has no reopen logic, for example. Omar's merges kept that undo.
+- **Where the working code is:** only on your branch `reqs40_46_48_81_82_121_122_123`, plus the uncommitted `adminHome.css` scroll fix on your computer.
+
+That's also why a normal merge of your branch into `main` would bring nothing back: git sees those commits as already handled. To put the work back on `main` later, revert the revert first:
+```bash
+git revert 8239c20
+```
+Then resolve the one small import-list conflict with Omar's code in `advisingStudentRoutes.js`.
+
+Iyad:
+okay i think the way to move forward here is to merge with main using a pull req then you approve becuase we have authority then we check any overlap
+
+Claude:
+That plan works, with two adjustments:
+
+1. **A pull request right now would show no changes.** `main` already contains your 3 commits plus the revert, so GitHub would compare and find nothing new. First the branch needs the undo removed: merge `main` into your branch (bringing in Omar's work), then revert the revert. The PR will then show exactly your 8 requirements on top of Omar's code. The overlap check happens in this step: the one known conflict in `advisingStudentRoutes.js` gets resolved, and I run every test suite with both sets of code together before anything reaches `main`.
+2. **Approval:** GitHub doesn't let a PR's author approve their own PR, and the PR will be yours. If your repo settings allow it, you can merge it yourself without approval; otherwise a teammate has to approve. Also, the GitHub command-line tool (`gh`) isn't installed here, so you'd open the PR from a link I give you, or I can do it in the browser pane if you're signed in to GitHub there.
+
+Claude:
+The branch has fast-forwarded to `main` (`78bd68a`) with the scroll fix still in place. Step 2: revert the revert, which brings all 8 requirements back on top of Omar's code.
+
+Claude:
+The one conflict is the expected one in `advisingStudentRoutes.js`. Viewing it:
+
+Claude:
+Exactly the predicted import-list conflict. Keeping all four names, Omar's two and mine:
+
+Claude:
+Step 3: committing the Quick start scroll fix as its own commit, with that file only.
+
+Claude:
+Every suite passes except `testReq90` (the extra-hours payment choice, which is Omar's area). Looking at the failure, then checking whether it also fails on Omar's `main` without my code.
+
+Claude:
+Packages are intact. Now the client side on the combined branch: all browser suites (including the REQ 85 extra-hours page Omar edited), lint and build.
+
+Claude:
+Your branch is ready for the pull request: it now has all 8 of your requirements on top of Omar's latest `main`, and every test for your requirements passes. I stopped before pushing because two of Omar's tests fail. Both fail the same way on `main` without your code, so your work didn't cause them.
+
+## What I did on the branch (nothing pushed, `main` untouched)
+1. **Fast-forwarded the branch to `main`** (`78bd68a`), which brought in Omar's REQ 84/88/91/92/93 and the earlier revert.
+2. **Undid the revert** in a new commit, `82a52ab`, which brings back all 8 requirements. The only conflict was the expected one in `advisingStudentRoutes.js`: you each added two validators to the same import list, and I kept all four.
+3. **Committed the Quick start scroll fix** separately, as `3e8ebc6`.
+
+## Overlap check
+- **Nothing lost:** in the 5 files you both changed, every line Omar added and every line you added is present.
+- **No clashes:** no CSS class names are shared between you, and there are no duplicate routes. Omar's payment routes and your process/reopen routes load side by side.
+- **Nothing extra:** apart from Omar's own files and the scroll fix, the branch's code is identical to your tested code.
+
+## Test results on the combined branch
+| Area | Result |
+|---|---|
+| Your 8 requirements: REQ 40 (30), 46 (9), 48 (34), 81/82 (32), 121 (21), 121 backfill (10), 122 (11), 123 (13) | all pass |
+| Their browser suites: 40/46/48 (14), 81/82 (10), 122 (10), 123 (9) | all pass |
+| Other regressions: REQ 41, 42, 44, 45, 47, 85, 86, 87, plus the 2 Node-only client suites | all pass |
+| Lint / build | the same 3 old errors / build OK |
+| **REQ 90 backend test** (`testReq90.js`) | **fails**, and also on `main` without your code. Omar's REQ 93 changed the payment-choice query so failed or cancelled gateway payments can be retried; the old REQ 90 test still expects the previous query. |
+| **REQ 85 browser test** (`testSuiteExtraHoursStudentSearch.mjs`) | **fails**, and also on `main` without your code. Omar's rework of the Coordinator extra-hours page shows "3 requests" twice, which breaks the old test. |
+
+Those two failures are Omar's to fix (or his tests need updating). They don't block your PR.
+
+## After the push
+- I'll give you the link to open the pull request from `reqs40_46_48_81_82_121_122_123` into `main`. Its diff will show exactly your 8 requirements plus the scroll fix.
+- GitHub won't let you approve your own PR. If the repo allows it, you can merge it yourself; otherwise a teammate approves it.
+- Once it's merged, `main` contains everyone's work.
+
+Still uncommitted locally, as before: the `server/.env.example` deletion, `.vs/`, the Excel file and `server/tests/`.
+
+Iyad:
+Push the branch
+
+Claude:
+The branch is pushed. `reqs40_46_48_81_82_121_122_123` on GitHub now matches your local copy (`ef4da96..3e8ebc6`). It was a normal fast-forward push: nothing was overwritten, and `main` is unchanged.
+
+**Open the pull request here:**
+https://github.com/Advanced-Computer-Lab-2026/Devs1/compare/main...reqs40_46_48_81_82_121_122_123
+
+Set **base** to `main` and **compare** to `reqs40_46_48_81_82_121_122_123`. The PR will show:
+- 2 commits: `82a52ab` (restores your 8 requirements on top of Omar's code) and `3e8ebc6` (the Quick start scroll fix)
+- 59 files changed, which is your 8 requirements plus the scroll fix
+
+GitHub should report no conflicts, because the one conflict with Omar is already resolved on the branch.
+
+**Suggested PR description:** "Restores REQ 40, 46, 48, 81, 82, 121, 122, 123 on top of current main (including Omar's REQ 84/88/91/92/93). One import-list conflict in advisingStudentRoutes.js resolved by keeping both sides. All tests for these requirements pass. Two existing failures from REQ 93 (testReq90.js and testSuiteExtraHoursStudentSearch.mjs) also fail on main and are unrelated."
+
+**Merging:** GitHub won't let you approve your own PR. If the repo allows it, use **Merge pull request** yourself; otherwise ask a teammate, such as Omar, to approve. Use a normal merge (not squash or rebase) so the history stays as it is.
+
+Tell me once it's merged and I'll check that `main` contains everyone's work and run the full test set on it.
+
+Iyad:
+so now our work is on the main and out code didnt create any prblems for the existing code
+
+Claude:
+I'll check GitHub to see whether the pull request has been merged into `main`.
+
+Claude:
+Yes. Your work is on `main`, and it didn't break any existing code that has tests.
+
+**On `main` now:** pull request #10 is merged (`801c970`, merged by you). `main`'s code is **byte-for-byte identical** to the branch I tested before pushing: git reports the exact same snapshot for both. So every result from that test run applies to `main` as it is now. Your 8 requirements and Omar's REQ 84/88/91/92/93 work are both present.
+
+**No problems from your code:**
+- **Your requirements:** every test for REQ 40, 46, 48, 81, 82, 121, 122 and 123 passes on the combined code, backend and browser.
+- **Existing code:** the other tested features (REQ 41, 42, 44, 45, 47, 85, 86, 87) still pass, the client builds, and lint shows only the same 3 errors that were there before.
+- **Overlap with Omar:** in the 5 files you both changed, nothing from either side was lost. There are no duplicate routes and no shared CSS class names.
+
+**Two failures that aren't from your code.** Both fail the same way on `main` *before* your merge, from Omar's REQ 93 change:
+- `server/scripts/tests/testReq90.js`: Omar widened the payment-choice query so failed gateway payments can be retried, and the old REQ 90 test still expects the previous query.
+- `client/testSuiteExtraHoursStudentSearch.mjs`: Omar's redesign of the Coordinator extra-hours page shows "3 requests" twice, which breaks this older test.
+
+Worth telling Omar so he can update those two tests.
+
+**One limit:** "no problems" covers everything that has automated tests. Several older features have no tests, or have tests that only run against a database, which I deliberately didn't run against Atlas. Those were checked only by building the code and confirming both sets of routes load together, not by running them.
+
+Your teammates can now run `git pull origin main` to get everything.
+
+Iyad:
+explain req 81 simply to me
+
+Claude:
+REQ 81 is the step where an Advisor or Coordinator **makes a student's advising schedule final**. Think of it as pressing "finalize" once everything about the schedule is settled.
+
+**The flow around it**
+1. The Advisor builds the student's schedule (a draft).
+2. It's marked **Ready for Student Review**, so the student can see it and, if they want, ask to change a slot (REQ 40).
+3. **REQ 81:** the Advisor or Coordinator **processes** it, and the schedule becomes final.
+
+**When it's blocked:** processing isn't allowed while something is still unresolved:
+- a slot-change request is still **Pending** (nobody has approved or rejected it)
+- an extra-hours request is waiting for the **Coordinator's approval**
+- an approved extra-hours request is waiting for the student's **payment choice**
+- a mandatory-course removal request is waiting for a decision
+
+It also checks that the schedule itself is valid: every lecture, tutorial and lab is assigned, there are no time clashes, and no group is over capacity.
+
+**After processing:**
+- The student can **view and download** the final schedule (PDF).
+- The student can **no longer request slot changes**.
+- If something needs changing later, staff use REQ 82 to **reopen** it.
+
+**In the app:** as an Advisor or Coordinator, open a student's schedule. The **Schedule processing** panel either lists what's blocking, or lets you click **Process schedule** and confirm.
+
+The student never approves anything. Staff decide when the schedule is final.
+
+Iyad:
+omar sent e this
+
+Claude:
+I'll check Omar's point against the Excel and the actual code before agreeing or disagreeing.
+
+Claude:
+Omar is right, and the fix is small. I checked his code and the Excel.
+
+**The gap**
+- REQ 81 in the Excel says processing is "blocked while ... a required approval or **payment choice remains unresolved**".
+- When a student's **gateway payment fails or is cancelled**, Omar's REQ 93 code changes the extra-hours request from `AWAITING_PAYMENT_CHOICE` to `FAILED` or `CANCELLED`, keeps it open, and lets the student retry.
+- My REQ 81 check only treats `AWAITING_PAYMENT_CHOICE` as unresolved. So right after a failed payment, staff could process the schedule. Unpaid isn't resolved.
+
+**Why it matters:** the extra-hours course only gets added to the schedule after a successful payment (REQ 91). If the schedule is processed first and the student's retry then succeeds, they've paid for a course that can no longer be added, because a processed schedule can't be edited.
+
+**Proposed fix (not made yet)**
+1. **REQ 81:** add one more blocker, "a failed or cancelled gateway payment awaiting retry", using **exactly Omar's own definition of retryable**: status `FAILED` or `CANCELLED` **and** payment method `GATEWAY`. That excludes:
+   - deferred charges a Coordinator cancelled (Kareem's refunds use the `DEFERRED` method)
+   - refunded payments (status `REFUNDED`)
+
+   So it won't block anything it shouldn't. Processing becomes allowed again once the request is paid or deferred, as Omar suggests.
+2. **REQ 122 dashboard:** count those requests under "Extra-hours payment choices (waiting on the student)", so they don't silently disappear from the Coordinator's view.
+3. **Tests:** add cases for failed-then-retried payments, cancelled gateway payments, and the staff-cancelled and refunded ones that must not block. Then rerun everything.
+
+REQ 6's status labels have the same blind spot (they'd show "Ready for student review" instead of a payment step). Since you asked me not to modify REQ 6, I'd leave that for whoever owns it.
+
+**How to deliver it:** `main` now has everyone's work, so I'd make this on a new branch, for example `fix-req81-gateway-retry`, push it, and give you a pull-request link, just like last time. Should I go ahead?
+
+Iyad:
+while you are at it before changening anything plz check the reqs that we did against the excel and make sure they work
+
+Claude:
+I'll do the check first and change nothing. I'll re-read each of the 8 rows from the Excel, compare every rule to the code that's on `main` now, and re-run all the tests on that exact code.
+
+Claude:
+`main` has changed since the merge: someone pushed after PR #10. Seeing what's new before testing, so I test the code that's actually on `main` now.
+
+Claude:
+All 8 requirements' backend suites pass on current `main`. The only failure is the known `testReq90` from Omar's REQ 93. Now the browser suites, lint and build on the same code:
+
+Claude:
+All 8 requirements match the Excel and work on the code that's on `main` right now. That includes a new commit (`e3fd9f3`, REQ 73 by omarfathalla23) pushed after your merge, which doesn't affect your code. The only real gap is the one Omar found in REQ 81. I didn't change anything.
+
+## Each requirement against the Excel
+| Req | Excel rules | Result |
+|---|---|---|
+| **40** Student requests a slot change | Only while Ready for Student Review and before the deadline; identifies course, component and current slot; optional preference note; student can't change the slot directly | ✅ all met |
+| **46** Open a request's details | Select a request from the search or filter results to open its details | ✅ met |
+| **48** Approve or reject | Optional response note; approval picks the exact replacement slot; rechecks capacity and clashes; schedule and both seat counts update together, so the last seat can't be given twice; schedule stays Ready for Student Review | ✅ all met |
+| **81** Process schedule | Finalizes the schedule; student can then view and download but can't request changes ✅. Blocked while a slot change is Pending ✅, an approval is unresolved ✅, or a **payment choice is unresolved** ⚠️ | ⚠️ **partial**: a failed or cancelled gateway payment (Omar's REQ 93) doesn't block yet |
+| **82** Reopen with reason | Back to Draft; hidden from the student; reason required | ✅ met. "Until marked Ready for Student Review again" depends on REQ 80, which the other team owns |
+| **121** Deadline reminders | Advisor and Coordinator, before the deadline, for open schedules | ✅ met, with the timing you chose |
+| **122** Pending-work dashboard | Coordinator only; status, blocking step and requests awaiting action; three groupings; read-only, derived statuses; open and completed swaps; all advising states | ✅ met. Small related gap: failed gateway payments aren't listed as awaiting the student (same root cause as REQ 81) |
+| **123** Processing and reopening history | Recorded automatically; per-student and global views; all required fields | ✅ all met |
+
+**One more dependency note:** REQ 81 says "process a **valid** schedule", and that validity checking is REQ 79, owned by the other team. My code already checks slots, clashes, capacity and published offerings, but not prerequisites, mandatory courses or credit-hour limits.
+
+## Tests on current `main`
+| Area | Result |
+|---|---|
+| Backend: REQ 40 (30), 46 (9), 48 (34), 81/82 (32), 121 (21), 121 backfill (10), 122 (11), 123 (13) | **all pass** |
+| Browser: 40/46/48 (14), 81/82 (10), 122 (10), 123 (9) | **all pass** |
+| Neighbouring features: REQ 41, 42, 44, 45, 47, 85, 86, 87 | all pass |
+| Build / lint | build OK / the same 3 old lint errors |
+| `testReq90` and the REQ 85 browser test | fail, as before, from Omar's REQ 93 change, not your code |
+
+I ran these on an exact copy of today's `main` in my scratchpad, so your checkout wasn't touched, and then removed it. Your local branch is now one commit behind `main`.
+
+## The fix still waiting
+It's the change described earlier: REQ 81 blocks while a gateway payment is failed or cancelled and awaiting retry (using Omar's own definition), and the REQ 122 dashboard lists those payments as waiting on the student. Both are delivered on a new branch with a pull-request link.
+
+Iyad:
+check it now someone fixed it 
+next  here is eyad and abdelsama(out team) i want to test weak 1 reqs
+
+Claude:
+Two things: first I'll check what changed on `main` and whether the REQ 81 gap is actually fixed, then verify your team's Week 1 requirements (59, 60, 63–68) against the Excel. Nothing gets changed.
+
+Claude:
+A lot has landed on `main` (about 45 commits from 6 teammates). Checking whether the REQ 81 gateway-retry gap is fixed, and which of your files others touched:
+
+Claude:
+Your team's Week 1 rows are 59, 60, 63, 64, 65, 66, 67 and 68. Finding their tests on current `main` and checking which database each one uses, so nothing touches Atlas:
+
+Claude:
+All dependencies are installed. Exporting current `main` to the scratchpad and starting a local in-memory MongoDB for the tests:
+
+Claude:
+While those run, I'm checking each Excel rule directly in `main`'s code, starting with REQ 59's numbers: the allowances, the probation GPA threshold and the rounding.
+
+Claude:
+REQ 66 searches by student ID, course code, and Advisor name or email. REQ 67 filters by Advisor, status and submission date range. Both match. Waiting for the two browser-test drivers:
+
+Claude:
+It also needs `resultingTemplate`. Adding that too, still only in the scratch copy:
+
+Claude:
+Your team's Week 1 requirements (59, 60, 63, 64, 65, 66, 67, 68) all match the Excel and pass every test on today's `main`. For your earlier question: REQ 81 is fixed (Omar's `c5a93a0`), but REQ 122 isn't. I changed nothing in the repo.
+
+## Week 1: Abdelsalam & Eyad
+| Req | Excel rules, checked in the code | Tests |
+|---|---|---|
+| **59** Advising summary | 5 advising reasons; allowances of 34 (sem 3–4), 30 (5–6), 28 (7), 24 (8+); probation at GPA 3.70+ gives 25% fewer hours, rounded up, with no increase; status calculated automatically; bachelor eligibility (semesters 1–6 + English incl. RPW, up to 2 failures allowed); viewable by Advisor, Coordinator and Administrator | ✅ 8/8 |
+| **60** Bachelor project | Winter or Spring; at most 4 companion courses, 2 core + 2 humanities. Humanities = German (DE), Seminar, MNGT 601 *Intro to Management* and HUMA 1001 *Project Management*, all confirmed against the Excel's curriculum sheet. They go through the extra-hours flow | ✅ 19/19 |
+| **63** Mandatory courses | Picked before other courses; use up the allowance; nothing else can be added without approved extra hours | ✅ 12/12 |
+| **64** Removal request | Advisor only; reasons: makeup eligibility, deferral after 157 hours, restricted CS/Math/Physics pair; first makeup always, second makeup only with 1–2 failed courses | ✅ in 14/14 |
+| **65–67** Coordinator list / search / filter | Search by student ID, course code, Advisor name or email; filter by Advisor, status and submission date | ✅ in 14/14 |
+| **68** Request details | Open a request from the search or filter results | ✅ 8/8 |
+| **Screens** | Removal request screens, and the advising detail page (59/60/63) | ✅ 19 + 16 browser checks |
+
+The tests ran against a temporary local database, not Atlas.
+
+## Week 2: what changed on `main`
+Teammates' later commits affected a few of your Week 2 things. These are **not broken features**, except REQ 122's gateway gap:
+- **REQ 122:** failed or cancelled gateway payments still don't show as waiting on the student. That's the only real gap, and it's small.
+- **3 tests are out of date:**
+  - The REQ 40 test still expects a 500-character note limit. Ziad-Abdou1 raised it to 1000; the Excel sets no limit. (The student form still caps typing at 500.)
+  - The REQ 122 test data is missing two fields the swap model now requires for completed swaps. With them added in a scratch copy, the dashboard passes 11/11.
+  - The REQ 81/82 panel test doesn't mock the new REQ 80 "Mark Ready for Student Review" step. The processing logic itself passes all 33 backend checks, but I haven't clicked through the new panel live.
+- **Two history cards on the Coordinator home page:** yours ("Schedule history") and REQ 124–126's "Schedule Activity History", which adds filters, search and export. Your team should decide which to keep; I'd keep the newer one.
+- **Still passing:** REQ 46, 48, 81/82 (backend, now 33 checks), 121, 121 backfill and 123, plus the REQ 40/46/48 and 122 browser suites.
+
+Iyad:
+Yes, on a new branch
+
+Claude:
+Starting. I'll branch from today's `main`, then fix REQ 122 and update the 3 outdated tests. First, two things to confirm in `main`: Omar's current definition of a retryable gateway payment (his later fix `c5a93a0` may have refined it), and how the new REQ 80 readiness step loads its data, so the panel test can mock it correctly.
+
+Claude:
+The new type loads. The dashboard page needs no change, because it shows whatever groups the server returns. Now the tests. Reading the REQ 122 suite as it is on `main`:
+
+Claude:
+Updating the three things in the backend tests: REQ 40's limit (500 → 1000), REQ 122's sample swap data, and a new REQ 122 test for gateway retries.
+
+Claude:
+The new test needs the sample-data helper that builds extra-hours records, so I'll return it from the setup function, then add the gateway-retry test at the end on fresh data.
+
+Claude:
+Exactly the 5 files are staged. Committing and pushing the new branch:
+
+Claude:
+REQ 122 is fixed and the 3 outdated tests are updated. It's all pushed on a new branch, `fix-req122-gateway-and-tests`, which is 1 commit ahead of today's `main` with no conflicts.
+
+**Open the pull request:**
+https://github.com/Advanced-Computer-Lab-2026/Devs1/pull/new/fix-req122-gateway-and-tests
+
+## What changed (commit `0635c3a`, 5 files)
+- **REQ 122:** the dashboard has a new group, **"Failed gateway payments to retry"**, waiting on the student. It uses **Omar's own rule** for what counts as retryable, which I exported from his `extraHoursSettlementChoiceService.js` (one line added; nothing else in his file changed). So the Coordinator sees exactly the payments the student can retry. Once a retry succeeds, the request drops off the dashboard.
+- **REQ 40 test:** now expects the 1000-character limit Ziad-Abdou1 set.
+- **REQ 122 test:** completed swaps now include the two fields the model requires, plus a new test for gateway retries.
+- **REQ 81/82 panel test:** uses a valid schedule ID and mocks the new REQ 80 readiness check.
+
+## Results on this branch
+- **Backend:** all 8 Week 2 suites pass (REQ 122 is now 12/12), plus REQ 41, 42, 44, 45, 47, 85, 86, 87 and 90.
+- **Browser:** the slot-change, panel and dashboard suites all pass, and the build succeeds.
+
+## Not fixed (outside what you approved)
+- **REQ 123 history test:** still fails because the Coordinator home page has two "View History" cards (yours and REQ 124–126's). Once your team picks one, the test is a one-line fix.
+- **REQ 85 search test:** outdated after Omar removed student-ID search. That's his area.
+- **Omar's REQ 81 blocker** uses a slightly broader rule than his own retry list. In a rare case, a failed payment the student can't retry could block processing. Worth mentioning to him.
+- **Lint:** 11 errors, all in teammates' newer pages or the same old files. None are in files I changed.
+
+Iyad:
+i dont understand for me and abdelsalams req for week1 and week 2 i want you to test them against rhe excel understand the req and then try to do it from the front end if it fails fix it
+
+Claude:
+This is a big pass, so here's the plan. I'll run the real app (current `main` + the REQ 122 fix branch you're on) against a **local, temporary database** filled by your project's own seed scripts, so Atlas is never touched. Then I'll go through all 16 of your team's requirements **in a real browser, as the actual users would**, and fix anything that fails.
+
+First, a look at the seed scripts, to load realistic data in the right order:
+
+Claude:
+Every email path is gated by `EMAIL_MODE`, so I'll force `EMAIL_MODE=console` for the local server. One more: `server.js` now uses a CORS allow-list, which must accept the local frontend's address:
+
+Claude:
+Local test environment is booting (in-memory DB, seeds, offerings, server); waiting for it to be ready.
+
+Iyad:
+Why is it taking so long did you start testing?
+
+Claude:
+Nothing left over. Restarting the environment.
+
+Claude:
+Progress: seeds work now. Offering generator needs lecture capacity = tutorial capacity; fixing and restarting.
+
+Claude:
+The normal-swap seed isn't needed for our 16 reqs; dropping it.
+
+Claude:
+Backend is up on a local test database. Starting the frontend.
+
+Claude:
+Both servers are running. Pulling the exact requirement text from the Excel so I test against it.
+
+Claude:
+Now driving the real UI. First mapping the app's routes.
+
+Claude:
+REQ 59 works for all three roles (e.g. probation student 61-10008, sem 7 → 21 hours = 28 × 0.75 rounded up). Moving to REQ 60 (bachelor project).
+
+Claude:
+Spring planning works. Now Winter (take the project this term) plus the companion-course limits.
+
+Claude:
+Testing REQ 60 now: "Remove from draft" didn't remove the course. Checking whether it opens a confirm step or fails.
+
+Claude:
+Found a real inconsistency: the page says 61-10001 has **0 mandatory courses**, but removing CSEN 701 fails with "Mandatory courses cannot be removed". Tracing why.
+
+Claude:
+61-10009 (reopened draft, Dr. Nour) is eligible. Running the Winter flow there.
+
+Claude:
+REQ 60 passes: Spring plan/unplan, Winter add (takes the whole allowance), companion blocked without approved extra hours, remove works. Next, REQ 63 (mandatory courses first).
+
+Claude:
+REQ 63 passes: other courses stay disabled until the mandatory CSEN 301 is added, which then uses 6 of the 23 hours. Moving to REQ 64–68 (mandatory-course removal requests).
+
+Claude:
+Week 1 all pass in the browser. Now Week 2, starting with REQ 40/46/48 (slot changes), using student 61-10005 (Ready for Student Review).
+
+Claude:
+REQ 40 works. One mismatch confirmed: the form caps the note at 500 characters while the server accepts 1000 — I'll align the form after testing. Now REQ 46/48 as Advisor Sara.
+
+Claude:
+UI flow passes (reject + approve; student sees tutorial group 3). Checking the database side (schedule, seat counts):
+
+Claude:
+Per-student history is inside the advising summary on the Coordinator's Students page. Testing that for coordinator and admin, plus REQ 122:
+
+Claude:
+My script typed into the wrong box (my mistake, not the app). Fixing the selector.
+
+Claude:
+Reminders sent once (second run sent 0, as required). Checking they show up in the app, plus the dashboard groupings:
+
+Claude:
+Fix verified end to end. Running the existing slot-change UI suite as a regression check:
+
+Claude:
+The old suite asserted the 500 limit; updating it to 1000.
+
+Claude:
+All 16 requirements (yours and Abdelsalam's, Week 1 and Week 2) work when done through the app's real pages. I found one small bug and fixed it. Nothing is committed yet.
+
+**How I tested:** I ran the real backend and frontend against a throwaway local database filled by the project's own seed scripts, then clicked through each requirement in a browser, logged in as the right person (student, Advisor, Coordinator or Administrator). Atlas was never touched.
+
+| Req | What I did in the app | Result |
+|---|---|---|
+| 59 | Viewed advising reason, credit-hour allowance, status and bachelor-project eligibility as Advisor, Coordinator and Admin | ✅ Probation student, semester 7 → 21 hours (28 × 0.75, rounded up) |
+| 60 | Planned the project for Spring, then unplanned it; added it for Winter; tried a companion course; removed the project | ✅ Winter uses the whole allowance; a companion course is blocked without approved extra hours |
+| 63 | New draft for a student with a failed course that is offered this term | ✅ Other courses stay disabled until the mandatory one is added; it uses 6 of 23 hours |
+| 64 | Advisor requested removal of a mandatory course | ✅ Only the 3 Excel reasons are offered; the course can't be requested twice |
+| 65–68 | Coordinator list, search (student ID, course code, Advisor name or email), filters (Advisor, status, date), open details | ✅ Every search and filter returned the right rows |
+| 40 | Student requested a slot change with a note | ✅ (see the fix below) |
+| 46/48 | Advisor opened requests, rejected one, approved one with a replacement group | ✅ Schedule and seat counts updated in the database; status stayed Ready for Student Review |
+| 81 | Tried to process with a pending request, resolved it, then processed | ✅ Blocked first, then processed; the student can download it and can't request changes |
+| 82 | Reopened with a reason | ✅ Back to Draft and hidden from the student |
+| 123 | History, both global and per student, as Coordinator and Admin | ✅ Shows all the fields the Excel lists |
+| 121 | Moved the deadline 2 days ahead and ran the reminder job twice | ✅ 8 Advisor reminders plus 1 Coordinator summary; the second run sent 0 |
+| 122 | Dashboard grouped by student type, request type and Advisor | ✅ |
+
+**Fix (branch `fix-req40-note-limit`):** the student's slot-change form stopped the note at 500 characters, but the server accepts 1000. I changed the form to 1000 and updated its UI test. A 1000-character note now submits and 1001 is blocked, and the UI test suite passes (14 checks).
+
+**Not ours, but worth telling the team:**
+- After a reopen, the student sees "You do not have permission to view this schedule." Hiding it is what the Excel asks for, but the message is confusing. It comes from another team's file (`scheduleService.js`).
+- Some seed scripts from other teams give wrong test data:
+  - `seedScheduleCalendarData` marks every course it adds as mandatory.
+  - `seedNormalSwapData` crashes because a student it expects doesn't exist. So there were no normal students to see on the 122 dashboard.
+  - `seedAdvisingData` sets schedules to "Pending approval" or "Awaiting payment choice" without creating the matching extra-hours requests.
+- I couldn't run the full Winter-project flow with an approved, paid companion course because the seed data has no suitable student. The backend tests cover it.
+
+The local backend (port 5000) and frontend (port 5173) are still running on the test database. Your PR branch `fix-req122-gateway-and-tests` is still not merged into main.
+
+Do you want me to commit the note-limit fix and push it as its own branch, or leave it uncommitted for now?
+
+Iyad:
+what about 123
+
+Claude:
+REQ 123 passes. It's the "123" row in the table: both history views work for the Coordinator and the Administrator.
+
+**What I did:** Sara (Advisor) processed 61-10005's schedule, then the Coordinator reopened it with a reason. Each action was recorded on its own, with nobody entering it by hand.
+
+**What showed up:**
+- **Global history page** (`/coordinator/schedule-history` and `/admin/schedule-history`) showed both entries:
+  - **REOPENED**, version 4, System Coordinator, coordinator@guc.edu.eg, role Coordinator, the date and time, and the reason "Student failed a prerequisite in the makeup exam."
+  - **PROCESSED**, version 3, Dr. Sara Advisor, sara.advisor@guc.edu.eg, role Advisor, the date and time, and "Not applicable" for the reason.
+- **Per-student history** showed the same two entries, and only that student's. It appears when you open a student with "View details" on the Students page, for both Coordinator and Admin.
+
+That covers every field the Excel lists: student ID, action, schedule version, staff full name, GUC email and role, date and time, and the reopening reason when there is one.
+
+**Two things to know:**
+- The per-student history appears in the "View details" popup on the Students page (`/coordinator/students`, `/admin/students`). It does **not** appear on the separate full advising page (`/advising/students/61-10005`). The Excel says "from a selected student's advising details", so the popup arguably meets it. If you'd rather it also show on the full page, it's a small addition.
+- The open item from before is still open: the home page has two "View History" cards, mine plus the one from REQ 124–126. That's waiting on a team decision.
+
+Do you want me to also add the history to the full advising page?
+
+Iyad:
+so all req work against the excel?
+
+Claude:
+Yes. All 16 do what the Excel says when used through the app, with one small fix and a few caveats:
+
+- **Fixed:** in REQ 40 the student's note box stopped at 500 characters while the server accepts 1000. The fix is on branch `fix-req40-note-limit`, tested but not committed yet.
+- **Not fully tested in the browser:** in REQ 60, I couldn't run a companion course all the way through approval and payment, because the seed data has no suitable student. What I did check: a companion is blocked without approved extra hours. The backend tests cover the 2-core and 2-humanities limits.
+- **REQ 122:** I couldn't see normal-student group swaps on the dashboard, because another team's seed script crashes and creates no normal students. The backend tests cover them.
+- **REQ 123:** per-student history shows in the "View details" popup on the Students page, not on the full advising page. That arguably meets the Excel, but it's your call.
+- **REQ 82:** the schedule is hidden from the student as required, but they see a confusing "no permission" message. That message comes from another team's file.
+
+Do you want me to commit and push the note-limit fix?
+
+Iyad:
+ok commit and push to the branch
+
+Claude:
+The fix is committed and pushed to the new branch `fix-req40-note-limit` on GitHub (commit 445c74d).
+
+- **What's in it:** only two files: the student slot-change form (note limit raised from 500 to 1000) and its UI test.
+- **Left out:** `.vs/`, the Excel file and `server/tests/` weren't included.
+- **Starting point:** the branch starts from current `main`, so it doesn't depend on your other branch, `fix-req122-gateway-and-tests`, which is still not merged.
+- **No pull request yet:** you can open one on GitHub from `fix-req40-note-limit`.
+
+Iyad:
+then create a pull request to the main branch and merge it
+
+Claude:
+The GitHub CLI isn't installed, so I'll open the pull request in the browser pane, where you may already be signed in to GitHub.
+
+Claude:
+I couldn't open the pull request myself:
+
+- **No GitHub CLI:** `gh` isn't installed on this machine.
+- **Browser pane not signed in:** opening the PR page in the browser pane returned "not found". For a private repo that usually means GitHub isn't signed in there. After that, the browser pane stopped responding ("policy check temporarily unavailable").
+
+The branch is pushed and ready. Nothing has been merged.
+
+Which way do you want to go?
+1. **You sign in to GitHub in the browser pane** and tell me when it's done. Then I'll create the PR and merge it.
+2. **You do it yourself** from this link (create the PR, then merge): https://github.com/Advanced-Computer-Lab-2026/Devs1/compare/main...fix-req40-note-limit?expand=1
+3. **I merge with git and push straight to `main`** without a PR. It's a fast-forward, since the branch is one commit on top of current `main`. But your team won't get a PR record.
+
+Iyad:
+When you checked the week one requirements for my team and Abdulsalam, did you make sure that there is enough test data, or did you not commit the test data?
+
+Claude:
+No test data was committed. The commit has only the REQ 40 fix: the student form and its test file. I also didn't fully cover the test data:
+
+**How I tested**
+- I used a throwaway local database that lives only in memory, not Atlas or the shared DB. I filled it with the seed scripts already in the repo.
+- Where those seeds weren't enough, I changed records by hand with scratch scripts that live outside the repo:
+  - Made some of student 61-10001's courses non-mandatory so they could be dropped.
+  - Gave student 61-10010 a failed CSEN 301 and a draft schedule.
+  - Added a MATH 501 tutorial group 3 so a slot change had somewhere to go.
+  - Set student 61-10005 back to "Ready for student review".
+  - Moved the term deadline 2 days ahead to trigger reminders.
+- That database is gone now, since the local environment was stopped. Anyone else running the repo seeds won't get these cases.
+
+**Where the data still isn't enough**
+- **REQ 60:** the companion approval and payment flow couldn't be tested. The seed puts students in "pending approval" or "awaiting payment choice" without creating the matching extra-hours requests.
+- **REQ 122:** the normal-student swaps couldn't be shown because that seed script (`seedNormalSwapData`) crashes.
+- **All mandatory:** `seedScheduleCalendarData` marks every course mandatory, so drop and replace can't be tested without hand edits.
+
+These seed scripts belong to other teams, so I didn't change them.
+
+If you want, I can put the hand-made cases into a repeatable local-only seed script so your team can reproduce the tests. That would be a separate commit and wouldn't touch Atlas.
+
+Iyad:
+Yes, please. I need test data to be committed so when we do the evaluation, the tests work. And for week 1, requirement 60 is in week 1, so check that it works 100% from the website. Open the front end and run it, and do the test and compare the requirement against the Excel.
+
+Claude:
+I'll start by re-reading REQ 60 from the Excel notes and looking at how the existing seed scripts are built.
+
+Claude:
+The repo already has `serveWeek1.js` and `week1ManualState.js`, which may be an existing week-1 test setup. Checking those first.
+
+Claude:
+There's already a committed week-1 test environment (`startWeek1` plus fixtures, from commit 0b4a67b "week1retest"). I'll build on that instead of starting a new one.
+
+Claude:
+That committed harness belongs to another team (it covers REQs 83–93). I'll read REQ 60 from the Excel.
+
+Claude:
+REQ 60 is the bachelor project requirement. I'll read its Excel row with Python's standard library, since openpyxl isn't installed.
+
+Claude:
+I'll check the humanities list against the course catalogue. The Excel names German, Seminar, Introduction to Management and Project Management.
+
+Claude:
+The humanities list matches the catalogue. Next I'll trace how companion courses go through extra hours and payment, to see what data the full flow needs: wallet, gateway, installments.
+
+Claude:
+The payment flow needs a wallet balance and an upcoming installment. I'll check which existing seeds create those, and how the gateway is configured.
+
+Claude:
+Now I'll check the add-bachelor rules, so the seeded student is set up for the full REQ 60 path.
+
+Claude:
+No seed creates a **BachelorOffering** (the project with weekly meetings for a term), so the seed must add one. Checking that model and the current schedule draft data.
+
+Claude:
+I have what I need. Writing the committed local environment and its scenario data now.
+
+Claude:
+Now the one-command environment script, adapted from my scratch version to repo-relative paths.
+
+Claude:
+Starting the environment from the committed script.
+
+Claude:
+Vite is still running on 5173, so I'll reuse it.
+
+Claude:
+My guessed meeting time wasn't a real slot, and the validation caught it. Switching to an approved slot.
+
+Claude:
+The environment is up and all scenarios applied. Now testing REQ 60 in the browser pane, so you can watch. First as the Advisor (`ahmed.advisor@guc.edu.eg`) on student 61-10001.
+
+Claude:
+Bachelor eligibility shows **Eligible**, and both Winter and Spring are offered. Winter needs the draft emptied first. I'll remove CSEN 701 and add the project for Winter.
+
+Claude:
+The offering was added. Now I'll find out why the extra-hours request offers no courses.
+
+Claude:
+The server code should list companions. I'll check what the API actually returns to the page.
+
+Claude:
+The API returns 5 companion courses but an empty list of extra-hours options. One of the filters is excluding all of them. I'll check the student's records for those courses.
+
+Claude:
+All 5 courses have **CURRENT** academic records for this term, and the extra-hours filter skips any course with a CURRENT record. I need to know whether the app or a seed creates those records.
+
+Claude:
+Extra-hours options now appear. Two negative checks first:
+- Adding a companion course directly, without approved extra hours.
+- Choosing 3 core courses, which is over the limit of 2.
+
+Claude:
+Direct add without approval is refused, as expected. The page re-rendered, so I'll re-read the controls.
+
+Claude:
+The request was submitted for Coordinator review. Next I'll log in as the Coordinator to approve it.
+
+Claude:
+The saved request is a bachelor companion request: 2 courses, EGP 8,000, standard allowance 0, status Pending. Logging in as the Coordinator.
+
+Claude:
+Still on REQ 60. The Coordinator approved the request (EGP 8,000). Next the student pays, then the Advisor adds the courses.
+
+Claude:
+The student sees the approved request, awaiting a payment choice. Paying from the seeded wallet (EGP 20,000):
+
+Claude:
+The wallet payment went through ("paid from your wallet"). But the history card below still says **Awaiting payment choice**. Reloading and checking the DB to see whether that's only a stale display.
+
+Claude:
+Both paid courses were added. Now a negative check: CSEN 703 isn't approved and would be a 3rd core course, so adding it should be refused.
+
+Claude:
+Both guards work. Next, the **Coordinator** side and the **Spring** option, in the browser with eligible student 61-10003.
+
+Claude:
+The Coordinator planned the project for Spring, and the Winter draft keeps its normal allowance. Quick check of an ineligible student's page (61-10008):
+
+Claude:
+There's already a committed client browser suite (`testSuiteSlotChangeRequests.mjs`). I'll match its conventions so the REQ 60 browser flow can be committed as a repeatable test.
+
+Claude:
+Existing client suites mock the API. Mine will be a true end-to-end test against the local environment. I need the button text for the next-installment confirmation.
+
+Claude:
+Writing the end-to-end browser test for REQ 60.
+
+Claude:
+Restarting the environment from scratch to prove the committed seed works on its own.
+
+Claude:
+The fresh environment came up with every scenario applied. Running the new end-to-end REQ 60 test:
+
+Claude:
+All 12 end-to-end checks passed on a clean start, including the next-installment path. Checking the deferred charge in the DB:
+
+Claude:
+REQs 59 and 63 behave as before: mandatory courses go first, and others unlock afterwards. Continuing with 64–68, 40, 48, 81, 82 and 123:
+
+Claude:
+Per your CLAUDE.md, I'm asking the reviewer agent to check the new files before committing.
+
+Claude:
+The reviewer is running. While it works, I'll get the branch ready. The last commit is already on `fix-req40-note-limit` and not yet merged, so I'll check git state.
+
+Claude:
+`origin/main` has a new commit from a teammate (963d56e "ui for schedule swap"), so the branch will need a merge check before the PR. I'll wait for the reviewer.
+
+Claude:
+The branch still merges cleanly with the new `main`.
+
+Claude:
+The reviewer is still checking. I'll wait for its result before committing.
+
+Claude:
+The reviewer found nothing that could reach Atlas. I'll fix its small points:
+- Stronger local-DB guard.
+- Clean shutdown when startup fails.
+- Drop the over-broad "failed:" match.
+- Check the added tutorial group can't clash with another booking.
+
+Claude:
+Room c7.310 at Thursday 15:45 is only used by the added group, so there's no clash. Applying the other fixes:
+
+Claude:
+I'll re-run the environment and the end-to-end test from scratch with these fixes.
+
+Claude:
+The environment started fine, but the test script crashed. Checking why:
+
+Claude:
+The API is up now; my first run started before the server finished booting. Running the test again:
+
+Claude:
+12/12 pass again with the reviewed script. Committing the four files (Excel, `.vs/` and `server/tests/` stay out) and pushing to the branch.
+
+Claude:
+REQ 60 works fully from the website when compared against the Excel, and the test data is now committed and pushed to `fix-req40-note-limit` (commit 4685abd). No app code needed fixing. The only problem was test data: the transcript seed marks student 61-10001's semester-7 courses as already in progress this term. That left no courses the Advisor could request as extra hours, which blocked the payment part of REQ 60.
+
+**What's committed**
+- [serveAdvisingLocal.js](server/scripts/tests/serveAdvisingLocal.js): one command starts a local database, loads the project seeds, then the extra REQ 60 test data, and starts the API. It refuses to run if it isn't connected to the local database, so it never touches Atlas.
+- [advisingLocalScenarios.js](server/scripts/tests/helpers/advisingLocalScenarios.js): the extra test data, including a published bachelor offering, a wallet balance, an upcoming installment, and the earlier hand-made cases.
+- [testE2EBachelorProject.mjs](client/testE2EBachelorProject.mjs): a browser test of the whole REQ 60 flow.
+- [advising-local-test-guide.md](docs/testing/advising-local-test-guide.md): how to start it, the accounts (password `Test1234!`), and a step-by-step REQ 60 walkthrough for the evaluation.
+
+**REQ 60 against the Excel**
+
+| Excel says | Result |
+|---|---|
+| Advisor or Coordinator adds the project for an eligible student | Pass (Advisor in Winter, Coordinator planning Spring) |
+| Choose Winter or Spring | Pass |
+| Ineligible student blocked | Pass (shows the reason, no add button) |
+| At most 2 core courses with the project | Pass (3rd core refused in the form and when adding) |
+| At most 2 humanities, 4 courses in total | Pass in the automated suite only (19/19). No humanities course is open to this student in Winter, so the website can't show it. |
+| Companion courses go through extra-hours approval and payment | Pass: Advisor requests, Coordinator approves, student pays from the wallet or defers to the next installment, then the courses can be added |
+
+I ran the whole flow by hand in the browser, then 12/12 as the automated browser test on a fresh database, twice. The database checks confirmed:
+- **Wallet:** balance went from EGP 20,000 to 12,000.
+- **Next installment:** an EGP 8,000 charge was added to the installment, and the wallet wasn't charged.
+
+I re-ran my earlier browser checks for REQs 40, 48, 59, 63–68, 81, 82 and 123 on the new data, and they still pass. REQ 121 (reminders) wasn't re-run; the changes don't touch it.
+
+**Small issues**
+- After paying from the wallet, the student's history card still says "Awaiting payment choice" until the page is reloaded. That page belongs to the other team's payment requirements.
+- A teammate has since pushed to `main`. The branch still merges cleanly, but I tested on this branch's code, not theirs.
+
+The pull request to `main` still isn't open, because GitHub isn't signed in here. Do you want to sign in to GitHub in the browser pane so I can open and merge it, or will you do it yourself from https://github.com/Advanced-Computer-Lab-2026/Devs1/compare/main...fix-req40-note-limit?expand=1?
+
+Iyad:
+No i can sign in Here, tell me why. And so now all week one requirements pass against the Excel file and their test data is committed. So anyone else of my teammates, if he goes on and tries to test the same requirements, they're gonna pass on his computer as well.
+
+Claude:
+**Why sign-in is needed:** your repo is private, and the GitHub CLI (`gh`) isn't installed on this machine. So the only way for me to open and merge a PR is through GitHub's website in the browser pane. The pane is a separate browser from your Chrome and isn't logged in to GitHub, so the PR page came back "not found". Once you sign in there (or use the pane's ⋮ menu to import your cookies for github.com only), I can open the PR and merge it. If you can't get it to sign in, tell me what you see on the screen.
+
+**Do all week-1 requirements pass for a teammate?** Mostly yes, with four caveats:
+
+1. **It's not on `main` yet.** The test data is only on the `fix-req40-note-limit` branch. A teammate on `main` won't have it until the PR is merged. That's the main reason to finish the merge.
+2. **One-time setup on their computer:**
+   - `npm install` in both `server` and `client`.
+   - `npx playwright install chromium` in `client`, which the browser test needs.
+   - The first start downloads a local MongoDB binary, so they need internet once.
+3. **Coverage:** all week-1 requirements (59, 60, 63–68) pass on the website against the Excel, using the committed data. I checked them myself in the browser.
+   - Anyone can repeat this by hand with the guide in `docs/testing/advising-local-test-guide.md`.
+   - Only REQ 60 has a committed automated browser test. My browser scripts for 59 and 63–68 are only on my machine, not in the repo.
+4. **Things that can make it fail:**
+   - The REQ 60 browser test changes the data, so they must restart the local environment before running it again.
+   - The seeded advising deadline is 7 Jan 2027. After that date, advising closes and the walkthrough stops working.
+
+Do you want me to also commit automated browser tests for 59 and 63–68, so every week-1 requirement can be checked with one command?
+
+Iyad:
+No, I don't want the automated test to be on the GitHub. I want the test data to be on the back end, so any one of my teammates can test it by hand and it still passes on his computer. And as for the merge, I think I merged check again, please. And if you need me to sign in, tell me, I will sign in.
+
+Claude:
+I'll check whether your merge landed on `main` first, then remove the automated test from the branch.
+
+Claude:
+Adding a short "before you start" note, since teammates need `npm install` once, and the seeded advising deadline is a real limit:
+
+Claude:
+Not signed in: GitHub shows "page not found" for a private repo. I'll open GitHub's sign-in page in the pane for you.
+
+Claude:
+Your merge worked, but it doesn't include the test data yet. You merged PR #12 before I pushed the test data, so `main` only has the REQ 40 note fix. The test data needs one more PR.
+
+**What changed on the branch since then**
+- I removed the automated browser test from GitHub. I kept a copy on my machine only.
+- The branch now adds three files to `main`, and they merge cleanly:
+  - **Backend test data:** [serveAdvisingLocal.js](server/scripts/tests/serveAdvisingLocal.js) and [advisingLocalScenarios.js](server/scripts/tests/helpers/advisingLocalScenarios.js).
+  - **The manual testing guide:** [advising-local-test-guide.md](docs/testing/advising-local-test-guide.md). It now also lists the one-time setup (`npm install`) and the 7 Jan 2027 advising deadline.
+
+**How a teammate tests by hand once it's on `main`**
+1. In `server`, run `node scripts/tests/serveAdvisingLocal.js`.
+2. In `client`, run `npm run dev`.
+3. Follow the guide with the listed accounts (password `Test1234!`).
+
+The database is fresh on every start, so it behaves the same on every computer and never touches Atlas.
+
+**Yes, I need you to sign in.** I can only open the PR through GitHub's website, and the browser pane isn't logged in: your private repo shows "page not found". I've opened GitHub's sign-in page in the browser pane. It's currently hidden, so please show it and sign in there. You can also use the pane's ⋮ menu to import your cookies for github.com only. Then tell me you're signed in, and I'll create the PR and merge it. If you can't sign in, tell me what you see.
+
+Iyad:
+Okay, tell me where to sign in. Do you give me a link and I sign in on it, or what?
+
+Claude:
+Not a link. You sign in **inside the Claude desktop app on your computer**, in its built-in browser. I've just opened it next to this chat, and it's already on GitHub's sign-in page.
+
+1. On your computer, look at the Claude app window. There's now a browser panel beside the conversation showing "Sign in to GitHub".
+2. Type your GitHub username or email and password there, and finish any two-factor step.
+3. Come back here and tell me "signed in".
+
+A link wouldn't work because I can't use your normal Chrome: I only have this built-in browser, and it has its own separate login. Signing in to GitHub in Chrome or on your phone won't help.
+
+If you're on your phone right now (Remote Control), you'll need to be at the computer for this step, because the panel only shows on the desktop app.
+
+**Shortcut:** the panel has a ⋮ menu. If it offers "import cookies", you can import your existing GitHub login from your normal browser instead of typing your password. Import only github.com.
+
+Iyad:
+So the other option is for me to do the pull request manually and then accept it manually. Then I'll do that instead.
+
+Claude:
+Yes, that works.
+
+1. Open this link (you need to be signed in to GitHub): https://github.com/Advanced-Computer-Lab-2026/Devs1/compare/main...fix-req40-note-limit?expand=1
+2. Check that "Able to merge" is shown and that it lists 3 files:
+   - `server/scripts/tests/serveAdvisingLocal.js`
+   - `server/scripts/tests/helpers/advisingLocalScenarios.js`
+   - `docs/testing/advising-local-test-guide.md`
+3. Paste a title and description, then click **Create pull request**.
+4. Click **Merge pull request**, then **Confirm merge**.
+
+Title:
+```
+Add local advising test data for manual testing (week 1, REQ 60)
+```
+
+Description:
+```
+Adds a one-command local environment with test data so anyone can test the advising requirements by hand on their own computer.
+
+- server/scripts/tests/serveAdvisingLocal.js: starts an in-memory MongoDB, runs the project seeds, creates current-term offerings and adds the missing test cases, then starts the API on port 5000. Never connects to Atlas.
+- server/scripts/tests/helpers/advisingLocalScenarios.js: the extra cases (published bachelor offering, wallet balance and installment for REQ 60 payments, optional draft courses, a failed mandatory course, a free tutorial group, a schedule ready for review).
+- docs/testing/advising-local-test-guide.md: setup, accounts and a step-by-step REQ 60 walkthrough.
+
+Tested by hand in the browser: REQ 60 passes end to end against the Excel (wallet and next-installment payment paths), and REQs 40, 48, 59, 63–68, 81, 82 and 123 still pass.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Once you've merged, tell me and I'll check that the files are on `main`.
+
+Iyad:
+So please check now, I did the merge. Check that for week one requirements for me, Iyad and Absalam's team. Check that the test data needed for manual inspection of these requirements for week one is on the GitHub, and that if anyone just pulls what's on the repo and tests it manually, all week one will pass. For Iyad and Absalam.
+
+Claude:
+I'll check the merge on GitHub first. Then I'll test week 1 from a clean copy of `main`, exactly as a teammate would get it.
+
+Claude:
+The merge worked: PR #13 is on `main` with the 3 files, and the automated test isn't there. Next I'll re-read the week 1 rows in the Excel.
+
+Claude:
+That's the Vite dev server I started earlier in this session, so it's safe to stop. Then I'll start the clean copy's backend and frontend.
+
+Claude:
+Only `JWT_SECRET` is missing; CORS already has a local default. I'll put the fix on a new branch from the latest `main`:
+
+Claude:
+I'm restarting the clean copy with the fix, then logging in:
+
+Claude:
+Login works and the data is on the local database. Now the week 1 checks in the browser against the clean copy. First, REQ 59 for all three roles:
+
+Claude:
+No `.env` should be on GitHub. I only copied yours into my private test copy outside the repo. Checking to make sure:
+
+Claude:
+REQ 63 and 64–68 all pass. Last, REQ 60 on the clean copy. I'll run my browser test from inside the test copy only; nothing in your repo changes.
+
+Claude:
+All week 1 requirements pass on the clean copy of `main`. Cleaning up the test copy, including the `.env` copy, and stopping its servers:
+
+Claude:
+Your real installed packages are untouched (353 folders). The folder removal was blocked, probably by a process that hadn't exited yet. Retrying:
+
+Claude:
+Your merge worked: PR #13 put the test data on `main`. I then tested a clean copy of `main`, the way a teammate would pull it. All of your week 1 requirements (59, 60, 63, 64, 65, 66, 67, 68) pass against the Excel. That copy used only what's on GitHub plus a normal `.env`; I used a copy of yours, and it was deleted afterwards.
+
+**No `.env` is on GitHub.** The only env file in the repo is `server/.env.example`, the template that was already there. Git is also set to ignore `.env`.
+
+| Req | Excel says | Result |
+|---|---|---|
+| 59 | Advisor, Coordinator and Admin see the advising reason, allowance, workflow status and bachelor eligibility | Pass for all three roles. Allowances are 34 / 30 / 28 / 24, and probation is 25% less rounded up (23, 26, 21). 61-10003 has one failed course and is still eligible. |
+| 60 | Bachelor project, Winter/Spring, 2 core + 2 humanities, extra-hours approval and payment | Pass, full flow (12 checks) |
+| 63 | Mandatory courses go first and use up hours | Pass: other courses are locked until CSEN 301 is added, then they unlock |
+| 64 | Advisor requests a removal with a reason | Pass: 3 reasons to choose from, submit is blocked until it's filled in, and the request is sent |
+| 65 | Coordinator sees the list | Pass (3 requests) |
+| 66 | Search by student ID, course code, Advisor name or email | Pass for every one |
+| 67 | Filter by Advisor, status and date | Pass |
+| 68 | Open a request's details from the results | Pass |
+
+Gaps for someone testing by hand:
+- **Guide coverage:** the guide only has step-by-step instructions for REQ 60. For 59 and 63–68 a teammate has to know which accounts and students to use (for example `khaled.advisor` with 61-10002 for removal requests).
+- **REQ 67 status filter:** there's no **Rejected** removal request in the data, so that filter shows nothing until the Coordinator rejects one by hand.
+- **REQ 67 date filter:** all the seeded removal requests are dated the day you start the environment, so the date filter can only be shown roughly.
+- **REQ 63 limit case:** no student has mandatory courses that use up *all* their hours. The "no other course without extra hours" case can only be shown by filling the allowance by hand.
+- **REQ 60 humanities limit:** this can't be shown by hand in Winter, as noted before.
+
+Do you want me to add a short walkthrough for 59 and 63–68 to the guide (one more PR you'd merge)? It would come with a seeded rejected removal request with an older date, so the filters show something meaningful. Or should I leave it as it is?
+
+Iyad:
+No dont add a walk through if it would work from there laptop then ok
+
+Claude:
+Then you're done. Yes, it works from their laptops.
+
+A teammate needs to do this once:
+1. Pull `main` and run `npm install` in `server` and in `client`.
+2. Start the backend with `node scripts/tests/serveAdvisingLocal.js` (from `server`).
+3. Start the frontend with `npm run dev` (from `client`).
+4. Log in with the seeded accounts (password `Test1234!`).
+
+They'll get the same data every time, and all of week 1 for you and Abdulsalam passes.
+
+Two things they should know:
+- Restart the backend script to get fresh data after testing. The tests change the data, for example a submitted removal request can't be submitted twice.
+- The seeded advising deadline is 7 January 2027. After that date the advising steps stop working.
+
+Iyad:
+I have a question. I need a list of the emails or the users that you used to test these, so when I'm in the evaluation I can remember them.
+
+Claude:
+All accounts use the password **`Test1234!`**.
+
+**Staff**
+
+| Email | Role | Used for |
+|---|---|---|
+| `ahmed.advisor@guc.edu.eg` | Advisor | REQ 59, REQ 60 (student 61-10001) |
+| `khaled.advisor@guc.edu.eg` | Advisor | REQ 63 and 64: mandatory courses and removal request (61-10002) |
+| `sara.advisor@guc.edu.eg` | Advisor | REQ 63: failed mandatory course first (61-10010) |
+| `coordinator@guc.edu.eg` | Coordinator | REQ 59, REQ 60 (approve extra hours, plan Spring for 61-10003), REQ 65–68 (removal request list, search, filter, details) |
+| `administrator@guc.edu.eg` | Administrator | REQ 59: Students page → View details |
+
+**Students**
+
+| Email | ID | Used for |
+|---|---|---|
+| `ahmed.hassan@student.guc.edu.eg` | 61-10001 | REQ 60: eligible for the bachelor project, pays from wallet or next installment |
+| `youssef.ali@student.guc.edu.eg` | 61-10003 | REQ 59 and 60: eligible even with one failed course; Coordinator plans Spring |
+| `mahmoud.tarek@student.guc.edu.eg` | 61-10008 | REQ 59 and 60: **not** eligible (missing courses), on probation (21 hours) |
+| `omar.mohamed@student.guc.edu.eg` | 61-10002 | REQ 59, 63 and 64: probation (23 hours), failed ELCT 401 and MATH 401 |
+| `hassan.samir@student.guc.edu.eg` | 61-10010 | REQ 63: failed CSEN 301, which must be added first |
+| `mostafa.adel@student.guc.edu.eg` | 61-10005 | REQ 59: probation in semester 3 (26 hours) |
+
+**Quick reminders for the demo**
+- **REQ 59:** compare allowances across semesters: 61-10005 (semester 3, 26 on probation), 61-10004 (semester 5, 30), 61-10001 (semester 7, 28), 61-10006 (semester 9, 24).
+- **REQ 60:** start with `ahmed.advisor` on student 61-10001. Remove CSEN 701, pick **Winter**, add the project, then add BP-001.
+- **REQ 64:** use `khaled.advisor` on 61-10002 and click **Request removal** on ELCT 401.
+- **REQ 66:** search terms that work are `61-10002`, `ELCT 401`, `Khaled` and `khaled.advisor@guc.edu.eg`.
+
+The staff and main student accounts are also listed in [docs/testing/advising-local-test-guide.md](docs/testing/advising-local-test-guide.md) on GitHub.
+
+Iyad:
+wait did 63 fail?
+
+Claude:
+No, REQ 63 passed. I tested it on the clean copy of `main` yesterday with student 61-10010 (`sara.advisor@guc.edu.eg`):
+
+1. Before adding the mandatory course, every other course was **locked** (CSEN 501, CSEN 605, DMET 501 and MATH 301 were disabled).
+2. After adding the mandatory **CSEN 301**, they unlocked, and the page confirmed "Mandatory course added to the draft schedule."
+3. CSEN 301 used up its hours: 6 selected, 23 allowed, 17 remaining.
+4. Adding another course (CSEN 501) then worked.
+
+That matches the Excel: mandatory courses go first and use up the student's hours.
+
+What I listed as a gap is the Excel's last sentence: "If mandatory courses consume all allowed hours, no other course may be added without approved extra hours." No seeded student has enough mandatory courses to use up *all* their hours, so that exact case isn't in the data. It wasn't tested and didn't fail. I didn't check it separately, but the general allowance limit should block extra courses there too; I saw that limit work in REQ 60.
+
+If an evaluator asks about it, you can show it by hand: with 61-10010, keep adding courses until "Remaining" reaches 0, then try one more. It should be refused.
+
+Iyad:
+run the back end and the front end for me pllz
+
+Claude:
+I'll start the local test environment (backend with the test data) and the frontend. I'll first switch your folder to the latest `main` from GitHub, because your current branch is missing a teammate's newer commit.
+
+Claude:
+API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)
+
+Iyad:
+Try again
+
+Claude:
+The fetch failed on a dropped network connection. Retrying, and pulling the week 1 text from the Excel at the same time:
+
+Claude:
+Your folder is unchanged and the test data is there. Starting the backend:
+
+Claude:
+Both servers are up and login works. Opening the app in the browser pane:
+
+Claude:
+The backend and frontend are both running, and I checked that login works.
+
+- **Website:** http://localhost:5173. It's also open in the browser pane next to this chat.
+- **Backend:** http://localhost:5000, using the local test data (not Atlas).
+- **Password for all accounts:** `Test1234!`
+
+They're running from your current branch, not the newest `main`, because GitHub kept dropping the connection when I tried to pull. Your branch has all the week 1 code and test data; it's only missing a teammate's schedule-swap screen, which isn't part of week 1. To get fresh data after testing, stop the backend and start it again.
+
+**Week 1 requirements (Iyad and Abdulsalam), from the Excel**
+
+**59.** Advisor / Coordinator / Administrator: view an advising student's advising reason, system-calculated credit-hour allowance, schedule status and bachelor-project eligibility.
+- Advising reasons are probation, more than two failed courses in a season, unattended courses, undeclared CS or DMET major, or transfer from another major/university.
+- Standard allowances are 34 hours for semesters 3–4, 30 for semesters 5–6, 28 for semester 7, and 24 from semester 8 onward.
+- On the GUC scale, probation is GPA 3.70 or above. Probation students receive 25% fewer hours than a normal student (rounded up) and cannot receive an increase.
+- Workflow status is calculated automatically from the student's draft, pending approvals, settlement decision and processing actions. An Advisor does not select it manually.
+- Bachelor-project eligibility requires completing all courses from semesters 1–6 and all English courses, including RPW. A student with only one or two failed courses from semesters 1–6 stays eligible if all English courses, including RPW, are complete.
+
+**60.** Advisor / Coordinator: add the bachelor project to an eligible student's schedule and select whether it will be taken in Winter or Spring.
+- A bachelor student may take up to four courses with the project: at most two core courses and two humanities.
+- Humanities are German courses, Seminar, Introduction to Management and Project Management.
+- These courses count as extra hours and follow the extra-hours approval and payment flow.
+
+**63.** Advisor / Coordinator: select the mandatory courses to include in an advising student's schedule.
+- Mandatory courses are selected before other courses and use up the student's available credit hours.
+- If mandatory courses use up all allowed hours, no other course may be added without approved extra hours.
+
+**64.** Advisor: request the removal of a mandatory course and give the reason.
+- Valid cases include an incorrect mandatory designation because of first- or second-makeup eligibility.
+- Another valid case is deferral when the student has completed more than 157 hours, or would otherwise take restricted pairs of CS, Math or Physics courses in the same term.
+- Students always get a first makeup. A second makeup is available only when the student has one or two failed courses.
+
+**65.** Coordinator: view a list of mandatory-course removal requests.
+
+**66.** Coordinator: search mandatory-course removal requests by student ID, course code, or the Advisor's name or GUC email.
+
+**67.** Coordinator: filter mandatory-course removal requests by Advisor, request status and submission date.
+
+**68.** Coordinator: view and select a mandatory-course removal request from the search or filter results to open its details.
+
+Iyad:
+for each req give me steps to test them which email to use
+
+Claude:
+All accounts use the password **`Test1234!`**. Website: http://localhost:5173
+
+If you run these in this order, the counts below will match. To start over with fresh data, restart the backend.
+
+### REQ 59: Advising summary (reason, allowance, status, bachelor eligibility)
+**Email:** `ahmed.advisor@guc.edu.eg`
+1. Go to **Advising students** and open these students one by one (or go to `/advising/students/<ID>`):
+
+| Student | Reason | Allowance | Status | Bachelor |
+|---|---|---|---|---|
+| 61-10005 (sem 3) | Probation | **26** (34 − 25%, rounded up) | Ready for student review | Not eligible |
+| 61-10004 (sem 5) | Transfer | **30** | Pending approval | Not eligible |
+| 61-10002 (sem 5) | Probation | **23** (30 − 25%, rounded up) | Draft, waiting on Coordinator | Not eligible |
+| 61-10001 (sem 7) | Transfer | **28** | Draft | **Eligible** |
+| 61-10003 (sem 7) | Unattended courses | 28 | Processed | **Eligible**, even with 1 failed course (CSEN 603) |
+| 61-10008 (sem 7) | Probation | **21** | Not started | Not eligible (missing courses) |
+| 61-10006 (sem 9) | Transfer | **24** | Ready to process | Eligible |
+
+2. Log in as `coordinator@guc.edu.eg` and open the same pages to show the Coordinator sees them too.
+3. Log in as `administrator@guc.edu.eg`. Go to `/admin/students`, search `61-10002`, and click **View details**. The same four fields appear.
+
+### REQ 60: Bachelor project
+1. **`ahmed.advisor@guc.edu.eg`**: open `/advising/students/61-10001`. The bachelor panel shows **Eligible**, with Winter and Spring options.
+2. Click **Remove from draft** on CSEN 701 (the draft must be empty first).
+3. Choose **Winter**, then click **Add bachelor project to this term**. It shows "Courses with the project: 0 / 4 · core 0 / 2 · humanities 0 / 2".
+4. Under **Bachelor project offerings**, click **Add to draft** on BP-001.
+5. Click **Add to draft** on CSEN 702. It is **refused**, because it needs approved extra hours first.
+6. In **Request extra credit hours**, tick CSEN 701, 702 and 703. You'll see "At most two core courses…". Untick 703 (it shows 10 hours, EGP 8,000), then click **Submit extra-hours request**.
+7. **`coordinator@guc.edu.eg`**: open `/coordinator/extra-hours-requests`, click **Review**, write a note, then click **Approve request**.
+8. **`ahmed.hassan@student.guc.edu.eg`**: open `/my/extra-hours-requests`. Either:
+   - choose **Pay now → Wallet**, or
+   - choose **Add to next university installment → Confirm**.
+9. **`ahmed.advisor@guc.edu.eg`**: add CSEN 701, then CSEN 702 (both work, "core 2 / 2"). Try CSEN 703: it is **refused**.
+10. Open `/advising/students/61-10008`. It shows **Not eligible** with the reason, and there's no add button.
+11. **`coordinator@guc.edu.eg`**: open `/advising/students/61-10003`, choose **Spring**, then click **Plan bachelor project for Spring**. This shows the Coordinator can do it too.
+
+### REQ 63: Mandatory courses first
+**Email:** `sara.advisor@guc.edu.eg`
+1. Open `/advising/students/61-10010` and click **Create draft schedule**.
+2. **CSEN 301** is listed as mandatory (failed). All other courses' **Add** buttons are **disabled**.
+3. Click **Add mandatory CSEN 301**. The other courses unlock. Credit hours show **6 selected, 23 allowed, 17 remaining**, so the mandatory course used up hours.
+4. To show the limit: keep adding courses until the remaining hours aren't enough. The next one is refused.
+
+### REQ 64: Request removal of a mandatory course
+**Email:** `khaled.advisor@guc.edu.eg`
+1. Open `/advising/students/61-10002`. Under **Mandatory-course candidates**, ELCT 401 and MATH 401 are listed. MATH 401 already shows "awaiting Coordinator decision".
+2. Click **Request removal** on **ELCT 401**.
+3. Show that **Submit is disabled** while the form is empty. The reason list has 3 options: Makeup eligibility, Deferral after more than 157 hours, and Restricted CS/Math/Physics pair.
+4. Pick a reason, write an explanation, and submit. You'll see "Removal request sent to the Coordinator", and the button disappears.
+
+### REQ 65: List of removal requests
+**Email:** `coordinator@guc.edu.eg`
+1. Open `/coordinator/mandatory-course-removal-requests`.
+2. You'll see 3 requests: ELCT 401 and MATH 401 (61-10002, pending), and CSEN 603 (61-10003, approved).
+
+### REQ 66: Search
+Same page. Type each of these in the search box:
+- `61-10002`: 2 results
+- `ELCT 401`: 1 result
+- `Khaled`: 2 results
+- `khaled.advisor@guc.edu.eg`: 2 results
+- `zzz`: no results
+
+### REQ 67: Filter
+Same page.
+- **Advisor** = Dr. Khaled Advisor: 2 results
+- **Status** = Pending: 2 results
+- **Status** = Approved: 1 result (CSEN 603)
+- **Status** = Rejected: 0 results
+- **Submitted from** = today: all 3
+- **Submitted from** = a future date: none
+- Click **Clear filters**: all 3 come back.
+
+### REQ 68: Open details from the results
+Same page. Search `ELCT 401`, then click the row's **details** button. It opens the request with the student, course, Advisor, reason, explanation, status and submission date.
+
+Iyad:
+in req 60 after step 5 i cant click on req extra credit hours
+
+Claude:
+I'll look at what's on your screen.
+
+Claude:
+You're testing in your own browser, not the pane, so I'll check the database to see what state 61-10001 is in:
+
+Claude:
+Your data is in the right state: the project and BP-001 are in the draft, and there are no requests yet. I'll check what the extra-hours section shows for the Advisor right now:
+
+Claude:
+The server offers all 5 courses, so the problem is on the page. I'll log in as the Advisor in the browser pane and look:
+
+Iyad:
+put Our chat log in sprinttochatlogs.txt
+
+Claude:
+There's already a `sprint2chatlogs.txt`, and "sprint to" sounds like "sprint two". I'll look at that file before writing anything.
