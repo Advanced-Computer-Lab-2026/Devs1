@@ -51,7 +51,6 @@ const financialRecordSchema = new mongoose.Schema(
         "FAILED",
         "CANCELLED",
         "REFUNDED",
-        "REVERSED",
       ],
       required: true,
     },

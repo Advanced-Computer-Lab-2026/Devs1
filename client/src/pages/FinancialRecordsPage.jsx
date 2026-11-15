@@ -9,7 +9,7 @@ import { termLabel } from "./advisingFormat";
 import "./financialRecords.css";
 
 const OPTIONS = ["WALLET", "GATEWAY", "DEFERRED"];
-const STATUSES = ["PENDING", "PAID", "OUTSTANDING", "FAILED", "CANCELLED", "REFUNDED", "REVERSED"];
+const STATUSES = ["PENDING", "PAID", "OUTSTANDING", "FAILED", "CANCELLED", "REFUNDED"];
 const label = (value) => value ? value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Unavailable";
 const money = (value) => value == null ? "Unavailable" : `EGP ${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const dateTime = (value) => value ? new Date(value).toLocaleString("en-GB", {

@@ -41,7 +41,7 @@
   --tag-color: #5d418c;
 }
 
-.financial-tag:is([data-value="REVERSAL"], [data-value="REVERSED"], [data-value="CANCELLED"], [data-value="FAILED"]) {
+.financial-tag:is([data-value="REVERSAL"], [data-value="CANCELLED"], [data-value="FAILED"]) {
   --tag-bg: #fce6ea;
   --tag-color: #91384c;
 }

@@ -45,6 +45,9 @@ const resolveAdvisorAndStudent = async (viewer, studentId) => {
   ]);
   if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
   if (!student) throw httpError(404, `No advising student with ID ${studentId} was found.`);
+  if (!Number.isFinite(Number(student.currentSemester)) || Number(student.currentSemester) < 8) {
+    throw httpError(409, "Graduation plans can only be created for advising students in semester 8 or later.");
+  }
   return { advisor, student };
 };
 
@@ -75,8 +78,10 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
     futureTermsFor(),
   ]);
   const remainingIds = history.remainingCourses.map((course) => course.courseId);
-  const [records, draft, approvedExams, remainingCourseDocs] = await Promise.all([
-    AcademicRecord.find({ student: student._id, status: "COMPLETED" }).select("course").lean(),
+  const [prerequisiteRecords, draft, approvedExams, remainingCourseDocs] = await Promise.all([
+    // For graduation planning, current-semester courses are assumed passed so
+    // their dependents can be placed in the next available terms.
+    AcademicRecord.find({ student: student._id, status: { $in: ["COMPLETED", "CURRENT"] } }).select("course").lean(),
     GraduationPlan.findOne({ student: student._id, createdByAdvisor: advisor._id, status: "DRAFT" })
       .sort({ updatedAt: -1 }).lean(),
     ExitExamRequest.find({ student: student._id, status: "APPROVED" }).select("_id failedCourse").lean(),
@@ -99,13 +104,13 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
   }
   const probation = history.student.academicStanding === "PROBATION";
   const courseIds = new Set(history.remainingCourses.map((course) => course.courseId));
-  const completedIds = new Set(records.map((record) => String(record.course)));
+  const satisfiedPrerequisiteIds = new Set(prerequisiteRecords.map((record) => String(record.course)));
   const prerequisiteByCourseId = new Map(remainingCourseDocs.map((course) => [String(course._id),
     (course.prerequisites || []).filter(Boolean).map((prerequisite) => ({
       courseId: String(prerequisite._id),
       code: prerequisite.code,
       name: prerequisite.name,
-      completed: completedIds.has(String(prerequisite._id)),
+      completed: satisfiedPrerequisiteIds.has(String(prerequisite._id)),
       isRemaining: courseIds.has(String(prerequisite._id)),
     })),
   ]));
@@ -244,14 +249,16 @@ const getMyAdvisorGraduationPlans = async (viewer) => {
   const students = studentIds.length ? await Student.find({
     _id: { $in: studentIds },
     studentType: "ADVISING",
+    currentSemester: { $gte: 8 },
   })
     .select("studentId major user")
     .populate("user", "fullName")
     .sort({ studentId: 1 }).lean() : [];
+  const eligibleStudentIds = students.map((student) => student._id);
   const [drafts, plans] = await Promise.all([
-    studentIds.length ? GraduationPlan.find({ createdByAdvisor: advisor._id, student: { $in: studentIds }, status: "DRAFT" })
+    eligibleStudentIds.length ? GraduationPlan.find({ createdByAdvisor: advisor._id, student: { $in: eligibleStudentIds }, status: "DRAFT" })
       .select("_id student updatedAt createdAt").sort({ updatedAt: -1, _id: -1 }).lean() : [],
-    studentIds.length ? GraduationPlan.find({ createdByAdvisor: advisor._id, student: { $in: studentIds }, status: { $ne: "DRAFT" } })
+    eligibleStudentIds.length ? GraduationPlan.find({ createdByAdvisor: advisor._id, student: { $in: eligibleStudentIds }, status: { $ne: "DRAFT" } })
       .select("student status terms submittedAt updatedAt createdAt")
       .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
       .sort({ updatedAt: -1, _id: -1 }).lean() : [],

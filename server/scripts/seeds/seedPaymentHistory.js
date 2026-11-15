@@ -11,7 +11,7 @@ const Course = require("../../src/models/Course");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const FinancialRecord = require("../../src/models/FinancialRecord");
 
-const PAYMENT_STATUSES = ["PENDING", "PAID", "OUTSTANDING", "FAILED", "CANCELLED", "REFUNDED", "REVERSED"];
+const PAYMENT_STATUSES = ["PENDING", "PAID", "OUTSTANDING", "FAILED", "CANCELLED", "REFUNDED"];
 const DEFERRED_STATUSES = ["OUTSTANDING", "REMOVED", "SETTLED"];
 const PREFIX = "PAYMENT-HISTORY-DEMO-V1";
 const demoId = (studentId, key) => new mongoose.Types.ObjectId(
@@ -69,13 +69,13 @@ const seedPaymentHistory = async ({ studentId = "61-10001" } = {}) => {
       const date = dateAt(index);
       const request = requestFor(key, index, {
         settlementOption: method,
-        settlementStatus: ({ PAID: "PAID", FAILED: "FAILED", CANCELLED: "CANCELLED", REFUNDED: "REFUNDED", REVERSED: "CANCELLED" })[status] || "AWAITING_PAYMENT_CHOICE",
+        settlementStatus: ({ PAID: "PAID", FAILED: "FAILED", CANCELLED: "CANCELLED", REFUNDED: "REFUNDED" })[status] || "AWAITING_PAYMENT_CHOICE",
         settlementIntent: "PAY_NOW",
-        paymentAttempts: [{ method, status: ({ PAID: "SUCCESS", REFUNDED: "SUCCESS", REVERSED: "SUCCESS", CANCELLED: "CANCELLED", FAILED: "FAILED" })[status] || "PENDING",
+        paymentAttempts: [{ method, status: ({ PAID: "SUCCESS", REFUNDED: "SUCCESS", CANCELLED: "CANCELLED", FAILED: "FAILED" })[status] || "PENDING",
           transactionReference: reference, attemptedAt: date }],
       });
       records.push({ _id: demoId(studentId, `record:${key}`), student: student._id,
-        extraHoursRequest: request._id, recordType: status === "REFUNDED" ? "REFUND" : status === "REVERSED" ? "REVERSAL" : "CHARGE",
+        extraHoursRequest: request._id, recordType: status === "REFUNDED" ? "REFUND" : "CHARGE",
         amount: 1600, settlementOption: method, status, transactionReference: reference,
         relevantDate: date, createdBy: advisor.user._id, createdAt: date, updatedAt: date });
     }
