@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { isValidPreferenceValue } = require("../utils/schedulingPreferenceValue");
 
 const schedulingPreferenceSchema = new mongoose.Schema(
   {
@@ -30,8 +31,15 @@ const schedulingPreferenceSchema = new mongoose.Schema(
               ],
               required: true,
             },
-            value: { type: mongoose.Schema.Types.Mixed, required: true },
-            priority: { type: Number, required: true, min: 1 },
+            value: {
+              type: mongoose.Schema.Types.Mixed,
+              required: true,
+              validate: {
+                validator(value) { return isValidPreferenceValue(this.type, value); },
+                message: "Preference value must match its type.",
+              },
+            },
+            priority: { type: Number, required: true, min: 1, max: 100 },
           },
           { _id: false }
         ),
@@ -42,6 +50,7 @@ const schedulingPreferenceSchema = new mongoose.Schema(
     note: {
       type: String,
       trim: true,
+      maxlength: 2000,
     },
 
     lastSubmittedAt: { type: Date },

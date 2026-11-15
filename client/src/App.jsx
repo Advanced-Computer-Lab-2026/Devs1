@@ -1,8 +1,10 @@
 import { useLayoutEffect } from "react";
+import { Toaster } from "sileo";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/auth/AuthPages";
 import HomePage from "./pages/HomePage";
 import { AdminRoute, ProtectedRoute, RoleRoute } from "./app/routeGuards";
+import { useAuth } from "./context/useAuth";
 import CourseOfferingListPage from "./pages/CourseOfferingListPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import CourseOfferingFormPage from "./pages/CourseOfferingFormPage";
@@ -41,18 +43,24 @@ import ExitExamRequestsPage from "./pages/ExitExamRequestsPage";
 import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
+import "./roleAlignment.css";
 import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
+import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";
 import ScheduleHistoryPage from "./pages/ScheduleHistoryPage";
 
 function App() {
+  const { user } = useAuth();
+  const isNormalStudent = user?.role === "STUDENT" && user.studentType === "NORMAL";
+
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = "light";
     window.localStorage.setItem("guc-theme", "light");
   }, []);
 
   return (
-    <div className="app-root theme-light">
+    <div className="app-root theme-light" data-normal-student={isNormalStudent ? "" : undefined}>
+      <Toaster position="bottom-right" offset={20} theme="light" />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -94,6 +102,8 @@ function App() {
         <Route path="/my/exit-exam-requests" element={<RoleRoute roles={["STUDENT"]}><ExitExamRequestsPage /></RoleRoute>} />
         <Route path="/financial-records" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/financial-records/:recordId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
+        <Route path="/coordinator/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
+        <Route path="/admin/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursSettlementChoicePage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests/:requestId/receipt" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursReceiptPage /></RoleRoute>} />
         <Route path="/my/extra-hours-payment/:requestId" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursCardDemoPage /></RoleRoute>} />

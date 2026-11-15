@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import {
+  listScheduleActivities,
+  exportScheduleActivitiesCsv,
+  getScheduleActivityErrorMessage,
+} from "../api/scheduleActivityApi";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import { operationToast } from "../utils/operationToast";
+import "./coordinator.css";
+
+const columns = ["Student", "Action", "Version", "Staff member", "Date & time", "Reopening reason"];
+
+export default function ScheduleActivityHistoryPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const searchParam = searchParams.get("search") || "";
+  const actionParam = searchParams.get("action") || "";
+  const fromParam = searchParams.get("from") || "";
+  const toParam = searchParams.get("to") || "";
+  const studentIdParam = searchParams.get("studentId") || "";
+
+  const [searchText, setSearchText] = useState(searchParam);
+  const [previousSearch, setPreviousSearch] = useState(searchParam);
+  const [result, setResult] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const exportRef = useRef(false);
+  const query = JSON.stringify({
+    search: searchParam.trim() || undefined,
+    action: actionParam.trim() || undefined,
+    from: fromParam.trim() || undefined,
+    to: toParam.trim() || undefined,
+    studentId: studentIdParam.trim() || undefined,
+  });
+
+  if (previousSearch !== searchParam) {
+    setPreviousSearch(searchParam);
+    setSearchText(searchParam);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+
+    listScheduleActivities(JSON.parse(query))
+      .then(({ data }) => {
+        if (!cancelled) setResult({ query, activities: data.activities || [] });
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setResult({ query, error: getScheduleActivityErrorMessage(error, "Failed to load schedule activity history.") });
+        }
+      });
+
+    return () => { cancelled = true; };
+  }, [query]);
+
+  const loading = result?.query !== query;
+  const activities = loading ? null : result.activities;
+  const loadError = loading ? "" : result.error;
+
+  const updateParam = (key, value) => {
+    const newParams = new URLSearchParams(searchParams);
+    if (value && String(value).trim()) {
+      newParams.set(key, String(value).trim());
+    } else {
+      newParams.delete(key);
+    }
+    setSearchParams(newParams);
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    updateParam("search", searchText);
+  };
+
+  const handleClearSearch = () => {
+    setSearchText("");
+    updateParam("search", "");
+  };
+
+  const handleResetAllFilters = () => {
+    setSearchText("");
+    setSearchParams(new URLSearchParams());
+  };
+
+  const handleExportCsv = async () => {
+    if (exportRef.current) return;
+    exportRef.current = true;
+    setExporting(true);
+    operationToast.loading({ key: "schedule-activity-export", title: "Exporting schedule activity", description: "Preparing the filtered CSV file." });
+
+    try {
+      const response = await exportScheduleActivitiesCsv(JSON.parse(query));
+
+      const blob = new Blob([response.data], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const filename = `schedule-activity-history-${new Date().toISOString().slice(0, 10)}.csv`;
+
+      link.href = url;
+      link.setAttribute("download", filename);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      operationToast.success({ key: "schedule-activity-export", title: "Schedule activity exported", description: "The filtered CSV file has been downloaded." });
+    } catch (error) {
+      operationToast.error({
+        key: "schedule-activity-export",
+        title: "Export failed",
+        description: getScheduleActivityErrorMessage(error, "Failed to export schedule activity history."),
+        button: { title: "Retry", onClick: () => { void handleExportCsv(); } },
+      });
+    } finally {
+      exportRef.current = false;
+      setExporting(false);
+    }
+  };
+
+  const hasActiveFilters = Boolean(
+    searchParam || actionParam || fromParam || toParam || studentIdParam
+  );
+
+  const filters = (
+    <form className="directory-record-filters" aria-label="Schedule activity filters" onSubmit={handleSearchSubmit}>
+      <div>
+        <label htmlFor="activity-search">Search history</label>
+        <input id="activity-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)}
+          placeholder="Student ID, staff name, or email" />
+      </div>
+      <div>
+        <label htmlFor="activity-action">Action type</label>
+        <select id="activity-action" value={actionParam} onChange={(event) => updateParam("action", event.target.value)}>
+          <option value="">All actions</option>
+          <option value="PROCESSED">Processed</option>
+          <option value="REOPENED">Reopened</option>
+        </select>
+      </div>
+      <div>
+        <label htmlFor="filter-from">From date</label>
+        <input id="filter-from" type="date" value={fromParam} onChange={(event) => updateParam("from", event.target.value)} />
+      </div>
+      <div>
+        <label htmlFor="filter-to">To date</label>
+        <input id="filter-to" type="date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
+      </div>
+      <div className="directory-filter-actions">
+        <button className="primary-button" type="submit">Search</button>
+        {searchText ? <button className="secondary-button" type="button" onClick={handleClearSearch}>Clear search</button> : null}
+        {hasActiveFilters ? <button className="secondary-button" type="button" onClick={handleResetAllFilters}>Clear filters</button> : null}
+      </div>
+    </form>
+  );
+
+  const exportLabel = exporting ? "Exporting..." : "Export CSV";
+
+  return (
+    <AdvisingDirectoryLayout title="Schedule Activity History" filters={filters} busy={loading}
+      headerStudentCount={activities ? `${activities.length} record${activities.length === 1 ? "" : "s"}` : null}
+      filterAdjacentAction={
+        <button className="page-back-button directory-export-button" type="button" onClick={handleExportCsv}
+          disabled={exporting || !activities} aria-label={exportLabel} title={exportLabel}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
+          <span className="directory-export-label">{exportLabel}</span>
+        </button>
+      }
+    >
+      {loadError ? <p className="feedback feedback-error" role="alert">{loadError}</p> : null}
+      {loading ? (
+        <p className="admin-hint" role="status">Loading schedule activity history...</p>
+      ) : loadError ? null : activities.length === 0 ? (
+        <p className="admin-hint">No schedule activity records match your search and filters.</p>
+      ) : (
+        <div className="advisor-plans-table-wrap" role="group" aria-label="Schedule activity history table" tabIndex={0}>
+          <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table">
+            <thead>
+              <tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr>
+            </thead>
+            <tbody>
+              {activities.map((activity) => (
+                <tr key={activity.id}>
+                  <td>
+                    <span className="cell-primary">{activity.student.fullName}</span>
+                    <span className="cell-secondary mono">{activity.student.studentId}</span>
+                    {activity.student.major ? (
+                      <span className="cell-secondary">{activity.student.major} · Sem {activity.student.currentSemester}</span>
+                    ) : null}
+                  </td>
+                  <td><span className={`status-badge schedule-history-${activity.action.toLowerCase()}`}>{activity.action}</span></td>
+                  <td className="mono">v{activity.scheduleVersion}</td>
+                  <td>
+                    <span className="cell-primary">{activity.staff.fullName}</span>
+                    <span className="cell-secondary">{activity.staff.role} · {activity.staff.email}</span>
+                  </td>
+                  <td className="cell-nowrap">{activity.occurredAt ? new Date(activity.occurredAt).toLocaleString() : "—"}</td>
+                  <td className="schedule-history-reason">
+                    {activity.action === "REOPENED" ? activity.reopeningReason || "No reason recorded" : (
+                      <span className="cell-muted">Not applicable</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              <tr className="advisor-plans-grid-fill" aria-hidden="true">
+                {columns.map((column) => <td key={column} />)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </AdvisingDirectoryLayout>
+  );
+}

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
 import {
   deleteStandardScheduleTemplate,
   listStandardSchedules,
 } from "../api/standardScheduleApi";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import "./courseOffering.css";
+import "./advising.css";
 import { MAJORS, statusLabel } from "./courseOfferingConstants";
 import "./coordinator.css";
 
@@ -108,9 +111,11 @@ export default function StandardScheduleListPage() {
       const response = await deleteStandardScheduleTemplate(template._id);
       const deletedSchedules = response.data?.deletedSchedules || 0;
       setTemplates((current) => current.filter((item) => item._id !== template._id));
-      setMessage(
-        `Template deleted. ${deletedSchedules} linked NORMAL-student schedule${deletedSchedules === 1 ? " was" : "s were"} also deleted.`
-      );
+      operationToast.success({
+        key: `template-delete:${template._id}`,
+        title: "Standard schedule deleted",
+        description: `Template deleted. ${deletedSchedules} linked NORMAL-student schedule${deletedSchedules === 1 ? " was" : "s were"} also deleted.`,
+      });
     } catch (err) {
       setMessage(getApiErrorMessage(err, "Unable to delete standard schedule template."));
     } finally {
@@ -118,201 +123,188 @@ export default function StandardScheduleListPage() {
     }
   };
 
+  const templateFilters = (
+    <>
+    <label>
+      Academic term
+      <select
+        name="academicTerm"
+        value={filters.academicTerm}
+        onChange={handleFilterChange}
+      >
+        <option value="">All terms</option>
+        {terms.map((t) => (
+          <option key={t._id} value={t._id}>
+            {termLabel(t)} {t.status === "ACTIVE" ? "(Active)" : ""}
+          </option>
+        ))}
+      </select>
+    </label>
+
+    <label>
+      Major
+      <select name="major" value={filters.major} onChange={handleFilterChange}>
+        <option value="">All majors</option>
+        {MAJORS.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+      </select>
+    </label>
+
+    <label>
+      Semester
+      <select name="semester" value={filters.semester} onChange={handleFilterChange}>
+        <option value="">All semesters</option>
+        {[...Array(10)].map((_, i) => (
+          <option key={i + 1} value={i + 1}>
+            Semester {i + 1}
+          </option>
+        ))}
+      </select>
+    </label>
+
+    <label>
+      Status
+      <select
+        name="publicationStatus"
+        value={filters.publicationStatus}
+        onChange={handleFilterChange}
+      >
+        <option value="">All statuses</option>
+        <option value="DRAFT">Draft</option>
+        <option value="PUBLISHED">Published</option>
+      </select>
+    </label>
+    </>
+  );
+
   return (
-    <AppPageShell
-      eyebrow="COORDINATOR · SCHEDULE TEMPLATES"
-      title="Standard schedule templates."
-      description="Create and manage published standard schedule templates for normal students by major, semester, and study group."
-      backTo="/home"
-      backLabel="Home"
-      actions={
-        <Link to="/coordinator/standard-schedules/new" className="primary-button">
-          Create Template <span aria-hidden="true">+</span>
+    <AdvisingDirectoryLayout
+      title="Standard Schedule Templates"
+      filters={templateFilters}
+      busy={loading}
+      headerStudentCount={loading ? "Loading…" : `${templates.length} ${templates.length === 1 ? "template" : "templates"}`}
+      filterAdjacentAction={(
+        <Link to="/coordinator/standard-schedules/new" className="page-back-button standard-template-create" aria-label="Create Template" title="Create Template">
+          <span className="standard-template-create-label">Create Template</span><span aria-hidden="true">+</span>
         </Link>
-      }
-      wide
+      )}
     >
-      {message ? (
-        <div className="feedback feedback-error" role="alert" style={{ marginBottom: 16 }}>
-          {message}
-        </div>
-      ) : null}
-
-      {/* Filter panel */}
-      <div className="coordinator-filters" style={{ marginBottom: 20 }}>
-        <label>
-          Academic term
-          <select
-            name="academicTerm"
-            value={filters.academicTerm}
-            onChange={handleFilterChange}
+      {/* <p className="standard-template-description">Create and manage published standard schedule templates for normal students by major, semester, and study group.</p> */}
+      {message && <p className="feedback feedback-error" role="alert">{message}</p>}
+      {loading ? (
+        <p className="admin-hint loading-indicator">Loading standard templates…</p>
+      ) : templates.length === 0 ? (
+        <div style={{ padding: "24px 0", textAlign: "center" }}>
+          <p className="admin-hint">
+            No standard schedule templates found matching the current filters.
+          </p>
+          <Link
+            to="/coordinator/standard-schedules/new"
+            className="secondary-button"
+            style={{ marginTop: 12, display: "inline-block" }}
           >
-            <option value="">All terms</option>
-            {terms.map((t) => (
-              <option key={t._id} value={t._id}>
-                {termLabel(t)} {t.status === "ACTIVE" ? "(Active)" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Major
-          <select name="major" value={filters.major} onChange={handleFilterChange}>
-            <option value="">All majors</option>
-            {MAJORS.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Semester
-          <select name="semester" value={filters.semester} onChange={handleFilterChange}>
-            <option value="">All semesters</option>
-            {[...Array(10)].map((_, i) => (
-              <option key={i + 1} value={i + 1}>
-                Semester {i + 1}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Status
-          <select
-            name="publicationStatus"
-            value={filters.publicationStatus}
-            onChange={handleFilterChange}
-          >
-            <option value="">All statuses</option>
-            <option value="DRAFT">Draft</option>
-            <option value="PUBLISHED">Published</option>
-          </select>
-        </label>
-      </div>
-
-      {/* Templates list panel */}
-      <section className="admin-panel coordinator-table-panel">
-        <div className="directory-summary">
-          <h2>Templates ({templates.length})</h2>
-          <span>{loading ? "Loading…" : `${templates.length} templates found`}</span>
+            Create your first template
+          </Link>
         </div>
-
-        {loading ? (
-          <p className="admin-hint loading-indicator">Loading standard templates…</p>
-        ) : templates.length === 0 ? (
-          <div style={{ padding: "24px 0", textAlign: "center" }}>
-            <p className="admin-hint">
-              No standard schedule templates found matching the current filters.
-            </p>
-            <Link
-              to="/coordinator/standard-schedules/new"
-              className="secondary-button"
-              style={{ marginTop: 12, display: "inline-block" }}
-            >
-              Create your first template
-            </Link>
-          </div>
-        ) : (
-          <div className="coordinator-table-scroll">
-            <table className="group-table advising-table coordinator-table">
-              <thead>
-                <tr>
-                  <th>Study Group</th>
-                  <th>Major & Semester</th>
-                  <th>Academic Term</th>
-                  <th>Courses</th>
-                  <th>Credit Hours</th>
-                  <th>Status</th>
-                  <th>Assigned Students</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {templates.map((tmpl) => (
-                  <tr key={tmpl._id}>
-                    <td>
-                      <strong>Group {tmpl.groupNumber || tmpl.studyGroup}</strong>
-                      {tmpl.name ? (
-                        <div style={{ fontSize: "0.82rem", color: "var(--ui-muted)" }}>
-                          {tmpl.name}
-                        </div>
-                      ) : null}
-                    </td>
-                    <td>
-                      {tmpl.major} · Semester {tmpl.semester}
-                    </td>
-                    <td>
-                      {tmpl.academicTerm
-                        ? `${tmpl.academicTerm.academicYear} ${statusLabel(
-                            tmpl.academicTerm.season || ""
-                          )}`
-                        : "—"}
-                    </td>
-                    <td>
-                      {tmpl.courses?.length || 0} course
-                      {(tmpl.courses?.length || 0) === 1 ? "" : "s"}
-                    </td>
-                    <td>
-                      <strong>{tmpl.registeredCreditHours || 0}</strong> hrs
-                    </td>
-                    <td>
-                      <span
-                        className={`status-badge ${
-                          tmpl.publicationStatus === "PUBLISHED" ? "is-published" : "is-draft"
-                        }`}
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: "4px",
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          background:
-                            tmpl.publicationStatus === "PUBLISHED"
-                              ? "rgba(86, 199, 160, 0.16)"
-                              : "rgba(255, 193, 7, 0.16)",
-                          color:
-                            tmpl.publicationStatus === "PUBLISHED" ? "#56c7a0" : "#ffc107",
-                        }}
-                      >
-                        {tmpl.publicationStatus}
-                      </span>
-                    </td>
-                    <td>
-                      {tmpl.assignedStudentsCount || 0} student
-                      {(tmpl.assignedStudentsCount || 0) === 1 ? "" : "s"}
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <Link
-                          to={`/coordinator/standard-schedules/${tmpl._id}/edit`}
-                          className="secondary-button directory-detail-button"
-                          style={{ padding: "5px 12px", fontSize: "0.85rem" }}
-                        >
-                          Edit / View
-                        </Link>
-                        <button
-                          type="button"
-                          className="ghost-button danger-button"
-                          style={{ padding: "5px 12px", fontSize: "0.85rem" }}
-                          onClick={() => handleDelete(tmpl)}
-                          disabled={deletingTemplateId === tmpl._id}
-                          aria-label={`Delete standard schedule template for ${tmpl.major} Semester ${tmpl.semester} Group ${tmpl.groupNumber || tmpl.studyGroup}`}
-                        >
-                          {deletingTemplateId === tmpl._id ? "Deleting..." : "Delete"}
-                        </button>
+      ) : (
+        <div className="advisor-plans-table-wrap" role="group" aria-label="Standard schedule templates table" tabIndex={0}>
+          <table className="advisor-plans-table advisor-directory-table advising-table" aria-labelledby="advisor-directory-heading">
+            <thead>
+              <tr>
+                <th scope="col">Study Group</th>
+                <th scope="col">Major & Semester</th>
+                <th scope="col">Academic Term</th>
+                <th scope="col">Courses</th>
+                <th scope="col">Credit Hours</th>
+                <th scope="col">Status</th>
+                <th scope="col">Assigned Students</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {templates.map((tmpl) => (
+                <tr key={tmpl._id}>
+                  <td>
+                    <strong>Group {tmpl.groupNumber || tmpl.studyGroup}</strong>
+                    {tmpl.name ? (
+                      <div style={{ fontSize: "0.82rem", color: "var(--ui-muted)" }}>
+                        {tmpl.name}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </AppPageShell>
+                    ) : null}
+                  </td>
+                  <td>
+                    {tmpl.major} · Semester {tmpl.semester}
+                  </td>
+                  <td>
+                    {tmpl.academicTerm
+                      ? `${tmpl.academicTerm.academicYear} ${statusLabel(
+                          tmpl.academicTerm.season || ""
+                        )}`
+                      : "—"}
+                  </td>
+                  <td>
+                    {tmpl.courses?.length || 0} course
+                    {(tmpl.courses?.length || 0) === 1 ? "" : "s"}
+                  </td>
+                  <td>
+                    <strong>{tmpl.registeredCreditHours || 0}</strong> hrs
+                  </td>
+                  <td>
+                    <span
+                      className={`status-badge ${
+                        tmpl.publicationStatus === "PUBLISHED" ? "is-published" : "is-draft"
+                      }`}
+                      style={{
+                        padding: "3px 8px",
+                        borderRadius: "4px",
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        background:
+                          tmpl.publicationStatus === "PUBLISHED"
+                            ? "rgba(86, 199, 160, 0.16)"
+                            : "rgba(255, 193, 7, 0.16)",
+                        color:
+                          tmpl.publicationStatus === "PUBLISHED" ? "#56c7a0" : "#ffc107",
+                      }}
+                    >
+                      {tmpl.publicationStatus}
+                    </span>
+                  </td>
+                  <td>
+                    {tmpl.assignedStudentsCount || 0} student
+                    {(tmpl.assignedStudentsCount || 0) === 1 ? "" : "s"}
+                  </td>
+                  <td>
+                    <div className="standard-template-row-actions">
+                      <Link
+                        to={`/coordinator/standard-schedules/${tmpl._id}/edit`}
+                        className="advisor-plan-action"
+                      >
+                        Edit / View
+                      </Link>
+                      <button
+                        type="button"
+                        className="advisor-plan-action is-delete"
+                        onClick={() => handleDelete(tmpl)}
+                        disabled={deletingTemplateId === tmpl._id}
+                        aria-label={`Delete standard schedule template for ${tmpl.major} Semester ${tmpl.semester} Group ${tmpl.groupNumber || tmpl.studyGroup}`}
+                      >
+                        {deletingTemplateId === tmpl._id ? "Deleting..." : "Delete"}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              <tr className="advisor-plans-grid-fill" aria-hidden="true">
+                <td /><td /><td /><td /><td /><td /><td /><td />
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </AdvisingDirectoryLayout>
   );
 }
-

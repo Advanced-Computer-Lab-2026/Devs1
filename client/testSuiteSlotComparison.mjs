@@ -45,6 +45,16 @@ try {
   await page.route("https://fonts.googleapis.com/**", (route) => route.fulfill({ contentType: "text/css", body: "" }));
   const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, OPTIONS" };
   await page.route("http://localhost:5000/api/**", (route) => route.fulfill({ headers, json: {} }));
+  await page.route("http://localhost:5000/api/notifications", (route) => route.fulfill({
+    headers, json: { notifications: [] },
+  }));
+  await page.route("http://localhost:5000/api/advising-students", (route) => route.fulfill({
+    headers,
+    json: { total: 0, summary: { assignedToMe: 0, waitingOnStep: 0 }, academicTerm: null, students: [] },
+  }));
+  await page.route("http://localhost:5000/api/advising-students/graduation-plans", (route) => route.fulfill({
+    headers, json: { students: [], submitted: [] },
+  }));
   await page.route("http://localhost:5000/api/slot-change-requests**", async (route) => {
     if (!route.request().url().includes("/comparison")) {
       return route.fulfill({ headers, json: { requests, filterOptions: { advisors: [], courses: [] } } });
@@ -58,7 +68,7 @@ try {
     return route.fulfill({ headers, json: { ...comparison, alternatives: selectedMode === "empty" ? [] : comparison.alternatives } });
   });
   const enter = async (role) => {
-    await page.goto(url);
+    await page.goto(`${url}/login`);
     await page.evaluate((userRole) => {
       localStorage.setItem("gucToken", "isolated-ui-token");
       localStorage.setItem("gucUser", JSON.stringify({ id: "test-user", role: userRole, fullName: "Test Staff" }));
@@ -69,7 +79,7 @@ try {
       throw error;
     });
   };
-  const panel = page.getByRole("region", { name: "Slot comparison" });
+  const panel = page.getByRole("dialog", { name: "Slot comparison" });
   const waitText = async (locator, text) => { await locator.getByText(text, { exact: false }).first().waitFor(); };
   await enter("ADVISOR");
   await page.getByRole("button", { name: /Compare alternatives for/ }).first().click();
@@ -86,7 +96,9 @@ try {
   await waitText(panel, "Loading slot comparison");
   await page.waitForFunction(() => document.querySelector('[aria-label="Slot comparison"]').getAttribute("aria-busy") === "true");
   while (!release) await new Promise((resolve) => setTimeout(resolve, 10));
-  // A second selection must not be overwritten by the first response.
+  // A new comparison must not be overwritten by an earlier modal's response.
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
   mode = "empty";
   await page.getByRole("button", { name: /Compare alternatives for/ }).nth(1).click();
   await waitText(panel, "No alternative groups");

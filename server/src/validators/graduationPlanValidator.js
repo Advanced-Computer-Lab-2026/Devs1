@@ -7,23 +7,15 @@ const validateMyGraduationPlansQuery = runValidation(Joi.object({
   limit: Joi.number().integer().min(1).max(50).default(10),
 }).required(), "query");
 
-const planTerms = Joi.array().items(Joi.object({
-  academicTerm: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
-  courses: Joi.array().items(Joi.object({
-    courseId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
-    viaExitExam: Joi.boolean().default(false),
-  }).unknown(false)).required(),
-}).unknown(false)).required();
-
 const validateSaveGraduationPlanBody = runValidation(Joi.object({
   action: Joi.string().valid("DRAFT", "SUBMIT").required(),
-  terms: planTerms,
-}).unknown(false).required(), "body");
-
-const validateGraduationExitExamBody = runValidation(Joi.object({
-  courseId: objectId.required(),
-  reason: Joi.string().trim().max(2000).required(),
-  terms: planTerms.max(3),
+  terms: Joi.array().items(Joi.object({
+    academicTerm: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
+    courses: Joi.array().items(Joi.object({
+      courseId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
+      viaExitExam: Joi.boolean().default(false),
+    }).unknown(false)).required(),
+  }).unknown(false)).required(),
 }).unknown(false).required(), "body");
 
 const validateGraduationPlanIdParams = runValidation(Joi.object({
@@ -48,31 +40,10 @@ const validateCoordinatorGraduationDecisionBody = runValidation(Joi.object({
   responseNote: Joi.string().trim().min(1).max(2000).required(),
 }).required(), "body");
 
-const validateCoordinatorExitExamDecisionBody = runValidation(Joi.object({
-  status: Joi.string().valid("ACCEPTED", "REJECTED").required(),
-  responseNote: Joi.string().trim().max(2000).required(),
-  planStatus: Joi.when("status", {
-    is: "REJECTED",
-    then: Joi.string().valid("REJECTED"),
-    otherwise: Joi.string().valid("ACCEPTED", "REJECTED"),
-  }),
-  planResponseNote: Joi.when("planStatus", {
-    is: Joi.exist(),
-    then: Joi.string().trim().max(2000).required(),
-    otherwise: Joi.when("status", {
-      is: "REJECTED",
-      then: Joi.string().trim().max(2000).required(),
-      otherwise: Joi.forbidden(),
-    }),
-  }),
-}).required(), "body");
-
 module.exports = {
   validateMyGraduationPlansQuery,
   validateSaveGraduationPlanBody,
-  validateGraduationExitExamBody,
   validateGraduationPlanIdParams,
   validateCoordinatorGraduationPlansQuery,
   validateCoordinatorGraduationDecisionBody,
-  validateCoordinatorExitExamDecisionBody,
 };

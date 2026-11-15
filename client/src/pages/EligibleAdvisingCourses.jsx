@@ -11,6 +11,7 @@ import {
 } from "../api/advisingApi";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { COURSE_TYPE_LABELS, termLabel } from "./advisingFormat";
 import BachelorOfferingChoices from "./BachelorOfferingChoices";
 
@@ -350,7 +351,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       } catch {
         text += " Reload the student's details to see the latest state.";
       }
-      setAdditionFeedback({ academicTermId: selectedTermId, text, type: "success" });
+      operationToast.success({ title: `${course.code} added to draft`, description: text });
     } catch (error) {
       setAdditionFeedback({ academicTermId: selectedTermId,
         text: getApiErrorMessage(error, "Unable to add the course to the draft schedule."), type: "error" });
@@ -384,7 +385,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       } catch {
         message += " Reload the student's details to see the latest state.";
       }
-      setAdditionFeedback({ academicTermId: selectedTermId, text: message, type: "success" });
+      operationToast.success({ title: `${course.code} slots assigned`, description: message });
     } catch (error) {
       setAdditionFeedback({ academicTermId: selectedTermId,
         text: getApiErrorMessage(error, "Unable to assign course slots."), type: "error" });
@@ -419,7 +420,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       } catch {
         message += " Reload the student's details to see the latest state.";
       }
-      setAdditionFeedback({ academicTermId: selectedTermId, text: message, type: "success" });
+      operationToast.success({ title: `${course.code} slot removed`, description: message });
     } catch (error) {
       setAdditionFeedback({ academicTermId: selectedTermId,
         text: getApiErrorMessage(error, "Unable to remove the assigned course slot."), type: "error" });
@@ -466,7 +467,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       } catch {
         text += " Reload the student's details to see the latest state.";
       }
-      setAdditionFeedback({ academicTermId: selectedTermId, text, type: "success" });
+      operationToast.success({ title: `${course.code} removed from draft`, description: text });
     } catch (error) {
       setAdditionFeedback({ academicTermId: selectedTermId,
         text: getApiErrorMessage(error, "Unable to remove the course from the draft schedule."), type: "error" });
@@ -957,10 +958,10 @@ function ExtraHoursRequestControls({
       }));
       const response = await requestAdvisingExtraHours(studentId, selectedTermId, selection.draft.version, items);
       setSelectedExtraCourseIds([]);
-      setExtraHoursFeedback({ type: "success", text: response.data.message });
+      operationToast.success({ key: `extra-hours-request-${studentId}`, title: "Extra-hours request submitted", description: response.data.message });
       if (onCourseAdded) {
         try { await onCourseAdded(); } catch {
-          setExtraHoursFeedback({ type: "success", text: `${response.data.message} Reload the student's details to see the latest state.` });
+          operationToast.warning({ key: `extra-hours-request-${studentId}`, title: "Request saved; view needs refresh", description: "Reload the student's details to see the latest state." });
         }
       }
     } catch (error) {

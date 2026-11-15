@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import {
   getSchedulingPreferences,
   submitSchedulingPreferences,
@@ -67,6 +68,7 @@ export default function SchedulingPreferencesPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
+  const canEdit = !studentId && isDeadlineOpen;
 
   const backTo = studentId
     ? `/advising/students/${studentId}`
@@ -169,6 +171,7 @@ export default function SchedulingPreferencesPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!canEdit) return;
     setMessage("");
 
     // Validate that every preference has a valid value
@@ -176,6 +179,12 @@ export default function SchedulingPreferencesPage() {
       const pref = preferences[i];
       if (pref.value === undefined || pref.value === null || pref.value === "") {
         setMessage(`Please enter a value for preference #${i + 1}.`);
+        setMessageType("error");
+        return;
+      }
+      if (["PREFERRED_TIME_RANGE", "AVOIDED_TIME_RANGE"].includes(pref.type) &&
+        (!pref.value?.start || !pref.value?.end || pref.value.start >= pref.value.end)) {
+        setMessage(`Choose a time range with an end after the start for preference #${i + 1}.`);
         setMessageType("error");
         return;
       }
@@ -200,8 +209,7 @@ export default function SchedulingPreferencesPage() {
       setNote(response.data.note || "");
       setLastSubmittedAt(response.data.lastSubmittedAt);
       setLastUpdatedAt(response.data.lastUpdatedAt);
-      setMessage("Scheduling preferences saved successfully.");
-      setMessageType("success");
+      operationToast.success({ title: "Preferences saved", description: "Scheduling preferences saved successfully." });
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to save scheduling preferences."));
       setMessageType("error");
@@ -230,7 +238,7 @@ export default function SchedulingPreferencesPage() {
           className="pref-input"
           value={selectedDay}
           onChange={(e) => handleValueChange(index, e.target.value)}
-          disabled={!isDeadlineOpen}
+          disabled={!canEdit}
         >
           {DAYS_OF_WEEK.map((d) => (
             <option key={d.value} value={d.value}>
@@ -260,7 +268,7 @@ export default function SchedulingPreferencesPage() {
                   end,
                 })
               }
-              disabled={!isDeadlineOpen}
+              disabled={!canEdit}
             />
           </div>
           <div className="time-input-wrap">
@@ -276,7 +284,7 @@ export default function SchedulingPreferencesPage() {
                   end: e.target.value,
                 })
               }
-              disabled={!isDeadlineOpen}
+              disabled={!canEdit}
             />
           </div>
           <select
@@ -288,7 +296,7 @@ export default function SchedulingPreferencesPage() {
                 handleValueChange(index, { start: preset.start, end: preset.end });
               }
             }}
-            disabled={!isDeadlineOpen}
+            disabled={!canEdit}
             aria-label="Preset time slots"
           >
             <option value="" disabled>
@@ -325,7 +333,7 @@ export default function SchedulingPreferencesPage() {
                 groupNumber,
               })
             }
-            disabled={!isDeadlineOpen}
+            disabled={!canEdit}
           />
           <select
             className="pref-input group-type-select"
@@ -338,7 +346,7 @@ export default function SchedulingPreferencesPage() {
                 groupNumber,
               })
             }
-            disabled={!isDeadlineOpen}
+            disabled={!canEdit}
           >
             <option value="LECTURE">Lecture</option>
             <option value="TUTORIAL">Tutorial</option>
@@ -360,7 +368,7 @@ export default function SchedulingPreferencesPage() {
                   groupNumber: Math.max(1, parseInt(e.target.value) || 1),
                 })
               }
-              disabled={!isDeadlineOpen}
+              disabled={!canEdit}
             />
           </div>
         </div>
@@ -375,7 +383,7 @@ export default function SchedulingPreferencesPage() {
         value={typeof pref.value === "string" ? pref.value : JSON.stringify(pref.value)}
         onChange={(e) => handleValueChange(index, e.target.value)}
         placeholder="Enter preference details..."
-        disabled={!isDeadlineOpen}
+        disabled={!canEdit}
       />
     );
   };
@@ -481,7 +489,7 @@ export default function SchedulingPreferencesPage() {
                     Rank your preferences by priority. Your top priority (Rank 1) will be given highest precedence by your advisor.
                   </p>
                 </div>
-                {isDeadlineOpen && (
+                {canEdit && (
                   <button
                     type="button"
                     className="secondary-button"
@@ -517,7 +525,7 @@ export default function SchedulingPreferencesPage() {
                             className="pref-input pref-type-select"
                             value={pref.type}
                             onChange={(e) => handleTypeChange(index, e.target.value)}
-                            disabled={!isDeadlineOpen}
+                            disabled={!canEdit}
                           >
                             {PREFERENCE_TYPE_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -535,7 +543,7 @@ export default function SchedulingPreferencesPage() {
                         </div>
                       </div>
 
-                      {isDeadlineOpen && (
+                      {canEdit && (
                         <div className="pref-row-actions">
                           <button
                             type="button"
@@ -592,14 +600,14 @@ export default function SchedulingPreferencesPage() {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="e.g. I work part-time on Thursdays, so a day off then would help most..."
-                disabled={!isDeadlineOpen}
+                disabled={!canEdit}
                 maxLength={1000}
               />
               <span className="char-count-meta">{note.length} / 1000 characters</span>
             </section>
 
             {/* Submit Action */}
-            {isDeadlineOpen && (
+            {canEdit && (
               <div className="pref-form-bottom-actions">
                 <button
                   type="submit"

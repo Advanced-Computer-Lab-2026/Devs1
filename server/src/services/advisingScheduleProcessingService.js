@@ -13,6 +13,11 @@ const ScheduleActivity = require("../models/ScheduleActivity");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { mapOfferingGroup } = require("./courseOfferingService");
 const { timeToMinutes, overlaps } = require("../utils/timetable");
+const {
+  notifyStudentOnScheduleProcessed,
+  notifyStudentOnScheduleReopened,
+  notifyAssignedAdvisorOnScheduleChange,
+} = require("./notificationService");
 
 const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
@@ -299,6 +304,24 @@ const processAdvisingSchedule = async (viewer, studentId, input = {}) => {
   } finally {
     await session.endSession();
   }
+
+  if (processed && student) {
+    try {
+      await notifyStudentOnScheduleProcessed({
+        studentObjectId: student._id,
+        studentUserId: student.user,
+        scheduleId: processed._id,
+        termSeason: term.season,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify student on schedule processed:", notifErr);
+    }
+  }
+
+  if (processed && student) await notifyAssignedAdvisorOnScheduleChange({ actorUserId: viewer.id,
+    studentObjectId: student._id, scheduleId: processed._id, type: "ADVISEE_SCHEDULE_PROCESSED",
+    title: "Advisee schedule processed", message: `The schedule for student ${student.studentId} was processed.` });
+
   return { message: "The schedule has been processed and is now final.", schedule: scheduleSummary(processed) };
 };
 
@@ -339,6 +362,25 @@ const reopenAdvisingSchedule = async (viewer, studentId, input = {}) => {
   } finally {
     await session.endSession();
   }
+
+  if (reopened && student) {
+    try {
+      await notifyStudentOnScheduleReopened({
+        studentObjectId: student._id,
+        studentUserId: student.user,
+        scheduleId: reopened._id,
+        reason,
+        termSeason: term.season,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify student on schedule reopened:", notifErr);
+    }
+  }
+
+  if (reopened && student) await notifyAssignedAdvisorOnScheduleChange({ actorUserId: viewer.id,
+    studentObjectId: student._id, scheduleId: reopened._id, type: "ADVISEE_SCHEDULE_REOPENED",
+    title: "Advisee schedule reopened", message: `The schedule for student ${student.studentId} was reopened.` });
+
   return { message: "The schedule has been reopened and returned to Draft.", schedule: scheduleSummary(reopened) };
 };
 

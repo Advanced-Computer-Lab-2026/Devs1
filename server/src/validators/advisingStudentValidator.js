@@ -1,4 +1,5 @@
 const Joi = require("joi");
+const { isValidPreferenceValue } = require("../utils/schedulingPreferenceValue");
 const { objectId, studentId, academicYear, runValidation } = require("./commonValidator");
 
 const WORKFLOW_STATUSES = [
@@ -43,7 +44,10 @@ const preferenceSchema = Joi.object({
       "DESIRED_DAY_OFF"
     )
     .required(),
-  value: Joi.any().required(),
+  value: Joi.any().required().custom((value, helpers) =>
+    isValidPreferenceValue(helpers.state.ancestors[0].type, value)
+      ? value
+      : helpers.error("any.invalid")),
   priority: Joi.number().integer().min(1).max(100),
 }).required();
 

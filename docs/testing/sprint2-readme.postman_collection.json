@@ -1,0 +1,51 @@
+{
+  "info": {
+    "name": "University Schedule Management - README smoke tests",
+    "_postman_id": "1fd40853-a04f-4a84-9762-935e034876d1",
+    "description": "Read-only and rejected-request checks against a running local server. Supply testEmail and testPassword at runtime; no credentials are stored here.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "token", "value": "" },
+    { "key": "testEmail", "value": "" },
+    { "key": "testPassword", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 Login with active account",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"{{testEmail}}\",\"password\":\"{{testPassword}}\"}" }, "url": "{{baseUrl}}/api/auth/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 and JWT returned', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().token).to.be.a('string').and.not.empty; });", "if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().token);"] } }]
+    },
+    {
+      "name": "02 Authenticated profile",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/profile/me" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 and profile object', function () { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('object'); });"] } }]
+    },
+    {
+      "name": "03 Course catalogue",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/catalogue/courses" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 and JSON result', function () { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('object'); });"] } }]
+    },
+    {
+      "name": "04 Own notifications",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/notifications" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 and JSON result', function () { pm.response.to.have.status(200); pm.expect(pm.response.json()).to.be.an('object'); });"] } }]
+    },
+    {
+      "name": "05 Anonymous profile denied",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/profile/me" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('401 without token', function () { pm.response.to.have.status(401); });"] } }]
+    },
+    {
+      "name": "06 Malformed notification ID rejected",
+      "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/api/notifications/not-an-object-id/read" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('400 for invalid ID', function () { pm.response.to.have.status(400); });"] } }]
+    },
+    {
+      "name": "07 Invalid login payload rejected",
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"email\":\"not-an-email\",\"password\":\"short\"}" }, "url": "{{baseUrl}}/api/auth/login" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('400 from Joi', function () { pm.response.to.have.status(400); });"] } }]
+    }
+  ]
+}

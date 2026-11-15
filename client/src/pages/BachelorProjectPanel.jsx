@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addAdvisingBachelorProject, removeAdvisingBachelorProject } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { formatDateTime, seasonLabel, termLabel } from "./advisingFormat";
 
 // Requirement 60: for an eligible student, an Advisor chooses Winter or Spring.
@@ -31,9 +32,9 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
       const response = await change();
       try {
         await onChanged();
-        setFeedback({ type: "success", text: response.data.message });
+        operationToast.success({ key: `bachelor-project-${studentId}`, title: "Bachelor project updated", description: response.data.message });
       } catch {
-        setFeedback({ type: "success", text: `${response.data.message} Reload the student's details to see the latest state.` });
+        operationToast.warning({ key: `bachelor-project-${studentId}`, title: "Project saved; view needs refresh", description: "Reload the student's details to see the latest state." });
       }
     } catch (error) {
       setFeedback({ type: "error", text: getApiErrorMessage(error, "Unable to update the bachelor project.") });

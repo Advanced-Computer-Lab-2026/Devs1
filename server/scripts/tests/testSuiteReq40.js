@@ -119,7 +119,7 @@ const URL = "/api/slot-change-requests";
       ["missing current slot", (b) => { delete b.currentSlot; }],
       ["current slot without a group number", (b) => { delete b.currentSlot.groupNumber; }],
       ["group number 0", (b) => { b.currentSlot.groupNumber = 0; }],
-      ["preference note over 500 characters", (b) => { b.preferenceNote = "x".repeat(501); }],
+      ["preference note over 1000 characters", (b) => { b.preferenceNote = "x".repeat(1001); }],
     ];
     for (const [label, mutate] of invalidBodies) {
       await test(`Joi rejects ${label} (400)`, async () => {

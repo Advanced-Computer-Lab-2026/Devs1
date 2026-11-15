@@ -10,6 +10,7 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { deriveWorkflow } = require("./advisingStudentService");
 const { sendAdvisorMembershipNotification } = require("./emailService");
+const { notifyAdvisorOnStudentAssignment, notifyAffectedUsers } = require("./notificationService");
 const assignmentError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
@@ -33,7 +34,8 @@ const deriveNormalWorkflow = (schedule, swapRequest) => {
     : { status: "NOT_STARTED", label: "Not Started", blockingStep: "Coordinator to assign a schedule", waitingOn: "COORDINATOR" };
 };
 
-const matches = (value, query) => String(value || "").toLowerCase().includes(query);
+const matches = (value, query) =>
+  String(value || "").toLowerCase().includes(String(query || "").toLowerCase());
 
 // Requirement 7: find students by ID, full name, or GUC email.
 const searchStudentRows = (rows, search) => {
@@ -211,11 +213,19 @@ const getStudentDetails = async (studentId) => {
 
 // Requirement 10: update only the user account flag; student and workflow
 // records remain intact, and loginUser rejects accounts that are inactive.
-const updateUserAccountStatus = async (userId, accountStatus) => User.findByIdAndUpdate(
-  userId,
-  { $set: { accountStatus } },
-  { returnDocument: "after", runValidators: true, select: "fullName email role accountStatus" }
-);
+const updateUserAccountStatus = async (userId, accountStatus, actorUserId) => {
+  const previous = await User.findById(userId).select("accountStatus").lean();
+  const user = await User.findByIdAndUpdate(
+    userId, { $set: { accountStatus } },
+    { returnDocument: "after", runValidators: true, select: "fullName email role accountStatus" }
+  );
+  if (user && previous?.accountStatus !== user.accountStatus) {
+    await notifyAffectedUsers({ actorUserId, recipientUserIds: [user._id],
+      type: "ACCOUNT_STATUS_CHANGED", title: "Account status changed",
+      message: `Your account was ${accountStatus === "ACTIVE" ? "activated" : "deactivated"} by an administrator.` });
+  }
+  return user;
+};
 
 const normalizeAdvisorEmail = (email) => {
   if (typeof email !== "string" || !email.trim()) {
@@ -253,7 +263,8 @@ const getAdvisorByEmail = async (email) => {
 const assignAdvisorToStudent = async (studentId, email, coordinatorId) => {
   const normalizedEmail = normalizeAdvisorEmail(email);
   const student = await Student.findOne({ studentId, studentType: "ADVISING" })
-    .select("_id studentId");
+    .select("_id studentId user")
+    .populate("user", "fullName");
   if (!student) {
     throw assignmentError(404, "Advising student not found.");
   }
@@ -277,6 +288,8 @@ const assignAdvisorToStudent = async (studentId, email, coordinatorId) => {
   // student never loses assignment history or ends up with two active advisors.
   const session = await AdvisorAssignment.startSession();
   let assignmentId;
+  let isNewAssignment = false;
+  let previousAdvisorId = null;
   try {
     await session.withTransaction(async () => {
       const currentAssignment = await AdvisorAssignment.findOne({
@@ -292,6 +305,7 @@ const assignAdvisorToStudent = async (studentId, email, coordinatorId) => {
       }
 
       if (currentAssignment) {
+        previousAdvisorId = currentAssignment.advisor;
         const endedAt = new Date();
         const endResult = await AdvisorAssignment.updateOne(
           { _id: currentAssignment._id, status: "ACTIVE" },
@@ -310,9 +324,33 @@ const assignAdvisorToStudent = async (studentId, email, coordinatorId) => {
       });
       await newAssignment.save({ session });
       assignmentId = newAssignment._id;
+      isNewAssignment = true;
     });
   } finally {
     await session.endSession();
+  }
+
+  // Requirement 119: Advisor receives notification when assigned an advising student.
+  if (isNewAssignment) {
+    try {
+      await notifyAdvisorOnStudentAssignment({
+        advisorUserId: advisorUser._id,
+        studentId: student.studentId,
+        studentName: student.user?.fullName,
+        studentObjectId: student._id,
+      });
+    } catch (notifErr) {
+      console.error("Failed to dispatch advisor assignment notification:", notifErr);
+    }
+    try {
+      const previousAdvisor = previousAdvisorId
+        ? await Advisor.findById(previousAdvisorId).select("user").lean() : null;
+      await notifyAffectedUsers({ actorUserId: coordinatorId,
+        recipientUserIds: [student.user?._id || student.user, previousAdvisor?.user],
+        type: "ADVISOR_ASSIGNMENT_CHANGED", title: "Advisor assignment changed",
+        message: `The advisor assigned to student ${student.studentId} is now ${advisorUser.fullName}.`,
+        relatedEntity: { entityType: "Student", entityId: student._id } });
+    } catch (error) { console.error("Failed to announce advisor reassignment:", error); }
   }
 
   return {
@@ -367,6 +405,16 @@ const updateAdvisorMembership = async (email, action, actorId) => {
   // Requirement 13: notify the Advisor after their membership has changed.
   if (membershipChanged) {
     await sendAdvisorMembershipNotification(user.email, action);
+    await notifyAffectedUsers({ actorUserId: actorId, recipientUserIds: [user._id],
+      type: "ADVISOR_MEMBERSHIP_CHANGED", title: "Advising membership changed",
+      message: `You were ${action === "add" ? "added to" : "removed from"} the advising system.` });
+    try {
+      const assignments = await AdvisorAssignment.find({ advisor: advisor._id, status: "ACTIVE" }).select("student").lean();
+      const students = assignments.length ? await Student.find({ _id: { $in: assignments.map((item) => item.student) } }).select("user").lean() : [];
+      await notifyAffectedUsers({ actorUserId: actorId, recipientUserIds: students.map((student) => student.user),
+        type: "ASSIGNED_ADVISOR_MEMBERSHIP_CHANGED", title: "Assigned advisor status changed",
+        message: `${user.fullName} was ${action === "add" ? "added to" : "removed from"} the advising system.` });
+    } catch (error) { console.error("Failed to announce assigned advisor membership change:", error); }
   }
 
   return {

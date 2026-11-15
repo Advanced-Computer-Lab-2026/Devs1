@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { downloadMyExtraHoursReceipt, getMyExtraHoursReceipt, readBlobErrorMessage } from "../api/advisingApi";
+import { operationToast } from "../utils/operationToast";
 import AppPageShell from "./AppPageShell";
 import "./extraHoursReceipt.css";
 
@@ -15,6 +16,7 @@ export default function ExtraHoursReceiptPage() {
   const [receipt, setReceipt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
+  const downloadRef = useRef(false);
   const [message, setMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
 
@@ -38,9 +40,11 @@ export default function ExtraHoursReceiptPage() {
   }, [requestId, attempt]);
 
   const download = async () => {
-    if (downloading || !receipt) return;
+    if (downloadRef.current || !receipt) return;
+    downloadRef.current = true;
     setDownloading(true);
     setMessage("");
+    operationToast.loading({ key: `settlement-pdf-${requestId}`, title: "Preparing settlement PDF", description: "Downloading your document." });
     try {
       const response = await downloadMyExtraHoursReceipt(requestId);
       const url = URL.createObjectURL(response.data);
@@ -50,9 +54,16 @@ export default function ExtraHoursReceiptPage() {
       link.download = `${prefix}-${requestId}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
+      operationToast.success({ key: `settlement-pdf-${requestId}`, title: "Settlement PDF downloaded", description: "The document is ready in your downloads." });
     } catch (error) {
-      setMessage(await readBlobErrorMessage(error, "Unable to download this document."));
+      operationToast.error({
+        key: `settlement-pdf-${requestId}`,
+        title: "Document download failed",
+        description: await readBlobErrorMessage(error, "Unable to download this document."),
+        button: { title: "Retry", onClick: () => { void download(); } },
+      });
     } finally {
+      downloadRef.current = false;
       setDownloading(false);
     }
   };
@@ -108,8 +119,10 @@ export default function ExtraHoursReceiptPage() {
             <div><dt>Transaction reference</dt><dd className="extra-hours-receipt-reference">{receipt.transactionReference || "Unavailable"}</dd></div>
             <div><dt>Payment date</dt><dd>{dateTime(receipt.paidAt)}</dd></div>
           </> : <>
-            <div><dt>Related installment</dt><dd>{receipt.installment?.reference || "Unavailable"}</dd></div>
-            <div><dt>Installment due date</dt><dd>{dateTime(receipt.installment?.dueDate)}</dd></div>
+            <div><dt>Related installment</dt><dd>{receipt.installment?.reference || "Pending installment creation"}</dd></div>
+            <div><dt>Installment due date</dt><dd>{receipt.installment?.dueDate
+              ? dateTime(receipt.installment.dueDate)
+              : "Assigned when the installment is created"}</dd></div>
             <div><dt>Confirmation date</dt><dd>{dateTime(receipt.confirmedAt)}</dd></div>
             <div><dt>Deferred charge status</dt><dd>{receipt.deferredChargeStatus || "Unavailable"}</dd></div>
           </>}

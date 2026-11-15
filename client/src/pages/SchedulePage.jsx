@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
 import { getMyProfile } from "../api/profileApi";
+import { getActiveAcademicTerm } from "../api/academicTermApi";
 import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
@@ -200,7 +202,11 @@ function ScheduleView() {
   const [loading, setLoading] = useState(true);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
-  const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+  const downloadRef = useRef(false);
+  const [swapDeadline, setSwapDeadline] = useState(null);
+  const [swapDeadlineError, setSwapDeadlineError] = useState("");
+  const [swapClock, setSwapClock] = useState(() => Date.now());
+  const swapDeadlinePassed = Boolean(swapDeadline && swapClock > new Date(swapDeadline).getTime());
   // Requirement 80: keep a confirmed status even if its separate view refresh
   // fails, and prevent late refreshes from replacing another student's view.
   const scheduleChangeRef = useRef(0);
@@ -220,6 +226,39 @@ function ScheduleView() {
       cancelled = true;
     };
   }, [isStudent, user?.studentType]);
+
+  useEffect(() => {
+    if (!isStudent || studentType !== "NORMAL" || schedule?.status !== "PROCESSED") return undefined;
+    let cancelled = false;
+    const refreshDeadline = () => {
+      getActiveAcademicTerm()
+        .then((response) => {
+          if (cancelled) return;
+          setSwapDeadline(response.data.term?.wholeScheduleSwapDeadline || null);
+          setSwapDeadlineError(response.data.term?.wholeScheduleSwapDeadline ? "" : "The swap deadline is unavailable.");
+          setSwapClock(Date.now());
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          setSwapDeadline(null);
+          setSwapDeadlineError(getApiErrorMessage(error, "Unable to check the swap deadline."));
+        });
+    };
+    refreshDeadline();
+    window.addEventListener("focus", refreshDeadline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshDeadline);
+    };
+  }, [isStudent, studentType, schedule?.status]);
+
+  useEffect(() => {
+    if (!swapDeadline || swapDeadlinePassed) return undefined;
+    const deadlineTime = new Date(swapDeadline).getTime();
+    const timer = window.setTimeout(() => setSwapClock(Date.now()),
+      Math.min(Math.max(deadlineTime - Date.now() + 1, 1), 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [swapDeadline, swapClock, swapDeadlinePassed]);
 
   // Determine the back-navigation destination based on the viewer's role.
   const backTo = isStudent
@@ -244,8 +283,10 @@ function ScheduleView() {
 
   // Requirement 49: a student downloads their own processed schedule as a PDF.
   const handleDownload = async () => {
+    if (downloadRef.current) return;
+    downloadRef.current = true;
     setDownloading(true);
-    setDownloadMessage({ text: "", type: "" });
+    operationToast.loading({ key: "schedule-download", title: "Preparing schedule PDF", description: "Downloading your processed schedule." });
     try {
       const response = await downloadSchedulePdf();
       const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
@@ -256,13 +297,16 @@ function ScheduleView() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setDownloadMessage({ text: "Schedule downloaded successfully.", type: "success" });
+      operationToast.success({ key: "schedule-download", title: "Schedule downloaded", description: "Your processed schedule PDF was downloaded." });
     } catch (error) {
-      setDownloadMessage({
-        text: await readBlobErrorMessage(error, "Unable to download the schedule."),
-        type: "error",
+      operationToast.error({
+        key: "schedule-download",
+        title: "Schedule download failed",
+        description: await readBlobErrorMessage(error, "Unable to download the schedule."),
+        button: { title: "Retry", onClick: handleDownload },
       });
     } finally {
+      downloadRef.current = false;
       setDownloading(false);
     }
   };
@@ -428,9 +472,6 @@ function ScheduleView() {
         ) : null
       }
     >
-      {downloadMessage.text ? (
-        <p className={`feedback feedback-${downloadMessage.type} no-print`} role="alert">{downloadMessage.text}</p>
-      ) : null}
 
       {/* Schedule Status Card */}
       <div className="admin-panel status-card">
@@ -448,22 +489,6 @@ function ScheduleView() {
           </div>
         </div>
       </div>
-
-      {/* Requirement 34: Schedule Swap Options for Normal Students */}
-      {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" && (
-        <div className="admin-panel swap-options-panel">
-          <h3 className="panel-title">Schedule Options</h3>
-          <p className="panel-description">
-            You can view other groups with the same course set and swap to them if you prefer a different schedule.
-          </p>
-          <Link className="primary-button" to="/schedule/swap-groups">
-            View swap options <span aria-hidden="true">→</span>
-          </Link>
-          <Link className="secondary-button" to="/schedule/swap-requests">
-            View swap requests
-          </Link>
-        </div>
-      )}
 
       {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
 
@@ -515,6 +540,39 @@ function ScheduleView() {
             ))}
           </div>
         </div>
+      )}
+
+      {/* Requirement 34: Schedule Swap Options for Normal Students */}
+      {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" && (
+        <section className="admin-panel swap-options-panel" aria-labelledby="swap-options-heading">
+          <h3 className="panel-title" id="swap-options-heading">Schedule options</h3>
+          <p className="panel-description">Explore whole-schedule swaps with students taking the same courses.</p>
+          <div className="swap-options-actions">
+            <div className="swap-options-action">
+              <div>
+                <h4>Find a schedule</h4>
+                <p>Compare eligible lecture and tutorial groups, then choose the schedules you would accept in a swap request.</p>
+                {swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
+                  : swapDeadlineError ? <p className="swap-deadline-message" role="alert">{swapDeadlineError} Please try again later.</p>
+                    : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null}
+              </div>
+              <div className="swap-options-entry">
+                {swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
+                  <Link className="primary-button" to="/schedule/swap-groups">Submit swap request <span aria-hidden="true">→</span></Link>
+                ) : (
+                  <button className="primary-button" type="button" disabled>Submit swap request <span aria-hidden="true">→</span></button>
+                )}
+              </div>
+            </div>
+            <div className="swap-options-action">
+              <div>
+                <h4>Track your requests</h4>
+                <p>See requests you submitted, their current status, and schedules received after a completed swap.</p>
+              </div>
+              <Link className="secondary-button" to="/schedule/swap-requests">View swap requests <span aria-hidden="true">→</span></Link>
+            </div>
+          </div>
+        </section>
       )}
 
       {/* Requirement 33: Course Details Modal */}

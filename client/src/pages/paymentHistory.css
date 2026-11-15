@@ -1,18 +1,72 @@
-.payment-history-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
-.payment-history-tabs [aria-selected="true"] { border-color: var(--ui-accent, #4772d9); box-shadow: inset 0 -3px var(--ui-accent, #4772d9); }
-.payment-history-table-scroll { overflow-x: auto; }
-.payment-history-table-scroll table { min-width: 950px; width: 100%; }
-.payment-history-caption { text-align: left; padding-bottom: 12px; font-size: .85rem; }
-.payment-history-reference { overflow-wrap: anywhere; max-width: 220px; }
+.payment-history-page .advisor-plans-workspace,
+.payment-history-page .advisor-plans-board {
+  height: 100dvh;
+  min-height: 0;
+}
+
+.payment-history-page .coordinator-plan-list-layout {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.payment-history-page .payment-history-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 2px 4px 10px;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.payment-history-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.payment-history-tabs .secondary-button {
+  border: 1px solid var(--ui-line);
+  border-radius: 20px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+}
+.payment-history-tabs [aria-selected="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.payment-history-table-scroll {
+  position: relative;
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+}
+
+.payment-history-table-scroll .group-table {
+  display: table;
+  min-width: 52rem;
+  margin: 0;
+  table-layout: auto;
+}
+
+.payment-history-table-scroll th,
+.payment-history-table-scroll td:not(.payment-history-reference) {
+  white-space: nowrap;
+}
+
+.payment-history-table-scroll td { vertical-align: top; }
+
+.payment-history-table-scroll th:not(.payment-history-reference) {
+  width: 1%;
+}
+
+.payment-history-reference {
+  min-width: 14rem;
+  overflow-wrap: anywhere;
+}
 .payment-history-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .payment-history-error { padding: 16px; margin-bottom: 20px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel-raised); color: var(--ui-text); }
-.payment-history-status { display: inline-block; padding: 5px 10px; border: 1px solid currentColor; border-radius: 20px; font-size: .8rem; white-space: nowrap; }
-.payment-history-status[data-status="PAID"],
-.payment-history-status[data-status="SETTLED"] { border-color: #38a978; }
-.payment-history-status[data-status="FAILED"],
-.payment-history-status[data-status="OUTSTANDING"] { border-color: #dd776d; }
+.payment-history-table-scroll .payment-history-tag-failed {
+  background: #fdecec;
+  color: #a43646;
+}
 @media (max-width: 600px) {
   .payment-history-tabs { flex-direction: column; }
 }
-.payment-history-page .admin-content.is-wide { width: min(1360px, calc(100% - 32px)); }
-.payment-history-panel .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border: 1px solid var(--ui-line); }

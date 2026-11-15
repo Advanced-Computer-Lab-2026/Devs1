@@ -1,0 +1,438 @@
+.coordinator-home-page .coordinator-board {
+  --advisor-card-inline: clamp(14px, 2vw, 28px);
+  --advisor-card-shadow: 0 8px 22px rgba(0, 0, 0, .16);
+  --coordinator-board-padding: clamp(8px, 1.5dvh, 16px);
+  --coordinator-board-gap: 12px;
+  --coordinator-rail-link: 38px;
+  --coordinator-rail-gap: 3px;
+  --coordinator-rail-padding: 5px;
+  width: 100vw;
+  max-width: 100%;
+  height: 100vh;
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--coordinator-board-gap);
+  padding: var(--coordinator-board-padding);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  background: var(--ui-bg, var(--bg));
+  box-shadow: 0 30px 80px rgba(5, 20, 22, .34);
+}
+
+.coordinator-home-page .coordinator-rail {
+  grid-row: 1 / 3;
+  align-self: center;
+  max-height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  z-index: 2;
+  display: grid;
+  align-content: start;
+  grid-auto-rows: var(--coordinator-rail-link);
+  gap: var(--coordinator-rail-gap);
+  padding: var(--coordinator-rail-padding);
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  background: var(--panel);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .1);
+}
+
+.coordinator-home-page .coordinator-rail a,
+.coordinator-home-page .coordinator-link-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.coordinator-home-page .coordinator-rail a {
+  width: var(--coordinator-rail-link);
+  height: var(--coordinator-rail-link);
+  color: var(--soft);
+  background: transparent;
+}
+
+.coordinator-home-page .coordinator-rail a:hover,
+.coordinator-home-page .coordinator-rail a:focus-visible,
+.coordinator-home-page .coordinator-rail a[aria-current="page"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.coordinator-home-page .coordinator-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 20px;
+  box-shadow: var(--advisor-card-shadow);
+}
+
+.coordinator-home-page .advisor-utilities-fill h2 {
+  inset-block-start: 0;
+  font-size: clamp(21px, 2.4vw, 32px);
+}
+
+.coordinator-home-page .advisor-utilities-cutout {
+  background: var(--ui-bg, var(--bg));
+}
+
+.coordinator-home-page .advisor-profile-menu p {
+  color: var(--soft);
+  font-size: 13px;
+}
+
+.coordinator-home-page .coordinator-links {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 10px var(--advisor-card-inline) 14px;
+  border-radius: 0 0 20px 20px;
+  background: var(--panel);
+}
+
+.coordinator-home-page .coordinator-links li + li {
+  border-top: 1px solid var(--line);
+}
+
+.coordinator-home-page .coordinator-links a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 10px 4px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.coordinator-home-page .coordinator-links a:hover {
+  background: var(--panel-raised);
+}
+
+.coordinator-home-page .coordinator-link-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.coordinator-home-page .coordinator-link-copy > span {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+
+.coordinator-home-page .coordinator-link-copy .coordinator-link-action {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@supports (clip-path: shape(from 0 0, line to 100% 0, close)) {
+  @media (min-width: 761px) and (min-height: 620px) {
+    .coordinator-home-page .coordinator-rail {
+      --rail-widening: calc(var(--coordinator-board-gap) - 8px);
+      margin-inline-end: calc(-1 * var(--rail-widening));
+      padding-inline: calc(var(--coordinator-rail-padding) + var(--rail-widening) / 2);
+    }
+
+    .coordinator-home-page .coordinator-panel:nth-of-type(odd) {
+      --rail-reach: calc(var(--coordinator-rail-link) + 2 * var(--coordinator-rail-padding) + 2px + var(--coordinator-board-gap));
+      --rail-height: calc(
+        var(--coordinator-rail-items) * var(--coordinator-rail-link) +
+        (var(--coordinator-rail-items) - 1) * var(--coordinator-rail-gap) +
+        2 * var(--coordinator-rail-padding) + 2px
+      );
+      --rail-inset: calc((100vh - 2 * var(--coordinator-board-padding) - 2px - var(--rail-height)) / 2);
+      position: relative;
+      box-shadow: none;
+      filter: drop-shadow(0 8px 11px rgba(0, 0, 0, .16));
+    }
+
+    /* Extend only the panel surfaces, keeping the grid tracks and links aligned. */
+    .coordinator-home-page .coordinator-panel:nth-of-type(odd)::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      inset-inline-start: calc(-1 * var(--rail-reach));
+      width: calc(var(--rail-reach) + 24px);
+      height: calc(var(--rail-inset) + 20px);
+      background: var(--panel);
+      clip-path: shape(
+        from 20px 0,
+        line to 100% 0,
+        line to 100% 100%,
+        line to var(--rail-reach) 100%,
+        curve to calc(var(--rail-reach) - 30px) calc(100% - 28px)
+          with var(--rail-reach) calc(100% - 16px) / calc(var(--rail-reach) - 14px) calc(100% - 28px),
+        curve to 0 calc(100% - 48px)
+          with calc(var(--rail-reach) - 50px) calc(100% - 28px) / 0 calc(100% - 37px),
+        line to 0 20px,
+        curve to 20px 0 with 0 9px / 9px 0,
+        close
+      );
+    }
+
+    .coordinator-home-page .coordinator-panel:first-of-type::before {
+      inset-block-start: 0;
+    }
+
+    .coordinator-home-page .coordinator-panel:nth-of-type(3)::before {
+      inset-block-end: 0;
+      transform: scaleY(-1);
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .coordinator-home-page .coordinator-board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto repeat(4, minmax(20rem, 1fr));
+    overflow-y: auto;
+    gap: 8px;
+    border-radius: 22px;
+  }
+
+  .coordinator-home-page .coordinator-rail {
+    grid-row: auto;
+    grid-template-columns: repeat(auto-fit, minmax(var(--coordinator-rail-link), 1fr));
+    justify-items: center;
+    overflow: visible;
+  }
+
+  .coordinator-home-page .advisor-utilities-notch {
+    position: static;
+    background: var(--panel);
+  }
+
+  .coordinator-home-page .advisor-utilities-cutout {
+    padding: 0 0 8px 8px;
+  }
+}
+
+.coordinator-home-page .coordinator-schedules {
+  position: relative;
+  box-shadow: none;
+}
+
+.coordinator-home-page .coordinator-schedules .advisor-utilities::before {
+  box-shadow: none;
+}
+
+@supports (clip-path: shape(from 0 0, line to 100% 0, close)) {
+  .coordinator-home-page .coordinator-schedules {
+    --utility-size: 34px;
+    --utility-gap: 8px;
+    --notch-wall: calc(2 * var(--utility-size) + var(--utility-gap) + 18px);
+    --notch-depth: calc(var(--utility-size) + 18px);
+    isolation: isolate;
+  }
+
+  .coordinator-home-page .coordinator-schedules .advisor-utilities {
+    gap: var(--utility-gap);
+    padding: 5px;
+  }
+
+  .coordinator-home-page .coordinator-schedules .advisor-utilities::before {
+    box-shadow: 0 2px 5px -2px var(--advisor-shadow-color, rgba(0, 0, 0, .16));
+    clip-path: none;
+  }
+
+  .coordinator-home-page .coordinator-schedules .advisor-bell,
+  .coordinator-home-page .coordinator-schedules .advisor-profile summary {
+    width: var(--utility-size);
+    height: var(--utility-size);
+  }
+
+  .coordinator-home-page .coordinator-schedules .advisor-utilities-notch {
+    position: static;
+  }
+
+  .coordinator-home-page .coordinator-schedules .advisor-utilities-cutout {
+    padding: 0 0 8px 8px;
+  }
+
+  .coordinator-home-page .coordinator-schedules .advisor-utilities-fill,
+  .coordinator-home-page .coordinator-schedules .advisor-utilities-notch,
+  .coordinator-home-page .coordinator-schedules .advisor-utilities-cutout,
+  .coordinator-home-page .coordinator-schedules .coordinator-links {
+    background: transparent;
+  }
+
+  /* Draw a single panel surface so the header and body share the same curved edge. */
+  .coordinator-home-page .coordinator-schedules::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--panel);
+    clip-path: shape(
+      from 20px 0,
+      line to calc(100% - var(--notch-wall) - 20px) 0,
+      curve to calc(100% - var(--notch-wall)) 20px
+        with calc(100% - var(--notch-wall) - 9px) 0 / calc(100% - var(--notch-wall)) 9px,
+      curve to calc(100% - var(--notch-wall) + 30px) var(--notch-depth)
+        with calc(100% - var(--notch-wall)) calc(var(--notch-depth) - 11px) / calc(100% - var(--notch-wall) + 14px) var(--notch-depth),
+      line to calc(100% - 20px) var(--notch-depth),
+      curve to 100% calc(var(--notch-depth) + 20px)
+        with calc(100% - 9px) var(--notch-depth) / 100% calc(var(--notch-depth) + 9px),
+      line to 100% calc(100% - 20px),
+      curve to calc(100% - 20px) 100% with 100% calc(100% - 9px) / calc(100% - 9px) 100%,
+      line to 20px 100%,
+      curve to 0 calc(100% - 20px) with 9px 100% / 0 calc(100% - 9px),
+      line to 0 20px,
+      curve to 20px 0 with 0 9px / 9px 0,
+      close
+    );
+  }
+
+  @media (max-width: 760px) and (max-height: 640px) {
+    .coordinator-home-page .coordinator-schedules {
+      --utility-size: 30px;
+      --utility-gap: 4px;
+    }
+  }
+}
+
+.coordinator-home-page .coordinator-rail-label {
+  --label-offset-x: 0%;
+  --label-offset-y: -50%;
+  position: fixed;
+  z-index: 5;
+  max-width: 192px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel-raised);
+  color: var(--text);
+  box-shadow: var(--advisor-card-shadow);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+  transform: translate(var(--label-offset-x), var(--label-offset-y));
+  animation: coordinator-rail-label-in 160ms ease-out;
+}
+
+.coordinator-home-page .coordinator-rail-label-below {
+  --label-offset-x: -50%;
+  --label-offset-y: 0%;
+}
+
+@keyframes coordinator-rail-label-in {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--label-offset-x) - 6px), var(--label-offset-y));
+  }
+  to {
+    opacity: 1;
+    transform: translate(var(--label-offset-x), var(--label-offset-y));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coordinator-home-page .coordinator-rail-label {
+    animation: none;
+  }
+}
+
+.coordinator-home-page .coordinator-action-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(min-content, 1fr);
+  gap: 12px;
+  padding-top: 20px;
+  padding-bottom: 12px;
+}
+
+.coordinator-home-page .coordinator-action-links > li:nth-child(2) {
+  border-top: 0;
+}
+
+.coordinator-home-page .coordinator-pending-summary {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px 4px 0;
+}
+
+.coordinator-home-page .coordinator-pending-chart {
+  --pending-plot-min: 64px;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: minmax(var(--pending-plot-min), 1fr) auto;
+  gap: 6px 8px;
+  margin: 0;
+  padding-top: 20px;
+}
+
+.coordinator-home-page .coordinator-pending-bar {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  text-align: center;
+}
+
+.coordinator-home-page .coordinator-pending-bar dt,
+.coordinator-home-page .coordinator-pending-note {
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.coordinator-home-page .coordinator-pending-bar dt {
+  grid-row: 2;
+  overflow-wrap: anywhere;
+}
+
+.coordinator-home-page .coordinator-pending-bar dd {
+  grid-row: 1;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.coordinator-home-page .coordinator-pending-bar strong {
+  position: absolute;
+  bottom: calc(var(--pending-bar-height) + 3px);
+}
+
+.coordinator-home-page .coordinator-pending-track {
+  position: relative;
+  display: block;
+  width: min(60%, 38px);
+}
+
+.coordinator-home-page .coordinator-pending-track span {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--pending-bar-height);
+  border-radius: 6px 6px 0 0;
+  background: var(--accent);
+}
+
+@media (max-width: 520px) {
+  .coordinator-home-page .coordinator-pending-chart {
+    --pending-plot-min: 44px;
+    column-gap: 4px;
+  }
+
+  .coordinator-home-page .coordinator-pending-bar dt {
+    font-size: 10px;
+  }
+}

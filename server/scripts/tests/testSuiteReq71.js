@@ -203,6 +203,13 @@ async function run() {
     const bodyFor = (fixture) => ({ academicTerm: String(term._id), courseOffering: String(fixture.target.offering._id), version: 2 });
     const add = (fixture, actor = coordinator, body = bodyFor(fixture)) =>
       request(`/api/advising-students/${fixture.student.studentId}/draft-schedule/courses`, actor, body);
+    const extraHoursEligibility = (fixture, actor = advisorUser) =>
+      request(`/api/advising-students/${fixture.student.studentId}/eligible-courses?academicTerm=${term._id}`, actor, undefined, "GET");
+    const submitExtraHours = (fixture, actor = advisorUser) =>
+      request(`/api/advising-students/${fixture.student.studentId}/extra-hours-requests`, actor, {
+        academicTerm: String(term._id), version: fixture.schedule.version,
+        items: [{ course: String(fixture.target.course._id), requestedHours: 2 }],
+      });
     const removeBodyFor = (fixture, version = fixture.schedule.version) =>
       ({ academicTerm: String(fixture.schedule.academicTerm), version });
     const remove = (fixture, courseId, actor = coordinator, body = removeBodyFor(fixture)) =>
@@ -231,7 +238,7 @@ async function run() {
     await check("only active persisted advising staff can add courses", async () => {
       const fixture = await scenario();
       for (const [actor, status] of [[null, 401], [fixture.user, 403], [administrator, 403], [inactive, 403], [removedUser, 403],
-        [{ _id: administrator._id, role: "COORDINATOR" }, 403], [{ _id: id(), role: "COORDINATOR" }, 403]]) {
+        [{ _id: administrator._id, role: "COORDINATOR" }, 401], [{ _id: id(), role: "COORDINATOR" }, 401]]) {
         assert.equal((await add(fixture, actor)).status, status);
       }
       assert.equal((await read(fixture)).entries.length, 0);
@@ -435,6 +442,38 @@ async function run() {
         if (expected === 409) assert.deepEqual(snapshot(await read(fixture)), before);
         else assert.equal((await read(fixture)).registeredCreditHours, 24);
       }
+    });
+    await check("Req83 approved courses stay reserved; rejection and withdrawal release them without changing course eligibility", async () => {
+      const fixture = await scenario({ hours: 30 });
+      const approved = await approval(fixture);
+      const targetId = String(fixture.target.course._id);
+      const approvedOptions = await extraHoursEligibility(fixture);
+      assert.equal(approvedOptions.status, 200);
+      assert.ok(approvedOptions.data.courses.some((course) => course.courseId === targetId),
+        "An approved request must not hide the course from the general eligible-course list.");
+      assert.equal(approvedOptions.data.extraHours.options.some((course) => course.courseId === targetId), false,
+        "A previously approved course must not be offered for another extra-hours request.");
+      const beforeDuplicate = await ExtraHoursRequest.countDocuments({ student: fixture.student._id });
+      assert.equal((await submitExtraHours(fixture)).status, 409,
+        "The API must reject a direct submission for an already approved course.");
+      assert.equal(await ExtraHoursRequest.countDocuments({ student: fixture.student._id }), beforeDuplicate,
+        "A rejected duplicate submission must not persist a new request.");
+
+      approved.decisionStatus = "REJECTED";
+      approved.settlementStatus = "NONE";
+      await approved.save();
+      const rejectedOptions = await extraHoursEligibility(fixture);
+      assert.ok(rejectedOptions.data.extraHours.options.some((course) => course.courseId === targetId),
+        "A rejected request must release its course for a new request.");
+      const resubmitted = await submitExtraHours(fixture);
+      assert.equal(resubmitted.status, 201);
+      const requestId = resubmitted.data.request.requestId;
+      const withdraw = await request(`/api/advising-students/students/${fixture.student.studentId}/extra-hours-requests/${requestId}/withdraw`,
+        advisorUser, {}, "POST");
+      assert.equal(withdraw.status, 200);
+      const withdrawnOptions = await extraHoursEligibility(fixture);
+      assert.ok(withdrawnOptions.data.extraHours.options.some((course) => course.courseId === targetId),
+        "A withdrawn request must release its course for a new request.");
     });
     await check("approved extra hours require activation, the correct course and sufficient approved hours", async () => {
       for (const input of [{ decisionStatus: "PENDING" }, { decisionStatus: "REJECTED" }, { settlementStatus: "AWAITING_PAYMENT_CHOICE" },
@@ -957,7 +996,7 @@ async function run() {
       const fixture = await scenario({ hours: 2 });
       const courseId = String(fixture.selectedCourses[0].course._id);
       for (const [actor, status] of [[null, 401], [fixture.user, 403], [administrator, 403], [inactive, 403], [removedUser, 403],
-        [{ _id: administrator._id, role: "COORDINATOR" }, 403], [{ _id: id(), role: "COORDINATOR" }, 403]]) {
+        [{ _id: administrator._id, role: "COORDINATOR" }, 401], [{ _id: id(), role: "COORDINATOR" }, 401]]) {
         assert.equal((await remove(fixture, courseId, actor)).status, status);
       }
       for (const body of [{}, { academicTerm: String(term._id) }, { ...removeBodyFor(fixture), version: "2" },

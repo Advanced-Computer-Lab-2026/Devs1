@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
-import { decideCoordinatorGraduationExitExam, decideCoordinatorGraduationPlan, getCoordinatorGraduationPlan } from "../api/coordinatorApi";
+import { operationToast } from "../utils/operationToast";
+import { decideCoordinatorGraduationPlan, getCoordinatorGraduationPlan } from "../api/coordinatorApi";
 import { GraduationPlanHeader } from "./GraduationPlanLayout";
 import SubmittedGraduationPlanDetails from "./SubmittedGraduationPlanDetails";
 
@@ -39,11 +40,8 @@ function PlanDetail({ planId }) {
   const listLocation = { pathname: "/coordinator/graduation-plans", search };
   const [result, setResult] = useState(null);
   const [planResponseNote, setPlanResponseNote] = useState("");
-  const [examResponseNote, setExamResponseNote] = useState("");
   const [planStatus, setPlanStatus] = useState("REJECTED");
-  const [examStatus, setExamStatus] = useState("REJECTED");
   const [decisionError, setDecisionError] = useState("");
-  const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const active = useRef(false);
 
@@ -60,44 +58,25 @@ function PlanDetail({ planId }) {
 
   const plan = result?.plan;
   const planNote = planResponseNote.trim();
-  const examNote = examResponseNote.trim();
-  const canDecideExam = plan?.status === "SUBMITTED" && plan.terms.some((term) =>
-    term.courses.some((course) => course.viaExitExam && course.exitExamStatus === "PENDING"));
-  const canAccept = plan?.completionWithinOneYear && (!canDecideExam || examStatus !== "REJECTED") &&
-    (!plan.exitExamNeedsApproval || (canDecideExam && examStatus === "ACCEPTED"));
-  const canSubmit = plan?.status === "SUBMITTED" && planNote && planStatus &&
-    (planStatus !== "ACCEPTED" || canAccept) && (!canDecideExam || (examStatus && examNote));
-  const finalDecision = planStatus === "REJECTED"
-    ? "REJECTED"
-    : planStatus === "ACCEPTED" && canAccept && (!canDecideExam || examStatus === "ACCEPTED") ? "ACCEPTED" : "";
+  const canAccept = plan?.completionWithinOneYear;
+  const canSubmit = plan?.status === "SUBMITTED" && planNote &&
+    (planStatus === "REJECTED" || canAccept);
+  const finalDecision = planStatus === "ACCEPTED" && !canAccept ? "" : planStatus;
   const submitLabel = { ACCEPTED: "Submit acceptance", REJECTED: "Submit rejection" }[finalDecision] || "Submit";
 
   const submitReview = async () => {
     if (saving || !canSubmit) return;
     setSaving(true);
     setDecisionError("");
-    setNotice("");
     try {
-      const { data } = canDecideExam
-        ? await decideCoordinatorGraduationExitExam(planId, {
-          status: examStatus, responseNote: examNote, planStatus, planResponseNote: planNote,
-        })
-        : await decideCoordinatorGraduationPlan(planId, planStatus, planNote);
+      const { data } = await decideCoordinatorGraduationPlan(planId, planStatus, planNote);
       if (!active.current) return;
+      operationToast.success({ title: planStatus === "ACCEPTED" ? "Graduation plan accepted" : "Graduation plan rejected", description: data.message });
       if (data.status === "DRAFT") {
-        navigate(listLocation, { replace: true, state: { notice: data.message } });
+        navigate(listLocation, { replace: true });
         return;
       }
-      setNotice(data.message);
-      const terms = canDecideExam
-        ? plan.terms.map((term) => ({
-          ...term,
-          courses: term.courses.map((course) => course.viaExitExam
-            ? { ...course, exitExamStatus: data.exitExamStatus, exitExamResponseNote: examNote }
-            : course),
-        }))
-        : plan.terms;
-      setResult({ plan: { ...plan, terms, status: data.status, coordinatorNote: planNote, exitExamNeedsApproval: false } });
+      setResult({ plan: { ...plan, status: data.status, coordinatorNote: planNote } });
     } catch (error) {
       setDecisionError(getApiErrorMessage(error, "Unable to submit the review."));
     } finally {
@@ -107,7 +86,6 @@ function PlanDetail({ planId }) {
 
   return (
     <main className="coordinator-plan-detail-page">
-      {notice ? <p className="feedback feedback-success coordinator-plan-notice" role="status">{notice}</p> : null}
       <div className="graduation-editor-scroll coordinator-plan-details" tabIndex={0} role="group" aria-label="Graduation plan details" aria-busy={!result}>
         <SubmittedGraduationPlanDetails
           plan={plan}
@@ -127,7 +105,6 @@ function PlanDetail({ planId }) {
                 <textarea id="graduation-plan-response-note" value={planResponseNote} onChange={(event) => setPlanResponseNote(event.target.value)} maxLength={2000} rows={3} placeholder="Explain the plan decision" required />
               </div>
               {!plan.completionWithinOneYear ? <p className="coordinator-plan-decision-hint">Acceptance requires all planned graduation requirements to fit within three consecutive academic seasons. Reject the plan with a note so the Advisor can revise it.</p> : null}
-              {plan.exitExamNeedsApproval && examStatus !== "REJECTED" && !canAccept ? <p className="coordinator-plan-decision-hint">Choose Accept exit exam before choosing Accept plan.</p> : null}
               <ReviewDecisionChoices
                 label="Plan decision"
                 name="planDecision"
@@ -139,22 +116,6 @@ function PlanDetail({ planId }) {
                 acceptLabel="Accept plan"
               />
             </section>
-          ) : null}
-          exitExamAside={canDecideExam ? (
-            <div className="coordinator-response-note">
-              <label htmlFor="graduation-exam-response-note">Exit exam response note <span className="required-marker">*</span></label>
-              <textarea id="graduation-exam-response-note" value={examResponseNote} onChange={(event) => setExamResponseNote(event.target.value)} maxLength={2000} rows={3} placeholder="Explain the exit exam decision" required />
-              <p className="coordinator-plan-decision-hint">Rejecting the exit exam returns the plan to the advisor and requires both notes.</p>
-              <ReviewDecisionChoices
-                label="Exit exam decision"
-                name="examDecision"
-                value={examStatus}
-                onChange={setExamStatus}
-                disabled={saving}
-                rejectLabel="Reject exit exam"
-                acceptLabel="Accept exit exam"
-              />
-            </div>
           ) : null}
           sidebarFooter={plan?.status === "SUBMITTED" ? (
             <div className="coordinator-review-submit">

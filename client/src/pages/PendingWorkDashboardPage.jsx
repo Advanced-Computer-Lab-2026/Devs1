@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getPendingWorkDashboard } from "../api/coordinatorApi";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DashboardMenu from "./DashboardMenu";
+import { getPendingWorkMetrics, pendingWorkWaitingOn } from "./pendingWorkMetrics";
+import "./advising.css";
 import "./coordinator.css";
 
 const GROUPINGS = [
-  { key: "studentType", label: "Student type" },
-  { key: "requestType", label: "Request type" },
-  { key: "advisor", label: "Advisor" },
+  { key: "studentType", groupsKey: "byStudentType", label: "Student type" },
+  { key: "requestType", groupsKey: "byRequestType", label: "Request type" },
+  { key: "advisor", groupsKey: "byAdvisor", label: "Advisor" },
 ];
-const WAITING_ON = { ADVISOR: "Advisor", COORDINATOR: "Coordinator", STUDENT: "Student" };
 const formatDate = (value) => (value ? new Date(value).toLocaleString() : "—");
 
 const studentLink = (student) => (student.studentType === "ADVISING"
@@ -29,7 +31,7 @@ function StudentCell({ student }) {
 function StatusCell({ workflow }) {
   return (
     <>
-      <span className="cell-primary">{workflow.label}</span>
+      <span className="pending-work-chip" data-status={workflow.label}>{workflow.label}</span>
       <span className="cell-secondary">{workflow.blockingStep || "Nothing blocking"}</span>
     </>
   );
@@ -38,16 +40,16 @@ function StatusCell({ workflow }) {
 function StudentTable({ students, showAdvisor }) {
   if (!students.length) return <p className="admin-hint">No students in this group.</p>;
   return (
-    <div className="coordinator-table-scroll">
-      <table className="group-table advising-table coordinator-table pending-work-table">
+    <div className="advisor-plans-table-wrap" role="group" aria-label="Student workflow table" tabIndex={0}>
+      <table className="advisor-plans-table advisor-directory-table advising-table">
         <thead>
           <tr>
-            <th>Student</th>
-            <th>Type</th>
-            {showAdvisor ? <th>Advisor</th> : null}
-            <th>Workflow status and blocking step</th>
-            <th>Requests awaiting action</th>
-            <th>Last update</th>
+            <th scope="col">Student</th>
+            <th scope="col">Type</th>
+            {showAdvisor ? <th scope="col">Advisor</th> : null}
+            <th scope="col">Workflow status and blocking step</th>
+            <th scope="col">Requests awaiting action</th>
+            <th scope="col">Last update</th>
           </tr>
         </thead>
         <tbody>
@@ -65,7 +67,7 @@ function StudentTable({ students, showAdvisor }) {
                     {student.requestsAwaitingAction.map((item) => (
                       <li key={item.type}>
                         {item.label} × {item.count}
-                        <span className="cell-secondary">Waiting on {WAITING_ON[item.waitingOn] || item.waitingOn}</span>
+                        <span className="cell-secondary">Waiting on {pendingWorkWaitingOn[item.waitingOn] || item.waitingOn}</span>
                       </li>
                     ))}
                   </ul>
@@ -80,19 +82,82 @@ function StudentTable({ students, showAdvisor }) {
   );
 }
 
-function GroupSummary({ group }) {
+function SummaryArrow() {
   return (
-    <p className="admin-hint">
-      {group.studentCount} student{group.studentCount === 1 ? "" : "s"} · {group.withPendingWork} with pending work ·{" "}
-      {group.requestsAwaitingAction} request{group.requestsAwaitingAction === 1 ? "" : "s"} awaiting action
-      {Object.keys(group.statusCounts).length ? (
-        <span className="pending-work-status-counts">
-          {Object.entries(group.statusCounts).map(([label, count]) => (
-            <span key={label} className="pending-work-chip">{label}: {count}</span>
+    <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m5 5 14 14M9 19h10V9" />
+    </svg>
+  );
+}
+
+function GroupSummaryDisclosure({ children }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+
+  return (
+    <div className="pending-work-group-summary">
+      <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={open}
+        aria-controls={panelId} onClick={() => setOpen((expanded) => !expanded)}>
+        Summary <SummaryArrow />
+      </button>
+      <div className="pending-work-group-summary-panel" id={panelId} inert={!open}>
+        <div className="pending-work-group-summary-clip">
+          <div className="pending-work-group-summary-content">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GroupSummary({ group }) {
+  const statuses = Object.entries(group.statusCounts);
+
+  return (
+    <GroupSummaryDisclosure>
+      <dl className="pending-work-summary-metrics">
+        <div><dt>Students</dt><dd>{group.studentCount}</dd></div>
+        <div><dt>With pending work</dt><dd>{group.withPendingWork}</dd></div>
+        <div><dt>Requests awaiting action</dt><dd>{group.requestsAwaitingAction}</dd></div>
+      </dl>
+      {statuses.length ? (
+        <ul className="pending-work-status-counts">
+          {statuses.map(([label, count]) => (
+            <li key={label} className="pending-work-chip" data-status={label}>{label}: {count}</li>
           ))}
-        </span>
+        </ul>
       ) : null}
-    </p>
+    </GroupSummaryDisclosure>
+  );
+}
+
+function RequestGroupSummary({ group, studentById }) {
+  const workflowStatusCounts = new Map();
+
+  for (const request of group.requests) {
+    const label = studentById.get(request.studentRowId)?.workflow.label;
+    if (label) workflowStatusCounts.set(label, (workflowStatusCounts.get(label) ?? 0) + 1);
+  }
+
+  return (
+    <GroupSummaryDisclosure>
+      <dl className="pending-work-summary-metrics">
+        <div><dt>Requests</dt><dd>{group.count}</dd></div>
+        <div>
+          <dt>Status</dt>
+          <dd className="pending-work-summary-status">
+            {group.awaitingAction ? `Waiting on ${pendingWorkWaitingOn[group.waitingOn] || group.waitingOn}` : "Completed, no action needed"}
+          </dd>
+        </div>
+      </dl>
+      {workflowStatusCounts.size > 0 ? (
+        <ul className="pending-work-status-counts" aria-label="Workflow statuses">
+          {[...workflowStatusCounts].map(([label, count]) => (
+            <li key={label} className="pending-work-chip" data-status={label}>{label}: {count}</li>
+          ))}
+        </ul>
+      ) : null}
+    </GroupSummaryDisclosure>
   );
 }
 
@@ -101,9 +166,11 @@ function GroupSummary({ group }) {
 // Read-only: statuses come from recorded actions and cannot be edited here.
 export default function PendingWorkDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const groupBy = GROUPINGS.some((item) => item.key === searchParams.get("groupBy")) ? searchParams.get("groupBy") : "studentType";
+  const grouping = GROUPINGS.find((item) => item.key === searchParams.get("groupBy")) ?? GROUPINGS[0];
+  const groupBy = grouping.key;
   const [state, setState] = useState(null);
   const [reload, setReload] = useState(0);
+  const [summaryOpen, setSummaryOpen] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,25 +185,74 @@ export default function PendingWorkDashboardPage() {
 
   const data = state?.data;
   const loading = !state || state.reload !== reload;
+  const groups = data?.groups[grouping.groupsKey] ?? [];
+  const tableParam = searchParams.get("table");
+  const selectedTable = groups.some((group) => group.key === tableParam) ? tableParam : "";
+  const visibleGroups = selectedTable ? groups.filter((group) => group.key === selectedTable) : groups;
   const studentById = useMemo(() => new Map((data?.students || []).map((student) => [student.id, student])), [data]);
   const membersOf = (group) => group.studentIds.map((id) => studentById.get(id)).filter(Boolean);
   const setGroupBy = (key) => {
     const next = new URLSearchParams(searchParams);
+    if (key === groupBy) return;
     next.set("groupBy", key);
+    next.delete("table");
     setSearchParams(next, { replace: true });
   };
 
+  const setTable = (key) => {
+    const next = new URLSearchParams(searchParams);
+    if (key) next.set("table", key);
+    else next.delete("table");
+    setSearchParams(next, { replace: true });
+  };
+
+  const summaryToggle = data ? (
+    <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={summaryOpen}
+      aria-controls="pending-work-summary" onClick={() => setSummaryOpen((open) => !open)}>
+      Summary
+      <SummaryArrow />
+    </button>
+  ) : null;
+
+  const summary = data ? (
+    <div className="coordinator-directory-summary-cards" id="pending-work-summary" aria-hidden={!summaryOpen}>
+      <div className="coordinator-directory-summary-clip">
+        <div className="coordinator-directory-summary-content">
+          <section className="stat-row" aria-label="Pending work summary">
+            {getPendingWorkMetrics(data.summary).map(([label, value]) => (
+              <div className="stat-tile" key={label}>
+                <p className="detail-label">{label}</p>
+                <p className="detail-value">{value}</p>
+              </div>
+            ))}
+          </section>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const dashboardTimestamp = data ? `Updated ${formatDate(data.generatedAt)}` : null;
+
   return (
-    <AppPageShell
-      eyebrow="COORDINATOR"
-      title="Pending work."
-      description="Every student's workflow status, blocking step and requests awaiting action. Statuses are derived from recorded actions and cannot be edited here."
-      backTo="/home"
-      backLabel="Back to overview"
-      actions={(
-        <button type="button" className="secondary-button" onClick={() => setReload((value) => value + 1)} disabled={loading}>
-          {loading && data ? "Refreshing..." : "Refresh"}
-        </button>
+    <AdvisingDirectoryLayout title="Pending Work" busy={loading} headerLeading={summaryToggle}
+      headerSummary={summary} headerStudentCount={dashboardTimestamp}
+      headerAction={(
+        <div className="pending-work-header-actions">
+          <div className="pending-work-table-controls" role="group" aria-label="Table controls">
+            <DashboardMenu label="Grouping" options={GROUPINGS} selected={groupBy} onSelect={setGroupBy} />
+            {groups.length > 1 ? (
+              <DashboardMenu label="Show Tables" options={[{ key: "", label: "All tables" }, ...groups]}
+                selected={selectedTable} onSelect={setTable} />
+            ) : null}
+          </div>
+          <button type="button" className="page-back-button coordinator-filter-toggle"
+            aria-label="Refresh" title="Refresh" onClick={() => setReload((value) => value + 1)} disabled={loading}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 5v5h-5M4 19v-5h5m-4.2-4A7.5 7.5 0 0 1 18 7l2 3M4 14l2 3a7.5 7.5 0 0 0 13.2-3" />
+            </svg>
+          </button>
+        </div>
       )}
     >
       {!state ? <p className="admin-hint loading-indicator" role="status">Loading pending work...</p> : null}
@@ -148,66 +264,45 @@ export default function PendingWorkDashboardPage() {
       ) : null}
 
       {data ? (
-        <>
-          <section className="pending-work-summary" aria-label="Pending work summary">
-            <div className="admin-panel"><span className="detail-label">Students</span><strong>{data.summary.studentCount}</strong></div>
-            <div className="admin-panel"><span className="detail-label">With pending work</span><strong>{data.summary.withPendingWork}</strong></div>
-            <div className="admin-panel"><span className="detail-label">Requests awaiting action</span><strong>{data.summary.requestsAwaitingAction}</strong></div>
-            {Object.entries(WAITING_ON).map(([key, label]) => (
-              <div className="admin-panel" key={key}>
-                <span className="detail-label">Waiting on {label}</span><strong>{data.summary.waitingOn[key] || 0}</strong>
-              </div>
-            ))}
-          </section>
-          <p className="admin-hint">
-            {data.academicTerm ? `${data.academicTerm.season} ${data.academicTerm.academicYear} · ` : ""}Updated {formatDate(data.generatedAt)}
-          </p>
-
-          <div className="pending-work-groupings" role="group" aria-label="Group by">
-            <span className="detail-label">Group by</span>
-            {GROUPINGS.map((item) => (
-              <button key={item.key} type="button" aria-pressed={groupBy === item.key}
-                className={groupBy === item.key ? "primary-button" : "secondary-button"} onClick={() => setGroupBy(item.key)}>
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {groupBy === "studentType" ? data.groups.byStudentType.map((group) => (
-            <section key={group.key} className="admin-panel table-panel coordinator-table-panel" aria-label={group.label}>
-              <h2 className="panel-title">{group.label}</h2>
-              <GroupSummary group={group} />
-              <StudentTable students={membersOf(group)} showAdvisor={group.key === "ADVISING"} />
-            </section>
-          )) : null}
+        <div className="pending-work-content">
+          {groupBy === "studentType" ? visibleGroups.map((group) => {
+            const students = membersOf(group);
+            return (
+              <section key={group.key} className="pending-work-group" aria-label={group.label}>
+                <h3 className="pending-work-group-title">{group.label}</h3>
+                {students.length > 0 ? <GroupSummary group={group} /> : null}
+                <StudentTable students={students} showAdvisor={group.key === "ADVISING"} />
+              </section>
+            );
+          }) : null}
 
           {groupBy === "advisor" ? (
             <>
               <p className="admin-hint">Advisors are assigned to advising students only.</p>
-              {!data.groups.byAdvisor.length ? <p className="admin-hint">There are no advising students.</p> : null}
-              {data.groups.byAdvisor.map((group) => (
-                <section key={group.key} className="admin-panel table-panel coordinator-table-panel" aria-label={group.label}>
-                  <h2 className="panel-title">{group.label}</h2>
-                  {group.advisor ? <p className="cell-secondary">{group.advisor.email}</p> : null}
-                  <GroupSummary group={group} />
-                  <StudentTable students={membersOf(group)} showAdvisor={false} />
-                </section>
-              ))}
+              {!groups.length ? <p className="admin-hint">There are no advising students.</p> : null}
+              {visibleGroups.map((group) => {
+                const students = membersOf(group);
+                return (
+                  <section key={group.key} className="pending-work-group" aria-label={group.label}>
+                    <h3 className="pending-work-group-title">{group.label}</h3>
+                    {group.advisor ? <p className="cell-secondary">{group.advisor.email}</p> : null}
+                    {students.length > 0 ? <GroupSummary group={group} /> : null}
+                    <StudentTable students={students} showAdvisor={false} />
+                  </section>
+                );
+              })}
             </>
           ) : null}
 
-          {groupBy === "requestType" ? data.groups.byRequestType.map((group) => (
-            <section key={group.key} className="admin-panel table-panel coordinator-table-panel" aria-label={group.label}>
-              <h2 className="panel-title">{group.label}</h2>
-              <p className="admin-hint">
-                {group.count} request{group.count === 1 ? "" : "s"} ·{" "}
-                {group.awaitingAction ? `waiting on ${WAITING_ON[group.waitingOn] || group.waitingOn}` : "completed, no action needed"}
-              </p>
+          {groupBy === "requestType" ? visibleGroups.map((group) => (
+            <section key={group.key} className="pending-work-group" aria-label={group.label}>
+              <h3 className="pending-work-group-title">{group.label}</h3>
+              {group.requests.length > 0 ? <RequestGroupSummary group={group} studentById={studentById} /> : null}
               {group.requests.length ? (
-                <div className="coordinator-table-scroll">
-                  <table className="group-table advising-table coordinator-table pending-work-table">
+                <div className="advisor-plans-table-wrap" role="group" aria-label="Request details table" tabIndex={0}>
+                  <table className="advisor-plans-table advisor-directory-table advising-table">
                     <thead>
-                      <tr><th>Student</th><th>Request</th><th>{group.awaitingAction ? "Submitted" : "Completed"}</th><th>Workflow status and blocking step</th></tr>
+                      <tr><th scope="col">Student</th><th scope="col">Request</th><th scope="col">{group.awaitingAction ? "Submitted" : "Completed"}</th><th scope="col">Workflow status and blocking step</th></tr>
                     </thead>
                     <tbody>
                       {group.requests.map((item) => {
@@ -227,8 +322,8 @@ export default function PendingWorkDashboardPage() {
               ) : <p className="admin-hint">None.</p>}
             </section>
           )) : null}
-        </>
+        </div>
       ) : null}
-    </AppPageShell>
+    </AdvisingDirectoryLayout>
   );
 }

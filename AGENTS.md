@@ -545,3 +545,173 @@ Explain which existing requirements and workflows were tested to ensure they rem
 Identify untested scenarios, environmental blockers, unresolved ambiguities, and known limitations.
 
 Be factual and concise. Do not claim that the application is fully working unless the available verification supports that conclusion.
+
+
+
+---
+
+## 13. Mandatory UI/UX Design and Implementation Protocol
+
+This section applies whenever a task involves designing,
+implementing, reviewing, improving, or modifying the user interface.
+
+### A. Mandatory Design References
+
+Before performing any UI/UX work:
+
+1. Read `UI_UX_GUIDELINES.md` in its entirety.
+2. Inspect the existing frontend architecture, shared components,
+   styling conventions, navigation, and user workflows.
+
+Load and apply the `unslop` skill at
+`.agents/skills/unslop/SKILL.md`, including its relevant supporting
+references, only when the current user prompt explicitly requests
+the `unslop` skill. Do not infer a request to use it from UI/UX work,
+visual design language, or the presence of this section.
+
+Treat all applicable guidelines as acceptance criteria rather
+than optional suggestions.
+
+### B. UI/UX Order of Precedence
+
+When resolving UI/UX design decisions, follow this priority:
+
+1. Explicit functional requirements and acceptance criteria.
+2. Security, authorization, validation, and data integrity.
+3. `UI_UX_GUIDELINES.md`.
+4. The application's established design system and conventions.
+5. The `unslop` skill's visual design recommendations, only when
+   the current user prompt explicitly requests the skill.
+
+Never sacrifice functionality, usability, accessibility, or
+security for visual appearance.
+
+When explicitly requested, if the Unslop skill conflicts with UI_UX_GUIDELINES.md,
+prioritize UI_UX_GUIDELINES.md.
+
+### C. Design Consistency
+
+Maintain a unified design system across the entire application,
+including all pages, components, and user roles.
+
+Ensure consistency in:
+
+- Colors and semantic status indicators.
+- Typography and visual hierarchy.
+- Spacing, alignment, and proportions.
+- Buttons, forms, tables, cards, and dialogs.
+- Icons and interaction patterns.
+- Navigation and page layouts.
+- Loading, success, empty, and error states.
+- Terminology and user-facing messages.
+- Responsive behavior.
+
+Reuse existing shared components and design tokens wherever
+appropriate. Do not create independent design systems for
+different pages or user roles.
+
+### D. Visual Design and Unslop
+
+Apply the Unslop skill to identify and eliminate generic,
+inconsistent, or unnecessarily decorative UI patterns only when
+the current user prompt explicitly requests the skill.
+
+Prioritize:
+
+- Clear and purposeful visual hierarchy.
+- Professional, product-specific visual identity.
+- Consistent spacing and alignment.
+- Restrained and meaningful use of color.
+- Legible typography.
+- Appropriate visual feedback.
+- Minimal visual clutter.
+- Functional and accessible interactions.
+
+Avoid unnecessary gradients, excessive shadows, decorative
+animations, emoji-based interface elements, and generic
+AI-generated design patterns unless explicitly justified.
+
+For major redesigns, present the design direction before
+implementation unless the user has explicitly authorized
+immediate implementation.
+
+### E. Preservation of Functionality
+
+During UI/UX improvements:
+
+- Preserve all existing functional requirements.
+- Preserve business logic and backend behavior.
+- Preserve API contracts and database schemas.
+- Preserve authentication and authorization rules.
+- Preserve role-specific functionality.
+- Preserve existing routes and working user workflows.
+- Preserve validation and meaningful error handling.
+
+Do not remove functionality simply to simplify a design.
+
+Do not replace working interactions with visual placeholders,
+mock data, or nonfunctional controls.
+
+Do not modify the backend or database solely for visual
+improvements unless explicitly required and justified.
+
+### F. UI/UX Implementation Workflow
+
+1. Understand the target users and their tasks.
+2. Inspect the existing interface and implementation.
+3. Identify violations of UI_UX_GUIDELINES.md.
+4. Audit visual design using the Unslop skill only when the current
+   user prompt explicitly requests the skill.
+5. Establish a consistent design direction.
+6. Identify shared components and styles that can be reused.
+7. Implement the improvements within the requested scope.
+8. Render and inspect the actual interface where possible.
+9. Test affected interactions and user workflows.
+10. Complete the UI/UX acceptance checklist.
+
+For purely visual or frontend presentation changes, backend,
+Joi, Mongoose, and database investigation and testing are
+required only when those layers are affected.
+
+Do not perform unnecessary backend changes, database queries,
+or seed operations for purely visual tasks.
+
+### G. Additional UI/UX Definition of Done
+
+In addition to Section 11, verify all applicable items:
+
+- [ ] UI_UX_GUIDELINES.md has been reviewed and followed.
+- [ ] If explicitly requested in the current user prompt, the Unslop
+  skill has been applied appropriately.
+- [ ] All applicable Nielsen usability heuristics are satisfied.
+- [ ] Mandel's three golden rules are satisfied.
+- [ ] Visual design is consistent across affected pages.
+- [ ] Navigation is clear and predictable.
+- [ ] Important actions and system states are visible.
+- [ ] User interactions provide appropriate feedback.
+- [ ] Error prevention and recovery are supported.
+- [ ] Accessibility requirements are addressed.
+- [ ] Responsive behavior has been verified.
+- [ ] Loading, empty, success, and error states work correctly.
+- [ ] Existing functionality remains intact.
+- [ ] No unnecessary dependencies have been introduced.
+- [ ] The UI_UX_GUIDELINES.md acceptance checklist is complete.
+
+Do not consider a UI/UX task complete based on appearance alone.
+
+### H. Additional UI/UX Final Report
+
+For UI/UX tasks, extend the report required by Section 12 with:
+
+- Identified UI/UX problems.
+- Design direction and justification.
+- Visual and usability improvements.
+- Applicable guidelines satisfied.
+- Shared components and styles reused or improved.
+- Accessibility and responsive-design verification.
+- Before-and-after screenshots, when available.
+- Functional regression testing results.
+- Remaining UI/UX violations, limitations, or untested scenarios.
+
+For purely visual changes, mark unrelated backend and database
+reporting sections as not applicable.

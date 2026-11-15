@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import {
   getScheduleProcessingStatus,
   getScheduleReviewReadiness,
@@ -114,7 +115,11 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
       const successMessage = messageText(response.data?.message, action === "ready"
         ? "The schedule is Ready for Student Review." : action === "process"
           ? "The schedule has been processed and is now final." : "The schedule has been reopened and returned to Draft.");
-      setFeedback({ text: successMessage, type: "success", blockers: [], validationIssues: [] });
+      operationToast.success({
+        key: `schedule-processing-${studentId}`,
+        title: action === "ready" ? "Schedule ready for review" : action === "process" ? "Schedule processed" : "Schedule reopened",
+        description: successMessage,
+      });
       setReason("");
       setConfirming(null);
       // Requirement 80: a failed read after persistence must not imply that
@@ -124,8 +129,7 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
           await onChanged?.(response.data.schedule);
         }
       } catch {
-        setFeedback({ text: `${successMessage} Reload the schedule to see its latest details.`,
-          type: "success", blockers: [], validationIssues: [] });
+        operationToast.warning({ key: `schedule-processing-${studentId}`, title: "Schedule view needs refresh", description: "The change was saved. Reload the student's details to see the latest schedule." });
       }
     } catch (error) {
       const body = error.response?.data || {};

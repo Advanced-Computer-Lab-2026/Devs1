@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getCalendarStatus, authorizeGoogleCalendar, synchronizeCalendar, disconnectCalendar } from "../api/calendarApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 
 export default function CalendarConnectionPanel() {
   const [params] = useSearchParams();
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   useEffect(() => {
@@ -18,7 +18,7 @@ export default function CalendarConnectionPanel() {
   }, [reload]);
   const run = async (action) => {
     if (busy) return;
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError("");
     try {
       if (action === "authorize") {
         const { data } = await authorizeGoogleCalendar();
@@ -26,9 +26,17 @@ export default function CalendarConnectionPanel() {
         return;
       }
       const { data } = await (action === "sync" ? synchronizeCalendar() : disconnectCalendar());
-      setMessage(action === "sync" ? `${data.message} ${data.eventCount} recurring meeting series.` : data.message);
-      const response = await getCalendarStatus();
-      setStatus(response.data);
+      operationToast.success({
+        key: "calendar-operation",
+        title: action === "sync" ? "Calendar synchronized" : "Calendar disconnected",
+        description: action === "sync" ? `${data.message} ${data.eventCount} recurring meeting series.` : data.message,
+      });
+      try {
+        const response = await getCalendarStatus();
+        setStatus(response.data);
+      } catch {
+        operationToast.warning({ key: "calendar-operation", title: "Calendar view needs refresh", description: "The operation succeeded. Refresh the connection status to see the latest details." });
+      }
     } catch (err) { setError(getApiErrorMessage(err, "Unable to complete the calendar operation.")); }
     finally { setBusy(false); }
   };
@@ -41,7 +49,6 @@ export default function CalendarConnectionPanel() {
       {params.get("calendar") === "connected" && status?.status === "CONNECTED" && <p role="status">Google Calendar connected. You can now synchronize your processed schedule.</p>}
       {params.get("calendar") === "denied" && <p role="status">Google Calendar access was not granted. You can try connecting again.</p>}
       {error && <p className="eligible-courses-error" role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
       {status && <>
         <p>Connection: <strong>{status.status === "CONNECTED" ? "Connected" : status.status === "ERROR" ? "Reconnect required" : "Not connected"}</strong></p>
         {status.lastSynchronizedAt && <p>Last synchronized: {new Date(status.lastSynchronizedAt).toLocaleString(undefined, { timeZone: "Africa/Cairo" })} (Cairo)</p>}

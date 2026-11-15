@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import HistoryBackLink from "../components/HistoryBackLink";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import { operationToast } from "../utils/operationToast";
 import {
   getAcademicTerms,
   createAcademicTerm,
@@ -163,6 +164,10 @@ function ConfirmModal({ isOpen, title, description, onConfirm, onCancel }) {
   );
 }
 
+function DeadlineStatus({ isOpen, children }) {
+  return <span className={`status-pill ${isOpen ? "pill-open" : "pill-closed"}`}>{children}</span>;
+}
+
 const initialFormState = {
   academicYear: "2026/2027",
   season: "WINTER",
@@ -243,7 +248,7 @@ export default function AcademicTermsPage() {
   const cancelEdit = () => {
     setEditingId(null);
     setEditForm({});
-    setMessage({ text: "Edit cancelled.", type: "error" });
+    setMessage({ text: "", type: "" });
   };
 
   const closeErrorModal = () => {
@@ -256,7 +261,7 @@ export default function AcademicTermsPage() {
   };
 
   const closeCreateForm = (announce = true) => {
-    if (announce) setMessage({ text: "Creation cancelled.", type: "error" });
+    if (announce) setMessage({ text: "", type: "" });
     setIsCreateFormClosing(true);
     window.setTimeout(() => {
       setShowCreateForm(false);
@@ -287,7 +292,7 @@ export default function AcademicTermsPage() {
         advisingStartDate: editForm.advisingStartDate || null,
       };
       await updateAcademicTerm(editingId, payload);
-      setMessage({ text: "Academic term dates updated successfully!", type: "success" });
+      operationToast.success({ title: "Term dates updated", description: "Academic term dates updated successfully." });
       setEditingId(null);
       await fetchTerms();
     } catch (err) {
@@ -312,7 +317,7 @@ export default function AcademicTermsPage() {
     setDeleteConfirmation(null);
     try {
       await deleteAcademicTerm(termId);
-      setMessage({ text: `Term ${termName} deleted successfully.`, type: "success" });
+      operationToast.success({ title: "Academic term deleted", description: `Term ${termName} deleted successfully.` });
       await fetchTerms();
     } catch (err) {
       setMessage({
@@ -345,7 +350,7 @@ export default function AcademicTermsPage() {
         advisingStartDate: form.advisingStartDate || null,
       };
       await createAcademicTerm(payload);
-      setMessage({ text: `Academic term ${form.season} ${form.academicYear} created successfully!`, type: "success" });
+      operationToast.success({ title: "Academic term created", description: `${form.season} ${form.academicYear} is available in the terms repository.` });
       setForm(initialFormState);
       closeCreateForm(false);
       await fetchTerms();
@@ -382,41 +387,18 @@ export default function AcademicTermsPage() {
         onConfirm={handleDelete}
         onCancel={() => {
           setDeleteConfirmation(null);
-          setMessage({ text: "Deletion cancelled.", type: "error" });
+          setMessage({ text: "", type: "" });
         }}
       />
 
-      <div className="admin-header-row">
-        <div>
-          <HistoryBackLink to="/home" className="back-link">← Back to Overview</HistoryBackLink>
-          <h1 className="admin-title">Academic Term Management</h1>
-          <p className="admin-subtitle">
-            Define terms, teaching intervals, course registration windows, advising deadlines, and schedule swap deadlines.
-          </p>
-        </div>
-        {!showCreateForm && (
-          <div className="add-term-action">
-            <button
-              type="button"
-              className="primary-button add-term-btn"
-              onClick={openCreateForm}
-            >
-              Add Term
-              <span aria-hidden="true">+</span>
-            </button>
-          </div>
-        )}
-
-      </div>
-
-        {showCreateForm && (
-          <div
-            className="term-form-overlay"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Create academic term"
-            onClick={() => closeCreateForm()}
-          >
+      {showCreateForm && (
+        <div
+          className="term-form-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create academic term"
+          onClick={() => closeCreateForm()}
+        >
           <section
             className={`admin-card create-term-card${isCreateFormClosing ? " closing" : ""}`}
             onClick={(event) => event.stopPropagation()}
@@ -608,225 +590,217 @@ export default function AcademicTermsPage() {
               </button>
             </form>
           </section>
-          </div>
-        )}
-
-      {message.text && (
-        <div className={`feedback feedback-${message.type}`} role="alert">
-          {message.text}
         </div>
       )}
 
-
-
-      {/* Existing Terms List */}
-      <section className="admin-card existing-terms-section">
-        <div className="card-header">
-          <span className="step-label">TERMS REPOSITORY</span>
-          <h2>Existing Academic Terms & Active Statuses</h2>
-          <p>Live status indicators compute whether deadlines are open or expired in real-time.</p>
+      {editingId && (
+        <div
+          className="term-form-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit ${editForm.season} ${editForm.academicYear}`}
+          onClick={cancelEdit}
+        >
+          <div className="term-card editing-card" onClick={(event) => event.stopPropagation()}>
+            <h3>Edit Term Dates: {editForm.season} {editForm.academicYear}</h3>
+            <form onSubmit={handleSaveEdit} className="edit-form-grid">
+              <div className="form-group">
+                <label>Term Start (Date Only) <span className="required-marker">*</span></label>
+                <input
+                  name="termStartDate"
+                  type="date"
+                  value={editForm.termStartDate}
+                  onChange={handleEditChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Term End (Date Only) <span className="required-marker">*</span></label>
+                <input
+                  name="termEndDate"
+                  type="date"
+                  value={editForm.termEndDate}
+                  onChange={handleEditChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Teaching Start (Date Only) <span className="required-marker">*</span></label>
+                <input
+                  name="teachingStartDate"
+                  type="date"
+                  value={editForm.teachingStartDate}
+                  onChange={handleEditChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Teaching End (Date Only) <span className="required-marker">*</span></label>
+                <input
+                  name="teachingEndDate"
+                  type="date"
+                  value={editForm.teachingEndDate}
+                  onChange={handleEditChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Registration Start <span className="required-marker">*</span></label>
+                <input
+                  name="registrationStartDate"
+                  type="datetime-local"
+                  value={editForm.registrationStartDate}
+                  onChange={handleEditChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Registration Deadline <span className="required-marker">*</span></label>
+                <input
+                  name="registrationEndDate"
+                  type="datetime-local"
+                  value={editForm.registrationEndDate}
+                  onChange={handleEditChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Advising Start (Optional)</label>
+                <input
+                  name="advisingStartDate"
+                  type="datetime-local"
+                  value={editForm.advisingStartDate}
+                  onChange={handleEditChange}
+                />
+              </div>
+              <div className="form-group">
+                <label>Advising Deadline <span className="required-marker">*</span></label>
+                <input
+                  name="advisingDeadline"
+                  type="datetime-local"
+                  value={editForm.advisingDeadline}
+                  onChange={handleEditChange}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Whole Schedule Swap Deadline <span className="required-marker">*</span></label>
+                <input
+                  name="wholeScheduleSwapDeadline"
+                  type="datetime-local"
+                  value={editForm.wholeScheduleSwapDeadline}
+                  onChange={handleEditChange}
+                  required
+                />
+              </div>
+              <div className="edit-actions full-width">
+                <button type="submit" className="primary-button save-btn" disabled={submitting}>
+                  {submitting ? "Saving..." : "Save Updates"}
+                </button>
+                <button type="button" className="secondary-button" onClick={cancelEdit}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
+      )}
 
+      <AdvisingDirectoryLayout
+        title="Academic Terms"
+        busy={loading}
+        headerStudentCount={loading ? "Loading…" : `${terms.length} ${terms.length === 1 ? "term" : "terms"}`}
+        headerAction={
+          <button
+            type="button"
+            className="page-back-button standard-template-create"
+            aria-label="Add Term"
+            title="Add Term"
+            onClick={openCreateForm}
+            disabled={showCreateForm}
+          >
+            <span className="standard-template-create-label">Add Term</span><span aria-hidden="true">+</span>
+          </button>
+        }
+      >
+        {message.text && (
+          <div className={`feedback feedback-${message.type}`} role="alert">{message.text}</div>
+        )}
         {loading ? (
-          <div className="loading-state">Loading academic terms...</div>
+          <p className="admin-hint loading-indicator" role="status">Loading academic terms…</p>
         ) : terms.length === 0 ? (
-          <div className="empty-state">No academic terms created yet. Use the form above to add one.</div>
+          <p className="admin-hint">No academic terms created yet.</p>
         ) : (
-          <div className="terms-grid">
-            {terms.map((term) => {
-              const ds = term.deadlineStatus || {};
-              const isEditing = editingId === term._id;
-
-              if (isEditing) {
-                return (
-                  <div
-                    key={term._id}
-                    className="term-form-overlay"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={`Edit ${term.season} ${term.academicYear}`}
-                    onClick={cancelEdit}
-                  >
-                  <div className="term-card editing-card" onClick={(event) => event.stopPropagation()}>
-                    <h3>Edit Term Dates: {term.season} {term.academicYear}</h3>
-                    <form onSubmit={handleSaveEdit} className="edit-form-grid">
-                      <div className="form-group">
-                        <label>Term Start (Date Only) <span className="required-marker">*</span></label>
-                        <input
-                          name="termStartDate"
-                          type="date"
-                          value={editForm.termStartDate}
-                          onChange={handleEditChange}
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Term End (Date Only) <span className="required-marker">*</span></label>
-                        <input
-                          name="termEndDate"
-                          type="date"
-                          value={editForm.termEndDate}
-                          onChange={handleEditChange}
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Teaching Start (Date Only) <span className="required-marker">*</span></label>
-                        <input
-                          name="teachingStartDate"
-                          type="date"
-                          value={editForm.teachingStartDate}
-                          onChange={handleEditChange}
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Teaching End (Date Only) <span className="required-marker">*</span></label>
-                        <input
-                          name="teachingEndDate"
-                          type="date"
-                          value={editForm.teachingEndDate}
-                          onChange={handleEditChange}
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Registration Start <span className="required-marker">*</span></label>
-                        <input
-                          name="registrationStartDate"
-                          type="datetime-local"
-                          value={editForm.registrationStartDate}
-                          onChange={handleEditChange}
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Registration Deadline <span className="required-marker">*</span></label>
-                        <input
-                          name="registrationEndDate"
-                          type="datetime-local"
-                          value={editForm.registrationEndDate}
-                          onChange={handleEditChange}
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Advising Start (Optional)</label>
-                        <input
-                          name="advisingStartDate"
-                          type="datetime-local"
-                          value={editForm.advisingStartDate}
-                          onChange={handleEditChange}
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Advising Deadline <span className="required-marker">*</span></label>
-                        <input
-                          name="advisingDeadline"
-                          type="datetime-local"
-                          value={editForm.advisingDeadline}
-                          onChange={handleEditChange}
-                          required
-                        />
-                      </div>
-                      <div className="form-group">
-                        <label>Whole Schedule Swap Deadline <span className="required-marker">*</span></label>
-                        <input
-                          name="wholeScheduleSwapDeadline"
-                          type="datetime-local"
-                          value={editForm.wholeScheduleSwapDeadline}
-                          onChange={handleEditChange}
-                          required
-                        />
-                      </div>
-                      <div className="edit-actions full-width">
-                        <button type="submit" className="primary-button save-btn" disabled={submitting}>
-                          {submitting ? "Saving..." : "Save Updates"}
-                        </button>
-                        <button type="button" className="secondary-button" onClick={cancelEdit}>
-                          Cancel
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-                  </div>
-                );
-              }
-
-              return (
-                <div key={term._id} className="term-card">
-                  <div className="term-card-header">
-                    <div>
-                      <span className="term-season-tag">{term.season}</span>
-                      <h3 className="term-title">{term.academicYear}</h3>
-                    </div>
-                    <div className="term-actions">
-                      <button
-                        type="button"
-                        className="edit-btn"
-                        onClick={() => startEdit(term)}
-                        title="Edit Dates & Extend Deadlines"
-                      >
-                        Edit Dates
-                      </button>
-                      <button
-                        type="button"
-                        className="delete-btn"
-                        onClick={() => setDeleteConfirmation({
-                          termId: term._id,
-                          termName: `${term.season} ${term.academicYear}`,
-                        })}
-                        title="Delete Term"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="deadline-status-pills">
-                    <span className={`status-pill ${ds.registration?.isOpen ? "pill-open" : "pill-closed"}`}>
-                      Registration: {ds.registration?.isOpen ? "Open" : ds.registration?.isPassed ? "Closed" : "Upcoming"}
-                    </span>
-                    <span className={`status-pill ${ds.advising?.isOpen ? "pill-open" : "pill-closed"}`}>
-                      Advising: {ds.advising?.isOpen ? "Active" : ds.advising?.isPassed ? "Closed" : "Upcoming"}
-                    </span>
-                    <span className={`status-pill ${ds.wholeScheduleSwap?.isOpen ? "pill-open" : "pill-closed"}`}>
-                      Schedule Swap: {ds.wholeScheduleSwap?.isOpen ? "Allowed" : "Blocked"}
-                    </span>
-                  </div>
-
-                  <div className="term-date-list">
-                    <div className="date-row">
-                      <span className="date-label">Term Duration:</span>
-                      <span className="date-value">{formatDateOnly(term.termStartDate)} → {formatDateOnly(term.termEndDate)}</span>
-                    </div>
-                    <div className="date-row">
-                      <span className="date-label">Teaching:</span>
-                      <span className="date-value">{formatDateOnly(term.teachingStartDate)} → {formatDateOnly(term.teachingEndDate)}</span>
-                    </div>
-                    <div className="date-row">
-                      <span className="date-label">Registration Window:</span>
-                      <span className="date-value">{formatDateTime(term.registrationStartDate)} → {formatDateTime(term.registrationEndDate)}</span>
-                    </div>
-                    <div className="date-row">
-                      <span className="date-label">Advising Start:</span>
-                      <span className="date-value">{term.advisingStartDate ? formatDateTime(term.advisingStartDate) : "Not set"}</span>
-                    </div>
-                    <div className="date-row highlight-row">
-                      <span className="date-label">Advising Deadline:</span>
-                      <span className="date-value date-deadline">{formatDateTime(term.advisingDeadline)}</span>
-                    </div>
-                    <div className="date-row highlight-row">
-                      <span className="date-label">Schedule Swap Deadline:</span>
-                      <span className="date-value date-deadline">{formatDateTime(term.wholeScheduleSwapDeadline)}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="advisor-plans-table-wrap" role="group" aria-label="Academic terms table" tabIndex={0}>
+            <table className="advisor-plans-table advisor-directory-table advising-table academic-terms-table" aria-labelledby="advisor-directory-heading">
+              <thead>
+                <tr>
+                  <th scope="col">Academic term</th>
+                  <th scope="col">Term dates</th>
+                  <th scope="col">Teaching dates</th>
+                  <th scope="col">Registration</th>
+                  <th scope="col">Advising</th>
+                  <th scope="col">Schedule swap</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {terms.map((term) => {
+                  const { registration, advising, wholeScheduleSwap } = term.deadlineStatus || {};
+                  const termName = `${term.season} ${term.academicYear}`;
+                  return (
+                    <tr key={term._id}>
+                      <td>
+                        <strong>{term.academicYear}</strong>
+                        <span className="cell-secondary">{term.season}</span>
+                      </td>
+                      <td>
+                        {formatDateOnly(term.termStartDate)}
+                        <span className="cell-secondary">to {formatDateOnly(term.termEndDate)}</span>
+                      </td>
+                      <td>
+                        {formatDateOnly(term.teachingStartDate)}
+                        <span className="cell-secondary">to {formatDateOnly(term.teachingEndDate)}</span>
+                      </td>
+                      <td>
+                        <DeadlineStatus isOpen={registration?.isOpen}>
+                          {registration?.isOpen ? "Open" : registration?.isPassed ? "Closed" : "Upcoming"}
+                        </DeadlineStatus>
+                        <span className="cell-secondary">Start {formatDateTime(term.registrationStartDate)}</span>
+                        <span className="cell-secondary">Deadline {formatDateTime(term.registrationEndDate)}</span>
+                      </td>
+                      <td>
+                        <DeadlineStatus isOpen={advising?.isOpen}>
+                          {advising?.isOpen ? "Active" : advising?.isPassed ? "Closed" : "Upcoming"}
+                        </DeadlineStatus>
+                        <span className="cell-secondary">Start {term.advisingStartDate ? formatDateTime(term.advisingStartDate) : "Not set"}</span>
+                        <span className="cell-secondary">Deadline {formatDateTime(term.advisingDeadline)}</span>
+                      </td>
+                      <td>
+                        <DeadlineStatus isOpen={wholeScheduleSwap?.isOpen}>
+                          {wholeScheduleSwap?.isOpen ? "Allowed" : "Blocked"}
+                        </DeadlineStatus>
+                        <span className="cell-secondary">Deadline {formatDateTime(term.wholeScheduleSwapDeadline)}</span>
+                      </td>
+                      <td>
+                        <div className="term-actions">
+                          <button type="button" className="edit-btn" onClick={() => startEdit(term)}>
+                            Edit Dates
+                          </button>
+                          <button type="button" className="delete-btn" aria-label={`Delete ${termName}`}
+                            onClick={() => setDeleteConfirmation({ termId: term._id, termName })}>
+                            <span aria-hidden="true">✕</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
-      </section>
+      </AdvisingDirectoryLayout>
     </div>
   );
 }

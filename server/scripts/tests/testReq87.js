@@ -5,6 +5,7 @@ const Course = require("../../src/models/Course");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const Student = require("../../src/models/Student");
 const User = require("../../src/models/User");
+const GraduationPlan = require("../../src/models/GraduationPlan");
 const { decideExtraHoursRequest } = require("../../src/services/coordinatorExtraHoursService");
 const {
   validateExtraHoursDecisionBody,
@@ -62,13 +63,14 @@ const leanQuery = (value) => ({
   async lean() { return value; },
 });
 
-const withMocks = async ({ request = makeRequest(), student = { studentId: "70-71577", studentType: "ADVISING", academicStanding: "GOOD_ACADEMIC_STANDING" } } = {}, run) => {
+const withMocks = async ({ request = makeRequest(), student = { _id: ids.student, studentId: "70-71577", studentType: "ADVISING", academicStanding: "GOOD_ACADEMIC_STANDING" } } = {}, run) => {
   const originals = {
     userFindById: User.findById,
     studentFindById: Student.findById,
     advisorFindById: Advisor.findById,
     termFindById: AcademicTerm.findById,
     courseFind: Course.find,
+    graduationPlanFind: GraduationPlan.find,
     requestStartSession: ExtraHoursRequest.startSession,
     requestFindById: ExtraHoursRequest.findById,
     requestFindOneAndUpdate: ExtraHoursRequest.findOneAndUpdate,
@@ -89,6 +91,10 @@ const withMocks = async ({ request = makeRequest(), student = { studentId: "70-7
       session() { return this; },
       async lean() { return [{ _id: ids.course }]; },
     });
+    GraduationPlan.find = () => ({
+      populate() { return this; }, session() { return this; },
+      async lean() { return [{ terms: [{ academicTerm: { termEndDate: new Date(Date.now() + 180 * 86400000) } }] }]; },
+    });
     ExtraHoursRequest.startSession = async () => session;
     ExtraHoursRequest.findById = () => thenableQuery(request);
     ExtraHoursRequest.findOneAndUpdate = async (filter, update, options) => {
@@ -104,6 +110,7 @@ const withMocks = async ({ request = makeRequest(), student = { studentId: "70-7
     Advisor.findById = originals.advisorFindById;
     AcademicTerm.findById = originals.termFindById;
     Course.find = originals.courseFind;
+    GraduationPlan.find = originals.graduationPlanFind;
     ExtraHoursRequest.startSession = originals.requestStartSession;
     ExtraHoursRequest.findById = originals.requestFindById;
     ExtraHoursRequest.findOneAndUpdate = originals.requestFindOneAndUpdate;

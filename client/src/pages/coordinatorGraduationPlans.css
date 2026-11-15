@@ -462,3 +462,263 @@
     grid-template-rows: auto 1fr;
   }
 }
+
+.coordinator-removal-heading-fill h1 {
+  grid-area: title;
+  margin: 0;
+  text-align: center;
+  color: var(--ui-text);
+  font-size: clamp(1rem, 2vw, 1.6rem);
+  line-height: 1.2;
+}
+
+.coordinator-removal-page .coordinator-removal-count {
+  grid-area: count;
+  align-self: start;
+  justify-self: end;
+  margin: 0;
+  text-align: end;
+}
+
+.coordinator-removal-page .coordinator-plan-list .removal-request-table {
+  min-width: 1100px;
+}
+
+.coordinator-removal-page .removal-request-table th {
+  background: linear-gradient(var(--ui-accent-soft), var(--ui-accent-soft)), var(--ui-panel-raised);
+}
+
+.coordinator-removal-page .removal-request-table th:nth-child(4) {
+  width: 23%;
+}
+
+.coordinator-removal-page .removal-request-table th:last-child {
+  width: 110px;
+}
+
+.coordinator-removal-page .removal-request-table td {
+  overflow-wrap: anywhere;
+}
+
+.coordinator-removal-page .removal-request-table .cell-secondary {
+  display: block;
+}
+
+.coordinator-removal-page .advisor-plan-view-button {
+  background: var(--ui-panel-raised);
+  cursor: pointer;
+}
+
+.coordinator-removal-page .advisor-plan-view-button:hover {
+  background: var(--ui-accent-soft);
+}
+
+.coordinator-removal-page .removal-request-details {
+  --removal-divider: #d8e6e8;
+  --removal-accent: #087f90;
+  --ui-text: #192f37;
+  --ui-soft: #36545d;
+  --ui-muted: #536d75;
+  --muted: var(--ui-muted);
+  width: min(880px, 100%);
+  max-height: calc(100dvh - 40px);
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--removal-accent);
+  border-radius: 26px;
+  background: linear-gradient(#fff, #f5f9fa);
+  color: var(--ui-text);
+}
+
+.coordinator-removal-page .removal-request-details .panel-header {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.coordinator-removal-page .removal-request-details .panel-title {
+  color: var(--ui-text);
+  font-size: clamp(1.2rem, 2.8vw, 1.65rem);
+}
+
+.coordinator-removal-page .removal-request-details .removal-detail-close {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--removal-divider);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--removal-accent);
+}
+
+.coordinator-removal-page .removal-detail-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: clamp(24px, 4vw, 40px) 22px;
+}
+
+.coordinator-removal-page .removal-detail-group {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.coordinator-removal-page .removal-detail-group:first-child {
+  padding-inline-end: 22px;
+}
+
+.coordinator-removal-page .removal-detail-group + .removal-detail-group {
+  padding-inline-start: 22px;
+  border-inline-start: 1px solid var(--removal-divider);
+}
+
+.coordinator-removal-page .removal-detail-group h3 {
+  margin: 0;
+  color: #000;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+  font-weight: 750;
+}
+
+.coordinator-removal-page .removal-detail-group .removal-details-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 16px 0 0;
+}
+
+.coordinator-removal-page .removal-request-details .removal-details-grid dt {
+  color: var(--removal-accent);
+}
+
+.coordinator-removal-page .removal-saved-decision,
+.coordinator-removal-page .removal-request-details .removal-decision-form {
+  min-width: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--removal-divider);
+}
+
+@media (max-width: 560px) {
+  .coordinator-removal-page .removal-detail-groups {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .coordinator-removal-page .removal-detail-group:first-child {
+    padding-inline-end: 0;
+  }
+
+  .coordinator-removal-page .removal-detail-group + .removal-detail-group {
+    padding: 18px 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid var(--removal-divider);
+  }
+}
+
+.coordinator-removal-heading-fill {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: ". title count";
+  align-items: center;
+  gap: 4px 16px;
+  min-width: 0;
+  padding: 10px clamp(12px, 1.5vw, 24px);
+  border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0;
+  background: var(--ui-panel);
+}
+
+.coordinator-removal-page .advisor-plans-table-wrap {
+  scrollbar-width: none;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .coordinator-removal-page .advisor-plans-table-wrap {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-track,
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-track:vertical {
+    margin-top: var(--plan-row-height);
+  }
+
+  .coordinator-removal-page .advisor-plans-table-wrap::-webkit-scrollbar-thumb {
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ui-accent) 80%, var(--ui-panel-raised)) padding-box;
+  }
+}
+
+.coordinator-removal-page .removal-attempt-list {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.coordinator-removal-page .removal-attempt-list li {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--removal-accent);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.coordinator-removal-page .removal-attempt-list .detail-list-name {
+  color: var(--ui-text);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.coordinator-removal-page .removal-attempt-list .detail-list-meta {
+  color: var(--ui-muted);
+  font: inherit;
+  font-size: .82em;
+  line-height: 1.4;
+}
+
+.coordinator-removal-page .removal-detail-reason-label {
+  font-size: .875rem;
+  font-weight: 550;
+}
+
+.coordinator-removal-page .removal-detail-reason-note {
+  font-size: .8rem;
+}
+
+.coordinator-removal-page .removal-detail-course-code {
+  font-size: 1em;
+}
+
+.coordinator-removal-page .removal-detail-course-name {
+  font-size: .75rem;
+}
+
+.coordinator-removal-page .coordinator-plan-list {
+  padding-top: 0;
+}
+
+@media (max-width: 700px) {
+  .coordinator-removal-heading-fill {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "count" "title";
+  }
+}

@@ -16,6 +16,7 @@ const { findProcessingBlockers, findValidationIssues } = require("./advisingSche
 const { buildCurriculumWarnings, mapOfferingGroup } = require("./courseOfferingService");
 const { bachelorProjectTakenInTerm, evaluateBachelorEligibility } = require("./bachelorProjectService");
 const { overlaps, timeToMinutes } = require("../utils/timetable");
+const { notifyStudentOnAdvisingReview, notifyAssignedAdvisorOnScheduleChange } = require("./notificationService");
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const COMPONENTS = [
@@ -225,10 +226,13 @@ const markAdvisingScheduleReady = async (viewer, studentId, input = {}) => {
   if (!Number.isSafeInteger(version + 1)) throw httpError(409, "The schedule version has reached its supported limit.");
   const session = await mongoose.startSession();
   let ready;
+  let student;
+  let term;
   try {
     await session.withTransaction(async () => {
       const context = await loadContext(viewer, studentId, academicTerm, session);
-      const { staff, student, schedule, term } = context;
+      const { staff, schedule } = context;
+      ({ student, term } = context);
       if (!schedule) throw httpError(404, "This student has no advising schedule for the current term.");
       if (schedule.status !== "DRAFT") throw httpError(409, "Only an open advising draft can be marked Ready for Student Review.");
       if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload it before marking it ready for review.");
@@ -258,6 +262,25 @@ const markAdvisingScheduleReady = async (viewer, studentId, input = {}) => {
   } finally {
     await session.endSession();
   }
+
+  if (ready && student) {
+    try {
+      await notifyStudentOnAdvisingReview({
+        studentObjectId: student._id,
+        studentUserId: student.user,
+        studentId: student.studentId,
+        termSeason: term.season,
+        scheduleId: ready._id,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify student on advising review:", notifErr);
+    }
+  }
+
+  if (ready && student) await notifyAssignedAdvisorOnScheduleChange({ actorUserId: viewer.id,
+    studentObjectId: student._id, scheduleId: ready._id, type: "ADVISEE_SCHEDULE_READY",
+    title: "Advisee schedule ready for review", message: `The schedule for student ${student.studentId} is ready for student review.` });
+
   return { message: "The schedule is Ready for Student Review. The student can view it and request slot changes before processing.",
     schedule: scheduleSummary(ready) };
 };

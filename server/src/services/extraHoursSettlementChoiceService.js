@@ -4,6 +4,8 @@ const Installment = require("../models/Installment");
 const Student = require("../models/Student");
 const User = require("../models/User");
 const mongoose = require("mongoose");
+const { notifyStudentOnDeferredCharge, notifyRequestAdvisor } = require("./notificationService");
+const { assignPendingDeferredCharges } = require("./deferredChargeInstallmentService");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -138,6 +140,9 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
     throw httpError(400, "Choose to pay now or add the amount to the next university installment.");
   }
 
+  const previous = await ExtraHoursRequest.findOne({ _id: requestId, student: student._id,
+    requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: "AWAITING_PAYMENT_CHOICE" })
+    .select("settlementIntent").lean();
   const updated = await ExtraHoursRequest.findOneAndUpdate(
     {
       _id: requestId,
@@ -153,7 +158,14 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
     .populate("requestedItems.course", "code name")
     .lean();
 
-  if (updated) return toChoiceRequest(updated);
+  if (updated) {
+    if (previous?.settlementIntent !== settlementIntent) {
+      await notifyRequestAdvisor({ actorUserId: viewer.id, requestId,
+        type: "EXTRA_HOURS_SETTLEMENT_CHOSEN", title: "Extra-hours settlement selected",
+        message: `The student selected ${settlementIntent === "PAY_NOW" ? "pay now" : "the next installment"} for the approved request.` });
+    }
+    return toChoiceRequest(updated);
+  }
 
   const ownedRequest = await ExtraHoursRequest.exists({ _id: requestId, student: student._id });
   if (!ownedRequest) throw httpError(404, "Extra-hours request not found.");
@@ -167,9 +179,11 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
 
   const session = await mongoose.startSession();
   let result;
+  let studentObjectId = null;
   try {
     await session.withTransaction(async () => {
       const student = await getActiveAdvisingStudent(viewer, session);
+      studentObjectId = student._id;
       const request = await ExtraHoursRequest.findOne({ _id: requestId, student: student._id }).session(session);
       if (!request) throw httpError(404, "Extra-hours request not found.");
       if (request.requestStatus !== "OPEN" || request.decisionStatus !== "APPROVED" ||
@@ -196,7 +210,6 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
       const now = new Date();
       const installment = await Installment.findOne({ student: student._id, dueDate: { $gt: now } })
         .sort({ dueDate: 1, _id: 1 }).session(session);
-      if (!installment) throw httpError(409, "No upcoming university installment is available for this deferred charge.");
 
       const financialRecord = new FinancialRecord({
         student: student._id,
@@ -204,20 +217,22 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
         recordType: "DEFERRED_CHARGE",
         amount,
         settlementOption: "DEFERRED",
-        deferredChargeReference: installment.reference,
+        ...(installment ? { deferredChargeReference: installment.reference } : {}),
         status: "OUTSTANDING",
         relevantDate: now,
         createdBy: viewer.id,
       });
       await financialRecord.save({ session });
 
-      installment.deferredCharges.push({
-        financialRecord: financialRecord._id,
-        extraHoursRequest: request._id,
-        amount,
-        addedAt: now,
-      });
-      await installment.save({ session });
+      if (installment) {
+        installment.deferredCharges.push({
+          financialRecord: financialRecord._id,
+          extraHoursRequest: request._id,
+          amount,
+          addedAt: now,
+        });
+        await installment.save({ session });
+      }
 
       const updated = await ExtraHoursRequest.updateOne({
         _id: request._id,
@@ -231,7 +246,7 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
           settlementStatus: "DEFERRED_TO_NEXT_INSTALLMENT",
           settlementOption: "DEFERRED",
           deferredCharge: {
-            installmentReference: installment.reference,
+            ...(installment ? { installmentReference: installment.reference } : {}),
             amount,
             confirmedAt: now,
             status: "OUTSTANDING",
@@ -247,15 +262,57 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
         requestId: String(request._id),
         status: "DEFERRED_TO_NEXT_INSTALLMENT",
         amount,
-        installment: { reference: installment.reference, dueDate: installment.dueDate, totalAmount: installment.totalAmount },
+        installment: installment
+          ? { reference: installment.reference, dueDate: installment.dueDate, totalAmount: installment.totalAmount }
+          : null,
+        pendingInstallmentAssignment: !installment,
         confirmedAt: now,
         financialRecordId: String(financialRecord._id),
       };
     });
-    return result;
   } finally {
     await session.endSession();
   }
+
+  // An installment could be created while confirmation is committing. Recheck
+  // after commit so the charge is linked even if its creation hook raced us.
+  if (result && !result.installment) {
+    try {
+      const installment = await assignPendingDeferredCharges(studentObjectId);
+      if (installment) {
+        result.installment = {
+          reference: installment.reference,
+          dueDate: installment.dueDate,
+          totalAmount: installment.totalAmount,
+        };
+        result.pendingInstallmentAssignment = false;
+      }
+    } catch (error) {
+      console.error("Unable to attach the confirmed deferred charge to the next installment:", error);
+    }
+  }
+
+  if (result && result.status === "DEFERRED_TO_NEXT_INSTALLMENT") {
+    try {
+      const student = await Student.findById(studentObjectId).select("studentId user").lean();
+      await notifyStudentOnDeferredCharge({
+        studentObjectId,
+        studentUserId: student?.user,
+        studentId: student?.studentId,
+        amount: result.amount,
+        deferredChargeReference: result.installment?.reference,
+        recordId: result.financialRecordId,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify student on deferred charge:", notifErr);
+    }
+  }
+
+  if (result) await notifyRequestAdvisor({ actorUserId: viewer.id, requestId: result.requestId,
+    type: "EXTRA_HOURS_DEFERRED", title: "Extra-hours charge deferred",
+    message: "The student confirmed the approved extra-hours charge for the next installment." });
+
+  return result;
 };
 
 module.exports = {

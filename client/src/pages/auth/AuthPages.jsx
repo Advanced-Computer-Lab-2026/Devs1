@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   getApiErrorMessage,
@@ -7,10 +7,64 @@ import {
 } from "../../api/authApi";
 import { useAuth } from "../../context/useAuth";
 import BrandMark from "../../components/BrandMark";
+import HistoryBackLink from "../../components/HistoryBackLink";
+import loginLogo from "../../assets/login-logo.png";
+import "./login.css";
 
-function AuthLayout({ children, title, description }) {
+const loginPhrases = [
+  "Plan.",
+  "Stay focused.",
+  "Track your progress.",
+  "Stay organized.",
+  "Excel.",
+];
+
+function AuthLayout({ children, title, description, backTo, login = false }) {
+  const visualRef = useRef(null);
+
+  useEffect(() => {
+    const background = visualRef.current;
+    if (!background) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const randomGlowTransform = () => {
+      const x = Math.random() * 36 - 18;
+      const y = Math.random() * 26 - 13;
+      const angle = Math.random() * 42 - 21;
+      const scale = 0.9 + Math.random() * 0.22;
+      return `translate(${x}%, ${y}%) rotate(${angle}deg) scale(${scale})`;
+    };
+    const moveGlow = () => {
+      if (reducedMotion.matches) return;
+      background.style.setProperty("--login-teal-transform", randomGlowTransform());
+      background.style.setProperty("--login-blue-transform", randomGlowTransform());
+    };
+
+    const firstMove = window.setTimeout(moveGlow, 100);
+    const drift = window.setInterval(moveGlow, 5000);
+    return () => {
+      window.clearTimeout(firstMove);
+      window.clearInterval(drift);
+      background.style.removeProperty("--login-teal-transform");
+      background.style.removeProperty("--login-blue-transform");
+    };
+  }, [login]);
+
   return (
-    <main className="auth-shell">
+    <main className={login ? "auth-shell login-shell" : "auth-shell"}>
+      {login ? (
+        <section ref={visualRef} className="login-visual" aria-label="University Schedule Management System">
+          <img className="login-panel-logo" src={loginLogo} alt="1DEVS" />
+          <div className="login-visual-copy" aria-hidden="true">
+            <p>Make progress.</p>
+            <div className="login-phrases">
+              {loginPhrases.map((phrase, index) => (
+                <span key={phrase} style={{ animationDelay: `${index * 3}s` }}>{phrase}</span>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : (
       <section className="auth-visual" aria-label="University Schedule Management System">
         <div className="visual-topline"><BrandMark /><span>University Schedule<br />Management System</span></div>
         <div className="visual-copy">
@@ -26,8 +80,10 @@ function AuthLayout({ children, title, description }) {
         </div>
         <div className="visual-footer">Secure access for every GUC account</div>
       </section>
+      )}
 
       <section className="auth-area">
+        {backTo ? <HistoryBackLink className="page-back-button auth-page-back" to={backTo}>← Back</HistoryBackLink> : null}
         <div className="auth-card">
           <div className="mobile-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div>
           <h2>{title}</h2>
@@ -76,6 +132,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout
+      login
       title="Welcome back."
       description="Sign in with your GUC credentials to continue."
     >
@@ -113,14 +170,13 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Reset access." description="We will send a one-time code to your GUC email.">
+    <AuthLayout title="Reset access." description="We will send a one-time code to your GUC email." backTo="/login">
       <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="reset-email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="reset-email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} required />
         <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
-      <Link className="text-link centered-link" to="/login">Back to login</Link>
     </AuthLayout>
   );
 }
@@ -154,7 +210,7 @@ export function ResetPasswordPage() {
 
   if (success) {
     return (
-      <AuthLayout title="You are all set." description="Your password has been updated successfully.">
+      <AuthLayout title="You are all set." description="Your password has been updated successfully." backTo="/login">
         <div className="success-panel"><span className="success-icon">✓</span><p>You can now sign in with your new password.</p></div>
         <button className="primary-button" type="button" onClick={() => navigate("/login", { replace: true, state: { message: "Password reset successful. You can now log in." } })}>Return to login <span aria-hidden="true">→</span></button>
       </AuthLayout>
@@ -162,7 +218,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password.">
+    <AuthLayout title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password." backTo="/login">
       <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="otp">One-time password <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="otp" name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" placeholder="000000" value={form.otp} onChange={update} required />
@@ -173,7 +229,6 @@ export function ResetPasswordPage() {
         <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
-      <Link className="text-link centered-link" to="/login">Back to login</Link>
     </AuthLayout>
   );
 }

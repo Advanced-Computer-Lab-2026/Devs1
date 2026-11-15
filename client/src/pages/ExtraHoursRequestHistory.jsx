@@ -6,6 +6,7 @@ import {
   withdrawExtraHoursRequest,
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./extraHoursRequestHistory.css";
 
@@ -67,8 +68,12 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
     setActionMessage(null);
     try {
       await withdrawExtraHoursRequest(studentId, request.requestId);
-      setActionMessage({ type: "success", text: "The pending request was withdrawn." });
-      await refreshHistory();
+      operationToast.success({ key: `extra-hours-withdraw-${request.requestId}`, title: "Extra-hours request withdrawn", description: "The pending request was withdrawn." });
+      try {
+        await refreshHistory();
+      } catch {
+        operationToast.warning({ key: `extra-hours-withdraw-${request.requestId}`, title: "Request withdrawn; history needs refresh", description: "Reload the page to see the latest request history." });
+      }
     } catch (error) {
       setActionMessage({
         type: "error",

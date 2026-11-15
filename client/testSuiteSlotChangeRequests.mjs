@@ -82,7 +82,15 @@ try {
       if (state.createMode === "closed") return reply(route, 403, { message: "Advising deadline has passed for this academic term.", code: "DEADLINE_PASSED" });
       return reply(route, 201, { message: "Slot-change request submitted successfully.", request: { id: "f".repeat(24), status: "PENDING" } });
     }
-    if (pathname === "/api/slot-change-requests") return reply(route, 200, { count: 1, requests: [listRow(state.rowStatus)], filterOptions: { advisors: [], courses: [], statuses: [] } });
+    if (pathname === "/api/slot-change-requests") return reply(route, 200, {
+      count: 1,
+      requests: [listRow(state.rowStatus)],
+      filterOptions: {
+        advisors: [{ id: "advisor-1", fullName: "Advisor One" }],
+        courses: [{ id: COURSE, code: "CSEN 501", name: "Databases" }],
+        statuses: [],
+      },
+    });
     if (pathname.endsWith("/comparison")) { state.comparisonCalls += 1; return reply(route, 200, comparison(state.fullGroupTwo)); }
     if (pathname.endsWith("/decide")) {
       const body = request.postDataJSON();
@@ -114,6 +122,7 @@ try {
   };
   const student = { id: "student", role: "STUDENT", studentType: "ADVISING", fullName: "Advising One" };
   const advisor = { id: "advisor", role: "ADVISOR", fullName: "Assigned Advisor" };
+  const coordinator = { id: "coordinator", role: "COORDINATOR", fullName: "Coordinator One" };
 
   // ---------------- Requirement 40 ----------------
   await check("student sees the request form and every assigned slot of the review-ready schedule", async () => {
@@ -145,9 +154,12 @@ try {
     assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), true);
   });
 
-  await check("note is optional and limited to 500 characters", async () => {
+  await check("note is optional and limited to 1000 characters, like the create route", async () => {
     await page.locator("#slot-change-slot").selectOption({ label: "CSEN 501 · Tutorial group 3" });
-    await page.locator("#slot-change-note").fill("x".repeat(501));
+    await page.locator("#slot-change-note").fill("x".repeat(1000));
+    await page.getByText("1000/1000").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), false);
+    await page.locator("#slot-change-note").fill("x".repeat(1001));
     await page.getByText("The note is too long.").waitFor();
     assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), true);
     await page.locator("#slot-change-note").fill("");
@@ -175,6 +187,29 @@ try {
   });
 
   // ---------------- Requirement 46 ----------------
+  await check("staff can open the filter panel and combine, clear, and close filters", async () => {
+    reset();
+    await enter(coordinator, "/advising/slot-change-requests");
+    await page.getByRole("button", { name: "Open filters" }).click();
+    const filters = page.getByRole("complementary", { name: "Filters" });
+    await filters.getByRole("searchbox").fill("61-00001");
+    await filters.getByRole("button", { name: "Search", exact: true }).click();
+    await filters.getByRole("button", { name: "PENDING" }).click();
+    await filters.getByLabel("Advisor").selectOption("advisor-1");
+    await filters.getByRole("combobox", { name: /Course/ }).selectOption("CSEN 501");
+    await filters.getByLabel("Submitted on").fill("2026-11-01");
+    assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {
+      search: "61-00001", status: "PENDING", advisor: "advisor-1", course: "CSEN 501", submissionDate: "2026-11-01",
+    });
+    await filters.getByRole("button", { name: "Clear search" }).click();
+    assert.equal(new URL(page.url()).searchParams.has("search"), false);
+    await filters.getByRole("button", { name: "Clear all filters" }).click();
+    assert.equal(new URL(page.url()).search, "");
+    await filters.getByRole("button", { name: "Close filters" }).click();
+    await filters.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Open filters" }).waitFor();
+  });
+
   await check("staff open a request's details from the filtered results", async () => {
     reset();
     await enter(advisor, "/advising/slot-change-requests?status=PENDING");
@@ -184,6 +219,21 @@ try {
       await dialog.getByText(text, { exact: false }).first().waitFor();
     }
     assert.match(page.url(), new RegExp(`status=PENDING.*request=${REQUEST_ID}`));
+    const compare = dialog.getByRole("button", { name: "Compare alternatives" });
+    await compare.click();
+    const comparisonDialog = page.getByRole("dialog", { name: "Slot comparison" });
+    await comparisonDialog.getByRole("rowheader", { name: "Current group 1" }).waitFor();
+    await page.keyboard.press("Escape");
+    await comparisonDialog.waitFor({ state: "detached" });
+    assert.match(page.url(), new RegExp(`request=${REQUEST_ID}`));
+    assert.equal(await compare.evaluate((button) => document.activeElement === button), true);
+    const closeDetails = dialog.getByRole("button", { name: "Close request details" });
+    await closeDetails.hover();
+    assert.equal(await closeDetails.evaluate((button) => getComputedStyle(button).color), "rgb(220, 38, 38)");
+    await closeDetails.click();
+    await dialog.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /Open details for 61-00001 CSEN 501 LECTURE/ }).click();
+    await dialog.waitFor();
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
     assert.doesNotMatch(page.url(), /request=/);

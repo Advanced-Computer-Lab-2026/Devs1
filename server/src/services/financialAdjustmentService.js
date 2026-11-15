@@ -3,11 +3,13 @@ const FinancialRecord = require("../models/FinancialRecord");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Installment = require("../models/Installment");
 const Student = require("../models/Student");
+const Advisor = require("../models/Advisor");
 const Schedule = require("../models/Schedule");
 const WalletTransaction = require("../models/WalletTransaction");
 const { requireActiveFinancialStaff } = require("./financialRecordService");
 const { availableFinancialActions } = require("./financialAdjustmentRules");
 const { activatedExtraHoursByCourse } = require("./advisingStudentService");
+const { notifyStudentOnRefund, notifyCoordinatorsOnFinancialReversal, notifyAffectedUsers } = require("./notificationService");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
 const removeUnappliedAdditions = async (request, actorId, session) => {
@@ -53,11 +55,13 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
   }
   const session = await mongoose.startSession();
   let outcome;
+  let studentId = null;
   try {
     await session.withTransaction(async () => {
       await requireActiveFinancialStaff(viewer, session);
       const record = await FinancialRecord.findById(recordId).session(session).lean();
       if (!record) throw httpError(404, "Financial record not found.");
+      studentId = record.student;
       const request = await ExtraHoursRequest.findById(record.extraHoursRequest).session(session).lean();
       if (!availableFinancialActions(record, request).includes(action)) {
         throw httpError(409, "This record is already adjusted or its settlement details do not support this action.");
@@ -87,35 +91,92 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
           description: `Extra-hours refund: ${reason.trim()}`, transactionDate: now });
         await transaction.save({ session });
       } else {
-        const installment = await Installment.findOne({
-          student: student._id,
-          reference: record.deferredChargeReference,
-          "deferredCharges.financialRecord": record._id,
-        }).session(session);
-        if (!installment) {
-          throw httpError(409, "The outstanding deferred charge is not linked to its installment and cannot be cancelled safely.");
+        if (record.deferredChargeReference) {
+          const installment = await Installment.findOne({
+            student: student._id,
+            reference: record.deferredChargeReference,
+            "deferredCharges.financialRecord": record._id,
+          }).session(session);
+          if (!installment) {
+            throw httpError(409, "The outstanding deferred charge is not linked to its installment and cannot be cancelled safely.");
+          }
+          const linkedIndex = installment.deferredCharges.findIndex((charge) =>
+            String(charge.financialRecord) === String(record._id));
+          const linkedCharge = installment.deferredCharges[linkedIndex];
+          if (!linkedCharge || String(linkedCharge.extraHoursRequest) !== String(request._id) || linkedCharge.amount !== record.amount) {
+            throw httpError(409, "The installment entry does not match this deferred financial record.");
+          }
+          installment.deferredCharges.splice(linkedIndex, 1);
+          await installment.save({ session });
+        } else if (await Installment.exists({ student: student._id,
+          "deferredCharges.financialRecord": record._id }).session(session)) {
+          throw httpError(409, "The deferred charge is linked to an installment but has no matching installment reference.");
         }
-        const linkedIndex = installment.deferredCharges.findIndex((charge) =>
-          String(charge.financialRecord) === String(record._id));
-        const linkedCharge = installment.deferredCharges[linkedIndex];
-        if (!linkedCharge || String(linkedCharge.extraHoursRequest) !== String(request._id) || linkedCharge.amount !== record.amount) {
-          throw httpError(409, "The installment entry does not match this deferred financial record.");
-        }
-        installment.deferredCharges.splice(linkedIndex, 1);
-        await installment.save({ session });
       }
       const audit = new FinancialRecord({ student: student._id, extraHoursRequest: request._id,
         recordType: refund ? "REFUND" : "REVERSAL", amount: record.amount, settlementOption: refund ? "WALLET" : "DEFERRED",
-        status, transactionReference: reference, ...(!refund ? { deferredChargeReference: record.deferredChargeReference } : {}),
+        status, transactionReference: reference,
+        ...(!refund && record.deferredChargeReference ? { deferredChargeReference: record.deferredChargeReference } : {}),
         relevantDate: now, reversedFrom: record._id, reversalReason: reason.trim(), createdBy: viewer.id });
       await audit.save({ session });
       const removedCourseIds = await removeUnappliedAdditions(request, viewer.id, session);
       outcome = { recordId: String(record._id), adjustmentId: String(audit._id), status, amount: record.amount,
         walletBalance: balance, removedCourseIds,
-        message: refund ? "The charge was refunded to the student's wallet." : "The unpaid deferred charge was removed from the next installment." };
+        message: refund ? "The charge was refunded to the student's wallet."
+          : record.deferredChargeReference
+            ? "The unpaid deferred charge was removed from the next installment."
+            : "The unassigned deferred charge was removed before the next installment was created." };
     });
-    return outcome;
-  } finally { await session.endSession(); }
+  } finally {
+    await session.endSession();
+  }
+
+  // Requirement 117: Student receives notification on refund
+  if (outcome && action === "REFUND" && studentId) {
+    try {
+      await notifyStudentOnRefund({
+        studentObjectId: studentId,
+        amount: outcome.amount,
+        recordId: outcome.adjustmentId,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify student on refund:", notifErr);
+    }
+  }
+
+  // Requirement 120: Coordinator receives notification on financial reversal / refund
+  if (outcome && studentId) {
+    try {
+      const studentDoc = await Student.findById(studentId).populate("user", "fullName").lean();
+      await notifyCoordinatorsOnFinancialReversal({
+        studentId: studentDoc?.studentId || "Student",
+        studentName: studentDoc?.user?.fullName,
+        recordId: outcome.adjustmentId || outcome.recordId,
+      });
+    } catch (coordErr) {
+      console.error("Failed to notify coordinators on financial reversal:", coordErr);
+    }
+  }
+
+  if (outcome && studentId) {
+    try {
+      const [student, record] = await Promise.all([
+        Student.findById(studentId).select("user").lean(),
+        FinancialRecord.findById(recordId).select("extraHoursRequest").lean(),
+      ]);
+      const request = record ? await ExtraHoursRequest.findById(record.extraHoursRequest).select("requestingAdvisor").lean() : null;
+      const advisor = request ? await Advisor.findById(request.requestingAdvisor).select("user").lean() : null;
+      await notifyAffectedUsers({ actorUserId: viewer.id,
+        recipientUserIds: [advisor?.user, ...(action === "CANCEL_DEFERRED" ? [student?.user] : [])],
+        type: action === "REFUND" ? "EXTRA_HOURS_REFUNDED_ADVISOR" : "DEFERRED_CHARGE_CANCELLED",
+        title: action === "REFUND" ? "Extra-hours charge refunded" : "Deferred charge cancelled",
+        message: action === "REFUND" ? "An extra-hours charge was refunded to the student's wallet."
+          : "An unpaid extra-hours deferred charge was removed.",
+        relatedEntity: { entityType: "FinancialRecord", entityId: outcome.adjustmentId } });
+    } catch (error) { console.error("Failed to announce financial adjustment:", error); }
+  }
+
+  return outcome;
 };
 
 module.exports = { adjustFinancialRecord };

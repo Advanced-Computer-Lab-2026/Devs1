@@ -63,23 +63,28 @@ const getMyExtraHoursReceipt = async (viewer, requestId) => {
     const installmentReference = deferredData.installmentReference || deferredRecord.deferredChargeReference || null;
     const amountDue = deferredData.amount ?? deferredRecord.amount ?? request.totalCost;
     const confirmedAt = deferredData.confirmedAt || deferredRecord.relevantDate || null;
-    if (!installmentReference || !Number.isSafeInteger(amountDue) || amountDue <= 0 ||
+    if (!Number.isSafeInteger(amountDue) || amountDue <= 0 ||
         amountDue !== request.totalCost || !confirmedAt) {
-      throw httpError(409, "The deferred confirmation is missing its installment, amount due or confirmation date.");
+      throw httpError(409, "The deferred confirmation is missing its amount due or confirmation date.");
     }
     const installmentDocument = installmentReference
       ? await Installment.findOne({ student: profile._id, reference: installmentReference })
         .select("reference dueDate deferredCharges").lean()
       : null;
-    const linkedCharge = installmentDocument?.deferredCharges?.find((charge) =>
-      String(charge.extraHoursRequest) === String(request._id) && String(charge.financialRecord) === String(deferredRecord._id));
-    if (!installmentDocument || !linkedCharge) {
-      throw httpError(409, "The related installment does not contain this deferred charge.");
+    if (installmentReference) {
+      const linkedCharge = installmentDocument?.deferredCharges?.find((charge) =>
+        String(charge.extraHoursRequest) === String(request._id) && String(charge.financialRecord) === String(deferredRecord._id));
+      if (!installmentDocument || !linkedCharge) {
+        throw httpError(409, "The related installment does not contain this deferred charge.");
+      }
+      if (linkedCharge.amount !== amountDue) {
+        throw httpError(409, "The installment amount does not match the deferred financial record.");
+      }
     }
-    if (linkedCharge.amount !== amountDue || deferredRecord.amount !== amountDue) {
+    if (deferredRecord.amount !== amountDue) {
       throw httpError(409, "The installment amount does not match the deferred financial record.");
     }
-    if (Number.isNaN(new Date(installmentDocument.dueDate).getTime()) ||
+    if ((installmentDocument && Number.isNaN(new Date(installmentDocument.dueDate).getTime())) ||
         Number.isNaN(new Date(confirmedAt).getTime())) {
       throw httpError(409, "The related installment or confirmation date is incomplete.");
     }
@@ -89,10 +94,11 @@ const getMyExtraHoursReceipt = async (viewer, requestId) => {
       title: "Deferred-Payment Confirmation",
       amount: amountDue,
       amountDue,
-      installment: {
+      installment: installmentDocument ? {
         reference: installmentDocument.reference,
         dueDate: installmentDocument.dueDate,
-      },
+      } : null,
+      pendingInstallmentAssignment: !installmentDocument,
       confirmedAt,
       deferredChargeStatus: deferredData.status || deferredRecord.status,
       settlementOption: "DEFERRED",

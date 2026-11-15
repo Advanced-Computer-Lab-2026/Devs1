@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import HistoryBackLink from "../components/HistoryBackLink";
+import PageNavigationBar from "../components/PageNavigationBar";
+import { operationToast } from "../utils/operationToast";
 import {
   getCourses,
   createCourse,
@@ -7,6 +8,7 @@ import {
   deleteCourse,
 } from "../api/courseApi";
 import { useAuth } from "../context/useAuth";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import CourseImportModal from "./CourseImportModal";
 import "./courseCatalogue.css";
 
@@ -769,7 +771,7 @@ export default function CourseCataloguePage() {
   };
 
   const closeModal = () => {
-    setMessage({ text: `${isEditing ? "Edit" : "Creation"} cancelled.`, type: "error" });
+    setMessage({ text: "", type: "" });
     setIsCourseFormClosing(true);
     window.setTimeout(() => {
       setModalOpen(false);
@@ -865,10 +867,10 @@ export default function CourseCataloguePage() {
     try {
       if (isEditing) {
         await updateCourse(editingCourseId, payload);
-        setMessage({ text: `Course ${payload.code} updated successfully!`, type: "success" });
+        operationToast.success({ title: "Course updated", description: `Course ${payload.code} updated successfully.` });
       } else {
         await createCourse(payload);
-        setMessage({ text: `Course ${payload.code} added to catalogue!`, type: "success" });
+        operationToast.success({ title: "Course added", description: `Course ${payload.code} added to the catalogue.` });
       }
       setModalOpen(false);
       await fetchCourses();
@@ -894,7 +896,7 @@ export default function CourseCataloguePage() {
     setDeleteConfirmation(null);
     try {
       await deleteCourse(courseId);
-      setMessage({ text: `Course ${courseCode} deleted successfully.`, type: "success" });
+      operationToast.success({ title: "Course deleted", description: `Course ${courseCode} deleted successfully.` });
       await fetchCourses();
     } catch (err) {
       const errorMessage = err.response?.data?.message || "Failed to delete course.";
@@ -933,8 +935,8 @@ export default function CourseCataloguePage() {
     });
   }, [courses, typeFilter, majorFilter, semesterFilter, searchQuery]);
 
-  return (
-    <div className="course-catalogue-page">
+  const dialogs = (
+    <>
       <ErrorModal
         isOpen={errorModal.isOpen}
         title={errorModal.title}
@@ -950,40 +952,15 @@ export default function CourseCataloguePage() {
         onConfirm={handleDelete}
         onCancel={() => {
           setDeleteConfirmation(null);
-          setMessage({ text: "Deletion cancelled.", type: "error" });
+          setMessage({ text: "", type: "" });
         }}
       />
-
-      {/* Header Banner */}
-      <div className="catalogue-header-row">
-        <div>
-          <HistoryBackLink to="/home" className="back-link">← Back to Overview</HistoryBackLink>
-          <h1 className="catalogue-title">University Course Catalogue</h1>
-          <p className="catalogue-subtitle">
-            Explore and manage core subjects, electives, and humanities across faculties and majors.
-          </p>
-        </div>
-        {isAdmin && !modalOpen && (
-          <div className="catalogue-header-actions">
-            <button
-              type="button"
-              className="secondary-button import-course-header-btn"
-              onClick={() => setImportModalOpen(true)}
-            >
-              📥 Import CSV
-            </button>
-            <button type="button" className="primary-button add-course-header-btn" onClick={openAddModal}>
-              + Add New Course
-            </button>
-          </div>
-        )}
-      </div>
       <CourseImportModal
         isOpen={importModalOpen}
         onClose={() => setImportModalOpen(false)}
         onImported={() => {
           fetchCourses();
-          setMessage({ text: "Courses imported successfully.", type: "success" });
+          operationToast.success({ title: "Courses imported", description: "Courses imported successfully." });
         }}
       />
       <CourseFormModal
@@ -998,75 +975,191 @@ export default function CourseCataloguePage() {
         onSubmit={handleFormSubmit}
         submitting={submitting}
       />
+    </>
+  );
 
-      {message.text && (
-        <div className={`feedback feedback-${message.type}`} role="alert">
-          {message.text}
+  const feedback = message.text && (
+    <div className={`feedback feedback-${message.type}`} role="alert">
+      {message.text}
+    </div>
+  );
+
+  const filters = (
+    <section className={isAdmin ? "catalogue-directory-filters" : "catalogue-controls-card"}>
+      <div className="search-bar-wrap">
+        <span className="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></span>
+        <input
+          type="text"
+          placeholder="Search by course code or title (e.g., CSEN 501, Data Base)..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="search-input"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="clear-search-btn"
+            onClick={() => setSearchQuery("")}
+          >
+            ✕
+          </button>
+        )}
+      </div>
+
+      <div className="filter-bar">
+        <div className="type-tabs">
+          {["ALL", "CORE", "ELECTIVE", "HUMA"].map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`type-tab ${typeFilter === t ? "active" : ""}`}
+              onClick={() => setTypeFilter(t)}
+            >
+              {t === "ALL" ? "All Courses" : t === "HUMA" ? "Humanities" : t.charAt(0) + t.slice(1).toLowerCase() + "s"}
+            </button>
+          ))}
         </div>
-      )}
+
+        <div className="select-filters">
+          <select
+            value={majorFilter}
+            onChange={(e) => setMajorFilter(e.target.value)}
+            className="filter-select"
+          >
+            <option value="ALL">All Majors</option>
+            <option value="CS">Computer Science (CS)</option>
+            <option value="DMET">Media Engineering (DMET)</option>
+          </select>
+
+          <select
+            value={semesterFilter}
+            onChange={(e) => setSemesterFilter(e.target.value)}
+            className="filter-select"
+          >
+            <option value="ALL">All Semesters</option>
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((sem) => (
+              <option key={sem} value={sem}>
+                Semester {sem}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+    </section>
+  );
+
+  if (isAdmin) {
+    return (
+      <div className="course-catalogue-page admin-course-catalogue directory-body-scroll">
+        {dialogs}
+        <AdvisingDirectoryLayout
+          title="University Course Catalogue"
+          busy={loading}
+          headerStudentCount={loading ? "Loading…" : `Showing ${filteredCourses.length} of ${courses.length} courses`}
+          filters={filters}
+          filterAdjacentAction={
+            <>
+              <button type="button" className="page-back-button standard-template-create" aria-label="Import CSV"
+                title="Import CSV" onClick={() => setImportModalOpen(true)} disabled={modalOpen || importModalOpen}>
+                <span className="standard-template-create-label">Import CSV</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3v12m-4-4 4 4 4-4M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                </svg>
+              </button>
+              <button type="button" className="page-back-button standard-template-create" aria-label="Add New Course"
+                title="Add New Course" onClick={openAddModal} disabled={modalOpen || importModalOpen}>
+                <span className="standard-template-create-label">Add New Course</span><span aria-hidden="true">+</span>
+              </button>
+            </>
+          }
+        >
+          {feedback}
+          {loading ? (
+            <p className="admin-hint loading-indicator" role="status">Loading course catalogue…</p>
+          ) : filteredCourses.length === 0 ? (
+            <p className="admin-hint">No courses match your filter or search criteria.</p>
+          ) : (
+            <div className="advisor-plans-table-wrap" role="group" aria-label="Course catalogue table" tabIndex={0}>
+              <table className="advisor-plans-table advisor-directory-table advising-table" aria-labelledby="advisor-directory-heading">
+                <thead>
+                  <tr>
+                    <th scope="col">Course</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Credits / contact hours</th>
+                    <th scope="col">Faculty / majors</th>
+                    <th scope="col">Semester / seasons</th>
+                    <th scope="col">Prerequisites</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredCourses.map((course) => (
+                    <tr key={course._id}>
+                      <td><strong>{course.code}</strong><small>{course.name}</small></td>
+                      <td>{course.courseType}</td>
+                      <td>
+                        {course.creditHours} credits
+                        <small>Lec {course.lectureHours || 0}h · Tut {course.tutorialHours || 0}h · Lab {course.labHours || 0}h</small>
+                      </td>
+                      <td>{course.faculty || "—"}<small>{course.majors?.join(" / ") || "—"}</small></td>
+                      <td>
+                        {course.recommendedSemester || "—"}
+                        <small>{course.offeringSeasons?.map((season) => season.charAt(0) + season.slice(1).toLowerCase()).join(", ") || "—"}</small>
+                      </td>
+                      <td>
+                        {course.prerequisites?.length > 0 ? (
+                          <div className="prereq-chips-wrap">
+                            {course.prerequisites.map((prerequisite) => (
+                              <span key={prerequisite._id ?? prerequisite} className="prereq-chip">
+                                {typeof prerequisite === "string" ? prerequisite : prerequisite.code}
+                              </span>
+                            ))}
+                          </div>
+                        ) : "None"}
+                      </td>
+                      <td>
+                        <div className="catalogue-row-actions">
+                          <button type="button" className="edit-course-btn" onClick={() => openEditModal(course)}>Edit Details</button>
+                          <button type="button" className="delete-course-btn" aria-label={`Delete ${course.code}`}
+                            onClick={() => setDeleteConfirmation({ courseId: course._id, courseCode: course.code })}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 4v5m4-5v5" />
+                            </svg>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </AdvisingDirectoryLayout>
+      </div>
+    );
+  }
+
+  return (
+    <div className="course-catalogue-page">
+      <PageNavigationBar />
+      {dialogs}
+
+      {/* Header Banner */}
+      <div className="catalogue-header-row">
+        <div>
+          <h1 className="catalogue-title">University Course Catalogue</h1>
+          <p className="catalogue-subtitle">
+            Explore and manage core subjects, electives, and humanities across faculties and majors.
+          </p>
+        </div>
+      </div>
+
+      {feedback}
 
       {/* Search & Filter Controls */}
-      <section className="catalogue-controls-card">
-        <div className="search-bar-wrap">
-          <span className="search-icon" aria-hidden="true">🔍</span>
-          <input
-            type="text"
-            placeholder="Search by course code or title (e.g., CSEN 501, Data Base)..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="clear-search-btn"
-              onClick={() => setSearchQuery("")}
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        <div className="filter-bar">
-          <div className="type-tabs">
-            {["ALL", "CORE", "ELECTIVE", "HUMA"].map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`type-tab ${typeFilter === t ? "active" : ""}`}
-                onClick={() => setTypeFilter(t)}
-              >
-                {t === "ALL" ? "All Courses" : t === "HUMA" ? "Humanities" : t.charAt(0) + t.slice(1).toLowerCase() + "s"}
-              </button>
-            ))}
-          </div>
-
-          <div className="select-filters">
-            <select
-              value={majorFilter}
-              onChange={(e) => setMajorFilter(e.target.value)}
-              className="filter-select"
-            >
-              <option value="ALL">All Majors</option>
-              <option value="CS">Computer Science (CS)</option>
-              <option value="DMET">Media Engineering (DMET)</option>
-            </select>
-
-            <select
-              value={semesterFilter}
-              onChange={(e) => setSemesterFilter(e.target.value)}
-              className="filter-select"
-            >
-              <option value="ALL">All Semesters</option>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((sem) => (
-                <option key={sem} value={sem}>
-                  Semester {sem}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </section>
+      {filters}
 
       {/* Courses List */}
       <section className="catalogue-results-section">
@@ -1079,11 +1172,6 @@ export default function CourseCataloguePage() {
         ) : filteredCourses.length === 0 ? (
           <div className="empty-state">
             <p>No courses match your filter or search criteria.</p>
-            {isAdmin && (
-              <button type="button" className="primary-button create-first-btn" onClick={openAddModal}>
-                + Create Course
-              </button>
-            )}
           </div>
         ) : (
           <div className="courses-grid">
@@ -1159,29 +1247,6 @@ export default function CourseCataloguePage() {
                     )}
                   </div>
 
-                  {/* Admin Actions */}
-                  {isAdmin && (
-                    <div className="course-card-actions">
-                      <button
-                        type="button"
-                        className="edit-course-btn"
-                        onClick={() => openEditModal(course)}
-                      >
-                        Edit Details
-                      </button>
-                      <button
-                        type="button"
-                        className="delete-course-btn"
-                        onClick={() => setDeleteConfirmation({
-                          courseId: course._id,
-                          courseCode: course.code,
-                        })}
-                        title="Delete course"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
                 </div>
               );
             })}

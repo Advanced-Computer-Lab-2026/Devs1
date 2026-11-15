@@ -16,8 +16,11 @@ const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const FinancialRecord = require("../../src/models/FinancialRecord");
 const Installment = require("../../src/models/Installment");
 const WalletTransaction = require("../../src/models/WalletTransaction");
+const Notification = require("../../src/models/Notification");
 const { activatedExtraHoursByCourse } = require("../../src/services/advisingStudentService");
 const { findProcessingBlockers } = require("../../src/services/advisingScheduleProcessingService");
+const { availableFinancialActions } = require("../../src/services/financialAdjustmentRules");
+const { renderExtraHoursReceiptPdf } = require("../../src/services/extraHoursReceiptPdfService");
 const advisingRoutes = require("../../src/routes/advisingStudentRoutes");
 const coordinatorRoutes = require("../../src/routes/coordinatorRoutes");
 
@@ -44,14 +47,17 @@ const create = (Model, input) => new Model(input).save();
         email: `${username}${role === "STUDENT" ? "@student.guc.edu.eg" : "@guc.edu.eg"}`,
         passwordHash: "test-only-hash", role, accountStatus: "ACTIVE" });
     };
-    const [ownerUser, otherUser, advisorUser, coordinatorUser] = await Promise.all([
+    const [ownerUser, otherUser, uiOwnerUser, advisorUser, coordinatorUser] = await Promise.all([
       makeUser("STUDENT", "Deferred Owner"), makeUser("STUDENT", "Other Student"),
+      makeUser("STUDENT", "Unassigned Deferred UI Owner"),
       makeUser("ADVISOR", "Requesting Advisor"), makeUser("COORDINATOR", "Coordinator"),
     ]);
     const makeStudent = (user, studentId) => create(Student, { user: user._id, studentId, studentType: "ADVISING",
       faculty: "MET", major: "CS", currentSemester: 5, gpa: 2.2,
       academicStanding: "GOOD_ACADEMIC_STANDING", walletBalance: 5000 });
-    const [owner, other] = await Promise.all([makeStudent(ownerUser, "64-93001"), makeStudent(otherUser, "64-93002")]);
+    const [owner, other, uiOwner] = await Promise.all([
+      makeStudent(ownerUser, "64-93001"), makeStudent(otherUser, "64-93002"), makeStudent(uiOwnerUser, "64-93003"),
+    ]);
     const advisor = await create(Advisor, { user: advisorUser._id, advisingSystemStatus: "ACTIVE" });
     const now = new Date();
     const term = await create(AcademicTerm, {
@@ -116,15 +122,75 @@ const create = (Model, input) => new Model(input).save();
       assert.deepEqual((await findProcessingBlockers(owner, term)).map((blocker) => blocker.type), ["PAYMENT_CHOICE_PENDING"]);
     });
 
-    await check("deferred confirmation rejects wrong intent, another owner, wrong role and missing installment without writes", async () => {
+    await check("deferred confirmation rejects wrong intent, another owner and wrong role without writes", async () => {
       assert.equal((await call(otherUser, confirmPath(request._id), { method: "POST" })).status, 404);
       assert.equal((await call(advisorUser, confirmPath(request._id), { method: "POST" })).status, 403);
       assert.equal((await call(ownerUser, confirmPath("bad"), { method: "POST" })).status, 400);
       assert.equal((await call(otherUser, confirmPath(pendingPayNowRequest._id), { method: "POST" })).status, 409);
-      assert.equal((await call(otherUser, confirmPath(noInstallmentRequest._id), { method: "POST" })).status, 409);
       assert.equal(await FinancialRecord.countDocuments({ extraHoursRequest: request._id }), 0);
-      assert.equal(await FinancialRecord.countDocuments({ extraHoursRequest: noInstallmentRequest._id }), 0);
       assert.equal((await ExtraHoursRequest.findById(request._id)).settlementStatus, "AWAITING_PAYMENT_CHOICE");
+      assert.equal(await Notification.countDocuments({ relatedEntity: { entityType: "ExtraHoursRequest", entityId: request._id },
+        type: "EXTRA_HOURS_DEFERRED" }), 0);
+    });
+
+    await check("confirmation records an unassigned charge and the next created installment receives it", async () => {
+      const selected = await call(otherUser, choosePath(noInstallmentRequest._id), {
+        method: "PATCH", body: JSON.stringify({ settlementIntent: "NEXT_INSTALLMENT" }),
+      });
+      assert.equal(selected.status, 200);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_SETTLEMENT_CHOSEN", "relatedEntity.entityId": noInstallmentRequest._id }), 0);
+
+      const confirmed = await call(otherUser, confirmPath(noInstallmentRequest._id), { method: "POST" });
+      assert.equal(confirmed.status, 200, JSON.stringify(confirmed.data));
+      assert.equal(confirmed.data.deferredCharge.pendingInstallmentAssignment, true);
+      assert.equal(confirmed.data.deferredCharge.installment, null);
+      assert.equal(confirmed.data.deferredCharge.amount, 1600);
+      assert.equal(await Installment.countDocuments({ student: other._id }), 0);
+
+      const [saved, charge, receipt] = await Promise.all([
+        ExtraHoursRequest.findById(noInstallmentRequest._id).lean(),
+        FinancialRecord.findOne({ extraHoursRequest: noInstallmentRequest._id, recordType: "DEFERRED_CHARGE" }).lean(),
+        call(otherUser, `/api/advising-students/me/extra-hours-requests/${noInstallmentRequest._id}/receipt`),
+      ]);
+      assert.equal(saved.settlementStatus, "DEFERRED_TO_NEXT_INSTALLMENT");
+      assert.equal(saved.deferredCharge.status, "OUTSTANDING");
+      assert.equal(saved.deferredCharge.installmentReference, undefined);
+      assert.equal(charge.status, "OUTSTANDING");
+      assert.equal(charge.deferredChargeReference, undefined);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_DEFERRED", "relatedEntity.entityId": noInstallmentRequest._id }), 1);
+      assert.deepEqual(availableFinancialActions(charge, saved), ["CANCEL_DEFERRED"]);
+      const pendingGrant = activatedExtraHoursByCourse([saved], { hours: 20, probation: false, bachelorProject: false });
+      assert.equal(pendingGrant.get(String(course._id))[0].hours, 2);
+      assert.equal(receipt.status, 200);
+      assert.equal(receipt.data.receipt.pendingInstallmentAssignment, true);
+      assert.equal(receipt.data.receipt.installment, null);
+      const pendingReceiptPdf = await renderExtraHoursReceiptPdf(receipt.data.receipt);
+      assert.equal(pendingReceiptPdf.subarray(0, 4).toString(), "%PDF");
+
+      const upcoming = await create(Installment, {
+        student: other._id,
+        academicTerm: term._id,
+        reference: "INST-930-CREATED-LATER",
+        dueDate: new Date(now.getTime() + 30 * 86400000),
+        baseAmount: 8000,
+      });
+      const [linked, linkedCharge, linkedRequest, linkedReceipt] = await Promise.all([
+        Installment.findById(upcoming._id).lean(),
+        FinancialRecord.findById(charge._id).lean(),
+        ExtraHoursRequest.findById(noInstallmentRequest._id).lean(),
+        call(otherUser, `/api/advising-students/me/extra-hours-requests/${noInstallmentRequest._id}/receipt`),
+      ]);
+      assert.equal(linked.deferredCharges.length, 1);
+      assert.equal(linked.deferredCharges[0].amount, 1600);
+      assert.equal(linked.deferredChargeTotal, 1600);
+      assert.equal(linked.totalAmount, 9600);
+      assert.equal(linkedCharge.deferredChargeReference, upcoming.reference);
+      assert.equal(linkedRequest.deferredCharge.installmentReference, upcoming.reference);
+      assert.equal(linkedReceipt.status, 200);
+      assert.equal(linkedReceipt.data.receipt.installment.reference, upcoming.reference);
+      assert.equal((await call(otherUser, confirmPath(noInstallmentRequest._id), { method: "POST" })).status, 409);
     });
 
     await check("student confirms one outstanding charge on the nearest installment and activates the approved grant", async () => {
@@ -133,6 +199,8 @@ const create = (Model, input) => new Model(input).save();
       });
       assert.equal(selected.status, 200);
       assert.equal(selected.data.request.settlementStatus, "AWAITING_PAYMENT_CHOICE");
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_SETTLEMENT_CHOSEN", "relatedEntity.entityId": request._id }), 1);
       const response = await call(ownerUser, confirmPath(request._id), { method: "POST" });
       assert.equal(response.status, 200);
       assert.equal(response.data.deferredCharge.installment.reference, earliestInstallment.reference);
@@ -174,6 +242,8 @@ const create = (Model, input) => new Model(input).save();
         method: "POST", body: JSON.stringify({ method: "WALLET" }),
       })).status, 409);
       assert.equal(await FinancialRecord.countDocuments({ extraHoursRequest: request._id }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_DEFERRED", "relatedEntity.entityId": request._id }), 1);
     });
 
     await check("concurrent deferred confirmations settle once and keep the installment total consistent", async () => {
@@ -206,6 +276,10 @@ const create = (Model, input) => new Model(input).save();
       assert.equal(payment.data.payment.status, "PAID");
       assert.equal((await Student.findById(owner._id)).walletBalance, 3400);
       assert.equal(await FinancialRecord.countDocuments({ extraHoursRequest: payRequest._id, recordType: "CHARGE" }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id,
+        type: "EXTRA_HOURS_PAID", "relatedEntity.entityId": payRequest._id }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: ownerUser._id,
+        type: "EXTRA_HOURS_PAID", "relatedEntity.entityId": payRequest._id }), 0);
     });
 
     if (process.argv.includes("--ui")) {
@@ -213,10 +287,16 @@ const create = (Model, input) => new Model(input).save();
         decisionStatus: "APPROVED", decidedBy: coordinatorUser._id, decidedAt: now,
         decisionNote: "Approved for next-installment confirmation.", settlementStatus: "AWAITING_PAYMENT_CHOICE",
       });
+      const unassignedUiRequest = await makeRequest(uiOwner, {
+        decisionStatus: "APPROVED", decidedBy: coordinatorUser._id, decidedAt: now,
+        decisionNote: "Approved before the next installment was created.", settlementStatus: "AWAITING_PAYMENT_CHOICE",
+      });
       const { runDeferredSettlementUi } = await import(pathToFileURL(
         path.resolve(__dirname, "../../../client/testSuiteDeferredSettlement.mjs")
       ));
       await runDeferredSettlementUi({ baseUrl, user: ownerUser, token: token(ownerUser), requestId: String(uiRequest._id), check });
+      await runDeferredSettlementUi({ baseUrl, user: uiOwnerUser, token: token(uiOwnerUser),
+        requestId: String(unassignedUiRequest._id), pendingInstallmentAssignment: true, check });
     }
 
     console.log(`${passed} Req93 deferred-settlement checks passed.`);

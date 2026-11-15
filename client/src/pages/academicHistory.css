@@ -8,3 +8,107 @@
 .academic-history-page .detail-header {
   border-color: var(--ui-line);
 }
+
+.academic-history-student .advisor-plans-workspace,
+.academic-history-student .advisor-plans-board {
+  height: auto;
+  min-height: 100dvh;
+}
+
+.academic-history-student .coordinator-plan-list-layout {
+  grid-template-rows: auto;
+}
+
+.academic-history-student .academic-history-content {
+  padding: 2px 4px 10px;
+  overflow: visible;
+}
+
+.academic-history-student .academic-history-content .admin-panel {
+  flex: none;
+  margin: 0;
+}
+
+.academic-history-student .academic-history-content .admin-panel[hidden] {
+  display: none;
+}
+
+.academic-history-student #academic-history-summary .admin-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.academic-history-student .summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 14px;
+}
+
+.academic-history-student .summary-grid > div {
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel);
+  overflow-wrap: anywhere;
+}
+
+.academic-history-student .history-table {
+  display: table;
+  min-width: 44rem;
+  table-layout: auto;
+}
+
+.academic-history-student .history-table thead th {
+  width: auto;
+  white-space: nowrap;
+}
+
+.academic-history-student .history-table .mono {
+  white-space: nowrap;
+}
+
+.academic-history-student .history-table-scroll {
+  position: relative;
+  margin-top: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+}
+
+.academic-history-page .panel-header + .history-table-scroll .history-table {
+  margin-top: 18px;
+}
+
+.academic-history-student .panel-header + .history-table-scroll {
+  margin-top: 18px;
+}
+
+.academic-history-student .history-table-scroll .history-table,
+.academic-history-student .panel-header + .history-table-scroll .history-table {
+  margin-top: 0;
+}
+
+.academic-history-student .academic-history-header-actions .download-button {
+  cursor: pointer;
+}
+
+@media (max-width: 820px) {
+  .academic-history-student .academic-history-header-actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
+
+@media (max-width: 440px) {
+  .academic-history-student .academic-history-header-actions .pending-work-selection-width {
+    max-inline-size: 90px;
+  }
+
+  .academic-history-student .academic-history-header-actions .pending-work-selection-label {
+    max-inline-size: 90px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

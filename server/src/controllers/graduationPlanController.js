@@ -2,14 +2,12 @@ const {
   getMyAcceptedGraduationPlans,
   getGraduationPlanBuilder,
   saveGraduationPlan,
-  requestGraduationExitExam,
   getMyAdvisorGraduationPlans,
   getMyAdvisorSubmittedPlan,
   deleteMyDraftGraduationPlan,
   getCoordinatorGraduationPlans,
   getCoordinatorGraduationPlan,
   decideCoordinatorGraduationPlan,
-  decideCoordinatorGraduationExitExam,
 } = require("../services/graduationPlanService");
 
 // Requirement 114: only the authenticated student's accepted plan projection.
@@ -45,18 +43,6 @@ const saveBuilderPlan = async (req, res) => {
     if (!error.statusCode) console.error("Failed to save graduation plan:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to save the graduation plan.",
-    });
-  }
-};
-
-const createExitExamRequest = async (req, res) => {
-  try {
-    const request = await requestGraduationExitExam(req.user, req.params.studentId, req.validated.body);
-    res.status(201).json(request);
-  } catch (error) {
-    if (!error.statusCode) console.error("Failed to request graduation exit exam:", error);
-    res.status(error.statusCode || 500).json({
-      message: error.statusCode ? error.message : "Unable to submit the exit exam request.",
     });
   }
 };
@@ -133,28 +119,14 @@ const decideCoordinatorPlan = async (req, res) => {
   }
 };
 
-const decideCoordinatorExitExam = async (req, res) => {
-  res.set("Cache-Control", "no-store");
-  try {
-    res.status(200).json(await decideCoordinatorGraduationExitExam(req.user, req.params.planId, req.validated.body));
-  } catch (error) {
-    if (!error.statusCode) console.error("Failed to decide graduation plan exit exam:", error);
-    res.status(error.statusCode || 500).json({
-      message: error.statusCode ? error.message : "Unable to save the exit exam decision.",
-    });
-  }
-};
-
 module.exports = {
   listMyAcceptedGraduationPlans,
   getBuilder,
   saveBuilderPlan,
-  createExitExamRequest,
   listMyAdvisorPlans,
   getAdvisorPlanDetail,
   deleteDraft,
   listCoordinatorPlans,
   getCoordinatorPlan,
   decideCoordinatorPlan,
-  decideCoordinatorExitExam,
 };

@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyWallet } from "../api/advisingApi";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import "./advising.css";
+import "./coordinator.css";
 import "./wallet.css";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 
@@ -32,6 +34,7 @@ export default function WalletPage() {
   const [wallet, setWallet] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [summaryOpen, setSummaryOpen] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,121 +61,143 @@ export default function WalletPage() {
   const totals = wallet?.totals;
   const transactions = wallet?.transactions || [];
 
+  const summary = wallet ? (
+    <section className="stat-row" aria-label="Wallet summary">
+      <div className="stat-tile">
+        <p className="detail-label">Current balance</p>
+        <p className="detail-value">{formatCurrency(wallet.walletBalance)}</p>
+        <p className="detail-sub">Available for extra-hours payments</p>
+      </div>
+      <div className="stat-tile">
+        <p className="detail-label">Total refund credits</p>
+        <p className="detail-value">+ {formatCurrency(totals.totalCredits)}</p>
+        <p className="detail-sub">Credited from refunded requests</p>
+      </div>
+      <div className="stat-tile">
+        <p className="detail-label">Total payment debits</p>
+        <p className="detail-value">− {formatCurrency(totals.totalDebits)}</p>
+        <p className="detail-sub">Debited for approved extra hours</p>
+      </div>
+      <div className="stat-tile">
+        <p className="detail-label">Student</p>
+        <p className="detail-value">{student.fullName}</p>
+        <p className="detail-sub">
+          {student.studentId} · {student.major} · Semester {student.currentSemester}
+        </p>
+      </div>
+    </section>
+  ) : null;
+
   return (
     <div className="wallet-page">
-    <AppPageShell
-      eyebrow={student ? `STUDENT WALLET · ${student.studentId}` : "STUDENT WALLET"}
-      title="My wallet."
-      description="Review your current wallet balance, refund credits, and extra-hours payment debits."
-      backTo="/home"
-      backLabel="Home"
-      actions={<Link className="secondary-button" to="/my/payment-history">View payment history</Link>}
-    >
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading wallet...</p> : null}
-
-      {wallet ? (
-        <>
-          <section className="admin-panel">
-            <div className="detail-header summary-grid">
-              <div>
-                <p className="detail-label">Current balance</p>
-                <p className="detail-value">{formatCurrency(wallet.walletBalance)}</p>
-                <p className="detail-sub">Available for extra-hours payments</p>
-              </div>
-              <div>
-                <p className="detail-label">Total refund credits</p>
-                <p className="detail-value">+ {formatCurrency(totals.totalCredits)}</p>
-                <p className="detail-sub">Credited from refunded requests</p>
-              </div>
-              <div>
-                <p className="detail-label">Total payment debits</p>
-                <p className="detail-value">− {formatCurrency(totals.totalDebits)}</p>
-                <p className="detail-sub">Debited for approved extra hours</p>
-              </div>
-              <div>
-                <p className="detail-label">Student</p>
-                <p className="detail-value">{student.fullName}</p>
-                <p className="detail-sub">
-                  {student.studentId} · {student.major} · Semester {student.currentSemester}
-                </p>
-              </div>
+      <AdvisingDirectoryLayout
+        title="My Wallet"
+        busy={loading}
+        headerStudentCount={student && `${student.fullName} · ${student.studentId}`}
+        headerLeading={wallet && (
+          <button type="button" className="coordinator-directory-summary-toggle"
+            aria-expanded={summaryOpen} aria-controls="wallet-summary"
+            onClick={() => setSummaryOpen((open) => !open)}>
+            Summary
+            <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m5 5 14 14M9 19h10V9" />
+            </svg>
+          </button>
+        )}
+        headerSummary={wallet && (
+          <div className="coordinator-directory-summary-cards" id="wallet-summary" aria-hidden={!summaryOpen} inert={!summaryOpen}>
+            <div className="coordinator-directory-summary-clip">
+              <div className="coordinator-directory-summary-content">{summary}</div>
             </div>
-          </section>
+          </div>
+        )}
+        headerAction={(
+          <div className="pending-work-header-actions">
+            <Link className="page-back-button" to="/my/payment-history">View payment history</Link>
+          </div>
+        )}
+      >
+        <div className="wallet-content">
+          {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+          {loading ? <p className="admin-hint loading-indicator">Loading wallet...</p> : null}
 
-          <section className="admin-panel">
-            <div className="panel-header">
-              <h2 className="panel-title">Wallet transaction history</h2>
-              <span className="section-meta">
-                {totals.transactionCount} transaction{totals.transactionCount === 1 ? "" : "s"}
-              </span>
-            </div>
+          {wallet ? (
+            <section className="admin-panel">
+              <div className="panel-header">
+                <h2 className="panel-title">Wallet transaction history</h2>
+                <span className="section-meta">
+                  {totals.transactionCount} transaction{totals.transactionCount === 1 ? "" : "s"}
+                </span>
+              </div>
 
-            {transactions.length === 0 ? (
-              <p className="admin-hint">No wallet transactions have been recorded for your account yet.</p>
-            ) : (
-              <table className="group-table advising-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>Related request / payment</th>
-                    <th>Amount</th>
-                    <th>Resulting balance</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {transactions.map((tx) => {
-                    const meta = TYPE_META[tx.type] || {
-                      label: tx.type,
-                      badgeClass: "workflow-not_started",
-                      sign: "",
-                    };
-                    const req = tx.relatedRequest;
-
-                    return (
-                      <tr key={tx.id}>
-                        <td className="cell-nowrap">{formatDateTime(tx.transactionDate)}</td>
-                        <td>
-                          <span className={`status-badge ${meta.badgeClass}`}>{meta.label}</span>
-                        </td>
-                        <td>
-                          <span className="cell-primary">
-                            {tx.description ||
-                              (req
-                                ? `Extra-hours request (${req.totalRequestedHours} hrs)`
-                                : "Wallet transaction")}
-                          </span>
-                          {tx.reference ? (
-                            <span className="cell-secondary mono">Ref: {tx.reference}</span>
-                          ) : null}
-                          {req ? (
-                            <span className="cell-secondary">
-                              {req.term
-                                ? `${seasonLabel(req.term.season)} ${req.term.academicYear} · `
-                                : ""}
-                              {req.courses.map((c) => `${c.code} (${c.requestedHours}h)`).join(", ")}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="cell-nowrap">
-                          <strong>
-                            {meta.sign} {formatCurrency(tx.amount)}
-                          </strong>
-                        </td>
-                        <td className="cell-nowrap">
-                          <strong>{formatCurrency(tx.balanceAfterTransaction)}</strong>
-                        </td>
+              {transactions.length === 0 ? (
+                <p className="admin-hint">No wallet transactions have been recorded for your account yet.</p>
+              ) : (
+                <div className="wallet-table-scroll" role="region" aria-label="Wallet transactions" tabIndex={0}>
+                  <table className="group-table advising-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th className="wallet-transaction-type">Type</th>
+                        <th className="wallet-transaction-details">Related request / payment</th>
+                        <th>Amount</th>
+                        <th>Resulting balance</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </section>
-        </>
-      ) : null}
-    </AppPageShell>
+                    </thead>
+                    <tbody>
+                      {transactions.map((tx) => {
+                        const meta = TYPE_META[tx.type] || {
+                          label: tx.type,
+                          badgeClass: "workflow-not_started",
+                          sign: "",
+                        };
+                        const req = tx.relatedRequest;
+
+                        return (
+                          <tr key={tx.id}>
+                            <td className="cell-nowrap">{formatDateTime(tx.transactionDate)}</td>
+                            <td>
+                              <span className={`status-badge ${meta.badgeClass}`}>{meta.label}</span>
+                            </td>
+                            <td>
+                              <span className="cell-primary">
+                                {tx.description ||
+                                  (req
+                                    ? `Extra-hours request (${req.totalRequestedHours} hrs)`
+                                    : "Wallet transaction")}
+                              </span>
+                              {tx.reference ? (
+                                <span className="cell-secondary mono">Ref: {tx.reference}</span>
+                              ) : null}
+                              {req ? (
+                                <span className="cell-secondary">
+                                  {req.term
+                                    ? `${seasonLabel(req.term.season)} ${req.term.academicYear} · `
+                                    : ""}
+                                  {req.courses.map((c) => `${c.code} (${c.requestedHours}h)`).join(", ")}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="cell-nowrap">
+                              <strong>
+                                {meta.sign} {formatCurrency(tx.amount)}
+                              </strong>
+                            </td>
+                            <td className="cell-nowrap">
+                              <strong>{formatCurrency(tx.balanceAfterTransaction)}</strong>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ) : null}
+        </div>
+      </AdvisingDirectoryLayout>
     </div>
   );
 }

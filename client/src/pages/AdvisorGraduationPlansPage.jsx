@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { deleteMyDraftGraduationPlan, getMyAdvisorGraduationPlans } from "../api/graduationPlanApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatDateTime, formatRelative } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
@@ -131,7 +132,10 @@ export default function AdvisorGraduationPlansPage() {
     }
   }, []);
 
-  useEffect(() => { loadPlans(); }, [loadPlans]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadPlans(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadPlans]);
 
   const confirmDelete = async () => {
     if (!pendingDelete || deleting) return;
@@ -139,7 +143,7 @@ export default function AdvisorGraduationPlansPage() {
     setFeedback({ text: "", type: "" });
     try {
       const response = await deleteMyDraftGraduationPlan(pendingDelete.id);
-      setFeedback({ text: response.data.message, type: "success" });
+      operationToast.success({ title: "Draft plan deleted", description: response.data.message });
       setPendingDelete(null);
       await loadPlans();
     } catch (error) {

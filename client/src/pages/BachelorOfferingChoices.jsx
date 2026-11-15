@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { addAdvisingBachelorOffering, removeAdvisingBachelorOffering } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { MAJOR_LABELS, seasonLabel } from "./advisingFormat";
 
 const formatMeeting = (meeting) =>
@@ -16,13 +17,13 @@ export default function BachelorOfferingChoices({
   const [busyId, setBusyId] = useState("");
   const inDraft = offerings.find((offering) => offering.inDraft);
 
-  const run = async (offeringId, change, fallback) => {
+  const run = async (offeringId, change, fallback, title) => {
     if (busyId || disabled || !draft) return;
     setBusyId(offeringId);
     onFeedback(null);
     try {
       const response = await change();
-      onFeedback({ type: "success", text: response.data.message });
+      operationToast.success({ title, description: response.data.message });
       await onChanged().catch(() => {});
     } catch (error) {
       onFeedback({ type: "error", text: getApiErrorMessage(error, fallback) });
@@ -68,7 +69,7 @@ export default function BachelorOfferingChoices({
                       disabled={Boolean(busyId) || disabled || !canChange}
                       onClick={() => run(offering.offeringId,
                         () => removeAdvisingBachelorOffering(studentId, academicTermId, draft.version),
-                        "Unable to remove the bachelor project from the draft schedule.")}>
+                        "Unable to remove the bachelor project from the draft schedule.", "Bachelor offering removed") }>
                       {busyId === offering.offeringId ? "Removing..." : "Remove from draft"}
                     </button>
                   ) : (
@@ -76,7 +77,7 @@ export default function BachelorOfferingChoices({
                       disabled={Boolean(busyId) || disabled || !canChange || Boolean(inDraft)}
                       onClick={() => run(offering.offeringId,
                         () => addAdvisingBachelorOffering(studentId, academicTermId, offering.offeringId, draft.version),
-                        "Unable to add the bachelor project to the draft schedule.")}>
+                        "Unable to add the bachelor project to the draft schedule.", "Bachelor offering added") }>
                       {busyId === offering.offeringId ? "Adding..." : "Add to draft"}
                     </button>
                   )}

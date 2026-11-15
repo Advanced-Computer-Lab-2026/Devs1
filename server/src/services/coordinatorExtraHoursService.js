@@ -4,18 +4,66 @@ const Course = require("../models/Course");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Student = require("../models/Student");
 const User = require("../models/User");
+const { graduatingWithinOneYear } = require("./advisingStudentService");
+const { notifyStudentOnExtraHoursDecision, notifyAffectedUsers } = require("./notificationService");
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+
+const decisionPriority = (request) => {
+  if (request.requestStatus !== "OPEN") return 2;
+  if (request.decisionStatus === "APPROVED") return 0;
+  if (request.decisionStatus === "PENDING") return 1;
+  return 2;
+};
+
+// Keep one active approved or pending request for each student, term and course.
+// A whole request is hidden only when every course in it is already covered by
+// earlier retained requests, so unique courses in multi-course requests remain visible.
+const findFullyCoveredDuplicateRequestIds = (requests) => {
+  const groups = new Map();
+  for (const request of requests) {
+    if (!request.student || !request.academicTerm) continue;
+    const key = `${request.student}:${request.academicTerm}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(request);
+  }
+
+  const duplicateIds = [];
+  for (const group of groups.values()) {
+    group.sort((left, right) => decisionPriority(left) - decisionPriority(right) ||
+      new Date(left.submittedAt || 0) - new Date(right.submittedAt || 0) ||
+      String(left._id).localeCompare(String(right._id)));
+
+    const coveredCourses = new Set();
+    for (const request of group) {
+      const courseIds = [...new Set((request.requestedItems || [])
+        .map((item) => item.course)
+        .filter(Boolean)
+        .map((course) => String(course).toLowerCase()))];
+
+      if (courseIds.length && courseIds.every((courseId) => coveredCourses.has(courseId))) {
+        duplicateIds.push(request._id);
+      }
+
+      if (decisionPriority(request) < 2) {
+        courseIds.forEach((courseId) => coveredCourses.add(courseId));
+      }
+    }
+  }
+  return duplicateIds;
+};
 
 // Requirements 85-86: apply student search and request filters before loading display data.
 const getExtraHoursRequests = async (filters = {}) => {
   const query = {};
 
   if (filters.studentId) {
-    const student = await Student.findOne({ studentId: filters.studentId }).select("_id").lean();
-    if (!student) return [];
-    query.student = student._id;
+    const students = await Student.find({
+      studentId: new RegExp(escapeRegex(filters.studentId)),
+    }).select("_id").lean();
+    if (!students.length) return [];
+    query.student = { $in: students.map((student) => student._id) };
   }
 
   if (filters.requestingAdvisor) {
@@ -42,6 +90,14 @@ const getExtraHoursRequests = async (filters = {}) => {
   }
 
   if (filters.settlementStatus) query.settlementStatus = filters.settlementStatus;
+
+  // Apply duplicate suppression before the coordinator's filters. Otherwise a
+  // status filter could hide the retained request and expose its duplicate.
+  const duplicateCandidates = await ExtraHoursRequest.find({
+    requestStatus: { $in: ["OPEN", "WITHDRAWN"] },
+  }).select("_id student academicTerm requestedItems.course decisionStatus requestStatus submittedAt").lean();
+  const duplicateIds = findFullyCoveredDuplicateRequestIds(duplicateCandidates);
+  if (duplicateIds.length) query._id = { $nin: duplicateIds };
 
   const rows = await ExtraHoursRequest.find(query)
     .sort({ submittedAt: -1, _id: -1 })
@@ -127,6 +183,10 @@ const verifyExtraHoursRequestForApproval = async (request, session) => {
   // Requirement 60: courses taken with the bachelor project are all extra hours
   // and are limited by the four-course mix rather than the +3-hour limit.
   const bachelor = Boolean(request.bachelorProjectCompanion);
+  if (!bachelor && snapshot.graduatingWithinOneYear &&
+      !await graduatingWithinOneYear(student._id, new Date(), session)) {
+    throw httpError(409, "The student no longer has an accepted graduation plan within one year.");
+  }
   const expectedMaximum = bachelor || snapshot.graduatingWithinOneYear ? 34 : Math.min(34, standardAllowance + 3);
   if (bachelor && (standardAllowance !== 0 || (request.requestedItems || []).length > 4)) {
     throw httpError(409, "The stored bachelor-project request does not satisfy the bachelor-project course limits.");
@@ -189,8 +249,10 @@ const decideExtraHoursRequest = async (viewer, requestId, input = {}) => {
   }
 
   const session = await ExtraHoursRequest.startSession();
+  let studentObjectId = null;
+  let totalHours = null;
+  let result;
   try {
-    let result;
     await session.withTransaction(async () => {
       const coordinator = await User.findById(viewer.id)
         .select("role accountStatus")
@@ -205,6 +267,8 @@ const decideExtraHoursRequest = async (viewer, requestId, input = {}) => {
       if (request.requestStatus !== "OPEN" || request.decisionStatus !== "PENDING") {
         throw httpError(409, "This request has already been decided or withdrawn.");
       }
+      studentObjectId = request.student;
+      totalHours = request.totalRequestedHours;
 
       if (status === "APPROVED") await verifyExtraHoursRequestForApproval(request, session);
 
@@ -229,6 +293,30 @@ const decideExtraHoursRequest = async (viewer, requestId, input = {}) => {
         decidedAt: updated.decidedAt,
       };
     });
+
+    // Requirement 117: Advising student receives notification on extra-hours decision
+    if (result && studentObjectId) {
+      try {
+        await notifyStudentOnExtraHoursDecision({
+          studentObjectId,
+          requestId: result.requestId,
+          status: result.status,
+          requestedHours: totalHours,
+          decisionNote: result.responseNote,
+        });
+      } catch (notifErr) {
+        console.error("Failed to notify student on extra-hours decision:", notifErr);
+      }
+      try {
+        const request = await ExtraHoursRequest.findById(requestId).select("requestingAdvisor").lean();
+        const advisor = request ? await Advisor.findById(request.requestingAdvisor).select("user").lean() : null;
+        await notifyAffectedUsers({ actorUserId: viewer.id, recipientUserIds: [advisor?.user],
+          type: "EXTRA_HOURS_DECIDED_ADVISOR", title: "Extra-hours request decision",
+          message: `Your extra-hours request was ${result.status.toLowerCase()}. ${result.responseNote}`,
+          relatedEntity: { entityType: "ExtraHoursRequest", entityId: requestId } });
+      } catch (error) { console.error("Failed to notify requesting advisor:", error); }
+    }
+
     return result;
   } finally {
     await session.endSession();

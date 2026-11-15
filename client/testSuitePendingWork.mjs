@@ -110,24 +110,30 @@ try {
   });
 
   await check("grouped by request type: open and completed swaps, details and empty groups", async () => {
+    await page.getByTitle("Grouping", { exact: true }).click();
     await page.getByRole("button", { name: "Request type" }).click();
     assert.match(page.url(), /groupBy=requestType/);
     const open = page.getByRole("region", { name: "Open group swaps" });
     await open.getByText("From group 1 to group 2 or 3").waitFor();
+    await open.getByRole("button", { name: "Summary" }).click();
     await open.getByText("waiting on Student").waitFor();
     const completed = page.getByRole("region", { name: "Completed group swaps" });
     await completed.getByText("Group 1 swapped to group 2").waitFor();
+    await completed.getByRole("button", { name: "Summary" }).click();
     await completed.getByText("completed, no action needed").waitFor();
     await page.getByRole("region", { name: "Slot-change requests" }).getByText("CSEN 501 lecture group 1").waitFor();
     await page.getByRole("region", { name: "Mandatory-course removal requests" }).getByText("None.").waitFor();
   });
 
   await check("grouped by Advisor, with unassigned advising students separate", async () => {
+    await page.getByTitle("Grouping", { exact: true }).click();
     await page.getByRole("button", { name: "Advisor" }).click();
     await page.getByRole("region", { name: "Sara Advisor" }).getByText("Advising One").waitFor();
     await page.getByRole("region", { name: "No assigned Advisor" }).getByText("Advising Two").waitFor();
     assert.equal(await page.getByRole("region", { name: "Sara Advisor" }).getByText("Normal Three").count(), 0);
+    await page.getByTitle("Grouping", { exact: true }).click();
     assert.equal(await page.getByRole("button", { name: "Advisor" }).getAttribute("aria-pressed"), "true");
+    await page.getByTitle("Grouping", { exact: true }).click();
   });
 
   await check("the grouping survives a reload and the page has no edit controls", async () => {

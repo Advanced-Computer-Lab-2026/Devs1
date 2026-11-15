@@ -9,6 +9,7 @@ const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalR
 const { releaseEntrySeatCounts } = require("./advisingSlotCapacityService");
 const { getMandatoryCourseCandidates } = require("./advisingStudentService");
 const { compareAttempts, isPassingGrade } = require("./gpaService");
+const { notifyCoordinatorsOnMandatoryCourseRemoval, notifyAffectedUsers } = require("./notificationService");
 
 const httpError = (statusCode, message) => {
   const error = new Error(message);
@@ -156,6 +157,24 @@ const submitMandatoryCourseRemoval = async (viewer, studentId, input) => {
         submittedAt: new Date(),
       }], { session });
     });
+
+    // Requirement 120: Notify coordinators when a mandatory-course removal request requires action
+    try {
+      await notifyCoordinatorsOnMandatoryCourseRemoval({
+        studentId: student.studentId,
+        studentName: student.user?.fullName,
+        courseCode: candidate.code,
+        requestId: request._id,
+      });
+    } catch (notifErr) {
+      console.error("Failed to notify coordinators on removal request:", notifErr);
+    }
+    try {
+      await notifyAffectedUsers({ actorUserId: viewer.id, recipientUserIds: [student.user?._id || student.user],
+        type: "MANDATORY_REMOVAL_REQUESTED", title: "Mandatory course removal requested",
+        message: `Your advisor requested removal of ${candidate.code} from your mandatory courses.`,
+        relatedEntity: { entityType: "MandatoryCourseRemovalRequest", entityId: request._id } });
+    } catch (error) { console.error("Failed to announce mandatory removal request:", error); }
   } catch (error) {
     if (error?.code === 11000) {
       throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");
@@ -439,6 +458,18 @@ const decideMandatoryCourseRemoval = async (viewer, requestId, decision) => {
   } finally {
     await session.endSession();
   }
+  try {
+    const request = await MandatoryCourseRemovalRequest.findById(requestId).select("student advisor").lean();
+    const [student, advisor] = request ? await Promise.all([
+      Student.findById(request.student).select("user").lean(),
+      Advisor.findById(request.advisor).select("user").lean(),
+    ]) : [null, null];
+    await notifyAffectedUsers({ actorUserId: viewer.id,
+      recipientUserIds: [student?.user, advisor?.user],
+      type: "MANDATORY_REMOVAL_DECIDED", title: "Mandatory course removal decision",
+      message: `The request to remove ${result.course.code} for student ${result.studentId} was ${result.status.toLowerCase()}. ${result.responseNote}`,
+      relatedEntity: { entityType: "MandatoryCourseRemovalRequest", entityId: requestId } });
+  } catch (error) { console.error("Failed to announce mandatory removal decision:", error); }
   return result;
 };
 

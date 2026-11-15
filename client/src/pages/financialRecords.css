@@ -1,11 +1,7 @@
 .financial-records-page .admin-content.is-wide { width: min(1500px, calc(100% - 32px)); }
-.financial-record-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-.financial-search-field, .financial-filter-actions, .financial-record-filters .financial-inline-error { grid-column: 1 / -1; }
-.financial-record-filters label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 8px; }
-.financial-record-filters input, .financial-record-filters select { width: 100%; min-height: 42px; box-sizing: border-box; }
-.financial-records-page .financial-help { color: var(--ui-muted); font-size: .85rem; margin: 8px 0 0; }
-.financial-export-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
-.financial-filter-actions, .financial-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.financial-search-field, .financial-record-filters .financial-inline-error { grid-column: 1 / -1; }
+.financial-record-filters .financial-help { color: var(--ui-muted); font-size: .85rem; margin: 8px 0 0; }
+.financial-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .financial-pagination { justify-content: flex-end; margin-top: 20px; }
 .financial-records-page .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border: 1px solid var(--ui-line); text-decoration: none; }
 .financial-records-page button:disabled { opacity: .5; cursor: default; }
@@ -14,7 +10,41 @@
 .financial-table-scroll caption { text-align: left; font-size: .85rem; color: var(--ui-muted); padding: 0 0 14px; }
 .financial-reference { max-width: 220px; overflow-wrap: anywhere; }
 .financial-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.financial-status { display: inline-block; border: 1px solid var(--ui-line); border-radius: 20px; padding: 5px 10px; white-space: nowrap; }
+.financial-tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--tag-bg, var(--ui-accent-soft));
+  color: var(--tag-color, var(--ui-text));
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.financial-tag:is([data-value="CHARGE"], [data-value="GATEWAY"]) {
+  --tag-bg: #e4f0fc;
+  --tag-color: #245a8a;
+}
+
+.financial-tag:is([data-value="WALLET"], [data-value="PAID"]) {
+  --tag-bg: #e1f4ed;
+  --tag-color: #176349;
+}
+
+.financial-tag:is([data-value="DEFERRED_CHARGE"], [data-value="DEFERRED"], [data-value="PENDING"], [data-value="OUTSTANDING"]) {
+  --tag-bg: #fff0d6;
+  --tag-color: #775019;
+}
+
+.financial-tag:is([data-value="REFUND"], [data-value="REFUNDED"]) {
+  --tag-bg: #eee8ff;
+  --tag-color: #5d418c;
+}
+
+.financial-tag:is([data-value="REVERSAL"], [data-value="REVERSED"], [data-value="CANCELLED"], [data-value="FAILED"]) {
+  --tag-bg: #fce6ea;
+  --tag-color: #91384c;
+}
 .financial-inline-error { padding: 16px; margin: 16px 0; border: 1px solid #b64f56; border-radius: 10px; color: var(--ui-text); background: var(--ui-panel-raised); }
 .financial-details-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 24px 0; }
 .financial-details-grid dt { color: var(--ui-muted); font-size: .85rem; margin-bottom: 8px; }
@@ -24,9 +54,19 @@
 .financial-action-feedback { padding: 16px; border: 1px solid var(--ui-accent); border-radius: 10px; color: var(--ui-text); background: var(--ui-panel-raised); }
 .financial-adjustment-entry { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--ui-line); overflow-wrap: anywhere; }
 @media (max-width: 850px) {
-  .financial-record-filters, .financial-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .financial-details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 540px) {
-  .financial-record-filters, .financial-details-grid { grid-template-columns: minmax(0, 1fr); }
+  .financial-details-grid { grid-template-columns: minmax(0, 1fr); }
   .financial-pagination { justify-content: flex-start; }
+}
+
+.advisor-directory-page .financial-list-description {
+  margin: 0;
+  font-size: .8rem;
+}
+
+.advisor-directory-page .financial-pagination {
+  flex: none;
+  margin: 0;
 }

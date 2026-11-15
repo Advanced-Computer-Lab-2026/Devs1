@@ -42,13 +42,11 @@ const {
   listCoordinatorPlans,
   getCoordinatorPlan,
   decideCoordinatorPlan,
-  decideCoordinatorExitExam,
 } = require("../controllers/graduationPlanController");
 const {
   validateCoordinatorGraduationPlansQuery,
   validateGraduationPlanIdParams,
   validateCoordinatorGraduationDecisionBody,
-  validateCoordinatorExitExamDecisionBody,
 } = require("../validators/graduationPlanValidator");
 
 const router = express.Router();
@@ -74,13 +72,6 @@ router.patch(
   validateGraduationPlanIdParams,
   validateCoordinatorGraduationDecisionBody,
   decideCoordinatorPlan
-);
-router.patch(
-  "/graduation-plans/:planId/exit-exam/decision",
-  requireRole("COORDINATOR"),
-  validateGraduationPlanIdParams,
-  validateCoordinatorExitExamDecisionBody,
-  decideCoordinatorExitExam
 );
 
 // Requirements 85-86: Coordinators search/filter requests created under Requirement 83.

@@ -4,6 +4,7 @@ import {
   getCourseOfferingErrorMessage,
 } from "../api/courseOfferingApi";
 import { statusLabel } from "./courseOfferingConstants";
+import { operationToast } from "../utils/operationToast";
 
 const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
 
@@ -21,23 +22,17 @@ export default function DuplicateOfferingsModal({
   const [outcome, setOutcome] = useState(null);
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return undefined;
+    const timer = window.setTimeout(() => {
       setError("");
       setOutcome(null);
       setBusy(false);
-      if (currentTermId) {
-        setTargetTermId(currentTermId);
-      }
-      // Pick the first available term that is not the target term as default source
-      const defaultSource = terms.find(
-        (term) => String(term._id) !== String(currentTermId)
-      );
-      if (defaultSource) {
-        setSourceTermId(String(defaultSource._id));
-      } else if (terms.length > 0) {
-        setSourceTermId(String(terms[0]._id));
-      }
-    }
+      if (currentTermId) setTargetTermId(currentTermId);
+      const defaultSource = terms.find((term) => String(term._id) !== String(currentTermId));
+      if (defaultSource) setSourceTermId(String(defaultSource._id));
+      else if (terms.length > 0) setSourceTermId(String(terms[0]._id));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [isOpen, currentTermId, terms]);
 
   useEffect(() => {
@@ -75,6 +70,11 @@ export default function DuplicateOfferingsModal({
         targetAcademicTerm: targetTermId,
       });
       setOutcome(response.data);
+      const hasConflicts = (response.data.copied || []).some((item) => item.conflictFlags?.length > 0);
+      operationToast[hasConflicts ? "warning" : "success"]({
+        title: hasConflicts ? "Offerings copied with conflicts" : "Offerings copied",
+        description: response.data.message,
+      });
     } catch (err) {
       setError(
         getCourseOfferingErrorMessage(
@@ -109,7 +109,7 @@ export default function DuplicateOfferingsModal({
       >
         <div className="duplicate-modal-header">
           <div className="duplicate-icon-badge" aria-hidden="true">
-            📋
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6" /></svg>
           </div>
           <div style={{ flex: 1 }}>
             <h3 className="duplicate-modal-title" id="duplicate-modal-title">
@@ -215,7 +215,7 @@ export default function DuplicateOfferingsModal({
                             border: "1px solid rgba(245, 158, 11, 0.3)",
                           }}
                         >
-                          ⚠️ {item.conflictFlags.join(", ")}
+                          {item.conflictFlags.join(", ")}
                         </span>
                       ) : (
                         <span

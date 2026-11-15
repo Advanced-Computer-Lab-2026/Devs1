@@ -11,6 +11,7 @@ const BachelorOffering = require("../../src/models/BachelorOffering");
 const Course = require("../../src/models/Course");
 const AcademicTerm = require("../../src/models/AcademicTerm");
 const StandardScheduleTemplate = require("../../src/models/StandardScheduleTemplate");
+const User = require("../../src/models/User");
 const { validateStandardScheduleTemplateData } = require("../../src/validators/standardScheduleValidator");
 const { compareSlotChangeRequest } = require("../../src/services/slotComparisonService");
 const { overlaps, timeToMinutes } = require("../../src/utils/timetable");
@@ -52,8 +53,10 @@ const makeFixture = () => ({
 const main = async () => {
   const originals = [];
   let fixture;
+  let authenticatedRole = "COORDINATOR";
   const stub = (model, method, fn) => { originals.push([model, method, model[method]]); model[method] = fn; };
   stub(SlotChangeRequest, "findById", () => query(fixture.request));
+  stub(User, "findById", () => query({ role: authenticatedRole, accountStatus: "ACTIVE" }));
   stub(Student, "findById", () => query(fixture.student));
   stub(Schedule, "findById", () => query(fixture.schedule));
   stub(CourseOffering, "find", () => query(fixture.offerings));
@@ -214,9 +217,9 @@ const main = async () => {
     app.use("/api/slot-change-requests", require("../../src/routes/slotChangeRoutes"));
     server = await new Promise((resolve) => { const listener = app.listen(0, "127.0.0.1", () => resolve(listener)); });
     const url = `http://127.0.0.1:${server.address().port}/api/slot-change-requests`;
-    const get = (path, user) => fetch(`${url}/${path}/comparison`, {
+    const get = (path, user) => { authenticatedRole = user?.role || "COORDINATOR"; return fetch(`${url}/${path}/comparison`, {
       headers: user ? { Authorization: `Bearer ${jwt.sign(user, process.env.JWT_SECRET)}` } : {},
-    });
+    }); };
     await test("HTTP route enforces authentication, roles, Joi, controller and response contract", async () => {
       assert.equal((await get(id(2))).status, 401);
       assert.equal((await get(id(2), { ...viewer, role: "STUDENT" })).status, 403);
@@ -233,6 +236,7 @@ const main = async () => {
       assert.equal((await get(id(2), viewer)).status, 404);
     });
     await test("request-list regression uses JWT id and cannot override viewer through query parameters", async () => {
+      authenticatedRole = "ADVISOR";
       const response = await fetch(`${url}?user=intruder`, {
         headers: { Authorization: `Bearer ${jwt.sign({ ...viewer, role: "ADVISOR" }, process.env.JWT_SECRET)}` },
       });

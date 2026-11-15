@@ -19,6 +19,7 @@ const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
 const FinancialRecord = require("../../src/models/FinancialRecord");
 const Installment = require("../../src/models/Installment");
 const WalletTransaction = require("../../src/models/WalletTransaction");
+const Notification = require("../../src/models/Notification");
 const { availableFinancialActions } = require("../../src/services/financialAdjustmentRules");
 const { validateFinancialAdjustmentBody } = require("../../src/validators/financialRecordValidator");
 const { activatedExtraHoursByCourse, addEligibleAdvisingCourse } = require("../../src/services/advisingStudentService");
@@ -77,7 +78,8 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
       offered.push({ course, offering });
     }
     const target = offered[4];
-    const makeFixture = async ({ method = "WALLET", scheduleStatus, legacy = false, withoutExtra = false, recordChanges = {}, requestChanges = {} } = {}) => {
+    const makeFixture = async ({ method = "WALLET", scheduleStatus, legacy = false, withoutExtra = false,
+      withoutInstallment = false, recordChanges = {}, requestChanges = {} } = {}) => {
       const user = await makeUser("STUDENT");
       const student = await Student.create({ user: user._id, studentId: `64-${String(serial).padStart(5, "0")}`, studentType: "ADVISING",
         faculty: "MET", major: "CS", currentSemester: 7, gpa: 2, academicStanding: "GOOD_ACADEMIC_STANDING", walletBalance: 500 });
@@ -93,7 +95,7 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
       const record = await FinancialRecord.create({ student: student._id, extraHoursRequest: request._id,
         recordType: deferred ? "DEFERRED_CHARGE" : "CHARGE", amount: 1600, settlementOption: method, status: deferred ? "OUTSTANDING" : "PAID",
         ...(deferred ? { deferredChargeReference: reference } : { transactionReference: reference }), relevantDate: new Date(), ...recordChanges });
-      if (deferred) await Installment.create({ student: student._id, academicTerm: term._id, reference,
+      if (deferred && !withoutInstallment) await Installment.create({ student: student._id, academicTerm: term._id, reference,
         dueDate: new Date(now + 40 * day), baseAmount: 9000,
         deferredCharges: [{ financialRecord: record._id, extraHoursRequest: request._id, amount: record.amount }],
       });
@@ -136,7 +138,11 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
         assert.equal(audit.settlementOption, "WALLET"); assert.equal(audit.reversedFrom, String(fixture.record._id)); assert.equal(audit.createdBy, String(actor._id));
         assert.equal(audit.reversalReason, "Cancelled at student's request"); assert.equal(transactions.length, 1); assert.equal(transactions[0].type, "REFUND_CREDIT");
         assert.equal(transactions[0].balanceAfterTransaction, 2100); assert.equal(transactions[0].amount, 1600);
+        assert.equal(await Notification.countDocuments({ recipient: advisorUser._id, type: "EXTRA_HOURS_REFUNDED_ADVISOR",
+          "relatedEntity.entityId": audit._id }), 1);
         assert.equal((await perform(fixture, "refund", actor)).status, 409);
+        assert.equal(await Notification.countDocuments({ recipient: advisorUser._id, type: "EXTRA_HOURS_REFUNDED_ADVISOR",
+          "relatedEntity.entityId": audit._id }), 1);
         assert.deepEqual(await state(fixture), [student, request, records, transactions, [], []]);
       }
     });
@@ -152,7 +158,31 @@ const check = async (name, run) => { await run(); passed++; console.log(`PASS ${
       assert.equal(audit.deferredChargeReference, fixture.record.deferredChargeReference);
       const installment = await Installment.findOne({ student: fixture.student._id, reference: fixture.record.deferredChargeReference }).lean();
       assert.equal(installment.deferredCharges.length, 0); assert.equal(installment.deferredChargeTotal, 0); assert.equal(installment.totalAmount, 9000);
+      assert.equal(await Notification.countDocuments({ recipient: fixture.user._id, type: "DEFERRED_CHARGE_CANCELLED",
+        "relatedEntity.entityId": audit._id }), 1);
+      assert.equal(await Notification.countDocuments({ recipient: advisorUser._id, type: "DEFERRED_CHARGE_CANCELLED",
+        "relatedEntity.entityId": audit._id }), 1);
       assert.equal((await perform(fixture, "cancel-deferred")).status, 409);
+    });
+    await check("unassigned deferred charges can be cancelled before an installment is created", async () => {
+      const fixture = await makeFixture({ method: "DEFERRED", withoutInstallment: true,
+        requestChanges: { deferredCharge: { amount: 1600, confirmedAt: new Date(), status: "OUTSTANDING" } },
+        recordChanges: { deferredChargeReference: null } });
+      assert.equal(await Installment.countDocuments({ student: fixture.student._id }), 0);
+      assert.equal((await perform(fixture, "cancel-deferred", administrator)).status, 200);
+      const [request, record, reversals, installments] = await Promise.all([
+        ExtraHoursRequest.findById(fixture.request._id).lean(),
+        FinancialRecord.findById(fixture.record._id).lean(),
+        FinancialRecord.find({ reversedFrom: fixture.record._id }).lean(),
+        Installment.find({ student: fixture.student._id }).lean(),
+      ]);
+      assert.equal(request.settlementStatus, "CANCELLED");
+      assert.equal(request.deferredCharge.status, "REMOVED");
+      assert.equal(record.status, "CANCELLED");
+      assert.equal(reversals.length, 1);
+      assert.equal(reversals[0].deferredChargeReference, undefined);
+      assert.deepEqual(installments, []);
+      assert.equal((await perform(fixture, "cancel-deferred", administrator)).status, 409);
     });
     await check("simultaneous staff submissions cannot refund twice or cancel twice", async () => {
       for (const method of ["WALLET", "DEFERRED"]) {

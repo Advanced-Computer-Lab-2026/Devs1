@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { createAdvisingDraft, getAdvisingStudent, requestMandatoryCourseRemoval } from "../api/advisingApi";
 import { decideMandatoryCourseRemoval } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
@@ -141,7 +142,7 @@ function AdvisingStudentDetail({ studentId }) {
           student: { ...current.student, schedule: response.data.schedule },
         } : current);
       }
-      setDraftFeedback({ text: response.data.message, type: "success" });
+      operationToast.success({ title: "Draft schedule created", description: response.data.message });
     } catch (error) {
       let text = getApiErrorMessage(error, "Unable to create the student's draft schedule.");
       // A concurrent request, including one whose response was lost, may have
@@ -174,15 +175,12 @@ function AdvisingStudentDetail({ studentId }) {
     try {
       const response = await decideMandatoryCourseRemoval(requestId, status, responseNote);
       setCourseRefreshVersion((version) => version + 1);
-      setDecisionFeedback({ text: response.data.message, type: "success" });
+      operationToast.success({ key: `removal-decision-${requestId}`, title: status === "APPROVED" ? "Removal approved" : "Removal rejected", description: response.data.message });
       try {
         const refreshed = await getAdvisingStudent(studentId);
         setDetails(refreshed.data);
       } catch {
-        setDecisionFeedback({
-          text: `${response.data.message} Reload the student's details to see the latest state.`,
-          type: "success",
-        });
+        operationToast.warning({ key: `removal-decision-${requestId}`, title: "Decision saved; view needs refresh", description: "Reload the student's details to see the latest state." });
       }
     } catch (error) {
       let text = getApiErrorMessage(error, "Unable to save the removal decision.");
@@ -214,15 +212,12 @@ function AdvisingStudentDetail({ studentId }) {
     try {
       const response = await requestMandatoryCourseRemoval(studentId, courseId, reasonType, reason);
       setRemovalCourseId("");
-      setRemovalFeedback({ text: response.data.message, type: "success" });
+      operationToast.success({ key: `removal-request-${courseId}`, title: "Removal request submitted", description: response.data.message });
       try {
         const refreshed = await getAdvisingStudent(studentId);
         setDetails((current) => current?.student?.studentId === studentId ? refreshed.data : current);
       } catch {
-        setRemovalFeedback({
-          text: `${response.data.message} Reload the student's details to see the latest state.`,
-          type: "success",
-        });
+        operationToast.warning({ key: `removal-request-${courseId}`, title: "Request saved; view needs refresh", description: "Reload the student's details to see the latest state." });
       }
     } catch (error) {
       setRemovalFeedback({ text: getApiErrorMessage(error, "Unable to submit the removal request."), type: "error" });
@@ -252,6 +247,12 @@ function AdvisingStudentDetail({ studentId }) {
             <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`}>
               Academic history
             </Link>
+            {isAdvisor ? <a className="primary-button" href="#eligible-courses-heading">
+              Request extra hours
+            </a> : null}
+            {isAdvisor ? <Link className="primary-button" to={`/advising/students/${studentId}/graduation-plan`}>
+              Graduation plan
+            </Link> : null}
             {student.schedule &&
             ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
               <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`}>

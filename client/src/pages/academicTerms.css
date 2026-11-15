@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap");
 
 .academic-terms-page {
+  display: contents;
   --term-bg: #101112;
   --term-panel: #191b1c;
   --term-panel-raised: #202223;
@@ -29,6 +30,17 @@
   font-family: "DM Sans", system-ui, sans-serif;
 }
 
+.academic-terms-table .cell-secondary {
+  display: block;
+  margin-top: 5px;
+  color: var(--ui-muted);
+  font-size: .75rem;
+}
+
+.academic-terms-table .status-pill {
+  display: inline-block;
+}
+
 .academic-terms-page *,
 .academic-terms-page *::before,
 .academic-terms-page *::after {
@@ -42,10 +54,18 @@
   margin: 0;
 }
 
-.academic-terms-page button,
+.academic-terms-page button:not(:where(.page-back-button)),
 .academic-terms-page input,
 .academic-terms-page select {
   font: inherit;
+}
+
+.academic-terms-page .page-back-button {
+  font-family: inherit;
+}
+
+.academic-terms-page .standard-template-create:enabled {
+  cursor: pointer;
 }
 
 .academic-terms-page .admin-header-row {

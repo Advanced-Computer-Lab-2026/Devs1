@@ -24,10 +24,7 @@ const exitExamRequestSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: 2000,
     },
-
-    requestedFromGraduationPlan: Boolean,
 
     status: {
       type: String,
@@ -64,12 +61,6 @@ exitExamRequestSchema.index({
   student: 1,
   status: 1,
 });
-
-// Keep historical pending records readable even if they contain duplicates.
-exitExamRequestSchema.index(
-  { student: 1, failedCourse: 1 },
-  { unique: true, partialFilterExpression: { status: "PENDING", requestedFromGraduationPlan: true } }
-);
 
 module.exports = mongoose.model(
   "ExitExamRequest",
