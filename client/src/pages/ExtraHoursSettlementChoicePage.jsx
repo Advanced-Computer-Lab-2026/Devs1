@@ -11,7 +11,7 @@ import { operationToast } from "../utils/operationToast";
 import AppPageShell from "./AppPageShell";
 import ExtraHoursPaymentWindow from "./ExtraHoursPaymentWindow";
 import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
-import { formatDateTime, seasonLabel } from "./advisingFormat";
+import { coursePricePerHour, formatDateTime, seasonLabel } from "./advisingFormat";
 import "./extraHoursSettlement.css";
 
 const formatCurrency = (amount) =>
@@ -215,7 +215,7 @@ export default function ExtraHoursSettlementChoicePage() {
                   <div className="extra-hours-choice-item" key={`${request.requestId}-${item.courseId || index}`}>
                     <span><strong>{item.code}</strong>{item.name ? ` · ${item.name}` : ""}</span>
                     <span>{item.requestedHours} hour{item.requestedHours === 1 ? "" : "s"}</span>
-                    <span>{formatCurrency(item.pricePerHour)} per hour</span>
+                    <span>Price Per Hour: {coursePricePerHour(item) === null ? "Unavailable" : formatCurrency(coursePricePerHour(item))}</span>
                     <strong>{formatCurrency(item.subtotal)}</strong>
                   </div>
                 ))}

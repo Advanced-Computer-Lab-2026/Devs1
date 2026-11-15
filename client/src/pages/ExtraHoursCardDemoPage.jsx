@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { getMyExtraHoursRequestForCheckout, simulateSandboxGatewayAttempt } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
-import { seasonLabel } from "./advisingFormat";
+import { coursePricePerHour, seasonLabel } from "./advisingFormat";
 import "./extraHoursSettlement.css";
 
 const formatCurrency = (amount) =>
@@ -123,6 +123,7 @@ export default function ExtraHoursCardDemoPage() {
                   {item.name ? <span className="extra-hours-pay-course-name">{item.name}</span> : null}
                 </div>
                 <span>{item.requestedHours} hour{item.requestedHours === 1 ? "" : "s"}</span>
+                <span>    Price Per Hour: {coursePricePerHour(item) === null ? "Unavailable" : formatCurrency(coursePricePerHour(item))}</span>
                 <strong>{formatCurrency(item.subtotal)}</strong>
               </div>
             ))}

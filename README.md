@@ -16,30 +16,39 @@ It was built by **Team Devs1** for the Advanced Computer Lab 2026 course at the 
 
 ## Motivation
 
-Building student timetables depends on many rules: which courses a student still needs, how many seats a group has, deadlines, approvals and payments. Doing this with spreadsheets and emails is slow and easy to get wrong. This system keeps all of it in one website, so everyone sees the same up-to-date schedule and each person can only do what their role allows.
+A student's timetable depends on many things that change separately: term deadlines, which courses they still need, how many seats each group has, and decisions by Advisors and Coordinators. A normal student gets a ready-made timetable, while an advising student needs one built just for them. Doing all of this with spreadsheets and emails is slow and leads to different people holding different copies.
+
+This system keeps everything in one website. Everyone sees the same up-to-date schedule, each person can only do what their role allows, and every change, approval and payment is recorded.
 
 ## Build Status
 
-The project works and is still being improved.
+The project works and is still being improved. These results are from 15 November 2026:
 
-- On 15 November 2026 the frontend built and passed its code checks (`npm run lint`, `npm run build`).
-- The Week 1 test script passed 32 out of 32 checks, and the Postman API checks passed 7 out of 7.
-- Not every one of the 128 requirements has been retested on the latest version. Older test records are in [docs/testing](docs/testing/).
+| Check | Result |
+|---|---|
+| Website code check (`npm run lint`) | Passed |
+| Website build (`npm run build`) | Passed, with a warning that the main file is large (about 1 MB) |
+| Server tests for requirements 1–10 | Passed 16 of 16 |
+| Earlier test runs | Week 1 tests passed 32 of 32 and the notification tests passed. These were not rerun for this check. |
+| All 128 requirements, browser tests, Postman | Not all retested on the latest version. Older records are in [docs/testing](docs/testing/). |
 
 **Known issues:**
 
 1. **No real online payment.** Paying by card is only simulated. Students can pay from their in-app wallet or add the cost to their next installment.
 2. **Page does not refresh after a wallet payment.** On the extra-hours page, the history section keeps showing the old status until you reload the page. The payment itself is saved correctly.
-3. **One test account shows an error.** The schedule page shows a permission error for `ahmed.hassan@student.guc.edu.eg`. It works for `mostafa.adel@student.guc.edu.eg`.
+3. **One test account showed an error.** In one check, the schedule page showed a permission error for `ahmed.hassan@student.guc.edu.eg`, while it worked for `mostafa.adel@student.guc.edu.eg`. This still needs to be looked into.
 4. **Some sample data does not fit together.** A few seed scripts create data that blocks some actions (for example, every course is marked mandatory, so none can be removed). The local test environment (see [Installation](#installation)) fixes this for testing.
 5. **Test scripts can write to your real database.** Always point them at a local database (see [Tests](#tests)).
 6. **No single test command.** Tests are separate scripts, not one `npm test`.
-7. **The server address is fixed.** The frontend always calls `http://localhost:5000`.
+7. **The server address is fixed.** The website always calls `http://localhost:5000`.
 8. **Some features need setup.** Email and Google Calendar only work after you add their settings.
+9. **Browser tests need an extra install.** The Playwright test tool must be installed separately (see [Tests](#tests)).
+10. **Some evidence cannot be fully proven.** The screenshots don't record exactly when or with which account they were taken, and the Postman run has no saved report in the repository.
+11. **"Failed to resolve import sileo" error.** One teammate saw this when starting the website. The fix is in [Installation](#installation).
 
 ## Code Style
 
-- **JavaScript everywhere.** The frontend uses `import`/`export`; the backend uses `require`/`module.exports`.
+- **JavaScript everywhere.** The website uses `import`/`export`; the server uses `require`/`module.exports`.
 - **Names:**
   - Pages, components and database models: `PascalCase` (for example `SlotChangeRequestForm.jsx`).
   - Functions and variables: `camelCase` (for example `requestedHours`).
@@ -51,7 +60,7 @@ The project works and is still being improved.
 
 ## Screenshots
 
-Taken from the running website on 15 November 2026 using test accounts.
+Screens from the website for each role. They show what the pages look like; they are not proof that every feature passed a test.
 
 | Screen | Image |
 |---|---|
@@ -65,7 +74,7 @@ Taken from the running website on 15 November 2026 using test accounts.
 | Advisor home | ![Advisor home](docs/screenshots/current-advisor-home.png) |
 | Advisor viewing a student | ![Advisor student detail](docs/screenshots/current-advisor-student-detail.png) |
 | Student home | ![Student home](docs/screenshots/current-student-home.png) |
-| Student weekly timetable | ![Student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
+| Student weekly timetable (top part) | ![Student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
 
 More: [completed swap](docs/testing/week1-screenshots/37-completed.png), [extra-hours request](docs/testing/week1-screenshots/83-request.png), [Advisor on mobile](docs/screenshots/advisor-home-mobile.png), and [older screenshots](docs/testing/week1-screenshots/).
 
@@ -75,8 +84,8 @@ Built with the **MERN** stack: **M**ongoDB, **E**xpress, **R**eact and **N**ode.
 
 | Part | Tools |
 |---|---|
-| Website (frontend) | [React](https://react.dev/), [React Router](https://reactrouter.com/), [Vite](https://vite.dev/), [Axios](https://axios-http.com/) |
-| Server (backend) | [Node.js](https://nodejs.org/), [Express](https://expressjs.com/), [Joi](https://joi.dev/) for input checks, JWT for login, [bcryptjs](https://github.com/dcodeIO/bcrypt.js) for passwords, [PDFKit](https://pdfkit.org/) for PDFs, [Nodemailer](https://nodemailer.com/)/[Resend](https://resend.com/) for email, Google Calendar |
+| Website (frontend) | [React](https://react.dev/) for the pages, [React Router](https://reactrouter.com/) for navigation, [Axios](https://axios-http.com/) to talk to the server, [Sileo](https://www.npmjs.com/package/sileo) for pop-up messages, [Vite](https://vite.dev/) to run and build it, [ESLint](https://eslint.org/) for code checks |
+| Server (backend) | [Node.js](https://nodejs.org/) and [Express](https://expressjs.com/), [Joi](https://joi.dev/) to check input, JWT for login, [bcryptjs](https://github.com/dcodeIO/bcrypt.js) for passwords, [PDFKit](https://pdfkit.org/) for PDFs, [Nodemailer](https://nodemailer.com/) for email, Google Calendar |
 | Database | [MongoDB](https://www.mongodb.com/) with [Mongoose](https://mongoosejs.com/) |
 | Testing | Node test scripts, [Supertest](https://github.com/ladjs/supertest), [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server), [Playwright](https://playwright.dev/), Postman/Newman |
 
@@ -155,7 +164,16 @@ router.post("/", authMiddleware, administratorOnly, validateCreateOffering, crea
 const COMPANION_LIMITS = { maxCourses: 4, maxCore: 2, maxHumanities: 2 };
 ```
 
-**4. The website sends the login token with every request** (`client/src/api/axios.js`):
+**4. Turning a class time like "08:15" into minutes, to find clashes** (`server/src/utils/timetable.js`):
+
+```js
+const timeToMinutes = (time) => {
+  const match = String(time || "").match(/^(\d{2}):(\d{2})$/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+```
+
+**5. The website sends the login token with every request** (`client/src/api/axios.js`):
 
 ```js
 const api = axios.create({
@@ -190,15 +208,19 @@ Open `server/.env` and fill in at least `MONGODB_URI` (your database), `JWT_SECR
 npm start
 ```
 
-**2. Start the website** (in a second terminal)
+The server only starts once it can reach the database.
+
+**2. Start the website** (in a second terminal, from the `Devs1` folder)
 
 ```powershell
 cd client
-npm install
+npm ci
 npm run dev
 ```
 
 Open http://localhost:5173.
+
+If you see `Failed to resolve import "sileo"`, stop the website, make sure you are in the `client` folder, run `npm ci` again, then `npm run dev`.
 
 **3. Add sample data (optional)**
 
@@ -215,7 +237,7 @@ node scripts/seeds/seedAdvisingData.js
 node scripts/seeds/seedScheduleCalendarData.js
 ```
 
-**Easiest way to try it: the local test environment.** One command starts a temporary database on your computer, fills it with test data and starts the server. Nothing touches a shared database, and stopping it throws the data away:
+**Easiest way to try it: the local test environment.** One command starts a temporary database on your computer, fills it with test data and starts the server. Nothing touches a shared database, and stopping it throws the data away. The first run downloads MongoDB, so it needs internet once:
 
 ```powershell
 cd server
@@ -249,7 +271,7 @@ The website talks to the server through these addresses. Most need you to be sig
 
 ## Tests
 
-There are three kinds of tests.
+There are four kinds of tests.
 
 **1. Code checks for the website**
 
@@ -290,19 +312,19 @@ node scripts/tests/testSuiteReq60.js
 
 More details: [test matrix](docs/testing/week1-test-matrix.md) and [manual test guide](docs/testing/week1-manual-test-guide.md).
 
-**3. Browser tests (Playwright).** These open a real browser and click through the website. Start the server and website, then from the project folder:
+**3. Browser tests (Playwright).** These open a real browser window and click through the website, using the sample accounts. Start the server and website, then from the `Devs1` folder:
 
 ```powershell
-npm install --save-dev @playwright/test
+npm install --no-save --package-lock=false @playwright/test@1.62.1
 npx playwright install chromium
 npx playwright test --config=playwright.config.js
 ```
 
 The 12 tests are in `tests/ui-smoke.spec.js` (login and navigation), `tests/sprint1-ui.spec.js` (eight journeys across all roles) and `tests/whole-schedule-swap.spec.js` (the group swap).
 
-**Postman checks.** Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.json) and set `testEmail` and `testPassword` for a test account. It was run on 15 November 2026 with these results:
+**4. Postman checks.** Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.json) and set `testEmail` and `testPassword` for a test account. A run on 15 November 2026 was reported with these results (no saved report is in the repository, so rerun it and keep the report before submitting):
 
-| Request | Expected | Actual |
+| Request | Expected | Reported |
 |---|---|---|
 | Sign in | 200 and a token | 200, passed |
 | Get profile | 200 | 200, passed |
@@ -341,9 +363,12 @@ Never upload `.env` files, passwords or real student data.
 ## Credits
 
 - **Team Devs1**, Advanced Computer Lab 2026, GUC.
+- The project code was written with the help of AI tools.
 - The [MET/DMET curriculum](docs/met-and-dmet-curriculum.md) and the university requirements define the rules.
+- Learning resource: [YouTube playlist](https://youtube.com/playlist?list=PL4cUxeGkcC9iJ_KkrkBZWZRHVwnzLIoUE).
 - Official guides we used: [React](https://react.dev/learn), [React Router](https://reactrouter.com/home), [Vite](https://vite.dev/guide/), [Axios](https://axios-http.com/docs/intro), [Express](https://expressjs.com/en/guide/routing.html), [Mongoose](https://mongoosejs.com/docs/guide.html), [MongoDB](https://www.mongodb.com/docs/), [Joi](https://joi.dev/api/), [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken#readme), [PDFKit](https://pdfkit.org/docs/getting_started.html), [Google Calendar API](https://developers.google.com/calendar/api/guides/overview), [Playwright](https://playwright.dev/docs/intro), [mongodb-memory-server](https://typegoose.github.io/mongodb-memory-server/) and [Newman](https://learning.postman.com/docs/collections/using-newman-cli/command-line-integration-with-newman/).
-- README layout based on [Great Learning's README guide](https://www.mygreatlearning.com/blog/readme-file/).
+
+**Before submitting:** add each team member's name and the AI tools used.
 
 ## License
 
@@ -352,7 +377,7 @@ Our own code is under the [ISC License](LICENSE). The libraries we use keep thei
 | Library | License |
 |---|---|
 | React, React Router, Axios, Vite, Express, Mongoose | MIT |
-| jsonwebtoken, PDFKit, Resend, cors, Supertest, mongodb-memory-server | MIT |
+| jsonwebtoken, PDFKit, cors, Supertest, mongodb-memory-server | MIT |
 | Nodemailer | MIT-0 |
 | Joi, bcryptjs | BSD-3-Clause |
 | dotenv | BSD-2-Clause |
