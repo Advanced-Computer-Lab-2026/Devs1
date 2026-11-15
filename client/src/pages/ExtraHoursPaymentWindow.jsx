@@ -1,3 +1,5 @@
+import { coursePricePerHour } from "./advisingFormat";
+
 const formatCurrency = (amount) =>
   `EGP ${Number(amount || 0).toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -65,7 +67,7 @@ export default function ExtraHoursPaymentWindow({
                 </div>
                 <div className="extra-hours-pay-course-costs">
                   <span>{item.requestedHours} hour{item.requestedHours === 1 ? "" : "s"}</span>
-                  <span>{formatCurrency(item.pricePerHour)} / hour</span>
+                  <span>Price Per Hour: {coursePricePerHour(item) === null ? "Unavailable" : formatCurrency(coursePricePerHour(item))}</span>
                   <strong>{formatCurrency(item.subtotal)}</strong>
                 </div>
               </article>
