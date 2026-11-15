@@ -11,7 +11,7 @@
 // 2. Runs the project's own seed scripts in dependency order.
 // 3. Creates published course offerings for every course of the current term
 //    through the app's createCourseOffering service, so its validation applies.
-// 4. Adds the extra test cases from helpers/advisingLocalScenarios.js.
+// 4. Adds the extra test cases from helpers/s.js.
 // 5. Starts the real API (src/server.js) on port 5000 with emails printed to the console.
 //
 // Optional: DEADLINE_DAYS=2 moves the advising deadline 2 days ahead (requirement 121).
@@ -144,7 +144,7 @@ let server;
   await seed("seedScheduleCalendarData.js");
 
   await connectLocal(uri);
-  const { applyAdvisingScenarios } = require("./helpers/advisingLocalScenarios");
+  const { applyAdvisingScenarios } = require("./helpers/s");
   for (const line of await applyAdvisingScenarios(term)) log(`scenario ${line}`);
   await mongoose.disconnect();
 
