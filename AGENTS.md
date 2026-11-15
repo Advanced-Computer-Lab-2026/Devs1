@@ -560,11 +560,14 @@ implementing, reviewing, improving, or modifying the user interface.
 Before performing any UI/UX work:
 
 1. Read `UI_UX_GUIDELINES.md` in its entirety.
-2. Load and apply the `unslop` skill located at
-   `.agents/skills/unslop/SKILL.md`.
-3. Read the relevant supporting references required by the skill.
-4. Inspect the existing frontend architecture, shared components,
+2. Inspect the existing frontend architecture, shared components,
    styling conventions, navigation, and user workflows.
+
+Load and apply the `unslop` skill at
+`.agents/skills/unslop/SKILL.md`, including its relevant supporting
+references, only when the current user prompt explicitly requests
+the `unslop` skill. Do not infer a request to use it from UI/UX work,
+visual design language, or the presence of this section.
 
 Treat all applicable guidelines as acceptance criteria rather
 than optional suggestions.
@@ -577,12 +580,13 @@ When resolving UI/UX design decisions, follow this priority:
 2. Security, authorization, validation, and data integrity.
 3. `UI_UX_GUIDELINES.md`.
 4. The application's established design system and conventions.
-5. The `unslop` skill's visual design recommendations.
+5. The `unslop` skill's visual design recommendations, only when
+   the current user prompt explicitly requests the skill.
 
 Never sacrifice functionality, usability, accessibility, or
 security for visual appearance.
 
-If the Unslop skill conflicts with UI_UX_GUIDELINES.md,
+When explicitly requested, if the Unslop skill conflicts with UI_UX_GUIDELINES.md,
 prioritize UI_UX_GUIDELINES.md.
 
 ### C. Design Consistency
@@ -609,7 +613,8 @@ different pages or user roles.
 ### D. Visual Design and Unslop
 
 Apply the Unslop skill to identify and eliminate generic,
-inconsistent, or unnecessarily decorative UI patterns.
+inconsistent, or unnecessarily decorative UI patterns only when
+the current user prompt explicitly requests the skill.
 
 Prioritize:
 
@@ -655,7 +660,8 @@ improvements unless explicitly required and justified.
 1. Understand the target users and their tasks.
 2. Inspect the existing interface and implementation.
 3. Identify violations of UI_UX_GUIDELINES.md.
-4. Audit visual design using the Unslop skill.
+4. Audit visual design using the Unslop skill only when the current
+   user prompt explicitly requests the skill.
 5. Establish a consistent design direction.
 6. Identify shared components and styles that can be reused.
 7. Implement the improvements within the requested scope.
@@ -675,7 +681,8 @@ or seed operations for purely visual tasks.
 In addition to Section 11, verify all applicable items:
 
 - [ ] UI_UX_GUIDELINES.md has been reviewed and followed.
-- [ ] The Unslop skill has been applied appropriately.
+- [ ] If explicitly requested in the current user prompt, the Unslop
+  skill has been applied appropriately.
 - [ ] All applicable Nielsen usability heuristics are satisfied.
 - [ ] Mandel's three golden rules are satisfied.
 - [ ] Visual design is consistent across affected pages.
