@@ -149,4 +149,4 @@ This is a documentation audit against the requirement-number index in [functiona
 
 - Criterion-level retesting of every requirement on the current commit remains separate work; the README reports only executed suites.
 - Postman screenshots are being prepared by the project team and are not claimed in this audit.
-- The team must choose and grant a root repository license; dependency license metadata does not grant one.
+- A root ISC license now covers original project code; third-party licenses remain separate.

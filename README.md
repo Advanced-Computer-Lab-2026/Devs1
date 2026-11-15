@@ -12,7 +12,7 @@ Scheduling depends on curriculum, term deadlines, group capacity, student status
 - The functional-fix work ran focused suites for requirements 1–30, 51–58, 60, 63, 71–72, 73–82, and 85–90. After the latest merge, `testWeek1.js` passed 32/32 and the notification API integration test passed.
 - This is not a claim that all 128 requirements were retested on the current commit. [Historical test records](docs/testing/) include older failures and branch-specific results.
 - MongoDB, email delivery, and Google Calendar OAuth require configuration. `EMAIL_MODE=console` supports local email testing. Payment gateway behavior must be evaluated against the configured local implementation; an external provider charge is not implied.
-- There is no root project license file. See [License](#license).
+- The repository's original project code is licensed under ISC; see [License](#license).
 
 ## Screenshots
 
@@ -254,7 +254,7 @@ The university requirements and [MET/DMET curriculum](docs/met-and-dmet-curricul
 
 ## License
 
-The project itself has **no root license grant**. `server/package.json` declares ISC for the server package, but that does not automatically license all repository content. The team should confirm the intended project license and add a root `LICENSE` before distribution outside the course context.
+The repository's original project code is licensed under the [ISC License](LICENSE), consistent with the existing `server/package.json` declaration. The copyright notice names the Devs1 contributors. Third-party dependencies, assets, and bundled tools remain under their own licenses; this project license does not replace their notices.
 
 Installed direct dependencies have their own licenses. Representative licenses were checked against installed package metadata and the linked upstream project records:
 
