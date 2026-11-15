@@ -75,7 +75,7 @@ const importCoursesSchema = Joi.object({
 const updateCourseSchema = Joi.object({
   code: Joi.string().trim().uppercase(),
   name: Joi.string().trim(),
-  creditHours: Joi.number().min(1).max(MAX_CREDIT_HOURS).integer().required().messages({
+  creditHours: Joi.number().min(1).max(MAX_CREDIT_HOURS).integer().messages({
     "number.integer": "Credit hours must be a whole number",
     "number.base": "Credit hours must be a number.",
     "number.min": "Credit hours must be at least 1.",

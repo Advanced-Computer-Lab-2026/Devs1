@@ -82,8 +82,10 @@ const testFilteringAndFormatting = async () => {
       return { async distinct(path) { assert.equal(path, "_id"); return [advisorId]; } };
     };
     ExtraHoursRequest.find = (query) => {
+      if (query.requestStatus?.$in) return { select() { return this; }, async lean() { return []; } };
       requestQuery = query;
       return {
+        select() { return this; },
         sort() { return this; },
         populate() { return this; },
         async lean() {

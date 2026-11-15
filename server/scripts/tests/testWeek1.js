@@ -286,6 +286,32 @@ async function run() {
       requests.graduate=await createExtra('graduate','new4',4);const r=await M.ExtraHoursRequest.findById(requests.graduate);
       assert.equal(r.totalAllowedCreditHours,34);assert.equal(r.totalCost,3200);assert.equal(r.eligibilitySnapshot.graduatingWithinOneYear,true);
     });
+    await check('89-WALLET', 'Advising student sees own balance and linked credit/debit history', '200; dated refund and payment rows, running balances; other roles denied',async()=>{
+      const {data}=await api('extra','GET','/advising-students/me/wallet',undefined,200);
+      assert.equal(data.walletBalance,500);assert.equal(data.totals.totalCredits,700);assert.equal(data.totals.totalDebits,200);
+      assert.deepEqual(data.transactions.map(row=>[row.type,row.amount,row.balanceAfterTransaction,row.reference]),
+        [['PAYMENT_DEBIT',200,500,'week1-payment'],['REFUND_CREDIT',700,700,'week1-refund']]);
+      assert.ok(data.transactions.every(row=>row.transactionDate&&row.relatedRequest?.id===String(f.filterRequests.wallet._id)));
+      const other=await api('reject','GET','/advising-students/me/wallet',undefined,200);
+      assert.equal(other.data.transactions.length,0);assert.equal(other.data.walletBalance,0);
+      await api('advisor','GET','/advising-students/me/wallet',undefined,403);
+      await api(null,'GET','/advising-students/me/wallet',undefined,401);
+    });
+    await check('84-LIST', 'Coordinator list exposes complete request details', '200; student, Advisor, item, eligibility, cost, decision, settlement and submission date',async()=>{
+      const {data}=await api('coordinator','GET','/coordinator/extra-hours-requests',undefined,200);
+      const row=data.requests.find(request=>request.id===requests.extra);
+      assert.equal(row.student.studentId,f.accounts.extra.studentId);
+      assert.equal(row.requestingAdvisor.email,f.accounts.advisor.email);
+      assert.equal(row.requestedItems[0].courseCode,'WONE 521');
+      assert.equal(row.requestedItems[0].requestedHours,3);
+      assert.equal(row.requestedItems[0].pricePerHour,800);
+      assert.equal(row.requestedItems[0].subtotal,2400);
+      assert.equal(row.eligibility.eligible,true);
+      assert.equal(row.totalCost,2400);
+      assert.equal(row.decisionStatus,'PENDING');
+      assert.equal(row.settlementStatus,'NONE');
+      assert.ok(row.submittedAt);
+    });
     await check('86-FILTER', 'Advisor/decision/option/status filters individually and combined', 'Only matching records; empty combinations return zero',async()=>{
       const cases=[['requestingAdvisor=week1.advisor2%40guc.edu.eg',r=>r.requestingAdvisor.email===f.accounts.advisor2.email],
         ['decisionStatus=REJECTED',r=>r.decisionStatus==='REJECTED'],['settlementOption=NOT_SELECTED',r=>r.settlementOption===null],

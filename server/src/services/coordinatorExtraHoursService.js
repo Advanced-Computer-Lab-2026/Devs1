@@ -4,6 +4,7 @@ const Course = require("../models/Course");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Student = require("../models/Student");
 const User = require("../models/User");
+const { graduatingWithinOneYear } = require("./advisingStudentService");
 const { notifyStudentOnExtraHoursDecision } = require("./notificationService");
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -182,6 +183,10 @@ const verifyExtraHoursRequestForApproval = async (request, session) => {
   // Requirement 60: courses taken with the bachelor project are all extra hours
   // and are limited by the four-course mix rather than the +3-hour limit.
   const bachelor = Boolean(request.bachelorProjectCompanion);
+  if (!bachelor && snapshot.graduatingWithinOneYear &&
+      !await graduatingWithinOneYear(student._id, new Date(), session)) {
+    throw httpError(409, "The student no longer has an accepted graduation plan within one year.");
+  }
   const expectedMaximum = bachelor || snapshot.graduatingWithinOneYear ? 34 : Math.min(34, standardAllowance + 3);
   if (bachelor && (standardAllowance !== 0 || (request.requestedItems || []).length > 4)) {
     throw httpError(409, "The stored bachelor-project request does not satisfy the bachelor-project course limits.");

@@ -1216,12 +1216,13 @@ const draftCourseAllowance = (context) => {
 const maximumExtraCreditHours = (allowance, graduatingSoon) =>
   allowance.bachelorProject || graduatingSoon ? 34 : Math.min(34, allowance.hours + 3);
 
-const graduatingWithinOneYear = async (studentId, referenceDate = new Date()) => {
+const graduatingWithinOneYear = async (studentId, referenceDate = new Date(), session = null) => {
   const cutoff = new Date(referenceDate);
   cutoff.setFullYear(cutoff.getFullYear() + 1);
-  const plans = await GraduationPlan.find({ student: studentId, status: "ACCEPTED" })
-    .populate("terms.academicTerm", "termEndDate")
-    .lean();
+  const query = GraduationPlan.find({ student: studentId, status: "ACCEPTED" })
+    .populate("terms.academicTerm", "termEndDate");
+  if (session) query.session(session);
+  const plans = await query.lean();
 
   return plans.some((plan) => {
     if (!plan.terms?.length || plan.terms.some((term) => !term.academicTerm?.termEndDate)) return false;
@@ -2414,6 +2415,7 @@ const removeBachelorProject = (viewer, studentId, input) =>
   changeBachelorProject(viewer, studentId, input, { removing: true });
 
 module.exports = {
+  graduatingWithinOneYear,
   activatedExtraHoursByCourse,
   validateDraftCoursesForReview,
   getMandatoryCourseCandidates,

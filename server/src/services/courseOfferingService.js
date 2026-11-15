@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
+const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const Schedule = require("../models/Schedule");
 const Student = require("../models/Student");
 const { semesterForMajor } = require("./curriculumService");
@@ -1120,6 +1121,16 @@ const deleteCourseOfferingGroup = async (offeringId, groupId) => {
 
 const deleteCourseOffering = async (offeringId) => {
   const offering = await getOfferingOrFail(offeringId);
+
+  const linkedTemplates = await StandardScheduleTemplate.countDocuments({
+    "courses.courseOffering": offering._id,
+  });
+  if (linkedTemplates > 0) {
+    throw new OfferingError(
+      `Cannot delete course offering because ${linkedTemplates} standard schedule template(s) reference it. Remove those templates first.`,
+      400
+    );
+  }
 
   // Check if any group within the offering has assigned students
   const totalAssignedStudents = (offering.groups || []).reduce(

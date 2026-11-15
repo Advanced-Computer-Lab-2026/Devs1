@@ -15,8 +15,29 @@ const findCourseWithCodeKey = async (code, excludeId = null) => {
   return courses.find((course) => courseCodeKey(course.code) === key) || null;
 };
 
+const validatePrerequisites = async (prerequisites, courseId = null) => {
+  if (!prerequisites) return;
+  const ids = prerequisites.map(String);
+  if (new Set(ids).size !== ids.length) {
+    const error = new Error("A course cannot list the same prerequisite more than once.");
+    error.statusCode = 400;
+    throw error;
+  }
+  if (courseId && ids.includes(String(courseId))) {
+    const error = new Error("A course cannot list itself as a prerequisite.");
+    error.statusCode = 400;
+    throw error;
+  }
+  if (ids.length !== await Course.countDocuments({ _id: { $in: ids } })) {
+    const error = new Error("One or more prerequisite courses do not exist.");
+    error.statusCode = 400;
+    throw error;
+  }
+};
+
 const createCourse = async (courseData) => {
   courseData = { ...courseData, code: normalizeCourseCode(courseData.code) };
+  await validatePrerequisites(courseData.prerequisites);
   const existing = await findCourseWithCodeKey(courseData.code);
   if (existing) {
     const error = new Error(`Course with code "${courseData.code}" already exists.`);
@@ -102,12 +123,7 @@ const updateCourse = async (courseId, updateData) => {
     }
   }
 
-  // Prevent course from referencing itself as prerequisite
-  if (updateData.prerequisites && updateData.prerequisites.includes(courseId.toString())) {
-    const error = new Error("A course cannot list itself as a prerequisite.");
-    error.statusCode = 400;
-    throw error;
-  }
+  await validatePrerequisites(updateData.prerequisites, courseId);
 
   const current = await Course.findById(courseId).lean();
   if (!current) {

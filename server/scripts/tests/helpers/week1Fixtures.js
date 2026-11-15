@@ -5,9 +5,9 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const models = Object.fromEntries(['User', 'Student', 'Advisor', 'AdvisorAssignment', 'AcademicTerm', 'Course',
   'CourseOffering', 'StandardScheduleTemplate', 'Schedule', 'AcademicRecord', 'GraduationPlan',
-  'ExtraHoursRequest', 'WholeScheduleSwapRequest', 'FinancialRecord', 'Installment'].map(name => [name, require(`../../../src/models/${name}`)]));
+  'ExtraHoursRequest', 'WholeScheduleSwapRequest', 'FinancialRecord', 'Installment', 'WalletTransaction'].map(name => [name, require(`../../../src/models/${name}`)]));
 const id = name => createHash('sha256').update(`devs1-week1-v1:${name}`).digest('hex').slice(0, 24);
-const password = 'Week1Test123!';
+const password = 'Test1234!';
 
 async function seedWeek1() {
   assert.match(mongoose.connection.name, /^devs1_week1_(test|manual)(_[a-z0-9]+)?$/);
@@ -123,13 +123,26 @@ async function seedWeek1() {
   for (const [key, decision, option, status] of [['pending','PENDING',null,'NONE'], ['approved','APPROVED',null,'AWAITING_PAYMENT_CHOICE'],
     ['rejected','REJECTED',null,'NONE'], ['wallet','APPROVED','WALLET','PAID'], ['gateway','APPROVED','GATEWAY','FAILED'],
     ['deferred','APPROVED','DEFERRED','DEFERRED_TO_NEXT_INSTALLMENT']]) {
+    const filterCourse = await put('Course', `filter-course:${key}`, { code: `WONE ${530 + Object.keys(filterRequests).length}`,
+      name: `Week1 filter ${key}`, creditHours: 3, lectureHours: 3, tutorialHours: 0, labHours: 0,
+      courseType: 'CORE', faculty: 'MET', majors: ['CS'], recommendedSemester: 5, offeringSeasons: ['WINTER'] });
     filterRequests[key] = await put('ExtraHoursRequest', `filter:${key}`, { student: students.extra._id,
       requestingAdvisor: key === 'rejected' ? advisor2._id : advisor._id, academicTerm: previous._id,
-      requestedItems: [{ course: courses.new3._id, requestedHours: 3, pricingCategory: 'NEW_COURSE', pricePerHour: 800, subtotal: 2400 }],
+      requestedItems: [{ course: filterCourse._id, requestedHours: 3, pricingCategory: 'NEW_COURSE', pricePerHour: 800, subtotal: 2400 }],
       totalRequestedHours: 3, standardCreditHourAllowance: 30, totalAllowedCreditHours: 33, totalCost: 2400,
       eligibilitySnapshot: { probationStudent: false, graduatingWithinOneYear: false, currentCreditHours: 30, resultingCreditHours: 33, maximumCreditHours: 33, eligible: true },
       decisionStatus: decision, settlementStatus: status, ...(option ? { settlementOption: option } : {}),
       ...(decision !== 'PENDING' ? { decisionNote: `Week1 synthetic filter ${key}`, decidedBy: coordinator._id, decidedAt: new Date() } : {}) });
+  }
+  await put('WalletTransaction', 'wallet:refund', { student: students.extra._id, type: 'REFUND_CREDIT', amount: 700,
+    balanceAfterTransaction: 700, extraHoursRequest: filterRequests.wallet._id, reference: 'week1-refund',
+    transactionDate: new Date('2026-09-01T10:00:00Z') });
+  await put('WalletTransaction', 'wallet:payment', { student: students.extra._id, type: 'PAYMENT_DEBIT', amount: 200,
+    balanceAfterTransaction: 500, extraHoursRequest: filterRequests.wallet._id, reference: 'week1-payment',
+    transactionDate: new Date('2026-09-02T10:00:00Z') });
+  if (students.extra.walletBalance !== 500) {
+    await models.Student.updateOne({ _id: students.extra._id }, { $set: { walletBalance: 500 } }, { runValidators: true });
+    students.extra.walletBalance = 500;
   }
   // Verify every model reference resolves, including arrays and nested subdocuments.
   for (const Model of Object.values(models)) {

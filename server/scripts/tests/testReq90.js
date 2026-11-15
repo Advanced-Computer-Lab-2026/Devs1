@@ -56,6 +56,7 @@ const withMocks = async ({ requests = [sampleRequest()], updateResult, ownedRequ
     userFindById: User.findById,
     studentFindOne: Student.findOne,
     requestFind: ExtraHoursRequest.find,
+    requestFindOne: ExtraHoursRequest.findOne,
     requestFindOneAndUpdate: ExtraHoursRequest.findOneAndUpdate,
     requestExists: ExtraHoursRequest.exists,
   };
@@ -75,6 +76,7 @@ const withMocks = async ({ requests = [sampleRequest()], updateResult, ownedRequ
         async lean() { return requests; },
       };
     };
+    ExtraHoursRequest.findOne = () => ({ select() { return this; }, async lean() { return sampleRequest(); } });
     ExtraHoursRequest.findOneAndUpdate = (filter, update, options) => {
       calls.updateFilter = filter;
       calls.update = update;
@@ -90,6 +92,7 @@ const withMocks = async ({ requests = [sampleRequest()], updateResult, ownedRequ
     User.findById = originals.userFindById;
     Student.findOne = originals.studentFindOne;
     ExtraHoursRequest.find = originals.requestFind;
+    ExtraHoursRequest.findOne = originals.requestFindOne;
     ExtraHoursRequest.findOneAndUpdate = originals.requestFindOneAndUpdate;
     ExtraHoursRequest.exists = originals.requestExists;
   }

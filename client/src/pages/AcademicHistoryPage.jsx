@@ -113,11 +113,9 @@ export default function AcademicHistoryPage() {
   const transcriptView = selectedTerm ? requestedTranscript : requestedTranscript === "year" ? "year" : "full";
   const transcriptOptions = [
     { key: "full", label: "Full transcript" },
+    { key: "year", label: "Academic year" },
     ...completedTerms.map(({ term }) => ({ key: term.id, label: termLabel(term) })),
   ];
-  if (transcriptView === "year") {
-    transcriptOptions.push({ key: "year", label: searchParams.get("year") || "Academic year" });
-  }
 
   const downloadAction = history ? (
     <button

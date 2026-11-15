@@ -174,12 +174,15 @@ const main = async () => {
     });
 
     process.env.JWT_SECRET = "req85-isolated-test-secret";
+    stub(User, "findById", (id) => queryResult({ _id: id, role: authRoles[id], accountStatus: "ACTIVE" }));
+    const authRoles = Object.fromEntries(["COORDINATOR", "STUDENT", "ADVISOR", "ADMINISTRATOR"]
+      .map((role, index) => [`64a0000000000000000000${String(index + 10)}`, role]));
     const app = express();
     app.use("/api/coordinator", require("../../src/routes/coordinatorRoutes"));
     server = await new Promise((resolve) => { const listener = app.listen(0, "127.0.0.1", () => resolve(listener)); });
     const baseUrl = `http://127.0.0.1:${server.address().port}/api/coordinator/extra-hours-requests`;
     const get = (query, role = "COORDINATOR") => fetch(`${baseUrl}?${query}`, {
-      headers: role ? { Authorization: `Bearer ${jwt.sign({ id: "coordinator-user", role }, process.env.JWT_SECRET)}` } : {},
+      headers: role ? { Authorization: `Bearer ${jwt.sign({ id: Object.keys(authRoles).find((id) => authRoles[id] === role), role }, process.env.JWT_SECRET)}` } : {},
     });
     await test("HTTP authentication and role guard reject anonymous and non-coordinator users", async () => {
       assert.equal((await get("studentId=01-00001", null)).status, 401);

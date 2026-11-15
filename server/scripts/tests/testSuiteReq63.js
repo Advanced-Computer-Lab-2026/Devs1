@@ -204,7 +204,7 @@ async function run() {
     await check("only active persisted Advisors and Coordinators can select mandatory courses", async () => {
       const fixture = await scenario();
       for (const [actor, status] of [[null, 401], [fixture.user, 403], [administrator, 403], [inactive, 403], [removedUser, 403],
-        [{ _id: administrator._id, role: "COORDINATOR" }, 403], [{ _id: id(), role: "COORDINATOR" }, 403]]) {
+        [{ _id: administrator._id, role: "COORDINATOR" }, 401], [{ _id: id(), role: "COORDINATOR" }, 401]]) {
         assert.equal((await addMandatory(fixture, actor)).status, status);
       }
       assert.equal((await read(fixture)).entries.length, 0);

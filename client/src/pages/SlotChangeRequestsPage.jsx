@@ -45,13 +45,12 @@ export default function SlotChangeRequestsPage() {
   const canCompare = ["ADVISOR", "COORDINATOR"].includes(user?.role);
 
   useEffect(() => {
-    setSearchText(searchParam);
+    const timer = window.setTimeout(() => setSearchText(searchParam), 0);
+    return () => window.clearTimeout(timer);
   }, [searchParam]);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError("");
 
     const params = {};
     if (searchParam.trim()) params.search = searchParam.trim();
@@ -60,25 +59,28 @@ export default function SlotChangeRequestsPage() {
     if (courseParam.trim()) params.course = courseParam.trim();
     if (submissionDateParam.trim()) params.submissionDate = submissionDateParam.trim();
 
-    listSlotChangeRequests(params)
-      .then((res) => {
-        if (!cancelled) {
-          setRequests(res.data.requests || []);
-          if (res.data.filterOptions) {
-            setFilterOptions(res.data.filterOptions);
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError("");
+      listSlotChangeRequests(params)
+        .then((res) => {
+          if (!cancelled) {
+            setRequests(res.data.requests || []);
+            if (res.data.filterOptions) setFilterOptions(res.data.filterOptions);
+            setLoading(false);
           }
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(getSlotChangeErrorMessage(err, "Failed to load slot-change requests."));
-          setLoading(false);
-        }
-      });
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(getSlotChangeErrorMessage(err, "Failed to load slot-change requests."));
+            setLoading(false);
+          }
+        });
+    }, 0);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [searchParam, statusParam, advisorParam, courseParam, submissionDateParam, listReload]);
 

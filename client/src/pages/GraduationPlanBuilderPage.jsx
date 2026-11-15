@@ -47,7 +47,10 @@ export default function GraduationPlanBuilderPage() {
     }
   }, [studentId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void load(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
 
   const coursesById = useMemo(() => new Map((workspace?.remainingCourses || []).map((course) => [course.courseId, course])), [workspace]);
   const termById = useMemo(() => new Map((workspace?.terms || []).map((term) => [term.id, term])), [workspace]);

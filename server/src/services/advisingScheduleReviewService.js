@@ -226,10 +226,13 @@ const markAdvisingScheduleReady = async (viewer, studentId, input = {}) => {
   if (!Number.isSafeInteger(version + 1)) throw httpError(409, "The schedule version has reached its supported limit.");
   const session = await mongoose.startSession();
   let ready;
+  let student;
+  let term;
   try {
     await session.withTransaction(async () => {
       const context = await loadContext(viewer, studentId, academicTerm, session);
-      const { staff, student, schedule, term } = context;
+      const { staff, schedule } = context;
+      ({ student, term } = context);
       if (!schedule) throw httpError(404, "This student has no advising schedule for the current term.");
       if (schedule.status !== "DRAFT") throw httpError(409, "Only an open advising draft can be marked Ready for Student Review.");
       if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload it before marking it ready for review.");

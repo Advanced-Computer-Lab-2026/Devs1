@@ -34,7 +34,8 @@ const deriveNormalWorkflow = (schedule, swapRequest) => {
     : { status: "NOT_STARTED", label: "Not Started", blockingStep: "Coordinator to assign a schedule", waitingOn: "COORDINATOR" };
 };
 
-const matches = (value, query) => String(value || "").toLowerCase().includes(query);
+const matches = (value, query) =>
+  String(value || "").toLowerCase().includes(String(query || "").toLowerCase());
 
 // Requirement 7: find students by ID, full name, or GUC email.
 const searchStudentRows = (rows, search) => {

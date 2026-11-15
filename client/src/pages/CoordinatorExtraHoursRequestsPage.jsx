@@ -12,6 +12,7 @@ import "./coordinator.css";
 import "./coordinatorExtraHoursRequests.css";
 
 const initialFilters = {
+  studentId: "",
   requestingAdvisor: "",
   decisionStatus: "",
   settlementOption: "",
@@ -96,6 +97,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
   }, [filters, reloadKey]);
 
   const updateFilter = (event) => {
+    if (event.target.name === "studentId" && !/^[0-9-]*$/.test(event.target.value)) return;
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
@@ -138,6 +140,11 @@ export default function CoordinatorExtraHoursRequestsPage() {
   const displayedRequests = deduplicateRequests(requests);
   const requestFilters = (
     <div className="extra-hours-request-filters" aria-label="Extra-hours request filters">
+      <label>
+        Student ID
+        <input name="studentId" value={filters.studentId} onChange={updateFilter}
+          placeholder="98-10001" maxLength={8} inputMode="numeric" />
+      </label>
       <label>
         Requesting Advisor
         <input

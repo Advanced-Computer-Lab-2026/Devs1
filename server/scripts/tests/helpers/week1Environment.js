@@ -13,7 +13,7 @@ async function startWeek1({ manual = false, ui = false } = {}) {
   process.env.JWT_SECRET = 'week1-local-isolated-test-secret';
   process.env.EMAIL_MODE = 'console';
   const dbName = manual ? 'devs1_week1_manual' : `devs1_week1_test_${Date.now()}`;
-  const dbPath = manual ? path.join(os.tmpdir(), 'devs1-week1-manual-v1') : undefined;
+  const dbPath = manual ? path.join(os.tmpdir(), 'devs1-week1-manual-v2') : undefined;
   if (dbPath) fs.mkdirSync(dbPath, { recursive: true });
   const repl = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' },
     instanceOpts: dbPath ? [{ dbPath, port: 27028 }] : [{}] });

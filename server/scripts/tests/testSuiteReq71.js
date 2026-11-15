@@ -238,7 +238,7 @@ async function run() {
     await check("only active persisted advising staff can add courses", async () => {
       const fixture = await scenario();
       for (const [actor, status] of [[null, 401], [fixture.user, 403], [administrator, 403], [inactive, 403], [removedUser, 403],
-        [{ _id: administrator._id, role: "COORDINATOR" }, 403], [{ _id: id(), role: "COORDINATOR" }, 403]]) {
+        [{ _id: administrator._id, role: "COORDINATOR" }, 401], [{ _id: id(), role: "COORDINATOR" }, 401]]) {
         assert.equal((await add(fixture, actor)).status, status);
       }
       assert.equal((await read(fixture)).entries.length, 0);
@@ -996,7 +996,7 @@ async function run() {
       const fixture = await scenario({ hours: 2 });
       const courseId = String(fixture.selectedCourses[0].course._id);
       for (const [actor, status] of [[null, 401], [fixture.user, 403], [administrator, 403], [inactive, 403], [removedUser, 403],
-        [{ _id: administrator._id, role: "COORDINATOR" }, 403], [{ _id: id(), role: "COORDINATOR" }, 403]]) {
+        [{ _id: administrator._id, role: "COORDINATOR" }, 401], [{ _id: id(), role: "COORDINATOR" }, 401]]) {
         assert.equal((await remove(fixture, courseId, actor)).status, status);
       }
       for (const body of [{}, { academicTerm: String(term._id) }, { ...removeBodyFor(fixture), version: "2" },

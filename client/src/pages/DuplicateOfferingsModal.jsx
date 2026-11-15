@@ -21,23 +21,17 @@ export default function DuplicateOfferingsModal({
   const [outcome, setOutcome] = useState(null);
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return undefined;
+    const timer = window.setTimeout(() => {
       setError("");
       setOutcome(null);
       setBusy(false);
-      if (currentTermId) {
-        setTargetTermId(currentTermId);
-      }
-      // Pick the first available term that is not the target term as default source
-      const defaultSource = terms.find(
-        (term) => String(term._id) !== String(currentTermId)
-      );
-      if (defaultSource) {
-        setSourceTermId(String(defaultSource._id));
-      } else if (terms.length > 0) {
-        setSourceTermId(String(terms[0]._id));
-      }
-    }
+      if (currentTermId) setTargetTermId(currentTermId);
+      const defaultSource = terms.find((term) => String(term._id) !== String(currentTermId));
+      if (defaultSource) setSourceTermId(String(defaultSource._id));
+      else if (terms.length > 0) setSourceTermId(String(terms[0]._id));
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [isOpen, currentTermId, terms]);
 
   useEffect(() => {

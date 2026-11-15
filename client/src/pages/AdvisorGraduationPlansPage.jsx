@@ -131,7 +131,10 @@ export default function AdvisorGraduationPlansPage() {
     }
   }, []);
 
-  useEffect(() => { loadPlans(); }, [loadPlans]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadPlans(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadPlans]);
 
   const confirmDelete = async () => {
     if (!pendingDelete || deleting) return;

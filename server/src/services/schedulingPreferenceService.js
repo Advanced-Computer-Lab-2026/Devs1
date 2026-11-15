@@ -81,30 +81,14 @@ const getSchedulingPreferences = async (viewer, studentId) => {
 
 // Requirement 57: Submit or update scheduling preferences for an advising student
 const submitSchedulingPreferences = async (viewer, preferences, note, studentId) => {
-  let student;
-
-  if (viewer.role === "STUDENT") {
-    if (studentId) {
-      throw httpError(400, "Students can only submit their own scheduling preferences.");
-    }
-    student = await Student.findOne({ user: viewer.id }).populate("user", "fullName email");
-    if (!student) throw httpError(404, "No student profile is linked to this account.");
-    if (student.studentType !== "ADVISING") {
-      throw httpError(403, "Only advising students can submit scheduling preferences.");
-    }
-  } else if (viewer.role === "ADVISOR" || viewer.role === "COORDINATOR") {
-    if (!studentId) throw httpError(400, "Student ID is required.");
-    const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
-    if (!STUDENT_ID_PATTERN.test(studentId)) {
-      throw httpError(400, "Student IDs use the XX-XXXXX format, for example 64-12345.");
-    }
-    student = await Student.findOne({ studentId }).populate("user", "fullName email");
-    if (!student) throw httpError(404, `No student with ID ${studentId} was found.`);
-    if (student.studentType !== "ADVISING") {
-      throw httpError(403, "Only advising students can have scheduling preferences.");
-    }
-  } else {
-    throw httpError(403, "You do not have permission to submit scheduling preferences.");
+  if (viewer?.role !== "STUDENT") {
+    throw httpError(403, "Only advising students can submit their own scheduling preferences.");
+  }
+  if (studentId) throw httpError(400, "Students can only submit their own scheduling preferences.");
+  const student = await Student.findOne({ user: viewer.id }).populate("user", "fullName email");
+  if (!student) throw httpError(404, "No student profile is linked to this account.");
+  if (student.studentType !== "ADVISING") {
+    throw httpError(403, "Only advising students can submit scheduling preferences.");
   }
 
   const currentTerm = await getCurrentActiveAcademicTerm();
