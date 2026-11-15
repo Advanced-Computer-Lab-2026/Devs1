@@ -7,7 +7,7 @@ import {
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
-import { formatDateTime, seasonLabel } from "./advisingFormat";
+import { coursePricePerHour, formatDateTime, seasonLabel } from "./advisingFormat";
 import "./extraHoursRequestHistory.css";
 
 const money = (value) => `EGP ${Number(value || 0).toLocaleString("en-US")}`;
@@ -140,7 +140,10 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
               {request.decision.note ? <p className="detail-note">Coordinator note: {request.decision.note}</p> : null}
               {request.requestedItems?.length ? <ul className="extra-hours-history-courses">
                 {request.requestedItems.map((item, index) => <li key={`${request.requestId}-${item.code}-${index}`}>
-                  <span><strong>{item.code}</strong>{item.name ? ` · ${item.name}` : ""} · {item.requestedHours} hour{item.requestedHours === 1 ? "" : "s"}</span>
+                  <span>
+                    <strong>{item.code}</strong>{item.name ? ` · ${item.name}` : ""} · {item.requestedHours} hour{item.requestedHours === 1 ? "" : "s"}
+                    <small>Price Per Hour: {coursePricePerHour(item) === null ? "Unavailable" : money(coursePricePerHour(item))}</small>
+                  </span>
                   <span>{money(item.subtotal)}</span>
                 </li>)}
               </ul> : null}

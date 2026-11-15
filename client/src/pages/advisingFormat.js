@@ -22,6 +22,15 @@ export const COURSE_TYPE_LABELS = {
 export const formatHours = (hours) =>
   Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
 
+export const coursePricePerHour = (item) => {
+  const hours = Number(item?.requestedHours);
+  const courseTotal = Number(item?.subtotal);
+  if (item?.subtotal == null || !Number.isFinite(hours) || hours <= 0 || !Number.isFinite(courseTotal)) {
+    return null;
+  }
+  return courseTotal / hours;
+};
+
 export const formatDateTime = (value) =>
   new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
