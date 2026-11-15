@@ -2,18 +2,54 @@
 
 A MERN application for university course registration, standard and advising schedules, student requests, academic planning, notifications, and extra-hours finance. This is the current Sprint 1 and Sprint 2 guide; [READMES1.md](READMES1.md) preserves the Sprint 1 handoff.
 
+The system serves five kinds of users:
+
+- **Administrators** manage the course catalogue, academic terms, course offerings, instructors, student accounts, bachelor projects and financial records.
+- **Coordinators** manage advising-student directories, Advisor membership, standard schedule templates and normal-student assignments, and decide extra-hours, mandatory-course removal, exit-exam and graduation-plan requests.
+- **Advisors** build advising students' draft schedules, request extra hours or mandatory-course removals, review slot-change requests, and process or reopen schedules.
+- **Advising Students** review their completed schedule, request slot changes, submit scheduling preferences, settle approved extra hours, and view their wallet, payments, transcript and notifications.
+- **Normal Students** view their processed standard schedule and request whole-schedule swaps.
+
 ## Motivation
 
-Scheduling depends on curriculum, term deadlines, group capacity, student status, Advisor decisions, and payments. This system keeps those rules and records together so each role works from the same persisted schedule.
+Scheduling depends on curriculum, term deadlines, group capacity, student status, Advisor decisions, and payments. Handling these rules across spreadsheets and emails is slow and error-prone. This system keeps those rules and records together, so each role works from the same persisted schedule and gets only the access it needs.
 
-## Build status
+## Build Status
 
 - On 15 November 2026, `npm run lint` and `npm run build` passed in `client/`. Vite reports a main bundle over 500 kB; this is a size warning.
 - The functional-fix work ran focused suites for requirements 1–30, 51–58, 60, 63, 71–72, 73–82, and 85–90. After the latest merge, `testWeek1.js` passed 32/32 and the notification API integration test passed.
 - This is not a claim that all 128 requirements were retested on the current commit. [Historical test records](docs/testing/) include older failures and branch-specific results.
-- MongoDB, email delivery, and Google Calendar OAuth require configuration. `EMAIL_MODE=console` supports local email testing. Payment gateway behavior must be evaluated against the configured local implementation; an external provider charge is not implied.
-- During the 15 November 2026 screenshot capture, `ahmed.hassan@student.guc.edu.eg` could sign in, but `/my/schedule` displayed a permission error. The same page loaded a populated schedule for `mostafa.adel@student.guc.edu.eg`; the Ahmed account/schedule relationship needs investigation.
 - The repository's original project code is licensed under ISC; see [License](#license).
+
+**Known issues.** There is no such thing as a perfect project; these are the open issues and limitations at the time of writing:
+
+1. **No real payment gateway.** `server/src/services/sandboxPaymentGateway.js` returns `UNAVAILABLE`, so a pay-by-gateway request is refused with *"A verified sandbox gateway is not configured. You can pay from your wallet instead."* Gateway outcomes can only be simulated through the local-only `gateway-sandbox-attempts` endpoint, which is disabled in production. Wallet payment and next-installment deferral work.
+2. **Stale history card after a wallet payment.** On `/my/extra-hours-requests`, paying from the wallet does not refresh the *Extra-hours request history* card, so it keeps showing "Awaiting payment choice" until the page is reloaded. The payment itself is saved correctly.
+3. **Student schedule permission error.** During the 15 November 2026 screenshot capture, `ahmed.hassan@student.guc.edu.eg` could sign in, but `/my/schedule` displayed a permission error. The same page loaded a populated schedule for `mostafa.adel@student.guc.edu.eg`; the Ahmed account/schedule relationship needs investigation.
+4. **Seed-script data conflicts.**
+   - `seedScheduleCalendarData.js` marks every draft course as mandatory, so none can be removed.
+   - `seedTranscripts.js` records each student's current-semester courses as in progress in the same term being advised, so those courses cannot be requested as extra hours.
+   - `seedAdvisingData.js` sets some schedules to *Pending approval* or *Awaiting payment choice* without creating the matching extra-hours requests.
+   - `seedNormalSwapData.js` fails unless normal students already exist.
+
+   `server/scripts/tests/serveAdvisingLocal.js` works around the first two for local testing (see [Installation](#installation)).
+5. **Test scripts can write to the configured database.** The `server/scripts/tests/testSuiteReq*.js` scripts create a temporary database on `TEST_MONGODB_URI`, falling back to `MONGODB_URI`. If neither points to a local server, they write to the shared database. Always set `TEST_MONGODB_URI` to a local MongoDB.
+6. **No single test command.** There is no Jest setup or `npm test` script. Tests are individual Node scripts, Playwright specs and a Postman collection (see [Tests](#tests)).
+7. **Hard-coded API URL.** The frontend API base URL is hard-coded to `http://localhost:5000` in `client/src/api/axios.js`.
+8. **Optional integrations need configuration.** MongoDB, email delivery, and Google Calendar OAuth require configuration. `EMAIL_MODE=console` supports local email testing.
+
+## Code Style
+
+- Client code uses **ES modules** (`import`/`export`); server code uses **CommonJS** (`require`/`module.exports`).
+- **Naming:**
+  - Components, pages and Mongoose models use `PascalCase`, for example `SlotChangeRequestForm.jsx` and `ExtraHoursRequest.js`.
+  - Functions, variables and fields use `camelCase`, for example `evaluateBachelorEligibility`, `requestedHours`.
+  - Constants generally use `UPPER_SNAKE_CASE`, for example `COMPANION_LIMITS`.
+  - API paths use lowercase `kebab-case`, for example `/api/course-offerings` and `/api/slot-change-requests`.
+  - Database enum values use `UPPER_SNAKE_CASE`, for example `READY_FOR_STUDENT_REVIEW`. The UI shows readable labels for them, such as "Ready for Student Review".
+- **Layering on the server:** `routes → authMiddleware / requireRole → Joi validator → controller → service → Mongoose model`. Joi checks incoming requests, services enforce business rules, and Mongoose validates persisted data.
+- **Comments** name the requirement they implement, for example `// Requirement 60: ...`.
+- **Formatting:** two-space indentation and semicolons. Follow neighbouring files' formatting and run ESLint (`client/eslint.config.js`) before contributing.
 
 ## Screenshots
 
@@ -35,16 +71,31 @@ These screenshots were captured from the running application on 15 November 2026
 
 For additional workflow evidence, see the [completed whole-schedule swap](docs/testing/week1-screenshots/37-completed.png), [extra-hours request](docs/testing/week1-screenshots/83-request.png), [older mobile Advisor view](docs/screenshots/advisor-home-mobile.png), and [other historical captures](docs/testing/week1-screenshots/). The historical `87-missing-decision-actions.png` depicts an old defect, not the current approval UI.
 
-## Technology and code style
+## Tech/Framework Used
+
+The project uses the **MERN** stack: MongoDB, Express, React and Node.js.
 
 | Layer | Stack |
 |---|---|
-| Client | React 19, React Router 7, Vite 8, Axios, CSS, ESLint |
-| Server | Node.js, Express 5, JWT, bcryptjs, Joi, PDFKit, Nodemailer/Resend |
-| Data | MongoDB, Mongoose 9 |
-| Tests | Node requirement suites, Supertest, `mongodb-memory-server`, Playwright/Chromium |
+| Client | [React 19](https://react.dev/), [React Router 7](https://reactrouter.com/), [Vite 8](https://vite.dev/), [Axios](https://axios-http.com/), CSS, [ESLint](https://eslint.org/) |
+| Server | [Node.js](https://nodejs.org/), [Express 5](https://expressjs.com/), JWT ([jsonwebtoken](https://github.com/auth0/node-jsonwebtoken)), [bcryptjs](https://github.com/dcodeIO/bcrypt.js), [Joi](https://joi.dev/), [PDFKit](https://pdfkit.org/), [Nodemailer](https://nodemailer.com/)/[Resend](https://resend.com/), Google Calendar API (OAuth), nodemon |
+| Data | [MongoDB](https://www.mongodb.com/) (Atlas or local), [Mongoose 9](https://mongoosejs.com/) |
+| Tests | Node requirement suites, [Supertest](https://github.com/ladjs/supertest), [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server), [Playwright](https://playwright.dev/)/Chromium, Postman/Newman |
 
-Client code uses ES modules and server code uses CommonJS. Components and models use PascalCase; functions and fields use camelCase; constants generally use UPPER_SNAKE_CASE. API paths use lowercase kebab-case. Joi checks incoming requests, services enforce business rules, and Mongoose validates persisted data. Follow neighboring files' formatting and run ESLint before contributing.
+### Project structure
+
+```text
+client/src/api/       Axios clients
+client/src/context/   Authentication state
+client/src/pages/     Role pages and styles
+server/src/routes/    Express endpoints
+server/src/validators/ Joi schemas
+server/src/services/  Business rules and integrations
+server/src/models/    Mongoose schemas
+server/scripts/       Seeds, migrations, requirement tests
+tests/                Playwright browser tests
+docs/                 Requirements, guides, screenshots, evidence
+```
 
 ## Features
 
@@ -72,7 +123,8 @@ Client code uses ES modules and server code uses CommonJS. Components and models
 
 - Advisors list/search/filter all advising students and open details. Students and authorized staff view completed/current/remaining courses, attended-year transcript sections and PDF, advising reason, calculated allowance, schedule status, and bachelor-project eligibility.
 - Advising students submit/update ranked scheduling preferences before the deadline; staff can read them while building a draft but cannot write them for the student.
-- Staff inspect failed/unattended mandatory candidates, open drafts, select mandatory and eligible non-mandatory courses, and see selected/allowed/extra/remaining hours. Advisors can request mandatory-course removal with a reason; Coordinators list, search by student ID/course/Advisor, filter by Advisor/status/date, inspect details, and approve or reject with a note. Staff can remove non-mandatory selections. Bachelor-project placement follows eligibility and Winter/Spring rules.
+- Staff inspect failed/unattended mandatory candidates, open drafts, select mandatory and eligible non-mandatory courses, and see selected/allowed/extra/remaining hours. Advisors can request mandatory-course removal with a reason; Coordinators list, search by student ID/course/Advisor, filter by Advisor/status/date, inspect details, and approve or reject with a note. Staff can remove non-mandatory selections.
+- Bachelor project: added for Winter or Spring for eligible students, with up to four companion courses (at most two core and two humanities) that follow the extra-hours approval and payment flow.
 - Staff save incomplete drafts, inspect published course groups and capacity, assign/change/remove individual slots, preview readiness issues, mark a complete draft Ready for Student Review, process it, or reopen a processed schedule with a reason. Student visibility follows the schedule state.
 
 ### Extra hours and financial records (83–102)
@@ -91,24 +143,101 @@ Client code uses ES modules and server code uses CommonJS. Components and models
 
 The [functional requirements](docs/functional-requirements.md) define the full acceptance criteria. The [requirement-by-requirement README audit](docs/readme-functional-coverage-audit.md) maps all 128 actions to these sections. Documentation coverage and code presence are distinct from a passing functional test.
 
-## Project structure
+## Code Examples
 
-```text
-client/src/api/       Axios clients
-client/src/context/   Authentication state
-client/src/pages/     Role pages and styles
-server/src/routes/    Express endpoints
-server/src/validators/ Joi schemas
-server/src/services/  Business rules and integrations
-server/src/models/    Mongoose schemas
-server/scripts/       Seeds, migrations, requirement tests
-tests/                Playwright browser tests
-docs/                 Requirements, guides, screenshots, evidence
-```
+Excerpts copied from the repository:
 
-## Installation and use
+1. Route mounting, `server/src/routes/index.js`:
+   ```js
+   apiRoutes.forEach(([path, router]) => app.use(path, router));
+   ```
+2. Route validation, `server/src/routes/courseOfferingRoutes.js`:
+   ```js
+   router.post("/", authMiddleware, administratorOnly, validateCreateOffering, create);
+   ```
+3. Role-based authorization, `server/src/middleware/roleMiddleware.js`:
+   ```js
+   const requireRole = (...allowedRoles) => {
+     return (req, res, next) => {
+       if (!req.user) {
+         return res.status(401).json({ message: "Authentication required." });
+       }
 
-Prerequisites: Node.js 20.19+ or 22.12+, npm, MongoDB locally or Atlas, and Chromium for browser tests. These Node versions satisfy the installed Vite 8 engine requirement. Review [the environment template](server/.env.example) for all settings.
+       if (!allowedRoles.includes(req.user.role)) {
+         return res.status(403).json({
+           message: `Access denied. Requires one of the following roles: ${allowedRoles.join(", ")}.`,
+         });
+       }
+
+       next();
+     };
+   };
+   ```
+4. Active-account enforcement, `server/src/middleware/authMiddleware.js`:
+   ```js
+   if (user.accountStatus !== "ACTIVE") {
+     return res.status(403).json({ message: "Account is inactive." });
+   }
+   ```
+5. Prerequisite uniqueness, `server/src/services/courseService.js`:
+   ```js
+   if (new Set(ids).size !== ids.length) {
+     const error = new Error("A course cannot list the same prerequisite more than once.");
+     error.statusCode = 400;
+     throw error;
+   }
+   ```
+6. Referenced offering protection, `server/src/services/courseOfferingService.js`:
+   ```js
+   const linkedTemplates = await StandardScheduleTemplate.countDocuments({
+     "courses.courseOffering": offering._id,
+   });
+   ```
+7. Student-only preference write, `server/src/services/schedulingPreferenceService.js`:
+   ```js
+   if (viewer?.role !== "STUDENT") {
+     throw httpError(403, "Only advising students can submit their own scheduling preferences.");
+   }
+   ```
+8. Bachelor-project companion limits, `server/src/services/bachelorProjectService.js`:
+   ```js
+   const COMPANION_LIMITS = { maxCourses: 4, maxCore: 2, maxHumanities: 2 };
+
+   const companionLimitMessage = (counts) => {
+     if (counts.notAllowed) return "Only core and humanities courses can be taken with the bachelor project.";
+     if (counts.total > COMPANION_LIMITS.maxCourses) return "At most four courses can be taken with the bachelor project.";
+     if (counts.core > COMPANION_LIMITS.maxCore) return "At most two core courses can be taken with the bachelor project.";
+     if (counts.humanities > COMPANION_LIMITS.maxHumanities) {
+       return "At most two humanities courses can be taken with the bachelor project.";
+     }
+     return "";
+   };
+   ```
+9. Frontend API client with the JWT interceptor, `client/src/api/axios.js`:
+   ```js
+   const api = axios.create({
+     baseURL: "http://localhost:5000",
+   });
+
+   api.interceptors.request.use((config) => {
+     const token = localStorage.getItem("gucToken");
+     if (token) {
+       config.headers.Authorization = `Bearer ${token}`;
+     }
+     return config;
+   });
+   ```
+
+## Installation
+
+**Prerequisites:**
+- Node.js 20.19+ or 22.12+ and npm. These versions satisfy the installed Vite 8 engine requirement.
+- MongoDB, locally or on Atlas.
+- Chromium for the browser tests.
+
+Review [the environment template](server/.env.example) for all settings.
+
+### 1. Backend
 
 ```powershell
 git clone https://github.com/Advanced-Computer-Lab-2026/Devs1.git
@@ -117,7 +246,11 @@ npm install
 Copy-Item .env.example .env
 ```
 
-Set `MONGODB_URI`, `JWT_SECRET`, and `PORT` in `server/.env`. Use `EMAIL_MODE=console` for local email. Calendar support additionally needs `CLIENT_ORIGIN`, Google OAuth client ID/secret and callback URI, and a stable `CALENDAR_TOKEN_ENCRYPTION_KEY`. Never commit credentials. Start the API with `npm start` from `server/`. In a second terminal:
+Set `MONGODB_URI`, `JWT_SECRET`, and `PORT` in `server/.env`. Use `EMAIL_MODE=console` for local email. Calendar support additionally needs `CLIENT_ORIGIN`, the Google OAuth client ID, secret and callback URI, and a stable `CALENDAR_TOKEN_ENCRYPTION_KEY`. Never commit credentials. Start the API with `npm start` (or `npm run dev` for auto-restart) from `server/`.
+
+### 2. Frontend
+
+In a second terminal:
 
 ```powershell
 cd ../client
@@ -125,11 +258,45 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`; the API defaults to port 5000. The Axios base URL lives in `client/src/api/axios.js`. Inspect seed scripts in `server/scripts/seeds/` before running them; do not seed a shared database without approval. After login, navigate through the role dashboard. Available actions depend on role, term deadline, and persisted workflow state.
+Open `http://localhost:5173`; the API defaults to port 5000. The Axios base URL lives in `client/src/api/axios.js`.
 
-## API reference
+### 3. Development data
 
-Protected endpoints generally require `Authorization: Bearer <JWT>`. Roles and Joi schemas further constrain requests. These representative routes are mounted in [server/src/routes/index.js](server/src/routes/index.js).
+Inspect the seed scripts in `server/scripts/seeds/` before running them, and do not seed a shared database without approval. They write to the database in `MONGODB_URI`, in this order:
+
+```powershell
+cd server
+node scripts/seeds/seedAcademicTerms.js
+node scripts/seeds/seedCourses.js
+node scripts/seeds/seedDatabase.js
+node scripts/seeds/seedTranscripts.js
+node scripts/seeds/seedBachelorProjects.js
+node scripts/seeds/seedAdvisingData.js
+node scripts/seeds/seedScheduleCalendarData.js
+```
+
+### 4. Optional: local test environment
+
+To test without touching Atlas or any shared database:
+
+```powershell
+cd server
+node scripts/tests/serveAdvisingLocal.js
+```
+
+This one command:
+
+1. Starts an in-memory MongoDB.
+2. Runs the seeds above.
+3. Creates published course offerings for the current term.
+4. Adds the test cases from `server/scripts/tests/helpers/advisingLocalScenarios.js`.
+5. Starts the API on port 5000.
+
+Then start the frontend with `npm run dev`. All seeded accounts use the password `Test1234!`, and restarting the script gives a fresh copy of the data. Accounts and a step-by-step walkthrough are in [`docs/testing/advising-local-test-guide.md`](docs/testing/advising-local-test-guide.md).
+
+## API Reference
+
+Protected endpoints generally require `Authorization: Bearer <JWT>`. Roles and Joi schemas further constrain requests. Errors return JSON with a `message`, and validation failures also include an `errors` array. All routers are mounted in [server/src/routes/index.js](server/src/routes/index.js). These are representative routes:
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -143,7 +310,14 @@ Protected endpoints generally require `Authorization: Bearer <JWT>`. Roles and J
 | GET | `/api/schedules/me/current` | Student schedule |
 | GET | `/api/advising-students/me/academic-history` | Student history |
 | GET | `/api/advising-students/me/wallet` | Wallet and transactions |
+| POST | `/api/advising-students/:studentId/draft-schedule/bachelor-project` | Advisor/Coordinator adds the bachelor project for Winter or Spring |
+| POST | `/api/advising-students/:studentId/mandatory-course-removal-requests` | Advisor requests removal of a mandatory course with a reason |
+| POST | `/api/advising-students/:studentId/schedule/process` | Advisor/Coordinator processes the schedule into a final schedule |
+| POST | `/api/advising-students/:studentId/schedule/reopen` | Advisor/Coordinator reopens a processed schedule with a reason |
+| POST | `/api/advising-students/me/extra-hours-requests/:requestId/payment` | Advising Student pays an approved request from the wallet or gateway |
 | GET | `/api/coordinator/extra-hours-requests` | Coordinator request list |
+| GET | `/api/coordinator/pending-work` | Coordinator pending-work dashboard |
+| PATCH | `/api/slot-change-requests/:requestId/decide` | Advisor/Coordinator approves or rejects a slot change |
 | GET | `/api/financial-records` | Staff financial records |
 | GET | `/api/financial-records/export.csv` | Financial CSV |
 | GET | `/api/notifications` | Own notifications |
@@ -152,45 +326,6 @@ Protected endpoints generally require `Authorization: Bearer <JWT>`. Roles and J
 
 Example: `GET /api/profile/me` with `Authorization: Bearer <JWT_FROM_LOGIN>`.
 
-## Code examples
-
-Short excerpts from the repository:
-
-1. Route mounting, `server/src/routes/index.js`:
-   ```js
-   apiRoutes.forEach(([path, router]) => app.use(path, router));
-   ```
-2. Route validation, `server/src/routes/courseOfferingRoutes.js`:
-   ```js
-   router.post("/", authMiddleware, administratorOnly, validateCreateOffering, create);
-   ```
-3. Active-account enforcement, `server/src/middleware/authMiddleware.js`:
-   ```js
-   if (user.accountStatus !== "ACTIVE") {
-     return res.status(403).json({ message: "Account is inactive." });
-   }
-   ```
-4. Prerequisite uniqueness, `server/src/services/courseService.js`:
-   ```js
-   if (new Set(ids).size !== ids.length) {
-     const error = new Error("A course cannot list the same prerequisite more than once.");
-     error.statusCode = 400;
-     throw error;
-   }
-   ```
-5. Referenced offering protection, `server/src/services/courseOfferingService.js`:
-   ```js
-   const linkedTemplates = await StandardScheduleTemplate.countDocuments({
-     "courses.courseOffering": offering._id,
-   });
-   ```
-6. Student-only preference write, `server/src/services/schedulingPreferenceService.js`:
-   ```js
-   if (viewer?.role !== "STUDENT") {
-     throw httpError(403, "Only advising students can submit their own scheduling preferences.");
-   }
-   ```
-
 ## Tests
 
 ```powershell
@@ -198,6 +333,8 @@ cd client
 npm run lint
 npm run build
 ```
+
+### API and database tests
 
 From `server/`, focused API/database tests include:
 
@@ -212,7 +349,7 @@ node scripts/tests/testWeek1.js
 node scripts/tests/testNotificationApiIntegration.js
 ```
 
-For browser tests, start both servers, then run `npx playwright test --config=playwright.config.js` from the root. The suite covers login, role journeys, and swaps. Backend cases cover valid and invalid requests, authorization, stale state, concurrency, and rollback. See the [test matrix](docs/testing/week1-test-matrix.md) and [manual guide](docs/testing/week1-manual-test-guide.md). Historical screenshots and result JSON must be read with their capture date and branch.
+Backend cases cover valid and invalid requests, authorization, stale state, concurrency, and rollback. See the [test matrix](docs/testing/week1-test-matrix.md) and [manual guide](docs/testing/week1-manual-test-guide.md). Historical screenshots and result JSON must be read with their capture date and branch.
 
 These are executable Node/Supertest API and database integration tests. Five representative cases are:
 
@@ -225,6 +362,29 @@ These are executable Node/Supertest API and database integration tests. Five rep
 | Withdrawn graduation plan blocks stale 34-hour approval | `testWeek1.js` | 409; request remains pending | Passed in 32/32 run |
 
 The linked Week 1 matrix includes historical failures from an earlier run; the 32/32 result refers to the later isolated `testWeek1.js` execution after fixes.
+
+Requirement-specific scripts, such as `testSuiteReq59.js`, `testSuiteReq60.js` (19 bachelor-project checks), `testSuiteReq63.js`, `testSuiteReq64_67.js` and `testSuiteReq68.js`, print `PASS <check>` per check. Run them against a **local** replica-set MongoDB, never Atlas (see Known issue 5). The local test environment provides one on port 27999:
+
+```powershell
+cd server
+$env:TEST_MONGODB_URI = "mongodb://127.0.0.1:27999/?replicaSet=testset"
+$env:MONGODB_URI = $env:TEST_MONGODB_URI
+node scripts/tests/testSuiteReq60.js
+```
+
+### Browser tests (Playwright)
+
+Start both servers, then run `npx playwright test --config=playwright.config.js` from the root. There is no root `package.json`, so install the runner first with `npm install --save-dev @playwright/test` and `npx playwright install chromium`.
+
+The 12 tests are:
+
+| File | Tests |
+|---|---|
+| `tests/ui-smoke.spec.js` | Login page renders and rejects invalid credentials; administrator login, dashboard navigation and data loading; protected navigation redirects signed-out users to login |
+| `tests/sprint1-ui.spec.js` | Eight role journeys: terms, catalogue and offerings (16–23, 25–27); student directory (6–10); coordinator directory and Advisor assignment (11–14, 30); standard schedules (28–29); Advisor list and details (4, 5, 50–53, 58, 61); history and transcript (54–56); advising-student workspace (4, 5, 15, 31–33, 49, 57, 89); normal-student schedule and swap page (31, 34) |
+| `tests/whole-schedule-swap.spec.js` | Submits, filters anonymously, completes atomically, records history, withdraws and expires swap requests |
+
+Traces, videos and screenshots are kept for failed tests, and the HTML report is written to `playwright-report/`.
 
 ### Postman API checks
 
@@ -248,13 +408,44 @@ The collection was executed against `http://localhost:5000` on 15 November 2026 
 
 This is API smoke evidence, not a full acceptance test for every requirement. Newman was invoked through `npx`; the same collection can be run in the Postman VS Code extension.
 
-## Contributing
+## How to Use?
 
-Create a branch, follow `AGENTS.md`, keep the change focused, add relevant success and failure tests, run lint/build and affected suites, and open a pull request with results and known limitations. Do not commit `.env`, credentials, private student data, or generated dependencies.
+1. Start the backend and frontend (see [Installation](#installation)) and open `http://localhost:5173`.
+2. Sign in with a GUC email and password. With the local test environment, every account uses the password `Test1234!`.
+3. Navigate through your role's dashboard. Available actions depend on role, term deadline, and persisted workflow state:
+   - **Administrator** (`administrator@guc.edu.eg`): manage academic terms, the course catalogue (or import `sample_courses.csv`), course offerings and their groups, students, bachelor projects and financial records.
+   - **Coordinator** (`coordinator@guc.edu.eg`): manage standard schedule templates and assign Normal Students; decide extra-hours, mandatory-course removal, exit-exam and graduation-plan requests; use the pending-work dashboard and schedule history.
+   - **Advisor** (for example `ahmed.advisor@guc.edu.eg`): open a student from **Advising students**, check the advising summary, and build the draft schedule. Add mandatory courses first, then other courses and, if eligible, the bachelor project. Request extra hours or a mandatory-course removal, mark the schedule ready for review, then process it.
+   - **Advising Student** (for example `ahmed.hassan@student.guc.edu.eg`): review the schedule, request a slot change, submit preferences, settle approved extra hours, and view the wallet, payments and transcript.
+   - **Normal Student**: view the processed standard schedule and request a whole-schedule swap.
+4. Sign out from the profile menu.
+
+Step-by-step walkthroughs with test accounts are in [`docs/testing/advising-local-test-guide.md`](docs/testing/advising-local-test-guide.md) and the [manual guide](docs/testing/week1-manual-test-guide.md).
+
+## Contribute
+
+Contributions are welcome; the [known issues](#build-status) are a good place to start, for example connecting a real sandbox payment gateway.
+
+1. Create a branch from `main` and follow `AGENTS.md` and the [Code Style](#code-style).
+2. Keep each change focused on one requirement or fix.
+3. Add relevant success and failure tests, for example a `server/scripts/tests` script for API rules and a Playwright or client test for UI behaviour.
+4. Run lint, build and the affected suites against a local database.
+5. Open a pull request into `main` with the test results and known limitations, and screenshots for UI changes.
+
+Do not commit `.env`, credentials, private student data, or generated dependencies.
 
 ## Credits
 
-The university requirements and [MET/DMET curriculum](docs/met-and-dmet-curriculum.md) inform the business rules. Frameworks and libraries are listed above. The README structure follows [Great Learning's README guide](https://www.mygreatlearning.com/blog/readme-file/). The team should add any individual authors and further external references before submission; none are inferred here.
+- **Team Devs1**, Advanced Computer Lab 2026 (GUC).
+- The university requirements and [MET/DMET curriculum](docs/met-and-dmet-curriculum.md) inform the business rules.
+- Official documentation used while building the project:
+  - [React](https://react.dev/learn), [React Router](https://reactrouter.com/home), [Vite](https://vite.dev/guide/) and [Axios](https://axios-http.com/docs/intro)
+  - [Express](https://expressjs.com/en/guide/routing.html), [Mongoose](https://mongoosejs.com/docs/guide.html), [MongoDB](https://www.mongodb.com/docs/) and [Joi](https://joi.dev/api/)
+  - [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken#readme), [PDFKit](https://pdfkit.org/docs/getting_started.html) and the [Google Calendar API](https://developers.google.com/calendar/api/guides/overview)
+  - [Playwright](https://playwright.dev/docs/intro), [mongodb-memory-server](https://typegoose.github.io/mongodb-memory-server/) and [Postman/Newman](https://learning.postman.com/docs/collections/using-newman-cli/command-line-integration-with-newman/)
+- The README structure follows [Great Learning's README guide](https://www.mygreatlearning.com/blog/readme-file/).
+
+The team should add any individual authors and further external references, including tutorials or YouTube videos, before submission; none are inferred here.
 
 ## License
 
@@ -273,5 +464,8 @@ Installed direct dependencies have their own licenses. Representative licenses w
 | Joi | BSD-3-Clause | [Joi package](https://github.com/hapijs/joi/blob/master/package.json) |
 | bcryptjs | BSD-3-Clause | [bcrypt.js license](https://github.com/dcodeio/bcrypt.js/blob/main/LICENSE) |
 | Nodemailer | MIT-0 | [Nodemailer package](https://github.com/nodemailer/nodemailer/blob/master/package.json) |
+| Playwright (browser testing) | **Apache-2.0** | [Playwright license](https://github.com/microsoft/playwright/blob/main/LICENSE) |
+| dotenv | BSD-2-Clause | [dotenv license](https://github.com/motdotla/dotenv/blob/master/LICENSE) |
+| jsonwebtoken, PDFKit, Resend, cors, Supertest, mongodb-memory-server | MIT | Installed package metadata |
 
-This table describes dependency licenses only. Retain their notices when redistributing applicable code or bundles; the bundled Unslop skill also carries its own license.
+This table describes dependency licenses only. Retain their notices when redistributing applicable code or bundles; the bundled Unslop skill also carries its own license. The project does not use Stripe or any other paid payment SDK; gateway payments are simulated locally (see Known issue 1).
