@@ -26,6 +26,8 @@ export const ADMIN_ROLE = "ADMINISTRATOR";
 // MET/DMET curriculum sheet: 2 contact hours = 1 lecture or 1 tutorial or 1 lab.
 export const HOURS_PER_GROUP = 2;
 
+export const SLOT_LABELS = ["1st", "2nd", "3rd", "4th", "5th"];
+
 export const SLOT_TIME_PAIRS = [
   { start: "08:15", end: "09:45" },
   { start: "10:00", end: "11:30" },

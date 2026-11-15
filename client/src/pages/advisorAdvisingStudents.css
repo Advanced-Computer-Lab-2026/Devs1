@@ -285,3 +285,74 @@
     width: 38px;
   }
 }
+
+.directory-body-scroll .advisor-plans-workspace {
+  height: 100dvh;
+  min-height: 0;
+}
+
+.directory-body-scroll .advisor-plans-board {
+  height: 100%;
+  min-height: 0;
+}
+
+.directory-body-scroll .coordinator-plan-list-layout {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.directory-body-scroll .advisor-plan-block-body.coordinator-plan-list {
+  --directory-scrollbar-thumb: color-mix(in srgb, var(--ui-accent) 60%, var(--ui-panel));
+  overflow-y: auto;
+  padding-inline-start: 6px;
+  border-inline-end: 6px solid transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--directory-scrollbar-thumb) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .directory-body-scroll .advisor-plan-block-body.coordinator-plan-list {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .directory-body-scroll .coordinator-plan-list::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .directory-body-scroll .coordinator-plan-list::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  .directory-body-scroll .coordinator-plan-list::-webkit-scrollbar-track {
+    margin-block: 10px 8px;
+    background: transparent;
+  }
+
+  .directory-body-scroll .coordinator-plan-list::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--directory-scrollbar-thumb);
+  }
+}
+
+.directory-body-scroll .coordinator-plan-list .advisor-plans-table-wrap {
+  flex: none;
+  min-height: 0;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.directory-body-scroll .advisor-plans-table {
+  height: auto;
+}
+
+@media (max-width: 980px) {
+  .directory-body-scroll .coordinator-plan-list-layout.is-filters-open {
+    grid-template-areas: "filters" "plans";
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .directory-body-scroll .coordinator-filters-card {
+    max-height: 45dvh;
+  }
+}

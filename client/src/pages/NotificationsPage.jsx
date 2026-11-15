@@ -3,6 +3,7 @@ import { getApiErrorMessage } from "../api/authApi";
 import api from "../api/axios";
 import AppPageShell from "./AppPageShell";
 import { useAuth } from "../context/useAuth";
+import "./notifications.css";
 
 const formatDate = (value) => {
   if (!value) return "Date unavailable";
@@ -22,6 +23,8 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [markingId, setMarkingId] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,6 +38,7 @@ export default function NotificationsPage() {
       })
       .catch((error) => {
         if (!cancelled) {
+          setLoadFailed(true);
           setMessage(
             getApiErrorMessage(error, "Unable to load your notifications.")
           );
@@ -47,7 +51,7 @@ export default function NotificationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, retryCount]);
 
   const handleMarkAsRead = async (notificationId) => {
     setMarkingId(notificationId);
@@ -80,66 +84,72 @@ export default function NotificationsPage() {
 
   return (
     <AppPageShell
-      eyebrow="ACCOUNT"
-      title="Notifications."
-      description={`${unreadCount} unread notification${
-        unreadCount === 1 ? "" : "s"
-      }.`}
+      eyebrow="Account activity"
+      title="Notifications"
+      description={`${unreadCount} unread · ${notifications.length} total`}
       backTo="/home"
       backLabel="Home"
     >
-      {message ? (
-        <p className="feedback feedback-error" role="alert">
-          {message}
-        </p>
-      ) : null}
+      <div className="notifications-page">
+        {message ? (
+          <p className="feedback feedback-error" role="alert">
+            {message}
+          </p>
+        ) : null}
 
-      {loading ? (
-        <p className="admin-hint loading-indicator">
-          Loading notifications...
-        </p>
-      ) : null}
+        {loadFailed ? (
+          <button className="notification-read-action notifications-retry" type="button"
+            onClick={() => {
+              setLoading(true);
+              setLoadFailed(false);
+              setMessage("");
+              setRetryCount((count) => count + 1);
+            }}>
+            Try again
+          </button>
+        ) : null}
 
-      {!loading && notifications.length === 0 ? (
-        <p className="admin-hint">You have no notifications.</p>
-      ) : null}
+        {loading ? (
+          <p className="admin-hint loading-indicator notifications-state">
+            Loading notifications...
+          </p>
+        ) : null}
 
-      {!loading && notifications.length > 0 ? (
-        <section aria-label="Your notifications">
-          {notifications.map((notification) => (
-            <article
-              className="admin-panel"
-              key={notification._id}
-              aria-label={
-                notification.isRead ? "Read notification" : "Unread notification"
-              }
-            >
-              <div className="panel-header">
-                <h2 className="panel-title">{notification.title}</h2>
-                <span>{notification.isRead ? "Read" : "Unread"}</span>
-              </div>
+        {!loading && !loadFailed && notifications.length === 0 ? (
+          <p className="admin-hint notifications-state">You have no notifications yet.</p>
+        ) : null}
 
-              <p>{notification.message}</p>
-              <p className="admin-hint">
-                {notification.type} · {formatDate(notification.createdAt)}
-              </p>
-
-              {!notification.isRead ? (
-                <button
-                  className="primary-button action-button"
-                  type="button"
-                  onClick={() => handleMarkAsRead(notification._id)}
-                  disabled={markingId === notification._id}
-                >
-                  {markingId === notification._id
-                    ? "Marking..."
-                    : "Mark as read"}
-                </button>
-              ) : null}
-            </article>
-          ))}
-        </section>
-      ) : null}
+        {!loading && !loadFailed && notifications.length > 0 ? (
+          <section className="notifications-list" aria-label="Your notifications">
+            {notifications.map((notification) => (
+              <article
+                className={`notification-card${notification.isRead ? " is-read" : " is-unread"}`}
+                key={notification._id}
+                aria-label={notification.isRead ? "Read notification" : "Unread notification"}
+              >
+                <div className="notification-marker" aria-hidden="true" />
+                <div className="notification-content">
+                  <div className="notification-heading">
+                    <h2>{notification.title}</h2>
+                    <time dateTime={notification.createdAt}>{formatDate(notification.createdAt)}</time>
+                  </div>
+                  <p>{notification.message}</p>
+                </div>
+                {!notification.isRead ? (
+                  <button
+                    className="notification-read-action"
+                    type="button"
+                    onClick={() => handleMarkAsRead(notification._id)}
+                    disabled={markingId === notification._id}
+                  >
+                    {markingId === notification._id ? "Marking..." : "Mark as read"}
+                  </button>
+                ) : null}
+              </article>
+            ))}
+          </section>
+        ) : null}
+      </div>
     </AppPageShell>
   );
 }

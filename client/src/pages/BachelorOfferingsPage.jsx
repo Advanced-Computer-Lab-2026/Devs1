@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -10,7 +10,8 @@ import {
   setBachelorOfferingPublication,
   updateBachelorOffering,
 } from "../api/bachelorApi";
-import AdminPageShell from "./AdminPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import { ProjectMajorTags } from "./BachelorMajors";
 import ConfirmDialog from "./ConfirmDialog";
 import { DAYS, SLOT_TIME_PAIRS, statusLabel } from "./courseOfferingConstants";
 import { MAJOR_LABELS, seasonLabel, termLabel } from "./advisingFormat";
@@ -37,6 +38,16 @@ export default function BachelorOfferingsPage() {
   const [feedback, setFeedback] = useState("");
   const [busyId, setBusyId] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [offeringDetails, setOfferingDetails] = useState(null);
+  const dialogRef = useRef(null);
+  const dialogOpen = form !== null || offeringDetails !== null;
+
+  useLayoutEffect(() => {
+    if (!dialogOpen) return undefined;
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [dialogOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +103,12 @@ export default function BachelorOfferingsPage() {
     setFeedback("");
   };
 
+  const closeDialog = () => {
+    if (saving) return;
+    setForm(null);
+    setOfferingDetails(null);
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (saving) return;
@@ -128,34 +145,172 @@ export default function BachelorOfferingsPage() {
   };
 
   return (
-    <AdminPageShell
-      eyebrow="ADMIN WORKSPACE"
-      title="Bachelor offerings."
-      description="Offer catalogue projects in a Winter or Spring term. Each offering has weekly meetings with its supervising doctor instead of lectures, tutorials and labs, and is taken by one student."
-      actions={(
-        <>
-          <Link className="ghost-button" to="/admin/bachelor-projects">Bachelor catalogue</Link>
-          <button className="primary-button" type="button" onClick={openCreate} disabled={!termId}>New offering</button>
-        </>
-      )}
-    >
-      <section className="admin-panel">
-        <div className="bachelor-filters">
-          <label>
-            Academic term <span className="required-marker">*</span>
-            <select value={termId} onChange={(event) => { setTermId(event.target.value); setForm(null); setState((s) => ({ ...s, loading: true })); }}>
+    <div className="bachelor-catalogue-page directory-body-scroll">
+      <AdvisingDirectoryLayout
+        title="Bachelor Offerings"
+        busy={state.loading}
+        headerStudentCount={state.loading ? "Loading…" : `${state.offerings.length} ${state.offerings.length === 1 ? "offering" : "offerings"}`}
+        filterAdjacentAction={
+          <>
+            <Link className="page-back-button standard-template-create" to="/admin/bachelor-projects"
+              aria-label="Bachelor Projects" title="Bachelor Projects">
+              <span className="standard-template-create-label">Bachelor Projects</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </Link>
+            <button className="page-back-button standard-template-create" type="button" aria-label="New offering"
+              title="New offering" onClick={openCreate} disabled={!termId}>
+              <span className="standard-template-create-label">New offering</span><span aria-hidden="true">+</span>
+            </button>
+          </>
+        }
+      >
+        <label className="bachelor-offering-term">
+          <span className="bachelor-offering-term-label">Academic term</span>
+          <span className="bachelor-offering-term-control">
+            <select value={termId} onChange={(event) => {
+              setTermId(event.target.value);
+              setForm(null);
+              setState((current) => ({ ...current, loading: true }));
+            }} disabled={terms.length === 0}>
+              {terms.length === 0 && <option value="">{state.loading ? "Loading terms…" : "No terms available"}</option>}
               {terms.map((item) => <option key={item._id} value={item._id}>{termLabel(item)}</option>)}
             </select>
-          </label>
-        </div>
-        {!terms.length && !state.loading ? <p className="admin-hint">No Winter or Spring academic terms exist yet.</p> : null}
-      </section>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </label>
+        {feedback && <p className="admin-hint" role="status">{feedback}</p>}
+        {state.message && <p className="eligible-courses-error" role="alert">{state.message}</p>}
+        {state.loading && <p className="admin-hint loading-indicator" role="status">Loading bachelor offerings…</p>}
+        {!state.loading && !state.message && state.offerings.length === 0 && (
+          <p className="admin-hint">
+            {!termId ? "No Winter or Spring academic terms exist yet."
+              : "No bachelor projects are offered in this term yet."}
+          </p>
+        )}
+        {state.offerings.length > 0 && (
+          <div className="advisor-plans-table-wrap" role="group" aria-label="Bachelor offerings table" tabIndex={0}>
+            <table className="advisor-plans-table advisor-directory-table advising-table bachelor-offerings-table"
+              aria-labelledby="advisor-directory-heading">
+              <thead>
+                <tr>
+                  <th scope="col">Project</th>
+                  <th scope="col">Supervisor</th>
+                  <th scope="col">Major</th>
+                  <th scope="col">Weekly meetings</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.offerings.map((offering) => (
+                  <tr key={offering.id} className="bachelor-project-row" title="View details" onClick={(event) => {
+                    if (!event.target.closest("button")) setOfferingDetails(offering);
+                  }}>
+                    <td>
+                      <small className="mono">{offering.project?.code}</small>
+                      <button className="bachelor-project-title" type="button" aria-haspopup="dialog"
+                        onClick={() => setOfferingDetails(offering)}>
+                        {offering.project?.title || "Bachelor offering"}
+                      </button>
+                    </td>
+                    <td>{offering.project?.supervisor.fullName || "—"}</td>
+                    <td><ProjectMajorTags majors={offering.project?.majors ?? []} /></td>
+                    <td>
+                      <ul className="bachelor-meeting-list">
+                        {offering.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>{formatMeeting(meeting)}</li>)}
+                      </ul>
+                    </td>
+                    <td>
+                      <span className={`status-badge bachelor-status-${offering.publicationStatus.toLowerCase()}`}>
+                        {statusLabel(offering.publicationStatus)}
+                      </span>
+                    </td>
+                    <td>{offering.assignedStudent ? <span className="mono">{offering.assignedStudent.studentId}</span> : "Available"}</td>
+                    <td>
+                      <div className="bachelor-project-actions">
+                        <button className="advisor-plan-action" type="button" title="Edit meetings"
+                          disabled={busyId === offering.id} onClick={() => openEdit(offering)}>Edit meetings</button>
+                        <button className="advisor-plan-action" type="button"
+                          title={offering.publicationStatus === "PUBLISHED" ? "Unpublish offering" : "Publish offering"}
+                          disabled={busyId === offering.id || Boolean(offering.assignedStudent)}
+                          onClick={() => runAction(offering, () => setBachelorOfferingPublication(offering.id,
+                            offering.publicationStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED"), "Unable to change publication.")}>
+                          {offering.publicationStatus === "PUBLISHED" ? "Unpublish" : "Publish"}
+                        </button>
+                        <button className="advisor-plan-action is-delete" type="button" title="Delete offering"
+                          aria-label={`Delete offering ${offering.project?.code ?? ""}`}
+                          disabled={busyId === offering.id || Boolean(offering.assignedStudent)}
+                          onClick={() => setPendingDelete(offering)}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 4v5m4-5v5" />
+                          </svg>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </AdvisingDirectoryLayout>
 
-      {form ? (
-        <section className="admin-panel bachelor-form-panel" aria-labelledby="offering-form-heading">
-          <h2 className="panel-title" id="offering-form-heading">
-            {form.id ? `Edit meetings · ${form.projectLabel}` : `New offering · ${termLabel(term)}`}
-          </h2>
+      <dialog ref={dialogRef}
+        className={`bachelor-project-dialog${offeringDetails ? " bachelor-project-details-dialog" : ""}`}
+        aria-labelledby="bachelor-offering-dialog-heading"
+        onCancel={(event) => { event.preventDefault(); closeDialog(); }}
+      >
+        {dialogOpen && (
+          <header className="bachelor-project-dialog-header">
+            <h2 className="panel-title" id="bachelor-offering-dialog-heading">
+              {offeringDetails ? offeringDetails.project?.title || "Bachelor offering"
+                : form.id ? `Edit meetings · ${form.projectLabel}` : `New offering · ${termLabel(term)}`}
+            </h2>
+            <button className="advisor-plan-action" type="button" aria-label="Close" onClick={closeDialog} disabled={saving}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </header>
+        )}
+        {offeringDetails && (
+          <dl className="bachelor-project-details">
+            <div><dt>Project code</dt><dd className="mono">{offeringDetails.project?.code || "—"}</dd></div>
+            <div><dt>Academic term</dt><dd>{termLabel(offeringDetails.academicTerm || term)}</dd></div>
+            <div><dt>Supervisor</dt><dd>{offeringDetails.project?.supervisor.fullName || "—"}</dd></div>
+            <div>
+              <dt>Supervisor email</dt>
+              <dd>{offeringDetails.project?.supervisor.email
+                ? <a href={`mailto:${offeringDetails.project.supervisor.email}`}>{offeringDetails.project.supervisor.email}</a>
+                : "Not provided"}</dd>
+            </div>
+            <div><dt>Required majors</dt><dd><ProjectMajorTags majors={offeringDetails.project?.majors ?? []} /></dd></div>
+            <div><dt>Status</dt><dd>{statusLabel(offeringDetails.publicationStatus)}</dd></div>
+            <div><dt>Student</dt><dd>{offeringDetails.assignedStudent?.studentId || "Available"}</dd></div>
+            <div className="bachelor-project-description">
+              <dt>Weekly meetings</dt>
+              <dd>
+                <ul className="bachelor-meeting-list">
+                  {offeringDetails.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>{formatMeeting(meeting)}</li>)}
+                </ul>
+              </dd>
+            </div>
+            <div className="bachelor-project-description">
+              <dt>Project description</dt>
+              <dd>{offeringDetails.project?.description || "Not provided"}</dd>
+            </div>
+          </dl>
+        )}
+        {form && (
           <form className="bachelor-form" onSubmit={handleSubmit}>
             {form.id ? null : (
               <label className="bachelor-form-wide">
@@ -206,69 +361,13 @@ export default function BachelorOfferingsPage() {
             </div>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="ghost-button" type="button" onClick={() => setForm(null)} disabled={saving}>Cancel</button>
               <button className="primary-button" type="submit" disabled={saving || (!form.id && !form.projectId)}>
                 {saving ? "Saving..." : form.id ? "Save meetings" : "Create offering"}
               </button>
             </div>
           </form>
-        </section>
-      ) : null}
-
-      <section className="admin-panel">
-        <div className="panel-header">
-          <h2 className="panel-title">{term ? termLabel(term) : "Offerings"}</h2>
-          <span className="section-meta">{state.offerings.length} offering{state.offerings.length === 1 ? "" : "s"}</span>
-        </div>
-        {feedback ? <p className="admin-hint" role="status">{feedback}</p> : null}
-        {state.loading ? <p className="admin-hint loading-indicator">Loading bachelor offerings...</p> : null}
-        {state.message ? <p className="eligible-courses-error" role="alert">{state.message}</p> : null}
-        {!state.loading && !state.message && termId && state.offerings.length === 0 ? (
-          <p className="admin-hint">No bachelor projects are offered in this term yet.</p>
-        ) : null}
-        {state.offerings.length > 0 ? (
-          <div className="bachelor-table-scroll">
-            <table className="group-table bachelor-table">
-              <caption className="visually-hidden">Bachelor offerings for {termLabel(term)}</caption>
-              <thead>
-                <tr><th scope="col">Project</th><th scope="col">Supervisor</th><th scope="col">Weekly meetings</th><th scope="col">Status</th><th scope="col">Student</th><th scope="col">Actions</th></tr>
-              </thead>
-              <tbody>
-                {state.offerings.map((offering) => (
-                  <tr key={offering.id}>
-                    <td>
-                      <span className="mono">{offering.project?.code}</span>
-                      <span className="cell-secondary">{offering.project?.title}</span>
-                      <span className="cell-secondary">{offering.project?.majors.map((m) => MAJOR_LABELS[m]).join(", ")}</span>
-                    </td>
-                    <td>{offering.project?.supervisor.fullName}</td>
-                    <td>
-                      <ul className="bachelor-meeting-list">
-                        {offering.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>{formatMeeting(meeting)}</li>)}
-                      </ul>
-                    </td>
-                    <td>
-                      <span className={`status-badge bachelor-status-${offering.publicationStatus.toLowerCase()}`}>{statusLabel(offering.publicationStatus)}</span>
-                    </td>
-                    <td>{offering.assignedStudent ? <span className="mono">{offering.assignedStudent.studentId}</span> : <span className="cell-muted">Available</span>}</td>
-                    <td className="bachelor-actions">
-                      <button className="text-link" type="button" disabled={busyId === offering.id} onClick={() => openEdit(offering)}>Edit meetings</button>
-                      <button className="text-link" type="button" disabled={busyId === offering.id || Boolean(offering.assignedStudent)}
-                        onClick={() => runAction(offering, () => setBachelorOfferingPublication(offering.id,
-                          offering.publicationStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED"), "Unable to change publication.")}>
-                        {offering.publicationStatus === "PUBLISHED" ? "Unpublish" : "Publish"}
-                      </button>
-                      <button className="text-link danger-link" type="button" disabled={busyId === offering.id || Boolean(offering.assignedStudent)}
-                        onClick={() => setPendingDelete(offering)}>Delete</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
+        )}
+      </dialog>
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
         title={`Delete the ${pendingDelete?.project?.code} offering?`}
@@ -281,6 +380,6 @@ export default function BachelorOfferingsPage() {
         }}
         onCancel={() => setPendingDelete(null)}
       />
-    </AdminPageShell>
+    </div>
   );
 }

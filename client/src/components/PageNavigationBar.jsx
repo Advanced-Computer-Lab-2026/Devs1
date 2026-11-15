@@ -8,7 +8,7 @@ export default function PageNavigationBar() {
       <HistoryBackLink to="/home" className="page-back-button">
         <span aria-hidden="true">←</span>Back
       </HistoryBackLink>
-      <Link className="home-brand" to="/home">
+      <Link className="home-brand" to="/home" aria-label="Home">
         <BrandMark />
         <span>University Schedule<br /><strong>Management System</strong></span>
       </Link>

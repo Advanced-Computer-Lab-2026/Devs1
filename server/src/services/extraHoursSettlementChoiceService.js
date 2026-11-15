@@ -4,7 +4,7 @@ const Installment = require("../models/Installment");
 const Student = require("../models/Student");
 const User = require("../models/User");
 const mongoose = require("mongoose");
-const { notifyStudentOnDeferredCharge } = require("./notificationService");
+const { notifyStudentOnDeferredCharge, notifyRequestAdvisor } = require("./notificationService");
 const { assignPendingDeferredCharges } = require("./deferredChargeInstallmentService");
 
 const httpError = (statusCode, message) => {
@@ -140,6 +140,9 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
     throw httpError(400, "Choose to pay now or add the amount to the next university installment.");
   }
 
+  const previous = await ExtraHoursRequest.findOne({ _id: requestId, student: student._id,
+    requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: "AWAITING_PAYMENT_CHOICE" })
+    .select("settlementIntent").lean();
   const updated = await ExtraHoursRequest.findOneAndUpdate(
     {
       _id: requestId,
@@ -155,7 +158,14 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
     .populate("requestedItems.course", "code name")
     .lean();
 
-  if (updated) return toChoiceRequest(updated);
+  if (updated) {
+    if (previous?.settlementIntent !== settlementIntent) {
+      await notifyRequestAdvisor({ actorUserId: viewer.id, requestId,
+        type: "EXTRA_HOURS_SETTLEMENT_CHOSEN", title: "Extra-hours settlement selected",
+        message: `The student selected ${settlementIntent === "PAY_NOW" ? "pay now" : "the next installment"} for the approved request.` });
+    }
+    return toChoiceRequest(updated);
+  }
 
   const ownedRequest = await ExtraHoursRequest.exists({ _id: requestId, student: student._id });
   if (!ownedRequest) throw httpError(404, "Extra-hours request not found.");
@@ -297,6 +307,10 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
       console.error("Failed to notify student on deferred charge:", notifErr);
     }
   }
+
+  if (result) await notifyRequestAdvisor({ actorUserId: viewer.id, requestId: result.requestId,
+    type: "EXTRA_HOURS_DEFERRED", title: "Extra-hours charge deferred",
+    message: "The student confirmed the approved extra-hours charge for the next installment." });
 
   return result;
 };

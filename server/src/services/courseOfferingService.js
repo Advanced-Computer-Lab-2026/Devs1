@@ -5,9 +5,33 @@ const CourseOffering = require("../models/CourseOffering");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const Schedule = require("../models/Schedule");
 const Student = require("../models/Student");
+const Advisor = require("../models/Advisor");
+const AdvisorAssignment = require("../models/AdvisorAssignment");
+const { notifyAffectedUsers } = require("./notificationService");
 const { semesterForMajor } = require("./curriculumService");
 const { isAllowedSlotTimePair } = require("../constants/slotTimes");
 const { isLectureRoom, isTeachingRoom } = require("../constants/roomRules");
+
+const announceAssignedOfferingChange = async (offering, course) => {
+  try {
+    const studentIds = await Schedule.find({ "entries.courseOffering": offering._id }).distinct("student");
+    if (!studentIds.length) return;
+    const [students, assignments] = await Promise.all([
+      Student.find({ _id: { $in: studentIds } }).select("user").lean(),
+      AdvisorAssignment.find({ student: { $in: studentIds }, status: "ACTIVE" }).select("advisor").lean(),
+    ]);
+    const advisors = assignments.length ? await Advisor.find({ _id: { $in: assignments.map((item) => item.advisor) } }).select("user").lean() : [];
+    await notifyAffectedUsers({ recipientUserIds: [...students.map((student) => student.user), ...advisors.map((advisor) => advisor.user)],
+      type: "ASSIGNED_COURSE_OFFERING_UPDATED", title: "Assigned course offering updated",
+      message: `The ${course.code} offering in an assigned schedule was updated. Review its current details.`,
+      relatedEntity: { entityType: "CourseOffering", entityId: offering._id } });
+  } catch (error) { console.error("Failed to announce assigned offering change:", error); }
+};
+const groupSignature = (groups) => JSON.stringify(groups.map((group) => [
+  String(group._id || ""), group.type, group.major, group.frequency, group.groupNumber,
+  group.lectureGroupNumber, group.day, group.startTime, group.endTime, group.room,
+  group.maximumCapacity, group.assignedStudentCount,
+]));
 
 const COMPONENT_TYPES = ["LECTURE", "TUTORIAL", "LAB"];
 
@@ -962,6 +986,7 @@ const getCourseOfferingById = async (offeringId) => {
 const updateCourseOffering = async (offeringId, payload) => {
   const offering = await getOfferingOrFail(offeringId);
   const course = await getCourseOrFail(offering.course);
+  const previous = offering.toObject();
 
   const publicationStatus =
     payload.publicationStatus || offering.publicationStatus;
@@ -995,6 +1020,11 @@ const updateCourseOffering = async (offeringId, payload) => {
   offering.conflictFlags = await detectConflicts(offering);
   offering.markModified("groups");
   await offering.save();
+
+  const saved = offering.toObject();
+  const changed = ["publicationStatus", "instructors", "eligibleGroups", "groups"].some((field) =>
+    JSON.stringify(previous[field]) !== JSON.stringify(saved[field]));
+  if (changed) await announceAssignedOfferingChange(offering, course);
 
   return mapOffering(offering, course);
 };
@@ -1047,6 +1077,10 @@ const upsertCourseOfferingGroup = async (offeringId, group) => {
   offering.conflictFlags = await detectConflicts(offering);
   offering.markModified("groups");
   await offering.save();
+
+  if (groupSignature(existingGroups) !== groupSignature(groups)) {
+    await announceAssignedOfferingChange(offering, course);
+  }
 
   return mapOffering(offering, course);
 };
@@ -1116,6 +1150,7 @@ const deleteCourseOfferingGroup = async (offeringId, groupId) => {
   offering.markModified("groups");
   await offering.save();
 
+  await announceAssignedOfferingChange(offering, course);
   return mapOffering(offering, course);
 };
 

@@ -3,9 +3,36 @@ const CourseOffering = require("../models/CourseOffering");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
 const Schedule = require("../models/Schedule");
 const AcademicRecord = require("../models/AcademicRecord");
+const Student = require("../models/Student");
+const Advisor = require("../models/Advisor");
+const AdvisorAssignment = require("../models/AdvisorAssignment");
+const { notifyAffectedUsers } = require("./notificationService");
 const { normalizeCourseCode, courseCodeKey } = require("../utils/courseCode");
 
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const announceLinkedCourseUpdate = async (courseId, code) => {
+  try {
+    const imported = Array.isArray(courseId);
+    const courseFilter = imported ? { $in: courseId } : courseId;
+    const [scheduled, recorded] = await Promise.all([
+      Schedule.find({ "entries.course": courseFilter }).distinct("student"),
+      AcademicRecord.find({ course: courseFilter }).distinct("student"),
+    ]);
+    const studentIds = [...new Set([...scheduled, ...recorded].map(String))];
+    if (!studentIds.length) return;
+    const [students, assignments] = await Promise.all([
+      Student.find({ _id: { $in: studentIds } }).select("user").lean(),
+      AdvisorAssignment.find({ student: { $in: studentIds }, status: "ACTIVE" }).select("advisor").lean(),
+    ]);
+    const advisors = assignments.length ? await Advisor.find({ _id: { $in: assignments.map((item) => item.advisor) } }).select("user").lean() : [];
+    await notifyAffectedUsers({ recipientUserIds: [...students.map((student) => student.user), ...advisors.map((advisor) => advisor.user)],
+      type: "LINKED_COURSE_UPDATED", title: imported ? "Linked courses updated" : "Course details updated",
+      message: imported ? "Courses in linked schedules or academic records were updated in the catalogue."
+        : `The details for ${code} were updated in the course catalogue.`,
+      ...(!imported ? { relatedEntity: { entityType: "Course", entityId: courseId } } : {}) });
+  } catch (error) { console.error("Failed to announce linked course update:", error); }
+};
 
 const findCourseWithCodeKey = async (code, excludeId = null) => {
   const key = courseCodeKey(code);
@@ -154,6 +181,8 @@ const updateCourse = async (courseId, updateData) => {
       ? { creditHours: calculatedCreditHours }
       : {}),
   };
+  const changed = Object.entries(updateData).some(([key, value]) =>
+    JSON.stringify(current[key]) !== JSON.stringify(value));
 
   let updated;
   try {
@@ -177,6 +206,8 @@ const updateCourse = async (courseId, updateData) => {
     error.statusCode = 404;
     throw error;
   }
+
+  if (changed) await announceLinkedCourseUpdate(updated._id, updated.code);
 
   return updated;
 };
@@ -216,6 +247,7 @@ const deleteCourse = async (courseId) => {
 };
 
 module.exports = {
+  announceLinkedCourseUpdate,
   createCourse,
   getAllCourses,
   getCourseById,

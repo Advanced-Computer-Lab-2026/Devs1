@@ -2414,6 +2414,28 @@ const addBachelorProject = (viewer, studentId, input) =>
 const removeBachelorProject = (viewer, studentId, input) =>
   changeBachelorProject(viewer, studentId, input, { removing: true });
 
+// Keep the existing draft operations intact and announce successful changes to
+// the student whose schedule they modify. Private reads are not announcements.
+const announceAdvisingChange = (operation, title) => async (viewer, studentId, ...args) => {
+  const result = await operation(viewer, studentId, ...args);
+  try {
+    const student = await Student.findOne({ studentId, studentType: "ADVISING" }).select("_id user").lean();
+    const assignment = student ? await AdvisorAssignment.findOne({ student: student._id, status: "ACTIVE" }).select("advisor").lean() : null;
+    const advisor = assignment ? await Advisor.findById(assignment.advisor).select("user").lean() : null;
+    if (student) await require("./notificationService").notifyAffectedUsers({
+      actorUserId: viewer?.id,
+      recipientUserIds: [student.user, advisor?.user],
+      type: "ADVISING_SCHEDULE_UPDATED",
+      title,
+      message: `Student ${studentId}: ${title.toLowerCase()}.`,
+      relatedEntity: { entityType: "Student", entityId: student._id },
+    });
+  } catch (error) {
+    console.error("Failed to announce advising schedule change:", error);
+  }
+  return result;
+};
+
 module.exports = {
   graduatingWithinOneYear,
   activatedExtraHoursByCourse,
@@ -2423,17 +2445,17 @@ module.exports = {
   getAdvisingStudentDetails,
   getAdvisingStudentSummary,
   deriveWorkflow,
-  createAdvisingDraft,
+  createAdvisingDraft: announceAdvisingChange(createAdvisingDraft, "Advising draft created"),
   getEligibleAdvisingCourses,
   getAdvisingCourseSlots,
-  assignAdvisingCourseSlots,
-  removeAdvisingCourseSlot,
-  addEligibleAdvisingCourse,
-  addMandatoryAdvisingCourse,
-  removeAdvisingDraftCourse,
-  submitExtraHoursRequest,
-  addBachelorProject,
-  removeBachelorProject,
-  addBachelorOfferingToDraft,
-  removeBachelorOfferingFromDraft,
+  assignAdvisingCourseSlots: announceAdvisingChange(assignAdvisingCourseSlots, "Course slots assigned"),
+  removeAdvisingCourseSlot: announceAdvisingChange(removeAdvisingCourseSlot, "Course slot removed"),
+  addEligibleAdvisingCourse: announceAdvisingChange(addEligibleAdvisingCourse, "Course added to draft"),
+  addMandatoryAdvisingCourse: announceAdvisingChange(addMandatoryAdvisingCourse, "Mandatory course added to draft"),
+  removeAdvisingDraftCourse: announceAdvisingChange(removeAdvisingDraftCourse, "Course removed from draft"),
+  submitExtraHoursRequest: announceAdvisingChange(submitExtraHoursRequest, "Extra-hours request submitted"),
+  addBachelorProject: announceAdvisingChange(addBachelorProject, "Bachelor project added"),
+  removeBachelorProject: announceAdvisingChange(removeBachelorProject, "Bachelor project removed"),
+  addBachelorOfferingToDraft: announceAdvisingChange(addBachelorOfferingToDraft, "Bachelor offering added"),
+  removeBachelorOfferingFromDraft: announceAdvisingChange(removeBachelorOfferingFromDraft, "Bachelor offering removed"),
 };

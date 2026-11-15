@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Course = require("../models/Course");
+const { announceLinkedCourseUpdate } = require("./courseService");
 const { courseSchema } = require("../validators/courseValidator");
 const { parseCsv } = require("./csvParser");
 const { normalizeCourseCode, courseCodeKey } = require("../utils/courseCode");
@@ -407,6 +408,17 @@ const importCoursesFromCsv = async (csvText, options = {}) => {
     return result;
   }
 
+  let changedExistingIds = [];
+  try {
+    const existingIds = planned.filter((row) => !row.isNew).map((row) => row.preAssignedId);
+    const existingCourses = existingIds.length
+      ? await Course.find({ _id: { $in: existingIds } }).lean() : [];
+    const byId = new Map(existingCourses.map((course) => [String(course._id), course]));
+    changedExistingIds = planned.filter((row) => !row.isNew && Object.entries(row.fields).some(([field, value]) =>
+      JSON.stringify(byId.get(String(row.preAssignedId))?.[field]) !== JSON.stringify(value)))
+      .map((row) => row.preAssignedId);
+  } catch (error) { console.error("Failed to inspect imported course changes for notifications:", error); }
+
   const operations = planned.map((row) => ({
     updateOne: {
       filter: row.isNew ? { code: row.code } : { _id: row.preAssignedId },
@@ -442,6 +454,7 @@ const importCoursesFromCsv = async (csvText, options = {}) => {
   });
 
   result.imported = true;
+  if (changedExistingIds.length) await announceLinkedCourseUpdate(changedExistingIds);
   return result;
 };
 

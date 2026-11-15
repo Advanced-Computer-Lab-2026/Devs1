@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/auth/AuthPages";
 import HomePage from "./pages/HomePage";
 import { AdminRoute, ProtectedRoute, RoleRoute } from "./app/routeGuards";
+import { useAuth } from "./context/useAuth";
 import CourseOfferingListPage from "./pages/CourseOfferingListPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import CourseOfferingFormPage from "./pages/CourseOfferingFormPage";
@@ -41,19 +42,23 @@ import ExitExamRequestsPage from "./pages/ExitExamRequestsPage";
 import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
+import "./roleAlignment.css";
 import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
 import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";
 import ScheduleHistoryPage from "./pages/ScheduleHistoryPage";
 
 function App() {
+  const { user } = useAuth();
+  const isNormalStudent = user?.role === "STUDENT" && user.studentType === "NORMAL";
+
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = "light";
     window.localStorage.setItem("guc-theme", "light");
   }, []);
 
   return (
-    <div className="app-root theme-light">
+    <div className="app-root theme-light" data-normal-student={isNormalStudent ? "" : undefined}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

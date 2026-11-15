@@ -16,6 +16,7 @@ const { timeToMinutes, overlaps } = require("../utils/timetable");
 const {
   notifyStudentOnScheduleProcessed,
   notifyStudentOnScheduleReopened,
+  notifyAssignedAdvisorOnScheduleChange,
 } = require("./notificationService");
 
 const STUDENT_ID_PATTERN = /^\d{2}-\d{5}$/;
@@ -317,6 +318,10 @@ const processAdvisingSchedule = async (viewer, studentId, input = {}) => {
     }
   }
 
+  if (processed && student) await notifyAssignedAdvisorOnScheduleChange({ actorUserId: viewer.id,
+    studentObjectId: student._id, scheduleId: processed._id, type: "ADVISEE_SCHEDULE_PROCESSED",
+    title: "Advisee schedule processed", message: `The schedule for student ${student.studentId} was processed.` });
+
   return { message: "The schedule has been processed and is now final.", schedule: scheduleSummary(processed) };
 };
 
@@ -371,6 +376,10 @@ const reopenAdvisingSchedule = async (viewer, studentId, input = {}) => {
       console.error("Failed to notify student on schedule reopened:", notifErr);
     }
   }
+
+  if (reopened && student) await notifyAssignedAdvisorOnScheduleChange({ actorUserId: viewer.id,
+    studentObjectId: student._id, scheduleId: reopened._id, type: "ADVISEE_SCHEDULE_REOPENED",
+    title: "Advisee schedule reopened", message: `The schedule for student ${student.studentId} was reopened.` });
 
   return { message: "The schedule has been reopened and returned to Draft.", schedule: scheduleSummary(reopened) };
 };

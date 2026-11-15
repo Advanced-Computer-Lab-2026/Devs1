@@ -210,7 +210,7 @@ export default function CourseOfferingListPage() {
           title="Duplicate course offerings from a previous term"
         >
           <span>Duplicate offerings</span>
-          <span aria-hidden="true">📋</span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6" /></svg>
         </button>
         <Link
           className="primary-button offering-new-button"
@@ -264,55 +264,67 @@ export default function CourseOfferingListPage() {
 
       <section className="admin-panel">
         <div className="filter-grid">
-          <label htmlFor="academicTerm">
-            Academic term <span className="required-marker">*</span>
-          </label>
-          <select
-            id="academicTerm"
-            name="academicTerm"
-            value={filters.academicTerm}
-            onChange={handleTermChange}
-            required
-          >
-            <option value="" disabled>
-              Select an academic term
-            </option>
-            {terms.map((term) => (
-              <option key={term._id} value={term._id}>
-                {termLabel(term)}
+          <div className="filter-field">
+            <label htmlFor="academicTerm">
+              Academic term <span className="required-marker">*</span>
+            </label>
+            <select
+              id="academicTerm"
+              name="academicTerm"
+              value={filters.academicTerm}
+              onChange={handleTermChange}
+              required
+            >
+              <option value="" disabled>
+                Select an academic term
               </option>
-            ))}
-          </select>
+              {terms.map((term) => (
+                <option key={term._id} value={term._id}>
+                  {termLabel(term)}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          <label htmlFor="course">Course</label>
-          <select id="course" name="course" value={filters.course} onChange={update}>
-            <option value="">All courses in this term</option>
-            {courses.map((course) => (
-              <option key={course.id} value={course.id}>
-                {course.code} — {course.name}
-              </option>
-            ))}
-          </select>
+          <div className="filter-field">
+            <label htmlFor="course">Course</label>
+            <select id="course" name="course" value={filters.course} onChange={update}>
+              <option value="">All courses in this term</option>
+              {courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.code} — {course.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          <label htmlFor="publicationStatus">Publication status</label>
-          <select id="publicationStatus" name="publicationStatus" value={filters.publicationStatus} onChange={update}>
-            <option value="">Any status</option>
-            {PUBLICATION_STATUSES.map((status) => (
-              <option key={status} value={status}>{statusLabel(status)}</option>
-            ))}
-          </select>
+          <div className="filter-field">
+            <label htmlFor="publicationStatus">Publication status</label>
+            <select id="publicationStatus" name="publicationStatus" value={filters.publicationStatus} onChange={update}>
+              <option value="">Any status</option>
+              {PUBLICATION_STATUSES.map((status) => (
+                <option key={status} value={status}>{statusLabel(status)}</option>
+              ))}
+            </select>
+          </div>
 
-          <label htmlFor="major">Eligible major</label>
-          <select id="major" name="major" value={filters.major} onChange={update}>
-            <option value="">Any major</option>
-            {MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}
-          </select>
+          <div className="filter-field">
+            <label htmlFor="major">Eligible major</label>
+            <select id="major" name="major" value={filters.major} onChange={update}>
+              <option value="">Any major</option>
+              {MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}
+            </select>
+          </div>
 
-          <label htmlFor="semester">Eligible semester</label>
-          <input id="semester" name="semester" type="number" min="1" max="10" value={filters.semester} onChange={update} />
+          <div className="filter-field">
+            <label htmlFor="semester">Eligible semester</label>
+            <input id="semester" name="semester" type="number" min="1" max="10" value={filters.semester} onChange={update} />
+          </div>
 
-          <label htmlFor="studyGroup">Eligible study group</label>
-          <input id="studyGroup" name="studyGroup" value={filters.studyGroup} onChange={update} />
+          <div className="filter-field">
+            <label htmlFor="studyGroup">Eligible study group</label>
+            <input id="studyGroup" name="studyGroup" value={filters.studyGroup} onChange={update} />
+          </div>
         </div>
 
         <div className="filter-actions">

@@ -37,7 +37,7 @@ const updateUserAccount = async (req, res) => {
   }
 
   try {
-    const user = await updateUserAccountStatus(req.params.userId, accountStatus);
+    const user = await updateUserAccountStatus(req.params.userId, accountStatus, req.user.id);
     if (!user) return res.status(404).json({ message: "User not found." });
     return res.status(200).json({ message: "Account status updated.", user });
   } catch (error) {

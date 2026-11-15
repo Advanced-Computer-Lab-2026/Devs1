@@ -3,12 +3,13 @@ const FinancialRecord = require("../models/FinancialRecord");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Installment = require("../models/Installment");
 const Student = require("../models/Student");
+const Advisor = require("../models/Advisor");
 const Schedule = require("../models/Schedule");
 const WalletTransaction = require("../models/WalletTransaction");
 const { requireActiveFinancialStaff } = require("./financialRecordService");
 const { availableFinancialActions } = require("./financialAdjustmentRules");
 const { activatedExtraHoursByCourse } = require("./advisingStudentService");
-const { notifyStudentOnRefund, notifyCoordinatorsOnFinancialReversal } = require("./notificationService");
+const { notifyStudentOnRefund, notifyCoordinatorsOnFinancialReversal, notifyAffectedUsers } = require("./notificationService");
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
 const removeUnappliedAdditions = async (request, actorId, session) => {
@@ -155,6 +156,24 @@ const adjustFinancialRecord = async (viewer, recordId, action, reason) => {
     } catch (coordErr) {
       console.error("Failed to notify coordinators on financial reversal:", coordErr);
     }
+  }
+
+  if (outcome && studentId) {
+    try {
+      const [student, record] = await Promise.all([
+        Student.findById(studentId).select("user").lean(),
+        FinancialRecord.findById(recordId).select("extraHoursRequest").lean(),
+      ]);
+      const request = record ? await ExtraHoursRequest.findById(record.extraHoursRequest).select("requestingAdvisor").lean() : null;
+      const advisor = request ? await Advisor.findById(request.requestingAdvisor).select("user").lean() : null;
+      await notifyAffectedUsers({ actorUserId: viewer.id,
+        recipientUserIds: [advisor?.user, ...(action === "CANCEL_DEFERRED" ? [student?.user] : [])],
+        type: action === "REFUND" ? "EXTRA_HOURS_REFUNDED_ADVISOR" : "DEFERRED_CHARGE_CANCELLED",
+        title: action === "REFUND" ? "Extra-hours charge refunded" : "Deferred charge cancelled",
+        message: action === "REFUND" ? "An extra-hours charge was refunded to the student's wallet."
+          : "An unpaid extra-hours deferred charge was removed.",
+        relatedEntity: { entityType: "FinancialRecord", entityId: outcome.adjustmentId } });
+    } catch (error) { console.error("Failed to announce financial adjustment:", error); }
   }
 
   return outcome;

@@ -10,6 +10,8 @@ const ExitExamRequest = require("../models/ExitExamRequest");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const { getAcademicHistory } = require("./academicHistoryService");
 const { Types } = require("mongoose");
+const { notifyAffectedUsers, notifyCoordinatorsOnGraduationPlanSubmission,
+  notifyStudentOnGraduationPlanDecision } = require("./notificationService");
 
 const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 const SEASONS = ["WINTER", "SPRING", "SUMMER"];
@@ -217,6 +219,16 @@ const saveGraduationPlan = async (viewer, studentId, body) => {
     plan.responseNote = "";
   }
   await plan.save();
+  if (body.action === "SUBMIT") {
+    try {
+      await notifyCoordinatorsOnGraduationPlanSubmission({ studentId: student.studentId, planId: plan._id });
+      const recipient = await Student.findById(student._id).select("user").lean();
+      await notifyAffectedUsers({ actorUserId: viewer.id, recipientUserIds: [recipient?.user],
+        type: "GRADUATION_PLAN_SUBMITTED_STUDENT", title: "Graduation plan submitted",
+        message: "Your graduation plan was submitted for coordinator review.",
+        relatedEntity: { entityType: "GraduationPlan", entityId: plan._id } });
+    } catch (error) { console.error("Failed to announce graduation plan submission:", error); }
+  }
   return { id: String(plan._id), status: plan.status, message: body.action === "SUBMIT" ? "Graduation plan submitted." : "Graduation plan saved as a private draft." };
 };
 
@@ -464,6 +476,16 @@ const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
     if (!exists) throw httpError(404, "Submitted graduation plan not found.");
     throw httpError(409, "This graduation plan is no longer awaiting a Coordinator decision.");
   }
+  try {
+    const plan = await GraduationPlan.findById(saved._id).select("student createdByAdvisor").lean();
+    const advisor = plan ? await Advisor.findById(plan.createdByAdvisor).select("user").lean() : null;
+    if (plan) await notifyStudentOnGraduationPlanDecision({ studentObjectId: plan.student,
+      planId: saved._id, status: decision.status, responseNote: decision.responseNote.trim() });
+    await notifyAffectedUsers({ actorUserId: viewer.id, recipientUserIds: [advisor?.user],
+      type: "GRADUATION_PLAN_DECIDED_ADVISOR", title: "Graduation plan decision",
+      message: `A graduation plan you submitted was ${decision.status.toLowerCase()}. ${decision.responseNote.trim()}`,
+      relatedEntity: { entityType: "GraduationPlan", entityId: saved._id } });
+  } catch (error) { console.error("Failed to announce graduation plan decision:", error); }
   return {
     id: String(saved._id),
     status: saved.status,
