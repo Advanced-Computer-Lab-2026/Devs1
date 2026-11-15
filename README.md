@@ -12,24 +12,28 @@ Scheduling depends on curriculum, term deadlines, group capacity, student status
 - The functional-fix work ran focused suites for requirements 1–30, 51–58, 60, 63, 71–72, 73–82, and 85–90. After the latest merge, `testWeek1.js` passed 32/32 and the notification API integration test passed.
 - This is not a claim that all 128 requirements were retested on the current commit. [Historical test records](docs/testing/) include older failures and branch-specific results.
 - MongoDB, email delivery, and Google Calendar OAuth require configuration. `EMAIL_MODE=console` supports local email testing. Payment gateway behavior must be evaluated against the configured local implementation; an external provider charge is not implied.
+- During the 15 November 2026 screenshot capture, `ahmed.hassan@student.guc.edu.eg` could sign in, but `/my/schedule` displayed a permission error. The same page loaded a populated schedule for `mostafa.adel@student.guc.edu.eg`; the Ahmed account/schedule relationship needs investigation.
 - The repository's original project code is licensed under ISC; see [License](#license).
 
 ## Screenshots
 
-At least five application screenshots are included. Some were captured before later UI changes; run the app for its current appearance.
+These screenshots were captured from the running application on 15 November 2026 with seeded test accounts. They show the current interface and persisted data across the main roles.
 
 | Screen | Image |
 |---|---|
-| Login | ![Login](docs/screenshots/01-login.png) |
-| Administrator dashboard | ![Administrator dashboard](docs/screenshots/02-administrator-dashboard.png) |
-| Course catalogue | ![Course catalogue](docs/screenshots/03-course-catalogue.png) |
-| Course offering form | ![Course offering form](docs/screenshots/04-course-offering-form.png) |
-| Student weekly schedule | ![Student weekly schedule](docs/screenshots/05-student-weekly-schedule.png) |
-| Advisor home | ![Advisor home](docs/screenshots/advisor-home-desktop.png) |
-| Completed whole-schedule swap | ![Completed swap](docs/testing/week1-screenshots/37-completed.png) |
-| Extra-hours request | ![Extra-hours request](docs/testing/week1-screenshots/83-request.png) |
+| Login | ![Current login page](docs/screenshots/current-login.png) |
+| Administrator home: academic, bachelor, student and schedule management | ![Current administrator home](docs/screenshots/current-administrator-home.png) |
+| Course catalogue | ![Current course catalogue](docs/screenshots/current-course-catalogue.png) |
+| Course offerings and term filters | ![Current course offerings](docs/screenshots/current-course-offerings.png) |
+| New offering with instructors and publication status | ![Current course offering form](docs/screenshots/current-course-offering-form.png) |
+| Student directory with advising workflow states | ![Current administrator student directory](docs/screenshots/current-student-directory.png) |
+| Coordinator pending work and blocking steps | ![Current coordinator pending work](docs/screenshots/current-coordinator-pending-work.png) |
+| Advisor home with advising and graduation-plan summaries | ![Current advisor home](docs/screenshots/current-advisor-home.png) |
+| Advisor student detail and schedule status | ![Current advisor student detail](docs/screenshots/current-advisor-student-detail.png) |
+| Student home: schedule, academic progress and payments | ![Current student home](docs/screenshots/current-student-home.png) |
+| Registered courses and weekly schedule | ![Current student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
 
-See also the [mobile Advisor view](docs/screenshots/advisor-home-mobile.png) and [workflow captures](docs/testing/week1-screenshots/). The historical `87-missing-decision-actions.png` depicts an old defect, not the current approval UI.
+For additional workflow evidence, see the [completed whole-schedule swap](docs/testing/week1-screenshots/37-completed.png), [extra-hours request](docs/testing/week1-screenshots/83-request.png), [older mobile Advisor view](docs/screenshots/advisor-home-mobile.png), and [other historical captures](docs/testing/week1-screenshots/). The historical `87-missing-decision-actions.png` depicts an old defect, not the current approval UI.
 
 ## Technology and code style
 
