@@ -12,20 +12,27 @@ The system serves five kinds of users:
 
 ## Motivation
 
-Scheduling depends on curriculum, term deadlines, group capacity, student status, Advisor decisions, and payments. Handling these rules across spreadsheets and emails is slow and error-prone. This system keeps those rules and records together, so each role works from the same persisted schedule and gets only the access it needs.
+One student's weekly schedule depends on several records that can change separately: the academic term and its deadlines, the course catalogue and prerequisites, published offerings and group capacities, the student's curriculum and academic standing, and staff decisions on advising requests. A normal student receives a schedule from a Coordinator's standard template; an advising student has an individual draft built and reviewed by an Advisor. A slot change, whole-schedule swap, extra-hours approval, or payment can change what schedule is valid or visible.
+
+The project brings those decisions into one role-based workflow. Students can see their assigned or completed schedule and make eligible requests; Advisors and Coordinators can review the relevant draft, request, capacity, and decision history; Administrators maintain the academic records those workflows depend on. The aim is to avoid conflicting copies of schedules and to make changes, approvals, and financial consequences traceable.
 
 ## Build Status
 
-- On 15 November 2026, `npm run lint` and `npm run build` passed in `client/`. Vite reports a main bundle over 500 kB; this is a size warning.
-- The functional-fix work ran focused suites for requirements 1–30, 51–58, 60, 63, 71–72, 73–82, and 85–90. After the latest merge, `testWeek1.js` passed 32/32 and the notification API integration test passed.
-- This is not a claim that all 128 requirements were retested on the current commit. [Historical test records](docs/testing/) include older failures and branch-specific results.
-- The repository's original project code is licensed under ISC; see [License](#license).
+This is an evaluation/development build, with the verified checks and remaining gaps below. Results refer to the checkout examined on **15 November 2026**, not to every requirement in the specification.
 
-**Known issues.** There is no such thing as a perfect project; these are the open issues and limitations at the time of writing:
+| Check | Result on this checkout | Scope and evidence |
+|---|---|---|
+| Client lint | **Passed**: `cd client; npm run lint` | ESLint completed without errors. |
+| Client production build | **Passed with a size warning**: `cd client; npm run build` | Vite built successfully. Main JavaScript bundle was about 1,046 kB, above its 500 kB warning threshold; the login image was about 1,093 kB. |
+| API/database regression | **Passed 16/16**: `cd server; node scripts/tests/testRequirements1To10.js` | Requirements 1–10 checks used an isolated in-memory MongoDB. |
+| Broader historical testing | **Previously reported, not rerun for this audit** | Project notes report focused suites for requirements 1–30, 51–58, 60, 63, 71–72, 73–82, and 85–90; a 32/32 `testWeek1.js` run; and a passing notification API integration run. [Historical records](docs/testing/) also contain older failures and branch-specific results. |
+| Full acceptance and browser testing | **Not established on this checkout** | The 128 requirements were not all retested; the root Playwright journeys and the Postman/Newman collection were not run for this audit. See [Tests](#tests). |
+
+**Known issues and limitations:**
 
 1. **No real payment gateway.** `server/src/services/sandboxPaymentGateway.js` returns `UNAVAILABLE`, so a pay-by-gateway request is refused with *"A verified sandbox gateway is not configured. You can pay from your wallet instead."* Gateway outcomes can only be simulated through the local-only `gateway-sandbox-attempts` endpoint, which is disabled in production. Wallet payment and next-installment deferral work.
 2. **Stale history card after a wallet payment.** On `/my/extra-hours-requests`, paying from the wallet does not refresh the *Extra-hours request history* card, so it keeps showing "Awaiting payment choice" until the page is reloaded. The payment itself is saved correctly.
-3. **Student schedule permission error.** During the 15 November 2026 screenshot capture, `ahmed.hassan@student.guc.edu.eg` could sign in, but `/my/schedule` displayed a permission error. The same page loaded a populated schedule for `mostafa.adel@student.guc.edu.eg`; the Ahmed account/schedule relationship needs investigation.
+3. **Student schedule permission error.** A 15 November 2026 UI check reported that `ahmed.hassan@student.guc.edu.eg` could sign in, but `/my/schedule` displayed a permission error. The same page reportedly loaded a populated schedule for `mostafa.adel@student.guc.edu.eg`; the Ahmed account/schedule relationship needs investigation. This was not reproduced in the README audit.
 4. **Seed-script data conflicts.**
    - `seedScheduleCalendarData.js` marks every draft course as mandatory, so none can be removed.
    - `seedTranscripts.js` records each student's current-semester courses as in progress in the same term being advised, so those courses cannot be requested as extra hours.
@@ -37,6 +44,9 @@ Scheduling depends on curriculum, term deadlines, group capacity, student status
 6. **No single test command.** There is no Jest setup or `npm test` script. Tests are individual Node scripts, Playwright specs and a Postman collection (see [Tests](#tests)).
 7. **Hard-coded API URL.** The frontend API base URL is hard-coded to `http://localhost:5000` in `client/src/api/axios.js`.
 8. **Optional integrations need configuration.** MongoDB, email delivery, and Google Calendar OAuth require configuration. `EMAIL_MODE=console` supports local email testing.
+9. **Browser-test setup is separate.** The root has no `package.json` and does not declare `@playwright/test`, although the root Playwright specs import it. Install the runner at the repository root before running those specs; the client package's `playwright` dependency does not satisfy that import from `tests/`.
+10. **Evidence limits.** The 11 current-interface images are committed captures, but their exact capture date and account/database provenance cannot be established from the PNG files alone. The Postman collection is committed, but its claimed 15 November Newman run has no raw report or Postman screenshots in this repository. Historical test records may describe earlier code or fixtures.
+11. **Reported client setup failure.** A teammate encountered Vite's `Failed to resolve import "sileo" from "src/App.jsx"` error. `sileo` is declared in both `client/package.json` and `client/package-lock.json`, and the client builds on this checkout. The teammate's installed dependencies and checkout were not inspected, so the cause is unconfirmed. Follow the clean-install check in [Installation](#installation).
 
 ## Code Style
 
@@ -53,7 +63,7 @@ Scheduling depends on curriculum, term deadlines, group capacity, student status
 
 ## Screenshots
 
-These screenshots were captured from the running application on 15 November 2026 with seeded test accounts. They show the current interface and persisted data across the main roles.
+These 11 committed PNGs show application UI across the main roles. The inspected login and weekly-grid images visibly depict the application's screens, and all 11 files have distinct content hashes. The repository does not contain capture logs proving their exact date, account, backend state, or persistence. They should be treated as visual evidence, not proof that each workflow passed an end-to-end test. The weekly-grid image is a viewport capture and cuts off the lower part of the schedule.
 
 | Screen | Image |
 |---|---|
@@ -75,12 +85,14 @@ For additional workflow evidence, see the [completed whole-schedule swap](docs/t
 
 The project uses the **MERN** stack: MongoDB, Express, React and Node.js.
 
-| Layer | Stack |
+| Layer | Technology and use |
 |---|---|
-| Client | [React 19](https://react.dev/), [React Router 7](https://reactrouter.com/), [Vite 8](https://vite.dev/), [Axios](https://axios-http.com/), CSS, [ESLint](https://eslint.org/) |
-| Server | [Node.js](https://nodejs.org/), [Express 5](https://expressjs.com/), JWT ([jsonwebtoken](https://github.com/auth0/node-jsonwebtoken)), [bcryptjs](https://github.com/dcodeIO/bcrypt.js), [Joi](https://joi.dev/), [PDFKit](https://pdfkit.org/), [Nodemailer](https://nodemailer.com/)/[Resend](https://resend.com/), Google Calendar API (OAuth), nodemon |
-| Data | [MongoDB](https://www.mongodb.com/) (Atlas or local), [Mongoose 9](https://mongoosejs.com/) |
-| Tests | Node requirement suites, [Supertest](https://github.com/ladjs/supertest), [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server), [Playwright](https://playwright.dev/)/Chromium, Postman/Newman |
+| Client | [React 19](https://react.dev/) and React DOM render the UI; [React Router 7](https://reactrouter.com/) handles navigation; [Axios](https://axios-http.com/) calls the API; [Sileo](https://www.npmjs.com/package/sileo) displays toast notifications; CSS styles the pages. [Vite 8](https://vite.dev/) with `@vitejs/plugin-react` builds and serves the client. [ESLint](https://eslint.org/) uses JavaScript, React Hooks and React Refresh rules for code checks. |
+| Server | [Node.js](https://nodejs.org/) runs [Express 5](https://expressjs.com/); `cors` configures cross-origin requests and `dotenv` loads local environment variables. [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) signs and verifies JWTs, [bcryptjs](https://github.com/dcodeIO/bcrypt.js) handles password hashing, [Joi](https://joi.dev/) validates requests, and [PDFKit](https://pdfkit.org/) generates PDFs. [Nodemailer](https://nodemailer.com/) sends email; the Google Calendar API uses OAuth when configured. `nodemon` restarts the development server. |
+| Data | [MongoDB](https://www.mongodb.com/) stores application data locally or on Atlas; [Mongoose 9](https://mongoosejs.com/) defines models and database validation. |
+| Tests | Node requirement suites use `fetch` or [Supertest](https://github.com/ladjs/supertest) and isolated databases from [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server). [Playwright](https://playwright.dev/) drives Chromium for browser checks; root specs additionally require `@playwright/test` to be installed as described below. A Postman collection is supplied and can be run with the external Newman CLI. |
+
+This lists the direct technologies used by the application and its development workflow, rather than every transitive npm package. `dotenv` is also declared in `client/package.json`, and [Resend](https://resend.com/) in `server/package.json`, but no source imports of either declaration were found in those respective packages. A declared dependency is not evidence that the application uses it.
 
 ### Project structure
 
@@ -145,11 +157,13 @@ The [functional requirements](docs/functional-requirements.md) define the full a
 
 ## Code Examples
 
-Excerpts copied from the repository:
+Excerpts copied from the repository. Examples 1, 3, 8, 10, and 11 are complete functions; the other examples show integration points or important branches.
 
 1. Route mounting, `server/src/routes/index.js`:
    ```js
-   apiRoutes.forEach(([path, router]) => app.use(path, router));
+   const mountApiRoutes = (app) => {
+     apiRoutes.forEach(([path, router]) => app.use(path, router));
+   };
    ```
 2. Route validation, `server/src/routes/courseOfferingRoutes.js`:
    ```js
@@ -227,13 +241,24 @@ Excerpts copied from the repository:
      return config;
    });
    ```
+10. Schedule time conversion, `server/src/utils/timetable.js`:
+   ```js
+   const timeToMinutes = (time) => {
+     const match = String(time || "").match(/^(\d{2}):(\d{2})$/);
+     return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+   };
+   ```
+11. Course-code matching, `server/src/utils/courseCode.js`:
+   ```js
+   const courseCodeKey = (value) => normalizeCourseCode(value).replace(/[\s-]/g, "");
+   ```
 
 ## Installation
 
 **Prerequisites:**
 - Node.js 20.19+ or 22.12+ and npm. These versions satisfy the installed Vite 8 engine requirement.
-- MongoDB, locally or on Atlas.
-- Chromium for the browser tests.
+- MongoDB, locally or on Atlas, for the normal server. The optional isolated test environment instead starts its own in-memory MongoDB and may need to download a MongoDB binary on first run.
+- Chromium and `@playwright/test` for the root browser tests.
 
 Review [the environment template](server/.env.example) for all settings.
 
@@ -246,7 +271,7 @@ npm install
 Copy-Item .env.example .env
 ```
 
-Set `MONGODB_URI`, `JWT_SECRET`, and `PORT` in `server/.env`. Use `EMAIL_MODE=console` for local email. Calendar support additionally needs `CLIENT_ORIGIN`, the Google OAuth client ID, secret and callback URI, and a stable `CALENDAR_TOKEN_ENCRYPTION_KEY`. Never commit credentials. Start the API with `npm start` (or `npm run dev` for auto-restart) from `server/`.
+Set `MONGODB_URI`, a private `JWT_SECRET`, and `PORT` in `server/.env`. Use `EMAIL_MODE=console` for local email. Calendar support additionally needs `CLIENT_ORIGIN`, the Google OAuth client ID, secret and callback URI, and a stable `CALENDAR_TOKEN_ENCRYPTION_KEY`. Never commit credentials. Start the API with `npm start` (or `npm run dev` for auto-restart) from `server/`. The server will not start until MongoDB is reachable; the app also needs valid user data to sign in.
 
 ### 2. Frontend
 
@@ -254,15 +279,17 @@ In a second terminal:
 
 ```powershell
 cd ../client
-npm install
+npm ci
 npm run dev
 ```
 
 Open `http://localhost:5173`; the API defaults to port 5000. The Axios base URL lives in `client/src/api/axios.js`.
 
+If Vite reports `Failed to resolve import "sileo" from "src/App.jsx"`, stop the dev server, confirm you are in `Devs1/client`, and run `npm ci` there. Then run `npm ls sileo --depth=0` to confirm the locked package was installed, followed by `npm run dev`. `sileo` is already declared in the client manifest and lockfile; do not add a second dependency entry. If `npm ci` fails, inspect its error and the installed Node/npm versions before retrying.
+
 ### 3. Development data
 
-Inspect the seed scripts in `server/scripts/seeds/` before running them, and do not seed a shared database without approval. They write to the database in `MONGODB_URI`, in this order:
+From the repository root, inspect the seed scripts in `server/scripts/seeds/` before running them, and do not seed a shared database without approval. They write to the database in `MONGODB_URI`, in this order:
 
 ```powershell
 cd server
@@ -277,7 +304,7 @@ node scripts/seeds/seedScheduleCalendarData.js
 
 ### 4. Optional: local test environment
 
-To test without touching Atlas or any shared database:
+From the repository root, to test without touching Atlas or any shared database:
 
 ```powershell
 cd server
@@ -351,7 +378,7 @@ node scripts/tests/testNotificationApiIntegration.js
 
 Backend cases cover valid and invalid requests, authorization, stale state, concurrency, and rollback. See the [test matrix](docs/testing/week1-test-matrix.md) and [manual guide](docs/testing/week1-manual-test-guide.md). Historical screenshots and result JSON must be read with their capture date and branch.
 
-These are executable Node/Supertest API and database integration tests. Five representative cases are:
+These are executable Node API and database integration tests (some use Supertest; others use `fetch`). Five representative cases are:
 
 | Case | Script | Expected result | Recorded result |
 |---|---|---|---|
@@ -374,7 +401,15 @@ node scripts/tests/testSuiteReq60.js
 
 ### Browser tests (Playwright)
 
-Start both servers, then run `npx playwright test --config=playwright.config.js` from the root. There is no root `package.json`, so install the runner first with `npm install --save-dev @playwright/test` and `npx playwright install chromium`.
+Start both servers. From the repository root, install the runner without changing the project manifests, then run the specs:
+
+```powershell
+npm install --no-save --package-lock=false @playwright/test@1.62.1
+npx playwright install chromium
+npx playwright test --config=playwright.config.js
+```
+
+The configuration runs a headed Chromium browser. A desktop session is required unless you explicitly override the configuration for headless execution. The specs depend on the seed accounts and data described in the test files; a passing client build alone does not establish that the browser journeys pass.
 
 The 12 tests are:
 
@@ -394,7 +429,7 @@ Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.j
 npx newman run docs/testing/sprint2-readme.postman_collection.json --env-var "testEmail=$env:TEST_EMAIL" --env-var "testPassword=$env:TEST_PASSWORD"
 ```
 
-The collection was executed against `http://localhost:5000` on 15 November 2026 with an active Administrator test account. **7 requests, 7 assertions, 0 failures:**
+The collection defines seven requests with one assertion each. A prior run was reported against `http://localhost:5000` on 15 November 2026 with an active Administrator test account as **7 requests, 7 assertions, 0 failures**. No Newman JSON report or Postman screenshots are committed, so that recorded result cannot be independently verified from this repository. Rerun the command above and retain its report before submission.
 
 | Postman request | Expected | Actual |
 |---|---|---|
@@ -438,14 +473,15 @@ Do not commit `.env`, credentials, private student data, or generated dependenci
 
 - **Team Devs1**, Advanced Computer Lab 2026 (GUC).
 - The university requirements and [MET/DMET curriculum](docs/met-and-dmet-curriculum.md) inform the business rules.
-- Official documentation used while building the project:
+- The project code was AI generated. The specific AI tool and individual contributors have not been identified in the repository.
+- A [YouTube playlist](https://youtube.com/playlist?list=PL4cUxeGkcC9iJ_KkrkBZWZRHVwnzLIoUE) was used as a learning resource.
+- Official reference documentation for the technologies used:
   - [React](https://react.dev/learn), [React Router](https://reactrouter.com/home), [Vite](https://vite.dev/guide/) and [Axios](https://axios-http.com/docs/intro)
   - [Express](https://expressjs.com/en/guide/routing.html), [Mongoose](https://mongoosejs.com/docs/guide.html), [MongoDB](https://www.mongodb.com/docs/) and [Joi](https://joi.dev/api/)
   - [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken#readme), [PDFKit](https://pdfkit.org/docs/getting_started.html) and the [Google Calendar API](https://developers.google.com/calendar/api/guides/overview)
   - [Playwright](https://playwright.dev/docs/intro), [mongodb-memory-server](https://typegoose.github.io/mongodb-memory-server/) and [Postman/Newman](https://learning.postman.com/docs/collections/using-newman-cli/command-line-integration-with-newman/)
-- The README structure follows [Great Learning's README guide](https://www.mygreatlearning.com/blog/readme-file/).
 
-The team should add any individual authors and further external references, including tutorials or YouTube videos, before submission; none are inferred here.
+**Attribution to complete before submission:** add the individual contributors and identify the AI tool used. Confirm whether any other externally sourced code or assets need attribution.
 
 ## License
 
