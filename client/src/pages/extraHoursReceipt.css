@@ -16,3 +16,50 @@
   .extra-hours-receipt-fields { grid-template-columns: 1fr; }
   .extra-hours-receipt-footer { flex-direction: column; }
 }
+
+@media print {
+  @page { margin: 16mm; }
+
+  :root,
+  html,
+  body,
+  .home-shell,
+  .admin-content {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .home-header,
+  .workspace-heading,
+  .page-heading-actions,
+  .extra-hours-receipt-footer,
+  .extra-hours-receipt-message {
+    display: none !important;
+  }
+
+  .admin-content {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .extra-hours-receipt-card {
+    max-width: none;
+    margin: 0;
+    border: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .extra-hours-receipt-card * {
+    color: #111 !important;
+    box-shadow: none !important;
+  }
+
+  .extra-hours-receipt-notice {
+    border-color: #bbb !important;
+    background: #fff !important;
+  }
+}

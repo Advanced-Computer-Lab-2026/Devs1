@@ -32,7 +32,7 @@ To test the deadline reminders (requirement 121), start with `DEADLINE_DAYS=2 no
 
 1. The project seeds, in order: academic terms, courses, users and students (`seedDatabase.js`), transcripts, bachelor projects, advising data and schedule calendar data.
 2. A published course offering for every course of the current term (Winter 2026/2027). Offerings are created through the app's own `createCourseOffering` service.
-3. The extra cases in `server/scripts/tests/helpers/advisingLocalScenarios.js`. The project seeds alone cannot produce these:
+3. The extra cases in `server/scripts/tests/helpers/s.js`. The project seeds alone cannot produce these:
 
 | Case | Why | Requirements |
 |---|---|---|
