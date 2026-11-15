@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { operationToast } from "../utils/operationToast";
 import { listAcademicTerms, listCatalogueCourses } from "../api/catalogueApi";
 import {
   COURSE_OFFERING_REQUEST_TIMEOUT_MS,
@@ -1089,10 +1090,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         delete changes.course;
         delete changes.academicTerm;
         await updateCourseOffering(offeringId, changes);
-        setFeedbackType("success");
-        setMessage("Course offering updated successfully.");
+        operationToast.success({ title: "Course offering updated", description: "The offering changes were saved." });
       } else {
         const response = await createCourseOffering(buildPayload());
+        operationToast.success({ title: "Course offering created", description: "The new offering is ready to review." });
         if (modal) {
           onCreated?.(response.data.offering);
           return;
@@ -1100,7 +1101,6 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         navigate("/admin/course-offerings", {
           replace: true,
           state: {
-            message: "Course offering created successfully.",
             academicTerm: response.data.offering.academicTerm,
           },
         });

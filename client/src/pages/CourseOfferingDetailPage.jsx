@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { getAcademicTermById } from "../api/academicTermApi";
 import { deleteCourseOffering, getCourseOffering } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
@@ -96,9 +97,9 @@ export default function CourseOfferingDetailPage() {
     setDeleting(true);
     try {
       const response = await deleteCourseOffering(offeringId);
+      operationToast.success({ title: "Course offering deleted", description: response.data?.message || "The offering was removed." });
       navigate("/admin/course-offerings", {
         replace: true,
-        state: { message: response.data?.message || "Course offering deleted successfully." },
       });
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to delete the course offering."));

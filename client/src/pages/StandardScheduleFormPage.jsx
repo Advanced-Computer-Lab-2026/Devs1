@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
 import { listCourseOfferings } from "../api/courseOfferingApi";
 import {
@@ -301,14 +302,11 @@ export default function StandardScheduleFormPage() {
       } else {
         await createStandardSchedule(payload);
       }
-      navigate("/coordinator/standard-schedules", {
-        state: {
-          message: isEditing
-            ? "Standard schedule template updated successfully."
-            : "Standard schedule template created successfully for " + form.major +
-              " Semester " + form.semester + " Group " + form.groupNumber + ".",
-        },
+      operationToast.success({
+        title: isEditing ? "Schedule template updated" : "Schedule template created",
+        description: isEditing ? "The template changes were saved." : `${form.major} Semester ${form.semester} Group ${form.groupNumber} is ready to review.`,
       });
+      navigate("/coordinator/standard-schedules");
     } catch (error) {
       setFeedback({ type: "error", text: errorText(error, "Unable to save standard schedule template.") });
     } finally {

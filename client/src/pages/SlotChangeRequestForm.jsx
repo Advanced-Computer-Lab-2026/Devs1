@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { operationToast } from "../utils/operationToast";
 import {
   createSlotChangeRequest,
   getMySlotChangeRequests,
@@ -46,6 +47,7 @@ const buildSlotOptions = (schedule) => {
 // Advising Student asks to change one assigned slot. The student never changes
 // the slot directly; an Advisor or Coordinator decides the request.
 export default function SlotChangeRequestForm({ schedule }) {
+  const navigate = useNavigate();
   const options = useMemo(() => buildSlotOptions(schedule), [schedule]);
   const [selectedKey, setSelectedKey] = useState("");
   const [note, setNote] = useState("");
@@ -104,10 +106,10 @@ export default function SlotChangeRequestForm({ schedule }) {
         },
         ...(trimmedNote ? { preferenceNote: trimmedNote } : {}),
       });
-      setFeedback({
-        text: `${response.data?.message || "Slot-change request submitted successfully."} ` +
-          `${selected.course.code} ${selected.componentLabel.toLowerCase()} group ${selected.groupNumber} is now awaiting a decision.`,
-        type: "success",
+      operationToast.success({
+        title: "Slot-change request submitted",
+        description: `${response.data?.message || "Request submitted."} ${selected.course.code} ${selected.componentLabel.toLowerCase()} group ${selected.groupNumber} is awaiting a decision.`,
+        button: { title: "View requests", onClick: () => navigate("/my/slot-change-requests") },
       });
       setPendingKeys((keys) => new Set([...keys, selected.key]));
       setSelectedKey("");
@@ -137,8 +139,7 @@ export default function SlotChangeRequestForm({ schedule }) {
 
       {feedback.text ? (
         <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>
-          {feedback.text}{" "}
-          {feedback.type === "success" ? <Link to="/my/slot-change-requests">View your requests</Link> : null}
+          {feedback.text}
         </p>
       ) : null}
 

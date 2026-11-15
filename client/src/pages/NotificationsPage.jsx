@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import api from "../api/axios";
+import { operationToast } from "../utils/operationToast";
 import AppPageShell from "./AppPageShell";
 import { useAuth } from "../context/useAuth";
 import "./notifications.css";
@@ -69,6 +70,7 @@ export default function NotificationsPage() {
             : notification
         )
       );
+      operationToast.success({ key: `notification-read:${notificationId}`, title: "Notification marked as read", description: "It is no longer counted as unread." });
     } catch (error) {
       setMessage(
         getApiErrorMessage(error, "Unable to mark the notification as read.")

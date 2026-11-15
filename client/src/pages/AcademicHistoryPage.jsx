@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
@@ -60,7 +61,7 @@ export default function AcademicHistoryPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
-  const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+  const downloadRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,8 +83,11 @@ export default function AcademicHistoryPage() {
   }, [isStudent, studentId]);
 
   const handleDownload = async () => {
+    if (downloadRef.current) return;
+    downloadRef.current = true;
     setDownloading(true);
-    setDownloadMessage({ text: "", type: "" });
+    const toastKey = `transcript-download:${history.student.studentId}`;
+    operationToast.loading({ key: toastKey, title: "Preparing transcript", description: "Downloading the academic history PDF." });
     try {
       const response = await downloadTranscriptPdf(isStudent ? undefined : studentId);
       const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
@@ -94,13 +98,16 @@ export default function AcademicHistoryPage() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setDownloadMessage({ text: "Transcript downloaded successfully.", type: "success" });
+      operationToast.success({ key: toastKey, title: "Transcript downloaded", description: `Transcript for ${history.student.studentId} was downloaded.` });
     } catch (error) {
-      setDownloadMessage({
-        text: await readBlobErrorMessage(error, "Unable to download the transcript."),
-        type: "error",
+      operationToast.error({
+        key: toastKey,
+        title: "Transcript download failed",
+        description: await readBlobErrorMessage(error, "Unable to download the transcript."),
+        button: { title: "Retry", onClick: handleDownload },
       });
     } finally {
+      downloadRef.current = false;
       setDownloading(false);
     }
   };
@@ -176,9 +183,6 @@ export default function AcademicHistoryPage() {
   const content = (
     <>
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {downloadMessage.text ? (
-        <p className={`feedback feedback-${downloadMessage.type}`} role="alert">{downloadMessage.text}</p>
-      ) : null}
       {loading ? <p className="admin-hint loading-indicator">Loading academic history...</p> : null}
 
       {history ? (

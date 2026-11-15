@@ -13,6 +13,7 @@ import {
 } from "../api/coordinatorApi";
 import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
+import { operationToast } from "../utils/operationToast";
 import AdvisingSummary from "./AdvisingSummary";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./coordinator.css";
@@ -193,10 +194,7 @@ export default function CoordinatorStudentsPage() {
         },
       }));
       await loadStudents(true);
-      setTemplateFeedback({
-        type: "success",
-        text: `${result.templateName || "Standard schedule"} assigned successfully to ${selected.fullName}.`,
-      });
+      operationToast.success({ title: "Schedule assigned", description: `${result.templateName || "Standard schedule"} assigned successfully to ${selected.fullName}.` });
     } catch (error) {
       setTemplateFeedback({
         type: "error",
@@ -220,10 +218,7 @@ export default function CoordinatorStudentsPage() {
       setSelected((current) => ({ ...current, advisor: response.data.advisor }));
       setAssignmentAdvisorEmail("");
       await loadStudents(true);
-      setAssignmentFeedback({
-        type: "success",
-        text: `Advisor assignment updated successfully: ${response.data.advisor.fullName} (${response.data.advisor.email}) is assigned to ${selected.fullName}.`,
-      });
+      operationToast.success({ title: "Advisor assigned", description: `${response.data.advisor.fullName} (${response.data.advisor.email}) is assigned to ${selected.fullName}.` });
     } catch (error) {
       setAssignmentFeedback({
         type: "error",
@@ -244,10 +239,7 @@ export default function CoordinatorStudentsPage() {
       await updateAccountStatus(selected.userId, accountStatus);
       setSelected((current) => ({ ...current, accountStatus }));
       await loadStudents(true);
-      setAccountFeedback({
-        type: "success",
-        text: `Account ${accountStatus === "ACTIVE" ? "activated" : "deactivated"} successfully for ${selected.fullName}.`,
-      });
+      operationToast.success({ title: accountStatus === "ACTIVE" ? "Account activated" : "Account deactivated", description: `${selected.fullName}'s account is now ${accountStatus.toLowerCase()}.` });
     } catch (error) {
       setAccountFeedback({
         type: "error",
@@ -289,10 +281,7 @@ export default function CoordinatorStudentsPage() {
         : await removeAdvisor(advisorEmail);
       setAdvisorPreview(response.data.advisor);
       const membershipAction = action === "add" ? "added to" : "removed from";
-      setMembershipFeedback({
-        type: "success",
-        text: `${response.data.advisor.fullName} (${response.data.advisor.email}) was ${membershipAction} the advising system successfully.`,
-      });
+      operationToast.success({ title: action === "add" ? "Advisor added" : "Advisor removed", description: `${response.data.advisor.fullName} (${response.data.advisor.email}) was ${membershipAction} the advising system.` });
       if (action === "remove") setAdvisorPreview(null);
     } catch (error) {
       setMembershipFeedback({

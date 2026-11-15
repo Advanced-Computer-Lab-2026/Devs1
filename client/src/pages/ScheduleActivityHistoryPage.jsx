@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   listScheduleActivities,
@@ -6,6 +6,7 @@ import {
   getScheduleActivityErrorMessage,
 } from "../api/scheduleActivityApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import { operationToast } from "../utils/operationToast";
 import "./coordinator.css";
 
 const columns = ["Student", "Action", "Version", "Staff member", "Date & time", "Reopening reason"];
@@ -23,7 +24,7 @@ export default function ScheduleActivityHistoryPage() {
   const [previousSearch, setPreviousSearch] = useState(searchParam);
   const [result, setResult] = useState(null);
   const [exporting, setExporting] = useState(false);
-  const [exportFeedback, setExportFeedback] = useState(null);
+  const exportRef = useRef(false);
   const query = JSON.stringify({
     search: searchParam.trim() || undefined,
     action: actionParam.trim() || undefined,
@@ -56,7 +57,6 @@ export default function ScheduleActivityHistoryPage() {
   const loading = result?.query !== query;
   const activities = loading ? null : result.activities;
   const loadError = loading ? "" : result.error;
-  const feedback = exportFeedback?.query === query ? exportFeedback : null;
 
   const updateParam = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
@@ -84,8 +84,10 @@ export default function ScheduleActivityHistoryPage() {
   };
 
   const handleExportCsv = async () => {
+    if (exportRef.current) return;
+    exportRef.current = true;
     setExporting(true);
-    setExportFeedback(null);
+    operationToast.loading({ key: "schedule-activity-export", title: "Exporting schedule activity", description: "Preparing the filtered CSV file." });
 
     try {
       const response = await exportScheduleActivitiesCsv(JSON.parse(query));
@@ -102,14 +104,16 @@ export default function ScheduleActivityHistoryPage() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      setExportFeedback({ query, message: "Schedule activity history exported.", success: true });
+      operationToast.success({ key: "schedule-activity-export", title: "Schedule activity exported", description: "The filtered CSV file has been downloaded." });
     } catch (error) {
-      setExportFeedback({
-        query,
-        message: getScheduleActivityErrorMessage(error, "Failed to export schedule activity history."),
-        success: false,
+      operationToast.error({
+        key: "schedule-activity-export",
+        title: "Export failed",
+        description: getScheduleActivityErrorMessage(error, "Failed to export schedule activity history."),
+        button: { title: "Retry", onClick: () => { void handleExportCsv(); } },
       });
     } finally {
+      exportRef.current = false;
       setExporting(false);
     }
   };
@@ -166,10 +170,6 @@ export default function ScheduleActivityHistoryPage() {
       }
     >
       {loadError ? <p className="feedback feedback-error" role="alert">{loadError}</p> : null}
-      {feedback ? (
-        <p className={feedback.success ? "feedback feedback-success" : "feedback feedback-error"}
-          role={feedback.success ? "status" : "alert"}>{feedback.message}</p>
-      ) : null}
       {loading ? (
         <p className="admin-hint" role="status">Loading schedule activity history...</p>
       ) : loadError ? null : activities.length === 0 ? (

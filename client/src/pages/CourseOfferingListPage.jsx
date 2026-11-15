@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { operationToast } from "../utils/operationToast";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { listCatalogueCourses } from "../api/catalogueApi";
 import {
@@ -44,9 +45,8 @@ export default function CourseOfferingListPage() {
   const [terms, setTerms] = useState([]);
   const [selectedTermLabel, setSelectedTermLabel] = useState("");
   const [termResolved, setTermResolved] = useState(false);
-  const [message, setMessage] = useState(location.state?.message || "");
-  // Messages handed over via navigation state are success confirmations.
-  const [messageType, setMessageType] = useState("success");
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("error");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
@@ -185,8 +185,10 @@ export default function CourseOfferingListPage() {
     try {
       const response = await deleteCourseOffering(pendingDelete.id);
       setOfferings((current) => current.filter((offering) => offering.id !== pendingDelete.id));
-      setMessageType("success");
-      setMessage(response.data?.message || "Course offering deleted successfully.");
+      operationToast.success({
+        title: "Course offering deleted",
+        description: response.data?.message || `${pendingDelete.label} was deleted.`,
+      });
     } catch (error) {
       setMessageType("error");
       setMessage(getCourseOfferingErrorMessage(error, "Unable to delete the course offering."));
@@ -225,7 +227,7 @@ export default function CourseOfferingListPage() {
         onClose={() => setShowDuplicateModal(false)}
         terms={terms}
         currentTermId={filters.academicTerm}
-        onDuplicated={({ targetTermId, result }) => {
+        onDuplicated={({ targetTermId }) => {
           const targetTerm = terms.find((t) => String(t._id) === String(targetTermId));
           if (targetTerm) {
             setSelectedTermLabel(termLabel(targetTerm));
@@ -234,11 +236,6 @@ export default function CourseOfferingListPage() {
             ...current,
             academicTerm: targetTermId,
           }));
-          const hasConflicts = (result.copied || []).some(
-            (c) => c.conflictFlags && c.conflictFlags.length > 0
-          );
-          setMessageType(hasConflicts ? "info" : "success");
-          setMessage(result.message);
           setLoading(true);
         }}
       />

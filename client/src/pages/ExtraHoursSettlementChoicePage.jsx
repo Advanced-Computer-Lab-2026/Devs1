@@ -7,6 +7,7 @@ import {
   saveMyExtraHoursSettlementChoice,
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import AppPageShell from "./AppPageShell";
 import ExtraHoursPaymentWindow from "./ExtraHoursPaymentWindow";
 import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
@@ -96,9 +97,8 @@ export default function ExtraHoursSettlementChoicePage() {
         setPayNowRequest(response.data.request);
         setPaymentFailureOpen(false);
       }
-      setFeedback({
-        type: "success",
-        text: `${response.data.message} This records your preferred path only; it does not process a payment or add a charge.`,
+      operationToast.success({ title: "Settlement choice saved",
+        description: `${response.data.message} This records your preference; no payment or charge has been made.`,
       });
     } catch (error) {
       setFeedback({
@@ -118,7 +118,7 @@ export default function ExtraHoursSettlementChoicePage() {
       const response = await payMyExtraHoursRequest(request.requestId, method);
       setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
       setPayNowRequest(null);
-      setFeedback({ type: "success", text: response.data.message });
+      operationToast.success({ title: "Extra-hours payment completed", description: response.data.message });
     } catch (error) {
       if (method === "WALLET" && error.response?.status === 402) {
         setPaymentFailureOpen(true);
@@ -142,9 +142,8 @@ export default function ExtraHoursSettlementChoicePage() {
       const { installment, amount } = response.data.deferredCharge;
       setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
       setHistoryRefreshVersion((current) => current + 1);
-      setFeedback({
-        type: "success",
-        text: installment
+      operationToast.success({ title: "Deferred charge confirmed",
+        description: installment
           ? `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`
           : `EGP ${Number(amount).toLocaleString("en-US")} was recorded and will be added to your next installment when it is created. Your approved extra hours are active.`,
       });

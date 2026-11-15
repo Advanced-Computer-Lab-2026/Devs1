@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { operationToast } from "../utils/operationToast";
 import {
   getMySlotChangeRequests,
   withdrawSlotChangeRequest,
@@ -47,7 +48,6 @@ export default function MySlotChangeRequestsPage() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [actionFeedback, setActionFeedback] = useState("");
   const [actionError, setActionError] = useState("");
   const [withdrawingId, setWithdrawingId] = useState(null);
 
@@ -70,12 +70,11 @@ export default function MySlotChangeRequestsPage() {
 
   const handleWithdraw = async (requestId) => {
     setWithdrawingId(requestId);
-    setActionFeedback("");
     setActionError("");
 
     try {
       const res = await withdrawSlotChangeRequest(requestId);
-      setActionFeedback(res.data?.message || "Slot-change request withdrawn successfully.");
+      operationToast.success({ title: "Slot-change request withdrawn", description: res.data?.message || "Slot-change request withdrawn successfully." });
       setRequests((prev) =>
         prev.map((r) =>
           r.id === requestId
@@ -104,24 +103,6 @@ export default function MySlotChangeRequestsPage() {
       backTo="/home"
       backLabel="Back to overview"
     >
-      {actionFeedback ? (
-        <div
-          className="feedback feedback-success"
-          role="status"
-          style={{
-            marginBottom: "18px",
-            padding: "12px 16px",
-            background: "rgba(86, 199, 160, 0.15)",
-            border: "1px solid rgba(86, 199, 160, 0.35)",
-            borderRadius: "8px",
-            color: "#56c7a0",
-            fontSize: "14px",
-          }}
-        >
-          {actionFeedback}
-        </div>
-      ) : null}
-
       {actionError ? (
         <div
           className="feedback feedback-error"

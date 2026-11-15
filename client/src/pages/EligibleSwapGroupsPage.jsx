@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import {
   createSwapRequest,
   getEligibleSwapGroups,
@@ -201,7 +202,7 @@ export default function EligibleSwapGroupsPage() {
         .filter((group) => selectedTemplates.includes(group.templateId))
         .map(formatGroupSummary);
       const response = await createSwapRequest(selectedTemplates);
-      setSubmitMessage({ text: `Swap request submitted for ${selectedLabels.join("; ")}.`, type: "success" });
+      operationToast.success({ title: "Swap request submitted", description: `Requested groups: ${selectedLabels.join("; ")}.` });
       setSelectedTemplates([]);
       setActiveRequest(response.data);
     } catch (error) {

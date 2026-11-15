@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import {
   decideCoordinatorExtraHoursRequest,
   listCoordinatorExtraHoursRequests,
@@ -123,7 +124,10 @@ export default function CoordinatorExtraHoursRequestsPage() {
         status,
         decisionNote.trim()
       );
-      setFeedback({ type: "success", text: response.data.message });
+      operationToast.success({
+        title: status === "APPROVED" ? "Extra-hours request approved" : "Extra-hours request rejected",
+        description: response.data.message,
+      });
       setDecisionRequest(null);
       setDecisionNote("");
       setReloadKey((current) => current + 1);

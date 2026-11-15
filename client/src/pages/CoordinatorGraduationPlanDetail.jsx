@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { decideCoordinatorGraduationPlan, getCoordinatorGraduationPlan } from "../api/coordinatorApi";
 import { GraduationPlanHeader } from "./GraduationPlanLayout";
 import SubmittedGraduationPlanDetails from "./SubmittedGraduationPlanDetails";
@@ -41,7 +42,6 @@ function PlanDetail({ planId }) {
   const [planResponseNote, setPlanResponseNote] = useState("");
   const [planStatus, setPlanStatus] = useState("REJECTED");
   const [decisionError, setDecisionError] = useState("");
-  const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const active = useRef(false);
 
@@ -68,15 +68,14 @@ function PlanDetail({ planId }) {
     if (saving || !canSubmit) return;
     setSaving(true);
     setDecisionError("");
-    setNotice("");
     try {
       const { data } = await decideCoordinatorGraduationPlan(planId, planStatus, planNote);
       if (!active.current) return;
+      operationToast.success({ title: planStatus === "ACCEPTED" ? "Graduation plan accepted" : "Graduation plan rejected", description: data.message });
       if (data.status === "DRAFT") {
-        navigate(listLocation, { replace: true, state: { notice: data.message } });
+        navigate(listLocation, { replace: true });
         return;
       }
-      setNotice(data.message);
       setResult({ plan: { ...plan, status: data.status, coordinatorNote: planNote } });
     } catch (error) {
       setDecisionError(getApiErrorMessage(error, "Unable to submit the review."));
@@ -87,7 +86,6 @@ function PlanDetail({ planId }) {
 
   return (
     <main className="coordinator-plan-detail-page">
-      {notice ? <p className="feedback feedback-success coordinator-plan-notice" role="status">{notice}</p> : null}
       <div className="graduation-editor-scroll coordinator-plan-details" tabIndex={0} role="group" aria-label="Graduation plan details" aria-busy={!result}>
         <SubmittedGraduationPlanDetails
           plan={plan}

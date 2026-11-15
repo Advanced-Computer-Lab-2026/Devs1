@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { decideMandatoryCourseRemoval, getMandatoryCourseRemovalRequest } from "../api/coordinatorApi";
 import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import { seasonLabel } from "./advisingFormat";
@@ -52,7 +53,7 @@ function RemovalRequestDetails({ requestId, onClose, onDecided }) {
     setFeedback({ text: "", type: "" });
     try {
       const response = await decideMandatoryCourseRemoval(id, status, responseNote);
-      setFeedback({ text: response.data.message, type: "success" });
+      operationToast.success({ title: status === "APPROVED" ? "Removal approved" : "Removal rejected", description: response.data.message });
       setReload((value) => value + 1);
       onDecided();
     } catch (error) {

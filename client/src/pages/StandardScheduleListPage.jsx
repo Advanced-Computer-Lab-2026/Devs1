@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
 import {
   deleteStandardScheduleTemplate,
@@ -110,9 +111,11 @@ export default function StandardScheduleListPage() {
       const response = await deleteStandardScheduleTemplate(template._id);
       const deletedSchedules = response.data?.deletedSchedules || 0;
       setTemplates((current) => current.filter((item) => item._id !== template._id));
-      setMessage(
-        `Template deleted. ${deletedSchedules} linked NORMAL-student schedule${deletedSchedules === 1 ? " was" : "s were"} also deleted.`
-      );
+      operationToast.success({
+        key: `template-delete:${template._id}`,
+        title: "Standard schedule deleted",
+        description: `Template deleted. ${deletedSchedules} linked NORMAL-student schedule${deletedSchedules === 1 ? " was" : "s were"} also deleted.`,
+      });
     } catch (err) {
       setMessage(getApiErrorMessage(err, "Unable to delete standard schedule template."));
     } finally {

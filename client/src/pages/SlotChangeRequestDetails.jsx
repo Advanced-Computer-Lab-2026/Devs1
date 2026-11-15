@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getSlotChangeRequestDetails, decideSlotChangeRequest, getSlotChangeErrorMessage } from "../api/slotChangeApi";
+import { operationToast } from "../utils/operationToast";
 import SlotChangeDecisionForm from "./SlotChangeDecisionForm";
 import SlotComparison from "./SlotComparison";
 
@@ -57,9 +58,9 @@ function RequestDetails({ requestId, onClose, onDecided }) {
     try {
       const response = await decideSlotChangeRequest(requestId, body);
       const slot = response.data?.request?.approvedReplacementSlot;
-      setFeedback({
-        text: `${response.data?.message || "Decision saved."}${slot ? ` New slot: ${slotText(slot)}.` : ""}`,
-        type: "success",
+      operationToast.success({
+        title: body.decision === "APPROVED" ? "Slot change approved" : "Slot change rejected",
+        description: `${response.data?.message || "Decision saved."}${slot ? ` New slot: ${slotText(slot)}.` : ""}`,
       });
       setShowComparison(false);
       setDecided(true);

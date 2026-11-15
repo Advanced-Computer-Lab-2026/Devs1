@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
 import { getMyProfile } from "../api/profileApi";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
@@ -201,7 +202,7 @@ function ScheduleView() {
   const [loading, setLoading] = useState(true);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [downloading, setDownloading] = useState(false);
-  const [downloadMessage, setDownloadMessage] = useState({ text: "", type: "" });
+  const downloadRef = useRef(false);
   const [swapDeadline, setSwapDeadline] = useState(null);
   const [swapDeadlineError, setSwapDeadlineError] = useState("");
   const [swapClock, setSwapClock] = useState(() => Date.now());
@@ -282,8 +283,10 @@ function ScheduleView() {
 
   // Requirement 49: a student downloads their own processed schedule as a PDF.
   const handleDownload = async () => {
+    if (downloadRef.current) return;
+    downloadRef.current = true;
     setDownloading(true);
-    setDownloadMessage({ text: "", type: "" });
+    operationToast.loading({ key: "schedule-download", title: "Preparing schedule PDF", description: "Downloading your processed schedule." });
     try {
       const response = await downloadSchedulePdf();
       const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
@@ -294,13 +297,16 @@ function ScheduleView() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setDownloadMessage({ text: "Schedule downloaded successfully.", type: "success" });
+      operationToast.success({ key: "schedule-download", title: "Schedule downloaded", description: "Your processed schedule PDF was downloaded." });
     } catch (error) {
-      setDownloadMessage({
-        text: await readBlobErrorMessage(error, "Unable to download the schedule."),
-        type: "error",
+      operationToast.error({
+        key: "schedule-download",
+        title: "Schedule download failed",
+        description: await readBlobErrorMessage(error, "Unable to download the schedule."),
+        button: { title: "Retry", onClick: handleDownload },
       });
     } finally {
+      downloadRef.current = false;
       setDownloading(false);
     }
   };
@@ -466,9 +472,6 @@ function ScheduleView() {
         ) : null
       }
     >
-      {downloadMessage.text ? (
-        <p className={`feedback feedback-${downloadMessage.type} no-print`} role="alert">{downloadMessage.text}</p>
-      ) : null}
 
       {/* Schedule Status Card */}
       <div className="admin-panel status-card">

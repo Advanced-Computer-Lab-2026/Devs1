@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { listFinancialRecords, downloadFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import AppPageShell from "./AppPageShell";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { termLabel } from "./advisingFormat";
@@ -62,7 +63,7 @@ function FinancialRecordsList() {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
   const [exporting, setExporting] = useState(false);
-  const [exportMessage, setExportMessage] = useState(null);
+  const exportRef = useRef(false);
   const query = params.toString();
   const key = `${query}:${attempt}`;
   useEffect(() => {
@@ -77,8 +78,10 @@ function FinancialRecordsList() {
   const pageTo = (page) => { const next = new URLSearchParams(params); next.set("page", String(page)); setParams(next); };
   const suffix = query ? `?${query}` : "";
   const exportFilteredRecords = async () => {
-    if (exporting) return;
-    setExporting(true); setExportMessage(null);
+    if (exportRef.current) return;
+    exportRef.current = true;
+    setExporting(true);
+    operationToast.loading({ key: "financial-records-export", title: "Exporting financial records", description: "Preparing the filtered CSV file." });
     try {
       const filters = Object.fromEntries([...params.entries()].filter(([name, value]) => inputNames.includes(name) && value));
       const response = await downloadFinancialRecords(filters);
@@ -88,10 +91,13 @@ function FinancialRecordsList() {
       anchor.download = "extra-hours-financial-records.csv";
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.URL.revokeObjectURL(downloadUrl);
-      setExportMessage({ text: "Filtered financial records exported.", success: true });
+      operationToast.success({ key: "financial-records-export", title: "Financial records exported", description: "The filtered CSV file has been downloaded." });
     } catch {
-      setExportMessage({ text: "Unable to export financial records.", success: false });
-    } finally { setExporting(false); }
+      operationToast.error({ key: "financial-records-export", title: "Export failed",
+        description: "The financial records CSV could not be downloaded. Try again.",
+        button: { title: "Retry", onClick: () => { void exportFilteredRecords(); } },
+      });
+    } finally { exportRef.current = false; setExporting(false); }
   };
   const recordCount = data ? `${data.total} record${data.total === 1 ? "" : "s"}` : null;
   const filters = (
@@ -118,7 +124,6 @@ function FinancialRecordsList() {
       {loading ? <p role="status" className="admin-hint">Loading financial records...</p> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>
-        {exportMessage ? <p className="financial-action-feedback" role={exportMessage.success ? "status" : "alert"}>{exportMessage.text}</p> : null}
         {data.records.length ? <div className="advisor-plans-table-wrap" role="group" aria-label="Financial records table" tabIndex={0}>
           <table className="advisor-plans-table advisor-directory-table advising-table">
             <caption className="visually-hidden">Search and filter results</caption>
@@ -185,7 +190,10 @@ function FinancialRecordDetails({ recordId }) {
     try {
       const action = record.availableActions.includes("REFUND") ? refundFinancialRecord : cancelDeferredCharge;
       const response = await action(recordId, reason.trim());
-      setFeedback({ text: response.data.message, success: true }); setReason("");
+      operationToast.success({ title: record.availableActions.includes("REFUND") ? "Refund completed" : "Deferred charge cancelled",
+        description: response.data.message,
+      });
+      setReason("");
       setAttempt((current) => current + 1);
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to complete this action."), success: false });

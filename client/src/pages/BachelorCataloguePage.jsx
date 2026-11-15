@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import {
   createBachelorProject,
   deleteBachelorProject,
@@ -95,7 +96,7 @@ export default function BachelorCataloguePage() {
     };
     try {
       const response = editingId ? await updateBachelorProject(editingId, body) : await createBachelorProject(body);
-      setFeedback(response.data.message);
+      operationToast.success({ title: editingId ? "Bachelor project updated" : "Bachelor project created", description: response.data.message });
       setForm(null);
       setReload((value) => value + 1);
     } catch (error) {
@@ -111,7 +112,7 @@ export default function BachelorCataloguePage() {
     setDeleting(true);
     try {
       const response = await deleteBachelorProject(pendingDelete.id);
-      setFeedback(response.data.message);
+      operationToast.success({ title: "Bachelor project deleted", description: response.data.message });
       setReload((value) => value + 1);
     } catch (error) {
       setFeedback(getApiErrorMessage(error, "Unable to delete the bachelor project."));

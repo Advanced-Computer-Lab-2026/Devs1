@@ -6,6 +6,8 @@ const mongoose = require("mongoose");
 const Notification = require("../../src/models/Notification");
 const User = require("../../src/models/User");
 const Student = require("../../src/models/Student");
+const Advisor = require("../../src/models/Advisor");
+const AdvisorAssignment = require("../../src/models/AdvisorAssignment");
 const WholeScheduleSwapRequest = require("../../src/models/WholeScheduleSwapRequest");
 const SlotChangeRequest = require("../../src/models/SlotChangeRequest");
 const ExtraHoursRequest = require("../../src/models/ExtraHoursRequest");
@@ -192,8 +194,8 @@ const runAllTests = async () => {
       assert.ok(res);
       assert.ok(createdDoc.recipient.equals(studentUserId));
       assert.equal(createdDoc.type, "SWAP_REQUEST_OPEN");
-      assert.equal(createdDoc.title, "Group Schedule Swap Request Opened");
-      assert.match(createdDoc.message, /group 12/);
+      assert.equal(createdDoc.title, "Schedule Swap Request Opened");
+      assert.match(createdDoc.message, /Lecture 12/);
       assert.match(createdDoc.message, /14, 15/);
       assert.ok(createdDoc.relatedEntity.entityId.equals(requestId));
     } finally {
@@ -232,8 +234,8 @@ const runAllTests = async () => {
       assert.ok(res);
       assert.ok(createdDoc.recipient.equals(studentUserId));
       assert.equal(createdDoc.type, "SWAP_REQUEST_COMPLETED");
-      assert.equal(createdDoc.title, "Group Schedule Swap Completed");
-      assert.match(createdDoc.message, /from 12 to 15/);
+      assert.equal(createdDoc.title, "Schedule Swap Completed");
+      assert.match(createdDoc.message, /from Lecture 12 to Lecture 15/);
     } finally {
       User.findById = origUserFindById;
       Notification.create = origNotifCreate;
@@ -498,7 +500,7 @@ const runAllTests = async () => {
       });
       assert.equal(createdDoc.type, "DEFERRED_CHARGE_RECORDED");
       assert.equal(createdDoc.title, "Deferred Charge Recorded");
-      assert.match(createdDoc.message, /300 EUR/);
+      assert.match(createdDoc.message, /EGP 300/);
       assert.match(createdDoc.message, /DEF-9988/);
     } finally {
       User.findById = origUserFindById;
@@ -623,10 +625,14 @@ const runAllTests = async () => {
     const origNotifCreate = Notification.create;
     const origStudentFindOne = Student.findOne;
     const origUserFindById = User.findById;
+    const origAdvisorAssignmentFindOne = AdvisorAssignment.findOne;
+    const origAdvisorFindById = Advisor.findById;
 
     const coordUserId = new mongoose.Types.ObjectId();
     const studentDocId = new mongoose.Types.ObjectId();
     const studentUserId = new mongoose.Types.ObjectId();
+    const advisorId = new mongoose.Types.ObjectId();
+    const advisorUserId = new mongoose.Types.ObjectId();
     const requestId = new mongoose.Types.ObjectId();
 
     const mockRequest = {
@@ -669,9 +675,16 @@ const runAllTests = async () => {
       }),
     });
 
-    let notifDoc = null;
+    AdvisorAssignment.findOne = () => ({
+      select: () => ({ lean: async () => ({ advisor: advisorId }) }),
+    });
+    Advisor.findById = () => ({
+      select: () => ({ lean: async () => ({ user: advisorUserId }) }),
+    });
+
+    const notificationDocs = [];
     Notification.create = async (doc) => {
-      notifDoc = doc;
+      notificationDocs.push(doc);
       return { _id: new mongoose.Types.ObjectId(), ...doc };
     };
 
@@ -686,16 +699,21 @@ const runAllTests = async () => {
       );
 
       assert.ok(res);
-      assert.ok(notifDoc, "Notification must be created");
-      assert.ok(notifDoc.recipient.equals(studentUserId));
-      assert.equal(notifDoc.type, "SLOT_CHANGE_REJECTED");
-      assert.match(notifDoc.message, /CSEN 102/);
+      const studentNotice = notificationDocs.find((doc) => String(doc.recipient) === String(studentUserId));
+      const advisorNotice = notificationDocs.find((doc) => String(doc.recipient) === String(advisorUserId));
+      assert.ok(studentNotice, "Student notification must be created");
+      assert.equal(studentNotice.type, "SLOT_CHANGE_REJECTED");
+      assert.match(studentNotice.message, /CSEN 102/);
+      assert.ok(advisorNotice, "Assigned advisor notification must be created");
+      assert.equal(advisorNotice.type, "SLOT_CHANGE_DECIDED_ADVISOR");
     } finally {
       SlotChangeRequest.findById = origSlotFindById;
       SlotChangeRequest.findOneAndUpdate = origSlotFindOneAndUpdate;
       Notification.create = origNotifCreate;
       Student.findOne = origStudentFindOne;
       User.findById = origUserFindById;
+      AdvisorAssignment.findOne = origAdvisorAssignmentFindOne;
+      Advisor.findById = origAdvisorFindById;
     }
   });
 

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import PageNavigationBar from "../components/PageNavigationBar";
+import { operationToast } from "../utils/operationToast";
 import {
   getCourses,
   createCourse,
@@ -770,7 +771,7 @@ export default function CourseCataloguePage() {
   };
 
   const closeModal = () => {
-    setMessage({ text: `${isEditing ? "Edit" : "Creation"} cancelled.`, type: "error" });
+    setMessage({ text: "", type: "" });
     setIsCourseFormClosing(true);
     window.setTimeout(() => {
       setModalOpen(false);
@@ -866,10 +867,10 @@ export default function CourseCataloguePage() {
     try {
       if (isEditing) {
         await updateCourse(editingCourseId, payload);
-        setMessage({ text: `Course ${payload.code} updated successfully!`, type: "success" });
+        operationToast.success({ title: "Course updated", description: `Course ${payload.code} updated successfully.` });
       } else {
         await createCourse(payload);
-        setMessage({ text: `Course ${payload.code} added to catalogue!`, type: "success" });
+        operationToast.success({ title: "Course added", description: `Course ${payload.code} added to the catalogue.` });
       }
       setModalOpen(false);
       await fetchCourses();
@@ -895,7 +896,7 @@ export default function CourseCataloguePage() {
     setDeleteConfirmation(null);
     try {
       await deleteCourse(courseId);
-      setMessage({ text: `Course ${courseCode} deleted successfully.`, type: "success" });
+      operationToast.success({ title: "Course deleted", description: `Course ${courseCode} deleted successfully.` });
       await fetchCourses();
     } catch (err) {
       const errorMessage = err.response?.data?.message || "Failed to delete course.";
@@ -951,7 +952,7 @@ export default function CourseCataloguePage() {
         onConfirm={handleDelete}
         onCancel={() => {
           setDeleteConfirmation(null);
-          setMessage({ text: "Deletion cancelled.", type: "error" });
+          setMessage({ text: "", type: "" });
         }}
       />
       <CourseImportModal
@@ -959,7 +960,7 @@ export default function CourseCataloguePage() {
         onClose={() => setImportModalOpen(false)}
         onImported={() => {
           fetchCourses();
-          setMessage({ text: "Courses imported successfully.", type: "success" });
+          operationToast.success({ title: "Courses imported", description: "Courses imported successfully." });
         }}
       />
       <CourseFormModal

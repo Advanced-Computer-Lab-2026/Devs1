@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import {
   createBachelorOffering,
   deleteBachelorOffering,
@@ -119,7 +120,7 @@ export default function BachelorOfferingsPage() {
       const response = form.id
         ? await updateBachelorOffering(form.id, meetings)
         : await createBachelorOffering({ bachelorProject: form.projectId, academicTerm: termId, meetings });
-      setFeedback(response.data.message);
+      operationToast.success({ title: form.id ? "Project offering updated" : "Project offering created", description: response.data.message });
       setForm(null);
       setReload((value) => value + 1);
     } catch (error) {
@@ -130,12 +131,12 @@ export default function BachelorOfferingsPage() {
     }
   };
 
-  const runAction = async (offering, action, fallback) => {
+  const runAction = async (offering, action, fallback, successTitle) => {
     setBusyId(offering.id);
     setFeedback("");
     try {
       const response = await action();
-      setFeedback(response.data.message);
+      operationToast.success({ title: successTitle, description: response.data.message });
       setReload((value) => value + 1);
     } catch (error) {
       setFeedback(getApiErrorMessage(error, fallback));
@@ -376,7 +377,7 @@ export default function BachelorOfferingsPage() {
         onConfirm={async () => {
           const offering = pendingDelete;
           setPendingDelete(null);
-          await runAction(offering, () => deleteBachelorOffering(offering.id), "Unable to delete the offering.");
+          await runAction(offering, () => deleteBachelorOffering(offering.id), "Unable to delete the offering.", "Project offering deleted");
         }}
         onCancel={() => setPendingDelete(null)}
       />

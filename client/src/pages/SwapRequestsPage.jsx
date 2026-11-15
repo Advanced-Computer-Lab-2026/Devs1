@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { completeSwapRequest, getEligibleSwapRequests, getMySwapRequests, withdrawSwapRequest } from "../api/scheduleApi";
 import AppPageShell from "./AppPageShell";
 import ActivityGroupLabels from "./ActivityGroupLabels";
@@ -120,11 +121,11 @@ function HistoryRequestCard({ request, activeTermId, pendingRequestId, onWithdra
 }
 
 export default function SwapRequestsPage() {
+  const navigate = useNavigate();
   const [openData, setOpenData] = useState(null);
   const [mineData, setMineData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
-  const [feedback, setFeedback] = useState("");
   const [pendingRequestId, setPendingRequestId] = useState(null);
 
   const refreshRequests = async () => {
@@ -173,13 +174,16 @@ export default function SwapRequestsPage() {
 
   const handleComplete = async (requestId) => {
     setPendingRequestId(requestId);
-    setFeedback("");
     try {
       const response = await completeSwapRequest(requestId);
-      setFeedback(`Swap completed. Your schedule changed from ${response.data.yourPreviousOptionLabel || `Lecture ${response.data.yourPreviousGroupNumber}`} to ${response.data.yourNewOptionLabel || `Lecture ${response.data.yourNewGroupNumber}`}.`);
-      await refreshRequests();
+      operationToast.success({ key: `swap-complete-${requestId}`, title: "Swap completed", description: `Your schedule changed from ${response.data.yourPreviousOptionLabel || `Lecture ${response.data.yourPreviousGroupNumber}`} to ${response.data.yourNewOptionLabel || `Lecture ${response.data.yourNewGroupNumber}`}.`, button: { title: "View schedule", onClick: () => navigate("/my/schedule") } });
+      try {
+        await refreshRequests();
+      } catch {
+        operationToast.warning({ key: `swap-complete-${requestId}`, title: "Swap completed; list needs refresh", description: "Open your schedule to see the completed swap.", button: { title: "View schedule", onClick: () => navigate("/my/schedule") } });
+      }
     } catch (error) {
-      setFeedback(getApiErrorMessage(error, "Unable to complete this swap."));
+      operationToast[error.response?.status === 409 ? "warning" : "error"]({ title: error.response?.status === 409 ? "Swap no longer available" : "Swap failed", description: getApiErrorMessage(error, "Unable to complete this swap.") });
       await refreshRequests().catch(() => {});
     } finally {
       setPendingRequestId(null);
@@ -188,13 +192,16 @@ export default function SwapRequestsPage() {
 
   const handleWithdraw = async (requestId) => {
     setPendingRequestId(requestId);
-    setFeedback("");
     try {
       await withdrawSwapRequest(requestId);
-      setFeedback("Your swap request was withdrawn.");
-      await refreshRequests();
+      operationToast.success({ key: `swap-withdraw-${requestId}`, title: "Swap request withdrawn", description: "Your swap request was withdrawn." });
+      try {
+        await refreshRequests();
+      } catch {
+        operationToast.warning({ key: `swap-withdraw-${requestId}`, title: "Request withdrawn; list needs refresh", description: "Reload the page to see the latest request list." });
+      }
     } catch (error) {
-      setFeedback(getApiErrorMessage(error, "Unable to withdraw this request."));
+      operationToast[error.response?.status === 409 ? "warning" : "error"]({ title: "Withdrawal failed", description: getApiErrorMessage(error, "Unable to withdraw this request.") });
       await refreshRequests().catch(() => {});
     } finally {
       setPendingRequestId(null);
@@ -215,7 +222,6 @@ export default function SwapRequestsPage() {
     >
       {loading && <div className="admin-panel"><p className="admin-hint loading-indicator">Loading swap requests...</p></div>}
       {message && <div className="admin-panel error-panel"><p className="error-message">{message}</p></div>}
-      {feedback && <p className="feedback feedback-success" role="status">{feedback}</p>}
       {!loading && !message && (
         <>
           <div className="admin-panel">

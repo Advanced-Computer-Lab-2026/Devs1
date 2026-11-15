@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import {
   getSchedulingPreferences,
   submitSchedulingPreferences,
@@ -208,8 +209,7 @@ export default function SchedulingPreferencesPage() {
       setNote(response.data.note || "");
       setLastSubmittedAt(response.data.lastSubmittedAt);
       setLastUpdatedAt(response.data.lastUpdatedAt);
-      setMessage("Scheduling preferences saved successfully.");
-      setMessageType("success");
+      operationToast.success({ title: "Preferences saved", description: "Scheduling preferences saved successfully." });
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to save scheduling preferences."));
       setMessageType("error");

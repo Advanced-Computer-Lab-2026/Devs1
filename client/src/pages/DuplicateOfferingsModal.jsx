@@ -4,6 +4,7 @@ import {
   getCourseOfferingErrorMessage,
 } from "../api/courseOfferingApi";
 import { statusLabel } from "./courseOfferingConstants";
+import { operationToast } from "../utils/operationToast";
 
 const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
 
@@ -69,6 +70,11 @@ export default function DuplicateOfferingsModal({
         targetAcademicTerm: targetTermId,
       });
       setOutcome(response.data);
+      const hasConflicts = (response.data.copied || []).some((item) => item.conflictFlags?.length > 0);
+      operationToast[hasConflicts ? "warning" : "success"]({
+        title: hasConflicts ? "Offerings copied with conflicts" : "Offerings copied",
+        description: response.data.message,
+      });
     } catch (err) {
       setError(
         getCourseOfferingErrorMessage(

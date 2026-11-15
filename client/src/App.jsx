@@ -1,4 +1,5 @@
 import { useLayoutEffect } from "react";
+import { Toaster } from "sileo";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/auth/AuthPages";
 import HomePage from "./pages/HomePage";
@@ -59,6 +60,7 @@ function App() {
 
   return (
     <div className="app-root theme-light" data-normal-student={isNormalStudent ? "" : undefined}>
+      <Toaster position="bottom-right" offset={20} theme="light" />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />

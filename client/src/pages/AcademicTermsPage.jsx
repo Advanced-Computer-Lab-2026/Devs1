@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import { operationToast } from "../utils/operationToast";
 import {
   getAcademicTerms,
   createAcademicTerm,
@@ -247,7 +248,7 @@ export default function AcademicTermsPage() {
   const cancelEdit = () => {
     setEditingId(null);
     setEditForm({});
-    setMessage({ text: "Edit cancelled.", type: "error" });
+    setMessage({ text: "", type: "" });
   };
 
   const closeErrorModal = () => {
@@ -260,7 +261,7 @@ export default function AcademicTermsPage() {
   };
 
   const closeCreateForm = (announce = true) => {
-    if (announce) setMessage({ text: "Creation cancelled.", type: "error" });
+    if (announce) setMessage({ text: "", type: "" });
     setIsCreateFormClosing(true);
     window.setTimeout(() => {
       setShowCreateForm(false);
@@ -291,7 +292,7 @@ export default function AcademicTermsPage() {
         advisingStartDate: editForm.advisingStartDate || null,
       };
       await updateAcademicTerm(editingId, payload);
-      setMessage({ text: "Academic term dates updated successfully!", type: "success" });
+      operationToast.success({ title: "Term dates updated", description: "Academic term dates updated successfully." });
       setEditingId(null);
       await fetchTerms();
     } catch (err) {
@@ -316,7 +317,7 @@ export default function AcademicTermsPage() {
     setDeleteConfirmation(null);
     try {
       await deleteAcademicTerm(termId);
-      setMessage({ text: `Term ${termName} deleted successfully.`, type: "success" });
+      operationToast.success({ title: "Academic term deleted", description: `Term ${termName} deleted successfully.` });
       await fetchTerms();
     } catch (err) {
       setMessage({
@@ -349,7 +350,7 @@ export default function AcademicTermsPage() {
         advisingStartDate: form.advisingStartDate || null,
       };
       await createAcademicTerm(payload);
-      setMessage({ text: `Academic term ${form.season} ${form.academicYear} created successfully!`, type: "success" });
+      operationToast.success({ title: "Academic term created", description: `${form.season} ${form.academicYear} is available in the terms repository.` });
       setForm(initialFormState);
       closeCreateForm(false);
       await fetchTerms();
@@ -386,7 +387,7 @@ export default function AcademicTermsPage() {
         onConfirm={handleDelete}
         onCancel={() => {
           setDeleteConfirmation(null);
-          setMessage({ text: "Deletion cancelled.", type: "error" });
+          setMessage({ text: "", type: "" });
         }}
       />
 

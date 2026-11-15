@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
+import { operationToast } from "../utils/operationToast";
 import { getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatHours } from "./advisingFormat";
@@ -23,7 +24,7 @@ export default function GraduationPlanBuilderPage() {
   const saving = pendingAction !== null;
   const saveDraftLabel = pendingAction === "DRAFT" ? "Saving draft…" : "Save draft";
 
-  const load = useCallback(async (successMessage = "") => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const response = await getGraduationPlanBuilder(studentId);
@@ -39,7 +40,7 @@ export default function GraduationPlanBuilderPage() {
       setWorkspace(data);
       setAssignments(loaded);
       setExitExamCourse(examCourse);
-      setFeedback({ text: successMessage, type: successMessage ? "success" : "" });
+      setFeedback({ text: "", type: "" });
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to load the graduation plan."), type: "error" });
     } finally {
@@ -134,9 +135,10 @@ export default function GraduationPlanBuilderPage() {
           ...current,
           plan: { id: response.data.id, status: response.data.status },
         }));
-        setFeedback({ text: response.data.message, type: "success" });
+        operationToast.success({ title: "Graduation plan submitted", description: response.data.message });
       } else {
-        await load(response.data.message);
+        await load();
+        operationToast.success({ title: "Draft plan saved", description: response.data.message });
       }
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to save the graduation plan."), type: "error" });
