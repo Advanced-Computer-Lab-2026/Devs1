@@ -50,7 +50,7 @@ export default function HomePage() {
   };
 
   if (isAdvisingStudent) return <AdvisingStudentHomePage user={user} onLogout={handleLogout} loggingOut={loading} />;
-  if (isAdministrator) return <AdminHomePage />;
+  if (isAdministrator) return <AdminHomePage user={user} onLogout={handleLogout} loggingOut={loading} />;
   if (isAdvisor) return <AdvisorHomePage newNotificationCount={newNotificationCount} />;
   if (isCoordinator) return <CoordinatorHomePage newNotificationCount={newNotificationCount} />;
 

@@ -82,29 +82,72 @@
   color: #fff;
 }
 
-/* Admin home: allow the complete workspace to flow instead of clipping it. */
+/* Admin home */
 .admin-home-page.page:not(.advisor-home-page) {
   height: auto;
   min-height: 100svh;
   display: block;
-  padding: clamp(8px, 1.5dvh, 16px);
+  padding: 0;
   overflow: visible;
   background: #102b2e;
 }
 
+:root[data-theme="light"] .admin-home-page.page:not(.advisor-home-page) {
+  --bg: var(--ui-bg);
+}
+
 .admin-home-page:not(.advisor-home-page) .dashboard-shell {
-  width: 100%;
+  width: 100vw;
   max-width: none;
-  height: auto;
-  min-height: calc(100svh - 32px);
+  height: 100vh;
   grid-template-columns: minmax(240px, 1fr) minmax(360px, 1.5fr) minmax(240px, 1fr);
-  grid-template-rows: auto auto;
-  grid-template-areas: "greeting center calendar" "actions actions insights";
-  gap: 12px;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "greeting center calendar" "actions center insights";
+  gap: 10px;
   padding: 12px;
   overflow: visible;
   border-color: var(--ui-line);
-  background: var(--ui-bg);
+  border-radius: 32px;
+  background: var(--bg);
+}
+
+.admin-home-page:not(.advisor-home-page) .greeting-notch {
+  height: var(--dashboard-control-height);
+  padding: 0 14px;
+  align-items: center;
+  gap: 4px;
+}
+
+.admin-home-page:not(.advisor-home-page) .padder-greeting {
+  padding: 0 6px 6px 0;
+}
+
+.admin-home-page:not(.advisor-home-page) :is(.greeting-notch, .view-switcher) {
+  box-shadow: var(--advisor-card-shadow);
+}
+
+.admin-dashboard-notices {
+  --student-surface: var(--bg);
+  --student-panel: var(--ui-panel);
+  --student-line: var(--ui-line);
+  --student-muted: var(--ui-soft);
+  --student-accent: var(--ui-accent);
+  --student-panel-padding: clamp(14px, 1.6vw, 28px);
+  --corner-control-height: 38px;
+  --notch-depth: 8px;
+  --notch-edge-gap: 5px;
+  --notch-join-radius: 24px;
+  --notch-radius: 20px;
+  grid-area: calendar;
+  min-height: 0;
+  position: relative;
+  border-start-end-radius: 0;
+  box-shadow: 0 14px 14px -14px rgb(16 43 46 / 24%);
+  z-index: 1;
+}
+
+.admin-dashboard-notices :is(h2, p) {
+  overflow-wrap: anywhere;
 }
 
 .admin-home-page:not(.advisor-home-page) :is(.panel, .greeting-card) {
@@ -112,17 +155,137 @@
   box-shadow: var(--advisor-card-shadow);
 }
 
-.admin-home-page:not(.advisor-home-page) .quick-actions {
+.admin-home-page:not(.advisor-home-page) .admin-action-group {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  min-height: 0;
   gap: 8px;
-  overflow: visible;
+  overflow-y: auto;
   padding: 20px;
 }
 
-.admin-home-page:not(.advisor-home-page) .quick-actions > .section-heading {
-  grid-column: 1 / -1;
+.admin-home-page:not(.advisor-home-page) :is(.admin-action-group, .admin-dashboard-notices) h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 1.75vw, 1.65rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.admin-home-page:not(.advisor-home-page) .admin-action-group > h2 {
+  margin-block-end: 6px;
+}
+
+.admin-home-page:not(.advisor-home-page) .assessment-panel {
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 5px 14px var(--advisor-shadow-color);
+}
+
+.admin-home-page:not(.advisor-home-page) .assessment-top-row {
+  flex-shrink: 0;
+}
+
+.admin-home-page:not(.advisor-home-page) :is(.assessment-notch-wrapper, .padder-assessment) {
+  min-width: 0;
+}
+
+.admin-home-page:not(.advisor-home-page) .padder-assessment {
+  padding: 0 6px 6px;
+}
+
+.admin-home-page:not(.advisor-home-page) .view-switcher {
+  position: relative;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 1px;
+  padding: 4px;
+}
+
+.admin-nav-group {
+  position: relative;
+}
+
+.admin-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  padding-inline: 6px;
+  border-radius: 999px;
+  color: var(--soft);
+  font-size: .8125rem;
+  font-weight: 600;
+  list-style: none;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.admin-nav-item::-webkit-details-marker {
+  display: none;
+}
+
+.admin-nav-item svg {
+  rotate: 90deg;
+}
+
+.admin-nav-group[open] .admin-nav-item svg {
+  rotate: -90deg;
+}
+
+.admin-nav-item[aria-current="page"],
+.admin-nav-group[open] .admin-nav-item {
+  background: var(--ui-accent-soft);
+  color: var(--accent);
+}
+
+.admin-nav-item:hover {
+  color: var(--text);
+}
+
+.admin-nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.admin-nav-dropdown {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-start: 0;
+  z-index: 1;
+  width: max-content;
+  min-width: 170px;
+  max-width: 225px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel-raised);
+  box-shadow: var(--advisor-card-shadow);
+  list-style: none;
+}
+
+.admin-nav-group:nth-last-child(-n + 2) .admin-nav-dropdown {
+  inset-inline: auto 0;
+}
+
+.admin-nav-dropdown a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: .8125rem;
+  text-decoration: none;
+}
+
+.admin-nav-dropdown a:is(:hover, :focus-visible) {
+  background: var(--ui-accent-soft);
+}
+
+.admin-home-page:not(.advisor-home-page) .assessment-panel > .admin-action-group {
+  flex: 1;
   padding-inline: 0;
 }
 
@@ -199,27 +362,26 @@
 }
 
 @media (max-width: 1100px) {
-  .admin-home-page:not(.advisor-home-page) .dashboard-shell {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "greeting calendar" "center center" "actions actions" "insights insights";
+  .admin-home-page:not(.advisor-home-page) :is(.greeting-card, .assessment-panel, .insights-panel) {
+    min-block-size: 120px;
   }
 
-  .admin-home-page:not(.advisor-home-page) .quick-actions {
+  .admin-home-page:not(.advisor-home-page) .dashboard-shell {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto repeat(2, 1fr);
+    grid-template-areas: "center center" "greeting calendar" "actions insights";
+    overflow: auto;
   }
 }
 
 @media (max-width: 700px) {
-  .admin-home-page.page:not(.advisor-home-page) {
-    padding: 0;
-  }
-
   .admin-home-page:not(.advisor-home-page) .dashboard-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "greeting" "calendar" "center" "actions" "insights";
-    gap: 8px;
+    grid-template-rows: repeat(5, auto);
+    grid-template-areas: "center" "greeting" "actions" "calendar" "insights";
+    gap: 6px;
     padding: 8px;
-    border-radius: 22px;
+    border-radius: 26px;
   }
 
   .admin-home-page:not(.advisor-home-page) .assessment-panel {
@@ -246,28 +408,27 @@
   }
 
   .admin-home-page:not(.advisor-home-page) .padder-assessment {
-    padding: 0 0 12px;
+    padding: 0 0 6px;
     background: var(--panel);
   }
 
   .admin-home-page:not(.advisor-home-page) .view-switcher {
     width: 100%;
-    max-width: 100%;
-    flex-wrap: wrap;
     justify-content: flex-start;
     border: 1px solid var(--line);
     border-radius: 14px;
     background: var(--panel-raised);
   }
 
-  .admin-home-page:not(.advisor-home-page) .view-switcher button {
-    width: auto;
-    overflow: visible;
-    text-indent: 0;
+  .admin-nav-group {
+    position: static;
   }
 
-  .admin-home-page:not(.advisor-home-page) .view-switcher button::after {
-    display: none;
+  .admin-nav-group .admin-nav-dropdown,
+  .admin-nav-group:nth-last-child(-n + 2) .admin-nav-dropdown {
+    inset-inline: 0;
+    width: auto;
+    max-width: none;
   }
 
   .admin-home-page:not(.advisor-home-page) .greeting-notch {
@@ -286,17 +447,6 @@
     display: none;
   }
 
-  .admin-home-page:not(.advisor-home-page) .calendar-body {
-    min-height: 230px;
-  }
-
-  .admin-home-page:not(.advisor-home-page) .quick-actions {
-    display: block;
-  }
-
-  .admin-home-page:not(.advisor-home-page) .quick-action {
-    margin-top: 8px;
-  }
 }
 
 @media (max-width: 480px) {
@@ -317,9 +467,6 @@
     font-size: 11px;
   }
 
-  .admin-home-page:not(.advisor-home-page) .view-switcher button {
-    font-size: 12px;
-  }
 }
 
 /* Academic terms and the catalogue previously kept their own blue canvas.

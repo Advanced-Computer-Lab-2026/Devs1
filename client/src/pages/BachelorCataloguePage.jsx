@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
@@ -7,7 +7,8 @@ import {
   listBachelorProjects,
   updateBachelorProject,
 } from "../api/bachelorApi";
-import AdminPageShell from "./AdminPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import { BachelorMajorFilter, ProjectMajorTags } from "./BachelorMajors";
 import ConfirmDialog from "./ConfirmDialog";
 import { MAJOR_LABELS } from "./advisingFormat";
 import "./bachelorAdmin.css";
@@ -27,7 +28,8 @@ const toForm = (project) => ({
 // course catalogue. Each project is offered per term on the Bachelor offerings page.
 export default function BachelorCataloguePage() {
   const [search, setSearch] = useState("");
-  const [major, setMajor] = useState("");
+  const [selectedMajors, setSelectedMajors] = useState([]);
+  const major = selectedMajors.length === 1 ? selectedMajors[0] : "";
   const [state, setState] = useState({ loading: true, projects: [], message: "" });
   const [reload, setReload] = useState(0);
   const [form, setForm] = useState(null);
@@ -37,6 +39,16 @@ export default function BachelorCataloguePage() {
   const [feedback, setFeedback] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [projectDetails, setProjectDetails] = useState(null);
+  const projectDialogRef = useRef(null);
+  const dialogOpen = form !== null || projectDetails !== null;
+
+  useLayoutEffect(() => {
+    if (!dialogOpen) return undefined;
+    const dialog = projectDialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [dialogOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +68,12 @@ export default function BachelorCataloguePage() {
     setFormError("");
     setFeedback("");
   }, []);
+
+  const closeProjectDialog = () => {
+    if (saving) return;
+    setForm(null);
+    setProjectDetails(null);
+  };
 
   const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
   const toggleMajor = (value) => setForm((current) => ({
@@ -103,21 +121,140 @@ export default function BachelorCataloguePage() {
     }
   };
 
+  const filters = (
+    <>
+      <label>
+        Search
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Code, title or supervisor" maxLength={100} />
+      </label>
+      <BachelorMajorFilter selectedMajors={selectedMajors} setSelectedMajors={setSelectedMajors} />
+    </>
+  );
+
   return (
-    <AdminPageShell
-      eyebrow="ADMIN WORKSPACE"
-      title="Bachelor catalogue."
-      description="Bachelor projects with their supervising doctor and required major. Offer a project in a term, with its weekly meetings, on the Bachelor offerings page."
-      actions={(
-        <>
-          <Link className="ghost-button" to="/admin/bachelor-offerings">Bachelor offerings</Link>
-          <button className="primary-button" type="button" onClick={() => openForm(null)}>New project</button>
-        </>
-      )}
-    >
-      {form ? (
-        <section className="admin-panel bachelor-form-panel" aria-labelledby="bachelor-form-heading">
-          <h2 className="panel-title" id="bachelor-form-heading">{editingId ? `Edit ${form.code}` : "New bachelor project"}</h2>
+    <div className="bachelor-catalogue-page directory-body-scroll">
+      <AdvisingDirectoryLayout
+        title="Bachelor Projects"
+        busy={state.loading}
+        filters={filters}
+        headerStudentCount={state.loading ? "Loading…" : `${state.projects.length} ${state.projects.length === 1 ? "project" : "projects"}`}
+        filterAdjacentAction={
+          <>
+            <Link className="page-back-button standard-template-create" to="/admin/bachelor-offerings"
+              aria-label="Bachelor offerings" title="Bachelor offerings">
+              <span className="standard-template-create-label">Bachelor offerings</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </Link>
+            <button className="page-back-button standard-template-create" type="button" aria-label="New project"
+              title="New project" onClick={() => openForm(null)} disabled={saving}>
+              <span className="standard-template-create-label">New project</span><span aria-hidden="true">+</span>
+            </button>
+          </>
+        }
+      >
+        {feedback && <p className="admin-hint" role="status">{feedback}</p>}
+        {state.loading && <p className="admin-hint loading-indicator" role="status">Loading bachelor projects…</p>}
+        {state.message && <p className="eligible-courses-error" role="alert">{state.message}</p>}
+        {!state.loading && !state.message && state.projects.length === 0 && (
+          <p className="admin-hint">No bachelor projects match.</p>
+        )}
+        {state.projects.length > 0 && (
+          <div className="advisor-plans-table-wrap" role="group" aria-label="Bachelor projects table" tabIndex={0}>
+            <table className="advisor-plans-table advisor-directory-table advising-table bachelor-projects-table"
+              aria-labelledby="advisor-directory-heading">
+              <thead>
+                <tr>
+                  <th scope="col">Code</th>
+                  <th scope="col">Project</th>
+                  <th scope="col">Supervisor</th>
+                  <th scope="col">Major</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.projects.map((project) => (
+                  <tr key={project.id} className="bachelor-project-row" title="View details" onClick={(event) => {
+                    if (!event.target.closest("button")) setProjectDetails(project);
+                  }}>
+                    <td className="mono">{project.code}</td>
+                    <td>
+                      <button className="bachelor-project-title" type="button" aria-haspopup="dialog"
+                        onClick={() => setProjectDetails(project)}>
+                        {project.title}
+                      </button>
+                    </td>
+                    <td>
+                      {project.supervisor.fullName}
+                      {project.supervisor.email && <small>{project.supervisor.email}</small>}
+                    </td>
+                    <td><ProjectMajorTags majors={project.majors} /></td>
+                    <td>
+                      <div className="bachelor-project-actions">
+                        <button className="advisor-plan-action" type="button" title="Edit project" onClick={() => openForm(project)} disabled={saving}>Edit</button>
+                        <button className="advisor-plan-action is-delete" type="button" title="Delete project" aria-label={`Delete ${project.code}`}
+                          onClick={() => setPendingDelete(project)}>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 4v5m4-5v5" />
+                          </svg>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </AdvisingDirectoryLayout>
+      <dialog
+        ref={projectDialogRef}
+        className={`bachelor-project-dialog${projectDetails ? " bachelor-project-details-dialog" : ""}`}
+        aria-labelledby="bachelor-project-dialog-heading"
+        onCancel={(event) => {
+          event.preventDefault();
+          closeProjectDialog();
+        }}
+      >
+        {dialogOpen && (
+          <header className="bachelor-project-dialog-header">
+            <h2 className="panel-title" id="bachelor-project-dialog-heading">
+              {projectDetails?.title ?? (editingId ? `Edit ${form?.code}` : "New bachelor project")}
+            </h2>
+            <button className="advisor-plan-action" type="button" aria-label="Close" onClick={closeProjectDialog} disabled={saving}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </header>
+        )}
+        {projectDetails && (
+          <dl className="bachelor-project-details">
+            <div><dt>Project code</dt><dd className="mono">{projectDetails.code}</dd></div>
+            <div><dt>Supervisor</dt><dd>{projectDetails.supervisor.fullName}</dd></div>
+            <div>
+              <dt>Supervisor email</dt>
+              <dd>
+                {projectDetails.supervisor.email
+                  ? <a href={`mailto:${projectDetails.supervisor.email}`}>{projectDetails.supervisor.email}</a>
+                  : "Not provided"}
+              </dd>
+            </div>
+            <div>
+              <dt>Required majors</dt>
+              <dd><ProjectMajorTags majors={projectDetails.majors} /></dd>
+            </div>
+            <div className="bachelor-project-description">
+              <dt>Project description</dt>
+              <dd>{projectDetails.description}</dd>
+            </div>
+          </dl>
+        )}
+        {form && (
           <form className="bachelor-form" onSubmit={handleSubmit}>
             <label>
               Code <span className="required-marker">*</span>
@@ -150,67 +287,13 @@ export default function BachelorCataloguePage() {
             </label>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="ghost-button" type="button" onClick={() => setForm(null)} disabled={saving}>Cancel</button>
               <button className="primary-button" type="submit" disabled={saving || form.majors.length === 0}>
                 {saving ? "Saving..." : editingId ? "Save changes" : "Create project"}
               </button>
             </div>
           </form>
-        </section>
-      ) : null}
-
-      <section className="admin-panel">
-        <div className="bachelor-filters">
-          <label>
-            Search
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Code, title or supervisor" maxLength={100} />
-          </label>
-          <label>
-            Major
-            <select value={major} onChange={(event) => setMajor(event.target.value)}>
-              <option value="">All majors</option>
-              {Object.entries(MAJOR_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-        </div>
-        {feedback ? <p className="admin-hint" role="status">{feedback}</p> : null}
-        {state.loading ? <p className="admin-hint loading-indicator">Loading bachelor catalogue...</p> : null}
-        {state.message ? <p className="eligible-courses-error" role="alert">{state.message}</p> : null}
-        {!state.loading && !state.message && state.projects.length === 0 ? (
-          <p className="admin-hint">No bachelor projects match. Create one, or load them with the bachelor projects seed.</p>
-        ) : null}
-        {state.projects.length > 0 ? (
-          <div className="bachelor-table-scroll">
-            <table className="group-table bachelor-table">
-              <caption className="visually-hidden">Bachelor projects</caption>
-              <thead>
-                <tr><th scope="col">Code</th><th scope="col">Project</th><th scope="col">Supervisor</th><th scope="col">Major</th><th scope="col">Actions</th></tr>
-              </thead>
-              <tbody>
-                {state.projects.map((project) => (
-                  <tr key={project.id}>
-                    <td className="mono">{project.code}</td>
-                    <td>
-                      <strong>{project.title}</strong>
-                      <span className="cell-secondary bachelor-description">{project.description}</span>
-                    </td>
-                    <td>
-                      {project.supervisor.fullName}
-                      {project.supervisor.email ? <span className="cell-secondary">{project.supervisor.email}</span> : null}
-                    </td>
-                    <td>{project.majors.map((value) => MAJOR_LABELS[value] || value).join(", ")}</td>
-                    <td className="bachelor-actions">
-                      <button className="text-link" type="button" onClick={() => openForm(project)}>Edit</button>
-                      <button className="text-link danger-link" type="button" onClick={() => setPendingDelete(project)}>Delete</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
+        )}
+      </dialog>
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
         title={`Delete ${pendingDelete?.code}?`}
@@ -219,6 +302,6 @@ export default function BachelorCataloguePage() {
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}
       />
-    </AdminPageShell>
+    </div>
   );
 }

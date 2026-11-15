@@ -23,6 +23,8 @@ async function checkRole(role, studentType, selectors) {
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     const json = path === '/api/notifications'
       ? { notifications: [] }
+      : path === '/api/bachelor-projects'
+        ? { projects: [{ id: 'project-1', code: 'BP-001', title: 'Scheduling tools', description: 'Build tools for timetable planning.', supervisor: { fullName: 'Taylor Smith', email: 'taylor.smith@guc.edu.eg' }, majors: ['CS', 'DMET'] }] }
       : path === '/api/academic-terms'
         ? { terms: [] }
         : path === '/api/coordinator/schedule-history'
@@ -87,11 +89,12 @@ try {
     root: '.admin-home-page:not(.advisor-home-page)',
     target: '.quick-action[href="/admin/course-offerings"]',
     interact: async page => {
-      await page.getByRole('button', { name: 'Open profile' }).click();
-      assert(await page.getByRole('link', { name: 'My Profile' }).isVisible());
-      await page.getByRole('button', { name: 'Open profile' }).click();
+      await page.getByRole('link', { name: 'All notifications' }).waitFor();
+      await page.getByLabel('Open profile menu').click();
+      assert(await page.getByRole('link', { name: 'My profile' }).isVisible());
+      await page.getByLabel('Open profile menu').click();
       assert.equal(await page.locator('.quick-action[href="/admin/course-offerings"]').getAttribute('href'), '/admin/course-offerings');
-      for (const [path, root] of [['/admin/terms', '.academic-terms-page'], ['/courses', '.course-catalogue-page'], ['/admin/course-offerings', '.home-shell']]) {
+      for (const [path, root] of [['/admin/terms', '.academic-terms-page .advisor-directory-page'], ['/courses', '.admin-course-catalogue .advisor-directory-page'], ['/admin/course-offerings', '.home-shell']]) {
         await page.goto(new URL(path, url).href);
         await page.locator(root).waitFor();
         for (const width of [1440, 390]) {
@@ -118,8 +121,26 @@ try {
           await page.screenshot({ path: `.role-qa-${path.slice(1).replaceAll('/', '-')}-390.png`, fullPage: true });
         }
         if (path === '/admin/bachelor-projects') {
+          const projectTable = page.getByRole('table', { name: 'Bachelor Projects' });
+          await projectTable.getByRole('cell', { name: 'BP-001' }).waitFor();
+          assert.equal(await projectTable.getByText('Build tools for timetable planning.', { exact: true }).count(), 0);
+          await projectTable.getByRole('cell', { name: 'BP-001' }).click();
+          const detailsDialog = page.getByRole('dialog', { name: 'Scheduling tools' });
+          await detailsDialog.getByText('Build tools for timetable planning.', { exact: true }).waitFor();
+          await detailsDialog.getByRole('link', { name: 'taylor.smith@guc.edu.eg' }).waitFor();
+          await detailsDialog.getByText('CSEN', { exact: true }).waitFor();
+          await detailsDialog.getByText('DMET', { exact: true }).waitFor();
+          await detailsDialog.getByRole('button', { name: 'Close' }).click();
           await page.getByRole('button', { name: 'New project' }).click();
-          assert(await page.getByRole('heading', { name: 'New bachelor project' }).isVisible());
+          const createDialog = page.getByRole('dialog', { name: 'New bachelor project' });
+          await createDialog.waitFor();
+          await createDialog.getByRole('button', { name: 'Close' }).click();
+          await page.getByRole('button', { name: 'Edit', exact: true }).click();
+          const editDialog = page.getByRole('dialog', { name: 'Edit BP-001' });
+          await editDialog.waitFor();
+          assert.equal(await editDialog.getByLabel('Code').inputValue(), 'BP-001');
+          await page.keyboard.press('Escape');
+          await editDialog.waitFor({ state: 'hidden' });
         }
       }
     },

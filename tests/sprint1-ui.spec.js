@@ -54,9 +54,10 @@ test.describe('Sprint 1 administrator catalogue, term, offering, and directory f
     await login(page, ACCOUNTS.administrator);
 
     await page.goto('/admin/terms');
-    await expect(page.getByRole('heading', { name: 'Academic Term Management' })).toBeVisible();
-    await expect(page.getByText('Existing Academic Terms & Active Statuses')).toBeVisible();
-    await expect(page.getByRole('heading', { name: '2026/2027' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Academic Terms' })).toBeVisible();
+    const termTable = page.getByRole('table', { name: 'Academic Terms' });
+    await expect(termTable).toBeVisible();
+    await expect(termTable.getByRole('cell', { name: /2026\/2027/ }).first()).toBeVisible();
     await page.getByRole('button', { name: /add term/i }).click();
     await expect(page.getByRole('dialog', { name: /create academic term/i })).toBeVisible();
     await expect(page.getByLabel(/academic year/i)).toBeVisible();
@@ -65,11 +66,14 @@ test.describe('Sprint 1 administrator catalogue, term, offering, and directory f
     await page.goto('/courses');
     await expect(page.getByRole('heading', { name: 'University Course Catalogue' })).toBeVisible();
     await expect(page.getByText(/Showing 75 of 75 courses/i)).toBeVisible();
+    const catalogueTable = page.getByRole('table', { name: 'University Course Catalogue' });
+    await expect(catalogueTable).toBeVisible();
+    await page.getByRole('button', { name: 'Open filters' }).click();
     await page.getByPlaceholder(/search by course code/i).fill('CSEN 701');
-    await expect(page.getByRole('heading', { name: 'CSEN 701' })).toBeVisible();
-    await expect(page.getByText(/Embedded System Architecture/i)).toBeVisible();
-    const courseCard = page.locator('.course-card').filter({ hasText: 'CSEN 701' }).first();
-    await courseCard.getByRole('button', { name: 'Edit Details' }).click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
+    const courseRow = catalogueTable.getByRole('row', { name: /CSEN 701/ });
+    await expect(courseRow.getByText(/Embedded System Architecture/i)).toBeVisible();
+    await courseRow.getByRole('button', { name: 'Edit Details' }).click();
     const courseDialog = page.getByRole('dialog', { name: 'Edit course' });
     await expect(courseDialog).toBeVisible();
     await expect(courseDialog.getByLabel('Course Code')).toHaveValue('CSEN 701');

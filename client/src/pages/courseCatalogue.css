@@ -43,7 +43,7 @@
   margin: 0;
 }
 
-.course-catalogue-page button,
+.course-catalogue-page button:not(:where(.page-back-button)),
 .course-catalogue-page input,
 .course-catalogue-page select {
   font: inherit;
@@ -272,6 +272,47 @@
   border-color: rgba(255, 92, 92, 0.28);
   background: var(--catalogue-danger-soft);
   color: #ffc5c5;
+}
+
+.course-catalogue-page.admin-course-catalogue {
+  display: contents;
+}
+
+.admin-course-catalogue .page-back-button {
+  font-family: inherit;
+}
+
+.admin-course-catalogue .page-back-button:enabled,
+.admin-course-catalogue .catalogue-row-actions button {
+  cursor: pointer;
+}
+
+.admin-course-catalogue .catalogue-directory-filters {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.admin-course-catalogue .catalogue-directory-filters .filter-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.course-catalogue-page.admin-course-catalogue .catalogue-directory-filters :is(.search-input, .filter-select):focus {
+  border-color: var(--catalogue-accent);
+  outline: none;
+  box-shadow: none;
+}
+
+.admin-course-catalogue .catalogue-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.admin-course-catalogue .catalogue-row-actions .edit-course-btn {
+  padding-inline: 10px;
 }
 
 .course-catalogue-page .catalogue-controls-card,
@@ -1242,4 +1283,9 @@
   display: flex;
   flex-direction: row;
   gap: 10px;
+}
+
+.course-catalogue-page.admin-course-catalogue .advisor-directory-table .prereq-chip {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
 }
