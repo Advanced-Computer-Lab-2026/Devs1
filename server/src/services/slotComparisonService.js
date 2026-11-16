@@ -42,8 +42,8 @@ const loadSlotRequestContext = async (request, session = null) => {
 };
 
 // Groups the requested component's rows by group number (all rows of a group
-// move together) and returns `describe`, which reports seats, clashes with the
-// rest of the timetable and pairing restrictions for one group.
+// move together) and returns `describe`, which reports seats and clashes with
+// the rest of the timetable for one group.
 const analyzeSlotRequest = ({ request, student, schedule, offerings, bachelor }) => {
   const entry = schedule.entries.find((item) => String(item.course) === String(request.course));
   const field = COMPONENT_FIELDS[request.componentType];
@@ -86,17 +86,6 @@ const analyzeSlotRequest = ({ request, student, schedule, offerings, bachelor })
     if (offering.publicationStatus !== "PUBLISHED") restrictions.push("The offering is not published.");
     const expectedRows = Math.ceil(Number(offering.course[`${request.componentType.toLowerCase()}Hours`] || 0) / 2);
     if (slots.length < expectedRows) restrictions.push("The group does not contain all required meetings.");
-    if (request.componentType === "TUTORIAL" && slots.some((slot) => slot.lectureGroupNumber !== entry.lectureGroupNumber)) {
-      restrictions.push("This tutorial belongs to a different lecture group.");
-    }
-    if (request.componentType === "LECTURE" && groups.some((slot) => slot.type === "TUTORIAL" &&
-        slot.groupNumber === entry.tutorialGroupNumber && slot.lectureGroupNumber !== groupNumber)) {
-      restrictions.push("The selected tutorial belongs to a different lecture group.");
-    }
-    if ((request.componentType === "TUTORIAL" && entry.labGroupNumber != null && groupNumber !== entry.labGroupNumber) ||
-        (request.componentType === "LAB" && groupNumber !== (entry.tutorialGroupNumber ?? Number(student.studyGroup)))) {
-      restrictions.push("Tutorial and lab groups must stay paired; related components would also need to change.");
-    }
     const clashes = [];
     slots.forEach((slot, index) => {
       for (const other of [...timetable, ...slots.slice(index + 1)]) {

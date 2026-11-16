@@ -78,27 +78,30 @@ const schemas = {
       endTime: Joi.string().required(),
       room: Joi.string().required(),
     }).required(),
-    requestedReplacementSlot: Joi.object({
-      courseOffering: identifierSchema.optional(),
-      groupNumber: Joi.number().integer().min(1).optional(),
-      day: Joi.string().optional(),
-      startTime: Joi.string().optional(),
-      endTime: Joi.string().optional(),
-      room: Joi.string().optional(),
-    }).optional(),
     preferenceNote: Joi.string().trim().max(1000).allow("").optional(),
   }).or("course", "courseId").required(),
   decideSlotChangeBody: Joi.object({
     status: Joi.string().uppercase().valid("APPROVED", "REJECTED").required(),
     responseNote: Joi.string().trim().max(1000).allow("").optional(),
-    approvedReplacementSlot: Joi.object().optional(),
+    approvedReplacementSlot: Joi.when("status", {
+      is: "APPROVED",
+      then: Joi.object({
+        courseOffering: identifierSchema.required(),
+        groupNumber: Joi.number().integer().min(1).required(),
+        day: Joi.string().trim().uppercase(),
+        startTime: Joi.string().trim(),
+        endTime: Joi.string().trim(),
+        room: Joi.string().trim(),
+      }).and("day", "startTime", "endTime", "room").required(),
+      otherwise: Joi.forbidden(),
+    }),
   }).required(),
 };
 
 const runValidation = (schema, source) => (req, res, next) => {
   const { error, value } = schema.validate(req[source], {
     abortEarly: false,
-    allowUnknown: true,
+    allowUnknown: source === "query",
     convert: true,
   });
 

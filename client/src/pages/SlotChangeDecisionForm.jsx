@@ -17,7 +17,7 @@ const unavailableReason = (group) => {
 
 // Requirement 48: approve with the exact replacement group, or reject, with an
 // optional response note. Alternatives come from the Requirement 47
-// comparison, so the same capacity, clash and pairing rules apply.
+// comparison, so the same capacity and clash rules apply.
 export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDecision }) {
   const [decision, setDecision] = useState("");
   const [groupNumber, setGroupNumber] = useState("");

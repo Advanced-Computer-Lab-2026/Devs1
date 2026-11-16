@@ -120,6 +120,8 @@ const URL = "/api/slot-change-requests";
       ["current slot without a group number", (b) => { delete b.currentSlot.groupNumber; }],
       ["group number 0", (b) => { b.currentSlot.groupNumber = 0; }],
       ["preference note over 1000 characters", (b) => { b.preferenceNote = "x".repeat(1001); }],
+      ["student-selected replacement slot", (b) => { b.requestedReplacementSlot = { courseOffering: b.currentSlot.courseOffering, groupNumber: 2 }; }],
+      ["unexpected body field", (b) => { b.status = "APPROVED"; }],
     ];
     for (const [label, mutate] of invalidBodies) {
       await test(`Joi rejects ${label} (400)`, async () => {
@@ -130,6 +132,17 @@ const URL = "/api/slot-change-requests";
         assert.ok(Array.isArray(res.body.errors));
       });
     }
+
+    await test("Mongoose rejects an invalid snapshot group or oversized note even outside the API", async () => {
+      const base = {
+        student: f.students.s1._id, schedule: f.schedules.sch1._id, course: f.courses.cA._id,
+        componentType: "LECTURE", currentSlot: lectureRequestBody(f).currentSlot,
+      };
+      const badGroup = new SlotChangeRequest({ ...base, currentSlot: { ...base.currentSlot, groupNumber: 0 } });
+      await assert.rejects(() => badGroup.validate(), /groupNumber/);
+      const badNote = new SlotChangeRequest({ ...base, preferenceNote: "x".repeat(1001) });
+      await assert.rejects(() => badNote.validate(), /preferenceNote/);
+    });
 
     const mismatches = [
       ["a component the student does not have (LAB)", (b) => { b.componentType = "LAB"; }],

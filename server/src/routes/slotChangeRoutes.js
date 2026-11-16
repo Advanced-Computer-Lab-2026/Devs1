@@ -13,7 +13,7 @@ const { requireRole } = require("../middleware/roleMiddleware");
 
 const router = express.Router();
 
-const staffOnly = requireRole("ADVISOR", "COORDINATOR", "ADMINISTRATOR");
+const staffOnly = requireRole("ADVISOR", "COORDINATOR");
 
 router.get("/", authMiddleware, staffOnly, validateListSlotChangesQuery, list);
 router.post(

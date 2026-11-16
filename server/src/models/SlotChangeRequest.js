@@ -11,6 +11,7 @@ const slotSnapshotSchema = new mongoose.Schema(
     groupNumber: {
       type: Number,
       required: true,
+      min: 1,
     },
 
     day: {
@@ -76,6 +77,7 @@ const slotChangeRequestSchema = new mongoose.Schema(
     preferenceNote: {
       type: String,
       trim: true,
+      maxlength: 1000,
     },
 
     status: {
@@ -88,6 +90,7 @@ const slotChangeRequestSchema = new mongoose.Schema(
     responseNote: {
       type: String,
       trim: true,
+      maxlength: 1000,
     },
 
     submittedAt: {
