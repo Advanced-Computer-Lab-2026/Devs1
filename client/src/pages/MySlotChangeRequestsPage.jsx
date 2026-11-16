@@ -41,7 +41,7 @@ const formatDateTime = (value) => {
 
 const formatSlot = (slot) => {
   if (!slot) return "—";
-  return `${slot.day || ""} ${slot.startTime || ""}–${slot.endTime || ""} @ ${slot.room || ""}`.trim();
+  return `Group ${slot.groupNumber} · ${slot.day || ""} ${slot.startTime || ""}–${slot.endTime || ""} @ ${slot.room || ""}`.trim();
 };
 
 export default function MySlotChangeRequestsPage() {

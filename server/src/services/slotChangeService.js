@@ -47,7 +47,7 @@ const withSession = (query, session) => (session ? query.session(session) : quer
 // Advisors may act only on their actively assigned students; Coordinators on all.
 const assertAdvisorAssignedToStudent = async (viewer, studentId, session = null) => {
   if (viewer.role !== "ADVISOR") return;
-  const advisor = await withSession(Advisor.findOne({ user: viewer.id || viewer._id }), session).lean();
+  const advisor = await withSession(Advisor.findOne({ user: viewer.id || viewer._id, advisingSystemStatus: "ACTIVE" }), session).lean();
   const assignment = advisor && await withSession(AdvisorAssignment.findOne({
     advisor: advisor._id, student: studentId, status: "ACTIVE",
   }), session).lean();
@@ -155,7 +155,7 @@ const listSlotChangeRequests = async ({
   submittedFrom,
   submittedTo,
 }) => {
-  if (!user || !["ADVISOR", "COORDINATOR", "ADMINISTRATOR"].includes(user.role)) {
+  if (!user || !["ADVISOR", "COORDINATOR"].includes(user.role)) {
     throw new SlotChangeError("Unauthorized to view slot-change requests.", 403);
   }
 
@@ -163,7 +163,7 @@ const listSlotChangeRequests = async ({
 
   // 1. Role-based scoping (Requirement 43) & Advisor Filter (Requirement 45)
   if (user.role === "ADVISOR") {
-    const advisorDoc = await Advisor.findOne({ user: user.id || user._id });
+    const advisorDoc = await Advisor.findOne({ user: user.id || user._id, advisingSystemStatus: "ACTIVE" });
     if (!advisorDoc) {
       return { count: 0, requests: [], filterOptions: await getFilterOptions() };
     }
@@ -699,11 +699,13 @@ const decideSlotChangeRequest = async (viewer, requestId, body) => {
       if (schedule.status !== "READY_FOR_STUDENT_REVIEW") {
         throw new SlotChangeError("Slot changes can only be approved while the schedule is Ready for Student Review.", 409);
       }
-      // Reuses the Requirement 47 comparison rules: same capacity, clash and
-      // pairing checks the Advisor or Coordinator saw when comparing.
+      // Reuses the Requirement 47 comparison rules for capacity and clashes.
       const { entry, field, offering, currentNumber, buckets, describe } = analyzeSlotRequest(context);
       if (currentNumber !== request.currentSlot.groupNumber ||
           String(entry.courseOffering) !== String(request.currentSlot.courseOffering)) {
+        throw new SlotChangeError("The student's assigned slot has changed since this request was submitted.", 409);
+      }
+      if (!buckets.get(currentNumber)?.some((row) => sameRow(request.currentSlot, row))) {
         throw new SlotChangeError("The student's assigned slot has changed since this request was submitted.", 409);
       }
       if (String(replacementSlot.courseOffering) !== String(offering._id)) {
@@ -739,11 +741,14 @@ const decideSlotChangeRequest = async (viewer, requestId, body) => {
       }
       // Free the seat in every row of the old group (never below zero).
       for (const row of buckets.get(currentNumber)) {
-        await CourseOffering.updateOne(
+        const freed = await CourseOffering.updateOne(
           { _id: offering._id, groups: { $elemMatch: { _id: row.id, assignedStudentCount: { $gt: 0 } } } },
           { $inc: { "groups.$.assignedStudentCount": -1 } },
           { session }
         );
+        if (freed.modifiedCount !== 1) {
+          throw new SlotChangeError("The current slot's seat count is out of sync. Ask an administrator to reconcile the offering before approving.", 409);
+        }
       }
 
       const updatedSchedule = await Schedule.findOneAndUpdate(

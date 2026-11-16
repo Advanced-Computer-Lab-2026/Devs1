@@ -102,6 +102,13 @@ const URL = "/api/slot-change-requests";
       assert.equal((await get("", f.viewers.otherAdvisor)).body.count, 0);
       assert.equal((await get("", f.viewers.advisor)).body.count, 1);
     });
+
+    await test("Req 43: only Advisors and Coordinators may list requests", async () => {
+      assert.equal((await get("", f.viewers.coordinator)).body.count, 1);
+      assert.equal((await get("", f.viewers.admin)).status, 403);
+      assert.equal((await get("", f.viewers.student1)).status, 403);
+      assert.equal((await get("", null)).status, 401);
+    });
   } finally {
     await stopDb();
     finish();

@@ -116,6 +116,25 @@ const base = `/api/advising-students/${studentId}`;
       assert.equal((await schedule(f)).version, next);
     });
 
+    await test('an advising draft can assign a tutorial from another lecture group', async () => {
+      const f = await seedDraft();
+      await CourseOffering.updateOne({ _id: f.offerings.offT._id }, { $set: {
+        'groups.2.maximumCapacity': 5, 'groups.3.maximumCapacity': 5,
+      } }, { runValidators: true });
+      const version = (await schedule(f)).version;
+      const changed = await call('patch', slots(f, f.courses.cT), f.viewers.coordinator,
+        body(f, version, { tutorialGroupNumber: 3 }));
+      assert.equal(changed.status, 200, JSON.stringify(changed.body));
+      const entry = (await schedule(f)).entries.find((item) => String(item.course) === String(f.courses.cT._id));
+      assert.equal(entry.lectureGroupNumber, 1);
+      assert.equal(entry.tutorialGroupNumber, 3);
+      assert.deepEqual(await counts(f.offerings.offT._id, 'TUTORIAL', 1), [4]);
+      assert.deepEqual(await counts(f.offerings.offT._id, 'TUTORIAL', 3), [6]);
+      const preview = await call('get', readiness, f.viewers.coordinator);
+      assert.equal(preview.status, 200);
+      assert.equal(preview.body.validationIssues.some((issue) => issue.type === 'SLOT_PAIRING'), false);
+    });
+
     await test('removing one assigned slot releases its seat and leaves other components intact', async () => {
       const f = await seedDraft();
       const version = (await schedule(f)).version;

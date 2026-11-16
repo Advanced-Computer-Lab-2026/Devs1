@@ -2000,15 +2000,6 @@ const assignAdvisingCourseSlots = async (viewer, studentId, courseId, input = {}
         }
         rowsByType.set(component.type, rows);
       }
-      const tutorialRows = rowsByType.get("TUTORIAL") || [];
-      if (tutorialRows.some((row) => Number(row.lectureGroupNumber) !== Number(nextEntry.lectureGroupNumber))) {
-        throw httpError(409, `${offering.course.code} tutorial group ${nextEntry.tutorialGroupNumber} must belong to lecture group ${nextEntry.lectureGroupNumber}.`);
-      }
-      if (Number(offering.course.tutorialHours || 0) > 0 && Number(offering.course.labHours || 0) > 0 &&
-          Number(nextEntry.tutorialGroupNumber) !== Number(nextEntry.labGroupNumber)) {
-        throw httpError(409, `${offering.course.code} tutorial and lab groups must be paired.`);
-      }
-
       const candidateMeetings = [...rowsByType.values()].flat();
       for (let first = 0; first < candidateMeetings.length; first += 1) {
         const left = candidateMeetings[first];

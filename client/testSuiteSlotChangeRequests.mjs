@@ -140,7 +140,7 @@ try {
     await page.getByText("Wednesday 08:15–09:45 · Room H1").waitFor();
     await page.locator("#slot-change-note").fill("  Prefer Tuesday  ");
     await page.getByRole("button", { name: "Submit request" }).click();
-    await page.getByText("is now awaiting a decision").waitFor();
+    await page.getByText(/is awaiting a decision/).waitFor();
     assert.deepEqual(state.createBodies.at(-1), {
       course: COURSE, componentType: "LECTURE", preferenceNote: "Prefer Tuesday",
       currentSlot: { courseOffering: OFFERING, groupNumber: 1, day: "MONDAY", startTime: "08:15", endTime: "09:45", room: "H1" },
@@ -164,7 +164,7 @@ try {
     assert.equal(await page.getByRole("button", { name: "Submit request" }).isDisabled(), true);
     await page.locator("#slot-change-note").fill("");
     await page.getByRole("button", { name: "Submit request" }).click();
-    await page.getByText("is now awaiting a decision").waitFor();
+    await page.getByText(/is awaiting a decision/).waitFor();
     assert.equal("preferenceNote" in state.createBodies.at(-1), false);
   });
 

@@ -153,7 +153,7 @@ const main = async () => {
     await test("missing catalogue course", () => { fixture.offerings[1].course = null; return rejects(409); });
     await test("wrong-term offering", () => { fixture.offerings[1].academicTerm = id(99); return rejects(409); });
     await test("wrong-course offering", () => { fixture.offerings[1].course._id = id(99); return rejects(409); });
-    await test("linked lecture/tutorial/lab restrictions are shown", async () => {
+    await test("a tutorial in another lecture group and an unpaired lab do not block a slot change", async () => {
       fixture.request.componentType = "TUTORIAL";
       fixture.schedule.entries[0].tutorialGroupNumber = 1;
       fixture.schedule.entries[0].labGroupNumber = 1;
@@ -164,20 +164,20 @@ const main = async () => {
         row(1, "SUNDAY", { _id: id(212), type: "LAB" })
       );
       const candidate = (await compare()).alternatives[0];
-      assert.equal(candidate.restrictions.length, 2); assert.equal(candidate.available, false);
+      assert.deepEqual(candidate.restrictions, []); assert.equal(candidate.available, true);
     });
-    await test("lecture change checks the retained tutorial's parent", async () => {
+    await test("lecture change can retain a tutorial from a different lecture group", async () => {
       fixture.schedule.entries[0].tutorialGroupNumber = 1;
       fixture.offerings[0].groups.push(row(1, "FRIDAY", { type: "TUTORIAL", lectureGroupNumber: 1 }));
-      assert.match((await compare()).alternatives[0].restrictions[0], /tutorial/);
+      assert.equal((await compare()).alternatives[0].available, true);
     });
-    await test("lab change checks the retained tutorial group", async () => {
+    await test("lab change can use a group number different from the retained tutorial", async () => {
       fixture.request.componentType = "LAB";
       fixture.schedule.entries[0].labGroupNumber = 1;
       fixture.schedule.entries[0].tutorialGroupNumber = 1;
       fixture.offerings[0].groups.push(row(1, "FRIDAY", { type: "TUTORIAL", lectureGroupNumber: 1 }),
         row(1, "SUNDAY", { type: "LAB" }), row(2, "SATURDAY", { type: "LAB" }));
-      assert.match((await compare()).alternatives[0].restrictions[0], /paired/);
+      assert.equal((await compare()).alternatives[0].available, true);
     });
     await test("incomplete and internally overlapping groups are unavailable", async () => {
       fixture.offerings[0].course.lectureHours = 4;
