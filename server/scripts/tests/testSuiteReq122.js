@@ -64,7 +64,8 @@ const URL = "/api/coordinator/pending-work";
     const swap = (requester, fields) => WholeScheduleSwapRequest.create({ requester, academicTerm: f.term._id,
       currentTemplate: template._id, currentGroupNumber: 1, desiredGroupNumbers: [2, 3], currentScheduleSnapshot: snapshot, ...fields });
     await swap(normal3._id, { status: "OPEN" });
-    await swap(normal4._id, { status: "COMPLETED", completedByStudent: normal5._id, resultingGroupNumber: 2, completedAt: new Date() });
+    await swap(normal4._id, { status: "COMPLETED", completedByStudent: normal5._id, resultingGroupNumber: 2, completedAt: new Date(),
+      resultingTemplate: template._id, resultingScheduleSnapshot: snapshot });
     await swap(normal4._id, { status: "WITHDRAWN" });
     await Schedule.create({ student: advising6._id, academicTerm: f.term._id, scheduleType: "ADVISING",
       status: "DRAFT", registeredCreditHours: 0, entries: [] });
