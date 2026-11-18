@@ -1,3 +1,4 @@
+import DateTimeInput from "../components/DateTimeInput";
 import { useState, useEffect } from "react";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { operationToast } from "../utils/operationToast";
@@ -30,7 +31,7 @@ function formatDateTime(dateString) {
     year: "numeric",
     month: "short",
     day: "numeric",
-    hour: "2-digit",
+    hour: "2-digit", hour12: true,
     minute: "2-digit",
   });
 }
@@ -43,7 +44,7 @@ function formatDateOnlyForInput(dateString) {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
-// Format date-time for <input type="datetime-local" /> (YYYY-MM-DDTHH:mm)
+// Local value for the date and AM/PM controls (YYYY-MM-DDTHH:mm).
 function formatDateTimeForInput(dateString) {
   if (!dateString) return "";
   const d = new Date(dateString);
@@ -518,10 +519,9 @@ export default function AcademicTermsPage() {
                   <label htmlFor="registrationStartDate">
                     Registration Start <span className="required-marker">*</span>
                   </label>
-                  <input
+                  <DateTimeInput
                     id="registrationStartDate"
                     name="registrationStartDate"
-                    type="datetime-local"
                     value={form.registrationStartDate}
                     onChange={handleChange}
                     required
@@ -532,10 +532,9 @@ export default function AcademicTermsPage() {
                   <label htmlFor="registrationEndDate">
                     Registration Deadline <span className="required-marker">*</span>
                   </label>
-                  <input
+                  <DateTimeInput
                     id="registrationEndDate"
                     name="registrationEndDate"
-                    type="datetime-local"
                     value={form.registrationEndDate}
                     onChange={handleChange}
                     required
@@ -545,10 +544,9 @@ export default function AcademicTermsPage() {
                 <div className="form-divider-label">4. Advising & Schedule Swap Deadlines</div>
                 <div className="form-group">
                   <label htmlFor="advisingStartDate">Advising Start Date (Optional)</label>
-                  <input
+                  <DateTimeInput
                     id="advisingStartDate"
                     name="advisingStartDate"
-                    type="datetime-local"
                     value={form.advisingStartDate}
                     onChange={handleChange}
                   />
@@ -558,10 +556,9 @@ export default function AcademicTermsPage() {
                   <label htmlFor="advisingDeadline">
                     Advising Deadline <span className="required-marker">*</span>
                   </label>
-                  <input
+                  <DateTimeInput
                     id="advisingDeadline"
                     name="advisingDeadline"
-                    type="datetime-local"
                     value={form.advisingDeadline}
                     onChange={handleChange}
                     required
@@ -572,10 +569,9 @@ export default function AcademicTermsPage() {
                   <label htmlFor="wholeScheduleSwapDeadline">
                     Normal Student Whole-Schedule Swap Deadline <span className="required-marker">*</span>
                   </label>
-                  <input
+                  <DateTimeInput
                     id="wholeScheduleSwapDeadline"
                     name="wholeScheduleSwapDeadline"
-                    type="datetime-local"
                     value={form.wholeScheduleSwapDeadline}
                     onChange={handleChange}
                     required
@@ -678,10 +674,9 @@ export default function AcademicTermsPage() {
               </div>
               <div className="form-group">
                 <label htmlFor="edit-registrationStartDate">Registration Start <span className="required-marker">*</span></label>
-                <input
+                <DateTimeInput
                   id="edit-registrationStartDate"
                   name="registrationStartDate"
-                  type="datetime-local"
                   value={editForm.registrationStartDate}
                   onChange={handleEditChange}
                   required
@@ -689,10 +684,9 @@ export default function AcademicTermsPage() {
               </div>
               <div className="form-group">
                 <label htmlFor="edit-registrationEndDate">Registration Deadline <span className="required-marker">*</span></label>
-                <input
+                <DateTimeInput
                   id="edit-registrationEndDate"
                   name="registrationEndDate"
-                  type="datetime-local"
                   value={editForm.registrationEndDate}
                   onChange={handleEditChange}
                   required
@@ -700,20 +694,18 @@ export default function AcademicTermsPage() {
               </div>
               <div className="form-group">
                 <label htmlFor="edit-advisingStartDate">Advising Start Date (Optional)</label>
-                <input
+                <DateTimeInput
                   id="edit-advisingStartDate"
                   name="advisingStartDate"
-                  type="datetime-local"
                   value={editForm.advisingStartDate}
                   onChange={handleEditChange}
                 />
               </div>
               <div className="form-group">
                 <label htmlFor="edit-advisingDeadline">Advising Deadline <span className="required-marker">*</span></label>
-                <input
+                <DateTimeInput
                   id="edit-advisingDeadline"
                   name="advisingDeadline"
-                  type="datetime-local"
                   value={editForm.advisingDeadline}
                   onChange={handleEditChange}
                   required
@@ -721,10 +713,9 @@ export default function AcademicTermsPage() {
               </div>
               <div className="form-group">
                 <label htmlFor="edit-wholeScheduleSwapDeadline">Normal Student Whole-Schedule Swap Deadline <span className="required-marker">*</span></label>
-                <input
+                <DateTimeInput
                   id="edit-wholeScheduleSwapDeadline"
                   name="wholeScheduleSwapDeadline"
-                  type="datetime-local"
                   value={editForm.wholeScheduleSwapDeadline}
                   onChange={handleEditChange}
                   required

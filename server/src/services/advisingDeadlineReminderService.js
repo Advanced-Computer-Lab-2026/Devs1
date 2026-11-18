@@ -18,7 +18,7 @@ const REMINDER_WINDOWS = [
 const REMINDER_TYPES = REMINDER_WINDOWS.map((window) => window.type);
 
 const formatDeadline = (date) => new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo",
+  dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Africa/Cairo",
 }).format(new Date(date));
 const termLabel = (term) => `${term.season.charAt(0)}${term.season.slice(1).toLowerCase()} ${term.academicYear}`;
 

@@ -32,7 +32,7 @@ export const coursePricePerHour = (item) => {
 };
 
 export const formatDateTime = (value) =>
-  new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", hour12: true });
 
 const RELATIVE_UNITS = [
   ["year", 365 * 24 * 3600],

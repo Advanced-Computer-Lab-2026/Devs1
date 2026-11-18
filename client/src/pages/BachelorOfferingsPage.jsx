@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAcademicTerms, getActiveAcademicTerm } from "../api/academicTermApi";
@@ -22,7 +23,7 @@ const MAX_MEETINGS = 5;
 const slotKey = (meeting) => `${meeting.startTime}-${meeting.endTime}`;
 const newMeeting = () => ({ day: "SUNDAY", startTime: SLOT_TIME_PAIRS[0].start, endTime: SLOT_TIME_PAIRS[0].end, location: "" });
 const formatMeeting = (meeting) =>
-  `${seasonLabel(meeting.day)} ${meeting.startTime}–${meeting.endTime}${meeting.location ? ` · ${meeting.location}` : ""}`;
+  `${seasonLabel(meeting.day)} ${formatTime(meeting.startTime)}–${formatTime(meeting.endTime)}${meeting.location ? ` · ${meeting.location}` : ""}`;
 
 // Requirement 60: bachelor offerings, like course offerings: a catalogue
 // project offered in a Winter or Spring term with weekly meetings with its
@@ -348,7 +349,7 @@ export default function BachelorOfferingsPage() {
                       updateMeeting(index, { startTime: pair.start, endTime: pair.end });
                     }}>
                       {SLOT_TIME_PAIRS.map((pair) => (
-                        <option key={pair.start} value={`${pair.start}-${pair.end}`}>{pair.start}–{pair.end}</option>
+                        <option key={pair.start} value={`${pair.start}-${pair.end}`}>{formatTime(pair.start)}–{formatTime(pair.end)}</option>
                       ))}
                     </select>
                   </label>

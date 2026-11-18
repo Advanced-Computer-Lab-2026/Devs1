@@ -488,7 +488,7 @@ export default function CoordinatorStudentsPage() {
           <div><dt>Account status</dt><dd>{selected.accountStatus}</dd></div>
           <div>
             <dt>Last update</dt>
-            <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString() : "—"}</dd>
+            <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString("en-US", { hour12: true }) : "—"}</dd>
           </div>
         </dl>
         {/* Requirement 59: advising summary for Coordinators and Administrators. */}
@@ -693,7 +693,7 @@ export default function CoordinatorStudentsPage() {
               {student.workflow.blockingStep || <span className="cell-muted">Nothing blocking</span>}
             </td>
             <td className="cell-nowrap">
-              {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString() : "—"}
+              {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString("en-US", { hour12: true }) : "—"}
             </td>
             <td>{student.accountStatus}</td>
             <td className="cell-action">

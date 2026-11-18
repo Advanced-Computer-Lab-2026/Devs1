@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   addAdvisingDraftCourse,
@@ -188,7 +189,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
                 <td>{group.groupNumber}{selected ? <span className="cell-secondary">Assigned</span> : null}</td>
                 <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "?"}</td>
                 <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
-                <td>{group.startTime}?{group.endTime}</td>
+                <td>{formatTime(group.startTime)} – {formatTime(group.endTime)}</td>
                 <td>{group.room}</td>
                 <td className="num">
                   {group.remainingCapacity} remaining of {group.maximumCapacity}

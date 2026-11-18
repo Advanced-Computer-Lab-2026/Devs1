@@ -72,7 +72,7 @@ const verifyWholeScheduleSwapDeadline = async (termId, referenceDate = new Date(
 
   if (now > new Date(term.wholeScheduleSwapDeadline)) {
     const error = new Error(
-      `Whole-schedule swap deadline (${new Date(term.wholeScheduleSwapDeadline).toLocaleString()}) has passed for this academic term.`
+      `Whole-schedule swap deadline (${new Date(term.wholeScheduleSwapDeadline).toLocaleString("en-US", { hour12: true })}) has passed for this academic term.`
     );
     error.statusCode = 403;
     error.code = "DEADLINE_PASSED";
@@ -88,7 +88,7 @@ const verifyAdvisingDeadline = async (termId, referenceDate = new Date()) => {
 
   if (term.advisingStartDate && now < new Date(term.advisingStartDate)) {
     const error = new Error(
-      `Advising period has not started yet. Starts on: ${new Date(term.advisingStartDate).toLocaleString()}.`
+      `Advising period has not started yet. Starts on: ${new Date(term.advisingStartDate).toLocaleString("en-US", { hour12: true })}.`
     );
     error.statusCode = 403;
     error.code = "PERIOD_NOT_STARTED";
@@ -98,7 +98,7 @@ const verifyAdvisingDeadline = async (termId, referenceDate = new Date()) => {
 
   if (now > new Date(term.advisingDeadline)) {
     const error = new Error(
-      `Advising deadline (${new Date(term.advisingDeadline).toLocaleString()}) has passed for this academic term.`
+      `Advising deadline (${new Date(term.advisingDeadline).toLocaleString("en-US", { hour12: true })}) has passed for this academic term.`
     );
     error.statusCode = 403;
     error.code = "DEADLINE_PASSED";
@@ -114,7 +114,7 @@ const verifyRegistrationPeriod = async (termId, referenceDate = new Date()) => {
 
   if (now < new Date(term.registrationStartDate)) {
     const error = new Error(
-      `Course registration has not started yet. Opens on: ${new Date(term.registrationStartDate).toLocaleString()}.`
+      `Course registration has not started yet. Opens on: ${new Date(term.registrationStartDate).toLocaleString("en-US", { hour12: true })}.`
     );
     error.statusCode = 403;
     error.code = "REGISTRATION_NOT_STARTED";
@@ -124,7 +124,7 @@ const verifyRegistrationPeriod = async (termId, referenceDate = new Date()) => {
 
   if (now > new Date(term.registrationEndDate)) {
     const error = new Error(
-      `Course registration deadline (${new Date(term.registrationEndDate).toLocaleString()}) has passed.`
+      `Course registration deadline (${new Date(term.registrationEndDate).toLocaleString("en-US", { hour12: true })}) has passed.`
     );
     error.statusCode = 403;
     error.code = "REGISTRATION_CLOSED";

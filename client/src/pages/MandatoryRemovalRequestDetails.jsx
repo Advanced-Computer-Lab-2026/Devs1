@@ -8,7 +8,7 @@ import { seasonLabel } from "./advisingFormat";
 
 const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" };
 const ATTEMPT_LABELS = { REGULAR: "Regular exam", FIRST_MAKEUP: "First makeup", SECOND_MAKEUP: "Second makeup" };
-const formatDate = (value) => value ? new Date(value).toLocaleString() : "—";
+const formatDate = (value) => value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—";
 const termText = (term) => term ? `${seasonLabel(term.season)} ${term.academicYear}` : "Unknown term";
 
 // Requirement 68: the details of a removal request selected from the list.

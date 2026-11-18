@@ -1,3 +1,4 @@
+const { formatTime } = require("../utils/timeFormat");
 const mongoose = require("mongoose");
 const Course = require("../models/Course");
 const AcademicTerm = require("../models/AcademicTerm");
@@ -66,7 +67,7 @@ const sameRoom = (first, second) =>
 const describeGroup = (group) => `${group.major ? `${group.major} ` : ""}${group.type} group ${group.groupNumber}`;
 
 const describeSlot = (group) =>
-  `${group.major ? `${group.major} ` : ""}${group.type} group ${group.groupNumber} (${group.day} ${group.startTime}-${group.endTime})`;
+  `${group.major ? `${group.major} ` : ""}${group.type} group ${group.groupNumber} (${group.day} ${formatTime(group.startTime)}-${formatTime(group.endTime)})`;
 
 const lectureGroupNumberFor = (group, groups) => {
   if (group.type === "LECTURE") return Number(group.groupNumber);

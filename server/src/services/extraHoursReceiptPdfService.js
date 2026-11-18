@@ -2,7 +2,7 @@ const PDFDocument = require("pdfkit");
 
 const cairoDateTime = (value) => value ? new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
-  timeStyle: "short",
+  timeStyle: "short", hour12: true,
   timeZone: "Africa/Cairo",
 }).format(new Date(value)) : "Unavailable";
 

@@ -136,8 +136,8 @@ try {
 
   await check("selecting a slot shows all its meetings; submit sends the backend contract", async () => {
     await page.locator("#slot-change-slot").selectOption({ label: "CSEN 501 · Lecture group 1" });
-    await page.getByText("Monday 08:15–09:45 · Room H1").waitFor();
-    await page.getByText("Wednesday 08:15–09:45 · Room H1").waitFor();
+    await page.getByText("Monday 8:15 AM–9:45 AM · Room H1").waitFor();
+    await page.getByText("Wednesday 8:15 AM–9:45 AM · Room H1").waitFor();
     await page.locator("#slot-change-note").fill("  Prefer Tuesday  ");
     await page.getByRole("button", { name: "Submit request" }).click();
     await page.getByText(/is awaiting a decision/).waitFor();
@@ -215,7 +215,7 @@ try {
     await enter(advisor, "/advising/slot-change-requests?status=PENDING");
     await page.getByRole("button", { name: /Open details for 61-00001 CSEN 501 LECTURE/ }).click();
     const dialog = page.getByRole("dialog");
-    for (const text of ["Advising One", "61-00001", "Assigned Advisor", "Databases", "Group 1 · Monday 08:15–09:45 · Room H1", "Prefer Tuesday"]) {
+    for (const text of ["Advising One", "61-00001", "Assigned Advisor", "Databases", "Group 1 · Monday 8:15 AM–9:45 AM · Room H1", "Prefer Tuesday"]) {
       await dialog.getByText(text, { exact: false }).first().waitFor();
     }
     assert.match(page.url(), new RegExp(`status=PENDING.*request=${REQUEST_ID}`));

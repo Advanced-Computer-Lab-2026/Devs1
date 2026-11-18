@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
@@ -16,7 +17,7 @@ const COMPONENTS = [
 const NOTE_LIMIT = 1000;
 const DAY_LABEL = (day) => (day ? day.charAt(0) + day.slice(1).toLowerCase() : "");
 const meetingText = (meeting) =>
-  `${DAY_LABEL(meeting.day)} ${meeting.startTime}–${meeting.endTime} · Room ${meeting.room}` +
+  `${DAY_LABEL(meeting.day)} ${formatTime(meeting.startTime)}–${formatTime(meeting.endTime)} · Room ${meeting.room}` +
   (meeting.frequency === "BIWEEKLY" ? " (biweekly)" : "");
 
 // Every assigned lecture, tutorial and lab group of the schedule, with its

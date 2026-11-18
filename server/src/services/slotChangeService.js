@@ -87,6 +87,9 @@ const toRequestRow = (r) => ({
   preferenceNote: r.preferenceNote || "",
   status: r.status,
   responseNote: r.responseNote || "",
+  decidedBy: r.decidedBy?.fullName ? {
+    fullName: r.decidedBy.fullName, role: r.decidedBy.role,
+  } : null,
   submittedAt: r.submittedAt,
   decidedAt: r.decidedAt,
   withdrawnAt: r.withdrawnAt,
@@ -319,6 +322,7 @@ const listSlotChangeRequests = async ({
         },
       })
       .populate("course", "code name creditHours")
+      .populate("decidedBy", "fullName role")
       .sort({ submittedAt: -1, createdAt: -1 })
       .lean(),
     getFilterOptions(),
@@ -352,6 +356,7 @@ const getMySlotChangeRequests = async (viewer) => {
       path: "course",
       select: "code name creditHours",
     })
+    .populate("decidedBy", "fullName role")
     .sort({ submittedAt: -1, createdAt: -1 })
     .lean();
 
@@ -375,6 +380,9 @@ const getMySlotChangeRequests = async (viewer) => {
       preferenceNote: request.preferenceNote || "",
       status: request.status,
       responseNote: request.responseNote || "",
+      decidedBy: request.decidedBy?.fullName ? {
+        fullName: request.decidedBy.fullName, role: request.decidedBy.role,
+      } : null,
       submittedAt: request.submittedAt,
       decidedAt: request.decidedAt || null,
       withdrawnAt: request.withdrawnAt || null,
@@ -511,13 +519,20 @@ const createSlotChangeRequest = async (viewer, body) => {
   try {
     await session.withTransaction(async () => {
       // Lock the schedule so the status check and duplicate check cannot race
-      // with another submission or with the schedule leaving review.
+      // with another submission or with the schedule leaving review. Require
+      // the version whose assigned slot was validated above as well.
       const locked = await Schedule.updateOne(
-        { _id: schedule._id, status: "READY_FOR_STUDENT_REVIEW" },
+        { _id: schedule._id, status: "READY_FOR_STUDENT_REVIEW", version: schedule.version },
         { $inc: { __v: 1 } },
         { session, timestamps: false }
       );
       if (locked.matchedCount !== 1) {
+        const stillInReview = await Schedule.exists({
+          _id: schedule._id, status: "READY_FOR_STUDENT_REVIEW",
+        }).session(session);
+        if (stillInReview) {
+          throw new SlotChangeError("Your schedule has changed. Reload it before requesting a slot change.", 409);
+        }
         throw new SlotChangeError("Requests can only be made while the schedule is Ready for Student Review.", 403);
       }
       const duplicate = await SlotChangeRequest.exists({

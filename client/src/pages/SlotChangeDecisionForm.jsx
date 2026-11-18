@@ -1,10 +1,11 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { getSlotChangeComparison, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 
 const NOTE_LIMIT = 500;
 const DAY_LABEL = (day) => (day ? day.charAt(0) + day.slice(1).toLowerCase() : "");
 const meetingsText = (slots) => slots.map((slot) =>
-  `${DAY_LABEL(slot.day)} ${slot.startTime}–${slot.endTime} · Room ${slot.room}`).join("; ");
+  `${DAY_LABEL(slot.day)} ${formatTime(slot.startTime)}–${formatTime(slot.endTime)} · Room ${slot.room}`).join("; ");
 
 // Why an alternative cannot be chosen, in the order the server checks it.
 const unavailableReason = (group) => {

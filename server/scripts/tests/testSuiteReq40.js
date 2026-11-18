@@ -74,6 +74,28 @@ const URL = "/api/slot-change-requests";
       assert.equal(await SlotChangeRequest.countDocuments({ student: f.students.s1._id, status: "PENDING" }), 1);
     });
 
+    await test("a schedule changed between snapshot validation and submission cannot create a stale request", async () => {
+      f = await seed();
+      const originalUpdate = Schedule.updateOne;
+      let changed = false;
+      Schedule.updateOne = async function (...args) {
+        if (!changed && args[2]?.session) {
+          changed = true;
+          await originalUpdate.call(this, { _id: f.schedules.sch1._id }, {
+            $set: { "entries.0.lectureGroupNumber": 2 }, $inc: { version: 1 },
+          }, { runValidators: true });
+        }
+        return originalUpdate.apply(this, args);
+      };
+      try {
+        const res = await post(f.viewers.student1, lectureRequestBody(f));
+        assert.equal(res.status, 409, JSON.stringify(res.body));
+        assert.equal(await SlotChangeRequest.countDocuments(), 0);
+      } finally {
+        Schedule.updateOne = originalUpdate;
+      }
+    });
+
     for (const status of ["DRAFT", "PROCESSED", "REOPENED", "CHANGE_REQUEST_PENDING"]) {
       await test(`blocked while the schedule is ${status} (403)`, async () => {
         f = await seed({ scheduleStatus: status });
@@ -89,6 +111,24 @@ const URL = "/api/slot-change-requests";
       const res = await post(f.viewers.student1, lectureRequestBody(f));
       assert.equal(res.status, 403);
       assert.equal(res.body.code, "DEADLINE_PASSED");
+      assert.equal(await SlotChangeRequest.countDocuments(), 0);
+    });
+
+    await test("blocked before advising starts (403, PERIOD_NOT_STARTED)", async () => {
+      f = await seed();
+      await AcademicTerm.updateOne({ _id: f.term._id }, { $set: {
+        advisingStartDate: new Date(Date.now() + DAY),
+      } }, { runValidators: true });
+      const res = await post(f.viewers.student1, lectureRequestBody(f));
+      assert.equal(res.status, 403);
+      assert.equal(res.body.code, "PERIOD_NOT_STARTED");
+      assert.equal(await SlotChangeRequest.countDocuments(), 0);
+    });
+
+    await test("missing schedule returns 404 without storing a request", async () => {
+      f = await seed();
+      await Schedule.deleteOne({ _id: f.schedules.sch1._id });
+      assert.equal((await post(f.viewers.student1, lectureRequestBody(f))).status, 404);
       assert.equal(await SlotChangeRequest.countDocuments(), 0);
     });
 

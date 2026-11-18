@@ -1,3 +1,4 @@
+const { formatTime } = require("../utils/timeFormat");
 const mongoose = require("mongoose");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
@@ -249,7 +250,7 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
       if (left.day === right.day && overlaps(left, right)) {
         throw httpError(
           400,
-          `Schedule clash: ${left.label} (${left.startTime}-${left.endTime}) overlaps ${right.label} (${right.startTime}-${right.endTime}) on ${left.day}.`
+          `Schedule clash: ${left.label} (${formatTime(left.startTime)}-${formatTime(left.endTime)}) overlaps ${right.label} (${formatTime(right.startTime)}-${formatTime(right.endTime)}) on ${left.day}.`
         );
       }
     }

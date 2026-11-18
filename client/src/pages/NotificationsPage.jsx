@@ -14,7 +14,7 @@ const formatDate = (value) => {
 
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
-    timeStyle: "short",
+    timeStyle: "short", hour12: true,
   }).format(date);
 };
 

@@ -34,7 +34,7 @@ try {
     await page.getByRole("button", { name: "Add Term" }).click();
     const dialog = page.getByRole("dialog", { name: "Create academic term" });
     await dialog.waitFor();
-    assert.equal(await dialog.locator("form input, form select").count(), 11);
+    assert.equal(await dialog.locator("form input").count(), 10);
     await dialog.getByLabel("Academic Year").fill("2034-2035");
     assert.equal(await dialog.getByLabel("Academic Year").evaluate((input) => input.validity.patternMismatch), true);
     await dialog.getByLabel("Academic Year").fill("2034/2035");
@@ -46,7 +46,20 @@ try {
       advisingStartDate: "2034-08-15T09:00", advisingDeadline: "2034-09-30T17:00",
       wholeScheduleSwapDeadline: "2034-10-01T17:00",
     };
-    for (const [name, value] of Object.entries(values)) await dialog.locator(`[name="${name}"]`).fill(value);
+    for (const [name, value] of Object.entries(values)) {
+      if (!value.includes("T")) {
+        await dialog.locator(`[name="${name}"]`).fill(value);
+        continue;
+      }
+      const [date, time] = value.split("T");
+      const [hour, minute] = time.split(":").map(Number);
+      const field = dialog.locator(`[name="${name}-date"]`);
+      await field.fill(date);
+      const controls = field.locator("..").locator("select");
+      await controls.nth(0).selectOption(String(hour % 12 || 12));
+      await controls.nth(1).selectOption(String(minute));
+      await controls.nth(2).selectOption(hour >= 12 ? "PM" : "AM");
+    }
   });
 
   let createdId;
@@ -67,7 +80,7 @@ try {
       .getByRole("button", { name: "Edit WINTER 2034/2035" }).click();
     const dialog = page.getByRole("dialog", { name: /^Edit / });
     await dialog.waitFor();
-    assert.equal(await dialog.locator("form input, form select").count(), 11);
+    assert.equal(await dialog.locator("form input").count(), 10);
     assert.equal(await dialog.getByLabel("Academic Year").inputValue(), "2034/2035");
     assert.equal(await dialog.getByLabel("Season").inputValue(), "WINTER");
     await dialog.evaluate(async (element) => {
@@ -83,7 +96,20 @@ try {
       advisingStartDate: "2036-01-15T09:00", advisingDeadline: "2036-03-01T17:00",
       wholeScheduleSwapDeadline: "2036-03-02T17:00",
     };
-    for (const [name, value] of Object.entries(values)) await dialog.locator(`[name="${name}"]`).fill(value);
+    for (const [name, value] of Object.entries(values)) {
+      if (!value.includes("T")) {
+        await dialog.locator(`[name="${name}"]`).fill(value);
+        continue;
+      }
+      const [date, time] = value.split("T");
+      const [hour, minute] = time.split(":").map(Number);
+      const field = dialog.locator(`[name="${name}-date"]`);
+      await field.fill(date);
+      const controls = field.locator("..").locator("select");
+      await controls.nth(0).selectOption(String(hour % 12 || 12));
+      await controls.nth(1).selectOption(String(minute));
+      await controls.nth(2).selectOption(hour >= 12 ? "PM" : "AM");
+    }
     const response = page.waitForResponse((candidate) => candidate.url().endsWith(`/api/academic-terms/${createdId}`) &&
       candidate.request().method() === "PUT");
     await dialog.getByRole("button", { name: "Save Updates" }).click();
@@ -95,6 +121,8 @@ try {
     assert.equal(persisted.academicYear, "2035/2036");
     assert.equal(persisted.season, "SPRING");
     assert.equal(persisted.termStartDate.toISOString().slice(0, 10), "2036-02-01");
+    assert.equal(persisted.advisingDeadline.toISOString(), new Date("2036-03-01T17:00").toISOString());
+    assert.equal(persisted.registrationStartDate.toISOString(), new Date("2036-01-01T09:00").toISOString());
   });
 
   await check("duplicate identity is rejected without losing the edited values", async () => {

@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat.js";
 const idOf = (value) => {
   if (value && typeof value === "object") {
     return value.id || value._id || "";
@@ -135,7 +136,7 @@ export const displayGroupOptions = (groups) =>
     label: rows
       .map((row) => {
         const frequency = row.frequency === "BIWEEKLY" ? " (biweekly)" : "";
-        return row.day + " " + row.startTime + "–" + row.endTime + " · " + row.room + frequency;
+        return row.day + " " + formatTime(row.startTime) + "–" + formatTime(row.endTime) + " · " + row.room + frequency;
       })
       .join(" / "),
   }));
@@ -205,7 +206,7 @@ export const findTemplateClashes = (selectedEntries, major) => {
         clashes.push(
           left.code + " " + left.type + " group " + left.number + " overlaps with " +
           right.code + " " + right.type + " group " + right.number + " on " + left.day +
-          " (" + left.startTime + "–" + left.endTime + " and " + right.startTime + "–" + right.endTime + ")"
+          " (" + formatTime(left.startTime) + "–" + formatTime(left.endTime) + " and " + formatTime(right.startTime) + "–" + formatTime(right.endTime) + ")"
         );
       }
     }

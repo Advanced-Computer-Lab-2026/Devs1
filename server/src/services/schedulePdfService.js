@@ -1,3 +1,4 @@
+const { formatTime } = require("../utils/timeFormat");
 const PDFDocument = require("pdfkit");
 
 // Requirement 49: a student's processed schedule as a PDF. It renders the same
@@ -131,7 +132,7 @@ const renderSchedulePdf = (schedule) =>
         doc,
         [
           { header: "Day", width: 0.14, value: (a) => a.dayName },
-          { header: "Time", width: 0.16, value: (a) => `${a.startTime} – ${a.endTime}` },
+          { header: "Time", width: 0.16, value: (a) => `${formatTime(a.startTime)} – ${formatTime(a.endTime)}` },
           { header: "Course", width: 0.36, value: (a) => `${a.courseCode} · ${a.courseName}` },
           { header: "Type", width: 0.18, value: (a) => `${titleCase(a.type)} ${a.groupNumber ?? ""}`.trim() },
           { header: "Room", width: 0.16, value: (a) => a.room },
@@ -146,7 +147,7 @@ const renderSchedulePdf = (schedule) =>
     }
 
     const range = doc.bufferedPageRange();
-    const stamp = `Generated ${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" })} (Cairo time)`;
+    const stamp = `Generated ${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Africa/Cairo" })} (Cairo time)`;
     for (let i = range.start; i < range.start + range.count; i += 1) {
       doc.switchToPage(i);
       const y = doc.page.height - MARGIN + 10;

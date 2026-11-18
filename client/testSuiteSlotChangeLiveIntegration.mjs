@@ -6,6 +6,7 @@ import { createServer } from "vite";
 import { chromium } from "playwright";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import os from "node:os";
 
 const require = createRequire(import.meta.url);
 const { startDb, stopDb, buildApp, bearer, seed, counts, models } = require("../server/scripts/tests/helpers/slotChangeTestDb.js");
@@ -79,7 +80,11 @@ try {
   console.log("PASS Advisor browser approval changed only the tutorial and both seat counts");
 
   await enter(fixture.viewers.student1, "/my/slot-change-requests");
-  await page.getByText("Approved replacement slot").waitFor();
+  await page.getByText("Approved replacement slot", { exact: true }).waitFor();
+  await page.getByText("Approval response", { exact: true }).waitFor();
+  await page.getByText("Assigned Advisor (Advisor)", { exact: true }).waitFor();
+  await page.getByText(/10:00 AM/).first().waitFor();
+  await page.getByText(/1:45 PM/).first().waitFor();
   await page.getByText(/Group 3/).first().waitFor();
   assert.equal((await models.SlotChangeRequest.findById(pending._id).lean()).status, "APPROVED");
   await page.goto(`${webUrl}/my/schedule`);
@@ -89,6 +94,52 @@ try {
   assert.equal((await select.locator("option").allTextContents()).some((label) => label.includes("Tutorial group 3")), true);
   assert.deepEqual(pageErrors, []);
   console.log("PASS student browser history and schedule show the persisted cross-group slot");
+
+  const submitLecture = async () => {
+    await page.goto(`${webUrl}/my/schedule`);
+    await select.waitFor();
+    const label = (await select.locator("option").allTextContents())
+      .find((text) => text.includes("CSEN 501") && text.includes("Lecture group 1"));
+    assert.ok(label, "The assigned CSEN 501 lecture must be loaded before selection");
+    await select.selectOption({ label });
+    await page.locator("#slot-change-note").fill("Prefer Tuesday please");
+    await page.getByRole("button", { name: "Submit request" }).click();
+    await page.getByText(/is awaiting a decision/).waitFor();
+    await page.goto(`${webUrl}/my/slot-change-requests`);
+    await page.getByRole("button", { name: "Withdraw request", exact: true }).waitFor();
+  };
+  await submitLecture();
+  await page.getByRole("button", { name: "Withdraw request", exact: true }).click();
+  await page.getByText("WITHDRAWN", { exact: true }).waitFor();
+  await page.getByText("Withdrawal details", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("Withdrawal reason (optional)").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Withdraw request", exact: true }).count(), 0);
+  const withdrawn = await models.SlotChangeRequest.findOne({ student: fixture.students.s1._id, status: "WITHDRAWN" }).lean();
+  assert.ok(withdrawn.withdrawnAt);
+  await page.reload();
+  await page.getByText("WITHDRAWN", { exact: true }).waitFor();
+  console.log("PASS student browser withdrawal persists after reload and removes the action");
+
+  await submitLecture();
+  const toReject = await models.SlotChangeRequest.findOne({ student: fixture.students.s1._id, status: "PENDING" }).lean();
+  await enter(fixture.viewers.coordinator, `/advising/slot-change-requests?request=${toReject._id}`);
+  await page.getByLabel("Reject and keep the current slot").check();
+  await page.getByLabel("Response note (optional)").fill("Please retain your current lecture.");
+  await page.getByRole("button", { name: "Reject request", exact: true }).click();
+  await page.getByText("can no longer be decided").waitFor();
+  await enter(fixture.viewers.student1, "/my/slot-change-requests");
+  await page.getByText("REJECTED", { exact: true }).waitFor();
+  await page.getByText("Rejection response", { exact: true }).waitFor();
+  await page.getByText("Main Coordinator (Coordinator)", { exact: true }).waitFor();
+  await page.getByText("Please retain your current lecture.", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Withdraw request", exact: true }).count(), 0);
+  assert.equal((await models.Schedule.findById(fixture.schedules.sch1._id).lean()).entries[0].lectureGroupNumber, 1);
+  assert.deepEqual(await counts(fixture.offerings.offA._id, "LECTURE", 1), [5]);
+  await page.setViewportSize({ width: 375, height: 812 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.screenshot({ path: path.join(os.tmpdir(), "devs1-slot-change-history-mobile.png"), fullPage: true });
+  assert.deepEqual(pageErrors, []);
+  console.log("PASS Coordinator rejection, response, unchanged seats and student mobile history");
 } finally {
   if (browser) await browser.close();
   if (vite) await vite.close();

@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { getSlotChangeComparison, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 
@@ -9,18 +10,18 @@ function ComparisonRow({ group, current = false }) {
       </th>
       <td>{group.slots.map((slot) => (
         <div key={slot.id}>
-          {slot.day} {slot.startTime}–{slot.endTime} · Room {slot.room}
+          {slot.day} {formatTime(slot.startTime)}–{formatTime(slot.endTime)} · Room {slot.room}
           {slot.frequency === "BIWEEKLY" ? " (biweekly)" : ""}
         </div>
       ))}</td>
       <td>{group.remainingSeats} remaining
         {group.slots.map((slot) => (
-          <div key={slot.id}>{slot.day} {slot.startTime}: {slot.assignedStudentCount}/{slot.maximumCapacity} occupied</div>
+          <div key={slot.id}>{slot.day} {formatTime(slot.startTime)}: {slot.assignedStudentCount}/{slot.maximumCapacity} occupied</div>
         ))}
       </td>
       <td>{group.clashes.length ? <ul>{group.clashes.map((clash, index) => (
         <li key={index}>{clash.courseCode} {clash.componentType}
-          {clash.groupNumber != null ? ` group ${clash.groupNumber}` : ""}: {clash.day} {clash.startTime}–{clash.endTime}
+          {clash.groupNumber != null ? ` group ${clash.groupNumber}` : ""}: {clash.day} {formatTime(clash.startTime)}–{formatTime(clash.endTime)}
         </li>
       ))}</ul> : "No timetable clashes"}</td>
       <td>

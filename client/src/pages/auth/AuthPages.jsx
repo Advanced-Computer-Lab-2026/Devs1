@@ -75,7 +75,7 @@ function AuthLayout({ children, title, description, backTo, login = false }) {
         <div className="schedule-preview" aria-hidden="true">
           <div className="preview-bar"><span>My schedule</span><span>Week 04</span></div>
           <div className="preview-grid">
-            <span>08:00</span><i /><i /><i /><span>10:00</span><b /><i /><i /><span>12:00</span><i /><b /><i />
+            <span>8:00 AM</span><i /><i /><i /><span>10:00 AM</span><b /><i /><i /><span>12:00 PM</span><i /><b /><i />
           </div>
         </div>
         <div className="visual-footer">Secure access for every GUC account</div>

@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
@@ -456,7 +457,7 @@ export default function CourseOfferingListPage() {
                     <td>{group.major || "—"}</td>
                     <td>{group.groupNumber}</td>
                     <td>{statusLabel(group.day)}</td>
-                    <td>{group.startTime} – {group.endTime}</td>
+                    <td>{formatTime(group.startTime)} – {formatTime(group.endTime)}</td>
                     <td>{group.room}</td>
                     <td>{group.maximumCapacity}</td>
                     <td>{group.assignedStudentCount}</td>

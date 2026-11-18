@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
@@ -235,8 +236,8 @@ const findSlotClashes = (groups) => {
       const laterEnd = toMinutes(later.endTime);
       if (!(earlierStart < laterEnd && laterStart < earlierEnd)) continue;
 
-      const earlierLabel = `${groupLabel(earlier)} (${earlier.day} ${earlier.startTime}-${earlier.endTime})`;
-      const laterLabel = `${groupLabel(later)} (${later.day} ${later.startTime}-${later.endTime})`;
+      const earlierLabel = `${groupLabel(earlier)} (${earlier.day} ${formatTime(earlier.startTime)}-${formatTime(earlier.endTime)})`;
+      const laterLabel = `${groupLabel(later)} (${later.day} ${formatTime(later.startTime)}-${formatTime(later.endTime)})`;
 
       if (
         earlier.room &&
@@ -729,7 +730,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   const submitErrors = [
     ...invalidTimeRanges.map(
       (group) =>
-        `${groupLabel(group)} must end after it starts (${group.day} ${group.startTime}-${group.endTime}).`
+        `${groupLabel(group)} must end after it starts (${group.day} ${formatTime(group.startTime)}-${formatTime(group.endTime)}).`
     ),
     ...slotClashes,
     ...structureErrors,
@@ -1313,7 +1314,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
               {invalidTimeRanges
                 .map(
                   (group) =>
-                    `${groupLabel(group)} (${group.day} ${group.startTime}-${group.endTime})`
+                    `${groupLabel(group)} (${group.day} ${formatTime(group.startTime)}-${formatTime(group.endTime)})`
                 )
                 .join("; ")}
               .
@@ -1496,7 +1497,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                     >
                       <option value="">Select start time</option>
                       {SLOT_TIME_PAIRS.map((slot) => (
-                        <option key={slot.start} value={slot.start}>{slot.start}</option>
+                        <option key={slot.start} value={slot.start}>{formatTime(slot.start)}</option>
                       ))}
                     </select>
                   </div>
@@ -1513,7 +1514,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       {SLOT_TIME_PAIRS
                         .filter((slot) => !group.startTime || slot.start === group.startTime)
                         .map((slot) => (
-                          <option key={slot.end} value={slot.end}>{slot.end}</option>
+                          <option key={slot.end} value={slot.end}>{formatTime(slot.end)}</option>
                         ))}
                     </select>
                   </div>

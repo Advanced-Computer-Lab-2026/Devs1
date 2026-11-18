@@ -9,7 +9,7 @@ import "./coordinatorGraduationPlans.css";
 
 const initialFilters = { search: "", advisor: "", status: "", submittedFrom: "", submittedTo: "" };
 const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" };
-const formatDate = (value) => value ? new Date(value).toLocaleString() : "—";
+const formatDate = (value) => value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—";
 
 // Date inputs give local calendar days; send their full local-time range.
 const startOfDay = (value) => new Date(`${value}T00:00:00`).toISOString();

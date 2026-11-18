@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -32,7 +33,7 @@ const titleCase = (text) =>
 // shown in the most readable form their shape allows.
 const formatPreferenceValue = (value, depth = 0) => {
   if (value === null || value === undefined) return "—";
-  if (typeof value !== "object") return titleCase(String(value));
+  if (typeof value !== "object") return /^\d{2}:\d{2}$/.test(String(value)) ? formatTime(String(value)) : titleCase(String(value));
   // Mixed preference values may contain deeply nested JSON. Bound recursion
   // while preserving ordinary objects, arrays, false and zero.
   if (depth >= 20) {

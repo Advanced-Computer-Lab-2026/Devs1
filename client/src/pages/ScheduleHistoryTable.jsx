@@ -1,6 +1,6 @@
 const ACTION_LABELS = { PROCESSED: "Processed", REOPENED: "Reopened" };
 const ROLE_LABELS = { ADVISOR: "Advisor", COORDINATOR: "Coordinator", ADMINISTRATOR: "Administrator" };
-const formatDate = (value) => (value ? new Date(value).toLocaleString() : "—");
+const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—");
 
 // Requirement 123: each recorded entry shows the student ID, action, schedule
 // version, staff member's full name, GUC email and role, date and time, and the

@@ -91,6 +91,17 @@ const Notification = require("../../src/models/Notification");
       assert.equal(mine.body.requests[0].status, "APPROVED");
       assert.equal(mine.body.requests[0].responseNote, "Moved to tutorial group 3");
     });
+    await test("48: another unresolved request blocks processing after an approval", async () => {
+      const created = await call("post", BASE, f.viewers.student1, lectureRequestBody(f));
+      assert.equal(created.status, 201);
+      const schedule = await Schedule.findById(f.schedules.sch1._id).lean();
+      assert.equal(schedule.status, "READY_FOR_STUDENT_REVIEW");
+      const processed = await call("post", "/api/advising-students/61-00001/schedule/process", f.viewers.coordinator,
+        { academicTerm: String(f.term._id), version: schedule.version });
+      assert.equal(processed.status, 409);
+      assert.match(processed.body.message, /slot-change request/);
+      assert.equal((await call("post", `${BASE}/${created.body.request.id}/withdraw`, f.viewers.student1)).status, 200);
+    });
     await test("40–48 with processing: the approved schedule stays valid and visible", async () => {
       const preview = await call("get", "/api/advising-students/61-00001/schedule/processing", f.viewers.coordinator);
       assert.equal(preview.status, 200);

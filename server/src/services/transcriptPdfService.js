@@ -143,7 +143,7 @@ const addPageNumbers = (doc, generatedAt) => {
   const range = doc.bufferedPageRange();
   const stamp = `Generated ${new Date(generatedAt).toLocaleString("en-GB", {
     dateStyle: "medium",
-    timeStyle: "short",
+    timeStyle: "short", hour12: true,
     timeZone: "Africa/Cairo",
   })} (Cairo time)`;
 

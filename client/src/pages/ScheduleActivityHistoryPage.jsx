@@ -196,7 +196,7 @@ export default function ScheduleActivityHistoryPage() {
                     <span className="cell-primary">{activity.staff.fullName}</span>
                     <span className="cell-secondary">{activity.staff.role} · {activity.staff.email}</span>
                   </td>
-                  <td className="cell-nowrap">{activity.occurredAt ? new Date(activity.occurredAt).toLocaleString() : "—"}</td>
+                  <td className="cell-nowrap">{activity.occurredAt ? new Date(activity.occurredAt).toLocaleString("en-US", { hour12: true }) : "—"}</td>
                   <td className="schedule-history-reason">
                     {activity.action === "REOPENED" ? activity.reopeningReason || "No reason recorded" : (
                       <span className="cell-muted">Not applicable</span>

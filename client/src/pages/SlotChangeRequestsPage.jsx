@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotChangeApi";
@@ -205,7 +206,7 @@ export default function SlotChangeRequestsPage() {
                         <td>{request.componentType}</td>
                         <td>
                           <strong>Group {request.currentSlot.groupNumber || "—"} ({request.currentSlot.day})</strong>
-                          <small>{request.currentSlot.startTime}–{request.currentSlot.endTime} · Room {request.currentSlot.room}</small>
+                          <small>{formatTime(request.currentSlot.startTime)}–{formatTime(request.currentSlot.endTime)} · Room {request.currentSlot.room}</small>
                         </td>
                         <td>
                           <div className="slot-requests-note" title={request.preferenceNote}>{request.preferenceNote || "No preference note"}</div>
