@@ -140,6 +140,40 @@ try {
   await page.screenshot({ path: path.join(os.tmpdir(), "devs1-slot-change-history-mobile.png"), fullPage: true });
   assert.deepEqual(pageErrors, []);
   console.log("PASS Coordinator rejection, response, unchanged seats and student mobile history");
+
+  // Regression: moving the lecture alone must not hide its retained tutorial.
+  await models.Schedule.updateOne({ _id: fixture.schedules.sch2._id }, {
+    $set: { "entries.2.tutorialGroupNumber": 2 },
+  }, { runValidators: true });
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await enter(fixture.viewers.student2, "/my/schedule");
+  await select.waitFor();
+  const lectureLabel = (await select.locator("option").allTextContents())
+    .find((text) => text.includes("CSEN 503") && text.includes("Lecture group 1"));
+  assert.ok(lectureLabel);
+  await select.selectOption({ label: lectureLabel });
+  await page.getByRole("button", { name: "Submit request" }).click();
+  await page.getByText(/is awaiting a decision/).waitFor();
+  const lectureRequest = await models.SlotChangeRequest.findOne({ student: fixture.students.s2._id, status: "PENDING" }).lean();
+  await enter(fixture.viewers.advisor, `/advising/slot-change-requests?request=${lectureRequest._id}`);
+  await page.getByLabel("Approve and choose the replacement lecture group").check();
+  await page.locator('input[name="slot-change-replacement"][value="2"]').check();
+  await page.getByRole("button", { name: /Approve.*move to group 2/ }).click();
+  await page.getByText("can no longer be decided").waitFor();
+  await enter(fixture.viewers.student2, "/my/schedule");
+  await select.waitFor();
+  const tutorialLabel = (await select.locator("option").allTextContents())
+    .find((text) => text.includes("CSEN 503") && text.includes("Tutorial group 2"));
+  assert.ok(tutorialLabel);
+  await select.selectOption({ label: tutorialLabel });
+  await page.locator(".slot-change-current").getByText("Sunday 11:45 AM–1:15 PM · Room c2.102", { exact: true }).waitFor();
+  assert.deepEqual(await counts(fixture.offerings.offT._id, "TUTORIAL", 2), [5]);
+  await page.reload();
+  await select.waitFor();
+  await select.selectOption({ label: tutorialLabel });
+  await page.locator(".slot-change-current").getByText("Sunday 11:45 AM–1:15 PM · Room c2.102", { exact: true }).waitFor();
+  assert.deepEqual(pageErrors, []);
+  console.log("PASS lecture-only browser approval and reload preserve the assigned tutorial meeting and seats");
 } finally {
   if (browser) await browser.close();
   if (vite) await vite.close();
