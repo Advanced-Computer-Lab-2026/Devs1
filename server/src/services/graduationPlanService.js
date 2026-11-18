@@ -377,7 +377,7 @@ const getCoordinatorGraduationPlans = async (filters = {}) => {
       .populate({ path: "student", select: "studentId user", populate: { path: "user", select: "fullName" } })
       .populate({ path: "createdByAdvisor", select: "user", populate: { path: "user", select: "fullName email" } })
       .sort({ submittedAt: -1, _id: -1 }).lean(),
-    GraduationPlan.distinct("createdByAdvisor", { status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED"] } }),
+    GraduationPlan.distinct("createdByAdvisor", { status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED", "EXIT_EXAM_APPROVED"] } }),
   ]);
   const advisors = allAdvisorIds.length
     ? await Advisor.find({ _id: { $in: allAdvisorIds } }).select("user")
@@ -406,7 +406,7 @@ const getCoordinatorGraduationPlans = async (filters = {}) => {
 
 const getCoordinatorGraduationPlan = async (planId) => {
   if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
-  const plan = await GraduationPlan.findOne({ _id: planId, status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED"] } })
+  const plan = await GraduationPlan.findOne({ _id: planId, status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED", "EXIT_EXAM_APPROVED"] } })
     .select("student createdByAdvisor status terms responseNote submittedAt decidedAt createdAt")
     .populate({ path: "student", select: "studentId major user", populate: { path: "user", select: "fullName" } })
     .populate({ path: "createdByAdvisor", select: "user", populate: { path: "user", select: "fullName email" } })
@@ -414,18 +414,23 @@ const getCoordinatorGraduationPlan = async (planId) => {
   if (!plan) throw httpError(404, "Submitted graduation plan not found.");
   const courseIds = new Set();
   const termIds = new Set();
+  const exitExamRequestIds = new Set();
   for (const term of Array.isArray(plan.terms) ? plan.terms : []) {
     const termId = referenceId(term?.academicTerm);
     if (termId) termIds.add(termId);
     for (const item of Array.isArray(term?.courses) ? term.courses : []) {
       const courseId = referenceId(item?.course);
       if (courseId) courseIds.add(courseId);
+      const requestId = item?.viaExitExam ? referenceId(item?.exitExamRequest) : null;
+      if (requestId) exitExamRequestIds.add(requestId);
     }
   }
-  const [courses, terms] = await Promise.all([
+  const [courses, terms, exitExamRequests] = await Promise.all([
     courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name").lean() : [],
     termIds.size ? AcademicTerm.find({ _id: { $in: [...termIds] } }).select("academicYear season termEndDate").lean() : [],
+    exitExamRequestIds.size ? ExitExamRequest.find({ _id: { $in: [...exitExamRequestIds] } }).select("status reason responseNote").lean() : [],
   ]);
+  const requestById = new Map(exitExamRequests.map((request) => [String(request._id), request]));
   const student = plan.student;
   const advisor = plan.createdByAdvisor?.user;
   return {
@@ -438,8 +443,23 @@ const getCoordinatorGraduationPlan = async (planId) => {
     },
     advisor: { name: advisor?.fullName || "Advisor unavailable", email: advisor?.email || "" },
     completionWithinOneYear: completesWithinOneYear(plan.submittedAt || plan.createdAt, terms),
-    ...planSummary(plan, new Map(courses.map((course) => [String(course._id), course])),
-      new Map(terms.map((term) => [String(term._id), term]))),
+    ...(() => {
+      const summary = planSummary(plan, new Map(courses.map((course) => [String(course._id), course])),
+        new Map(terms.map((term) => [String(term._id), term])));
+      if (summary.detailsAvailable) {
+        summary.terms = summary.terms.map((term, index) => ({
+          ...term,
+          courses: term.courses.map((course, courseIndex) => {
+            const source = plan.terms[index]?.courses?.[courseIndex];
+            const requestId = referenceId(source?.exitExamRequest);
+            const request = requestId ? requestById.get(requestId) : null;
+            return request ? { ...course, exitExamRequestId: requestId, exitExamStatus: request.status,
+              exitExamReason: request.reason || "", exitExamResponseNote: request.responseNote || "" } : course;
+          }),
+        }));
+      }
+      return summary;
+    })(),
   };
 };
 

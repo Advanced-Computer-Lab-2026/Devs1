@@ -223,7 +223,6 @@ const seedExitExamStudent = async () => {
     const term = termForSemester(semester);
     termsByKey.set(termKey(term), { ...term, ...datesForTerm(term) });
   }
-  const planTerm = futureTerms[0];
   const passwordHash = await bcrypt.hash(PASSWORD, 10);
   const studentData = {
     user: userId,
@@ -244,24 +243,23 @@ const seedExitExamStudent = async () => {
     student: studentObjectId,
     advisor: advisor._id,
     failedCourse: validated.remainingCourse._id,
-    reason: "Seeded test fixture: one failed course eligible for an approved exit exam in a graduation plan.",
-    status: "APPROVED",
-    responseNote: "Seeded Coordinator decision for exit-exam feature testing.",
+    reason: "Seeded test fixture: one failed course awaiting Coordinator review for an exit exam.",
+    status: "PENDING",
     submittedAt: new Date("2026-09-01T09:00:00.000Z"),
-    decidedAt: new Date("2026-09-03T09:00:00.000Z"),
-    decidedBy: coordinator._id,
   };
+  const exitExamTerm = futureTerms[0];
   const planData = {
     _id: graduationPlanId,
     student: studentObjectId,
     createdByAdvisor: advisor._id,
-    status: "DRAFT",
+    status: "SUBMITTED",
+    submittedAt: now,
     terms: [{
-      academicTerm: planTerm._id,
+      academicTerm: exitExamTerm._id,
       totalCreditHours: 0,
       courses: [{
         course: validated.remainingCourse._id,
-        academicTerm: planTerm._id,
+        academicTerm: exitExamTerm._id,
         creditHours: 0,
         viaExitExam: true,
         exitExamRequest: requestId,
@@ -271,7 +269,7 @@ const seedExitExamStudent = async () => {
 
   console.log(`Validated fixture: ${STUDENT_NAME} (${STUDENT_ID}), ${MAJOR}, semester 10.`);
   console.log(`Transcript records: ${validated.records.length}; only remaining course: ${validated.remainingCourse.code} (failed).`);
-  console.log(`Advisor: ${ADVISOR_EMAIL}; exit-exam request: APPROVED; graduation plan: DRAFT.`);
+  console.log(`Advisor: ${ADVISOR_EMAIL}; exit-exam request: PENDING; graduation plan: SUBMITTED with the request included.`);
   if (!apply) {
     console.log("Dry run only. Re-run with --apply to insert the fixture into devs1.");
     return;
@@ -337,7 +335,7 @@ const seedExitExamStudent = async () => {
   await GraduationPlan.updateOne({ _id: graduationPlanId }, { $setOnInsert: planData }, { upsert: true, runValidators: true });
 
   console.log("Exit-exam student fixture inserted. Existing records were left unchanged.");
-  console.log(`Sign in with ${STUDENT_EMAIL} / ${PASSWORD}; open the graduation-plan builder as ${ADVISOR_EMAIL}.`);
+  console.log(`Sign in as a Coordinator and open the submitted graduation plan to review the pending exit-exam request.`);
 };
 
 seedExitExamStudent()

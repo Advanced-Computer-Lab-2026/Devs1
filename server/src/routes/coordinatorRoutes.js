@@ -33,6 +33,8 @@ const {
   validateExtraHoursRequestListQuery,
   validateExtraHoursRequestParams,
   validateExtraHoursDecisionBody,
+  validateExitExamRequestParams,
+  validateExitExamDecisionBody,
   validatePendingWorkQuery,
   validateScheduleHistoryQuery,
 } = require("../validators/coordinatorValidator");
@@ -43,6 +45,7 @@ const {
   getCoordinatorPlan,
   decideCoordinatorPlan,
 } = require("../controllers/graduationPlanController");
+const { decideExitExamRequest } = require("../controllers/coordinatorExitExamController");
 const {
   validateCoordinatorGraduationPlansQuery,
   validateGraduationPlanIdParams,
@@ -52,6 +55,15 @@ const {
 const router = express.Router();
 
 router.use(authMiddleware);
+
+// Coordinators decide an exit-exam request from its submitted graduation plan.
+router.patch(
+  "/exit-exam-requests/:requestId/decision",
+  requireRole("COORDINATOR"),
+  validateExitExamRequestParams,
+  validateExitExamDecisionBody,
+  decideExitExamRequest
+);
 
 // Requirements 110-113: submitted graduation plans, filtering, search and decisions.
 router.get(

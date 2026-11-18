@@ -75,7 +75,7 @@ const graduationPlanSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["DRAFT", "SUBMITTED", "ACCEPTED", "REJECTED"],
+      enum: ["DRAFT", "SUBMITTED", "ACCEPTED", "REJECTED", "EXIT_EXAM_APPROVED"],
       required: true,
       default: "DRAFT",
     },

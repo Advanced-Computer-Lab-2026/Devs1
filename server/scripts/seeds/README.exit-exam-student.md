@@ -3,9 +3,10 @@
 The exit-exam fixture creates Ahmed Sameh Ibrahim Lasheen as an advising
 student in the `devs1` database. It uses the real course catalogue and transcript
 validator to build a semester 1–10 DMET transcript with one outstanding failed
-course, `DMET 904`. The seed also assigns Noha Hamid, adds a synthetic approved
-exit-exam request for that course, and creates an unsubmitted graduation-plan
-draft that uses the exit exam.
+course, `DMET 904`. The seed assigns Noha Hamid and creates a pending exit-exam
+request for Coordinator review and a submitted graduation plan that includes
+that pending request. This lets the Coordinator exercise the decision directly
+from the plan's Exit exam panel.
 
 From `server`, run a no-write validation first, then apply the fixture:
 
@@ -27,12 +28,11 @@ and future academic terms to exist first. Run `seedDatabase.js`,
 |---|---|---|---|
 | Advising student | `ahmed.sameh.lasheen@student.guc.edu.eg` | `Test1234!` | `99-99115` |
 
-Sign in to the Advisor view with Noha Hamid's existing account, open Ahmed's
-student detail, and use the graduation-plan builder to inspect the draft or
-save changes. The fixture is set up so `DMET 904` is the only remaining course
-and the approved request makes it eligible for the exit-exam option. The
-preseeded plan remains `DRAFT`; the seed never submits it.
+Sign in to the Coordinator view and open Ahmed's submitted graduation plan.
+The pending `DMET 904` request appears in the plan's Exit exam panel, where it
+can be approved or rejected with a response note. The seed creates this
+submitted fixture state so that the embedded decision flow can be exercised.
 
-The approved request is test fixture data: the current application exposes the
-student's request history and graduation-plan use of an approved request, while
-this seed supplies the approved state needed to exercise that path.
+The pending request and submitted plan are test fixture data; the seed supplies
+them so the Coordinator can exercise the embedded decision flow without
+creating a request through the Advisor interface.

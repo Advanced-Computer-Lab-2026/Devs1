@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
-import { decideCoordinatorGraduationPlan, getCoordinatorGraduationPlan } from "../api/coordinatorApi";
+import { decideCoordinatorExitExamRequest, decideCoordinatorGraduationPlan, getCoordinatorGraduationPlan } from "../api/coordinatorApi";
 import { GraduationPlanHeader } from "./GraduationPlanLayout";
 import SubmittedGraduationPlanDetails from "./SubmittedGraduationPlanDetails";
 
@@ -43,6 +43,9 @@ function PlanDetail({ planId }) {
   const [planStatus, setPlanStatus] = useState("REJECTED");
   const [decisionError, setDecisionError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [exitExamNote, setExitExamNote] = useState("");
+  const [exitExamError, setExitExamError] = useState("");
+  const [exitExamSaving, setExitExamSaving] = useState(false);
   const active = useRef(false);
 
   useEffect(() => {
@@ -84,12 +87,50 @@ function PlanDetail({ planId }) {
     }
   };
 
+  const exitExam = plan?.detailsAvailable ? plan.terms.flatMap((term) => term.courses)
+    .find((course) => course.viaExitExam && course.exitExamStatus === "PENDING" && course.exitExamRequestId) : null;
+  const submitExitExamDecision = async (status) => {
+    const note = exitExamNote.trim();
+    if (exitExamSaving || !exitExam || !note) return;
+    setExitExamSaving(true);
+    setExitExamError("");
+    try {
+      const { data } = await decideCoordinatorExitExamRequest(exitExam.exitExamRequestId, status, note);
+      const { data: refreshed } = await getCoordinatorGraduationPlan(planId);
+      if (!active.current) return;
+      operationToast.success({ title: status === "APPROVED" ? "Exit exam accepted" : "Exit exam rejected", description: data.message });
+      setExitExamNote("");
+      if (refreshed.status !== "SUBMITTED") {
+        navigate(listLocation, { replace: true, state: { notice: "The exit exam was accepted. No further graduation plan decision is required." } });
+        return;
+      }
+      setResult({ plan: refreshed });
+    } catch (error) {
+      setExitExamError(getApiErrorMessage(error, "Unable to save the exit-exam decision."));
+    } finally {
+      setExitExamSaving(false);
+    }
+  };
+
+  const exitExamAside = plan?.status === "SUBMITTED" && exitExam ? (
+    <div className="coordinator-exit-exam-review">
+      <label htmlFor="exit-exam-response-note">Decision note <span className="required-marker">*</span></label>
+      <textarea id="exit-exam-response-note" value={exitExamNote} onChange={(event) => setExitExamNote(event.target.value)} maxLength={2000} rows={3} placeholder="Explain the exit-exam decision" required />
+      {exitExamError ? <p className="feedback feedback-error" role="alert">{exitExamError}</p> : null}
+      <div className="coordinator-exit-exam-actions">
+        <button type="button" onClick={() => submitExitExamDecision("REJECTED")} disabled={exitExamSaving || !exitExamNote.trim()}>Reject exit exam</button>
+        <button type="button" onClick={() => submitExitExamDecision("APPROVED")} disabled={exitExamSaving || !exitExamNote.trim()}>Accept exit exam</button>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <main className="coordinator-plan-detail-page">
       <div className="graduation-editor-scroll coordinator-plan-details" tabIndex={0} role="group" aria-label="Graduation plan details" aria-busy={!result}>
         <SubmittedGraduationPlanDetails
           plan={plan}
-          showExitExamStatus={false}
+          showExitExamStatus
+          exitExamAside={exitExamAside}
           loading={!result}
           message={result?.message}
           planHeader={(
