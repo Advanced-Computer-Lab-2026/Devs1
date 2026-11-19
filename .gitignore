@@ -1,7 +1,7 @@
 # Ignore application folders
 /client/
 /server/
-
+/docs/
 # Ignore installed dependencies
 node_modules/
 
