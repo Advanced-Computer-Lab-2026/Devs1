@@ -514,6 +514,7 @@
 }
 
 /* Requirement 123: schedule processing and reopening history. */
+.schedule-history-refresh { margin-inline-start: 8px; }
 .schedule-history-refresh + .coordinator-filter-toggle { margin-inline-start: 8px; }
 .schedule-history-table { min-width: 820px; }
 .schedule-history-table .cell-secondary { display: block; }

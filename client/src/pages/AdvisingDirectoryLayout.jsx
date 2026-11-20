@@ -4,7 +4,7 @@ import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
 import "./advisorAdvisingStudents.css";
 
-export default function AdvisingDirectoryLayout({ title = "Advising Students", filters, busy, headerLeading, headerSummary, headerStudentCount, headerAction, filterAdjacentAction, topContent, children }) {
+export default function AdvisingDirectoryLayout({ title = "Advising Students", filters, busy, headerLeading, headerSummary, headerStudentCount, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
   const filterCloseRef = useRef(null);
@@ -57,6 +57,7 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", f
             <aside id="advisor-directory-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="advisor-directory-filter-heading" hidden={!filtersOpen}>
               <header className="advisor-plan-block-heading coordinator-filters-heading">
                 <h2 id="advisor-directory-filter-heading">Filters</h2>
+                {filterHeaderAction}
                 <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                     <path d="m6 6 12 12M18 6 6 18" />
