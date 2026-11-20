@@ -644,18 +644,18 @@ export default function CoordinatorStudentsPage() {
   ) : null;
 
   const table = (
-    <table className="advisor-plans-table advisor-directory-table advising-table">
+    <table className={`advisor-plans-table advisor-directory-table advising-table${isAdministrator ? " admin-student-directory-table" : ""}`}>
       <thead>
         <tr>
           <th scope="col">Student</th>
-          <th scope="col">Type / major</th>
-          <th scope="col">Semester / standing</th>
+          <th scope="col">{isAdministrator ? "Semester / major" : "Type / major"}</th>
+          <th scope="col">{isAdministrator ? "Type / standing" : "Semester / standing"}</th>
           <th scope="col">Advisor</th>
           <th scope="col">Workflow status</th>
-          <th scope="col">Blocking step</th>
+          {!isAdministrator && <th scope="col">Blocking step</th>}
           <th scope="col">Last update</th>
           <th scope="col">Account</th>
-          <th scope="col">Details</th>
+          <th scope="col" className={isAdministrator ? "cell-action" : undefined}>{isAdministrator ? "Actions" : "Details"}</th>
         </tr>
       </thead>
       <tbody>
@@ -664,21 +664,21 @@ export default function CoordinatorStudentsPage() {
             <td>
               <span className="cell-primary">{student.fullName}</span>
               <span className="cell-secondary mono">{student.studentId}</span>
-              <span className="cell-secondary">{student.email}</span>
+              {!isAdministrator && <span className="cell-secondary">{student.email}</span>}
             </td>
             <td>
-              {student.studentType}
+              {isAdministrator ? student.currentSemester : student.studentType}
               <span className="cell-secondary">{student.major}</span>
             </td>
             <td>
-              {student.currentSemester}
+              {isAdministrator ? student.studentType : student.currentSemester}
               <span className="cell-secondary">{student.academicStanding.replaceAll("_", " ")}</span>
             </td>
             <td>
               {student.advisor ? (
                 <>
                   <span className="cell-primary">{student.advisor.fullName}</span>
-                  <span className="cell-secondary">{student.advisor.email}</span>
+                  {!isAdministrator && <span className="cell-secondary">{student.advisor.email}</span>}
                 </>
               ) : (
                 <span className="cell-muted">Not assigned</span>
@@ -689,13 +689,27 @@ export default function CoordinatorStudentsPage() {
                 {student.workflow.label}
               </span>
             </td>
-            <td>
-              {student.workflow.blockingStep || <span className="cell-muted">Nothing blocking</span>}
-            </td>
+            {!isAdministrator && (
+              <td>
+                {student.workflow.blockingStep || <span className="cell-muted">Nothing blocking</span>}
+              </td>
+            )}
             <td className="cell-nowrap">
-              {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString() : "—"}
+              {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString(undefined, isAdministrator ? {
+                year: "numeric",
+                month: "numeric",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              } : undefined) : "—"}
             </td>
-            <td>{student.accountStatus}</td>
+            <td>
+              {isAdministrator ? (
+                <span className={`status-badge ${student.accountStatus === "ACTIVE" ? "account-active" : "account-inactive"}`}>
+                  {student.accountStatus === "ACTIVE" ? "Active" : "Inactive"}
+                </span>
+              ) : student.accountStatus}
+            </td>
             <td className="cell-action">
               <button
                 className="advisor-plan-action"
@@ -703,7 +717,7 @@ export default function CoordinatorStudentsPage() {
                 aria-label={`View details for ${student.fullName}`}
                 onClick={() => selectStudent(student.studentId)}
               >
-                View details →
+                {isAdministrator ? "Details" : "View details →"}
               </button>
               {student.schedule &&
               ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
@@ -716,14 +730,35 @@ export default function CoordinatorStudentsPage() {
                   }
                   aria-label={`View schedule for ${student.fullName}`}
                 >
-                  View schedule →
+                  {isAdministrator ? "Schedule" : "View schedule →"}
                 </Link>
+              ) : isAdministrator ? (
+                <>
+                  <button
+                    className="advisor-plan-action"
+                    type="button"
+                    aria-disabled="true"
+                    aria-label={`View schedule for ${student.fullName}`}
+                    aria-describedby={`student-schedule-unavailable-${student.id}`}
+                  >
+                    Schedule
+                  </button>
+                  <span
+                    className="student-schedule-tooltip"
+                    id={`student-schedule-unavailable-${student.id}`}
+                    role="tooltip"
+                  >
+                    {student.schedule ? "This schedule is unavailable to view." : "This student has no schedule."}
+                  </span>
+                </>
               ) : null}
             </td>
           </tr>
         ))}
         <tr className="advisor-plans-grid-fill" aria-hidden="true">
-          <td /><td /><td /><td /><td /><td /><td /><td /><td />
+          <td /><td /><td /><td /><td />
+          {!isAdministrator && <td />}
+          <td /><td /><td />
         </tr>
       </tbody>
     </table>

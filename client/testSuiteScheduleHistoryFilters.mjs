@@ -41,12 +41,14 @@ export async function runScheduleHistoryFiltersUi({ baseUrl, viewers, bearer, te
         localStorage.setItem("gucToken", token);
       }, { user: viewer, token: bearer(viewer).slice(7) });
       await page.goto(`${webUrl}${target}`);
+      if (target === "/schedule-history") await page.getByRole("button", { name: "Open filters" }).click();
     };
     const filters = () => page.getByRole("form", { name: "Schedule history filters" });
     const history = () => page.getByRole("region", { name: "Schedule history" });
+    const historyRows = () => history().locator("tbody tr:not([aria-hidden])");
     const count = async (number) => {
       await history().getByText(`${number} recorded action${number === 1 ? "" : "s"}`, { exact: true }).waitFor();
-      assert.equal(await history().locator("tbody tr").count(), number);
+      assert.equal(await historyRows().count(), number);
     };
     await test("UI: Coordinator applies action and date filters through the real API and MongoDB", async () => {
       await enter(viewers.coordinator);
@@ -54,7 +56,7 @@ export async function runScheduleHistoryFiltersUi({ baseUrl, viewers, bearer, te
       await filters().getByLabel("Action type").selectOption("REOPENED");
       await filters().getByRole("button", { name: "Apply filters" }).click();
       await count(2);
-      assert.ok((await history().locator("tbody tr").allTextContents()).every((text) => text.includes("Reopened")));
+      assert.ok((await historyRows().allTextContents()).every((text) => text.includes("Reopened")));
       await filters().getByLabel("From date").fill("2026-11-08");
       await filters().getByLabel("To date").fill("2026-11-08");
       await filters().getByLabel("Action type").selectOption("PROCESSED");
@@ -82,7 +84,7 @@ export async function runScheduleHistoryFiltersUi({ baseUrl, viewers, bearer, te
       await filters().getByLabel("Action type").selectOption("REOPENED");
       await filters().getByRole("button", { name: "Apply filters" }).click();
       await page.getByText("Loading schedule history...", { exact: true }).waitFor();
-      assert.equal(await history().count(), 0, "previous rows are hidden while loading");
+      assert.equal(await historyRows().count(), 0, "previous rows are hidden while loading");
       const deadline = Date.now() + 10000;
       while (!pending.length) {
         if (Date.now() > deadline) throw new Error("Delayed request did not start");
@@ -100,7 +102,7 @@ export async function runScheduleHistoryFiltersUi({ baseUrl, viewers, bearer, te
       mode = "error";
       await filters().getByRole("button", { name: "Apply filters" }).click();
       await page.getByRole("alert").getByText("Unable to load the schedule history.").waitFor();
-      assert.equal(await history().count(), 0);
+      assert.equal(await historyRows().count(), 0);
       mode = "normal";
       await page.getByRole("button", { name: "Retry", exact: true }).click();
       await count(4);

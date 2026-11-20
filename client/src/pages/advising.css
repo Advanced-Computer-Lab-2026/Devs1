@@ -78,6 +78,7 @@
 }
 
 .status-badge { display: inline-block; white-space: nowrap; }
+.account-inactive,
 .workflow-not_started,
 .workflow-reopened { background: #eef1f7; color: #5c6a86; }
 .workflow-draft,
@@ -87,6 +88,7 @@
 .workflow-awaiting_payment_choice { background: #fdf0e3; color: #9a6320; }
 .workflow-ready_to_process,
 .workflow-deferred_to_next_installment { background: #eaf4fb; color: #2f6f99; }
+.account-active,
 .workflow-processed { background: #e6f6ef; color: #287e5e; }
 
 .summary-grid { gap: 20px; }

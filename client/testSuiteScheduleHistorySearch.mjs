@@ -41,12 +41,14 @@ export async function runScheduleHistorySearchUi({ baseUrl, viewers, bearer, tes
         localStorage.setItem("gucToken", token);
       }, { user: viewer, token: bearer(viewer).slice(7) });
       await page.goto(`${webUrl}${target}`);
+      if (target === "/schedule-history") await page.getByRole("button", { name: "Open filters" }).click();
     };
     const form = () => page.getByRole("form", { name: "Schedule history filters" });
     const history = () => page.getByRole("region", { name: "Schedule history" });
+    const historyRows = () => history().locator("tbody tr:not([aria-hidden])");
     const count = async (number) => {
       await history().getByText(`${number} recorded action${number === 1 ? "" : "s"}`, { exact: true }).waitFor();
-      assert.equal(await history().locator("tbody tr").count(), number);
+      assert.equal(await historyRows().count(), number);
     };
     const search = async (text) => {
       await form().getByRole("searchbox", { name: "Search history" }).fill(text);
@@ -58,13 +60,13 @@ export async function runScheduleHistorySearchUi({ baseUrl, viewers, bearer, tes
       await form().getByRole("searchbox", { name: "Search history" }).fill("61-00001");
       await form().getByRole("searchbox", { name: "Search history" }).press("Enter");
       await count(4);
-      assert.ok((await history().locator("tbody tr").allTextContents()).every((row) => row.includes("61-00001")));
+      assert.ok((await historyRows().allTextContents()).every((row) => row.includes("61-00001")));
     });
     await test("UI: staff name and GUC email searches use case-insensitive recorded details", async () => {
       await search(" sArA ");
       await count(2);
       assert.equal(lastQuery.search, "sArA");
-      assert.ok((await history().locator("tbody tr").allTextContents()).every((row) => row.includes("Sara Advisor")));
+      assert.ok((await historyRows().allTextContents()).every((row) => row.includes("Sara Advisor")));
       await search("HISTORY.STAFF@GUC.EDU.EG");
       await count(1);
       await history().getByText("Dr. A+B (History)", { exact: true }).waitFor();
@@ -93,7 +95,7 @@ export async function runScheduleHistorySearchUi({ baseUrl, viewers, bearer, tes
       mode = "delay";
       await search("sara");
       await page.getByText("Loading schedule history...", { exact: true }).waitFor();
-      assert.equal(await history().count(), 0);
+      assert.equal(await historyRows().count(), 0);
       const deadline = Date.now() + 10000;
       while (!pending.length) {
         if (Date.now() > deadline) throw new Error("Delayed search did not begin");
@@ -110,7 +112,7 @@ export async function runScheduleHistorySearchUi({ baseUrl, viewers, bearer, tes
       mode = "error";
       await search("sara");
       await page.getByRole("alert").getByText("Unable to load the schedule history.").waitFor();
-      assert.equal(await history().count(), 0);
+      assert.equal(await historyRows().count(), 0);
       mode = "normal";
       await page.getByRole("button", { name: "Retry", exact: true }).click();
       await count(2);

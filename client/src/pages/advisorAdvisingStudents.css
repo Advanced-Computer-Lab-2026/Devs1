@@ -59,6 +59,50 @@
   white-space: nowrap;
 }
 
+.advisor-directory-page .admin-student-directory-table .cell-action {
+  min-width: 11rem;
+  white-space: nowrap;
+}
+
+.advisor-directory-page .admin-student-directory-table .cell-action .advisor-plan-action {
+  display: inline-flex;
+  margin: 4px 0;
+  vertical-align: middle;
+}
+
+.advisor-directory-page .admin-student-directory-table .cell-action .advisor-plan-action + .advisor-plan-action {
+  margin-inline-start: 8px;
+}
+
+.admin-student-directory-table td.cell-action {
+  position: relative;
+}
+
+.advisor-directory-page .admin-student-directory-table .cell-action .advisor-plan-action[aria-disabled="true"] {
+  background: var(--ui-panel);
+  color: var(--ui-soft);
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+.student-schedule-tooltip {
+  position: absolute;
+  z-index: 2;
+  inset-inline-end: 8px;
+  bottom: calc(50% + 14px);
+  padding: 4px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  visibility: hidden;
+}
+
+.advisor-plan-action[aria-disabled="true"]:is(:hover, :focus) + .student-schedule-tooltip,
+.student-schedule-tooltip:hover {
+  visibility: visible;
+}
+
 .advisor-directory-page .advisor-directory-summary {
   flex: none;
 }

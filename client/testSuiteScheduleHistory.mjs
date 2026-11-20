@@ -25,8 +25,11 @@ const entries = [
 ];
 const row = { id: "s1", userId: "u1", studentId: "61-00001", fullName: "Advising One", email: "one@student.guc.edu.eg",
   studentType: "ADVISING", major: "CS", currentSemester: 5, academicStanding: "GOOD_ACADEMIC_STANDING", accountStatus: "ACTIVE",
-  studyGroup: "1", schedule: null, advisor: null, lastUpdatedAt: "2026-11-01T10:00:00.000Z",
+  studyGroup: "1", schedule: { status: "DRAFT" }, advisor: advisorStaff, lastUpdatedAt: "2026-11-01T10:14:37.000Z",
   workflow: { status: "DRAFT", label: "Draft", blockingStep: "Advisor to complete the draft", waitingOn: "ADVISOR" } };
+const unscheduledRow = { ...row, id: "s2", userId: "u2", studentId: "61-00002", fullName: "Advising Two",
+  email: "two@student.guc.edu.eg", schedule: null, advisor: null, accountStatus: "INACTIVE", lastUpdatedAt: null,
+  workflow: { ...row.workflow, blockingStep: null } };
 const summary = { advisingReasons: [], creditHourAllowance: { allowedHours: 21, probation: false, standardHours: 21, currentSemester: 5 },
   workflow: { status: "DRAFT", label: "Draft", blockingStep: "Advisor to complete the draft" },
   bachelorProject: { eligible: false, failedCourses: [], reasons: ["Not yet eligible"] } };
@@ -40,7 +43,7 @@ try {
   await vite.listen();
   const url = `http://127.0.0.1:${vite.httpServer.address().port}`;
   browser = await chromium.launch({ channel: process.env.HISTORY_BROWSER_CHANNEL, headless: true });
-  const page = await (await browser.newContext()).newPage();
+  const page = await (await browser.newContext({ locale: "en-US", timezoneId: "UTC" })).newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -60,9 +63,19 @@ try {
       const own = mode === "empty" ? [] : entries.filter((item) => item.studentId === "61-00001");
       return reply(route, 200, { student: { studentId: "61-00001", fullName: "Advising One" }, count: own.length, entries: own });
     }
-    if (pathname === "/api/coordinator/students") return reply(route, 200, { academicTerm: null, count: 1, students: [row] });
+    if (pathname === "/api/coordinator/students") return reply(route, 200, { academicTerm: null, count: 2, students: [row, unscheduledRow] });
     if (pathname === "/api/coordinator/students/61-00001") return reply(route, 200, row);
     if (pathname === "/api/advising-students/61-00001/advising-summary") return reply(route, 200, summary);
+    if (pathname === "/api/coordinator/pending-work") return reply(route, 200, {
+      summary: { studentCount: 0, withPendingWork: 0, requestsAwaitingAction: 0, waitingOn: {} },
+    });
+    if (pathname === "/api/advising-students") return reply(route, 200, {
+      total: 0, students: [], summary: { assignedToMe: 0, waitingOnStep: 0 },
+    });
+    if (pathname === "/api/advising-students/graduation-plans") return reply(route, 200, { students: [], submitted: [] });
+    if (pathname === "/api/schedules/me/current") return reply(route, 200, {
+      weeklyActivities: [], courses: [], registeredCreditHours: 0,
+    });
     if (pathname === "/api/standard-schedules") return reply(route, 200, { templates: [] });
     if (pathname === "/api/notifications") return reply(route, 200, { notifications: [] });
     return reply(route, 200, {});
@@ -85,14 +98,14 @@ try {
   });
 
   await check("each entry shows student ID, action, version, staff name, email and role, date and reason", async () => {
-    const rows = globalTable.locator("tbody tr");
+    const rows = globalTable.locator("tbody tr:not([aria-hidden])");
     assert.equal(await rows.count(), 3);
     const first = rows.nth(0);
     for (const text of ["61-00001", "Advising One", "Reopened", "Version 3", "Main Coordinator", "coordinator@guc.edu.eg",
       "Coordinator", "Student passed a makeup exam.", "Winter 2026/2027"]) {
       await first.getByText(text, { exact: true }).first().waitFor();
     }
-    assert.match(await first.locator("td").first().innerText(), /2026/);
+    assert.match(await first.getByRole("cell").nth(4).innerText(), /^11\/3\/2026/);
     const second = rows.nth(1);
     for (const text of ["61-00002", "Processed", "Version 2", "Sara Advisor", "sara.advisor@guc.edu.eg", "Advisor", "Not applicable"]) {
       await second.getByText(text, { exact: true }).first().waitFor();
@@ -118,11 +131,71 @@ try {
     await globalTable.getByText("3 recorded actions").waitFor();
   });
 
-  await check("Administrator reaches the history from the admin dashboard", async () => {
+  await check("Administrator reaches the directory-style history from the admin dashboard", async () => {
     await enter("ADMINISTRATOR", "/home");
-    await page.getByRole("link", { name: /Schedule history/ }).first().click();
+    await page.getByRole("link", { name: /Schedule history/i }).and(page.locator('a[href="/schedule-history"]')).first().click();
     await page.waitForURL("**/schedule-history");
     await globalTable.getByText("3 recorded actions").waitFor();
+    await globalTable.getByRole("link", { name: "Home" }).waitFor();
+    const table = globalTable.getByRole("group", { name: "Schedule history table" });
+    assert.equal(await table.getByRole("columnheader").first().textContent(), "Student");
+    const filters = page.getByRole("form", { name: "Schedule history filters" });
+    await filters.waitFor({ state: "hidden" });
+    await globalTable.getByRole("button", { name: "Open filters" }).click();
+    await filters.getByRole("searchbox", { name: "Search history" }).waitFor();
+    await page.getByRole("button", { name: "Close filters" }).click();
+    await filters.waitFor({ state: "hidden" });
+  });
+
+  await check("Admin directory keeps secondary information in details and shows compact row actions", async () => {
+    for (const [role, directory, columns] of [["ADMINISTRATOR", "/admin/students", 8], ["COORDINATOR", "/coordinator/students", 9]]) {
+      await enter(role, directory);
+      const table = page.getByRole("group", { name: "Student directory table" }).getByRole("table");
+      await table.getByText(row.fullName, { exact: true }).waitFor();
+      const expectedMatches = role === "ADMINISTRATOR" ? 0 : 1;
+      assert.equal(await table.getByRole("columnheader", { name: "Blocking step" }).count(), expectedMatches);
+      assert.equal(await table.getByText(row.workflow.blockingStep, { exact: true }).count(), expectedMatches);
+      assert.equal(await table.getByText(row.email, { exact: true }).count(), expectedMatches);
+      assert.equal(await table.getByText(row.advisor.email, { exact: true }).count(), expectedMatches);
+      await table.getByText(row.advisor.fullName, { exact: true }).waitFor();
+      assert.deepEqual(await table.locator("tbody tr").evaluateAll((rows) => rows.map((item) => item.cells.length)), [columns, columns, columns]);
+      const detailsButton = table.getByRole("button", { name: "View details for Advising One" });
+      const studentRow = table.getByRole("row").filter({ hasText: row.fullName });
+      if (role === "ADMINISTRATOR") {
+        await table.getByRole("columnheader", { name: "Semester / major" }).waitFor();
+        await table.getByRole("columnheader", { name: "Type / standing" }).waitFor();
+        const cells = studentRow.getByRole("cell");
+        assert.match(await cells.nth(1).innerText(), /^5\s+CS$/);
+        assert.match(await cells.nth(2).innerText(), /^ADVISING\s+GOOD ACADEMIC STANDING$/);
+        await studentRow.getByRole("cell", { name: "11/1/2026, 10:14 AM", exact: true }).waitFor();
+        await studentRow.locator(".status-badge.account-active").getByText("Active", { exact: true }).waitFor();
+        const noSchedule = table.getByRole("row").filter({ hasText: unscheduledRow.fullName });
+        await noSchedule.getByRole("cell", { name: "—", exact: true }).waitFor();
+        await noSchedule.locator(".status-badge.account-inactive").getByText("Inactive", { exact: true }).waitFor();
+        const scheduleLink = table.getByRole("link", { name: "View schedule for Advising One" });
+        assert.equal(await detailsButton.innerText(), "Details");
+        assert.equal(await scheduleLink.innerText(), "Schedule");
+        assert.equal(await scheduleLink.getAttribute("href"), `/admin/students/${row.studentId}/schedule`);
+        const unavailableSchedule = noSchedule.getByRole("button", { name: "View schedule for Advising Two" });
+        assert.equal(await unavailableSchedule.innerText(), "Schedule");
+        assert.equal(await unavailableSchedule.isDisabled(), true);
+        const tooltip = noSchedule.getByRole("tooltip");
+        await unavailableSchedule.hover();
+        await tooltip.waitFor();
+        assert.equal(await tooltip.innerText(), "This student has no schedule.");
+        await detailsButton.hover();
+        await tooltip.waitFor({ state: "hidden" });
+        await unavailableSchedule.focus();
+        await tooltip.waitFor();
+      } else {
+        await studentRow.getByRole("cell", { name: "11/1/2026, 10:14:37 AM", exact: true }).waitFor();
+      }
+      await detailsButton.click();
+      const details = page.getByRole("dialog");
+      await details.getByText(row.workflow.blockingStep, { exact: true }).first().waitFor();
+      await details.getByText(`${row.email} · ${row.studentId}`, { exact: true }).waitFor();
+      await details.getByText(`${row.advisor.fullName} · ${row.advisor.email}`, { exact: true }).waitFor();
+    }
   });
 
   await check("a selected student's advising details show only that student's history", async () => {
