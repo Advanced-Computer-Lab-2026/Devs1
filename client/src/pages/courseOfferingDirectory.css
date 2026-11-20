@@ -63,6 +63,7 @@
   }
 }
 .offering-directory-actions .page-back-button { gap: 6px; white-space: nowrap; }
+.offering-directory-actions button.page-back-button { cursor: pointer; }
 .advisor-plan-block-heading:has(.offering-directory-actions) .coordinator-directory-title-row { grid-template-rows: minmax(60px, auto); }
 .advisor-directory-page .offering-directory-table { min-width: 1400px; }
 .course-offering-directory .advisor-plans-table-wrap {

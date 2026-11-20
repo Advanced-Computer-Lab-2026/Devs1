@@ -306,7 +306,10 @@ export default function CourseOfferingListPage() {
             <span>Duplicate</span>
           </button>
           <Link className="page-back-button" to="/admin/course-offerings/new" aria-label="New offering" title="New offering">
-            <span>New offering</span><span aria-hidden="true">+</span>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>New offering</span>
           </Link>
         </div>
       )}
