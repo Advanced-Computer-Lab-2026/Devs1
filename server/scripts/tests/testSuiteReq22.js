@@ -2,6 +2,7 @@
 /* eslint-disable no-console */
 
 const assert = require("node:assert/strict");
+const { SLOT_TIME_PAIRS } = require("../../src/constants/slotTimes");
 const {
   assertGroupsAreValid,
   buildCurriculumWarnings,
@@ -26,19 +27,21 @@ const eligibleGroups = [
 ];
 
 let slotIndex = 0;
+const slotDays = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 const slot = (type, major, groupNumber, maximumCapacity, lectureGroupNumber) => {
-  const startHour = 8 + slotIndex;
+  const index = slotIndex;
   slotIndex += 1;
+  const time = SLOT_TIME_PAIRS[index % SLOT_TIME_PAIRS.length];
   return {
     type,
     major,
     groupNumber,
     ...(type === "TUTORIAL" ? { lectureGroupNumber } : {}),
     frequency: "WEEKLY",
-    day: "MONDAY",
-    startTime: `${String(startHour).padStart(2, "0")}:00`,
-    endTime: `${String(startHour + 1).padStart(2, "0")}:00`,
-    room: `${major}-${type}-${groupNumber}-${slotIndex}`,
+    day: slotDays[Math.floor(index / SLOT_TIME_PAIRS.length) % slotDays.length],
+    startTime: time.start,
+    endTime: time.end,
+    room: type === "LECTURE" ? `H${index % 20 + 1}` : `c2.1${String(index % 10 + 1).padStart(2, "0")}`,
     maximumCapacity,
     assignedStudentCount: 0,
   };
@@ -419,12 +422,23 @@ check("same lecture number and time are allowed for different majors", () => {
   const payload = {
     ...baseOfferingPayload,
     groups: [
-      { ...baseOfferingPayload.groups[0], day: "MONDAY", startTime: "08:00", endTime: "09:00", room: "H1" },
-      { ...baseOfferingPayload.groups[1], day: "MONDAY", startTime: "08:00", endTime: "09:00", room: "H2" },
+      { ...baseOfferingPayload.groups[0], day: "MONDAY", startTime: "08:15", endTime: "09:45", room: "H1" },
+      { ...baseOfferingPayload.groups[1], day: "MONDAY", startTime: "08:15", endTime: "09:45", room: "H2" },
     ],
   };
   const result = validationResult(validateCreateOffering, payload);
   assert.equal(result.nextCalled, true);
+});
+
+check("unsupported timetable times are rejected by Joi and offering rules", () => {
+  const invalidGroup = { ...groups[0], startTime: "08:00", endTime: "09:00" };
+  assert.throws(() => assertGroupsAreValid([invalidGroup]), /approved timetable pairs/i);
+  const result = validationResult(validateCreateOffering, {
+    ...baseOfferingPayload,
+    groups: [{ ...baseOfferingPayload.groups[0], startTime: "08:00", endTime: "09:00" }],
+  });
+  assert.equal(result.nextCalled, false);
+  assert.equal(result.statusCode, 400);
 });
 
 const runScheduleSelectionChecks = async () => {
@@ -436,7 +450,7 @@ const runScheduleSelectionChecks = async () => {
     course: Course.findById,
     offering: CourseOffering.findById,
     term: AcademicTerm.findById,
-    template: StandardScheduleTemplate.findOne,
+    template: StandardScheduleTemplate.find,
   };
   const courseId = "000000000000000000000011";
   const offeringId = "000000000000000000000022";
@@ -458,7 +472,7 @@ const runScheduleSelectionChecks = async () => {
     groups,
   });
   AcademicTerm.findById = async () => ({ _id: termId, season: "SPRING" });
-  StandardScheduleTemplate.findOne = async () => null;
+  StandardScheduleTemplate.find = () => ({ select() { return this; }, lean: async () => [] });
 
   const templateData = (major, tutorialGroupNumber, lectureGroupNumber = 1) => ({
     academicTerm: termId,
@@ -496,7 +510,7 @@ const runScheduleSelectionChecks = async () => {
     Course.findById = originalMethods.course;
     CourseOffering.findById = originalMethods.offering;
     AcademicTerm.findById = originalMethods.term;
-    StandardScheduleTemplate.findOne = originalMethods.template;
+    StandardScheduleTemplate.find = originalMethods.template;
   }
 };
 

@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getStudentCourseDetails } from "../api/scheduleApi";
@@ -68,7 +69,7 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
           <div className="group-info-item">
             <span className="group-label">Time</span>
             <span className="group-value">
-              {group.startTime} – {group.endTime}
+              {formatTime(group.startTime)} – {formatTime(group.endTime)}
             </span>
           </div>
           <div className="group-info-item">

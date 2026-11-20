@@ -1,3 +1,4 @@
+const { formatTime } = require("../utils/timeFormat");
 const { hash, httpError } = require("./calendarSecurity");
 const TIME_ZONE = "Africa/Cairo";
 const DAY = 86400000;
@@ -42,7 +43,7 @@ const buildCalendarEvents = (schedule, term, offerings, userId) => {
     const id = hash(`${userId}|${schedule.scheduleId}|${key}`);
     const event = {
       summary: `${activity.courseCode} — ${activity.courseName} (${activity.type})`,
-      description: `${activity.courseCode}: ${activity.courseName}\nSlot: ${activity.type}\nTime: ${activity.startTime}–${activity.endTime} (${TIME_ZONE})\nRoom: ${activity.room}${instructors ? `\nInstructor: ${instructors}` : ""}`,
+      description: `${activity.courseCode}: ${activity.courseName}\nSlot: ${activity.type}\nTime: ${formatTime(activity.startTime)}–${formatTime(activity.endTime)} (${TIME_ZONE})\nRoom: ${activity.room}${instructors ? `\nInstructor: ${instructors}` : ""}`,
       location: activity.room,
       start: { dateTime: `${date}T${activity.startTime}:00`, timeZone: TIME_ZONE },
       end: { dateTime: `${date}T${activity.endTime}:00`, timeZone: TIME_ZONE },

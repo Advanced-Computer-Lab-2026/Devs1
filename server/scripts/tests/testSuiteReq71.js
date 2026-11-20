@@ -475,6 +475,35 @@ async function run() {
       assert.ok(withdrawnOptions.data.extraHours.options.some((course) => course.courseId === targetId),
         "A withdrawn request must release its course for a new request.");
     });
+    await check("extra-hours course stays out of the draft until its own request is approved and settled", async () => {
+      const pending = await scenario({ hours: 30 });
+      const pendingSubmission = await submitExtraHours(pending);
+      assert.equal(pendingSubmission.status, 201);
+      const pendingView = await extraHoursEligibility(pending);
+      const pendingCourseId = String(pending.target.course._id);
+      assert.equal(pendingView.data.extraHours.pendingCoordinatorDecision, true);
+      assert.equal(pendingView.data.extraHours.courseRequestStatuses[pendingCourseId], "PENDING_COORDINATOR");
+      assert.equal(pendingView.data.extraHours.options.some((course) => course.courseId === pendingCourseId), false);
+      assert.equal((await add(pending)).status, 409);
+
+      const unpaid = await scenario({ hours: 30 });
+      await approval(unpaid, { settlementStatus: "AWAITING_PAYMENT_CHOICE" });
+      const unpaidView = await extraHoursEligibility(unpaid);
+      const unpaidCourseId = String(unpaid.target.course._id);
+      assert.equal(unpaidView.data.extraHours.courseRequestStatuses[unpaidCourseId], "AWAITING_SETTLEMENT");
+      assert.equal(unpaidView.data.extraHours.options.some((course) => course.courseId === unpaidCourseId), false);
+      assert.equal(unpaidView.data.creditHourSummary.activatedExtraHourGrants.some((grant) => grant.courseId === unpaidCourseId), false);
+      assert.equal((await add(unpaid)).status, 409);
+
+      const settled = await scenario({ hours: 30 });
+      await approval(settled);
+      const settledView = await extraHoursEligibility(settled);
+      const settledCourseId = String(settled.target.course._id);
+      assert.ok(settledView.data.creditHourSummary.activatedExtraHourGrants.some((grant) =>
+        grant.courseId === settledCourseId && grant.hours === 2 && grant.totalAllowed === 32));
+      assert.equal(settledView.data.extraHours.options.some((course) => course.courseId === settledCourseId), false);
+      assert.equal((await add(settled)).status, 201);
+    });
     await check("approved extra hours require activation, the correct course and sufficient approved hours", async () => {
       for (const input of [{ decisionStatus: "PENDING" }, { decisionStatus: "REJECTED" }, { settlementStatus: "AWAITING_PAYMENT_CHOICE" },
         { settlementStatus: "REFUNDED" }, { requestStatus: "WITHDRAWN" }, { academicTerm: otherTerm._id },

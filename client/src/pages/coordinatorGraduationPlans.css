@@ -264,6 +264,7 @@
   flex: none;
 }
 
+
 .coordinator-plan-details .graduation-editor-columns > * {
   padding-block: 8px;
 }
@@ -284,6 +285,54 @@
 
 .coordinator-plan-details .graduation-plan-preview-exam-courses {
   max-height: 220px;
+}
+
+.coordinator-exit-exam-review {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.coordinator-exit-exam-review label {
+  color: var(--ui-text);
+  font-size: .84rem;
+  font-weight: 700;
+}
+
+.coordinator-exit-exam-review textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 9px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .86rem;
+}
+
+.coordinator-exit-exam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.coordinator-exit-exam-actions button {
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--ui-panel-raised);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.coordinator-exit-exam-actions button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
 }
 
 .coordinator-plan-decision {

@@ -276,12 +276,27 @@ extraHoursRequestSchema.index({
   decisionStatus: 1,
 });
 
+extraHoursRequestSchema.index(
+  { "paymentAttempts.transactionReference": 1 },
+  {
+    unique: true,
+    partialFilterExpression: { "paymentAttempts.transactionReference": { $type: "string" } },
+  }
+);
+
 extraHoursRequestSchema.index({
   settlementOption: 1,
   settlementStatus: 1,
 });
 
 extraHoursRequestSchema.pre("validate", function () {
+  const paymentReferences = (this.paymentAttempts || [])
+    .map((attempt) => attempt.transactionReference?.trim())
+    .filter(Boolean);
+  if (new Set(paymentReferences).size !== paymentReferences.length) {
+    this.invalidate("paymentAttempts", "Each extra-hours payment attempt must have a unique transaction reference.");
+  }
+
   const items = this.requestedItems || [];
   const itemHours = items.reduce((total, item) => total + Number(item.requestedHours || 0), 0);
   const itemCost = items.reduce((total, item) => total + Number(item.subtotal || 0), 0);

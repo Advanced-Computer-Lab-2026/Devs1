@@ -11,7 +11,8 @@
 // 2. Runs the project's own seed scripts in dependency order.
 // 3. Creates published course offerings for every course of the current term
 //    through the app's createCourseOffering service, so its validation applies.
-// 4. Adds the extra test cases from helpers/advisingLocalScenarios.js.
+// 4. Adds the extra test cases from helpers/advisingLocalScenarios.js, then
+//    recounts every group's seats with reconcileSlotChangeSeatCounts.js.
 // 5. Starts the real API (src/server.js) on port 5000 with emails printed to the console.
 //
 // Optional: DEADLINE_DAYS=2 moves the advising deadline 2 days ahead (requirement 121).
@@ -54,21 +55,23 @@ let server;
 
   // Asynchronous on purpose: a blocking spawnSync stops this process from
   // draining mongod's output, which freezes the database.
-  const seed = (file) => new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [`scripts/seeds/${file}`], { cwd: SERVER, env });
+  const run = (script, args = []) => new Promise((resolve, reject) => {
+    const file = path.basename(script);
+    const child = spawn(process.execPath, [script, ...args], { cwd: SERVER, env });
     let output = "";
     child.stdout.on("data", (data) => { output += data; });
     child.stderr.on("data", (data) => { output += data; });
     const timer = setTimeout(() => child.kill(), 120000);
     child.on("close", (code) => {
       clearTimeout(timer);
-      log(`seed ${file}: exit ${code}`);
+      log(`${file}: exit ${code}`);
       // Some seeds report a failure but still exit 0.
-      if (code !== 0 || /seeding failed/i.test(output)) {
+      if (code !== 0 || /seeding failed|reconciliation failed/i.test(output)) {
         reject(new Error(`${file} failed:\n${output.trim().split("\n").slice(-5).join("\n")}`));
       } else resolve();
     });
   });
+  const seed = (file) => run(`scripts/seeds/${file}`);
   await seed("seedAcademicTerms.js");
   await seed("seedCourses.js");
   await seed("seedDatabase.js");
@@ -147,6 +150,11 @@ let server;
   const { applyAdvisingScenarios } = require("./helpers/advisingLocalScenarios");
   for (const line of await applyAdvisingScenarios(term)) log(`scenario ${line}`);
   await mongoose.disconnect();
+
+  // The seeds place students in groups without counting their seats, and an
+  // approved slot change (requirement 48) refuses to free a seat that was never
+  // counted. Recount every group from the seeded schedules.
+  await run("scripts/migrations/reconcileSlotChangeSeatCounts.js", ["--apply", "--all-offerings"]);
 
   server = spawn(process.execPath, ["src/server.js"], { cwd: SERVER, env: { ...env, PORT: "5000" }, stdio: ["ignore", "pipe", "pipe"] });
   server.stdout.on("data", (data) => process.stdout.write(`[server] ${data}`));

@@ -7,7 +7,7 @@ import "./extraHoursReceipt.css";
 
 const currency = (amount) => `EGP ${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const dateTime = (value) => value ? new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo",
+  dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Africa/Cairo",
 }).format(new Date(value)) : "Unavailable";
 const termLabel = (term) => term ? `${term.season.charAt(0)}${term.season.slice(1).toLowerCase()} ${term.academicYear}` : "Unavailable";
 
@@ -69,6 +69,7 @@ export default function ExtraHoursReceiptPage() {
   };
 
   const isPaymentReceipt = receipt?.documentType === "PAYMENT_RECEIPT";
+  const isDeferredConfirmation = receipt?.documentType === "DEFERRED_PAYMENT_CONFIRMATION";
 
   return (
     <AppPageShell
@@ -80,9 +81,17 @@ export default function ExtraHoursReceiptPage() {
       backTo="/my/extra-hours-requests"
       backLabel="Request history"
       wide
-      actions={receipt ? <button className="secondary-button" type="button" disabled={downloading} onClick={download}>
-        {downloading ? "Preparing PDF..." : "Download PDF"}
-      </button> : null}
+      actions={receipt ? <>
+        <button className="secondary-button" type="button" disabled={downloading} onClick={download}>
+          {downloading ? "Preparing PDF..." : "Download PDF"}
+        </button>
+        {isDeferredConfirmation ? <button
+          className="secondary-button"
+          type="button"
+          onClick={() => window.print()}
+          aria-label="Print deferred-payment confirmation"
+        >Print</button> : null}
+      </> : null}
     >
       {loading ? <p className="admin-hint" role="status">Loading document...</p> : null}
       {message ? <div className="extra-hours-receipt-message" role="alert">

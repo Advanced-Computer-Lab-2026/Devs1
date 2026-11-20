@@ -51,7 +51,7 @@ export default function CalendarConnectionPanel() {
       {error && <p className="eligible-courses-error" role="alert">{error}</p>}
       {status && <>
         <p>Connection: <strong>{status.status === "CONNECTED" ? "Connected" : status.status === "ERROR" ? "Reconnect required" : "Not connected"}</strong></p>
-        {status.lastSynchronizedAt && <p>Last synchronized: {new Date(status.lastSynchronizedAt).toLocaleString(undefined, { timeZone: "Africa/Cairo" })} (Cairo)</p>}
+        {status.lastSynchronizedAt && <p>Last synchronized: {new Date(status.lastSynchronizedAt).toLocaleString("en-US", { hour12: true, timeZone: "Africa/Cairo" })} (Cairo)</p>}
         {!status.configured && <p role="status">Google Calendar is not configured. Please contact administration.</p>}
         <div className="calendar-connection-actions">
           <button type="button" className="secondary-button" disabled={busy || !status.configured} onClick={() => run("authorize")}>

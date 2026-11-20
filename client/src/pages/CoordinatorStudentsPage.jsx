@@ -488,7 +488,7 @@ export default function CoordinatorStudentsPage() {
           <div><dt>Account status</dt><dd>{selected.accountStatus}</dd></div>
           <div>
             <dt>Last update</dt>
-            <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString() : "—"}</dd>
+            <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString("en-US", { hour12: true }) : "—"}</dd>
           </div>
         </dl>
         {/* Requirement 59: advising summary for Coordinators and Administrators. */}
@@ -695,13 +695,13 @@ export default function CoordinatorStudentsPage() {
               </td>
             )}
             <td className="cell-nowrap">
-              {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString(undefined, isAdministrator ? {
+              {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString(isAdministrator ? undefined : "en-US", isAdministrator ? {
                 year: "numeric",
                 month: "numeric",
                 day: "numeric",
                 hour: "numeric",
                 minute: "2-digit",
-              } : undefined) : "—"}
+              } : { hour12: true }) : "—"}
             </td>
             <td>
               {isAdministrator ? (

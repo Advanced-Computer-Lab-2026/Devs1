@@ -24,7 +24,6 @@ const validateGraduationPlanIdParams = runValidation(Joi.object({
 
 const validateCoordinatorGraduationPlansQuery = runValidation(Joi.object({
   search: Joi.string().trim().max(100).allow(""),
-  status: Joi.string().valid("SUBMITTED", "ACCEPTED", "REJECTED"),
   advisor: objectId,
   submittedFrom: Joi.date().iso(),
   submittedTo: Joi.date().iso().when("submittedFrom", {

@@ -180,7 +180,7 @@ const users = [
     },
   },
 
-  // 5 Advisors
+  // 6 Advisors
   {
     username: "advisor10001",
     fullName: "Dr. Ahmed Advisor",
@@ -217,6 +217,14 @@ const users = [
     username: "advisor10005",
     fullName: "Dr. Khaled Advisor",
     email: "khaled.advisor@guc.edu.eg",
+    role: "ADVISOR",
+    accountStatus: "ACTIVE",
+    advisor: true,
+  },
+  {
+    username: "noha.hamid",
+    fullName: "Noha Hamid",
+    email: "noha.hamid@guc.edu.eg",
     role: "ADVISOR",
     accountStatus: "ACTIVE",
     advisor: true,

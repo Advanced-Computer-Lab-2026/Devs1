@@ -92,7 +92,7 @@ const loadCourseContext = async (context) => {
   return { ...context, records, removals, offerings, invalidOfferingIds };
 };
 
-// Requirement 80 adds complete logical groups and their pairings to the shared
+// Requirement 80 adds complete logical groups to the shared
 // processing checks. Assigned full groups are valid; this action reserves no seats.
 const findSlotCompletionIssues = async (context, courses) => {
   const { schedule, student, session } = context;
@@ -119,18 +119,12 @@ const findSlotCompletionIssues = async (context, courses) => {
         issues.push({ type: "INVALID_SLOT", message: `${course.code}: the selected ${component.type.toLowerCase()} group is invalid.` });
       }
       const rows = groups.filter((group) => group.type === component.type && group.groupNumber === number);
-      if (component.type === "TUTORIAL" && rows.some((row) => row.lectureGroupNumber !== entry.lectureGroupNumber)) {
-        issues.push({ type: "SLOT_PAIRING", message: `${course.code}: the tutorial must belong to the selected lecture group.` });
-      }
       for (let index = 0; index < rows.length; index += 1) {
         if (rows.slice(index + 1).some((right) => rows[index].day === right.day && overlaps(
           { start: timeToMinutes(rows[index].startTime), end: timeToMinutes(rows[index].endTime) },
           { start: timeToMinutes(right.startTime), end: timeToMinutes(right.endTime) }
         ))) issues.push({ type: "CLASH", message: `${course.code}: rows of the selected ${component.type.toLowerCase()} group overlap.` });
       }
-    }
-    if (course.tutorialHours > 0 && course.labHours > 0 && entry.tutorialGroupNumber !== entry.labGroupNumber) {
-      issues.push({ type: "SLOT_PAIRING", message: `${course.code}: tutorial and lab groups must be paired.` });
     }
   }
   if (bachelorProjectTakenInTerm(schedule, context.term)) {

@@ -33,7 +33,7 @@ const validate = (query) => {
     assert.equal(validate({}), 200);
     assert.equal(validate({ dateFrom: "2024-02-29", dateTo: "2024-03-01", settlementOption: "WALLET", status: "PAID", page: "2" }), 200);
     for (const input of [{ dateFrom: "0000-01-01" }, { dateFrom: "2026-02-29" }, { dateTo: "2026-13-01" }, { dateFrom: "2026-10-02", dateTo: "2026-10-01" },
-      { dateFrom: "2026-10-01T12:00:00Z" }, { settlementOption: "CASH" }, { status: "SETTLED" }, { page: 0 }, { pageSize: 101 },
+      { dateFrom: "2026-10-01T12:00:00Z" }, { settlementOption: "CASH" }, { status: "SETTLED" }, { status: "REVERSED" }, { page: 0 }, { pageSize: 101 },
       { page: 1.5 }, { page: "bad" }, { search: { $ne: null } }, { search: "x".repeat(161) }, { unexpected: true }]) assert.equal(validate(input), 400);
   });
   await check("Cairo day boundaries across winter, summer and DST transition days", async () => {
@@ -89,7 +89,7 @@ const validate = (query) => {
     const records = [];
     for (const [index, status] of statuses.entries()) {
       records.push(await FinancialRecord.create({ student: student._id, extraHoursRequest: request._id,
-        recordType: status === "OUTSTANDING" ? "DEFERRED_CHARGE" : status === "REFUNDED" ? "REFUND" : status === "REVERSED" ? "REVERSAL" : "CHARGE",
+        recordType: status === "OUTSTANDING" ? "DEFERRED_CHARGE" : status === "REFUNDED" ? "REFUND" : status === "CANCELLED" ? "REVERSAL" : "CHARGE",
         settlementOption: status === "OUTSTANDING" ? "DEFERRED" : index % 2 ? "WALLET" : "GATEWAY", status, amount: 1600,
         relevantDate: new Date(`2026-09-${String(10 + index).padStart(2, "0")}T10:00:00Z`),
         ...(status === "OUTSTANDING" ? { deferredChargeReference: "INST-SEARCH-2026" } : { transactionReference: status === "PAID" ? "TX.[literal]+" : `TX-${status}` }),
@@ -103,7 +103,7 @@ const validate = (query) => {
     }
     const otherRecord = await FinancialRecord.create({ student: second._id, extraHoursRequest: secondRequest._id, recordType: "CHARGE",
       settlementOption: "GATEWAY", status: "PAID", amount: 800, transactionReference: "SECOND-STUDENT", relevantDate: "2026-08-01" });
-    const reversal = records.find((record) => record.status === "REVERSED");
+    const reversal = records.find((record) => record.recordType === "REVERSAL");
     await FinancialRecord.updateOne({ _id: reversal._id }, { $set: { reversedFrom: records[1]._id, reversalReason: "Test cancellation" } });
 
     const app = express(); app.use(express.json()); app.use("/api/financial-records", router);
@@ -120,14 +120,14 @@ const validate = (query) => {
     await check("both staff roles list all financial types with correct identity, amounts, references and ordering", async () => {
       for (const user of [coordinator, administrator]) {
         const { status, data } = await call(user);
-        assert.equal(status, 200); assert.equal(data.total, 12); assert.equal(data.records.length, 12);
+        assert.equal(status, 200); assert.equal(data.total, 11); assert.equal(data.records.length, 11);
         assert.deepEqual(new Set(data.records.map((row) => row.recordType)), new Set(["CHARGE", "DEFERRED_CHARGE", "REFUND", "REVERSAL"]));
         assert.ok(data.records[0].relevantDate >= data.records[1].relevantDate);
         assert.equal(data.records[0].student.studentId, student.studentId);
       }
     });
     await check("search by student ID, request ID, transaction reference or deferred reference", async () => {
-      for (const search of [student.studentId, String(request._id), String(request._id).toUpperCase()]) assert.equal((await call(coordinator, { search })).data.total, 11);
+      for (const search of [student.studentId, String(request._id), String(request._id).toUpperCase()]) assert.equal((await call(coordinator, { search })).data.total, 10);
       assert.equal((await call(coordinator, { search: "TX.[literal]+" })).data.total, 1);
       assert.equal((await call(coordinator, { search: "literal" })).data.total, 1);
       assert.equal((await call(coordinator, { search: "inst-search" })).data.total, 1);
@@ -150,7 +150,7 @@ const validate = (query) => {
       assert.deepEqual(data.records.map((row) => row.transactionReference), ["BOUNDARY-2", "BOUNDARY-1"]);
       assert.equal((await call(coordinator, { dateFrom: "2026-10-02" })).data.total, 1);
       assert.equal((await call(coordinator, { dateTo: "2026-08-01" })).data.total, 1);
-      assert.equal((await call(coordinator, { dateFrom: "0001-01-01", dateTo: "9999-12-31" })).data.total, 12);
+      assert.equal((await call(coordinator, { dateFrom: "0001-01-01", dateTo: "9999-12-31" })).data.total, 11);
     });
     await check("stable pagination, empty results and out-of-range pages", async () => {
       const first = (await call(coordinator, { pageSize: 2 })).data;

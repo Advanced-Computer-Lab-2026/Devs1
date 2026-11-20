@@ -1,3 +1,4 @@
+import TimeInput from "../components/TimeInput";
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -30,13 +31,13 @@ const DAYS_OF_WEEK = [
 ];
 
 const TIME_SLOT_PRESETS = [
-  { label: "Slot 1 (08:30 – 10:00)", start: "08:30", end: "10:00" },
-  { label: "Slot 2 (10:15 – 11:45)", start: "10:15", end: "11:45" },
-  { label: "Slot 3 (12:00 – 13:30)", start: "12:00", end: "13:30" },
-  { label: "Slot 4 (13:45 – 15:15)", start: "13:45", end: "15:15" },
-  { label: "Slot 5 (15:30 – 17:00)", start: "15:30", end: "17:00" },
-  { label: "Morning (08:30 – 12:00)", start: "08:30", end: "12:00" },
-  { label: "Afternoon (12:00 – 17:00)", start: "12:00", end: "17:00" },
+  { label: "Slot 1 (8:30 AM – 10:00 AM)", start: "08:30", end: "10:00" },
+  { label: "Slot 2 (10:15 AM – 11:45 AM)", start: "10:15", end: "11:45" },
+  { label: "Slot 3 (12:00 PM – 1:30 PM)", start: "12:00", end: "13:30" },
+  { label: "Slot 4 (1:45 PM – 3:15 PM)", start: "13:45", end: "15:15" },
+  { label: "Slot 5 (3:30 PM – 5:00 PM)", start: "15:30", end: "17:00" },
+  { label: "Morning (8:30 AM – 12:00 PM)", start: "08:30", end: "12:00" },
+  { label: "Afternoon (12:00 PM – 5:00 PM)", start: "12:00", end: "17:00" },
 ];
 
 const getInitialValueForType = (type) => {
@@ -257,9 +258,8 @@ export default function SchedulingPreferencesPage() {
         <div className="time-range-fields">
           <div className="time-input-wrap">
             <span className="time-sub-label">From</span>
-            <input
-              type="time"
-              className="pref-input time-picker"
+            <TimeInput
+              label={`Preference ${index + 1} ${pref.type === "PREFERRED_TIME_RANGE" ? "preferred" : "avoided"} start time`}
               value={start}
               onChange={(e) =>
                 handleValueChange(index, {
@@ -273,9 +273,8 @@ export default function SchedulingPreferencesPage() {
           </div>
           <div className="time-input-wrap">
             <span className="time-sub-label">To</span>
-            <input
-              type="time"
-              className="pref-input time-picker"
+            <TimeInput
+              label={`Preference ${index + 1} ${pref.type === "PREFERRED_TIME_RANGE" ? "preferred" : "avoided"} end time`}
               value={end}
               onChange={(e) =>
                 handleValueChange(index, {

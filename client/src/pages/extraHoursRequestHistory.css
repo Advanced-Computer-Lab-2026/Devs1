@@ -10,6 +10,7 @@
 .extra-hours-history-summary dd { margin: 4px 0 0; color: var(--ui-text); overflow-wrap: anywhere; }
 .extra-hours-history-courses { display: grid; gap: 6px; margin: 0 0 16px; padding: 12px 14px; list-style: none; border-radius: 10px; background: var(--ui-panel); }
 .extra-hours-history-courses li { display: flex; justify-content: space-between; gap: 16px; color: var(--ui-text); font-size: .9rem; }
+.extra-hours-history-courses li small { display: block; margin-top: 3px; }
 .extra-hours-history-subheading { margin: 14px 0 8px; color: var(--ui-text); font-size: .9rem; }
 .extra-hours-history-timeline { display: grid; gap: 0; margin: 0; padding: 0 0 0 19px; border-left: 2px solid var(--ui-line); list-style: none; }
 .extra-hours-history-timeline li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 0 0 14px 10px; color: var(--ui-text); font-size: .87rem; }

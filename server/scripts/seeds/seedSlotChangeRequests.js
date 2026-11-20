@@ -1,141 +1,67 @@
+// Create one genuine pending request from an existing review-ready schedule.
+// Example: node scripts/seeds/seedSlotChangeRequests.js --student-id=61-00001
+//   --course-code=CSEN501 --component=LECTURE --note="Prefer Tuesday" --apply
+// Without --apply this validates the source records and only prints a preview.
 require("dotenv").config();
-
-const dns = require("dns");
-dns.setServers(["8.8.8.8", "1.1.1.1"]);
 const mongoose = require("mongoose");
 const Student = require("../../src/models/Student");
 const Course = require("../../src/models/Course");
 const CourseOffering = require("../../src/models/CourseOffering");
 const Schedule = require("../../src/models/Schedule");
-const SlotChangeRequest = require("../../src/models/SlotChangeRequest");
-const AdvisorAssignment = require("../../src/models/AdvisorAssignment");
-const Advisor = require("../../src/models/Advisor");
+const { mapOfferingGroup } = require("../../src/services/courseOfferingService");
+const { verifyAdvisingDeadline } = require("../../src/services/deadlineService");
+const { createSlotChangeRequest } = require("../../src/services/slotChangeService");
 
-const seedSlotChangeRequests = async () => {
+const fieldFor = { LECTURE: "lectureGroupNumber", TUTORIAL: "tutorialGroupNumber", LAB: "labGroupNumber" };
+const option = (name) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+
+async function main() {
+  const studentId = option("student-id");
+  const courseCode = option("course-code");
+  const componentType = option("component")?.toUpperCase();
+  const preferenceNote = option("note") || "";
+  const apply = process.argv.includes("--apply");
+  if (!/^\d{2}-\d{5}$/.test(studentId || "") || !courseCode || !fieldFor[componentType] || preferenceNote.length > 1000) {
+    throw new Error("Provide --student-id=XX-XXXXX, --course-code=CODE, --component=LECTURE|TUTORIAL|LAB and an optional note up to 1000 characters.");
+  }
+  if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is required.");
+  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
   try {
-    if (!process.env.MONGODB_URI) {
-      throw new Error("MONGODB_URI is not defined in environment variables.");
+    const term = await verifyAdvisingDeadline();
+    const student = await Student.findOne({ studentId, studentType: "ADVISING" }).lean();
+    const course = await Course.findOne({ code: courseCode }).lean();
+    if (!student || !course) throw new Error("The advising student or course does not exist.");
+    const schedule = await Schedule.findOne({ student: student._id, academicTerm: term._id,
+      scheduleType: "ADVISING", status: "READY_FOR_STUDENT_REVIEW" }).lean();
+    const entry = schedule?.entries.find((item) => String(item.course) === String(course._id));
+    const field = fieldFor[componentType];
+    if (!entry || entry[field] == null) throw new Error("The review-ready schedule does not contain the selected assigned component.");
+    const offering = await CourseOffering.findById(entry.courseOffering).lean();
+    if (!offering || offering.publicationStatus !== "PUBLISHED" ||
+        String(offering.academicTerm) !== String(term._id) || String(offering.course) !== String(course._id)) {
+      throw new Error("The scheduled course offering is not a published offering for this term.");
     }
-
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log("Connected to MongoDB.");
-
-    // 1. Find a course to attach the requests to (e.g. CSEN 701 or first available course)
-    let course = await Course.findOne({ code: "CSEN 701" });
-    if (!course) {
-      course = await Course.findOne();
+    const current = (offering.groups || []).filter(Boolean)
+      .map((row) => mapOfferingGroup(row, offering.groups, offering.eligibleGroups))
+      .find((row) => row.type === componentType && row.groupNumber === entry[field] &&
+        (!row.major || row.major === student.major));
+    if (!current) throw new Error("The assigned slot is missing from the offering.");
+    const body = { course: String(course._id), componentType,
+      currentSlot: { courseOffering: String(offering._id), groupNumber: current.groupNumber,
+        day: current.day, startTime: current.startTime, endTime: current.endTime, room: current.room },
+      ...(preferenceNote ? { preferenceNote } : {}) };
+    if (!apply) {
+      console.log(JSON.stringify({ mode: "dry-run", eligible: true, componentType, currentGroup: current.groupNumber }));
+      return;
     }
-    if (!course) {
-      throw new Error("No courses found in database. Run seedCourses.js first.");
-    }
-
-    // 2. Find a course offering for that course (or any offering)
-    let offering = await CourseOffering.findOne({ course: course._id });
-    if (!offering) {
-      offering = await CourseOffering.findOne();
-    }
-
-    const tutorialSlot = offering?.tutorialGroups?.[0] || {
-      groupNumber: 1,
-      day: "MONDAY",
-      startTime: "08:30",
-      endTime: "10:00",
-      room: "C5.201",
-    };
-
-    const labSlot = offering?.labGroups?.[0] || {
-      groupNumber: 1,
-      day: "WEDNESDAY",
-      startTime: "10:15",
-      endTime: "11:45",
-      room: "C6.102",
-    };
-
-    // 3. Find target advising students
-    const student1 = await Student.findOne({ studentId: "61-10001" }).populate("user");
-    const student2 = await Student.findOne({ studentId: "61-10005" }).populate("user");
-    const student3 = await Student.findOne({ studentId: "61-10002" }).populate("user");
-
-    const targetStudents = [
-      {
-        student: student1,
-        componentType: "TUTORIAL",
-        status: "PENDING",
-        slot: tutorialSlot,
-        note: "Requesting move to Tuesday tutorial to resolve transport clash.",
-      },
-      {
-        student: student2,
-        componentType: "LAB",
-        status: "APPROVED",
-        slot: labSlot,
-        note: "Morning lab slot clashes with medical appointment.",
-        responseNote: "Approved and swapped to Lab Group 2.",
-      },
-      {
-        student: student3,
-        componentType: "TUTORIAL",
-        status: "REJECTED",
-        slot: tutorialSlot,
-        note: "Would prefer Thursday slot with study group.",
-        responseNote: "Target group is currently at maximum capacity.",
-      },
-    ];
-
-    let createdCount = 0;
-
-    for (const item of targetStudents) {
-      if (!item.student) continue;
-
-      // Find or create a schedule for this student so reference is valid
-      let schedule = await Schedule.findOne({ student: item.student._id });
-      if (!schedule) {
-        schedule = await Schedule.create({
-          student: item.student._id,
-          academicTerm: offering?.academicTerm || new mongoose.Types.ObjectId(),
-          status: "READY_FOR_STUDENT_REVIEW",
-          items: [],
-        });
-      }
-
-      await SlotChangeRequest.findOneAndUpdate(
-        {
-          student: item.student._id,
-          course: course._id,
-          componentType: item.componentType,
-        },
-        {
-          $set: {
-            schedule: schedule._id,
-            status: item.status,
-            preferenceNote: item.note,
-            responseNote: item.responseNote || "",
-            currentSlot: {
-              courseOffering: offering?._id || new mongoose.Types.ObjectId(),
-              groupNumber: item.slot.groupNumber || 1,
-              day: item.slot.day || "MONDAY",
-              startTime: item.slot.startTime || "08:30",
-              endTime: item.slot.endTime || "10:00",
-              room: item.slot.room || "C5.201",
-            },
-            submittedAt: new Date(),
-          },
-        },
-        { upsert: true, returnDocument: "after" }
-      );
-      createdCount++;
-      console.log(`  ✓ Upserted slot change request for ${item.student.studentId} (${item.status})`);
-    }
-
-    console.log(`\nSuccessfully seeded ${createdCount} sample slot-change request(s).`);
-  } catch (error) {
-    console.error("Failed to seed slot-change requests:", error);
-    process.exitCode = 1;
+    const result = await createSlotChangeRequest({ id: String(student.user), role: "STUDENT" }, body);
+    console.log(JSON.stringify({ mode: "applied", status: result.request.status }));
   } finally {
     await mongoose.disconnect();
-    console.log("Disconnected from MongoDB.");
   }
-};
+}
 
-seedSlotChangeRequests();
-
+main().catch((error) => {
+  console.error(`Slot-change seed failed: ${error.name}: ${error.message}`);
+  process.exitCode = 1;
+});

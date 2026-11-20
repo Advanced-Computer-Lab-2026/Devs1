@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -92,7 +93,7 @@ function WeeklyCalendar({ activities, daysOff, onActivityClick }) {
                     </div>
                     <ActivityGroupLabels activity={activity} />
                     <div className="activity-time">
-                      {activity.startTime} – {activity.endTime}
+                      {formatTime(activity.startTime)} – {formatTime(activity.endTime)}
                     </div>
                     <div className="activity-room">
                       <span aria-hidden="true">📍</span> {activity.room}

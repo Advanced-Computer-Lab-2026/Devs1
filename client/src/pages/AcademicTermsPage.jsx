@@ -1,3 +1,4 @@
+import DateTimeInput from "../components/DateTimeInput";
 import { useState, useEffect } from "react";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { operationToast } from "../utils/operationToast";
@@ -30,7 +31,7 @@ function formatDateTime(dateString) {
     year: "numeric",
     month: "short",
     day: "numeric",
-    hour: "2-digit",
+    hour: "2-digit", hour12: true,
     minute: "2-digit",
   });
 }
@@ -43,7 +44,7 @@ function formatDateOnlyForInput(dateString) {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
-// Format date-time for <input type="datetime-local" /> (YYYY-MM-DDTHH:mm)
+// Local value for the date and AM/PM controls (YYYY-MM-DDTHH:mm).
 function formatDateTimeForInput(dateString) {
   if (!dateString) return "";
   const d = new Date(dateString);
@@ -292,7 +293,7 @@ export default function AcademicTermsPage() {
         advisingStartDate: editForm.advisingStartDate || null,
       };
       await updateAcademicTerm(editingId, payload);
-      operationToast.success({ title: "Term dates updated", description: "Academic term dates updated successfully." });
+      operationToast.success({ title: "Academic term updated", description: "Academic term and deadlines updated successfully." });
       setEditingId(null);
       await fetchTerms();
     } catch (err) {
@@ -428,6 +429,9 @@ export default function AcademicTermsPage() {
                     name="academicYear"
                     type="text"
                     placeholder="e.g. 2026/2027"
+                    pattern="[0-9]{4}/[0-9]{4}"
+                    title="Use YYYY/YYYY, for example 2026/2027."
+                    maxLength={9}
                     value={form.academicYear}
                     onChange={handleChange}
                     required
@@ -515,10 +519,9 @@ export default function AcademicTermsPage() {
                   <label htmlFor="registrationStartDate">
                     Registration Start <span className="required-marker">*</span>
                   </label>
-                  <input
+                  <DateTimeInput
                     id="registrationStartDate"
                     name="registrationStartDate"
-                    type="datetime-local"
                     value={form.registrationStartDate}
                     onChange={handleChange}
                     required
@@ -529,10 +532,9 @@ export default function AcademicTermsPage() {
                   <label htmlFor="registrationEndDate">
                     Registration Deadline <span className="required-marker">*</span>
                   </label>
-                  <input
+                  <DateTimeInput
                     id="registrationEndDate"
                     name="registrationEndDate"
-                    type="datetime-local"
                     value={form.registrationEndDate}
                     onChange={handleChange}
                     required
@@ -542,10 +544,9 @@ export default function AcademicTermsPage() {
                 <div className="form-divider-label">4. Advising & Schedule Swap Deadlines</div>
                 <div className="form-group">
                   <label htmlFor="advisingStartDate">Advising Start Date (Optional)</label>
-                  <input
+                  <DateTimeInput
                     id="advisingStartDate"
                     name="advisingStartDate"
-                    type="datetime-local"
                     value={form.advisingStartDate}
                     onChange={handleChange}
                   />
@@ -555,10 +556,9 @@ export default function AcademicTermsPage() {
                   <label htmlFor="advisingDeadline">
                     Advising Deadline <span className="required-marker">*</span>
                   </label>
-                  <input
+                  <DateTimeInput
                     id="advisingDeadline"
                     name="advisingDeadline"
-                    type="datetime-local"
                     value={form.advisingDeadline}
                     onChange={handleChange}
                     required
@@ -569,10 +569,9 @@ export default function AcademicTermsPage() {
                   <label htmlFor="wholeScheduleSwapDeadline">
                     Normal Student Whole-Schedule Swap Deadline <span className="required-marker">*</span>
                   </label>
-                  <input
+                  <DateTimeInput
                     id="wholeScheduleSwapDeadline"
                     name="wholeScheduleSwapDeadline"
-                    type="datetime-local"
                     value={form.wholeScheduleSwapDeadline}
                     onChange={handleChange}
                     required
@@ -602,11 +601,37 @@ export default function AcademicTermsPage() {
           onClick={cancelEdit}
         >
           <div className="term-card editing-card" onClick={(event) => event.stopPropagation()}>
-            <h3>Edit Term Dates: {editForm.season} {editForm.academicYear}</h3>
+            <h3>Edit Academic Term &amp; Deadlines: {editForm.season} {editForm.academicYear}</h3>
             <form onSubmit={handleSaveEdit} className="edit-form-grid">
               <div className="form-group">
-                <label>Term Start (Date Only) <span className="required-marker">*</span></label>
+                <label htmlFor="edit-academicYear">Academic Year <span className="required-marker">*</span></label>
                 <input
+                  id="edit-academicYear"
+                  name="academicYear"
+                  type="text"
+                  placeholder="e.g. 2026/2027"
+                  pattern="[0-9]{4}/[0-9]{4}"
+                  title="Use YYYY/YYYY, for example 2026/2027."
+                  maxLength={9}
+                  value={editForm.academicYear}
+                  onChange={handleEditChange}
+                  autoFocus
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="edit-season">Season <span className="required-marker">*</span></label>
+                <select id="edit-season" name="season" value={editForm.season} onChange={handleEditChange}
+                  className="select-input" required>
+                  <option value="WINTER">Winter</option>
+                  <option value="SPRING">Spring</option>
+                  <option value="SUMMER">Summer</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label htmlFor="edit-termStartDate">Term Start Date <span className="required-marker">*</span></label>
+                <input
+                  id="edit-termStartDate"
                   name="termStartDate"
                   type="date"
                   value={editForm.termStartDate}
@@ -615,8 +640,9 @@ export default function AcademicTermsPage() {
                 />
               </div>
               <div className="form-group">
-                <label>Term End (Date Only) <span className="required-marker">*</span></label>
+                <label htmlFor="edit-termEndDate">Term End Date <span className="required-marker">*</span></label>
                 <input
+                  id="edit-termEndDate"
                   name="termEndDate"
                   type="date"
                   value={editForm.termEndDate}
@@ -625,8 +651,9 @@ export default function AcademicTermsPage() {
                 />
               </div>
               <div className="form-group">
-                <label>Teaching Start (Date Only) <span className="required-marker">*</span></label>
+                <label htmlFor="edit-teachingStartDate">Teaching Start Date <span className="required-marker">*</span></label>
                 <input
+                  id="edit-teachingStartDate"
                   name="teachingStartDate"
                   type="date"
                   value={editForm.teachingStartDate}
@@ -635,8 +662,9 @@ export default function AcademicTermsPage() {
                 />
               </div>
               <div className="form-group">
-                <label>Teaching End (Date Only) <span className="required-marker">*</span></label>
+                <label htmlFor="edit-teachingEndDate">Teaching End Date <span className="required-marker">*</span></label>
                 <input
+                  id="edit-teachingEndDate"
                   name="teachingEndDate"
                   type="date"
                   value={editForm.teachingEndDate}
@@ -645,49 +673,49 @@ export default function AcademicTermsPage() {
                 />
               </div>
               <div className="form-group">
-                <label>Registration Start <span className="required-marker">*</span></label>
-                <input
+                <label htmlFor="edit-registrationStartDate">Registration Start <span className="required-marker">*</span></label>
+                <DateTimeInput
+                  id="edit-registrationStartDate"
                   name="registrationStartDate"
-                  type="datetime-local"
                   value={editForm.registrationStartDate}
                   onChange={handleEditChange}
                   required
                 />
               </div>
               <div className="form-group">
-                <label>Registration Deadline <span className="required-marker">*</span></label>
-                <input
+                <label htmlFor="edit-registrationEndDate">Registration Deadline <span className="required-marker">*</span></label>
+                <DateTimeInput
+                  id="edit-registrationEndDate"
                   name="registrationEndDate"
-                  type="datetime-local"
                   value={editForm.registrationEndDate}
                   onChange={handleEditChange}
                   required
                 />
               </div>
               <div className="form-group">
-                <label>Advising Start (Optional)</label>
-                <input
+                <label htmlFor="edit-advisingStartDate">Advising Start Date (Optional)</label>
+                <DateTimeInput
+                  id="edit-advisingStartDate"
                   name="advisingStartDate"
-                  type="datetime-local"
                   value={editForm.advisingStartDate}
                   onChange={handleEditChange}
                 />
               </div>
               <div className="form-group">
-                <label>Advising Deadline <span className="required-marker">*</span></label>
-                <input
+                <label htmlFor="edit-advisingDeadline">Advising Deadline <span className="required-marker">*</span></label>
+                <DateTimeInput
+                  id="edit-advisingDeadline"
                   name="advisingDeadline"
-                  type="datetime-local"
                   value={editForm.advisingDeadline}
                   onChange={handleEditChange}
                   required
                 />
               </div>
               <div className="form-group">
-                <label>Whole Schedule Swap Deadline <span className="required-marker">*</span></label>
-                <input
+                <label htmlFor="edit-wholeScheduleSwapDeadline">Normal Student Whole-Schedule Swap Deadline <span className="required-marker">*</span></label>
+                <DateTimeInput
+                  id="edit-wholeScheduleSwapDeadline"
                   name="wholeScheduleSwapDeadline"
-                  type="datetime-local"
                   value={editForm.wholeScheduleSwapDeadline}
                   onChange={handleEditChange}
                   required
@@ -784,8 +812,9 @@ export default function AcademicTermsPage() {
                       </td>
                       <td>
                         <div className="term-actions">
-                          <button type="button" className="edit-btn" onClick={() => startEdit(term)}>
-                            Edit Dates
+                          <button type="button" className="edit-btn" aria-label={`Edit ${termName}`}
+                            onClick={() => startEdit(term)}>
+                            Edit Term
                           </button>
                           <button type="button" className="delete-btn" aria-label={`Delete ${termName}`}
                             onClick={() => setDeleteConfirmation({ termId: term._id, termName })}>

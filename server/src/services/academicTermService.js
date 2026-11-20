@@ -89,6 +89,20 @@ const updateAcademicTerm = async (termId, updateData) => {
     }
   }
 
+  if (updateData.season && updateData.season !== current.season) {
+    const linkedOfferings = await CourseOffering.find({ academicTerm: termId })
+      .select("course").populate("course", "code offeringSeasons").lean();
+    const incompatible = linkedOfferings.find(({ course }) =>
+      !course || (course.offeringSeasons?.length && !course.offeringSeasons.includes(updateData.season)));
+    if (incompatible) {
+      const error = new Error(incompatible.course
+        ? `${incompatible.course.code} has an offering in this term but is not offered in ${updateData.season}. Update the course's offered seasons or remove the offering before changing the term season.`
+        : "An offering in this term references a missing course. Resolve it before changing the term season.");
+      error.statusCode = 409;
+      throw error;
+    }
+  }
+
   Object.assign(current, updateData);
   const changed = current.isModified();
   await current.save();

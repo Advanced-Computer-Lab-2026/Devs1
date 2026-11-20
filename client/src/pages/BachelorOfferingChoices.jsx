@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useState } from "react";
 import { addAdvisingBachelorOffering, removeAdvisingBachelorOffering } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -5,7 +6,7 @@ import { operationToast } from "../utils/operationToast";
 import { MAJOR_LABELS, seasonLabel } from "./advisingFormat";
 
 const formatMeeting = (meeting) =>
-  `${seasonLabel(meeting.day)} ${meeting.startTime}–${meeting.endTime}${meeting.location ? ` · ${meeting.location}` : ""}`;
+  `${seasonLabel(meeting.day)} ${formatTime(meeting.startTime)}–${formatTime(meeting.endTime)}${meeting.location ? ` · ${meeting.location}` : ""}`;
 
 // Requirement 60: once the project is taken this term, the published bachelor
 // offerings for the student's major are chosen like courses. Each has weekly

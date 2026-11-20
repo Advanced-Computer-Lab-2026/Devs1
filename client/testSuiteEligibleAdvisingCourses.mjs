@@ -134,6 +134,49 @@ export async function runEligibleAdvisingCoursesUi({
       assert.deepEqual(errors, []);
     });
 
+    await check("UI blocks draft addition until the course has enough activated extra hours", async () => {
+      const fixture = await studentFixture();
+      const expected = await expectedCourses(fixture);
+      const course = expected.courses[0];
+      const openPageWithGrant = async (settled) => openPage(advisorUser, async (route) => {
+        if (!coursesRequest(route.request().url())) return false;
+        const response = await route.fetch();
+        const data = await response.json();
+        const totalAllowed = settled ? 32 : 30;
+        await route.fulfill({ response, json: {
+          ...data,
+          selection: { ...data.selection, canAddCourses: true, draft: {
+            scheduleId: "000000000000000000000071", status: "DRAFT", version: 1, courseIds: [],
+          } },
+          creditHourSummary: { available: true, selected: 30, allowed: totalAllowed,
+            standard: 30, standardForCourses: 30, extra: totalAllowed - 30, remaining: totalAllowed - 30,
+            reservedForBachelor: 0, draftVersion: 1,
+            activatedExtraHourGrants: settled ? [{ courseId: course.courseId, hours: 2, totalAllowed: 32 }] : [],
+          },
+          extraHours: { ...data.extraHours, canRequest: true, pendingCoordinatorDecision: false,
+            standardCreditHourAllowance: 30, maximumCreditHours: 33, courseRequestStatuses: {},
+            options: [{ ...course, pricingCategory: "NEW_COURSE" }] },
+        } });
+        return true;
+      });
+
+      const blocked = await openPageWithGrant(false);
+      await openDetails(blocked.page, fixture);
+      const blockedRow = panel(blocked.page).getByRole("table", { name: /^Eligible courses and selected draft courses/ })
+        .locator("tbody tr").filter({ hasText: course.code });
+      assert.equal(await blockedRow.getByRole("button", { name: `Add ${course.code} to draft` }).isDisabled(), true);
+      await blockedRow.getByText(/Request extra hours for this course below/, { exact: false }).waitFor();
+      assert.deepEqual(blocked.errors, []);
+
+      const authorized = await openPageWithGrant(true);
+      await openDetails(authorized.page, fixture);
+      const authorizedRow = panel(authorized.page).getByRole("table", { name: /^Eligible courses and selected draft courses/ })
+        .locator("tbody tr").filter({ hasText: course.code });
+      assert.equal(await authorizedRow.getByRole("button", { name: `Add ${course.code} to draft` }).isEnabled(), true);
+      await authorizedRow.getByText("Approved and settled extra hours authorize this course.", { exact: true }).waitFor();
+      assert.deepEqual(authorized.errors, []);
+    });
+
     await check("UI opens a selected course's lecture, tutorial and lab slots with remaining capacity", async () => {
       const fixture = await studentFixture();
       const expected = await expectedCourses(fixture);

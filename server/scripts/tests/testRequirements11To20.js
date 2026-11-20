@@ -139,6 +139,25 @@ async function run() {
         await assert.rejects(fn(createdTerm), error => error.statusCode === 403);
       }
     });
+    await check(17, 'Admin updates year and season; malformed, duplicate, and incompatible linked-offering changes are rejected', '200/400/409 with persisted identity', async () => {
+      const route = `/academic-terms/${createdTerm}`;
+      await request('admin', 'PUT', route, { academicYear: '2031-2032' }, 400);
+      await request('admin', 'PUT', route, { season: 'AUTUMN' }, 400);
+      await request('admin', 'PUT', route, { academicYear: term.academicYear, season: term.season }, 409);
+      const before = await models.AcademicTerm.findById(createdTerm);
+      assert.equal(before.academicYear, termInput.academicYear);
+      assert.equal(before.season, termInput.season);
+      const updated = await request('admin', 'PUT', route, { academicYear: '2031/2032', season: 'SPRING' }, 200);
+      assert.equal(updated.term.academicYear, '2031/2032');
+      assert.equal(updated.term.season, 'SPRING');
+      const persisted = await models.AcademicTerm.findById(createdTerm);
+      assert.equal(persisted.academicYear, '2031/2032');
+      assert.equal(persisted.season, 'SPRING');
+      persisted.academicYear = 'invalid';
+      await assert.rejects(persisted.validate(), /academicYear/);
+      await request('admin', 'PUT', `/academic-terms/${term._id}`, { season: 'SPRING' }, 409);
+      assert.equal((await models.AcademicTerm.findById(term._id)).season, 'WINTER');
+    });
     await check(18, 'Admin creates elective with prerequisite and full metadata', '201 and persisted relationship', async () => {
       await request('coordinator', 'POST', '/courses', courseInput, 403);
       const data = await request('admin', 'POST', '/courses', courseInput, 201);

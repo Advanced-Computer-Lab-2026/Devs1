@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -28,7 +29,7 @@ function CompactSchedule({ schedule }) {
                 <div className="activity-content">
                   <div className="activity-course"><strong>{activity.courseCode}</strong> · {activity.courseName}</div>
                   <ActivityGroupLabels activity={activity} />
-                  <div className="activity-time">{activity.startTime} – {activity.endTime}</div>
+                  <div className="activity-time">{formatTime(activity.startTime)} – {formatTime(activity.endTime)}</div>
                   <div className="activity-room">📍 {activity.room}</div>
                 </div>
               </div>
@@ -108,7 +109,7 @@ function HistoryRequestCard({ request, activeTermId, pendingRequestId, onWithdra
       {request.myResultingGroupNumber && <p className="admin-hint">Your schedule after completion: {request.myResultingOptionLabel || `Lecture ${request.myResultingGroupNumber}`}</p>}
       <p className="admin-hint">Term: {request.academicTerm ? `${request.academicTerm.academicYear} · ${request.academicTerm.season}` : "Term unavailable"}</p>
       <p className="admin-hint">Submitted {new Date(request.submittedAt).toLocaleString(undefined, {
-        year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit",
+        year: "numeric", month: "numeric", day: "numeric", hour: "numeric", hour12: true, minute: "2-digit",
       })}</p>
       <HistorySchedules request={request} />
       {request.submittedByMe && request.status === "OPEN" && request.academicTerm?.id === activeTermId && (

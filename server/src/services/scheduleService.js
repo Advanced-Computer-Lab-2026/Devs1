@@ -326,13 +326,14 @@ const buildWeeklySchedule = async (schedule) => {
       });
     }
 
-    // Tutorial
+    // Advising slot changes assign each component independently. A retained
+    // tutorial must remain visible even if its parent lecture differs.
     if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
       const tutorialGroups = groupsByType.TUTORIAL.filter(
         (g) =>
           groupBelongsToMajor(g, scheduleMajor) &&
           Number(g.groupNumber) === Number(entry.tutorialGroupNumber) &&
-          (g.lectureGroupNumber === undefined ||
+          (schedule.scheduleType === "ADVISING" || g.lectureGroupNumber === undefined ||
             Number(g.lectureGroupNumber) === Number(entry.lectureGroupNumber))
       );
       tutorialGroups.forEach((tutorialGroup) => {
@@ -661,13 +662,14 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     });
   }
 
-  // Add tutorial details
+  // Match the weekly timetable: advising students retain independently
+  // assigned tutorials when only their lecture slot changes.
   if (scheduleEntry.tutorialGroupNumber && groupsByType.TUTORIAL) {
     const tutorialGroups = groupsByType.TUTORIAL.filter(
       (g) =>
         groupBelongsToMajor(g, student.major) &&
         Number(g.groupNumber) === Number(scheduleEntry.tutorialGroupNumber) &&
-        (g.lectureGroupNumber === undefined ||
+        (schedule.scheduleType === "ADVISING" || g.lectureGroupNumber === undefined ||
           Number(g.lectureGroupNumber) === Number(scheduleEntry.lectureGroupNumber))
     );
     tutorialGroups.forEach((tutorialGroup) => {

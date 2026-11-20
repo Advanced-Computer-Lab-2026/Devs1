@@ -1,3 +1,4 @@
+import { formatTime, formatTimestamp } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
@@ -36,12 +37,12 @@ const formatDateTime = (value) => {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString();
+  return formatTimestamp(date);
 };
 
 const formatSlot = (slot) => {
   if (!slot) return "—";
-  return `${slot.day || ""} ${slot.startTime || ""}–${slot.endTime || ""} @ ${slot.room || ""}`.trim();
+  return `Group ${slot.groupNumber} · ${slot.day || ""} ${formatTime(slot.startTime)}–${formatTime(slot.endTime)} @ ${slot.room || ""}`.trim();
 };
 
 export default function MySlotChangeRequestsPage() {
@@ -180,10 +181,15 @@ export default function MySlotChangeRequestsPage() {
                   </div>
                 ) : null}
 
-                {request.responseNote ? (
+                {["APPROVED", "REJECTED"].includes(request.status) ? (
                   <div className="info-block">
-                    <strong>Advisor/Coordinator response</strong>
-                    <p>{request.responseNote}</p>
+                    <strong>{request.status === "APPROVED" ? "Approval response" : "Rejection response"}</strong>
+                    <p>
+                      {request.decidedBy
+                        ? `${request.decidedBy.fullName} (${request.decidedBy.role === "COORDINATOR" ? "Coordinator" : "Advisor"})`
+                        : "Responder details unavailable"}
+                    </p>
+                    <p>{request.responseNote || "No response note."}</p>
                   </div>
                 ) : null}
 
@@ -191,8 +197,11 @@ export default function MySlotChangeRequestsPage() {
                   <p className="admin-hint">Decided {formatDateTime(request.decidedAt)}</p>
                 ) : null}
 
-                {request.withdrawnAt ? (
-                  <p className="admin-hint">Withdrawn {formatDateTime(request.withdrawnAt)}</p>
+                {request.status === "WITHDRAWN" ? (
+                  <div className="info-block">
+                    <strong>Withdrawal details</strong>
+                    <p className="admin-hint">Withdrawn {formatDateTime(request.withdrawnAt)}</p>
+                  </div>
                 ) : null}
 
                 {request.status === "PENDING" && (
@@ -207,7 +216,7 @@ export default function MySlotChangeRequestsPage() {
                         fontSize: "13px",
                         padding: "8px 16px",
                       }}
-                      disabled={withdrawingId === request.id}
+                      disabled={Boolean(withdrawingId)}
                       onClick={() => handleWithdraw(request.id)}
                     >
                       {withdrawingId === request.id ? "Withdrawing..." : "Withdraw request"}

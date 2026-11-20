@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -356,8 +357,8 @@ export default function CourseOfferingDetailPage() {
                 <td>{group.groupNumber}</td>
                 <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "—"}</td>
                 <td>{statusLabel(group.day)}</td>
-                <td>{group.startTime}</td>
-                <td>{group.endTime}</td>
+                <td>{formatTime(group.startTime)}</td>
+                <td>{formatTime(group.endTime)}</td>
                 <td>{group.room}</td>
                 <td>{group.maximumCapacity}</td>
                 <td>{group.assignedStudentCount}</td>

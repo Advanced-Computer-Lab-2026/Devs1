@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { DAYS, SLOT_LABELS, SLOT_TIME_PAIRS, statusLabel } from "./courseOfferingConstants";
 
 export default function StudentWeeklyTimetable({ activities, showEndTimes = false, daysOff = [] }) {
@@ -36,7 +37,7 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
               <tr key={start} role="row">
                 <th scope="row" role="rowheader">
                   {SLOT_LABELS[slot]}
-                  <small>{start}{showEndTimes && <><wbr />–{end}</>}</small>
+                  <small>{formatTime(start)}{showEndTimes && <><wbr />–{formatTime(end)}</>}</small>
                 </th>
                 {DAYS.map((day) => (
                   <td key={day} role="cell" className={offDays.has(day) ? "student-home-day-off" : undefined}>
@@ -61,7 +62,7 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
           <h3>Activities outside standard slots</h3>
           <ul>
             {otherActivities.map((activity, index) => (
-              <li key={index}>{activity.courseCode} · {activity.dayName} · {activity.startTime}–{activity.endTime}</li>
+              <li key={index}>{activity.courseCode} · {activity.dayName} · {formatTime(activity.startTime)}–{formatTime(activity.endTime)}</li>
             ))}
           </ul>
         </div>

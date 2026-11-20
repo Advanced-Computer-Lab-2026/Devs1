@@ -45,7 +45,7 @@ const buildFinancialRecordQuery = async (filters) => {
     const students = await Student.find({ studentId: expression }).select("_id").lean();
     query.$or = [
       { student: { $in: students.map((student) => student._id) } },
-      { transactionReference: expression }, { deferredChargeReference: expression },
+      { paymentRequestId: expression }, { transactionReference: expression }, { deferredChargeReference: expression },
       ...(/^[a-fA-F0-9]{24}$/.test(filters.search) ? [{ extraHoursRequest: filters.search }] : []),
     ];
   }
@@ -67,7 +67,7 @@ const csvCell = (value) => {
 };
 
 const FINANCIAL_RECORD_CSV_HEADERS = [
-  "Record ID", "Student name", "Student ID", "Request ID", "Record type", "Amount (EGP)",
+  "Record ID", "Student name", "Student ID", "Payment Request ID", "Record type", "Amount (EGP)",
   "Settlement option", "Transaction reference", "Deferred-charge reference", "Relevant date (UTC)", "Status",
 ];
 
@@ -77,7 +77,7 @@ const toFinancialRecordCsv = (records) => [
     record.id,
     record.student?.fullName,
     record.student?.studentId,
-    record.requestId,
+    record.paymentRequestId,
     record.recordType,
     Number(record.amount).toFixed(2),
     record.settlementOption,
@@ -121,6 +121,7 @@ const enrichRecords = async (records, includeDetails = false) => {
     const request = related && String(related.student) === String(record.student) ? related : null;
     return {
       id: String(record._id),
+      paymentRequestId: record.paymentRequestId || `EHP-${String(record._id)}`,
       student: student ? { studentId: student.studentId, fullName: student.user?.fullName || "Unavailable",
         ...(includeDetails ? { email: student.user?.email || null, major: student.major } : {}) } : null,
       requestId: String(record.extraHoursRequest),

@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { getSlotChangeRequestDetails, decideSlotChangeRequest, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 import { operationToast } from "../utils/operationToast";
@@ -6,9 +7,9 @@ import SlotComparison from "./SlotComparison";
 
 const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected", WITHDRAWN: "Withdrawn" };
 const DAY_LABEL = (day) => (day ? day.charAt(0) + day.slice(1).toLowerCase() : "");
-const formatDate = (value) => (value ? new Date(value).toLocaleString() : "—");
+const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—");
 const slotText = (slot) => (slot?.day
-  ? `Group ${slot.groupNumber} · ${DAY_LABEL(slot.day)} ${slot.startTime}–${slot.endTime} · Room ${slot.room}`
+  ? `Group ${slot.groupNumber} · ${DAY_LABEL(slot.day)} ${formatTime(slot.startTime)}–${formatTime(slot.endTime)} · Room ${slot.room}`
   : "—");
 
 // Requirement 46: the details of the slot-change request selected from the
@@ -160,7 +161,7 @@ function RequestDetails({ requestId, onClose, onDecided }) {
               ) : null}
               {request.decidedAt ? (
                 <div className="removal-details-wide">
-                  <dt>Decision</dt>
+                  <dt>{request.status === "APPROVED" ? "Approval response" : "Rejection response"}</dt>
                   <dd>
                     <p className="removal-details-text">{request.responseNote || "No response note."}</p>
                     <span className="cell-secondary">
@@ -170,10 +171,12 @@ function RequestDetails({ requestId, onClose, onDecided }) {
                   </dd>
                 </div>
               ) : null}
-              {request.withdrawnAt ? (
+              {request.status === "WITHDRAWN" ? (
                 <div className="removal-details-wide">
-                  <dt>Withdrawn by the student</dt>
-                  <dd>{formatDate(request.withdrawnAt)}</dd>
+                  <dt>Withdrawal details</dt>
+                  <dd>
+                    <span className="cell-secondary">Withdrawn {formatDate(request.withdrawnAt)}</span>
+                  </dd>
                 </div>
               ) : null}
             </dl>

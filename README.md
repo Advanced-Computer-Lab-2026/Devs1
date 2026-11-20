@@ -1,114 +1,199 @@
 # University Schedule Management System
 
-A MERN application for university course registration, standard and advising schedules, student requests, academic planning, notifications, and extra-hours finance. This is the current Sprint 1 and Sprint 2 guide; [READMES1.md](READMES1.md) preserves the Sprint 1 handoff.
+A website that helps a university build and manage student timetables. Staff set up courses and terms, Advisors build schedules for students who need extra help, and students view their timetable, ask for changes and pay for extra credit hours, all in one place.
+
+It was built by **Team Devs1** for the Advanced Computer Lab 2026 course at the GUC. [READMES1.md](READMES1.md) keeps the original Sprint 1 guide.
+
+**Who uses it:**
+
+| User | What they do |
+|---|---|
+| **Administrator** | Sets up terms, courses, course offerings, student accounts, bachelor projects and payment records. |
+| **Coordinator** | Assigns Advisors, creates standard timetables, and approves or rejects student requests. |
+| **Advisor** | Builds draft schedules for their students and sends requests to the Coordinator. |
+| **Advising Student** | A student who needs a personal schedule (for example, someone repeating a course). Reviews their schedule, asks for slot changes and pays for extra hours. |
+| **Normal Student** | A student on a standard timetable. Views it and can swap groups with another student. |
 
 ## Motivation
 
-Scheduling depends on curriculum, term deadlines, group capacity, student status, Advisor decisions, and payments. This system keeps those rules and records together so each role works from the same persisted schedule.
+A student's timetable depends on many things that change separately: term deadlines, which courses they still need, how many seats each group has, and decisions by Advisors and Coordinators. A normal student gets a ready-made timetable, while an advising student needs one built just for them. Doing all of this with spreadsheets and emails is slow and leads to different people holding different copies.
 
-## Build status
+This system keeps everything in one website. Everyone sees the same up-to-date schedule, each person can only do what their role allows, and every change, approval and payment is recorded.
 
-- On 15 November 2026, `npm run lint` and `npm run build` passed in `client/`. Vite reports a main bundle over 500 kB; this is a size warning.
-- The functional-fix work ran focused suites for requirements 1–30, 51–58, 60, 63, 71–72, 73–82, and 85–90. After the latest merge, `testWeek1.js` passed 32/32 and the notification API integration test passed.
-- This is not a claim that all 128 requirements were retested on the current commit. [Historical test records](docs/testing/) include older failures and branch-specific results.
-- MongoDB, email delivery, and Google Calendar OAuth require configuration. `EMAIL_MODE=console` supports local email testing. Payment gateway behavior must be evaluated against the configured local implementation; an external provider charge is not implied.
-- During the 15 November 2026 screenshot capture, `ahmed.hassan@student.guc.edu.eg` could sign in, but `/my/schedule` displayed a permission error. The same page loaded a populated schedule for `mostafa.adel@student.guc.edu.eg`; the Ahmed account/schedule relationship needs investigation.
-- The repository's original project code is licensed under ISC; see [License](#license).
+## Build Status
+
+The project works and is still being improved. These results are from 15 November 2026:
+
+| Check | Result |
+|---|---|
+| Website code check (`npm run lint`) | Passed |
+| Website build (`npm run build`) | Passed, with a warning that the main file is large (about 1 MB) |
+| Server tests for requirements 1–10 | Passed 16 of 16 |
+| Earlier test runs | Week 1 tests passed 32 of 32 and the notification tests passed. These were not rerun for this check. |
+| All 128 requirements, browser tests, Postman | Not all retested on the latest version. Older records are in [docs/testing](docs/testing/). |
+
+**Known issues:**
+
+1. **No real online payment.** Paying by card is only simulated. Students can pay from their in-app wallet or add the cost to their next installment.
+2. **Page does not refresh after a wallet payment.** On the extra-hours page, the history section keeps showing the old status until you reload the page. The payment itself is saved correctly.
+3. **One test account showed an error.** In one check, the schedule page showed a permission error for `ahmed.hassan@student.guc.edu.eg`, while it worked for `mostafa.adel@student.guc.edu.eg`. This still needs to be looked into.
+4. **Some sample data does not fit together.** A few seed scripts create data that blocks some actions (for example, every course is marked mandatory, so none can be removed). The local test environment (see [Installation](#installation)) fixes this for testing.
+5. **Test scripts can write to your real database.** Always point them at a local database (see [Tests](#tests)).
+6. **No single test command.** Tests are separate scripts, not one `npm test`.
+7. **The server address is fixed.** The website always calls `http://localhost:5000`.
+8. **Some features need setup.** Email and Google Calendar only work after you add their settings.
+9. **Browser tests need an extra install.** The Playwright test tool must be installed separately (see [Tests](#tests)).
+10. **Some evidence cannot be fully proven.** The screenshots don't record exactly when or with which account they were taken, and the Postman run has no saved report in the repository.
+11. **"Failed to resolve import sileo" error.** One teammate saw this when starting the website. The fix is in [Installation](#installation).
+
+## Code Style
+
+- **JavaScript everywhere.** The website uses `import`/`export`; the server uses `require`/`module.exports`.
+- **Names:**
+  - Pages, components and database models: `PascalCase` (for example `SlotChangeRequestForm.jsx`).
+  - Functions and variables: `camelCase` (for example `requestedHours`).
+  - Fixed values: `UPPER_SNAKE_CASE` (for example `READY_FOR_STUDENT_REVIEW`). The website shows these as readable text, such as "Ready for Student Review".
+  - Web addresses: lowercase with dashes (for example `/api/slot-change-requests`).
+- **How a request travels on the server:** route → login and role check → input check (Joi) → controller → business rules (service) → database (Mongoose).
+- **Comments** say which requirement the code is for, for example `// Requirement 60: ...`.
+- **Formatting:** two spaces, semicolons, and ESLint before every change.
 
 ## Screenshots
 
-These screenshots were captured from the running application on 15 November 2026 with seeded test accounts. They show the current interface and persisted data across the main roles.
+Screens from the website for each role. They show what the pages look like; they are not proof that every feature passed a test.
 
 | Screen | Image |
 |---|---|
-| Login | ![Current login page](docs/screenshots/current-login.png) |
-| Administrator home: academic, bachelor, student and schedule management | ![Current administrator home](docs/screenshots/current-administrator-home.png) |
-| Course catalogue | ![Current course catalogue](docs/screenshots/current-course-catalogue.png) |
-| Course offerings and term filters | ![Current course offerings](docs/screenshots/current-course-offerings.png) |
-| New offering with instructors and publication status | ![Current course offering form](docs/screenshots/current-course-offering-form.png) |
-| Student directory with advising workflow states | ![Current administrator student directory](docs/screenshots/current-student-directory.png) |
-| Coordinator pending work and blocking steps | ![Current coordinator pending work](docs/screenshots/current-coordinator-pending-work.png) |
-| Advisor home with advising and graduation-plan summaries | ![Current advisor home](docs/screenshots/current-advisor-home.png) |
-| Advisor student detail and schedule status | ![Current advisor student detail](docs/screenshots/current-advisor-student-detail.png) |
-| Student home: schedule, academic progress and payments | ![Current student home](docs/screenshots/current-student-home.png) |
-| Registered courses and weekly schedule | ![Current student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
+| Login | ![Login page](docs/screenshots/current-login.png) |
+| Administrator home | ![Administrator home](docs/screenshots/current-administrator-home.png) |
+| Course catalogue | ![Course catalogue](docs/screenshots/current-course-catalogue.png) |
+| Course offerings | ![Course offerings](docs/screenshots/current-course-offerings.png) |
+| Creating a course offering | ![Course offering form](docs/screenshots/current-course-offering-form.png) |
+| Student list | ![Student directory](docs/screenshots/current-student-directory.png) |
+| Coordinator's pending work | ![Coordinator pending work](docs/screenshots/current-coordinator-pending-work.png) |
+| Advisor home | ![Advisor home](docs/screenshots/current-advisor-home.png) |
+| Advisor viewing a student | ![Advisor student detail](docs/screenshots/current-advisor-student-detail.png) |
+| Student home | ![Student home](docs/screenshots/current-student-home.png) |
+| Student weekly timetable (top part) | ![Student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
 
-For additional workflow evidence, see the [completed whole-schedule swap](docs/testing/week1-screenshots/37-completed.png), [extra-hours request](docs/testing/week1-screenshots/83-request.png), [older mobile Advisor view](docs/screenshots/advisor-home-mobile.png), and [other historical captures](docs/testing/week1-screenshots/). The historical `87-missing-decision-actions.png` depicts an old defect, not the current approval UI.
+More: [completed swap](docs/testing/week1-screenshots/37-completed.png), [extra-hours request](docs/testing/week1-screenshots/83-request.png), [Advisor on mobile](docs/screenshots/advisor-home-mobile.png), and [older screenshots](docs/testing/week1-screenshots/).
 
-## Technology and code style
+## Tech/Framework Used
 
-| Layer | Stack |
+Built with the **MERN** stack: **M**ongoDB, **E**xpress, **R**eact and **N**ode.js.
+
+| Part | Tools |
 |---|---|
-| Client | React 19, React Router 7, Vite 8, Axios, CSS, ESLint |
-| Server | Node.js, Express 5, JWT, bcryptjs, Joi, PDFKit, Nodemailer/Resend |
-| Data | MongoDB, Mongoose 9 |
-| Tests | Node requirement suites, Supertest, `mongodb-memory-server`, Playwright/Chromium |
+| Website (frontend) | [React](https://react.dev/) for the pages, [React Router](https://reactrouter.com/) for navigation, [Axios](https://axios-http.com/) to talk to the server, [Sileo](https://www.npmjs.com/package/sileo) for pop-up messages, [Vite](https://vite.dev/) to run and build it, [ESLint](https://eslint.org/) for code checks |
+| Server (backend) | [Node.js](https://nodejs.org/) and [Express](https://expressjs.com/), [Joi](https://joi.dev/) to check input, JWT for login, [bcryptjs](https://github.com/dcodeIO/bcrypt.js) for passwords, [PDFKit](https://pdfkit.org/) for PDFs, [Nodemailer](https://nodemailer.com/) for email, Google Calendar |
+| Database | [MongoDB](https://www.mongodb.com/) with [Mongoose](https://mongoosejs.com/) |
+| Testing | Node test scripts, [Supertest](https://github.com/ladjs/supertest), [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server), [Playwright](https://playwright.dev/), Postman/Newman |
 
-Client code uses ES modules and server code uses CommonJS. Components and models use PascalCase; functions and fields use camelCase; constants generally use UPPER_SNAKE_CASE. API paths use lowercase kebab-case. Joi checks incoming requests, services enforce business rules, and Mongoose validates persisted data. Follow neighboring files' formatting and run ESLint before contributing.
+**Where things are:**
+
+```text
+client/   The website (React)
+server/   The API and database code (Node + Express)
+tests/    Browser tests (Playwright)
+docs/     Requirements, guides and screenshots
+```
 
 ## Features
 
-### Accounts, directories, and terms (requirements 1–17)
+**Accounts and setup**
+- Sign in with a GUC email, reset a forgotten password, and see notifications.
+- Administrators manage terms, courses (including CSV import), course offerings and student accounts.
+- Coordinators add Advisors and assign them to students.
 
-- GUC-email login, one-time-password reset, logout, role-specific profiles, and in-app notification reading and mark-as-read. Protected requests recheck the persisted account status.
-- Coordinator/Administrator student directory with ID, name and email search; type, Advisor, major, semester, standing, workflow, blocking-step, and account-status filters; student details; Administrator account activation/deactivation.
-- Coordinator Advisor add/remove by GUC email and assignment/reassignment to advising students. The Advisor receives membership email, and the student sees the assigned Advisor's name and email.
-- Administrator academic-term creation and editing, including registration and advising dates.
+**Timetables**
+- Coordinators create standard timetables and put normal students into groups.
+- Students see their weekly timetable and can download or print it.
+- Normal students can swap their whole group with another student.
 
-### Catalogue, offerings, and standard schedules (18–34, 128)
+**Advising**
+- Advisors see each student's grades, remaining courses and how many hours they may take.
+- Advisors build a draft schedule, choose groups for each course, and send it to the student for review.
+- Students can ask to change one lecture, tutorial or lab slot, and the Advisor or Coordinator approves or rejects it.
+- Students can share their scheduling preferences before the deadline.
+- Eligible students can take the **bachelor project** in Winter or Spring, with up to four extra courses (at most two core and two humanities).
+- Advisors can ask to remove a mandatory course; the Coordinator decides.
 
-- Administrator course create/view/update/delete, prerequisites, and multi-course CSV import. Courses record credit and component hours, major, semester, and offering seasons.
-- Administrator offering create/view/update/delete, including individual slots, copy from an earlier Winter/Spring/Summer term, and publish/unpublish. Lecture, tutorial and lab groups include instructors, cohort eligibility, weekly meetings, rooms, assigned counts, capacity, and structural/clash checks. Referenced offerings are protected from deletion.
-- Coordinator standard-schedule template creation and editing by major, semester, and study group; normal-student group assignment/reassignment.
-- Authorized current weekly schedule with course code/name and lecture, tutorial and lab times/locations; students see each registered course's credit hours, the total, and its assigned component details. Normal students see eligible destination group numbers and their complete weekly schedules for swaps.
+**Extra hours and payments**
+- Advisors ask for extra credit hours; the Coordinator approves or rejects.
+- Students see the cost and pay from their wallet, or add it to their next installment.
+- Staff can search payment records and export them.
 
-### Swaps and slot changes (35–49)
+**Planning and tracking**
+- Advisors write graduation plans and can request an exit exam; the Coordinator decides.
+- Students can connect Google Calendar.
+- The Coordinator has a dashboard of all pending work, and every schedule change is recorded.
 
-- Normal students submit one or more desired swap groups, see eligible anonymous open requests, complete an atomic whole-schedule swap, review submitted/completed history, and withdraw their own open requests before the deadline.
-- Advising students request one lecture/tutorial/lab slot change in a completed, unprocessed schedule with an optional note, inspect its status and staff response, or withdraw while pending. Advisors/Coordinators list, search by student ID/name or course code, filter by status/Advisor/course/submission date, open details, and compare requests against live alternatives, remaining seats, and clashes before approving or rejecting with a response note.
-- Students download or print their processed schedule.
+The full list of all 128 requirements is in [docs/functional-requirements.md](docs/functional-requirements.md).
 
-### Advising information and draft construction (50–82)
+## Code Examples
 
-- Advisors list/search/filter all advising students and open details. Students and authorized staff view completed/current/remaining courses, attended-year transcript sections and PDF, advising reason, calculated allowance, schedule status, and bachelor-project eligibility.
-- Advising students submit/update ranked scheduling preferences before the deadline; staff can read them while building a draft but cannot write them for the student.
-- Staff inspect failed/unattended mandatory candidates, open drafts, select mandatory and eligible non-mandatory courses, and see selected/allowed/extra/remaining hours. Advisors can request mandatory-course removal with a reason; Coordinators list, search by student ID/course/Advisor, filter by Advisor/status/date, inspect details, and approve or reject with a note. Staff can remove non-mandatory selections. Bachelor-project placement follows eligibility and Winter/Spring rules.
-- Staff save incomplete drafts, inspect published course groups and capacity, assign/change/remove individual slots, preview readiness issues, mark a complete draft Ready for Student Review, process it, or reopen a processed schedule with a reason. Student visibility follows the schedule state.
+**1. Only certain roles may use a page** (`server/src/middleware/roleMiddleware.js`). If you are not signed in you get error 401; if your role is not allowed you get 403.
 
-### Extra hours and financial records (83–102)
+```js
+const requireRole = (...allowedRoles) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "Authentication required." });
+    }
 
-- Advisors request itemized extra credit hours and can withdraw a request before Coordinator approval. Coordinators list, search by student ID, filter by requesting Advisor, decision, settlement option and settlement status, open details, and approve or reject with a note; approval rechecks current eligibility.
-- Advising students view approved courses, hours, per-hour prices, subtotals and total cost, plus their wallet and transactions. They choose immediate wallet/gateway payment or confirm the next-installment charge, can retry a failed/cancelled gateway attempt, view/download a paid receipt or deferred confirmation, and inspect request decisions, settlement options/statuses, payment, and deferred-charge history.
-- Coordinators/Administrators list, search financial records by student ID/request ID/transaction or deferred reference, filter by date/settlement option/status, open details, and export the filtered list. Eligible cancelled requests can trigger a paid-charge refund or cancellation of an unpaid deferred charge.
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        message: `Access denied. Requires one of the following roles: ${allowedRoles.join(", ")}.`,
+      });
+    }
 
-### Graduation, calendar, and operations (103–127)
-
-- Advisors create, edit, delete, privately save, and submit graduation plans that place remaining courses across future Winter/Spring/Summer terms. They can request an exit exam when exactly one failed course remains and it cannot be repeated before graduation.
-- Coordinators decide exit-exam requests and submitted graduation plans with response notes; staff list plan statuses, while Coordinators search by student ID or Advisor name/email and filter by status, Advisor, and date. Students see accepted plans and the status/Coordinator response for exit-exam requests.
-- Students can connect Google Calendar using OAuth and synchronize a processed schedule when integration credentials are configured.
-- Students receive relevant open/completed swap, schedule review/processing/reopening, slot-change decision, extra-hours decision/payment/deferment/refund, graduation, and exit-exam notifications. Advisors receive assignment and assigned-student slot-request submission/withdrawal notices. Coordinators receive graduation, exit-exam, mandatory-removal, extra-hours, and financial-reversal action notices. Warning email after two consecutive probation semesters and pre-deadline reminders for open assigned schedules are scheduled services.
-- Coordinator pending-work dashboard groups each student's workflow/blocking step and waiting requests by student type, request type, and Advisor. Schedule processing/reopening actions are recorded automatically; Coordinators/Administrators can filter that history by action/date, search by student ID or staff name/email, and export it. Filtered extra-hours financial records are exportable.
-
-The [functional requirements](docs/functional-requirements.md) define the full acceptance criteria. The [requirement-by-requirement README audit](docs/readme-functional-coverage-audit.md) maps all 128 actions to these sections. Documentation coverage and code presence are distinct from a passing functional test.
-
-## Project structure
-
-```text
-client/src/api/       Axios clients
-client/src/context/   Authentication state
-client/src/pages/     Role pages and styles
-server/src/routes/    Express endpoints
-server/src/validators/ Joi schemas
-server/src/services/  Business rules and integrations
-server/src/models/    Mongoose schemas
-server/scripts/       Seeds, migrations, requirement tests
-tests/                Playwright browser tests
-docs/                 Requirements, guides, screenshots, evidence
+    next();
+  };
+};
 ```
 
-## Installation and use
+**2. Each route checks login, role and input before doing anything** (`server/src/routes/courseOfferingRoutes.js`):
 
-Prerequisites: Node.js 20.19+ or 22.12+, npm, MongoDB locally or Atlas, and Chromium for browser tests. These Node versions satisfy the installed Vite 8 engine requirement. Review [the environment template](server/.env.example) for all settings.
+```js
+router.post("/", authMiddleware, administratorOnly, validateCreateOffering, create);
+```
+
+**3. Bachelor project course limits** (`server/src/services/bachelorProjectService.js`):
+
+```js
+const COMPANION_LIMITS = { maxCourses: 4, maxCore: 2, maxHumanities: 2 };
+```
+
+**4. Turning a class time like "08:15" into minutes, to find clashes** (`server/src/utils/timetable.js`):
+
+```js
+const timeToMinutes = (time) => {
+  const match = String(time || "").match(/^(\d{2}):(\d{2})$/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+```
+
+**5. The website sends the login token with every request** (`client/src/api/axios.js`):
+
+```js
+const api = axios.create({
+  baseURL: "http://localhost:5000",
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("gucToken");
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+```
+
+## Installation
+
+**You need:** [Node.js](https://nodejs.org/) 20.19 or newer, and MongoDB (on your computer or on Atlas).
+
+**1. Download the project and start the server**
 
 ```powershell
 git clone https://github.com/Advanced-Computer-Lab-2026/Devs1.git
@@ -117,81 +202,78 @@ npm install
 Copy-Item .env.example .env
 ```
 
-Set `MONGODB_URI`, `JWT_SECRET`, and `PORT` in `server/.env`. Use `EMAIL_MODE=console` for local email. Calendar support additionally needs `CLIENT_ORIGIN`, Google OAuth client ID/secret and callback URI, and a stable `CALENDAR_TOKEN_ENCRYPTION_KEY`. Never commit credentials. Start the API with `npm start` from `server/`. In a second terminal:
+Open `server/.env` and fill in at least `MONGODB_URI` (your database), `JWT_SECRET` (any long secret text) and `PORT` (5000). Set `EMAIL_MODE=console` to print emails instead of sending them. Never upload your `.env` file. Then run:
 
 ```powershell
-cd ../client
-npm install
+npm start
+```
+
+The server only starts once it can reach the database.
+
+**2. Start the website** (in a second terminal, from the `Devs1` folder)
+
+```powershell
+cd client
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173`; the API defaults to port 5000. The Axios base URL lives in `client/src/api/axios.js`. Inspect seed scripts in `server/scripts/seeds/` before running them; do not seed a shared database without approval. After login, navigate through the role dashboard. Available actions depend on role, term deadline, and persisted workflow state.
+Open http://localhost:5173.
 
-## API reference
+If you see `Failed to resolve import "sileo"`, stop the website, make sure you are in the `client` folder, run `npm ci` again, then `npm run dev`.
 
-Protected endpoints generally require `Authorization: Bearer <JWT>`. Roles and Joi schemas further constrain requests. These representative routes are mounted in [server/src/routes/index.js](server/src/routes/index.js).
+**3. Add sample data (optional)**
 
-| Method | Endpoint | Purpose |
+These scripts fill the database in `MONGODB_URI` with sample data. Run them in this order, and only on your own database:
+
+```powershell
+cd server
+node scripts/seeds/seedAcademicTerms.js
+node scripts/seeds/seedCourses.js
+node scripts/seeds/seedDatabase.js
+node scripts/seeds/seedTranscripts.js
+node scripts/seeds/seedBachelorProjects.js
+node scripts/seeds/seedAdvisingData.js
+node scripts/seeds/seedScheduleCalendarData.js
+```
+
+**Easiest way to try it: the local test environment.** One command starts a temporary database on your computer, fills it with test data and starts the server. Nothing touches a shared database, and stopping it throws the data away. The first run downloads MongoDB, so it needs internet once:
+
+```powershell
+cd server
+node scripts/tests/serveAdvisingLocal.js
+```
+
+Then start the website as in step 2. Every test account's password is `Test1234!`. Accounts and step-by-step walkthroughs are in the [local test guide](docs/testing/advising-local-test-guide.md).
+
+## API Reference
+
+The website talks to the server through these addresses. Most need you to be signed in: send the token from login as `Authorization: Bearer <token>`. Errors come back as JSON with a `message`. All routes are listed in [server/src/routes/index.js](server/src/routes/index.js). The main ones:
+
+| Method | Address | What it does |
 |---|---|---|
-| POST | `/api/auth/login` | Obtain JWT |
-| GET | `/api/profile/me` | Signed-in profile |
-| GET | `/api/catalogue/courses` | Browse catalogue |
+| POST | `/api/auth/login` | Sign in and get a token |
+| GET | `/api/profile/me` | Your profile |
+| GET | `/api/catalogue/courses` | List courses |
 | GET | `/api/academic-terms` | List terms |
-| POST | `/api/courses` | Administrator creates course |
-| POST | `/api/course-offerings` | Administrator creates offering |
-| GET | `/api/standard-schedules` | Browse templates |
-| GET | `/api/schedules/me/current` | Student schedule |
-| GET | `/api/advising-students/me/academic-history` | Student history |
-| GET | `/api/advising-students/me/wallet` | Wallet and transactions |
-| GET | `/api/coordinator/extra-hours-requests` | Coordinator request list |
-| GET | `/api/financial-records` | Staff financial records |
-| GET | `/api/financial-records/export.csv` | Financial CSV |
-| GET | `/api/notifications` | Own notifications |
-| POST | `/api/calendar/google/authorize` | Start Google connection |
-| GET | `/api/schedule-activities` | Staff activity history |
-
-Example: `GET /api/profile/me` with `Authorization: Bearer <JWT_FROM_LOGIN>`.
-
-## Code examples
-
-Short excerpts from the repository:
-
-1. Route mounting, `server/src/routes/index.js`:
-   ```js
-   apiRoutes.forEach(([path, router]) => app.use(path, router));
-   ```
-2. Route validation, `server/src/routes/courseOfferingRoutes.js`:
-   ```js
-   router.post("/", authMiddleware, administratorOnly, validateCreateOffering, create);
-   ```
-3. Active-account enforcement, `server/src/middleware/authMiddleware.js`:
-   ```js
-   if (user.accountStatus !== "ACTIVE") {
-     return res.status(403).json({ message: "Account is inactive." });
-   }
-   ```
-4. Prerequisite uniqueness, `server/src/services/courseService.js`:
-   ```js
-   if (new Set(ids).size !== ids.length) {
-     const error = new Error("A course cannot list the same prerequisite more than once.");
-     error.statusCode = 400;
-     throw error;
-   }
-   ```
-5. Referenced offering protection, `server/src/services/courseOfferingService.js`:
-   ```js
-   const linkedTemplates = await StandardScheduleTemplate.countDocuments({
-     "courses.courseOffering": offering._id,
-   });
-   ```
-6. Student-only preference write, `server/src/services/schedulingPreferenceService.js`:
-   ```js
-   if (viewer?.role !== "STUDENT") {
-     throw httpError(403, "Only advising students can submit their own scheduling preferences.");
-   }
-   ```
+| POST | `/api/courses` | Add a course (Administrator) |
+| POST | `/api/course-offerings` | Add a course offering (Administrator) |
+| GET | `/api/schedules/me/current` | Your timetable |
+| GET | `/api/advising-students/me/wallet` | Your wallet and payments |
+| POST | `/api/advising-students/:studentId/draft-schedule/bachelor-project` | Add the bachelor project (Advisor/Coordinator) |
+| POST | `/api/advising-students/:studentId/schedule/process` | Finalise a schedule (Advisor/Coordinator) |
+| POST | `/api/advising-students/me/extra-hours-requests/:requestId/payment` | Pay for approved extra hours (Student) |
+| GET | `/api/coordinator/extra-hours-requests` | Extra-hours requests (Coordinator) |
+| GET | `/api/coordinator/pending-work` | Coordinator dashboard |
+| PATCH | `/api/slot-change-requests/:requestId/decide` | Approve or reject a slot change (Advisor/Coordinator) |
+| GET | `/api/financial-records` | Payment records (staff) |
+| GET | `/api/notifications` | Your notifications |
 
 ## Tests
+
+There are four kinds of tests.
+
+**1. Code checks for the website**
 
 ```powershell
 cd client
@@ -199,79 +281,106 @@ npm run lint
 npm run build
 ```
 
-From `server/`, focused API/database tests include:
+**2. Server tests.** Each script checks one group of requirements, including wrong inputs and users without permission. Run them from `server/`:
 
 ```powershell
 node scripts/tests/testRequirements1To10.js
 node scripts/tests/testRequirements11To20.js
 node scripts/tests/testRequirements21To30.js
-node scripts/tests/testRequirements51To58.js
-node scripts/tests/testRequirements73To80.js
-node scripts/tests/testSuiteReq81_82.js
 node scripts/tests/testWeek1.js
 node scripts/tests/testNotificationApiIntegration.js
 ```
 
-For browser tests, start both servers, then run `npx playwright test --config=playwright.config.js` from the root. The suite covers login, role journeys, and swaps. Backend cases cover valid and invalid requests, authorization, stale state, concurrency, and rollback. See the [test matrix](docs/testing/week1-test-matrix.md) and [manual guide](docs/testing/week1-manual-test-guide.md). Historical screenshots and result JSON must be read with their capture date and branch.
+Some examples of what they check:
 
-These are executable Node/Supertest API and database integration tests. Five representative cases are:
+| What is tested | Expected result | Result |
+|---|---|---|
+| A deactivated account cannot use the system | Request refused | Passed |
+| A course cannot list the same prerequisite twice | Request refused | Passed |
+| A course offering in use cannot be deleted | Request refused, nothing deleted | Passed |
+| If a swap fails halfway, neither student's schedule changes | Both schedules unchanged | Passed (32/32 run) |
+| An old graduation-plan approval cannot go through after the plan was withdrawn | Request refused | Passed (32/32 run) |
 
-| Case | Script | Expected result | Recorded result |
-|---|---|---|---|
-| Inactive account cannot use a valid token | `testRequirements1To10.js` | Protected request denied | Passed in focused suite |
-| Duplicate or nonexistent prerequisite rejected | `testRequirements11To20.js` | 400; no invalid course reference | Passed in focused suite |
-| Referenced offering cannot be deleted | `testRequirements21To30.js` | Rejection; template and offering remain | Passed in focused suite |
-| Swap write failure rolls back both schedules | `testWeek1.js` | Neither schedule partly changes | Passed in 32/32 run |
-| Withdrawn graduation plan blocks stale 34-hour approval | `testWeek1.js` | 409; request remains pending | Passed in 32/32 run |
-
-The linked Week 1 matrix includes historical failures from an earlier run; the 32/32 result refers to the later isolated `testWeek1.js` execution after fixes.
-
-### Postman API checks
-
-Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.json) into Postman, or run it with Newman. Set `testEmail` and `testPassword` as runtime environment variables for an active test account. The collection stores no password or token in the repository and only reads data or sends requests expected to be rejected. Example, with credentials supplied from your local shell environment:
+The `testSuiteReq*.js` scripts (for example `testSuiteReq60.js`) must use a **local** database, never the shared one. With the local test environment running:
 
 ```powershell
-npx newman run docs/testing/sprint2-readme.postman_collection.json --env-var "testEmail=$env:TEST_EMAIL" --env-var "testPassword=$env:TEST_PASSWORD"
+cd server
+$env:TEST_MONGODB_URI = "mongodb://127.0.0.1:27999/?replicaSet=testset"
+$env:MONGODB_URI = $env:TEST_MONGODB_URI
+node scripts/tests/testSuiteReq60.js
 ```
 
-The collection was executed against `http://localhost:5000` on 15 November 2026 with an active Administrator test account. **7 requests, 7 assertions, 0 failures:**
+More details: [test matrix](docs/testing/week1-test-matrix.md) and [manual test guide](docs/testing/week1-manual-test-guide.md).
 
-| Postman request | Expected | Actual |
+**3. Browser tests (Playwright).** These open a real browser window and click through the website, using the sample accounts. Start the server and website, then from the `Devs1` folder:
+
+```powershell
+npm install --no-save --package-lock=false @playwright/test@1.62.1
+npx playwright install chromium
+npx playwright test --config=playwright.config.js
+```
+
+The 12 tests are in `tests/ui-smoke.spec.js` (login and navigation), `tests/sprint1-ui.spec.js` (eight journeys across all roles) and `tests/whole-schedule-swap.spec.js` (the group swap).
+
+**4. Postman checks.** Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.json) and set `testEmail` and `testPassword` for a test account. A run on 15 November 2026 was reported with these results (no saved report is in the repository, so rerun it and keep the report before submitting):
+
+| Request | Expected | Reported |
 |---|---|---|
-| Login with active account | 200 and JWT | 200, passed |
-| Authenticated profile | 200 and JSON profile | 200, passed |
-| Course catalogue | 200 and JSON result | 200, passed |
-| Own notifications | 200 and JSON result | 200, passed |
-| Anonymous profile access | 401 | 401, passed |
-| Malformed notification ID | 400 | 400, passed |
-| Invalid login payload | 400 | 400, passed |
+| Sign in | 200 and a token | 200, passed |
+| Get profile | 200 | 200, passed |
+| List courses | 200 | 200, passed |
+| Get notifications | 200 | 200, passed |
+| Get profile without signing in | 401 | 401, passed |
+| Bad notification ID | 400 | 400, passed |
+| Sign in with bad data | 400 | 400, passed |
 
-This is API smoke evidence, not a full acceptance test for every requirement. Newman was invoked through `npx`; the same collection can be run in the Postman VS Code extension.
+## How to Use?
 
-## Contributing
+1. Start the server and website (see [Installation](#installation)) and open http://localhost:5173.
+2. Sign in. In the local test environment every password is `Test1234!`.
+3. You will see the home page for your role:
+   - **Administrator** (`administrator@guc.edu.eg`): set up terms, courses, course offerings and students.
+   - **Coordinator** (`coordinator@guc.edu.eg`): create standard timetables, assign Advisors, and approve or reject requests.
+   - **Advisor** (`ahmed.advisor@guc.edu.eg`): open a student under **Advising students**, build their draft schedule, then send it to the student for review.
+   - **Advising Student** (`mostafa.adel@student.guc.edu.eg`): review your schedule, ask for a slot change, and pay for approved extra hours.
+   - **Normal Student**: view your timetable and request a group swap.
+4. Sign out from the profile menu.
 
-Create a branch, follow `AGENTS.md`, keep the change focused, add relevant success and failure tests, run lint/build and affected suites, and open a pull request with results and known limitations. Do not commit `.env`, credentials, private student data, or generated dependencies.
+Step-by-step walkthroughs: [local test guide](docs/testing/advising-local-test-guide.md).
+
+## Contribute
+
+Help is welcome. The [known issues](#build-status) are a good place to start.
+
+1. Make a new branch from `main`.
+2. Keep each change small and about one requirement or fix.
+3. Add tests for both the working case and the error cases.
+4. Run the code checks and tests on a local database.
+5. Open a pull request into `main` with your test results (and screenshots for screen changes).
+
+Never upload `.env` files, passwords or real student data.
 
 ## Credits
 
-The university requirements and [MET/DMET curriculum](docs/met-and-dmet-curriculum.md) inform the business rules. Frameworks and libraries are listed above. The README structure follows [Great Learning's README guide](https://www.mygreatlearning.com/blog/readme-file/). The team should add any individual authors and further external references before submission; none are inferred here.
+- **Team Devs1**, Advanced Computer Lab 2026, GUC.
+- The project code was written with the help of AI tools.
+- The [MET/DMET curriculum](docs/met-and-dmet-curriculum.md) and the university requirements define the rules.
+- Learning resource: [YouTube playlist](https://youtube.com/playlist?list=PL4cUxeGkcC9iJ_KkrkBZWZRHVwnzLIoUE).
+- Official guides we used: [React](https://react.dev/learn), [React Router](https://reactrouter.com/home), [Vite](https://vite.dev/guide/), [Axios](https://axios-http.com/docs/intro), [Express](https://expressjs.com/en/guide/routing.html), [Mongoose](https://mongoosejs.com/docs/guide.html), [MongoDB](https://www.mongodb.com/docs/), [Joi](https://joi.dev/api/), [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken#readme), [PDFKit](https://pdfkit.org/docs/getting_started.html), [Google Calendar API](https://developers.google.com/calendar/api/guides/overview), [Playwright](https://playwright.dev/docs/intro), [mongodb-memory-server](https://typegoose.github.io/mongodb-memory-server/) and [Newman](https://learning.postman.com/docs/collections/using-newman-cli/command-line-integration-with-newman/).
+
+**Before submitting:** add each team member's name and the AI tools used.
 
 ## License
 
-The repository's original project code is licensed under the [ISC License](LICENSE), consistent with the existing `server/package.json` declaration. The copyright notice names the Devs1 contributors. Third-party dependencies, assets, and bundled tools remain under their own licenses; this project license does not replace their notices.
+Our own code is under the [ISC License](LICENSE). The libraries we use keep their own licenses:
 
-Installed direct dependencies have their own licenses. Representative licenses were checked against installed package metadata and the linked upstream project records:
+| Library | License |
+|---|---|
+| React, React Router, Axios, Vite, Express, Mongoose | MIT |
+| jsonwebtoken, PDFKit, cors, Supertest, mongodb-memory-server | MIT |
+| Nodemailer | MIT-0 |
+| Joi, bcryptjs | BSD-3-Clause |
+| dotenv | BSD-2-Clause |
+| Playwright | Apache-2.0 |
 
-| Dependency | License | Upstream evidence |
-|---|---|---|
-| React | MIT | [React package](https://github.com/facebook/react/blob/main/packages/react/package.json) |
-| React Router | MIT | [React Router package](https://github.com/remix-run/react-router/blob/main/packages/react-router/package.json) |
-| Axios | MIT | [Axios package](https://github.com/axios/axios/blob/v1.x/package.json) |
-| Vite | MIT | [Vite license](https://github.com/vitejs/vite/blob/main/packages/vite/LICENSE.md) |
-| Express | MIT | [Express package](https://github.com/expressjs/express/blob/master/package.json) |
-| Mongoose | MIT | [Mongoose project](https://github.com/Automattic/mongoose) |
-| Joi | BSD-3-Clause | [Joi package](https://github.com/hapijs/joi/blob/master/package.json) |
-| bcryptjs | BSD-3-Clause | [bcrypt.js license](https://github.com/dcodeio/bcrypt.js/blob/main/LICENSE) |
-| Nodemailer | MIT-0 | [Nodemailer package](https://github.com/nodemailer/nodemailer/blob/master/package.json) |
-
-This table describes dependency licenses only. Retain their notices when redistributing applicable code or bundles; the bundled Unslop skill also carries its own license.
+The project does not use Stripe or any paid payment service.

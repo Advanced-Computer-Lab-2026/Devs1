@@ -12,9 +12,14 @@ const {
 } = require("../../src/validators/slotChangeValidator");
 const Student = require("../../src/models/Student");
 const SlotChangeRequest = require("../../src/models/SlotChangeRequest");
+const AdvisorAssignment = require("../../src/models/AdvisorAssignment");
+const Course = require("../../src/models/Course");
 
 const originalStudentFindOne = Student.findOne;
 const originalSlotFindById = SlotChangeRequest.findById;
+const originalStudentFindById = Student.findById;
+const originalAssignmentFindOne = AdvisorAssignment.findOne;
+const originalCourseFindById = Course.findById;
 
 (async () => {
   console.log("=== REQUIREMENT 42: WITHDRAW PENDING SLOT-CHANGE REQUEST ===\n");
@@ -85,6 +90,11 @@ const originalSlotFindById = SlotChangeRequest.findById;
       const match = mockRequests[String(id)];
       return match || null;
     };
+    // This unit fixture has no assigned Advisor. Complete the notification
+    // lookup chain so a passing withdrawal does not hide a mock error.
+    AdvisorAssignment.findOne = () => ({ populate: async () => null });
+    Student.findById = () => ({ select: () => ({ populate: () => ({ lean: async () => null }) }) });
+    Course.findById = () => ({ select: () => ({ lean: async () => null }) });
 
     // 1. Positive Test: Advising student withdraws PENDING request
     const positiveResult = await withdrawSlotChangeRequest(
@@ -281,5 +291,8 @@ const originalSlotFindById = SlotChangeRequest.findById;
   } finally {
     Student.findOne = originalStudentFindOne;
     SlotChangeRequest.findById = originalSlotFindById;
+    Student.findById = originalStudentFindById;
+    AdvisorAssignment.findOne = originalAssignmentFindOne;
+    Course.findById = originalCourseFindById;
   }
 })();

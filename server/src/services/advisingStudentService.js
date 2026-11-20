@@ -1083,6 +1083,15 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
   const selectedById = new Map(selectedCourses.map((course) => [String(course._id), course]));
   const mandatoryCourseIds = new Set(getMandatoryCourseCandidates(context.records, context.removals, context.term)
     .candidates.map((course) => course.courseId));
+  const [openExtraHoursRequests, approvals] = await Promise.all([
+    getOpenExtraHoursRequests(readContext),
+    readContext.student.currentSemester >= 3 &&
+      !calculateCreditHourAllowance(readContext.student, readContext.records).probation
+      ? loadValidatedExtraHoursApprovals(readContext)
+      : [],
+  ]);
+  const creditHourSummary = await getDraftCreditHourSummary(context, selectedCourses, approvals);
+  const extraHours = await getExtraHoursEligibility(readContext, openExtraHoursRequests);
   return {
     ...result,
     selectedCourses: selectedEntries.flatMap((entry) => {
@@ -1099,8 +1108,8 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
     }),
     mandatoryCourses: buildMandatoryCourseSelection(readContext),
     selection: courseSelectionSummary(readContext),
-    creditHourSummary: await getDraftCreditHourSummary(context, selectedCourses),
-    extraHours: await getExtraHoursEligibility(readContext),
+    creditHourSummary,
+    extraHours,
     bachelorProject: await getBachelorProjectSummary(readContext, selectedCourses),
     bachelorOfferings: await listDraftBachelorOfferings(readContext),
   };
@@ -1247,7 +1256,14 @@ const getApprovedExtraHoursCourseIds = async (studentId, academicTermId, session
   ));
 };
 
-const extraHoursChoices = (context, approvedCourseIds = new Set()) => {
+const getOpenExtraHoursRequests = (context) => ExtraHoursRequest.find({
+  student: context.student._id,
+  academicTerm: context.term._id,
+  requestStatus: "OPEN",
+  decisionStatus: { $in: ["PENDING", "APPROVED"] },
+}).select("decisionStatus settlementStatus requestedItems.course").lean();
+
+const extraHoursChoices = (context, reservedCourseIds = new Set()) => {
   const selectedIds = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
   const currentRecordIds = new Set(context.records
     .filter((record) => record.status === "CURRENT" && record.course)
@@ -1259,7 +1275,7 @@ const extraHoursChoices = (context, approvedCourseIds = new Set()) => {
   ].map((course) => course.courseId));
   const choices = new Map();
   for (const course of buildEligibleAdvisingCourses(context).courses) {
-    if (selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) || approvedCourseIds.has(course.courseId) ||
+    if (selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) || reservedCourseIds.has(course.courseId) ||
         !Number.isInteger(course.creditHours) ||
         course.creditHours < 1 || course.creditHours > 8) continue;
     choices.set(course.courseId, {
@@ -1274,7 +1290,8 @@ const extraHoursChoices = (context, approvedCourseIds = new Set()) => {
 
   for (const course of mandatoryCourses.candidates) {
     const offering = mandatoryCourseOffering(context, course);
-    if (!offering || selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId)) continue;
+    if (!offering || selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) ||
+        reservedCourseIds.has(course.courseId)) continue;
     if (bachelorProjectTakenInTerm(context.schedule, context.term) && !bachelorCompanionCategory(offering.course)) continue;
     if (!Number.isInteger(offering.course.creditHours) || offering.course.creditHours < 1 ||
         offering.course.creditHours > 8) continue;
@@ -1290,7 +1307,7 @@ const extraHoursChoices = (context, approvedCourseIds = new Set()) => {
   return [...choices.values()].sort((a, b) => a.code.localeCompare(b.code));
 };
 
-const getExtraHoursEligibility = async (context) => {
+const getExtraHoursEligibility = async (context, openRequests) => {
   const selection = courseSelectionSummary(context);
   if (context.student.currentSemester < 3) {
     return { canRequest: false, message: "Extra hours are available from semester 3 onward.", options: [] };
@@ -1302,6 +1319,21 @@ const getExtraHoursEligibility = async (context) => {
   if (!selection.canAddCourses) {
     return { canRequest: false, message: selection.message, options: [] };
   }
+  const pendingCoordinatorDecision = openRequests.some((request) => request.decisionStatus === "PENDING");
+  const requestedCourseIds = new Set();
+  const courseRequestStatuses = {};
+  for (const request of openRequests) {
+    const state = request.decisionStatus === "PENDING"
+      ? "PENDING_COORDINATOR"
+      : ["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"].includes(request.settlementStatus)
+        ? "SETTLEMENT_NOT_ACTIVE"
+        : "AWAITING_SETTLEMENT";
+    for (const item of request.requestedItems || []) {
+      const courseId = String(item.course).toLowerCase();
+      requestedCourseIds.add(courseId);
+      courseRequestStatuses[courseId] = state;
+    }
+  }
   const graduatingSoon = await graduatingWithinOneYear(context.student._id);
   return {
     canRequest: true,
@@ -1311,7 +1343,9 @@ const getExtraHoursEligibility = async (context) => {
     graduatingWithinOneYear: graduatingSoon,
     bachelorProject: allowance.bachelorProject,
     companionLimits: allowance.bachelorProject ? COMPANION_LIMITS : null,
-    options: extraHoursChoices(context, await getApprovedExtraHoursCourseIds(context.student._id, context.term._id)),
+    pendingCoordinatorDecision,
+    courseRequestStatuses,
+    options: extraHoursChoices(context, requestedCourseIds),
   };
 };
 
@@ -1607,6 +1641,7 @@ const getDraftCreditHourSummary = async (context, courses, preloadedApprovals) =
     standardForCourses: standard === null ? null : bachelorProject ? 0 : standard,
     reservedForBachelor: bachelorProject ? standard : 0,
     draftVersion: schedule?.version ?? null,
+    activatedExtraHourGrants: [],
     message: "",
   };
   const entries = schedule ? schedule.entries : [];
@@ -1657,6 +1692,9 @@ const getDraftCreditHourSummary = async (context, courses, preloadedApprovals) =
     allowed,
     extra: allowed - allowance.hours,
     remaining: allowed - summary.selected,
+    activatedExtraHourGrants: [...grants.entries()].flatMap(([courseId, courseGrants]) =>
+      courseGrants.map((grant) => ({ courseId, hours: grant.hours, totalAllowed: grant.totalAllowed }))
+    ),
   };
 };
 
@@ -1808,12 +1846,21 @@ const addDraftCourse = async (viewer, studentId, input, { mandatory }) => {
     const message = companionLimitMessage(countCompanions([...draftCourses, course]));
     if (message) throw httpError(409, message);
   }
+  const openExtraHoursRequests = await getOpenExtraHoursRequests(context);
+  const courseRequest = openExtraHoursRequests.find((request) =>
+    (request.requestedItems || []).some((item) => String(item.course).toLowerCase() === course.courseId)
+  );
   let approvals = [];
   const resultingHours = schedule.entries.reduce((total, entry) => total + entry.creditHours, course.creditHours);
-  if (!allowance.probation && resultingHours > allowance.hours) {
+  if (!allowance.probation && (resultingHours > allowance.hours || courseRequest)) {
     approvals = await loadValidatedExtraHoursApprovals(context);
   }
   const extraHours = activatedExtraHoursByCourse(approvals, allowance);
+  if (courseRequest && !extraHours.has(course.courseId)) {
+    throw httpError(409, courseRequest.decisionStatus === "PENDING"
+      ? "This course's extra-hours request is awaiting Coordinator approval."
+      : "This course's extra-hours request must be settled before it can be added to the draft.");
+  }
   let total = 0;
   let sourceRequestId = null;
   // Recheck the allocation of existing entries as well as the new course;
@@ -1953,15 +2000,6 @@ const assignAdvisingCourseSlots = async (viewer, studentId, courseId, input = {}
         }
         rowsByType.set(component.type, rows);
       }
-      const tutorialRows = rowsByType.get("TUTORIAL") || [];
-      if (tutorialRows.some((row) => Number(row.lectureGroupNumber) !== Number(nextEntry.lectureGroupNumber))) {
-        throw httpError(409, `${offering.course.code} tutorial group ${nextEntry.tutorialGroupNumber} must belong to lecture group ${nextEntry.lectureGroupNumber}.`);
-      }
-      if (Number(offering.course.tutorialHours || 0) > 0 && Number(offering.course.labHours || 0) > 0 &&
-          Number(nextEntry.tutorialGroupNumber) !== Number(nextEntry.labGroupNumber)) {
-        throw httpError(409, `${offering.course.code} tutorial and lab groups must be paired.`);
-      }
-
       const candidateMeetings = [...rowsByType.values()].flat();
       for (let first = 0; first < candidateMeetings.length; first += 1) {
         const left = candidateMeetings[first];

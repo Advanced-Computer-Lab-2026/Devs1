@@ -179,12 +179,63 @@ const URL = "/api/slot-change-requests";
       assert.equal(entry.lectureGroupNumber, 1);
     });
 
-    await test("a tutorial belonging to another lecture group is refused (409)", async () => {
+    await test("a tutorial from another lecture group is approved without changing the lecture", async () => {
       f = await seed();
       id = await submit(f, f.viewers.student1, tutorialRequestBody(f));
       const res = await decide(f.viewers.coordinator, id, { decision: "APPROVED", replacementSlot: replacement(f, 3, f.offerings.offT) });
-      assert.equal(res.status, 409);
-      assert.match(res.body.message, /different lecture group/);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      const saved = await Schedule.findById(f.schedules.sch1._id).lean();
+      assert.equal(saved.entries[2].lectureGroupNumber, 1);
+      assert.equal(saved.entries[2].tutorialGroupNumber, 3);
+      assert.deepEqual(await counts(f.offerings.offT._id, "TUTORIAL", 1), [4]);
+      assert.deepEqual(await counts(f.offerings.offT._id, "TUTORIAL", 3), [6]);
+      assert.equal((await SlotChangeRequest.findById(id).lean()).requestedReplacementSlot.groupNumber, 3);
+    });
+
+    await test("processing accepts a cross-group tutorial after approval", async () => {
+      const { getScheduleProcessingStatus, processAdvisingSchedule } = require("../../src/services/advisingScheduleProcessingService");
+      const preview = await getScheduleProcessingStatus(f.viewers.coordinator, f.students.s1.studentId);
+      assert.deepEqual(preview.validationIssues, []);
+      assert.equal(preview.canProcess, true);
+      const result = await processAdvisingSchedule(f.viewers.coordinator, f.students.s1.studentId, {
+        academicTerm: String(f.term._id), version: 2,
+      });
+      assert.equal(result.schedule.status, "PROCESSED");
+      assert.equal((await Schedule.findById(f.schedules.sch1._id).lean()).entries[2].tutorialGroupNumber, 3);
+    });
+
+    await test("a lab can move to a different group without moving its tutorial", async () => {
+      f = await seed();
+      await models.Course.updateOne({ _id: f.courses.cT._id }, { $set: { labHours: 2, creditHours: 6 } }, { runValidators: true });
+      const offering = await models.CourseOffering.findById(f.offerings.offT._id);
+      for (const [groupNumber, day] of [[1, "MONDAY"], [2, "TUESDAY"], [3, "WEDNESDAY"]]) {
+        offering.groups.push({ type: "LAB", major: "CS", groupNumber, day,
+          startTime: "10:00", endTime: "11:30", room: "c2.103",
+          maximumCapacity: 10, assignedStudentCount: 5 });
+      }
+      await offering.save();
+      await Schedule.updateMany({ _id: { $in: [f.schedules.sch1._id, f.schedules.sch2._id] } }, { $set: {
+        "entries.2.labGroupNumber": 1, "entries.2.creditHours": 6, registeredCreditHours: 18,
+      } }, { runValidators: true });
+      const body = { course: String(f.courses.cT._id), componentType: "LAB",
+        currentSlot: { courseOffering: String(f.offerings.offT._id), groupNumber: 1,
+          day: "MONDAY", startTime: "10:00", endTime: "11:30", room: "c2.103" } };
+      id = await submit(f, f.viewers.student1, body);
+      const alternative = (await compareSlotChangeRequest(f.viewers.advisor, id)).alternatives
+        .find((group) => group.groupNumber === 3);
+      assert.equal(alternative.available, true);
+      const res = await decide(f.viewers.advisor, id, { decision: "APPROVED",
+        replacementSlot: replacement(f, 3, f.offerings.offT) });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      const entry = (await Schedule.findById(f.schedules.sch1._id).lean()).entries[2];
+      assert.equal(entry.lectureGroupNumber, 1);
+      assert.equal(entry.tutorialGroupNumber, 1);
+      assert.equal(entry.labGroupNumber, 3);
+      assert.deepEqual(await counts(f.offerings.offT._id, "LAB", 1), [4]);
+      assert.deepEqual(await counts(f.offerings.offT._id, "LAB", 3), [6]);
+      const { getScheduleProcessingStatus } = require("../../src/services/advisingScheduleProcessingService");
+      const preview = await getScheduleProcessingStatus(f.viewers.coordinator, f.students.s1.studentId);
+      assert.equal(preview.canProcess, true, JSON.stringify(preview));
     });
 
     await test("a group with two weekly meetings updates the capacity of both rows", async () => {
@@ -238,6 +289,31 @@ const URL = "/api/slot-change-requests";
       const res = await decide(f.viewers.coordinator, id, { decision: "APPROVED", replacementSlot: replacement(f, 2) });
       assert.equal(res.status, 409);
       assert.match(res.body.message, /changed since this request/);
+    });
+
+    await test("refuses approval if the current offering row changed after submission", async () => {
+      f = await seed();
+      id = await submit(f);
+      const offering = await models.CourseOffering.findById(f.offerings.offA._id);
+      offering.groups.find((row) => row.type === "LECTURE" && row.groupNumber === 1).room = "H2";
+      await offering.save();
+      const res = await decide(f.viewers.coordinator, id, { decision: "APPROVED", replacementSlot: replacement(f, 2) });
+      assert.equal(res.status, 409);
+      assert.match(res.body.message, /changed since this request/);
+      assert.equal((await SlotChangeRequest.findById(id).lean()).status, "PENDING");
+    });
+
+    await test("refuses approval if the current group's seat count is already zero", async () => {
+      f = await seed();
+      id = await submit(f);
+      await models.CourseOffering.updateOne({ _id: f.offerings.offA._id, "groups.groupNumber": 1 },
+        { $set: { "groups.$.assignedStudentCount": 0 } });
+      const res = await decide(f.viewers.coordinator, id, { decision: "APPROVED", replacementSlot: replacement(f, 2) });
+      assert.equal(res.status, 409);
+      assert.match(res.body.message, /out of sync/);
+      assert.deepEqual(await lectureCounts(f), { l1: 0, l2: 9 });
+      assert.equal((await Schedule.findById(f.schedules.sch1._id).lean()).entries[0].lectureGroupNumber, 1);
+      assert.equal((await SlotChangeRequest.findById(id).lean()).status, "PENDING");
     });
 
     // ---------------- Concurrency ----------------

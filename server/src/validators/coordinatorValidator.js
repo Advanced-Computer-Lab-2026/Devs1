@@ -117,6 +117,19 @@ const validateExtraHoursDecisionBody = runValidation(
   "body"
 );
 
+const validateExitExamRequestParams = runValidation(
+  Joi.object({ requestId: objectId.required() }).required(),
+  "params",
+  "Invalid exit-exam request identifier."
+);
+const validateExitExamDecisionBody = runValidation(
+  Joi.object({
+    status: Joi.string().valid("APPROVED", "REJECTED").required(),
+    responseNote: Joi.string().trim().min(1).max(2000).required(),
+  }).required(),
+  "body"
+);
+
 // Requirement 122: the pending-work dashboard takes no query parameters.
 const validatePendingWorkQuery = runValidation(Joi.object({}).required(), "query");
 // Requirement 124: inclusive UTC calendar dates, not timestamps or rolled-over dates.
@@ -153,4 +166,6 @@ module.exports = {
   validateExtraHoursRequestListQuery,
   validateExtraHoursRequestParams,
   validateExtraHoursDecisionBody,
+  validateExitExamRequestParams,
+  validateExitExamDecisionBody,
 };

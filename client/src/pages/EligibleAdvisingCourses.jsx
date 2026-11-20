@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/timeFormat";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   addAdvisingDraftCourse,
@@ -29,6 +30,43 @@ const displayMessage = (message, fallback) =>
   typeof message === "string" && message.trim() ? message : fallback;
 const loadingErrorMessage = (error, fallback) =>
   displayMessage(getApiErrorMessage(error, fallback), fallback);
+
+const draftAdditionStatus = (course, creditHourSummary, extraHours) => {
+  const requestedState = extraHours?.courseRequestStatuses?.[course.courseId];
+  if (requestedState === "PENDING_COORDINATOR") {
+    return { allowed: false, message: "Extra-hours request submitted; waiting for Coordinator approval." };
+  }
+  if (!creditHourSummary?.available || !Number.isFinite(creditHourSummary.selected) ||
+      !Number.isFinite(creditHourSummary.standardForCourses)) {
+    return { allowed: false, message: CREDIT_HOURS_UNAVAILABLE_MESSAGE };
+  }
+
+  const resultingHours = creditHourSummary.selected + course.creditHours;
+  if (resultingHours > 34) {
+    return { allowed: false, message: "Adding this course would exceed the 34-hour maximum." };
+  }
+  const currentExtraHours = Math.max(0, creditHourSummary.selected - creditHourSummary.standardForCourses);
+  const requiredExtraHours = Math.max(0, resultingHours - creditHourSummary.standardForCourses) - currentExtraHours;
+  const activatedGrant = (creditHourSummary.activatedExtraHourGrants || []).some((grant) =>
+    grant.courseId === course.courseId && grant.hours >= requiredExtraHours && grant.totalAllowed >= resultingHours
+  );
+  if (activatedGrant) return { allowed: true, message: "Approved and settled extra hours authorize this course." };
+  if (requestedState === "AWAITING_SETTLEMENT") {
+    return { allowed: false, message: "Approved; waiting for the student to pay or confirm deferred payment." };
+  }
+  if (requestedState === "SETTLEMENT_NOT_ACTIVE") {
+    return { allowed: false, message: "Settlement is recorded, but the extra hours are not active yet. Refresh the course details." };
+  }
+  if (requiredExtraHours < 1) return { allowed: true, message: "" };
+  if (!extraHours?.canRequest) {
+    return { allowed: false, message: extraHours?.message || "Extra hours are not available for this student." };
+  }
+
+  return {
+    allowed: false,
+    message: "Request extra hours for this course below. It can be added after Coordinator approval and student settlement.",
+  };
+};
 
 function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isInDraft, draftVersion, saving, onSave, onRemove }) {
   const [selection, setSelection] = useState(() => ({
@@ -151,7 +189,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
                 <td>{group.groupNumber}{selected ? <span className="cell-secondary">Assigned</span> : null}</td>
                 <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "?"}</td>
                 <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
-                <td>{group.startTime}?{group.endTime}</td>
+                <td>{formatTime(group.startTime)} – {formatTime(group.endTime)}</td>
                 <td>{group.room}</td>
                 <td className="num">
                   {group.remainingCapacity} remaining of {group.maximumCapacity}
@@ -270,6 +308,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // A mutation invalidates the summary until a fresh server read arrives.
   const creditHours = data?.creditHourSummary;
   const creditHoursMatch = creditHours && creditHours.draftVersion === (selection?.draft?.version ?? null);
+  const currentCreditHourSummary = creditHoursMatch ? creditHours : null;
   const creditHoursAvailable = creditHoursMatch && creditHours.available === true &&
     Number.isFinite(creditHours.reservedForBachelor) && creditHours.reservedForBachelor >= 0 &&
     [creditHours.selected, creditHours.allowed, creditHours.extra, creditHours.remaining].every(Number.isFinite);
@@ -281,6 +320,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     ? slotsView : null;
   const loadingSlots = Boolean(selectedSlotsOfferingId && !currentSlotsView);
   const selectedCourses = data?.selectedCourses || [];
+  const extraHours = data?.extraHours;
   // Requirement 63: mandatory courses have their own list, selected first.
   const mandatoryCourses = data?.mandatoryCourses || [];
   const mandatoryPending = mandatoryCourses.some((course) => course.selectable && !course.inDraft);
@@ -712,6 +752,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               <tbody>
                 {displayedCourses.map((course) => {
                   const slotsOpen = selectedSlotsOfferingId === course.courseOfferingId;
+                  const addStatus = draftAdditionStatus(course, currentCreditHourSummary, extraHours);
                   return (
                     <Fragment key={course.courseOfferingId || course.courseId}>
                       <tr>
@@ -736,12 +777,22 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                                 </button>
                               )
                             ) : (
-                              <button className="secondary-button" type="button"
-                                aria-label={`Add ${course.code} to draft`}
-                                disabled={Boolean(addingCourse || removingCourse || savingSlotsCourseId) || !selection.canAddCourses || mandatoryPending}
+                              <>
+                                <button className="secondary-button" type="button"
+                                  aria-label={`Add ${course.code} to draft`}
+                                  aria-describedby={!addStatus.allowed ? `course-add-guidance-${course.courseId}` : undefined}
+                                  disabled={Boolean(addingCourse || removingCourse || savingSlotsCourseId) || !selection.canAddCourses || mandatoryPending || !addStatus.allowed}
                                 onClick={() => handleAddCourse(course)}>
-                                {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
-                              </button>
+                                  {addingCourse === course.courseOfferingId ? "Adding course..." : "Add to draft"}
+                                </button>
+                                {!addStatus.allowed ? (
+                                  <span className="cell-secondary course-add-guidance" id={`course-add-guidance-${course.courseId}`}>
+                                    {mandatoryPending ? "Add the mandatory courses first." : addStatus.message}
+                                  </span>
+                                ) : addStatus.message ? (
+                                  <span className="cell-secondary course-add-guidance">{addStatus.message}</span>
+                                ) : null}
+                              </>
                             )}
                           </td>
                         ) : null}
@@ -839,19 +890,25 @@ function ExtraHoursRequestSection({
               {extraHours.graduatingWithinOneYear ? " An accepted graduation plan ends within the next 12 months." : " The non-graduating limit is three hours above the standard allowance."}
             </p>
           )}
-          <ExtraHoursRequestControls
-            key={`${refreshKey}:${coursesRetry}`}
-            studentId={studentId}
-            selectedTermId={selectedTermId}
-            setCoursesRetry={setCoursesRetry}
-            extraHours={extraHours}
-            companions={data?.bachelorProject?.companions}
-            selection={selection}
-            onCourseAdded={onCourseAdded}
-            requestingExtraHours={requestingExtraHours}
-            setRequestingExtraHours={setRequestingExtraHours}
-            setExtraHoursFeedback={setExtraHoursFeedback}
-          />
+          {extraHours.pendingCoordinatorDecision ? (
+            <p className="admin-hint" role="status">
+              An extra-hours request is awaiting a Coordinator decision. The requested course will become addable only after approval and student settlement.
+            </p>
+          ) : (
+            <ExtraHoursRequestControls
+              key={`${refreshKey}:${coursesRetry}`}
+              studentId={studentId}
+              selectedTermId={selectedTermId}
+              setCoursesRetry={setCoursesRetry}
+              extraHours={extraHours}
+              companions={data?.bachelorProject?.companions}
+              selection={selection}
+              onCourseAdded={onCourseAdded}
+              requestingExtraHours={requestingExtraHours}
+              setRequestingExtraHours={setRequestingExtraHours}
+              setExtraHoursFeedback={setExtraHoursFeedback}
+            />
+          )}
         </>
       )}
     </div>
@@ -958,6 +1015,7 @@ function ExtraHoursRequestControls({
       }));
       const response = await requestAdvisingExtraHours(studentId, selectedTermId, selection.draft.version, items);
       setSelectedExtraCourseIds([]);
+      setCoursesRetry((retry) => retry + 1);
       operationToast.success({ key: `extra-hours-request-${studentId}`, title: "Extra-hours request submitted", description: response.data.message });
       if (onCourseAdded) {
         try { await onCourseAdded(); } catch {
@@ -977,7 +1035,7 @@ function ExtraHoursRequestControls({
 
   return (
     <>
-      {extraOptions.length === 0 ? <p className="admin-hint">No eligible courses are available for an extra-hours request.</p> : (
+      {extraOptions.length === 0 ? <p className="admin-hint">No other eligible courses are available for an extra-hours request right now.</p> : (
         <>
           <div className="extra-hours-course-list">
             {extraOptions.map((course) => (
