@@ -50,12 +50,18 @@
   text-align: center;
 }
 
-.advisor-directory-page .cell-action .advisor-plan-action {
+.advisor-directory-page .advisor-directory-table .cell-action .advisor-plan-action {
   display: flex;
-  width: max-content;
-  min-height: 28px;
+  box-sizing: border-box;
+  width: 140px;
+  height: 34px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
   gap: 4px;
   margin: 4px auto;
+  padding: 4px 8px;
+  border-width: 1px;
   white-space: nowrap;
 }
 

@@ -88,13 +88,11 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
   };
 
   return (
-    <section className="admin-panel extra-hours-history" aria-labelledby={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"} aria-busy={loading}>
+    <section className="extra-hours-history" aria-labelledby={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"} aria-busy={loading}>
       <div className="panel-header">
         <div>
-          <h2 className="panel-title" id={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"}>
-            Extra-hours request history
-          </h2>
-          <p className="section-meta">Coordinator decisions and settlement status, newest requests first.</p>
+          <h2 className="panel-title" id={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"}>Requests</h2>
+          <p className="section-meta">Newest requests first. Expand a request for its decision and payment timeline.</p>
         </div>
         <span className="section-meta">{requests.length} request{requests.length === 1 ? "" : "s"}</span>
       </div>
@@ -108,7 +106,7 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
           setAttempt((current) => current + 1);
         }}>Try again</button>
       </div> : null}
-      {!loading && !message && requests.length === 0 ? <p className="admin-hint">No extra-hours requests have been submitted for this student.</p> : null}
+      {!loading && !message && requests.length === 0 ? <p className="admin-hint">No extra-hours requests are available to show yet.</p> : null}
 
       {!loading && !message && requests.length > 0 ? (
         <div className="extra-hours-history-list">
@@ -116,49 +114,58 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
             <article className="extra-hours-history-card" key={request.requestId}>
               <div className="extra-hours-history-card-heading">
                 <div>
-                  <h3>Extra-hours request</h3>
+                  <h3>{request.academicTerm ? `${seasonLabel(request.academicTerm.season)} ${request.academicTerm.academicYear}` : "Extra-hours request"}</h3>
                   <p className="section-meta">
-                    {request.academicTerm ? `${seasonLabel(request.academicTerm.season)} ${request.academicTerm.academicYear}` : "Academic term unavailable"}
+                    Extra-hours request
                     {request.submittedAt ? ` · Submitted ${formatDateTime(request.submittedAt)}` : ""}
                   </p>
                 </div>
-                <span className={`status-badge extra-hours-history-status status-${request.settlement.status?.toLowerCase() || "none"}`}>
-                  {request.settlement.label}
-                </span>
+                <div className="extra-hours-history-statuses" aria-label="Request and payment status">
+                  <span className="extra-hours-history-request-status">Request · {request.requestStatusLabel}</span>
+                  <span className={`status-badge extra-hours-history-status status-${request.settlement.status?.toLowerCase() || "none"}`}>
+                    Payment · {request.settlement.label}
+                  </span>
+                </div>
               </div>
 
-              <dl className="extra-hours-history-summary">
-                <div><dt>Request status</dt><dd>{request.requestStatusLabel}</dd></div>
-                <div><dt>{request.decision.status === "PENDING" || request.decision.actorRole === "COORDINATOR" ? "Coordinator decision" : "Recorded decision"}</dt><dd>{request.decision.label}{request.decision.actor && request.decision.actorRole !== "COORDINATOR" ? ` by ${request.decision.actor}` : ""}</dd></div>
-                <div><dt>Settlement status</dt><dd>{request.settlement.label}</dd></div>
-                <div><dt>Requested hours</dt><dd>{request.totalRequestedHours}</dd></div>
-                <div><dt>Request total</dt><dd>{money(request.totalCost)}</dd></div>
-                {request.decision.date ? <div><dt>Decision date</dt><dd>{formatDateTime(request.decision.date)}</dd></div> : null}
-                {request.requestStatus === "WITHDRAWN" && request.withdrawnAt ? <div><dt>Withdrawn</dt><dd>{formatDateTime(request.withdrawnAt)}</dd></div> : null}
-              </dl>
+              <div className="extra-hours-history-metrics">
+                <span><strong>{request.totalRequestedHours}</strong> requested hours</span>
+                <span><strong>{money(request.totalCost)}</strong> request total</span>
+              </div>
 
-              {request.decision.note ? <p className="detail-note">Coordinator note: {request.decision.note}</p> : null}
-              {request.requestedItems?.length ? <ul className="extra-hours-history-courses">
-                {request.requestedItems.map((item, index) => <li key={`${request.requestId}-${item.code}-${index}`}>
-                  <span>
-                    <strong>{item.code}</strong>{item.name ? ` · ${item.name}` : ""} · {item.requestedHours} hour{item.requestedHours === 1 ? "" : "s"}
-                    <small>Price Per Hour: {coursePricePerHour(item) === null ? "Unavailable" : money(coursePricePerHour(item))}</small>
-                  </span>
-                  <span>{money(item.subtotal)}</span>
-                </li>)}
-              </ul> : null}
+              <details className="extra-hours-history-details">
+                <summary>View decision and payment history</summary>
+                <div className="extra-hours-history-details-content">
+                  <dl className="extra-hours-history-summary">
+                    <div><dt>{request.decision.status === "PENDING" || request.decision.actorRole === "COORDINATOR" ? "Coordinator decision" : "Recorded decision"}</dt><dd>{request.decision.label}{request.decision.actor && request.decision.actorRole !== "COORDINATOR" ? ` by ${request.decision.actor}` : ""}</dd></div>
+                    {request.decision.date ? <div><dt>Decision date</dt><dd>{formatDateTime(request.decision.date)}</dd></div> : null}
+                    {request.requestStatus === "WITHDRAWN" && request.withdrawnAt ? <div><dt>Withdrawn</dt><dd>{formatDateTime(request.withdrawnAt)}</dd></div> : null}
+                  </dl>
 
-              <h4 className="extra-hours-history-subheading">Decision and status history</h4>
-              <ol className="extra-hours-history-timeline">
-                {(request.statusHistory || []).map((event, index) => (
-                  <li key={`${event.type}-${event.date || "undated"}-${index}`}>
-                    <span className="extra-hours-history-event">{historyText(event)}</span>
-                    {event.amount !== undefined && event.amount !== null ? <span>{money(event.amount)}</span> : null}
-                    {event.date ? <time dateTime={new Date(event.date).toISOString()}>{formatDateTime(event.date)}</time> : <span className="cell-muted">Date unavailable</span>}
-                    {event.note ? <p>{event.note}</p> : null}
-                  </li>
-                ))}
-              </ol>
+                  {request.decision.note ? <p className="detail-note">Coordinator note: {request.decision.note}</p> : null}
+                  {request.requestedItems?.length ? <ul className="extra-hours-history-courses">
+                    {request.requestedItems.map((item, index) => <li key={`${request.requestId}-${item.code}-${index}`}>
+                      <span>
+                        <strong>{item.code}</strong>{item.name ? ` · ${item.name}` : ""} · {item.requestedHours} hour{item.requestedHours === 1 ? "" : "s"}
+                        <small>Price per hour: {coursePricePerHour(item) === null ? "Unavailable" : money(coursePricePerHour(item))}</small>
+                      </span>
+                      <span>{money(item.subtotal)}</span>
+                    </li>)}
+                  </ul> : null}
+
+                  <h4 className="extra-hours-history-subheading">Status timeline</h4>
+                  {(request.statusHistory || []).length ? <ol className="extra-hours-history-timeline">
+                    {request.statusHistory.map((event, index) => (
+                      <li key={`${event.type}-${event.date || "undated"}-${index}`}>
+                        <span className="extra-hours-history-event">{historyText(event)}</span>
+                        {event.amount !== undefined && event.amount !== null ? <span>{money(event.amount)}</span> : null}
+                        {event.date ? <time dateTime={new Date(event.date).toISOString()}>{formatDateTime(event.date)}</time> : <span className="cell-muted">Date unavailable</span>}
+                        {event.note ? <p>{event.note}</p> : null}
+                      </li>
+                    ))}
+                  </ol> : <p className="admin-hint">No status events are available for this request.</p>}
+                </div>
+              </details>
 
               <div className="extra-hours-history-actions">
                 {studentView && request.receiptType ? (

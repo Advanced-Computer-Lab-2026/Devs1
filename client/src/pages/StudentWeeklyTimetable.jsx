@@ -1,7 +1,8 @@
 import { formatTime } from "../utils/timeFormat";
 import { DAYS, SLOT_LABELS, SLOT_TIME_PAIRS, statusLabel } from "./courseOfferingConstants";
 
-export default function StudentWeeklyTimetable({ activities, showEndTimes = false, daysOff = [] }) {
+export default function StudentWeeklyTimetable({ activities, showEndTimes = false, daysOff = [],
+  courseDetails = {} }) {
   const offDays = new Set(daysOff.map((day) => day.toUpperCase()));
   const cells = new Map();
   const otherActivities = [];
@@ -40,15 +41,30 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
                   <small>{formatTime(start)}{showEndTimes && <><wbr />–{formatTime(end)}</>}</small>
                 </th>
                 {DAYS.map((day) => (
-                  <td key={day} role="cell" className={offDays.has(day) ? "student-home-day-off" : undefined}>
+                  <td
+                    key={day}
+                    role="cell"
+                    className={[
+                      offDays.has(day) ? "student-home-day-off" : "",
+                    ].filter(Boolean).join(" ") || undefined}
+                  >
                     <div className="student-home-cell-cards">
-                    {cells.get(`${day}-${slot}`)?.map((activity, index) => (
-                      <div className="student-home-class" key={index} title={activity.courseName}>
-                        <strong>{activity.courseCode}</strong>
-                        <small>{statusLabel(activity.type)}{activity.frequency === "BIWEEKLY" && " · Biweekly"}</small>
-                        {activity.room && <small>{activity.room}</small>}
-                      </div>
-                    ))}
+                      {cells.get(`${day}-${slot}`)?.map((activity, index) => (
+                        <div className="student-home-class"
+                          key={index}
+                          title={[
+                          activity.courseName || courseDetails[activity.courseId]?.name,
+                          courseDetails[activity.courseId]?.creditHours != null
+                            ? `${courseDetails[activity.courseId].creditHours} credit hours` : null,
+                          statusLabel(activity.type),
+                          activity.frequency === "BIWEEKLY" ? "Biweekly" : null,
+                          activity.room,
+                        ].filter(Boolean).join(" · ")}>
+                          <strong>{activity.courseCode}</strong>
+                          <small>{statusLabel(activity.type)}{activity.frequency === "BIWEEKLY" && " · Biweekly"}</small>
+                          {activity.room && <small>{activity.room}</small>}
+                        </div>
+                      ))}
                     </div>
                   </td>
                 ))}

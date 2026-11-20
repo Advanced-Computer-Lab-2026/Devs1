@@ -13,10 +13,11 @@ import AcademicTermsPage from "./pages/AcademicTermsPage";
 import CourseCataloguePage from "./pages/CourseCataloguePage";
 import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
 import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage";
-import AdvisingStudentDetailPage from "./pages/AdvisingStudentDetailPage";
+import AdvisingStudentDetailPage, { AdvisingStudentOtherDetailsPage } from "./pages/AdvisingStudentDetailPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
 import WalletPage from "./pages/WalletPage";
 import ExtraHoursSettlementChoicePage from "./pages/ExtraHoursSettlementChoicePage";
+import ExtraHoursRequestHistoryPage from "./pages/ExtraHoursRequestHistoryPage";
 import ExtraHoursReceiptPage from "./pages/ExtraHoursReceiptPage";
 import ExtraHoursCardDemoPage from "./pages/ExtraHoursCardDemoPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
@@ -60,7 +61,7 @@ function App() {
 
   return (
     <div className="app-root theme-light" data-normal-student={isNormalStudent ? "" : undefined}>
-      <Toaster position="bottom-right" offset={20} theme="light" />
+      <Toaster position="bottom-right" offset={20} theme="light" options={{ fill: "var(--ui-panel)" }} />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -90,7 +91,9 @@ function App() {
         <Route path="/coordinator/standard-schedules/new" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules/:templateId/edit" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentDetailPage /></RoleRoute>} />
+        <Route path="/advising/students/:studentId/other-details" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentOtherDetailsPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/academic-history" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AcademicHistoryPage /></RoleRoute>} />
+        <Route path="/advising/students/:studentId/extra-hours-requests/history" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><ExtraHoursRequestHistoryPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/graduation-plan" element={<RoleRoute roles={["ADVISOR"]}><GraduationPlanBuilderPage /></RoleRoute>} />
         <Route path="/advising/graduation-plans" element={<RoleRoute roles={["ADVISOR"]}><AdvisorGraduationPlansPage /></RoleRoute>}>
           <Route path=":planId" element={<AdvisorGraduationPlanModal />} />
@@ -105,6 +108,7 @@ function App() {
         <Route path="/coordinator/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
         <Route path="/admin/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursSettlementChoicePage /></RoleRoute>} />
+        <Route path="/my/extra-hours-requests/history" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursRequestHistoryPage /></RoleRoute>} />
         <Route path="/my/extra-hours-requests/:requestId/receipt" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursReceiptPage /></RoleRoute>} />
         <Route path="/my/extra-hours-payment/:requestId" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursCardDemoPage /></RoleRoute>} />
         <Route path="/my/scheduling-preferences" element={<RoleRoute roles={["STUDENT"]}><SchedulingPreferencesPage /></RoleRoute>} />
