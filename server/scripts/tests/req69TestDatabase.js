@@ -84,6 +84,7 @@ const matches = (document, filter) => Object.entries(filter).every(([key, expect
   if (expected instanceof RegExp) return actual.some((value) => expected.test(String(value)));
   if (expected?.$ne !== undefined) return actual.every((value) => !sameValue(value, expected.$ne));
   if (expected?.$in) return actual.some((value) => expected.$in.some((item) => sameValue(item, value)));
+  if (expected?.$nin) return actual.every((value) => expected.$nin.every((item) => !sameValue(value, item)));
   if (expected?.$exists !== undefined) return actual.some((value) => (value !== undefined) === expected.$exists);
   if (expected?.$lte || expected?.$gte) {
     return actual.some((value) =>

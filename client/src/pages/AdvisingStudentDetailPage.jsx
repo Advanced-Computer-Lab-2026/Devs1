@@ -1,6 +1,6 @@
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { NavLink, useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { createAdvisingDraft, getAdvisingStudent, requestMandatoryCourseRemoval } from "../api/advisingApi";
@@ -10,10 +10,10 @@ import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel from "./BachelorProjectPanel";
-import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
+import "./advisingStudentDetail.css";
 
 const PREFERENCE_LABELS = {
   PREFERRED_DAY: "Preferred day",
@@ -25,6 +25,21 @@ const PREFERENCE_LABELS = {
 };
 
 const REASON_LABELS = { FAILED: "Failed", UNATTENDED: "Unattended" };
+
+const STUDENT_DETAIL_NAV_ICONS = {
+  home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></>,
+  student: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></>,
+  academic: <><path d="M5 3.5h10l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z" /><path d="M15 3.5V8h4M8 12h8M8 16h8" /></>,
+  history: <><path d="M4 7V3.5M4 7h3.5" /><path d="M5.3 7.2a8 8 0 1 1-1.2 6.1" /><path d="M12 7v5l3 2" /></>,
+  request: <><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>,
+  graduation: <><path d="m2.5 9 9.5-5 9.5 5-9.5 5z" /><path d="M6 11v5c3.7 3 8.3 3 12 0v-5M21.5 9v6" /></>,
+  schedule: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4M17 3v4M3 10h18M7 14h3M14 14h3M7 18h3" /></>,
+  toggle: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16m4-11 3 3-3 3" /></>,
+};
+
+function StudentDetailNavIcon({ name }) {
+  return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{STUDENT_DETAIL_NAV_ICONS[name]}</svg>;
+}
 
 const titleCase = (text) =>
   /^[A-Z_]+$/.test(text) ? text.charAt(0) + text.slice(1).toLowerCase().replace(/_/g, " ") : text;
@@ -76,11 +91,17 @@ export default function AdvisingStudentDetailPage() {
   return <AdvisingStudentDetail key={studentId} studentId={studentId} />;
 }
 
-function AdvisingStudentDetail({ studentId }) {
+export function AdvisingStudentOtherDetailsPage() {
+  const { studentId } = useParams();
+  return <AdvisingStudentDetail key={`${studentId}-other`} studentId={studentId} view="other" />;
+}
+
+function AdvisingStudentDetail({ studentId, view = "main" }) {
   const location = useLocation();
   const { user } = useAuth();
   const isCoordinator = user?.role === "COORDINATOR";
   const isAdvisor = user?.role === "ADVISOR";
+  const [studentNavExpanded, setStudentNavExpanded] = useState(false);
   const [details, setDetails] = useState(null);
   // Requirement 73: sibling mutations refresh course totals even when the
   // separate student-details read fails after a committed change.
@@ -238,48 +259,78 @@ function AdvisingStudentDetail({ studentId }) {
 
   return (
     <AppPageShell
-      eyebrow={`ADVISING DETAILS · ${studentId}`}
-      title={student ? `${student.fullName}.` : "Advising details."}
       backTo={backTo}
       backLabel="Advising students"
-      actions={
-        student ? (
-          <>
-            <Link className="secondary-button" to={`/advising/students/${studentId}/academic-history`}>
-              Academic history
-            </Link>
-            {isAdvisor ? <a className="primary-button" href="#eligible-courses-heading">
-              Request extra hours
-            </a> : null}
-            {isAdvisor ? <Link className="primary-button" to={`/advising/students/${studentId}/graduation-plan`}>
-              Graduation plan
-            </Link> : null}
-            {student.schedule &&
-            ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
-              <Link className="secondary-button" to={`/advising/students/${studentId}/schedule`}>
-                Schedule
-              </Link>
-            ) : null}
-          </>
-        ) : null
-      }
+      headerNav={student ? (
+        <nav id="advising-student-pages" className={`advising-student-detail-nav${studentNavExpanded ? " is-expanded" : ""}`} aria-label="Student pages">
+          <button className="advising-student-nav-toggle" type="button"
+            aria-label={studentNavExpanded ? "Collapse navigation" : "Expand navigation"}
+            aria-expanded={studentNavExpanded} aria-controls="advising-student-pages"
+            title={studentNavExpanded ? "Collapse navigation" : "Expand navigation"}
+            onClick={() => setStudentNavExpanded((expanded) => !expanded)}>
+            <StudentDetailNavIcon name="toggle" />
+            {studentNavExpanded ? <span>Collapse menu</span> : null}
+          </button>
+          <NavLink end className="advising-student-nav-link" to="/home" aria-label="Home" title="Home">
+            <StudentDetailNavIcon name="home" /><span>Home</span>
+          </NavLink>
+          <NavLink end className="advising-student-nav-link" to={`/advising/students/${studentId}`} aria-label="Student details and schedule" title="Student details and schedule">
+            <StudentDetailNavIcon name="student" /><span>Student details &amp; schedule</span>
+          </NavLink>
+          <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/other-details`} aria-label="Other student information" title="Other student information">
+            <StudentDetailNavIcon name="academic" /><span>Other student information</span>
+          </NavLink>
+          <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/academic-history`} aria-label="Academic history" title="Academic history">
+            <StudentDetailNavIcon name="academic" /><span>Academic history</span>
+          </NavLink>
+          <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/extra-hours-requests/history`} aria-label="Extra-hours history" title="Extra-hours history">
+            <StudentDetailNavIcon name="history" /><span>Extra-hours history</span>
+          </NavLink>
+          {isAdvisor ? <a className="advising-student-nav-link" href={`/advising/students/${studentId}#extra-hours-request-heading`} aria-label="Request extra hours" title="Request extra hours">
+            <StudentDetailNavIcon name="request" /><span>Request extra hours</span>
+          </a> : null}
+          {isAdvisor ? <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/graduation-plan`} aria-label="Graduation plan" title="Graduation plan">
+            <StudentDetailNavIcon name="graduation" /><span>Graduation plan</span>
+          </NavLink> : null}
+          {student.schedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
+            <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/schedule`} aria-label="Schedule" title="Schedule">
+              <StudentDetailNavIcon name="schedule" /><span>Schedule</span>
+            </NavLink>
+          ) : null}
+        </nav>
+      ) : null}
+      wide
+      showHeading={false}
     >
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading advising details...</p> : null}
+      <div className="advising-student-detail-layout">
+        <div className="advising-student-detail-content">
+          {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+          {loading ? <p className="admin-hint loading-indicator">Loading advising details...</p> : null}
 
-      {student ? (
+          {student ? (
         <>
-          <section className="admin-panel" aria-label="Student profile">
+          {view === "main" ? <section className="admin-panel advising-student-profile" aria-label="Student profile">
             <div className="detail-header summary-grid">
+              <div>
+                <p className="detail-label">Student name</p>
+                <p className="detail-value">{student.fullName}</p>
+              </div>
               <div>
                 <p className="detail-label">Student ID</p>
                 <p className="detail-value mono-value">{student.studentId}</p>
-                <p className="detail-sub">{student.email}</p>
               </div>
               <div>
+                <p className="detail-label">Email</p>
+                <p className="detail-value student-email-value">{student.email}</p>
+              </div>
+              <div className="advising-student-major">
                 <p className="detail-label">Major</p>
                 <p className="detail-value">{student.major}</p>
-                <p className="detail-sub">{student.faculty} · Semester {student.currentSemester}</p>
+                <p className="detail-sub">{student.faculty}</p>
+              </div>
+              <div>
+                <p className="detail-label">Current semester</p>
+                <p className="detail-value">Semester {student.currentSemester}</p>
               </div>
               <div>
                 <p className="detail-label">GPA</p>
@@ -306,8 +357,19 @@ function AdvisingStudentDetail({ studentId }) {
                 ) : null}
               </div>
             </div>
-          </section>
+          </section> : null}
 
+          {view === "main" ? <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
+            refreshVersion={courseRefreshVersion}
+            draftSchedule={student.schedule}
+            creatingDraft={creatingDraft}
+            draftFeedback={draftFeedback}
+            onCreateDraft={handleCreateDraft}
+            canCreateDraft={Boolean(!student.schedule && term && student.enrollmentStatus === "ACTIVE" &&
+              !creatingDraft && !savingDecision && !submittingRemoval)}
+            onCourseAdded={handleCourseAdded} canRequestExtraHours={user?.role === "ADVISOR"} /> : null}
+
+          {view === "other" ? <>
           <section className="admin-panel" aria-labelledby="advising-heading">
             <h2 className="panel-title" id="advising-heading">
               Advising{term ? ` · ${seasonLabel(term.season)} ${term.academicYear}` : ""}
@@ -360,45 +422,6 @@ function AdvisingStudentDetail({ studentId }) {
                 </>
               ) : null}
             </div>
-          </section>
-
-          {/* Requirement 62: start a draft alongside the existing preferences.
-              Optional preferences never determine whether creation is enabled. */}
-          <section className="admin-panel" aria-labelledby="draft-heading">
-            <div className="panel-header">
-              <h2 className="panel-title" id="draft-heading">Draft schedule</h2>
-              {!student.schedule ? (
-                <button
-                  className="primary-button"
-                  type="button"
-                  onClick={handleCreateDraft}
-                  disabled={creatingDraft || savingDecision || submittingRemoval || !term || student.enrollmentStatus !== "ACTIVE"}
-                >
-                  {creatingDraft ? "Creating draft..." : "Create draft schedule"}
-                </button>
-              ) : null}
-            </div>
-            {draftFeedback.text ? (
-              <p className={`feedback feedback-${draftFeedback.type}`} role={draftFeedback.type === "error" ? "alert" : "status"}>
-                {draftFeedback.text}
-              </p>
-            ) : null}
-            {student.schedule ? (
-              <p className="admin-hint">
-                A schedule already exists for this term.
-                {["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
-                  <> <Link to={`/advising/students/${studentId}/schedule`}>Open schedule</Link>.</>
-                ) : null}
-              </p>
-            ) : (
-              <p className="admin-hint">
-                {!term
-                  ? "An academic term must be configured before a draft can be created."
-                  : student.enrollmentStatus !== "ACTIVE"
-                    ? "A draft cannot be created for an inactive student."
-                    : "Create an empty draft for this term. Submitted preferences are shown below, and a draft can be created without them."}
-              </p>
-            )}
           </section>
 
           {/* Requirement 58: the student's latest submitted scheduling preferences,
@@ -560,11 +583,6 @@ function AdvisingStudentDetail({ studentId }) {
             ) : null}
           </section>
 
-          {/* Requirement 70: refresh eligibility when the student's details change. */}
-          <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
-            refreshVersion={courseRefreshVersion}
-            onCourseAdded={handleCourseAdded} canRequestExtraHours={user?.role === "ADVISOR"} />
-
           <section className="admin-panel" aria-labelledby="requests-heading">
             <div className="panel-header">
               <h2 className="panel-title" id="requests-heading">Pending requests</h2>
@@ -622,9 +640,11 @@ function AdvisingStudentDetail({ studentId }) {
               </table>
             )}
           </section>
-          <ExtraHoursRequestHistory key={`extra-hours-history-${studentId}`} studentId={studentId} canWithdraw={isAdvisor} />
+          </> : null}
         </>
-      ) : null}
+          ) : null}
+        </div>
+      </div>
     </AppPageShell>
   );
 }

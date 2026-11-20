@@ -78,7 +78,7 @@ export default function ExtraHoursReceiptPage() {
       description={isPaymentReceipt
         ? "View the confirmed payment details for your extra-hours request."
         : "View the confirmation for an amount deferred to your next installment."}
-      backTo="/my/extra-hours-requests"
+      backTo="/my/extra-hours-requests/history"
       backLabel="Request history"
       wide
       actions={receipt ? <>
@@ -138,7 +138,7 @@ export default function ExtraHoursReceiptPage() {
         </dl>
         <div className="extra-hours-receipt-footer">
           <Link className="secondary-button" to="/my/payment-history">Payment history</Link>
-          <Link className="secondary-button" to="/my/extra-hours-requests">Extra-hours request history</Link>
+          <Link className="secondary-button" to="/my/extra-hours-requests/history">Extra-hours request history</Link>
         </div>
       </section> : null}
     </AppPageShell>

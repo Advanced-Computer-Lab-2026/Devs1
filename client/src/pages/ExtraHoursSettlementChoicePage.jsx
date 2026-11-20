@@ -10,7 +10,6 @@ import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import AppPageShell from "./AppPageShell";
 import ExtraHoursPaymentWindow from "./ExtraHoursPaymentWindow";
-import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 import { coursePricePerHour, formatDateTime, seasonLabel } from "./advisingFormat";
 import "./extraHoursSettlement.css";
 
@@ -31,7 +30,6 @@ export default function ExtraHoursSettlementChoicePage() {
   const [savingRequestId, setSavingRequestId] = useState("");
   const [processingPaymentRequestId, setProcessingPaymentRequestId] = useState("");
   const [confirmingDeferredRequestId, setConfirmingDeferredRequestId] = useState("");
-  const [historyRefreshVersion, setHistoryRefreshVersion] = useState(0);
   const [payNowRequest, setPayNowRequest] = useState(null);
   const [paymentFailureOpen, setPaymentFailureOpen] = useState(false);
   const [message, setMessage] = useState("");
@@ -141,7 +139,6 @@ export default function ExtraHoursSettlementChoicePage() {
       const response = await confirmMyExtraHoursDeferredCharge(request.requestId);
       const { installment, amount } = response.data.deferredCharge;
       setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
-      setHistoryRefreshVersion((current) => current + 1);
       operationToast.success({ title: "Deferred charge confirmed",
         description: installment
           ? `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`
@@ -172,7 +169,12 @@ export default function ExtraHoursSettlementChoicePage() {
       description="Choose whether you intend to pay an approved request now or add its amount to your next university installment."
       backTo="/home"
       backLabel="Home"
-      actions={<Link className="secondary-button" to="/my/payment-history">View payment history</Link>}
+      actions={
+        <>
+          <Link className="secondary-button" to="/my/extra-hours-requests/history">Request history</Link>
+          <Link className="secondary-button" to="/my/payment-history">View payment history</Link>
+        </>
+      }
     >
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
       {feedback ? (
@@ -277,7 +279,6 @@ export default function ExtraHoursSettlementChoicePage() {
           );
         })}
       </div>
-      <ExtraHoursRequestHistory key={historyRefreshVersion} />
       {payNowRequest ? (
         <ExtraHoursPaymentWindow
           request={payNowRequest}

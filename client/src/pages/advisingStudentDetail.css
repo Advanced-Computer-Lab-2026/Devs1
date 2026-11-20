@@ -1,0 +1,208 @@
+.home-shell:has(.advising-student-detail-layout) .admin-content.is-wide {
+  width: min(calc(100% - 36px), 1720px);
+  padding-top: 26px;
+  padding-bottom: 32px;
+}
+
+.home-header:has(> .advising-student-detail-nav) {
+  width: min(calc(100% - 36px), 1720px);
+}
+
+.home-header > .advising-student-detail-nav {
+  position: relative;
+  z-index: auto;
+  top: auto;
+  flex: 0 1 auto;
+}
+
+.advising-student-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.advising-student-detail-nav {
+  position: sticky;
+  z-index: 5;
+  top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 9px 7px;
+  border: 1px solid var(--ui-line);
+  border-radius: 24px;
+  background: var(--ui-panel);
+  box-shadow: 0 6px 18px rgba(16, 44, 47, .06);
+  transition: border-radius .18s ease, padding .18s ease, width .18s ease;
+}
+
+.advising-student-detail-nav.is-expanded {
+  padding: 10px;
+  border-radius: 16px;
+}
+
+.advising-student-nav-toggle,
+.advising-student-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #40565c;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color .14s ease, color .14s ease, border-radius .14s ease;
+}
+
+.advising-student-nav-toggle { margin: 0; }
+.advising-student-nav-toggle svg,
+.advising-student-nav-link svg { flex: 0 0 22px; }
+.advising-student-nav-toggle svg { transition: transform .16s ease; }
+.advising-student-detail-nav.is-expanded .advising-student-nav-toggle svg { transform: scaleX(-1); }
+.advising-student-nav-link { width: 42px; height: 42px; margin: 0; padding: 0; }
+.advising-student-nav-link span,
+.advising-student-nav-toggle span { display: none; }
+
+.advising-student-nav-link:hover,
+.advising-student-nav-link:focus-visible,
+.advising-student-nav-link[aria-current="page"],
+.advising-student-nav-toggle:hover,
+.advising-student-nav-toggle:focus-visible {
+  background: #dff1f4;
+  color: #087c98;
+}
+
+.advising-student-nav-link:focus-visible,
+.advising-student-nav-toggle:focus-visible {
+  outline: 2px solid #087c98;
+  outline-offset: 2px;
+}
+
+.advising-student-detail-nav.is-expanded .advising-student-nav-toggle,
+.advising-student-detail-nav.is-expanded .advising-student-nav-link {
+  justify-content: center;
+  width: auto;
+  height: auto;
+  min-height: 42px;
+  gap: 12px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  font-size: .86rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.advising-student-detail-nav.is-expanded .advising-student-nav-toggle span,
+.advising-student-detail-nav.is-expanded .advising-student-nav-link span { display: block; }
+.advising-student-detail-nav.is-expanded { width: 100%; padding: 9px; }
+.advising-student-detail-nav.is-expanded .advising-student-nav-toggle { flex: 0 0 auto; }
+.advising-student-detail-content {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.advising-student-detail-content > .admin-panel,
+.advising-draft-workspace > .admin-panel {
+  margin: 0;
+  padding: clamp(18px, 1.5vw, 26px);
+  border: 1px solid color-mix(in srgb, var(--ui-line) 72%, transparent);
+  border-radius: 22px;
+  background: var(--ui-panel);
+  box-shadow: 0 6px 18px rgba(16, 44, 47, .06);
+}
+
+.advising-student-detail-content:has(> .advising-draft-workspace) {
+  min-height: calc(100svh - 270px);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.advising-student-detail-content > .advising-draft-workspace {
+  min-height: 0;
+  margin: 0;
+  gap: 14px;
+}
+
+.advising-student-detail-content > .advising-draft-workspace > .admin-panel {
+  min-height: 100%;
+}
+
+.advising-student-detail-content > .advising-draft-workspace .advising-draft-roster {
+  padding-top: 14px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.advising-student-detail-content .panel-title { margin-bottom: 12px; }
+.advising-student-detail-content .advising-draft-panel-heading .panel-title { margin-bottom: 0; }
+.advising-student-detail-content .summary-grid { gap: 14px; }
+.advising-student-profile {
+  min-width: 0;
+  overflow-x: auto;
+}
+.advising-student-profile .summary-grid {
+  grid-template-columns: repeat(8, minmax(134px, 1fr));
+  align-items: start;
+  min-width: 1160px;
+  gap: 12px;
+}
+.advising-student-profile .summary-grid > div {
+  min-width: 0;
+  text-align: center;
+}
+.advising-student-profile .advising-student-major { padding-left: 6px; }
+.advising-student-detail-content .student-email-value {
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+@media (max-width: 1000px) {
+  .advising-student-detail-content:has(> .advising-draft-workspace) {
+    min-height: 0;
+    grid-template-rows: auto auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .home-header:has(> .advising-student-detail-nav) {
+    flex-wrap: wrap;
+    width: min(calc(100% - 32px), 640px);
+    padding-block: 12px;
+  }
+  .home-header:has(> .advising-student-detail-nav) > .page-back-button { order: 1; }
+  .home-header:has(> .advising-student-detail-nav) > .home-brand { order: 2; margin-left: auto; }
+  .home-header:has(> .advising-student-detail-nav) > .advising-student-detail-nav {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+  }
+}
+
+@media (max-width: 620px) {
+  .advising-student-detail-layout { gap: 12px; }
+  .home-shell:has(.advising-student-detail-layout) .admin-content.is-wide {
+    width: min(calc(100% - 24px), 640px);
+    padding-top: 18px;
+    padding-bottom: 24px;
+  }
+  .advising-student-detail-content > .advising-draft-workspace { grid-template-columns: minmax(0, 1fr); }
+  .advising-student-detail-content > .admin-panel,
+  .advising-draft-workspace > .admin-panel { padding: 18px; border-radius: 18px; }
+  .advising-student-detail-nav { position: sticky; top: 8px; width: 100%; padding: 7px; border-radius: 18px; }
+  .advising-student-detail-nav.is-expanded { width: 100%; }
+  .advising-student-nav-toggle,
+  .advising-student-nav-link { margin: 0; }
+}

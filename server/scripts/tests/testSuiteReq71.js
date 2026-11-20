@@ -52,6 +52,10 @@ async function run() {
       await initializeOwnedDatabase(ownership);
       console.log(`Isolated MongoDB database: ${databaseName}`);
     } else {
+      // Controlled-model tests do not connect to MongoDB. Keep unrelated
+      // notification writes from waiting for Mongoose's production buffer
+      // timeout; the service already treats notification failures as nonfatal.
+      mongoose.set("bufferTimeoutMS", 50);
       restore = installControlledModels();
       console.log("Using controlled models. MongoDB atomic writes require --integration.");
       // Simulate atomic conditional updates, while checking the real service's
@@ -205,10 +209,10 @@ async function run() {
       request(`/api/advising-students/${fixture.student.studentId}/draft-schedule/courses`, actor, body);
     const extraHoursEligibility = (fixture, actor = advisorUser) =>
       request(`/api/advising-students/${fixture.student.studentId}/eligible-courses?academicTerm=${term._id}`, actor, undefined, "GET");
-    const submitExtraHours = (fixture, actor = advisorUser) =>
+    const submitExtraHours = async (fixture, actor = advisorUser, course = fixture.target, requestedHours = 2) =>
       request(`/api/advising-students/${fixture.student.studentId}/extra-hours-requests`, actor, {
-        academicTerm: String(term._id), version: fixture.schedule.version,
-        items: [{ course: String(fixture.target.course._id), requestedHours: 2 }],
+        academicTerm: String(term._id), version: (await read(fixture)).version,
+        items: [{ course: String(course.course._id), requestedHours }],
       });
     const removeBodyFor = (fixture, version = fixture.schedule.version) =>
       ({ academicTerm: String(fixture.schedule.academicTerm), version });
@@ -503,6 +507,32 @@ async function run() {
         grant.courseId === settledCourseId && grant.hours === 2 && grant.totalAllowed === 32));
       assert.equal(settledView.data.extraHours.options.some((course) => course.courseId === settledCourseId), false);
       assert.equal((await add(settled)).status, 201);
+    });
+    await check("extra-hours requests stay sequential through coordinator decision, student settlement and draft addition", async () => {
+      const fixture = await scenario({ hours: 30 });
+      const otherCourse = await offeredCourse(fixture.student, 1);
+
+      await approval(fixture, { settlementStatus: "AWAITING_PAYMENT_CHOICE" });
+      let eligibility = await extraHoursEligibility(fixture);
+      assert.equal(eligibility.data.extraHours.canRequest, false);
+      assert.match(eligibility.data.extraHours.message, /pay or confirm/i);
+      assert.equal((await submitExtraHours(fixture, advisorUser, otherCourse)).status, 409,
+        "A second course cannot be requested while the approved course awaits payment choice.");
+
+      const approvedAndPaid = await ExtraHoursRequest.findOne({ student: fixture.student._id });
+      approvedAndPaid.settlementStatus = "PAID";
+      await approvedAndPaid.save();
+      eligibility = await extraHoursEligibility(fixture);
+      assert.equal(eligibility.data.extraHours.canRequest, false);
+      assert.match(eligibility.data.extraHours.message, /add all approved and settled courses/i);
+      assert.equal((await submitExtraHours(fixture, advisorUser, otherCourse)).status, 409,
+        "A settled course must be added to the draft before the next request.");
+
+      assert.equal((await add(fixture)).status, 201);
+      eligibility = await extraHoursEligibility(fixture);
+      assert.equal(eligibility.data.extraHours.canRequest, true);
+      assert.equal((await submitExtraHours(fixture, advisorUser, otherCourse, 1)).status, 201,
+        "After the prior approved course is in the draft, the remaining capacity can be requested.");
     });
     await check("approved extra hours require activation, the correct course and sufficient approved hours", async () => {
       for (const input of [{ decisionStatus: "PENDING" }, { decisionStatus: "REJECTED" }, { settlementStatus: "AWAITING_PAYMENT_CHOICE" },
