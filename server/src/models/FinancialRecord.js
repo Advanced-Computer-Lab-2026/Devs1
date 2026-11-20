@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { randomUUID } = require("node:crypto");
 
 const financialRecordSchema = new mongoose.Schema(
   {
@@ -12,6 +13,13 @@ const financialRecordSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "ExtraHoursRequest",
       required: true,
+    },
+
+    paymentRequestId: {
+      type: String,
+      required: true,
+      trim: true,
+      default: () => `EHP-${randomUUID()}`,
     },
 
     recordType: {
@@ -86,9 +94,21 @@ financialRecordSchema.index({
   relevantDate: -1,
 });
 
-financialRecordSchema.index({
-  transactionReference: 1,
-});
+financialRecordSchema.index(
+  { paymentRequestId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { paymentRequestId: { $type: "string" } },
+  }
+);
+
+financialRecordSchema.index(
+  { transactionReference: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { transactionReference: { $type: "string" } },
+  }
+);
 
 financialRecordSchema.index({
   deferredChargeReference: 1,
