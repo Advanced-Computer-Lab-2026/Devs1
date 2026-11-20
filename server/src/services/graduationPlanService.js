@@ -341,7 +341,9 @@ const getMyAdvisorSubmittedPlan = async (viewer, planId) => {
 };
 
 const getCoordinatorGraduationPlans = async (filters = {}) => {
-  const query = { status: filters.status || { $in: ["SUBMITTED", "ACCEPTED", "REJECTED"] } };
+  // This endpoint backs the Coordinator's submitted-plan inbox. Decided plans
+  // must leave that queue immediately after acceptance or rejection.
+  const query = { status: "SUBMITTED" };
   if (filters.advisor) query.createdByAdvisor = filters.advisor;
   if (filters.submittedFrom || filters.submittedTo) {
     query.submittedAt = {};
@@ -472,19 +474,6 @@ const decideCoordinatorGraduationPlan = async (viewer, planId, decision) => {
     throw httpError(403, "An active Coordinator account is required.");
   }
   if (!referenceId(planId)) throw httpError(400, "A valid graduation plan identifier is required.");
-  if (decision.status === "ACCEPTED") {
-    const submittedPlan = await GraduationPlan.findOne({ _id: planId, status: "SUBMITTED" }).select("terms submittedAt createdAt").lean();
-    if (!submittedPlan) {
-      const exists = await GraduationPlan.exists({ _id: planId });
-      if (!exists) throw httpError(404, "Submitted graduation plan not found.");
-      throw httpError(409, "This graduation plan is no longer awaiting a Coordinator decision.");
-    }
-    const termIds = [...new Set((submittedPlan.terms || []).map((term) => referenceId(term.academicTerm)).filter(Boolean))];
-    const terms = termIds.length ? await AcademicTerm.find({ _id: { $in: termIds } }).select("termEndDate").lean() : [];
-    if (!completesWithinOneYear(submittedPlan.submittedAt || submittedPlan.createdAt, terms)) {
-      throw httpError(409, "This plan cannot be accepted because its planned terms do not confirm completion within one year. Reject it with a note so the Advisor can revise it.");
-    }
-  }
   const nextStatus = decision.status === "REJECTED" ? "DRAFT" : "ACCEPTED";
   const update = {
     $set: {
@@ -667,10 +656,44 @@ const getMyAcceptedGraduationPlans = async (viewer, options = {}) => {
     courseIds.size ? Course.find({ _id: { $in: [...courseIds] } }).select("code name").lean() : [],
     termIds.size ? AcademicTerm.find({ _id: { $in: [...termIds] } }).select("academicYear season").lean() : [],
   ]);
+  // An approved exit exam that was the plan's only requirement is stored as
+  // EXIT_EXAM_APPROVED and must be shown as an exam, not as an empty plan.
+  const examPlans = await GraduationPlan.find({ student: student._id, status: "EXIT_EXAM_APPROVED" })
+    .select("terms").lean();
+  const examCourseIds = new Set();
+  const examRequestIds = new Set();
+  for (const examPlan of examPlans) for (const term of examPlan.terms || []) {
+    for (const item of term.courses || []) if (item.viaExitExam) {
+      const courseId = referenceId(item.course);
+      const requestId = referenceId(item.exitExamRequest);
+      if (courseId) examCourseIds.add(courseId);
+      if (requestId) examRequestIds.add(requestId);
+    }
+  }
+  const [examCourses, examRequests] = await Promise.all([
+    examCourseIds.size ? Course.find({ _id: { $in: [...examCourseIds] } }).select("code name").lean() : [],
+    examRequestIds.size ? ExitExamRequest.find({ _id: { $in: [...examRequestIds] }, student: student._id, status: "APPROVED" })
+      .select("_id failedCourse decidedAt responseNote").populate("failedCourse", "code name").lean() : [],
+  ]);
+  const examsById = new Map(examRequests.map((request) => [String(request._id), request]));
+  const examCourseById = new Map(examCourses.map((course) => [String(course._id), course]));
+  const exitExams = [];
+  for (const examPlan of examPlans) for (const term of examPlan.terms || []) {
+    for (const item of term.courses || []) {
+      if (!item.viaExitExam) continue;
+      const requestId = referenceId(item.exitExamRequest);
+      const request = requestId ? examsById.get(requestId) : null;
+      const courseId = referenceId(item.course);
+      const course = courseId ? examCourseById.get(courseId) : null;
+      if (request && course) exitExams.push({ id: requestId, courseCode: course.code, courseName: course.name,
+        decidedAt: acceptanceDate(request.decidedAt), coordinatorNote: request.responseNote || "" });
+    }
+  }
   const courseById = new Map(courses.map((course) => [String(course._id), course]));
   const termById = new Map(terms.map((term) => [String(term._id), term]));
   return {
     plans: plans.map((plan) => planSummary(plan, courseById, termById)),
+    exitExams,
     pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 };
