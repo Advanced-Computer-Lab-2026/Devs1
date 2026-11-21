@@ -482,7 +482,8 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             <div className="panel-header">
               <h2 className="panel-title" id="mandatory-heading">Mandatory-course candidates</h2>
               <span className="section-meta">
-                {details.mandatoryCourses.candidates.length} mandatory
+                {details.mandatoryCourses.candidates.filter((course) => course.requiredThisTerm).length} mandatory this term
+                {" · "}{details.mandatoryCourses.candidates.length} to repeat
               </span>
             </div>
             <p className="detail-note mandatory-intro">
@@ -514,7 +515,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                   {details.mandatoryCourses.candidates.map((course) => (
                     <tr key={course.courseId}>
                       <td>
-                        <span className="mandatory-badge">Mandatory</span>
+                        {course.requiredThisTerm ? <span className="mandatory-badge">Mandatory</span> : null}
                         <span className="mono">{course.code}</span>
                         <span className="cell-secondary">{course.name}</span>
                       </td>
@@ -534,11 +535,11 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                       </td>
                       <td className="num">{course.creditHours}</td>
                       <td>
-                        {course.inCurrentRegistration
-                          ? "Already being retaken"
-                          : course.offeredThisTerm
-                            ? "Offered"
-                            : `Not offered in ${term ? seasonLabel(term.season) : "this term"}`}
+                        {course.requiredThisTerm
+                          ? "Offered · mandatory this term"
+                          : course.unavailableReason || (course.inCurrentRegistration
+                            ? "Already being retaken"
+                            : `Not offered in ${term ? seasonLabel(term.season) : "this term"}`)}
                       </td>
                       {/* Requirement 64: Advisors ask the Coordinator to remove the course. */}
                       {isAdvisor ? (

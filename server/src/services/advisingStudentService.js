@@ -31,6 +31,14 @@ const {
   companionLimitMessage,
   evaluateBachelorEligibility,
 } = require("./bachelorProjectService");
+const {
+  getMandatoryCourseCandidates,
+  courseCodeMatchesSemesterParity,
+  mandatoryCourseOffering,
+  buildMandatoryCourseSelection,
+  getRequiredMandatoryCourseIds,
+  loadCandidateOfferings,
+} = require("./mandatoryCourseService");
 
 // Requirement 50. The workflow status is never chosen by an Advisor; it is
 // derived from the student's schedule for the current term and from any
@@ -394,68 +402,6 @@ const getLatestPreferences = async (studentObjectId, term) => {
   };
 };
 
-// Requirement 61: failed and unattended courses that have not been passed since
-// are mandatory-course candidates, listed once per course with every reason that
-// applies. An approved removal takes a course off the mandatory list.
-const getMandatoryCourseCandidates = (records, removals, term) => {
-  const attemptsByCourse = new Map();
-  for (const record of records) {
-    if (!record.course || !record.academicTerm || record.status === "CURRENT") continue;
-    const key = String(record.course._id);
-    if (!attemptsByCourse.has(key)) attemptsByCourse.set(key, []);
-    attemptsByCourse.get(key).push(record);
-  }
-
-  const inCurrentRegistration = new Set(
-    records.filter((record) => record.status === "CURRENT" && record.course).map((record) => String(record.course._id))
-  );
-  const removalByCourse = new Map(removals.map((removal) => [String(removal.course), removal]));
-
-  const toAttempt = (record) => ({
-    academicYear: record.academicTerm.academicYear,
-    season: record.academicTerm.season,
-    attemptType: record.attemptType,
-  });
-
-  const candidates = [];
-  const removed = [];
-
-  for (const [key, attempts] of attemptsByCourse) {
-    if (attempts.some((record) => record.status === "COMPLETED" || isPassingGrade(record.grade))) continue;
-    const unsuccessful = attempts.filter((record) => record.status === "FAILED" || record.status === "UNATTENDED");
-    if (unsuccessful.length === 0) continue;
-
-    const latest = unsuccessful.reduce((a, b) => (compareAttempts(toAttempt(a), toAttempt(b)) >= 0 ? a : b));
-    const { course } = latest;
-    const removal = removalByCourse.get(key);
-    const entry = {
-      courseId: key,
-      code: course.code,
-      name: course.name,
-      courseType: course.courseType,
-      creditHours: course.creditHours,
-      reasons: ["FAILED", "UNATTENDED"].filter((status) => unsuccessful.some((record) => record.status === status)),
-      lastAttempt: {
-        term: { academicYear: latest.academicTerm.academicYear, season: latest.academicTerm.season },
-        grade: latest.grade || null,
-        status: latest.status,
-      },
-      offeredThisTerm: Boolean(term && (course.offeringSeasons || []).includes(term.season)),
-      inCurrentRegistration: inCurrentRegistration.has(key),
-      removalPending: removal?.status === "PENDING",
-    };
-
-    if (removal?.status === "APPROVED") {
-      removed.push({ ...entry, removalDecidedAt: removal.decidedAt || removal.updatedAt, removalNote: removal.responseNote || "" });
-    } else {
-      candidates.push(entry);
-    }
-  }
-
-  const byCode = (a, b) => a.code.localeCompare(b.code);
-  return { candidates: candidates.sort(byCode), removedByApproval: removed.sort(byCode) };
-};
-
 // Requirements 50-52. List rows leave out the request details, which only the
 // advising details page (requirement 53) shows.
 const listAdvisingStudents = async ({ currentAdvisorId, filters = {} } = {}) => {
@@ -544,6 +490,20 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
       .lean(),
   ]);
   const records = allRecords.filter((record) => record.status !== "CURRENT");
+  // Requirements 61 and 63: each candidate states whether it is required in the
+  // current term with the same rule as the course panel and schedule badges.
+  const mandatoryCourses = getMandatoryCourseCandidates(allRecords, removals, term);
+  const termSelection = term ? buildMandatoryCourseSelection({
+    student, term, records: allRecords, removals,
+    offerings: await loadCandidateOfferings(term._id, mandatoryCourses.candidates.map((course) => course.courseId)),
+    schedule: await Schedule.findOne({ student: student._id, academicTerm: term._id }).lean(),
+  }) : [];
+  const selectionById = new Map(termSelection.map((course) => [course.courseId, course]));
+  mandatoryCourses.candidates = mandatoryCourses.candidates.map((course) => ({
+    ...course,
+    requiredThisTerm: Boolean(selectionById.get(course.courseId)?.selectable),
+    unavailableReason: selectionById.get(course.courseId)?.unavailableReason ?? "",
+  }));
   const [[row], preferences] = await Promise.all([
     buildAdvisingRows([student], term, currentAdvisorId),
     getLatestPreferences(student._id, term),
@@ -575,7 +535,7 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
     // Requirements 58 and 61: shown while the draft schedule for this term is
     // created or updated.
     preferences,
-    mandatoryCourses: getMandatoryCourseCandidates(allRecords, removals, term),
+    mandatoryCourses,
     advisingSummary: await buildAdvisingSummary({ student, records: allRecords, row }),
     bachelorProject: await getDraftBachelorProject({ student, term, records: allRecords }),
     labels: {
@@ -816,64 +776,6 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
   };
 };
 
-// A course's first digit must have the same odd/even parity as the student's
-// current semester (for example, semester 7 accepts CSEN 701, not CSEN 702).
-const courseCodeMatchesSemesterParity = (courseCode, semester) => {
-  const firstDigit = String(courseCode || "").match(/\d/)?.[0];
-  return Number.isInteger(semester) && firstDigit !== undefined && Number(firstDigit) % 2 === semester % 2;
-};
-
-// Requirements 63 and 83: the published offering through which a mandatory
-// course can be repeated in the selected term. The prerequisites were met when
-// the course was first taken, so the offering's faculty, major, cohort and
-// course-code semester parity decide mandatory and repeated-course eligibility.
-const mandatoryCourseOffering = ({ student, offerings }, candidate) => {
-  const offering = (offerings || []).find((item) => item.course && String(item.course._id) === candidate.courseId);
-  if (!offering?.instructors?.length || !offering.groups?.length) return null;
-  const { course } = offering;
-  if (course.faculty !== student.faculty || (course.majors?.length && !course.majors.includes(student.major)) ||
-      !courseCodeMatchesSemesterParity(course.code, student.currentSemester) ||
-      !(offering.eligibleGroups || []).some((group) =>
-        group.major === student.major && group.semester <= student.currentSemester)) return null;
-  return offering;
-};
-
-// Requirement 63: every mandatory candidate, whether it is in the draft and,
-// when it cannot be selected for the selected term, why. Only selectable
-// courses have to be chosen before other courses.
-const buildMandatoryCourseSelection = (context) => {
-  const inDraft = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
-  const takenWithProject = bachelorProjectTakenInTerm(context.schedule, context.term);
-  return getMandatoryCourseCandidates(context.records, context.removals, context.term).candidates.map((candidate) => {
-    const publishedOffering = (context.offerings || []).find((item) => item.course && String(item.course._id) === candidate.courseId);
-    const offering = mandatoryCourseOffering(context, candidate);
-    let unavailableReason = "";
-    if (candidate.inCurrentRegistration) unavailableReason = "Already being repeated in the current registration.";
-    else if (publishedOffering?.course && !courseCodeMatchesSemesterParity(publishedOffering.course.code, context.student.currentSemester)) {
-      const parity = context.student.currentSemester % 2 === 1 ? "odd" : "even";
-      unavailableReason = `Course code does not match semester ${context.student.currentSemester}; its first digit must be ${parity}.`;
-    }
-    else if (!offering || buildCurriculumWarnings(offering.course, offering.groups, offering.eligibleGroups).length) {
-      unavailableReason = "No published offering for the student's major in this term.";
-    } else if (takenWithProject && !bachelorCompanionCategory(offering.course)) {
-      unavailableReason = "Only core and humanities courses can be taken with the bachelor project.";
-    }
-    return {
-      courseId: candidate.courseId,
-      courseOfferingId: unavailableReason ? null : String(offering._id),
-      code: candidate.code,
-      name: candidate.name,
-      courseType: candidate.courseType,
-      creditHours: unavailableReason ? candidate.creditHours : offering.course.creditHours,
-      reasons: candidate.reasons,
-      removalPending: candidate.removalPending,
-      inDraft: inDraft.has(candidate.courseId),
-      selectable: !unavailableReason,
-      unavailableReason,
-    };
-  });
-};
-
 // Requirement 71: expose only the selected draft's identity and selected course
 // IDs alongside eligibility. The course list and its eligibility stay unchanged.
 const courseSelectionSummary = ({ student, term, schedule }) => {
@@ -1095,8 +997,10 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
       .select("code name courseType creditHours").lean()
     : [];
   const selectedById = new Map(selectedCourses.map((course) => [String(course._id), course]));
-  const mandatoryCourseIds = new Set(getMandatoryCourseCandidates(context.records, context.removals, context.term)
-    .candidates.map((course) => course.courseId));
+  // Requirements 63 and 72: draft labels use the same term-specific rule as the
+  // mandatory list and the removal check, never the stored entry flag.
+  const mandatoryCourses = buildMandatoryCourseSelection(readContext);
+  const mandatoryCourseIds = new Set(mandatoryCourses.filter((course) => course.selectable).map((course) => course.courseId));
   const [openExtraHoursRequests, approvals] = await Promise.all([
     getOpenExtraHoursRequests(readContext),
     readContext.student.currentSemester >= 3 &&
@@ -1117,10 +1021,10 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
         name: course.name,
         courseType: course.courseType,
         creditHours: entry.creditHours,
-        isMandatory: Boolean(entry.isMandatory || mandatoryCourseIds.has(String(entry.course))),
+        isMandatory: mandatoryCourseIds.has(String(entry.course)),
       }] : [];
     }),
-    mandatoryCourses: buildMandatoryCourseSelection(readContext),
+    mandatoryCourses,
     selection: courseSelectionSummary(readContext),
     creditHourSummary,
     extraHours,
@@ -2211,7 +2115,7 @@ const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
   }
 
   const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
-  const { student, term, records, removals, schedule, staff } = context;
+  const { student, term, schedule, staff } = context;
   const selection = courseSelectionSummary(context);
   if (!selection.canAddCourses) throw httpError(409, selection.message);
   await verifyAdvisingDeadline(term._id);
@@ -2221,9 +2125,9 @@ const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
 
   const entry = schedule.entries.find((candidate) => String(candidate.course) === courseId.toLowerCase());
   if (!entry) throw httpError(404, "This course is not in the draft schedule.");
-  const mandatoryCourseIds = new Set(getMandatoryCourseCandidates(records, removals, term)
-    .candidates.map((candidate) => candidate.courseId));
-  if (entry.isMandatory || mandatoryCourseIds.has(courseId.toLowerCase())) {
+  // Requirement 72: use the same term-specific classification as the mandatory
+  // list and draft labels. A stale stored isMandatory flag does not block removal.
+  if (getRequiredMandatoryCourseIds(context).has(courseId.toLowerCase())) {
     throw httpError(409, "Mandatory courses cannot be removed from the draft here.");
   }
 

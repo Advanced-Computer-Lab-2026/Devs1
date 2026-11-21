@@ -815,9 +815,19 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       }
       operationToast.success({ title: `${course.code} removed from draft`, description: text });
     } catch (error) {
-      setAdditionFeedback({ academicTermId: selectedTermId,
-        text: getApiErrorMessage(error, "Unable to remove the course from the draft schedule."), type: "error" });
-      if (error.response?.status === 409) setCoursesRetry((retry) => retry + 1);
+      const message = getApiErrorMessage(error, "Unable to remove the course from the draft schedule.");
+      if (error.response?.status === 409) {
+        // The server's draft or mandatory classification differs from what is
+        // shown. Reload the course panel, timetable and student details so the
+        // labels and Remove buttons match the server before another attempt.
+        setAdditionFeedback({ academicTermId: selectedTermId, type: "error",
+          text: `${message} The draft and course list have been reloaded with the latest data.` });
+        setCoursesRetry((retry) => retry + 1);
+        setScheduleRetry((retry) => retry + 1);
+        try { if (onCourseAdded) await onCourseAdded(); } catch { /* The panel reload above still shows the latest draft. */ }
+      } else {
+        setAdditionFeedback({ academicTermId: selectedTermId, text: message, type: "error" });
+      }
     } finally {
       courseMutationRef.current = false;
       setRemovingCourse("");
