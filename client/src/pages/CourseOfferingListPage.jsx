@@ -11,6 +11,7 @@ import {
 } from "../api/courseOfferingApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./courseOfferingDirectory.css";
+import "./directoryScrollbar.css";
 import ConfirmDialog from "./ConfirmDialog";
 import DuplicateOfferingsModal from "./DuplicateOfferingsModal";
 import { MAJORS, PUBLICATION_STATUSES, statusLabel } from "./courseOfferingConstants";
@@ -369,7 +370,7 @@ export default function CourseOfferingListPage() {
       ) : null}
 
       {!loading && offerings.length > 0 ? (
-        <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Course offerings table" tabIndex={0}>
+        <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Course offerings table" tabIndex={0}>
           <table className="advisor-plans-table advisor-directory-table offering-directory-table" aria-labelledby="advisor-directory-heading">
             <thead><tr>
               {['Course', 'Academic term', 'Status', 'Instructors', 'Eligible groups', 'Capacity', 'Available slots', 'Actions'].map((label) => <th scope="col" key={label}>{label}</th>)}

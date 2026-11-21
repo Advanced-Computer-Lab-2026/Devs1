@@ -51,7 +51,7 @@
   --canvas: var(--ui-bg);
 }
 
-.advisor-plan-block .advisor-plans-table-wrap,
+.advisor-plan-block .advisor-plans-table-wrap:not(.directory-scrollbar),
 .graduation-editor-scroll,
 .graduation-course-strip-viewport,
 .graduation-course-card-details {

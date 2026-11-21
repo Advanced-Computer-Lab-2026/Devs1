@@ -130,11 +130,6 @@
 .student-home-week { grid-area: week; }
 .student-home-notifications { grid-area: notifications; }
 
-.student-home-without-timetable .student-home-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "schedule notifications" "academic payments";
-}
-
 .student-home-panel {
   display: flex;
   flex-direction: column;
@@ -360,17 +355,12 @@
 }
 
 @media (max-width: 600px) {
-  .student-home-grid,
-  .student-home-without-timetable .student-home-grid {
+  .student-home-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .student-home-grid {
     grid-template-areas: "week" "schedule" "notifications" "academic" "payments";
-  }
-
-  .student-home-without-timetable .student-home-grid {
-    grid-template-areas: "schedule" "notifications" "academic" "payments";
   }
 }
 
@@ -554,61 +544,6 @@
   .student-home-week { border-start-start-radius: 0; border-start-end-radius: 0; }
   .student-home-notifications { border-start-start-radius: 0; }
 
-  .student-home-without-timetable .student-home-header {
-    position: relative;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .student-home-without-timetable .student-home-schedule {
-    border-start-end-radius: 22px;
-  }
-
-  .student-home-without-timetable .student-home-notifications {
-    border-start-start-radius: 22px;
-  }
-
-  .student-home-without-timetable .student-home-nav-notch {
-    position: absolute;
-    inset-block: 0;
-    left: 50%;
-    z-index: 1;
-    transform: translateX(-50%);
-    pointer-events: none;
-  }
-
-  .student-home-without-timetable .student-home-nav-notch::before,
-  .student-home-without-timetable .student-home-nav-notch::after {
-    content: none;
-  }
-
-  .student-home-without-timetable .student-home-nav-notch .student-home-cutout {
-    background: transparent;
-  }
-
-  .student-home-without-timetable .student-home-nav-notch .student-home-cutout::after {
-    --shoulder-radius: 22px;
-    content: "";
-    position: absolute;
-    top: 0;
-    inset-inline: calc(-1 * var(--shoulder-radius));
-    height: var(--shoulder-radius);
-    background:
-      radial-gradient(circle at left bottom, transparent calc(var(--shoulder-radius) - .5px), var(--student-surface) var(--shoulder-radius)) left / var(--shoulder-radius) 100% no-repeat,
-      radial-gradient(circle at right bottom, transparent calc(var(--shoulder-radius) - .5px), var(--student-surface) var(--shoulder-radius)) right / var(--shoulder-radius) 100% no-repeat;
-    pointer-events: none;
-  }
-
-  .student-home-without-timetable .student-home-shortcuts {
-    pointer-events: auto;
-  }
-
-  .student-home-without-timetable .student-home-term {
-    padding-inline-end: calc(184px + var(--student-cutout-gap));
-  }
-
-  .student-home-without-timetable .student-home-notifications-status {
-    padding-inline-start: calc(184px + var(--student-cutout-gap) + var(--student-panel-padding));
-  }
 }
 
 @media (max-width: 1050px) {

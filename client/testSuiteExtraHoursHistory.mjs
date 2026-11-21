@@ -156,11 +156,17 @@ try {
 
   await check("student history displays decision and settlement events, with distinct receipt links", async () => {
     await studentPage.goto(`${webUrl}/my/extra-hours-requests`);
-    await studentPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
+    await studentPage.getByRole("heading", { name: "Extra-hours requests", exact: true }).waitFor();
     await studentPage.getByText("Awaiting Payment Choice", { exact: true }).first().waitFor();
+    await studentPage.locator('tr[data-request-id="64a000000000000000000004"]').click();
     await studentPage.getByText("Coordinator decision: Approved by Test Coordinator").first().waitFor();
+    await studentPage.getByRole("button", { name: "Close details" }).click();
+    await studentPage.locator(`tr[data-request-id="${ids.paid}"]`).click();
     await studentPage.getByRole("link", { name: "View payment receipt" }).waitFor();
+    await studentPage.getByRole("button", { name: "Close details" }).click();
+    await studentPage.locator(`tr[data-request-id="${ids.deferred}"]`).click();
     await studentPage.getByRole("link", { name: "View deferred-payment confirmation" }).waitFor();
+    await studentPage.getByRole("button", { name: "Close details" }).click();
   });
 
   await check("student history renders failed, cancelled, refunded and rejected outcomes", async () => {
@@ -170,7 +176,7 @@ try {
   });
 
   await check("paid receipt displays payment method and reference and downloads its PDF", async () => {
-    await studentPage.getByRole("link", { name: "View payment receipt" }).click();
+    await studentPage.locator(`tr[data-request-id="${ids.paid}"]`).getByRole("link", { name: "Payment receipt", exact: true }).click();
     await studentPage.getByRole("heading", { name: "Extra-Hours Payment Receipt" }).first().waitFor();
     await studentPage.getByText("Wallet", { exact: true }).waitFor();
     await studentPage.getByText("WALLET-TX-UI-1", { exact: true }).waitFor();
@@ -183,7 +189,7 @@ try {
 
   await check("deferred confirmation names the installment and explicitly says it is not paid", async () => {
     await studentPage.goto(`${webUrl}/my/extra-hours-requests`);
-    await studentPage.getByRole("link", { name: "View deferred-payment confirmation" }).click();
+    await studentPage.locator(`tr[data-request-id="${ids.deferred}"]`).getByRole("link", { name: "Confirmation", exact: true }).click();
     await studentPage.getByRole("heading", { name: "Deferred-Payment Confirmation" }).first().waitFor();
     await studentPage.getByText("INST-UI-1", { exact: true }).waitFor();
     await studentPage.getByText("This confirms that an amount was added to the related installment. It is not a paid receipt.", { exact: true }).waitFor();
@@ -222,7 +228,7 @@ try {
     await advisorPage.goto(`${webUrl}/advising/students/${studentId}`);
     await advisorPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
     await advisorPage.getByRole("button", { name: "Withdraw request" }).click();
-    await advisorPage.getByRole("status").filter({ hasText: "The pending request was withdrawn." }).waitFor();
+    await advisorPage.getByText("The pending request was withdrawn.", { exact: true }).waitFor();
     await advisorPage.getByText("Withdrawn", { exact: true }).first().waitFor();
     assert.equal(await advisorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);
     assert.equal(withdrawalWrites, 1);
