@@ -722,8 +722,13 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
       attemptType: record.attemptType || "REGULAR",
     }, { academicYear: term.academicYear, season: term.season, attemptType: "REGULAR" }) < 0)
     .map((record) => String(record.course._id)));
-  const mandatory = new Set(getMandatoryCourseCandidates(records, removals, term)
-    .candidates.map((course) => course.courseId));
+  const mandatoryCourses = getMandatoryCourseCandidates(records, removals, term);
+  const mandatory = new Set(mandatoryCourses.candidates.map((course) => course.courseId));
+  // Requirements 61 and 70: earlier-semester courses are either passed or
+  // failed/unattended (mandatory), so the non-mandatory list follows the
+  // student's current semester. A failed course whose mandatory status was
+  // waived by an approved removal (Requirements 64 and 69) stays selectable.
+  const waivedMandatory = new Set(mandatoryCourses.removedByApproval.map((course) => course.courseId));
   const courses = [];
 
   for (const offering of offerings) {
@@ -735,15 +740,17 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
     if (course.offeringSeasons?.length && !course.offeringSeasons.includes(term.season)) continue;
     if (!(course.prerequisites || []).every((prerequisite) => prerequisitesPassed.has(String(prerequisite)))) continue;
 
-    // Published cohorts describe the course's curriculum semester, rather
-    // than requiring a repeat student to still be in that exact semester.
-    // Use the recorded progression; selecting another term does not assume
-    // that the student's semester has advanced automatically.
+    // Published cohorts describe the course's curriculum semester. Use the
+    // recorded progression; selecting another term does not assume that the
+    // student's semester has advanced automatically.
     const curriculumSemester = semesterForMajor(course, student.major);
+    const inProgression = (semester) => (waivedMandatory.has(String(course._id))
+      ? semester <= student.currentSemester
+      : semester === student.currentSemester);
     const cohorts = (offering.eligibleGroups || []).filter((group) =>
-      group.major === student.major && group.semester <= student.currentSemester &&
+      group.major === student.major && inProgression(group.semester) &&
       (!curriculumSemester || group.semester === curriculumSemester));
-    if (!cohorts.length || curriculumSemester > student.currentSemester) continue;
+    if (!cohorts.length || (curriculumSemester && !inProgression(curriculumSemester))) continue;
     // Preserve the offering publication requirements for legacy records that
     // may have been saved without passing the publishing service.
     if (!offering.instructors?.length || !offering.groups?.length) continue;
@@ -2426,6 +2433,7 @@ module.exports = {
   deriveWorkflow,
   createAdvisingDraft: announceAdvisingChange(createAdvisingDraft, "Advising draft created"),
   getEligibleAdvisingCourses,
+  buildEligibleAdvisingCourses,
   getAdvisingCourseSlots,
   assignAdvisingCourseSlots: announceAdvisingChange(assignAdvisingCourseSlots, "Course slots assigned"),
   removeAdvisingCourseSlot: announceAdvisingChange(removeAdvisingCourseSlot, "Course slot removed"),
