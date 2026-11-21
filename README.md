@@ -202,7 +202,17 @@ npm install
 Copy-Item .env.example .env
 ```
 
-Open `server/.env` and fill in at least `MONGODB_URI` (your database), `JWT_SECRET` (any long secret text) and `PORT` (5000). Set `EMAIL_MODE=console` to print emails instead of sending them. Never upload your `.env` file. Then run:
+Open `server/.env` and fill in at least `MONGODB_URI` (your database), `JWT_SECRET` (any long secret text) and `PORT` (5000). Set `EMAIL_MODE=console` to print emails instead of sending them. Never upload your `.env` file.
+
+To try extra-hours card payments, use a Stripe **test-mode** secret key (`sk_test_...`) in `STRIPE_SECRET_KEY`. The server rejects live secret keys. Install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and start a local webhook forwarder in another terminal:
+
+```powershell
+stripe listen --forward-to localhost:5000/api/webhooks/stripe
+```
+
+Copy the `whsec_...` value printed by the active Stripe CLI listener into `STRIPE_WEBHOOK_SECRET` in `server/.env`, then restart the server. The CLI secret can change when you restart `stripe listen`, so use the value printed by the current listener. Use Stripe test card numbers from [Stripe's testing guide](https://docs.stripe.com/testing); this flow uses Stripe's hosted Checkout page, test mode only, and does not store card details in this application or charge real money. Successful payments are applied only after the server receives and verifies Stripe's webhook.
+
+Then run:
 
 ```powershell
 npm start

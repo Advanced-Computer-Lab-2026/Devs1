@@ -88,7 +88,7 @@ export default function ExtraHoursPaymentWindow({
             </button>
             <button className="extra-hours-payment-method-card" type="button" onClick={onPayWithCard} disabled={busy}>
               <CardIcon />
-              <span><strong>Credit/Debit</strong><small>Open the test checkout tab</small></span>
+              <span><strong>Stripe test checkout</strong><small>Enter test card details on Stripe. No real payment is processed.</small></span>
             </button>
           </div>
         </section>

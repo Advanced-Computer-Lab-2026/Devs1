@@ -141,7 +141,8 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
   }
 
   const previous = await ExtraHoursRequest.findOne({ _id: requestId, student: student._id,
-    requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: "AWAITING_PAYMENT_CHOICE" })
+    requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: "AWAITING_PAYMENT_CHOICE",
+    paymentAttempts: { $not: { $elemMatch: { method: "GATEWAY", status: "PENDING" } } } })
     .select("settlementIntent").lean();
   const updated = await ExtraHoursRequest.findOneAndUpdate(
     {
@@ -150,6 +151,7 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
       requestStatus: "OPEN",
       decisionStatus: "APPROVED",
       settlementStatus: "AWAITING_PAYMENT_CHOICE",
+      paymentAttempts: { $not: { $elemMatch: { method: "GATEWAY", status: "PENDING" } } },
     },
     { $set: { settlementIntent } },
     { new: true, runValidators: true }

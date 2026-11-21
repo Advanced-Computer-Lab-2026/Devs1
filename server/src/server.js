@@ -10,10 +10,13 @@ const connectDB = require("./config/database");
 const mountApiRoutes = require("./routes");
 const { startDeadlineReminderJob } = require("./services/advisingDeadlineReminderService");
 const { startProbationWarningJob } = require("./services/probationWarningService");
+const { receiveStripeWebhook } = require("./controllers/extraHoursStripePaymentController");
 const app = express();
 
 
 app.use(cors(require("./middleware/corsOptions")));
+// Stripe signs the exact request bytes; parse this endpoint before express.json.
+app.post("/api/webhooks/stripe", express.raw({ type: "application/json", limit: "1mb" }), receiveStripeWebhook);
 // The limit is raised above the 100kb default so a full course catalogue CSV
 // (requirement 128) can be uploaded. CSV is sent as a JSON string, so the body
 // is slightly larger than the file itself.
