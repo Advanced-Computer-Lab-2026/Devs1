@@ -195,9 +195,11 @@ export default function ExtraHoursSettlementChoicePage() {
           const retryableGateway = ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
             request.settlementOption === "GATEWAY" && request.settlementIntent === "PAY_NOW" &&
             ["FAILED", "CANCELLED"].includes(request.lastPaymentAttempt?.status);
+          const pendingGateway = request.settlementStatus === "AWAITING_PAYMENT_CHOICE" &&
+            request.settlementOption === "GATEWAY" && request.lastPaymentAttempt?.status === "PENDING";
           const statusLabel = retryableGateway
-            ? `Gateway payment ${request.settlementStatus.toLowerCase()}`
-            : "Awaiting payment choice";
+            ? `Stripe payment ${request.settlementStatus.toLowerCase()}`
+            : pendingGateway ? "Stripe payment in progress" : "Awaiting payment choice";
           return (
             <section className="admin-panel extra-hours-choice-card" key={request.requestId}>
               <div className="panel-header">
@@ -227,15 +229,15 @@ export default function ExtraHoursSettlementChoicePage() {
                 <span>{request.totalRequestedHours} extra hours</span>
                 <strong>{formatCurrency(request.totalCost)}</strong>
               </div>
-              {retryableGateway ? (
-                <div className="extra-hours-choice-actions" aria-label="Retry gateway payment">
+              {retryableGateway || pendingGateway ? (
+                <div className="extra-hours-choice-actions" aria-label={pendingGateway ? "Continue Stripe payment" : "Retry Stripe payment"}>
                   <button
                     className="extra-hours-pay-now-choice"
                     type="button"
                     disabled={busy}
                     onClick={() => openCardCheckout(request)}
                   >
-                    Retry gateway payment
+                    {pendingGateway ? "Continue Stripe test payment" : "Retry Stripe test payment"}
                   </button>
                 </div>
               ) : (
@@ -269,8 +271,10 @@ export default function ExtraHoursSettlementChoicePage() {
                 </div>
               ) : null}
               <p className="detail-note extra-hours-choice-note">
-                {retryableGateway
-                  ? "The previous local gateway attempt did not complete. Retry it from the sandbox checkout; no card details are sent or stored."
+                {pendingGateway
+                  ? "This payment is open in Stripe test mode. Continue checkout to finish it; payment details are entered on Stripe and are not stored by this application."
+                  : retryableGateway
+                  ? "The previous Stripe test payment did not complete. Retry it from Stripe Checkout; no card details are sent to or stored by this application."
                   : request.settlementIntent === "NEXT_INSTALLMENT"
                     ? "Your request stays Awaiting Payment Choice until you confirm. Confirmation adds one outstanding charge to the next installment and activates the approved courses; it does not charge your wallet or gateway."
                     : "Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses."}
