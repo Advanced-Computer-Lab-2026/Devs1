@@ -223,20 +223,24 @@ module.exports = {
     }).required(),
     "body"
   ),
-  // Requirement 91: accept only the payment method; payment data is server-owned.
+  // Requirement 91: this endpoint debits only the student's wallet; Stripe has its own route.
   validateExtraHoursPaymentBody: runValidation(
     Joi.object({
-      method: Joi.string().valid("WALLET", "GATEWAY").required(),
+      method: Joi.string().valid("WALLET").required(),
     }).required(),
     "body"
   ),
-  // Requirement 93: accept only the simulator result and retry reference. Card fields are never accepted.
-  validateSandboxGatewayOutcomeBody: runValidation(
+  validateStripeCheckoutBody: runValidation(
+    Joi.object({}).default({}),
+    "body",
+    "Stripe checkout requests must not contain payment or card details."
+  ),
+  validateStripePaymentStatusQuery: runValidation(
     Joi.object({
-      outcome: Joi.string().valid("SUCCESS", "FAILED", "CANCELLED").required(),
-      previousAttemptReference: Joi.string().max(120).allow(null, "").optional(),
+      sessionId: Joi.string().pattern(/^cs_test_[A-Za-z0-9]+$/).required(),
     }).required(),
-    "body"
+    "query",
+    "Invalid Stripe test checkout session."
   ),
   // Requirement 78: component type is explicit so one activity group is removed at a time.
   validateRemoveAdvisingCourseSlotParams: runValidation(

@@ -172,17 +172,23 @@ export const saveMyExtraHoursSettlementChoice = (requestId, settlementIntent) =>
 export const confirmMyExtraHoursDeferredCharge = (requestId) =>
   api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/deferred-charge/confirm`);
 
-// Requirement 91: execute an approved pay-now request with the wallet or sandbox gateway.
+// Requirement 91: wallet is charged only by the wallet endpoint.
 export const payMyExtraHoursRequest = (requestId, method) =>
   api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/payment`, {
     method,
   });
 
-// Requirements 92 and 94: send only the sandbox outcome and retry reference, never card fields.
-export const simulateSandboxGatewayAttempt = (requestId, outcome, previousAttemptReference = null) =>
-  api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/gateway-sandbox-attempts`, {
-    outcome,
-    ...(previousAttemptReference ? { previousAttemptReference } : {}),
+// Requirements 91 and 93: Stripe Checkout creates a hosted test-mode session;
+// card information is entered on Stripe and never sent to this application.
+export const createMyExtraHoursStripeCheckout = (requestId) =>
+  api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/stripe-checkout-session`);
+
+export const cancelMyExtraHoursStripeCheckout = (requestId) =>
+  api.post(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/stripe-checkout-cancelled`);
+
+export const getMyExtraHoursStripePaymentStatus = (requestId, sessionId) =>
+  api.get(`/api/advising-students/me/extra-hours-requests/${encodeURIComponent(requestId)}/stripe-payment-status`, {
+    params: { sessionId },
   });
 
 // Requirement 57. Without a student ID the signed-in advising student's own
