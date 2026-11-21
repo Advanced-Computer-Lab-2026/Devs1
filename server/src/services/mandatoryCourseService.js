@@ -22,8 +22,11 @@ const getMandatoryCourseCandidates = (records, removals, term) => {
     attemptsByCourse.get(key).push(record);
   }
 
+  const currentTermId = term?._id ? String(term._id) : null;
   const inCurrentRegistration = new Set(
-    records.filter((record) => record.status === "CURRENT" && record.course).map((record) => String(record.course._id))
+    records.filter((record) => record.status === "CURRENT" && record.course && currentTermId &&
+      String(record.academicTerm?._id || record.academicTerm) === currentTermId)
+      .map((record) => String(record.course._id))
   );
   const removalByCourse = new Map(removals.map((removal) => [String(removal.course), removal]));
 
@@ -32,13 +35,25 @@ const getMandatoryCourseCandidates = (records, removals, term) => {
     season: record.academicTerm.season,
     attemptType: record.attemptType,
   });
+  const isPreviousTermAttempt = (record) => !term?.academicYear || !term?.season ||
+    compareAttempts({
+      academicYear: record.academicTerm.academicYear,
+      season: record.academicTerm.season,
+      attemptType: "REGULAR",
+    }, {
+      academicYear: term.academicYear,
+      season: term.season,
+      attemptType: "REGULAR",
+    }) < 0;
 
   const candidates = [];
   const removed = [];
 
   for (const [key, attempts] of attemptsByCourse) {
     if (attempts.some((record) => record.status === "COMPLETED" || isPassingGrade(record.grade))) continue;
-    const unsuccessful = attempts.filter((record) => record.status === "FAILED" || record.status === "UNATTENDED");
+    const unsuccessful = attempts.filter((record) =>
+      (record.status === "FAILED" || record.status === "UNATTENDED") && isPreviousTermAttempt(record)
+    );
     if (unsuccessful.length === 0) continue;
 
     const latest = unsuccessful.reduce((a, b) => (compareAttempts(toAttempt(a), toAttempt(b)) >= 0 ? a : b));
@@ -97,16 +112,15 @@ const mandatoryCourseOffering = ({ student, term, offerings }, candidate) => {
   return offering;
 };
 
-// Requirement 63: every mandatory candidate, whether it is in the draft and,
-// when it cannot be selected for the selected term, why. Only selectable
-// courses have to be chosen before other courses; `selectable` is the single
-// "required in this term" rule shared by the list, draft labels, schedule
-// badges and draft removal.
+// Requirement 63: only show failed or unattended courses that have a published
+// offering in the selected term. `selectable` is the single "required in this
+// term" rule shared by the list, draft labels, schedule badges and removal.
 const buildMandatoryCourseSelection = (context) => {
   const inDraft = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
   const takenWithProject = bachelorProjectTakenInTerm(context.schedule, context.term);
-  return getMandatoryCourseCandidates(context.records, context.removals, context.term).candidates.map((candidate) => {
+  return getMandatoryCourseCandidates(context.records, context.removals, context.term).candidates.flatMap((candidate) => {
     const publishedOffering = (context.offerings || []).find((item) => item.course && String(item.course._id) === candidate.courseId);
+    if (!publishedOffering?.course) return [];
     const offering = mandatoryCourseOffering(context, candidate);
     let unavailableReason = "";
     if (candidate.inCurrentRegistration) unavailableReason = "Already being repeated in the current registration.";
@@ -122,7 +136,7 @@ const buildMandatoryCourseSelection = (context) => {
     } else if (takenWithProject && !bachelorCompanionCategory(offering.course)) {
       unavailableReason = "Only core and humanities courses can be taken with the bachelor project.";
     }
-    return {
+    return [{
       courseId: candidate.courseId,
       courseOfferingId: unavailableReason ? null : String(offering._id),
       code: candidate.code,
@@ -134,7 +148,7 @@ const buildMandatoryCourseSelection = (context) => {
       inDraft: inDraft.has(candidate.courseId),
       selectable: !unavailableReason,
       unavailableReason,
-    };
+    }];
   });
 };
 

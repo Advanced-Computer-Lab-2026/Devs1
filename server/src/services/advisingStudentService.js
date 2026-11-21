@@ -499,7 +499,7 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
     schedule: await Schedule.findOne({ student: student._id, academicTerm: term._id }).lean(),
   }) : [];
   const selectionById = new Map(termSelection.map((course) => [course.courseId, course]));
-  mandatoryCourses.candidates = mandatoryCourses.candidates.map((course) => ({
+  mandatoryCourses.candidates = mandatoryCourses.candidates.filter((course) => selectionById.has(course.courseId)).map((course) => ({
     ...course,
     requiredThisTerm: Boolean(selectionById.get(course.courseId)?.selectable),
     unavailableReason: selectionById.get(course.courseId)?.unavailableReason ?? "",
@@ -1677,18 +1677,9 @@ const validateDraftCoursesForReview = async (context) => {
   }
 
   const mandatoryCourses = buildMandatoryCourseSelection(context);
-  // Requirement 80: an unavailable offering does not waive a mandatory
-  // current-season course. Keep selection-order rules separate from final
-  // completeness, excluding courses already being repeated in registration.
-  const requiredMandatoryIds = new Set(getMandatoryCourseCandidates(records, context.removals, context.term)
-    .candidates.filter((candidate) => {
-      if (!candidate.offeredThisTerm || candidate.inCurrentRegistration) return false;
-      const offering = (context.offerings || []).find((item) => item.course && String(item.course._id) === candidate.courseId);
-      return courseCodeMatchesSemesterParity(offering?.course?.code || candidate.code, student.currentSemester);
-    })
-    .map((course) => course.courseId));
+  // Only selectable mandatory repeats offered in this term are required before review.
   for (const course of mandatoryCourses) {
-    if ((course.selectable || requiredMandatoryIds.has(course.courseId)) && !course.inDraft) {
+    if (course.selectable && !course.inDraft) {
       issues.push({ type: "MANDATORY_COURSE_MISSING", message: `${course.code}: the mandatory course must be included before student review.` });
     }
   }
