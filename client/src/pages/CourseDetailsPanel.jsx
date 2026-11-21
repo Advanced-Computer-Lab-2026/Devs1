@@ -1,21 +1,14 @@
 import { formatTime } from "../utils/timeFormat";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getStudentCourseDetails } from "../api/scheduleApi";
 
-// Requirement 33: Modal for displaying course details (lecture, tutorial, lab)
-export default function CourseDetailsModal({ courseId, courseCode, courseName, studentId, onClose }) {
+// Requirement 33: Details for the selected registered course.
+export default function CourseDetailsPanel({ courseId, courseCode, courseName, isMandatory, studentId, selectionVersion }) {
+  const detailsRef = useRef(null);
   const [courseDetails, setCourseDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,16 +32,30 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
     };
   }, [courseId, studentId]);
 
-  const formatGroupDetails = (groups, componentType, plannedHours) => {
-    if (!groups || groups.length === 0) {
-      if (plannedHours === 0) {
-        return <p className="admin-hint">No {componentType.toLowerCase()} sessions for this course.</p>;
-      }
-      return <p className="admin-hint">No {componentType.toLowerCase()} group assigned yet.</p>;
-    }
+  useLayoutEffect(() => {
+    if (!courseDetails || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const panel = detailsRef.current.closest(".schedule-details-panel");
+    const elements = panel.querySelectorAll(".group-detail, .course-details-summary, .schedule-course-title-row, .modal-subtitle, .schedule-details-clear");
+    const animations = [...elements].map((element) => {
+      const isCard = element.matches(".group-detail, .course-details-summary");
+      const shadowProperty = isCard ? "boxShadow" : "filter";
+      const restingShadow = getComputedStyle(element)[shadowProperty];
+      const floatingShadow = isCard ? "0 12px 20px rgb(16 43 46 / 18%)" : "drop-shadow(0 5px 6px rgb(16 43 46 / 18%))";
+      return element.animate([
+        { transform: "translateY(0) scale(1)", [shadowProperty]: restingShadow, easing: "cubic-bezier(.45,0,.55,1)" },
+        { transform: "translateY(-6px) scale(1.004)", [shadowProperty]: floatingShadow, offset: 0.45, easing: "cubic-bezier(.45,0,.55,1)" },
+        { transform: "translateY(0) scale(1)", [shadowProperty]: restingShadow },
+      ], { duration: 900, easing: "linear" });
+    });
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [courseDetails, selectionVersion]);
+
+  const formatGroupDetails = (groups, componentType) => {
+    if (!groups?.length) return null;
 
     return groups.map((group, idx) => (
-      <div key={idx} className="group-detail">
+      <section key={idx} className="group-detail">
+        <h3 className="section-title">Assigned {componentType}</h3>
         <div className="group-info-grid">
           <div className="group-info-item">
             <span className="group-label">{componentType} group</span>
@@ -83,38 +90,26 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
             </span>
           </div>
         </div>
-      </div>
+      </section>
     ));
   };
 
   return (
-    <div
-      className="modal-overlay"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="course-modal-title"
-    >
-      <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+    <section ref={detailsRef} className="schedule-course-details" aria-label={courseName}>
         <div className="modal-header">
           <div className="modal-title-section">
-            <h2 className="modal-title" id="course-modal-title">{courseCode}</h2>
+            <div className="schedule-course-title-row">
+              <h2 className="modal-title">{courseCode}</h2>
+              {(courseDetails?.isMandatory ?? isMandatory) && <ul className="standard-student-schedule-tags schedule-details-mandatory"><li>Mandatory</li></ul>}
+            </div>
             <p className="modal-subtitle">{courseName}</p>
           </div>
-          <button
-            className="modal-close"
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-          >
-            ✕
-          </button>
         </div>
 
         <div className="modal-content">
           {loading ? (
             <div className="admin-panel">
-              <p className="admin-hint loading-indicator">Loading course details...</p>
+              <p className="admin-hint loading-indicator" role="status">Loading course details...</p>
             </div>
           ) : message ? (
             <div className="admin-panel error-panel">
@@ -142,40 +137,15 @@ export default function CourseDetailsModal({ courseId, courseCode, courseName, s
                   <span className="summary-label">Lab Hours</span>
                   <span className="summary-value">{courseDetails.labHours}</span>
                 </div>
-                {courseDetails.isMandatory && (
-                  <div className="summary-item">
-                    <span className="mandatory-badge">Mandatory</span>
-                  </div>
-                )}
               </div>
 
-              {/* Lectures */}
-              <section className="modal-section">
-                <h3 className="section-title">Assigned Lecture</h3>
-                {formatGroupDetails(courseDetails.lectures, "Lecture", courseDetails.lectureHours)}
-              </section>
-
-              {/* Tutorials */}
-              <section className="modal-section">
-                <h3 className="section-title">Assigned Tutorial</h3>
-                {formatGroupDetails(courseDetails.tutorials, "Tutorial", courseDetails.tutorialHours)}
-              </section>
-
-              {/* Labs */}
-              <section className="modal-section">
-                <h3 className="section-title">Assigned Lab</h3>
-                {formatGroupDetails(courseDetails.labs, "Lab", courseDetails.labHours)}
-              </section>
+              {formatGroupDetails(courseDetails.lectures, "Lecture")}
+              {formatGroupDetails(courseDetails.tutorials, "Tutorial")}
+              {formatGroupDetails(courseDetails.labs, "Lab")}
             </>
           ) : null}
         </div>
 
-        <div className="modal-footer">
-          <button className="primary-button" type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    </section>
   );
 }

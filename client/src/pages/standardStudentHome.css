@@ -102,51 +102,51 @@
   font-weight: 700;
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-table-scroll {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-table-scroll {
   flex: 1 0 0;
   min-height: 220px;
   border: 0;
   box-shadow: 0 3px 12px rgb(16 43 46 / 10%);
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-table-scroll,
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-table-scroll,
 .standard-student-dashboard .standard-student-options .student-home-actions {
   margin-block-start: 14px;
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable,
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable :is(thead, tbody, tr) {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable,
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable :is(thead, tbody, tr) {
   display: grid;
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable {
   grid-template-rows: auto 1fr;
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable tbody {
   grid-auto-rows: minmax(0, 1fr);
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tr {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable tr {
   grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable th {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable th {
   background: color-mix(in srgb, var(--student-accent) 22%, var(--student-panel));
   color: var(--student-text);
   font-weight: 700;
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable th small {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable th small {
   color: inherit;
   font-weight: 400;
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable .student-home-day-off {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable .student-home-day-off {
   background: color-mix(in srgb, var(--student-panel) 55%, var(--student-surface));
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody :is(th, td) {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-timetable tbody :is(th, td) {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -154,7 +154,7 @@
   padding: 0;
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-cell-cards {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-cell-cards {
   display: flex;
   flex-direction: column;
   width: 90%;
@@ -164,7 +164,7 @@
   overflow: auto;
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-class {
   display: flex;
   background: var(--ui-accent-soft);
   color: var(--student-text);

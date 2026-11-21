@@ -1,4 +1,3 @@
-import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -8,13 +7,19 @@ import { getMyProfile } from "../api/profileApi";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
 import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
-import CourseDetailsModal from "./CourseDetailsModal";
-import ActivityGroupLabels from "./ActivityGroupLabels";
+import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
+import CourseDetailsPanel from "./CourseDetailsPanel";
 import SlotChangeRequestForm from "./SlotChangeRequestForm";
 import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
 import "./schedule.css";
 import "./coordinator.css";
+import "./advisorGraduationPlans.css";
+import "./coordinatorGraduationPlans.css";
+import "./advisorAdvisingStudents.css";
+import "./advisingStudentHome.css";
+import "./standardStudentHome.css";
+import "./directoryScrollbar.css";
+import "./scheduleWorkspace.css";
 
 // Status display labels for different schedule states
 const STATUS_LABELS = {
@@ -35,148 +40,72 @@ const SCHEDULE_TYPE_LABELS = {
   ADVISING: "Advising Schedule",
 };
 
-function WeeklyCalendar({ activities, daysOff, onActivityClick }) {
-  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-  // Group activities by day
-  const activitiesByDay = {};
-  dayNames.forEach((day) => {
-    activitiesByDay[day] = [];
-  });
-
-  activities.forEach((activity) => {
-    activitiesByDay[activity.dayName] = activitiesByDay[activity.dayName] || [];
-    activitiesByDay[activity.dayName].push(activity);
-  });
-
-  // Sort activities within each day by start time
-  Object.keys(activitiesByDay).forEach((day) => {
-    activitiesByDay[day].sort((a, b) => a.startTime.localeCompare(b.startTime));
-  });
-
+function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, actions, tags, details, detailsTitle, onClearDetails, children }) {
   return (
-    <div className="weekly-calendar">
-      {dayNames.map((day) => (
-        <div key={day} className="calendar-day">
-          <div className="day-header">
-            <h3 className="day-name">{day}</h3>
-            {daysOff.includes(day) && <span className="day-off-badge">Off</span>}
+    <main className="student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace">
+      <div className="advisor-plans-board">
+        <section className="advisor-plan-block schedule-workspace-panel" aria-labelledby="schedule-page-heading">
+          <header className="advisor-plan-block-heading">
+            <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
+              <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>{backLabel}</Link>
+            </div></div>
+            <div className="schedule-page-heading">
+              <h1 id="schedule-page-heading">{title}</h1>
+              {eyebrow && <p>{eyebrow}</p>}
+              {tags}
+            </div>
+          </header>
+          <div className="advisor-plan-block-body schedule-page-content directory-scrollbar">
+            {children}
           </div>
-
-          <div className="day-activities">
-            {activitiesByDay[day] && activitiesByDay[day].length > 0 ? (
-              activitiesByDay[day].map((activity, idx) => (
-                <div
-                  key={idx}
-                  className={`activity-slot${onActivityClick ? " is-clickable" : ""}`}
-                  onClick={() => onActivityClick && onActivityClick(activity)}
-                  role={onActivityClick ? "button" : undefined}
-                  tabIndex={onActivityClick ? 0 : undefined}
-                  onKeyDown={
-                    onActivityClick
-                      ? (e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            onActivityClick(activity);
-                          }
-                        }
-                      : undefined
-                  }
-                  title={onActivityClick ? `View details for ${activity.courseCode}` : undefined}
-                >
-                  <div className="activity-type-badge" data-type={activity.type.toLowerCase()}>
-                    {activity.type}{activity.frequency === "BIWEEKLY" ? " · BIWEEKLY" : ""}
-                  </div>
-                  <div className="activity-content">
-                    <div className="activity-course">
-                      <strong>{activity.courseCode}</strong> · {activity.courseName}
-                    </div>
-                    <ActivityGroupLabels activity={activity} />
-                    <div className="activity-time">
-                      {formatTime(activity.startTime)} – {formatTime(activity.endTime)}
-                    </div>
-                    <div className="activity-room">
-                      <span aria-hidden="true">📍</span> {activity.room}
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="empty-day">No classes scheduled</div>
-            )}
-          </div>
-        </div>
-      ))}
-    </div>
+        </section>
+        {details && <section className="advisor-plan-block schedule-details-panel" aria-label="Course details">
+          {(actions || detailsTitle) && (
+            <header className="advisor-plan-block-heading schedule-details-actions-heading">
+              <div className="schedule-details-cap">
+                {detailsTitle && (
+                  <button className="schedule-details-clear" type="button" onClick={onClearDetails} aria-label="Clear selected course">✕</button>
+                )}
+              </div>
+              {actions && <div className="advisor-plans-home-slot coordinator-filter-slot schedule-page-actions">
+                <div className="advisor-plans-home-cutout coordinator-filter-cutout">{actions}</div>
+              </div>}
+            </header>
+          )}
+          <div className="advisor-plan-block-body schedule-details-body directory-scrollbar">{details}</div>
+        </section>}
+      </div>
+    </main>
   );
 }
 
 function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
-  if (!courses || courses.length === 0) {
-    return null;
-  }
-
+  if (!courses?.length) return null;
   return (
-    <div className="admin-panel course-summary-panel">
+    <section className="standard-student-courses schedule-registered-courses" aria-labelledby="schedule-courses-heading">
       <div className="panel-header">
-        <h2 className="panel-title">Registered Courses</h2>
-        <span className="section-meta">
-          {courses.length} course{courses.length === 1 ? "" : "s"} · {registeredCreditHours} credit
-          hours
-        </span>
+        <h2 id="schedule-courses-heading">Registered courses</h2>
+        <span className="section-meta">{courses.length} course{courses.length === 1 ? "" : "s"} · {registeredCreditHours} credit hours</span>
       </div>
-
-      <div className="courses-list">
-        {courses.map((course) => course.kind === "BACHELOR_PROJECT" ? (
-          // Requirement 60: the bachelor project is listed like a course, with
-          // weekly supervisor meetings instead of lecture, tutorial and lab groups.
-          <div key={course.courseId} className="course-item bachelor-course-item">
-            <div className="course-code">{course.code}</div>
-            <div className="course-details">
-              <div className="course-name">{course.name}</div>
-              <div className="course-meta">
-                Bachelor project · supervised by {course.supervisor} · {course.meetingsPerWeek} meeting
-                {course.meetingsPerWeek === 1 ? "" : "s"} per week
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div
-            key={course.courseId}
-            className="course-item"
-            onClick={() => onCourseClick(course)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onCourseClick(course);
-              }
-            }}
-          >
-            <div className="course-code">{course.code}</div>
-            <div className="course-details">
-              <div className="course-name">{course.name}</div>
-              <div className="course-meta">
-                {course.creditHours} credit hours
-                {course.isMandatory && <span className="mandatory-badge">Mandatory</span>}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="course-action-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onCourseClick(course);
-              }}
-              aria-label={`View lecture, tutorial, and lab details for ${course.code}`}
-            >
-              View details <span aria-hidden="true">→</span>
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
+      <ul className="standard-student-course-list">
+        {courses.map((course) => {
+          const bachelor = course.kind === "BACHELOR_PROJECT";
+          const Card = bachelor ? "article" : "button";
+          return (
+            <li key={course.courseId}>
+              <Card className={`schedule-course-card${bachelor ? " bachelor-course-item" : ""}`}
+                type={bachelor ? undefined : "button"}
+                onClick={bachelor ? undefined : () => onCourseClick(course)}
+                aria-label={bachelor ? undefined : `View lecture, tutorial, and lab details for ${course.code}`}>
+                <strong>{course.code}</strong><span>{course.name}</span>
+                <small>{course.creditHours} credit hours</small>
+                {bachelor && <small>Bachelor project · supervised by {course.supervisor} · {course.meetingsPerWeek} meeting{course.meetingsPerWeek === 1 ? "" : "s"} per week</small>}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -202,6 +131,7 @@ function ScheduleView() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [detailsSelection, setDetailsSelection] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const downloadRef = useRef(false);
   const [swapDeadline, setSwapDeadline] = useState(null);
@@ -353,6 +283,7 @@ function ScheduleView() {
   const handleCourseClick = (course) => {
     if (course.kind === "BACHELOR_PROJECT") return;
     setSelectedCourse(course);
+    setDetailsSelection((value) => value + 1);
   };
 
   const handleActivityClick = (activity) => {
@@ -361,47 +292,47 @@ function ScheduleView() {
       (c) => c.courseId === activity.courseId || c.code === activity.courseCode
     );
     if (course && course.kind !== "BACHELOR_PROJECT") {
-      setSelectedCourse(course);
+      handleCourseClick(course);
     }
   };
 
-  const handleCloseModal = () => {
+  const handleClearCourse = () => {
     setSelectedCourse(null);
   };
 
   if (loading) {
     return (
-      <AppPageShell
+      <ScheduleWorkspace
         eyebrow="SCHEDULE"
         title="Your schedule"
         backTo={backTo}
         backLabel={backLabel}
       >
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator">Please wait while we fetch your schedule.</p>
+          <p className="admin-hint loading-indicator" role="status">Please wait while we fetch your schedule.</p>
         </div>
-      </AppPageShell>
+      </ScheduleWorkspace>
     );
   }
 
   if (message) {
     return (
-      <AppPageShell
+      <ScheduleWorkspace
         eyebrow="SCHEDULE"
         title="Unable to load your schedule"
         backTo={backTo}
         backLabel={backLabel}
       >
         <div className="admin-panel error-panel">
-          <p className="error-message">{message}</p>
+          <p className="error-message" role="alert">{message}</p>
         </div>
-      </AppPageShell>
+      </ScheduleWorkspace>
     );
   }
 
   if (!schedule) {
     return (
-      <AppPageShell
+      <ScheduleWorkspace
         eyebrow="SCHEDULE"
         title="Schedule not available"
         backTo={backTo}
@@ -410,7 +341,7 @@ function ScheduleView() {
         <div className="admin-panel">
           <p className="admin-hint">{schedule?.message || "No schedule information available."}</p>
         </div>
-      </AppPageShell>
+      </ScheduleWorkspace>
     );
   }
 
@@ -434,13 +365,29 @@ function ScheduleView() {
     : schedule.studentName;
 
   return (
-    <AppPageShell
-      eyebrow={
-        isAdministrator
-          ? `WEEKLY SCHEDULE (READ-ONLY) · ${studentLabel}`
-          : `WEEKLY SCHEDULE · ${studentLabel}`
+    <ScheduleWorkspace
+      eyebrow={isAdministrator ? "Read-only" : null}
+      title={isStudent ? "My schedule" : `${studentLabel}'s schedule`}
+      detailsTitle={selectedCourse?.code}
+      onClearDetails={handleClearCourse}
+      details={selectedCourse ? (
+        <CourseDetailsPanel
+          key={selectedCourse.courseId}
+          selectionVersion={detailsSelection}
+          courseId={selectedCourse.courseId}
+          courseCode={selectedCourse.code}
+          isMandatory={Boolean(selectedCourse.isMandatory)}
+          courseName={selectedCourse.name}
+          studentId={studentId}
+        />
+      ) : <p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
+      tags={
+        <ul className="standard-student-schedule-tags schedule-page-tags" aria-label="Schedule details">
+          <li><strong>{statusLabel}</strong></li>
+          {typeLabel && <li>{typeLabel}</li>}
+          <li>{schedule.registeredCreditHours ?? 0} credit hours registered</li>
+        </ul>
       }
-      title={`${studentLabel}'s schedule.`}
       backTo={backTo}
       backLabel={backLabel}
       actions={
@@ -448,7 +395,7 @@ function ScheduleView() {
           <div className="schedule-export-actions">
             {canResumeDraft ? (
               <Link
-                className="secondary-button schedule-export-button"
+                className="page-back-button schedule-export-button"
                 to={`/advising/students/${encodeURIComponent(studentId)}`}
               >
                 Continue editing draft
@@ -456,11 +403,11 @@ function ScheduleView() {
             ) : null}
             {canExport ? (
               <>
-                <button className="secondary-button schedule-export-button" type="button" onClick={() => window.print()}>
+                <button className="page-back-button schedule-export-button" type="button" onClick={() => window.print()}>
                   Print
                 </button>
                 <button
-                  className="primary-button action-button schedule-export-button"
+                  className="page-back-button schedule-export-button is-primary"
                   type="button"
                   onClick={handleDownload}
                   disabled={downloading}
@@ -474,75 +421,20 @@ function ScheduleView() {
       }
     >
 
-      {/* Schedule Status Card */}
-      <div className="admin-panel status-card">
-        <div className="status-info">
-          <div className="status-badge" data-status={schedule.status.toLowerCase()}>
-            {statusLabel}
-          </div>
-          <div className="status-details">
-            <span className="status-type">{typeLabel}</span>
-            {schedule.registeredCreditHours > 0 && (
-              <span className="status-hours">
-                {schedule.registeredCreditHours} credit hours registered
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
-
-      {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
-        <AdvisingScheduleProcessingPanel
-          key={studentId}
-          studentId={studentId}
-          onChanged={handleScheduleChanged}
-        />
-      )}
-
-      {/* No Schedule Message */}
-      {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
-        <div className="admin-panel empty-schedule">
-          <p className="admin-hint">{schedule.message || "No classes scheduled for this academic term."}</p>
-        </div>
-      )}
-
-      {/* Course Summary */}
-      {schedule.courses && schedule.courses.length > 0 && (
-        <CourseSummary
-          courses={schedule.courses}
-          registeredCreditHours={schedule.registeredCreditHours}
-          onCourseClick={handleCourseClick}
-        />
-      )}
-
-      {/* Weekly Calendar */}
-      {schedule.weeklyActivities && schedule.weeklyActivities.length > 0 && (
-        <div className="admin-panel">
-          <h2 className="panel-title">Weekly Schedule</h2>
-          <WeeklyCalendar
-            activities={schedule.weeklyActivities}
-            daysOff={schedule.daysOff || []}
-            onActivityClick={handleActivityClick}
-          />
-        </div>
-      )}
-
-      {/* Days Off */}
-      {schedule.daysOff && schedule.daysOff.length > 0 && (
-        <div className="admin-panel days-off-panel">
-          <h3 className="panel-title">Days Off</h3>
-          <div className="days-off-list">
-            {schedule.daysOff.map((day, idx) => (
-              <span key={idx} className="day-off-item">
-                {day}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
+      <div className={`schedule-page-grid${canRequestSlotChange || (Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") || (isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED") ? " has-controls" : ""}`}>
+        <section className="schedule-timetable-panel" aria-label="Weekly schedule">
+          {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
+            <p className="student-home-message" role="status">{schedule.message || "No classes scheduled for this academic term."}</p>
+          )}
+          <StudentWeeklyTimetable activities={schedule.weeklyActivities || []} daysOff={schedule.daysOff || []}
+            onActivityClick={handleActivityClick} showEndTimes scrollClassName="directory-scrollbar" />
+          <CourseSummary courses={schedule.courses || []} registeredCreditHours={schedule.registeredCreditHours} onCourseClick={handleCourseClick} />
+        </section>
+        <aside className="schedule-controls no-print" aria-label="Schedule actions">
+          {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
+          {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
+            <AdvisingScheduleProcessingPanel key={studentId} studentId={studentId} onChanged={handleScheduleChanged} />
+          )}
       {/* Requirement 34: Schedule Swap Options for Normal Students */}
       {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" && (
         <section className="admin-panel swap-options-panel" aria-labelledby="swap-options-heading">
@@ -576,16 +468,8 @@ function ScheduleView() {
         </section>
       )}
 
-      {/* Requirement 33: Course Details Modal */}
-      {selectedCourse && (
-        <CourseDetailsModal
-          courseId={selectedCourse.courseId}
-          courseCode={selectedCourse.code}
-          courseName={selectedCourse.name}
-          studentId={studentId}
-          onClose={handleCloseModal}
-        />
-      )}
-    </AppPageShell>
+        </aside>
+      </div>
+    </ScheduleWorkspace>
   );
 }
