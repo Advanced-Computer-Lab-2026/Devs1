@@ -1,0 +1,57 @@
+.extra-hours-request-directory .extra-hours-request-table { min-width: 1120px; }
+.extra-hours-request-directory :is(.page-back-button, .advisor-plan-action).extra-hours-teal-action {
+  background: #087f8c;
+  border-color: #087f8c;
+  color: #fff;
+}
+.extra-hours-request-directory .extra-hours-teal-action:is(:hover, :focus-visible) {
+  background: #066773;
+  border-color: #066773;
+  color: #fff;
+}
+.extra-hours-request-directory .advisor-plan-action.extra-hours-receipt-action {
+  background: #fff;
+  border: 1px solid #087f8c;
+  color: #087f8c;
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+}
+.extra-hours-request-directory .extra-hours-receipt-action:is(:hover, :focus-visible) {
+  background: #087f8c;
+  border-color: #087f8c;
+  color: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .extra-hours-request-directory .extra-hours-receipt-action { transition: none; }
+}
+@supports selector(::-webkit-scrollbar) {
+  .extra-hours-request-directory .advisor-plans-table-wrap::-webkit-scrollbar { width: 14px; height: 14px; }
+  .extra-hours-request-directory .advisor-plans-table-wrap::-webkit-scrollbar-thumb {
+    border: 4px solid transparent;
+    background-clip: padding-box;
+  }
+}
+.extra-hours-request-table td:nth-child(3) { min-width: 170px; max-width: 260px; overflow-wrap: anywhere; }
+.extra-hours-request-table :is(td:nth-child(4), td:nth-child(5)) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.extra-hours-request-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow);
+}
+.extra-hours-request-dialog::backdrop { background: rgb(5 20 22 / 62%); }
+.extra-hours-request-dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px; background: var(--ui-panel); border-bottom: 1px solid var(--ui-line); }
+.extra-hours-request-dialog-header h2 { margin: 0; font-size: 1.2rem; }
+.extra-hours-request-dialog-body { display: grid; gap: 18px; padding: 20px; }
+.extra-hours-request-dialog .extra-hours-history-card { margin: 0; }
+.extra-hours-request-dialog .extra-hours-choice-card { padding: 18px; border-radius: 14px; border: 1px solid var(--ui-line); background: var(--ui-panel-raised); }
+.extra-hours-request-dialog .extra-hours-choice-card h3 { margin: 0; font-size: 1rem; }
+@media (max-width: 600px) {
+  .extra-hours-request-dialog-header { padding: 16px; }
+  .extra-hours-request-dialog-header h2 { font-size: 1rem; }
+  .extra-hours-request-dialog-body { padding: 12px; }
+  .extra-hours-request-directory .coordinator-directory-title-row { padding-inline: 8px; }
+}

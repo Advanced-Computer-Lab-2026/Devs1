@@ -1,14 +1,20 @@
 import TimeInput from "../components/TimeInput";
-import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { Link, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import {
   getSchedulingPreferences,
   submitSchedulingPreferences,
 } from "../api/advisingApi";
-import AppPageShell from "./AppPageShell";
+
 import { formatDateTime, seasonLabel } from "./advisingFormat";
+import "./courseOffering.css";
+import "./advising.css";
+import "./advisorGraduationPlans.css";
+import "./coordinatorGraduationPlans.css";
+import "./advisorAdvisingStudents.css";
+import "./directoryScrollbar.css";
 import "./schedulingPreferences.css";
 
 const PREFERENCE_TYPE_OPTIONS = [
@@ -57,6 +63,25 @@ export default function SchedulingPreferencesPage() {
   const { studentId } = useParams();
 
   const [preferences, setPreferences] = useState([]);
+  const [summaryOpen, setSummaryOpen] = useState(true);
+  const preferenceKey = useRef(0);
+  const preferenceRows = useRef(new Map());
+  const previousPositions = useRef(new Map());
+  const policyDialog = useRef(null);
+
+  useLayoutEffect(() => {
+    const positions = previousPositions.current;
+    previousPositions.current = new Map();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const [key, previousTop] of positions) {
+      const row = preferenceRows.current.get(key);
+      if (!row) continue;
+      const distance = previousTop - row.getBoundingClientRect().top;
+      if (Math.abs(distance) < 1) continue;
+      row.animate([{ transform: `translateY(${distance}px)` }, { transform: "translateY(0)" }],
+        { duration: 480, easing: "cubic-bezier(.22,.75,.25,1)" });
+    }
+  }, [preferences]);
   const [note, setNote] = useState("");
   const [term, setTerm] = useState(null);
   const [studentInfo, setStudentInfo] = useState(null);
@@ -86,6 +111,7 @@ export default function SchedulingPreferencesPage() {
         setPreferences(
           (data.preferences || []).map((p, idx) => ({
             ...p,
+            _uiKey: `preference-${preferenceKey.current++}`,
             priority: idx + 1,
           }))
         );
@@ -119,6 +145,7 @@ export default function SchedulingPreferencesPage() {
     setPreferences([
       ...preferences,
       {
+        _uiKey: `preference-${preferenceKey.current++}`,
         type: "PREFERRED_DAY",
         value: getInitialValueForType("PREFERRED_DAY"),
         priority: newPriority,
@@ -155,19 +182,13 @@ export default function SchedulingPreferencesPage() {
   };
 
   const handleMovePriority = (index, direction) => {
-    if (direction === "up" && index > 0) {
-      const updated = [...preferences];
-      const temp = updated[index];
-      updated[index] = updated[index - 1];
-      updated[index - 1] = temp;
-      setPreferences(updated.map((p, idx) => ({ ...p, priority: idx + 1 })));
-    } else if (direction === "down" && index < preferences.length - 1) {
-      const updated = [...preferences];
-      const temp = updated[index];
-      updated[index] = updated[index + 1];
-      updated[index + 1] = temp;
-      setPreferences(updated.map((p, idx) => ({ ...p, priority: idx + 1 })));
-    }
+    const nextIndex = index + (direction === "up" ? -1 : 1);
+    if (nextIndex < 0 || nextIndex >= preferences.length) return;
+    previousPositions.current = new Map([...preferenceRows.current].map(([key, row]) => [key, row.getBoundingClientRect().top]));
+    for (const row of preferenceRows.current.values()) row.getAnimations().forEach((animation) => animation.cancel());
+    const updated = [...preferences];
+    [updated[index], updated[nextIndex]] = [updated[nextIndex], updated[index]];
+    setPreferences(updated.map((p, idx) => ({ ...p, priority: idx + 1 })));
   };
 
   const handleSubmit = async (e) => {
@@ -200,10 +221,12 @@ export default function SchedulingPreferencesPage() {
 
     setSaving(true);
     try {
-      const response = await submitSchedulingPreferences(preferences, note, studentId);
+      const payload = preferences.map(({ type, value, priority }) => ({ type, value, priority }));
+      const response = await submitSchedulingPreferences(payload, note, studentId);
       setPreferences(
         (response.data.preferences || []).map((p, idx) => ({
           ...p,
+          _uiKey: `preference-${preferenceKey.current++}`,
           priority: idx + 1,
         }))
       );
@@ -323,6 +346,7 @@ export default function SchedulingPreferencesPage() {
             type="text"
             className="pref-input group-code-input"
             placeholder="Course (e.g. CSEN 701)"
+            aria-label={`Preference ${index + 1} course code`}
             value={courseCode}
             onChange={(e) =>
               handleValueChange(index, {
@@ -336,6 +360,7 @@ export default function SchedulingPreferencesPage() {
           />
           <select
             className="pref-input group-type-select"
+            aria-label={`Preference ${index + 1} component type`}
             value={componentType}
             onChange={(e) =>
               handleValueChange(index, {
@@ -358,6 +383,7 @@ export default function SchedulingPreferencesPage() {
               min="1"
               max="99"
               className="pref-input group-num-input"
+              aria-label={`Preference ${index + 1} group number`}
               value={groupNumber}
               onChange={(e) =>
                 handleValueChange(index, {
@@ -392,13 +418,38 @@ export default function SchedulingPreferencesPage() {
     : "";
 
   return (
-    <AppPageShell
-      eyebrow={studentId ? `SCHEDULING PREFERENCES · ${studentId}` : "SCHEDULING PREFERENCES"}
-      title={studentId ? `${studentHeading}'s preferences.` : "My scheduling preferences."}
-      description="Submit and prioritize your scheduling preferences before the advising deadline for your advisor to review."
-      backTo={backTo}
-      backLabel={backLabel}
-    >
+    <main className="preferences-workspace advisor-plans-workspace advisor-directory-page">
+      <div className="advisor-plans-board">
+        <section className="advisor-plan-block preferences-workspace-panel" aria-labelledby="preferences-page-title">
+          <header className="advisor-plan-block-heading">
+            <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
+              <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>{backLabel}</Link>
+            </div></div>
+            <div className="preferences-page-heading coordinator-directory-title-row">
+              {!loading && <button type="button" className="coordinator-directory-summary-toggle" aria-expanded={summaryOpen}
+                aria-controls="preferences-summary" onClick={() => setSummaryOpen((open) => !open)}>
+                Summary
+                <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m5 5 14 14M9 19h10V9" />
+                </svg>
+              </button>}
+              <h1 id="preferences-page-title">{studentId ? "Scheduling preferences" : "My scheduling preferences"}</h1>
+              {studentId && studentHeading && <p>{studentHeading}</p>}
+            </div>
+            <div className="advisor-plans-home-slot coordinator-filter-slot preferences-save-slot"><div className="advisor-plans-home-cutout coordinator-filter-cutout preferences-header-actions">
+              {canEdit && <span className="preferences-action-tooltip">
+                <button type="submit" form="scheduling-preferences-form" className="page-back-button preferences-save-button preferences-icon-button" aria-label={saving ? "Saving preferences" : "Save preferences"} aria-describedby="preferences-save-tooltip" disabled={loading || saving}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
+                </button>
+                <span role="tooltip" id="preferences-save-tooltip">{saving ? "Saving preferences..." : "Save preferences"}</span>
+              </span>}
+              <span className="preferences-action-tooltip">
+                <button type="button" className="page-back-button preferences-policy-button preferences-icon-button" aria-label="Advisory policy and guarantee rules" aria-haspopup="dialog" onClick={() => policyDialog.current?.showModal()}><span aria-hidden="true">i</span></button>
+                <span role="tooltip">Advisory policy</span>
+              </span>
+            </div></div>
+          </header>
+          <div className="advisor-plan-block-body preferences-page-content directory-scrollbar">
       {message ? (
         <p className={`feedback feedback-${messageType}`} role="alert">
           {message}
@@ -407,11 +458,14 @@ export default function SchedulingPreferencesPage() {
 
       {loading ? (
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator">Loading scheduling preferences...</p>
+          <p className="admin-hint loading-indicator" role="status">Loading scheduling preferences...</p>
         </div>
       ) : (
         <>
           {/* Term and Deadline Overview Panel */}
+          <div className="coordinator-directory-summary-cards" id="preferences-summary" aria-hidden={!summaryOpen} inert={!summaryOpen}>
+            <div className="coordinator-directory-summary-clip">
+              <div className="coordinator-directory-summary-content">
           <section className="admin-panel">
             <div className="detail-header summary-grid">
               <div>
@@ -453,19 +507,9 @@ export default function SchedulingPreferencesPage() {
               </div>
             </div>
           </section>
-
-          {/* Critical Advisory Notice Requirement Banner */}
-          <section className="admin-panel pref-advisory-panel" aria-label="Policy note">
-            <div className="pref-advisory-header">
-              <span className="pref-advisory-icon" aria-hidden="true">ℹ</span>
-              <h3>Advisory Policy & Guarantee Rules</h3>
+              </div>
             </div>
-            <p className="pref-advisory-text">
-              Preferences are considered by your academic advisor when preparing draft timetables.{" "}
-              <strong>Preferences are not guaranteed</strong> and cannot override mandatory courses, prerequisites,
-              published offerings, group capacity, timetable-clash rules, credit-hour limits, or approved extra-hour rules.
-            </p>
-          </section>
+          </div>
 
           {!isDeadlineOpen && (
             <div className="admin-panel deadline-locked-panel">
@@ -477,7 +521,7 @@ export default function SchedulingPreferencesPage() {
           )}
 
           {/* Preferences Form */}
-          <form onSubmit={handleSubmit} className="preferences-form">
+          <form id="scheduling-preferences-form" onSubmit={handleSubmit} className="preferences-form">
             <section className="admin-panel" aria-labelledby="prefs-heading">
               <div className="panel-header">
                 <div>
@@ -508,7 +552,7 @@ export default function SchedulingPreferencesPage() {
               ) : (
                 <div className="prefs-items-list">
                   {preferences.map((pref, index) => (
-                    <div key={index} className="pref-card-row">
+                    <div key={pref._uiKey} className="pref-card-row" ref={(node) => { if (node) preferenceRows.current.set(pref._uiKey, node); else preferenceRows.current.delete(pref._uiKey); }}>
                       <div className="pref-rank-badge">
                         <span className="rank-num">#{pref.priority}</span>
                         <span className="rank-label">{index === 0 ? "Top priority" : `Rank ${pref.priority}`}</span>
@@ -595,6 +639,7 @@ export default function SchedulingPreferencesPage() {
               </div>
               <textarea
                 className="pref-note-textarea"
+                aria-labelledby="note-heading"
                 rows={4}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -605,21 +650,20 @@ export default function SchedulingPreferencesPage() {
               <span className="char-count-meta">{note.length} / 1000 characters</span>
             </section>
 
-            {/* Submit Action */}
-            {canEdit && (
-              <div className="pref-form-bottom-actions">
-                <button
-                  type="submit"
-                  className="primary-button"
-                  disabled={saving}
-                >
-                  {saving ? "Saving preferences..." : "Save scheduling preferences"} <span aria-hidden="true">→</span>
-                </button>
-              </div>
-            )}
           </form>
         </>
       )}
-    </AppPageShell>
+          </div>
+        </section>
+      </div>
+      <dialog ref={policyDialog} className="preferences-policy-dialog" aria-labelledby="preferences-policy-title" onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close();
+      }}>
+        <header><h2 id="preferences-policy-title">Advisory Policy &amp; Guarantee Rules</h2><button type="button" aria-label="Close advisory policy" onClick={() => policyDialog.current.close()}>✕</button></header>
+        <p>Preferences are considered by your academic advisor when preparing draft timetables. <strong>Preferences are not guaranteed</strong> and cannot override mandatory courses, prerequisites, published offerings, group capacity, timetable-clash rules, credit-hour limits, or approved extra-hour rules.</p>
+      </dialog>
+    </main>
   );
 }

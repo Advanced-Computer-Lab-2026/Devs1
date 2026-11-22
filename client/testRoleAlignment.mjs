@@ -165,7 +165,7 @@ try {
           await page.screenshot({ path: `.role-qa-profile-${width}.png`, fullPage: true });
         }
       }
-      for (const path of ['/notifications', '/courses', '/my/graduation-plans', '/my/exit-exam-requests', '/my/slot-change-requests', '/my/schedule', '/my/scheduling-preferences', '/my/academic-history', '/my/wallet', '/my/payment-history', '/my/extra-hours-requests']) {
+      for (const path of ['/notifications', '/courses', '/my/graduation-plans-and-exit-exams', '/my/slot-change-requests', '/my/schedule', '/my/scheduling-preferences', '/my/academic-history', '/my/wallet', '/my/payment-history', '/my/extra-hours-requests']) {
         console.log(`Checking ${path}`);
         await page.goto(new URL(path, url).href);
         await page.locator('main, .course-catalogue-page').first().waitFor({ timeout: 5000 });
@@ -181,11 +181,11 @@ try {
     root: '.student-home-page',
     target: '.student-home-timetable',
     interact: async page => {
-      assert.equal(await page.locator('.student-home-actions a').count(), 9);
+      assert.equal(await page.locator('.student-home-actions a').count(), 8);
       assert(await page.getByText('CSEN603').isVisible());
       await page.getByLabel('Open profile menu').click();
       assert(await page.getByRole('link', { name: 'My Profile' }).isVisible());
-      for (const path of ['/my/profile', '/my/graduation-plans', '/my/exit-exam-requests', '/my/extra-hours-requests', '/my/schedule', '/my/wallet']) {
+      for (const path of ['/my/profile', '/my/graduation-plans-and-exit-exams', '/my/extra-hours-requests', '/my/schedule', '/my/wallet']) {
         console.log(`Checking ${path}`);
         await page.goto(new URL(path, url).href);
         await page.locator('main, .course-catalogue-page').first().waitFor({ timeout: 5000 });

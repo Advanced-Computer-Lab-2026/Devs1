@@ -1,44 +1,15 @@
-import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { completeSwapRequest, getEligibleSwapRequests, getMySwapRequests, withdrawSwapRequest } from "../api/scheduleApi";
-import AppPageShell from "./AppPageShell";
-import ActivityGroupLabels from "./ActivityGroupLabels";
+import SwapPageLayout from "./SwapPageLayout";
+import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import "./schedule.css";
 
-const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 function CompactSchedule({ schedule }) {
-  const activitiesByDay = Object.fromEntries(dayNames.map((day) => [day, []]));
-  (schedule?.weeklyActivities || []).forEach((activity) => {
-    if (!activitiesByDay[activity.dayName]) activitiesByDay[activity.dayName] = [];
-    activitiesByDay[activity.dayName].push(activity);
-  });
-
-  return (
-    <div className="weekly-calendar compact-calendar">
-      {dayNames.map((day) => (
-        <div key={day} className="calendar-day compact-day">
-          <div className="day-header"><h5 className="day-name">{day}</h5></div>
-          <div className="day-activities">
-            {activitiesByDay[day].length ? activitiesByDay[day].map((activity, index) => (
-              <div key={`${activity.courseCode}-${index}`} className="activity-slot compact-activity">
-                <div className="activity-type-badge" data-type={activity.type.toLowerCase()}>{activity.type}</div>
-                <div className="activity-content">
-                  <div className="activity-course"><strong>{activity.courseCode}</strong> · {activity.courseName}</div>
-                  <ActivityGroupLabels activity={activity} />
-                  <div className="activity-time">{formatTime(activity.startTime)} – {formatTime(activity.endTime)}</div>
-                  <div className="activity-room">📍 {activity.room}</div>
-                </div>
-              </div>
-            )) : <div className="empty-day">No classes</div>}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+  return <div className="swap-schedule-preview"><StudentWeeklyTimetable activities={schedule?.weeklyActivities || []}
+    daysOff={schedule?.daysOff || []} showEndTimes showDetails scrollClassName="directory-scrollbar" /></div>;
 }
 
 function RequestSchedule({ request, onComplete, completing }) {
@@ -214,29 +185,29 @@ export default function SwapRequestsPage() {
   ) || [];
 
   return (
-    <AppPageShell
-      eyebrow="SCHEDULE SWAP"
+    <SwapPageLayout
       title="Swap requests"
       description="Review requests you may complete and track requests you submitted. Student identities are not shown for eligible open requests."
-      backTo="/my/schedule"
-      backLabel="My schedule"
+      actions={<Link className="primary-button" to="/schedule/swap-groups">New swap request</Link>}
     >
-      {loading && <div className="admin-panel"><p className="admin-hint loading-indicator">Loading swap requests...</p></div>}
-      {message && <div className="admin-panel error-panel"><p className="error-message">{message}</p></div>}
+      {loading && <div className="admin-panel"><p className="admin-hint loading-indicator" role="status">Loading swap requests...</p></div>}
+      {message && <div className="admin-panel error-panel"><p className="error-message" role="alert">{message}</p></div>}
       {!loading && !message && (
-        <>
+        <div className="swap-request-columns">
           <div className="admin-panel">
             <div className="panel-header">
               <h2 className="panel-title">Open requests you can complete</h2>
             </div>
-            {openData?.requests?.length ? openData.requests.map((request) => (
-              <RequestSchedule
-                key={request.requestId}
-                request={request}
-                onComplete={handleComplete}
-                completing={pendingRequestId === request.requestId}
-              />
-            )) : <p className="admin-hint">{openData?.message || "No open requests currently match your lecture, term, and registered courses."}</p>}
+            <div className="swap-open-request-list">
+              {openData?.requests?.length ? openData.requests.map((request) => (
+                <RequestSchedule
+                  key={request.requestId}
+                  request={request}
+                  onComplete={handleComplete}
+                  completing={pendingRequestId === request.requestId}
+                />
+              )) : <p className="admin-hint">{openData?.message || "No open requests currently match your lecture, term, and registered courses."}</p>}
+            </div>
           </div>
 
           <div className="admin-panel">
@@ -250,9 +221,8 @@ export default function SwapRequestsPage() {
             ) : <p className="admin-hint">You have not submitted or completed any whole-schedule swap requests.</p>}
           </div>
 
-        </>
+        </div>
       )}
-      <Link className="secondary-button" to="/schedule/swap-groups">View eligible destination groups</Link>
-    </AppPageShell>
+    </SwapPageLayout>
   );
 }

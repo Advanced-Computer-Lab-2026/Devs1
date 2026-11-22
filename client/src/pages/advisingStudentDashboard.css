@@ -1,0 +1,305 @@
+.advising-student-dashboard {
+  --soft: var(--student-muted);
+  --text: var(--student-text);
+  --accent: var(--student-accent);
+  --line: var(--student-line);
+  --panel-raised: var(--ui-panel-raised);
+  --corner-control-height: 38px;
+  --notch-depth: 8px;
+  --notch-edge-gap: 5px;
+  --notch-join-radius: 18px;
+  --notch-radius: 20px;
+  height: 100dvh;
+  min-height: 0;
+}
+
+.advising-student-dashboard .student-home-shell {
+  height: 100%;
+  min-height: 0;
+}
+
+.advising-student-dashboard .student-home-header {
+  flex: none;
+  position: relative;
+  z-index: 3;
+}
+
+.advising-student-dashboard .student-home-grid {
+  min-height: 0;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.advising-student-dashboard .student-home-panel {
+  min-height: 0;
+}
+
+.advising-student-dashboard .student-home-week,
+.advising-student-dashboard .student-home-table-scroll {
+  box-shadow: none;
+}
+
+.advising-home-full-schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  flex: none;
+  margin-inline-start: auto;
+  margin-inline-end: 16px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--student-accent) 35%, var(--student-panel));
+  border-radius: 999px;
+  background: var(--student-panel);
+  color: var(--student-accent);
+  font-size: .75rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.advising-home-full-schedule:is(:hover, :focus-visible) {
+  background: var(--ui-accent-soft);
+  border-color: var(--student-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .advising-home-full-schedule { transition: none; }
+}
+
+.advising-student-dashboard .student-home-nav-notch {
+  flex-wrap: wrap;
+}
+
+.advising-student-dashboard .student-home-table-scroll {
+  flex: 0 1 max(220px, calc(100dvh - 320px));
+  min-height: 0;
+  height: auto;
+  border: 1px solid var(--student-line);
+}
+
+.advising-student-dashboard .standard-student-courses {
+  flex: 0 0 auto;
+  min-height: 0;
+  max-height: 40%;
+  overflow: auto;
+}
+
+.advising-student-dashboard .standard-student-course-list {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.advising-student-dashboard .standard-student-course-list li {
+  flex: 1 1 88px;
+  min-width: 0;
+}
+
+.advising-home-navigation {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px clamp(2px, 1vw, 16px);
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 30px;
+  background: var(--student-panel);
+}
+
+.advising-home-navigation .admin-nav-item svg {
+  width: 12px;
+  height: 12px;
+}
+
+.advising-home-navigation .admin-nav-item {
+  min-height: 36px;
+}
+
+.advising-home-navigation .admin-nav-item[aria-current="page"] {
+  padding: 8px 14px;
+}
+
+.advising-home-navigation :is(.admin-nav-item, .admin-nav-dropdown a) {
+  font-weight: 700;
+}
+
+.advising-student-dashboard .student-home-notifications {
+  position: relative;
+  clip-path: none;
+}
+
+.advising-student-dashboard .standard-student-notification-preview {
+  flex: 1;
+}
+
+.advising-student-dashboard .standard-student-profile-notch {
+  z-index: 2;
+}
+
+@media (min-width: 1051px) {
+  .advising-student-dashboard .student-home-shell {
+    display: grid;
+    grid-template-columns: var(--student-columns);
+    grid-template-rows: auto repeat(2, minmax(0, 1fr));
+    column-gap: var(--student-gap);
+  }
+
+  .advising-student-dashboard :is(.student-home-header, .student-home-grid) {
+    display: contents;
+  }
+
+  .advising-student-dashboard .student-home-greeting-notch {
+    grid-area: 1 / 1;
+  }
+
+  .advising-student-dashboard .student-home-nav-notch {
+    position: relative;
+    z-index: 3;
+    grid-area: 1 / 2;
+  }
+
+  .advising-student-dashboard .student-home-nav-notch .student-home-cutout {
+    align-items: flex-start;
+    padding-bottom: var(--student-cutout-gap);
+    z-index: 2;
+  }
+
+
+
+  .advising-student-dashboard .student-home-schedule {
+    grid-area: 2 / 1;
+  }
+
+  .advising-student-dashboard .student-home-week {
+    grid-area: 2 / 2 / 4 / 3;
+    padding-block-start: 12px;
+  }
+
+  .advising-student-dashboard .student-home-notifications {
+    grid-area: 1 / 3 / 3 / 4;
+    margin-top: 0;
+    border-start-start-radius: 22px;
+    border-start-end-radius: 0;
+  }
+
+  .advising-student-dashboard .student-home-academic {
+    grid-area: 3 / 1;
+    margin-top: var(--student-gap);
+  }
+
+  .advising-student-dashboard .student-home-payments {
+    grid-area: 3 / 3;
+    margin-top: var(--student-gap);
+  }
+}
+
+@media (min-width: 1280px) {
+  .advising-home-full-schedule {
+    position: absolute;
+    z-index: 2;
+    inset-inline-end: 0;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+
+@media (max-width: 1050px) {
+  .advising-student-dashboard .student-home-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-bottom: var(--student-gap);
+  }
+
+  .advising-student-dashboard .student-home-nav-notch {
+    grid-area: auto;
+  }
+
+  .advising-student-dashboard .student-home-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, .6fr);
+    grid-template-areas: "week notifications";
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  /* The same destinations remain available in the grouped navigation. */
+  .advising-student-dashboard :is(.student-home-schedule, .student-home-academic, .student-home-payments) {
+    display: none;
+  }
+
+  .advising-student-dashboard .student-home-table-scroll {
+    flex-basis: 220px;
+  }
+}
+
+@media (max-width: 600px) {
+  .advising-student-dashboard {
+    --student-panel-padding: 12px;
+  }
+
+  .advising-student-dashboard .student-home-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .advising-student-dashboard .student-home-nav-notch {
+    justify-content: flex-start;
+  }
+
+  .advising-student-dashboard .student-home-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(120px, .65fr);
+    grid-template-areas: "week" "notifications";
+  }
+
+  .advising-student-dashboard .student-home-panel h2 {
+    font-size: 1.1rem;
+  }
+
+  .advising-student-dashboard .student-home-table-scroll {
+    flex: 1;
+    margin-top: 8px;
+  }
+
+  .advising-student-dashboard .standard-student-courses {
+    margin-top: 10px;
+  }
+
+  .advising-student-dashboard .standard-student-course-list {
+    margin-top: 8px;
+    gap: 4px;
+  }
+
+  .advising-student-dashboard .standard-student-course-list li {
+    flex-basis: calc((100% - 8px) / 3);
+    padding: 6px;
+    gap: 2px;
+    font-size: .75rem;
+  }
+
+  .advising-student-dashboard .standard-student-course-list span {
+    font-size: .75rem;
+  }
+
+  .advising-student-dashboard .student-home-timetable {
+    min-width: 0;
+    font-size: .625rem;
+  }
+
+  .advising-student-dashboard .student-home-timetable thead th {
+    padding: 5px 1px;
+  }
+
+  .advising-student-dashboard .student-home-class {
+    padding: 2px;
+  }
+
+  .advising-student-dashboard .student-home-timetable tbody th small {
+    font-size: .55rem;
+  }
+
+  .advising-student-dashboard .student-home-timetable tbody th wbr {
+    display: block;
+  }
+}

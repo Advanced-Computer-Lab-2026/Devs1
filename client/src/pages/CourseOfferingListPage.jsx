@@ -1,6 +1,5 @@
-import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { listCatalogueCourses } from "../api/catalogueApi";
@@ -10,7 +9,9 @@ import {
   getCourseOfferingErrorMessage,
   listCourseOfferings,
 } from "../api/courseOfferingApi";
-import AdminPageShell from "./AdminPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import "./courseOfferingDirectory.css";
+import "./directoryScrollbar.css";
 import ConfirmDialog from "./ConfirmDialog";
 import DuplicateOfferingsModal from "./DuplicateOfferingsModal";
 import { MAJORS, PUBLICATION_STATUSES, statusLabel } from "./courseOfferingConstants";
@@ -29,23 +30,19 @@ const EMPTY_FILTERS = {
 // resolved before any offering is requested.
 const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
 
-const countsSummary = (curriculum) => {
-  if (!curriculum) return "Curriculum counts unavailable";
-
-  const { requiredSlotCounts: requiredSlots, actualGroupCounts: actual } = curriculum;
-  return ["LECTURE", "TUTORIAL", "LAB"]
-    .map((type) => `${actual[type]} ${type.toLowerCase()} group(s), ${requiredSlots[type]} slot(s)/group`)
-    .join(" · ");
-};
-
 export default function CourseOfferingListPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [offerings, setOfferings] = useState([]);
+  const [pageSize, setPageSize] = useState(10);
+  const [pagination, setPagination] = useState({ filters: null, page: 1 });
+  const tableScrollRef = useRef(null);
   const [courses, setCourses] = useState([]);
   const [terms, setTerms] = useState([]);
   const [selectedTermLabel, setSelectedTermLabel] = useState("");
   const [termResolved, setTermResolved] = useState(false);
+  const [reload, setReload] = useState(0);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("error");
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -152,7 +149,7 @@ export default function CourseOfferingListPage() {
       });
 
     return () => undefined;
-  }, [filters, termResolved]);
+  }, [filters, termResolved, reload]);
 
   const update = (event) => {
     const { name, value, type, checked } = event.target;
@@ -199,82 +196,30 @@ export default function CourseOfferingListPage() {
     }
   };
 
-  return (
-    <AdminPageShell
-      eyebrow="COURSE OFFERINGS"
-      title={selectedTermLabel ? `${selectedTermLabel} offerings.` : "Course offerings."}
-      description="Every catalogue course delivered in the selected academic term, with its instructors, eligible groups and lecture, tutorial and lab slots."
-    >
-      <div className="offering-hero-action">
-        <button
-          type="button"
-          className="offering-duplicate-button"
-          onClick={() => setShowDuplicateModal(true)}
-          title="Duplicate course offerings from a previous term"
-        >
-          <span>Duplicate offerings</span>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6" /></svg>
-        </button>
-        <Link
-          className="primary-button offering-new-button"
-          to="/admin/course-offerings/new"
-        >
-          New offering <span aria-hidden="true">+</span>
-        </Link>
-      </div>
+  const totalPages = Math.max(1, Math.ceil(offerings.length / pageSize));
+  const page = Math.min(pagination.filters === filters ? pagination.page : 1, totalPages);
+  const firstIndex = (page - 1) * pageSize;
+  const visibleOfferings = offerings.slice(firstIndex, firstIndex + pageSize);
+  const pageTo = (nextPage) => {
+    setPagination({ filters, page: nextPage });
+    tableScrollRef.current?.scrollTo({ top: 0 });
+  };
 
-      <DuplicateOfferingsModal
-        isOpen={showDuplicateModal}
-        onClose={() => setShowDuplicateModal(false)}
-        terms={terms}
-        currentTermId={filters.academicTerm}
-        onDuplicated={({ targetTermId }) => {
-          const targetTerm = terms.find((t) => String(t._id) === String(targetTermId));
-          if (targetTerm) {
-            setSelectedTermLabel(termLabel(targetTerm));
-          }
-          setFilters((current) => ({
-            ...current,
-            academicTerm: targetTermId,
-          }));
-          setLoading(true);
-        }}
-      />
-
-      <ConfirmDialog
-        isOpen={Boolean(pendingDelete)}
-        title={`Delete ${pendingDelete?.label || "this offering"}?`}
-        description="This permanently removes the offering and all of its lecture, tutorial and lab slots. It cannot be undone."
-        confirmLabel="Delete offering"
-        busy={deleting}
-        onConfirm={confirmDelete}
-        onCancel={() => setPendingDelete(null)}
-      />
-
-      {message ? (
-        <p
-          className={`feedback feedback-${messageType}`}
-          role={messageType === "error" ? "alert" : "status"}
-        >
-          {message}
-        </p>
-      ) : null}
-
-      <section className="admin-panel">
-        <div className="filter-grid">
+  const offeringFilters = (
+      <div className="directory-record-filters">
+        <div className="directory-record-filters">
           <div className="filter-field">
             <label htmlFor="academicTerm">
-              Academic term <span className="required-marker">*</span>
+              Academic term
             </label>
             <select
               id="academicTerm"
               name="academicTerm"
               value={filters.academicTerm}
               onChange={handleTermChange}
-              required
             >
-              <option value="" disabled>
-                Select an academic term
+              <option value="">
+                All academic terms
               </option>
               {terms.map((term) => (
                 <option key={term._id} value={term._id}>
@@ -327,177 +272,197 @@ export default function CourseOfferingListPage() {
 
         <div className="filter-actions">
           <label className="checkbox-label">
+            <span>Only published offerings</span>
             <input type="checkbox" name="schedulableOnly" checked={filters.schedulableOnly} onChange={update} />
-            Only published (schedulable) offerings
           </label>
-          <button
-            className="ghost-button"
-            type="button"
-            onClick={() => {
-              setMessage("");
-              setSelectedTermLabel("");
-              const hasActiveFilters = Object.values(filters).some(
-                (value) => value !== "" && value !== false
-              );
-              if (hasActiveFilters) setLoading(true);
-              setFilters(EMPTY_FILTERS);
-            }}
-          >
-            Reset filters
-          </button>
         </div>
-      </section>
-
-      {loading ? <p className="admin-hint loading-indicator">Loading course offerings...</p> : null}
-
-      {!loading && !filters.academicTerm && offerings.length === 0 ? (
-        <p className="admin-hint">
-          No course offerings are available yet.
-        </p>
-      ) : null}
-
-      {!loading && offerings.length === 0 && filters.academicTerm ? (
-        <p className="admin-hint">
-          No course offering has been created for {selectedTermLabel} yet. Use
-          &ldquo;New offering&rdquo; to add the first one.
-        </p>
-      ) : null}
-
-      <div className="offering-list">
-        {offerings.map((offering) => (
-          <article className="offering-card" key={offering.id}>
-            <header className="offering-card-header">
-              <div>
-                <h2>
-                  <Link
-                    className="detail-list-name"
-                    to={`/admin/course-offerings/${offering.id}`}
-                  >
-                    {offering.courseDetails?.code || "Course"}
-                  </Link>
-                </h2>
-                <p className="offering-subtitle">
-                  {offering.courseDetails?.name || "Course name unavailable"}
-                </p>
-              </div>
-              <div className="offering-header-meta">
-                <span className={`status-badge status-${offering.publicationStatus.toLowerCase()}`}>
-                  {statusLabel(offering.publicationStatus)}
-                </span>
-                <span className="term-badge">
-                  {offering.academicTermDetails
-                    ? `${offering.academicTermDetails.academicYear} · ${statusLabel(offering.academicTermDetails.season)}`
-                    : "Term unavailable"}
-                </span>
-              </div>
-            </header>
-
-            <p
-              className={`curriculum-note${offering.curriculum?.isComplete ? "" : " is-incomplete"}`}
-            >
-              <strong>Curriculum sheet</strong>
-              {countsSummary(offering.curriculum)}
-            </p>
-
-            <p className="offering-fact">
-              <strong>Instructors</strong>{" "}
-              {offering.instructors.length > 0
-                ? offering.instructors.map((instructor) => instructor.fullName).join(", ")
-                : "None assigned"}
-            </p>
-            <p className="offering-fact">
-              <strong>Eligible groups</strong>{" "}
-              {offering.eligibleGroups.length > 0
-                ? offering.eligibleGroups
-                    .map((group) => `${group.major} S${group.semester} / ${group.studyGroup}`)
-                    .join(" · ")
-                : "None listed"}
-            </p>
-            <p className="offering-fact">
-              <strong>Capacity</strong>{" "}
-              {offering.totalAssignedStudents} / {offering.totalCapacity} assigned ·{" "}
-              {offering.totalRemainingCapacity} remaining
-            </p>
-
-            {offering.curriculumWarnings.map((warning) => (
-              <p className="offering-fact" key={warning}>{warning}</p>
-            ))}
-
-            {offering.conflictFlags.length > 0 ? (
-              <p className="offering-conflicts">
-                {offering.conflictFlags.map((flag) => (
-                  <span className="conflict-badge" key={flag}>
-                    {flag.replace(/_/g, " ")}
-                  </span>
-                ))}
-              </p>
-            ) : null}
-
-            <table className="group-table">
-              <caption className="visually-hidden">Lecture, tutorial and lab slots</caption>
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Frequency</th>
-                  <th>Major</th>
-                  <th>Group</th>
-                  <th>Day</th>
-                  <th>Time</th>
-                  <th>Room</th>
-                  <th>Max</th>
-                  <th>Assigned</th>
-                  <th>Remaining</th>
-                </tr>
-              </thead>
-              <tbody>
-                {offering.groups.map((group) => (
-                  <tr key={group.id}>
-                    <td>{statusLabel(group.type)}</td>
-                    <td>{group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}</td>
-                    <td>{group.major || "—"}</td>
-                    <td>{group.groupNumber}</td>
-                    <td>{statusLabel(group.day)}</td>
-                    <td>{formatTime(group.startTime)} – {formatTime(group.endTime)}</td>
-                    <td>{group.room}</td>
-                    <td>{group.maximumCapacity}</td>
-                    <td>{group.assignedStudentCount}</td>
-                    <td>{group.remainingCapacity}</td>
-                  </tr>
-                ))}
-                {offering.groups.length === 0 ? (
-                  <tr>
-                    <td colSpan="10" className="group-empty">No slots recorded yet.</td>
-                  </tr>
-                ) : null}
-              </tbody>
-            </table>
-
-            <footer className="offering-card-footer">
-              <Link className="text-link" to={`/admin/course-offerings/${offering.id}`}>
-                View all details and slots
-              </Link>
-              <Link
-                className="text-link"
-                to={`/admin/course-offerings/${offering.id}/edit`}
-              >
-                Edit offering
-              </Link>
-              <button
-                className="text-link danger-link"
-                type="button"
-                onClick={() =>
-                  setPendingDelete({
-                    id: offering.id,
-                    label: offering.courseDetails?.code || "this offering",
-                  })
-                }
-              >
-                Delete offering
-              </button>
-            </footer>
-          </article>
-        ))}
       </div>
-    </AdminPageShell>
+  );
+
+  return (
+    <div className="course-offering-directory">
+    <AdvisingDirectoryLayout
+      title="Course Offerings"
+      filters={offeringFilters}
+      filterHeaderAction={(
+        <button type="button" className="offering-filter-reset" aria-label="Reset filters" title="Reset filters"
+          onClick={() => {
+            setMessage("");
+            setSelectedTermLabel("");
+            if (Object.values(filters).some((value) => value !== "" && value !== false)) setLoading(true);
+            setFilters(EMPTY_FILTERS);
+          }}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
+          </svg>
+        </button>
+      )}
+      busy={loading}
+      headerStudentCount={loading ? "Loading…" : `${offerings.length} offering${offerings.length === 1 ? "" : "s"}`}
+      filterAdjacentAction={(
+        <div className="offering-directory-actions">
+          <button type="button" className="page-back-button" onClick={() => setShowDuplicateModal(true)}
+            aria-label="Duplicate offerings" title="Duplicate offerings">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="8" y="8" width="12" height="13" rx="2" /><path d="M16 8V3H3v13h5" /></svg>
+            <span>Duplicate</span>
+          </button>
+          <Link className="page-back-button" to="/admin/course-offerings/new" aria-label="New offering" title="New offering">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>New offering</span>
+          </Link>
+        </div>
+      )}
+    >
+      <DuplicateOfferingsModal
+        isOpen={showDuplicateModal}
+        onClose={() => setShowDuplicateModal(false)}
+        terms={terms}
+        currentTermId={filters.academicTerm}
+        onDuplicated={({ targetTermId }) => {
+          const targetTerm = terms.find((t) => String(t._id) === String(targetTermId));
+          if (targetTerm) {
+            setSelectedTermLabel(termLabel(targetTerm));
+          }
+          setFilters((current) => ({
+            ...current,
+            academicTerm: targetTermId,
+          }));
+          setLoading(true);
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        title={`Delete ${pendingDelete?.label || "this offering"}?`}
+        description="This permanently removes the offering and all of its lecture, tutorial and lab slots. It cannot be undone."
+        confirmLabel="Delete offering"
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
+
+      {message ? (
+        <p
+          className={`offering-directory-feedback is-${messageType}`}
+          role={messageType === "error" ? "alert" : "status"}
+        >
+          {message}
+          {messageType === "error" && <button type="button" className="advisor-plan-action" disabled={loading} onClick={() => {
+            setMessage(""); setLoading(true); setReload((value) => value + 1);
+          }}>Retry</button>}
+        </p>
+      ) : null}
+
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading course offerings...</p> : null}
+
+      {!loading && !message && !filters.academicTerm && offerings.length === 0 ? (
+        <p className="admin-hint">
+          No course offerings match the current filters. Adjust the filters or create a new offering.
+        </p>
+      ) : null}
+
+      {!loading && !message && offerings.length === 0 && filters.academicTerm ? (
+        <p className="admin-hint">
+          No course offerings match the selected filters for {selectedTermLabel}. Adjust the filters or create a new offering.
+        </p>
+      ) : null}
+
+      {!loading && offerings.length > 0 ? (
+        <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Course offerings table" tabIndex={0}>
+          <table className="advisor-plans-table advisor-directory-table offering-directory-table" aria-labelledby="advisor-directory-heading">
+            <thead><tr>
+              {['Course', 'Academic term', 'Status', 'Instructors', 'Eligible groups', 'Capacity', 'Available slots', 'Actions'].map((label) => <th scope="col" key={label}>{label}</th>)}
+            </tr></thead>
+            <tbody>
+              {visibleOfferings.map((offering) => (
+                <tr key={offering.id} className="offering-directory-row" tabIndex={0}
+                  aria-label={`View ${offering.courseDetails?.code || "course offering"} details`}
+                  onClick={(event) => {
+                    if (event.target.closest("a, button, details, input, select, textarea")) return;
+                    navigate(`/admin/course-offerings/${offering.id}`);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      navigate(`/admin/course-offerings/${offering.id}`);
+                    }
+                  }}>
+                  <td>
+                    <Link className="cell-primary" to={`/admin/course-offerings/${offering.id}`}>{offering.courseDetails?.code || "Course"}</Link>
+                    <span className="cell-secondary">{offering.courseDetails?.name || "Course name unavailable"}</span>
+                  </td>
+                  <td>{offering.academicTermDetails ? termLabel(offering.academicTermDetails) : "Term unavailable"}</td>
+                  <td><span className={`status-badge status-${offering.publicationStatus.toLowerCase()}`}>{statusLabel(offering.publicationStatus)}</span></td>
+                  <td>{offering.instructors.length ? offering.instructors.map((instructor) => instructor.fullName).join(", ") : "None assigned"}</td>
+                  <td>{offering.eligibleGroups.length ? (
+                    <div className="offering-eligible-groups">
+                      {offering.eligibleGroups.map((group) => (
+                        <span className="cell-secondary" key={`${group.major}-${group.semester}-${group.studyGroup}`}>{group.major} S{group.semester} / {group.studyGroup}</span>
+                      ))}
+                    </div>
+                  ) : "None listed"}</td>
+                  <td>
+                    <span className="cell-primary">{offering.totalAssignedStudents} / {offering.totalCapacity} assigned</span>
+                    <span className="cell-secondary">{offering.totalRemainingCapacity} remaining</span>
+                  </td>
+                  <td>
+                    <dl className="offering-slot-counts">
+                      {[["LECTURE", "Lectures"], ["TUTORIAL", "Tutorials"], ["LAB", "Labs"]].map(([type, label]) => (
+                        <div key={type}>
+                          <dt>{label}</dt>
+                          <dd>{offering.curriculum?.actualSlotCounts?.[type] ?? offering.groups.filter((group) => group.type === type).length}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </td>
+                  <td className="cell-action">
+                    <div className="offering-row-actions">
+                    <Link className="offering-icon-action is-edit" to={`/admin/course-offerings/${offering.id}/edit`}
+                      aria-label={`Edit ${offering.courseDetails?.code || "offering"}`} title="Edit offering">
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m16 3 5 5-12 12-6 1 1-6L16 3ZM14 5l5 5" />
+                      </svg>
+                    </Link>
+                    <button className="offering-icon-action is-delete" type="button" title="Delete offering"
+                      aria-label={`Delete ${offering.courseDetails?.code || "offering"}`}
+                      onClick={() => setPendingDelete({ id: offering.id, label: offering.courseDetails?.code || "this offering" })}>
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
+                      </svg>
+                    </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              <tr className="advisor-plans-grid-fill" aria-hidden="true"><td /><td /><td /><td /><td /><td /><td /><td /></tr>
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {!loading && offerings.length > 0 ? (
+        <nav className="offering-pagination" aria-label="Course offering pages">
+          <label className="offering-page-size">Rows per page
+            <select className="page-back-button" value={pageSize} onChange={(event) => {
+              setPageSize(Number(event.target.value));
+              pageTo(1);
+            }}>
+              {[10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+          <span className="offering-page-range" role="status">
+            {firstIndex + 1}–{Math.min(firstIndex + pageSize, offerings.length)} of {offerings.length} offerings
+          </span>
+          <div className="offering-page-controls">
+            <button className="page-back-button" type="button" disabled={page === 1} onClick={() => pageTo(page - 1)}>Previous</button>
+            <span>Page {page} of {totalPages}</span>
+            <button className="page-back-button" type="button" disabled={page === totalPages} onClick={() => pageTo(page + 1)}>Next</button>
+          </div>
+        </nav>
+      ) : null}
+    </AdvisingDirectoryLayout>
+    </div>
   );
 }

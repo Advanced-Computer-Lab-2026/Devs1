@@ -1,24 +1,4 @@
-/* Requirement 115: scoped request history using the existing main panels/theme. */
-.exit-exam-requests-list { margin-top: 24px; }
-.exit-exam-requests-heading { margin-bottom: 16px; }
-.exit-exam-request { overflow-wrap: anywhere; }
-.exit-exam-status { display: inline-block; padding: 5px 10px; border: 1px solid var(--ui-line); border-radius: 20px; color: var(--ui-text); font-size: .85rem; white-space: nowrap; }
-.exit-exam-status[data-status="APPROVED"] { border-color: #38a978; }
-.exit-exam-status[data-status="REJECTED"] { border-color: #dd776d; }
-.exit-exam-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
-.exit-exam-dates dt { font-weight: 600; }
-.exit-exam-dates dd { margin: 6px 0 0; color: var(--ui-text); }
-.exit-exam-response { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); }
-.exit-exam-response p { margin: 6px 0 0; white-space: pre-wrap; }
-.exit-exam-message { margin: 16px 0; padding: 16px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel-raised); color: var(--ui-text); }
-.exit-exam-message p { margin-top: 0; }
-.exit-exam-pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 20px 0; }
-.exit-exam-requests-page .secondary-button { background: var(--ui-panel-raised); color: var(--ui-text); border-color: var(--ui-line); }
-.exit-exam-requests-page .secondary-button:not(:disabled):hover { color: var(--blue); border-color: var(--blue); }
-
-@media (max-width: 600px) {
-  .exit-exam-requests-page .admin-content.is-wide { width: calc(100% - 32px); }
-  .exit-exam-request .panel-header { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .exit-exam-dates { grid-template-columns: 1fr; }
-  .exit-exam-pagination { gap: 8px; }
-}
+.exit-exam-status { display: inline-block; padding: 5px 10px; border: 1px solid var(--ui-line); border-radius: 999px; color: var(--ui-text); font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.exit-exam-status[data-status="PENDING"] { background: var(--ui-accent-soft); border-color: color-mix(in srgb, var(--ui-accent) 25%, var(--ui-line)); color: #08717c; }
+.exit-exam-status[data-status="APPROVED"] { background: #e7f7ed; border-color: #b9ddc9; color: #187654; }
+.exit-exam-status[data-status="REJECTED"] { background: #fff0f1; border-color: #edc2c7; color: #a12735; }

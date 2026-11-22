@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+import {chromium} from 'playwright';
+
+const server=await createServer({server:{host:'127.0.0.1',port:0},logLevel:'error'});
+await server.listen();
+let browser;
+try {
+  browser=await chromium.launch({channel:'msedge',headless:true});
+  const page=await browser.newPage();
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    localStorage.setItem('gucToken','test');
+    localStorage.setItem('gucUser',JSON.stringify({id:'test',role:'STUDENT',studentType:'ADVISING',fullName:'Test Student'}));
+  });
+  let mode='populated';
+  await page.route('http://localhost:5000/api/**',route=>{
+    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    const path=new URL(route.request().url()).pathname;
+    if(mode==='error' && (path.includes('/schedules/') || path.includes('notifications')))return route.fulfill({status:500,headers,json:{message:'Unavailable'}});
+    const json=path.includes('/schedules/')?{scheduleId:mode==='populated'?'schedule1':null,status:mode==='populated'?'PROCESSED':'NOT_STARTED',registeredCreditHours:mode==='populated'?4:0,courses:mode==='populated'?Array.from({length:6},(_,i)=>({courseId:`course${i}`,code:`CSEN${101+i}`,name:`Computing ${i+1}`,creditHours:3})):[],weeklyActivities:mode==='populated'?[{dayName:'SUNDAY',startTime:'08:15',endTime:'09:45',courseCode:'CSEN101',courseName:'Computing',type:'LECTURE',room:'C6.203'}]:[]}:
+      path.includes('academic-terms')?{term:{season:'WINTER',academicYear:'2026/2027'}}:
+        {notifications:mode==='empty'?[]:Array.from({length:5},(_,i)=>({_id:`n${i}`,title:`Notice ${i+1}`,message:'An important update about your academic advising and scheduling preferences. '.repeat(3),isRead:i===1}))};
+    return route.fulfill({headers,json});
+  });
+  const url=`http://127.0.0.1:${server.httpServer.address().port}/home`;
+  for(mode of ['populated','empty','error']) {
+    for(const [width,height] of [[1440,1000],[1440,768],[1280,600],[768,600],[390,844],[320,568]]) {
+      await page.setViewportSize({width,height});await page.goto(url);
+      if(mode==='populated') await page.locator('.student-home-notification-list li').first().waitFor();
+      else await page.getByText(mode==='empty'?'You have no notifications.':'Unable to load notifications.',{exact:true}).waitFor();
+      const metrics=await page.evaluate(()=>({
+        width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight,
+        shadow:getComputedStyle(document.querySelector('.student-home-table-scroll')).boxShadow,
+        panels:[...document.querySelectorAll('.student-home-grid > *')].filter(el=>el.getBoundingClientRect().width).map(el=>({class:el.className,bottom:el.getBoundingClientRect().bottom,scroll:el.scrollHeight,client:el.clientHeight})),
+        footer:document.querySelector('.student-home-all-notifications').getBoundingClientRect().bottom,
+      }));
+      assert(metrics.width<=width && metrics.height<=height,JSON.stringify({width,height,metrics}));
+      assert.equal(metrics.shadow,'none');
+      assert(metrics.panels.every(panel=>panel.bottom<=height+1),JSON.stringify(metrics));
+      assert(metrics.footer<=height,JSON.stringify(metrics));
+      if(width>1050) {
+        const topEdges=await page.evaluate(()=>{
+          const top=selector=>document.querySelector(selector).getBoundingClientRect().top;
+          return {navbar:top('.advising-home-navigation'),surround:top('.student-home-nav-notch'),notifications:top('.student-home-notifications'),greeting:top('.student-home-greeting-notch')};
+        });
+        assert(Math.abs(topEdges.navbar-topEdges.surround)<1,JSON.stringify(topEdges));
+        assert(Math.abs(topEdges.notifications-topEdges.greeting)<1,JSON.stringify(topEdges));
+        console.log('PASS navbar and notification panel align with their surrounding top edges');
+      }
+      if(process.argv.includes('--screenshots') && mode==='populated' && width===1440 && height===768) {
+        await page.screenshot({path:'../.tmp-advising-alignment.png'});
+      }
+      if(mode==='error')await page.getByText('Unable to load your schedule.',{exact:true}).waitFor();
+      assert.equal(await page.getByRole('table').count(),1);
+      assert.equal(await page.getByLabel('Schedule details').count(),0);
+      assert.equal(await page.locator('.student-home-week > .student-home-panel-heading h2').count(),0);
+      await page.getByRole('heading',{name:'Registered courses',exact:true}).waitFor();
+      if(mode==='populated') {
+        assert.equal(await page.locator('.student-home-notification-list li').count(),5);
+        assert.equal(await page.locator('.standard-student-footer-preview').count(),0);
+        const noticeRows=await page.locator('.student-home-notification-list li').evaluateAll(rows=>rows.map(row=>({top:row.getBoundingClientRect().top,bottom:row.getBoundingClientRect().bottom})));
+        for(let i=1;i<noticeRows.length;i++) assert(Math.abs(noticeRows[i].top-noticeRows[i-1].bottom-8)<1,'Notifications must remain in one continuous list with an 8px gap');
+        assert.equal(await page.locator('.standard-student-course-list li').count(),6);
+        assert.equal(await page.locator('.standard-student-course-list').evaluate(element=>getComputedStyle(element).display),'flex');
+        assert.equal(await page.locator('.standard-student-courses').evaluate(element=>getComputedStyle(element,'::-webkit-scrollbar-button').display),'none');
+        const cards=await page.locator('.standard-student-course-list li').evaluateAll(elements=>elements.slice(0,2).map(element=>({x:element.getBoundingClientRect().x,y:element.getBoundingClientRect().y})));
+        assert(cards[1].x>cards[0].x && Math.abs(cards[1].y-cards[0].y)<1,'Course cards should appear side by side');
+        assert.equal(await page.locator('.standard-student-course-list li').first().innerText(),'CSEN101\nComputing 1\n3 credits');
+      } else if(mode==='empty') {
+        await page.getByText('No registered courses for this schedule.',{exact:true}).waitFor();
+      }
+      const courseBounds=await page.locator('.standard-student-courses').boundingBox();
+      const tableBounds=await page.locator('.student-home-table-scroll').boundingBox();
+      assert(courseBounds.y>=tableBounds.y+tableBounds.height-1);
+      assert(courseBounds.y+courseBounds.height<=height);
+      console.log(`PASS ${mode} ${width}x${height}: one-screen layout, shadow-free timetable and notification footer`);
+    }
+  }
+  await page.getByText('Academic',{exact:true}).click();
+  await page.getByRole('link',{name:'Graduation Plans & Exit Exams',exact:true}).waitFor({state:'visible'});
+  assert.equal(await page.locator('.advising-home-navigation').getByRole('link',{name:'Graduation Plans & Exit Exams',exact:true}).getAttribute('href'),'/my/graduation-plans-and-exit-exams');
+  assert.equal(await page.getByRole('link',{name:'Exit-Exam Requests',exact:true}).count(),0);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.advising-home-navigation details[open]').count(),0);
+  await page.getByText('Payments',{exact:true}).click();
+  await page.getByRole('link',{name:'My Wallet',exact:true}).waitFor({state:'visible'});
+  await page.getByRole('heading',{name:'Welcome back, Test'}).click();
+  assert.equal(await page.locator('.advising-home-navigation details[open]').count(),0);
+  await page.getByLabel('Open profile menu').click();
+  assert.equal((await page.getByLabel('Open profile menu').boundingBox()).height,38);
+  await page.getByRole('link',{name:'My profile',exact:true}).waitFor({state:'visible'});
+  assert.equal(await page.getByRole('link',{name:'All notifications',exact:true}).getAttribute('href'),'/notifications');
+  assert.deepEqual(errors,[]);
+  console.log('PASS grouped navigation, Escape/outside close, profile and notifications link; no runtime errors');
+} finally {await browser?.close();await server.close();}

@@ -46,6 +46,7 @@ export async function runExtraHoursGatewayRetryUi({ baseUrl, user, token, reques
     captureAppErrors(page);
     await check("UI retries a failed gateway payment and the request history exposes its paid receipt", async () => {
       await page.goto(`${webUrl}/my/extra-hours-requests`);
+      await page.locator(`tr[data-request-id="${requestId}"]`).click();
       const retryButton = page.getByRole("button", { name: "Retry gateway payment", exact: true });
       await retryButton.waitFor();
       const checkoutOpened = context.waitForEvent("page");
@@ -71,6 +72,7 @@ export async function runExtraHoursGatewayRetryUi({ baseUrl, user, token, reques
       await checkout.close();
       await page.bringToFront();
       await page.reload();
+      await page.locator(`tr[data-request-id="${requestId}"]`).click();
       const receiptSelector = `a[href="/my/extra-hours-requests/${requestId}/receipt"]`;
       const receiptLink = page.locator(`.extra-hours-history-card ${receiptSelector}`);
       await receiptLink.waitFor();

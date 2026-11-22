@@ -4,7 +4,7 @@ import { getMyNotifications } from "../api/notificationApi";
 import "./advisingStudentHome.css";
 import "./standardStudentHome.css";
 
-export default function DashboardNotifications({ initials, onLogout, loggingOut }) {
+export default function DashboardNotifications({ initials, onLogout, loggingOut, className = "admin-dashboard-notices" }) {
   const headingId = useId();
   const [notifications, setNotifications] = useState(null);
   const [notificationsError, setNotificationsError] = useState("");
@@ -34,7 +34,7 @@ export default function DashboardNotifications({ initials, onLogout, loggingOut 
   }, []);
 
   return (
-    <section className="student-home-panel standard-student-notices admin-dashboard-notices" aria-labelledby={headingId}>
+    <section className={`student-home-panel standard-student-notices ${className}`} aria-labelledby={headingId}>
       <header className="standard-student-panel-header">
         <h2 id={headingId}>Notifications</h2>
         <div className="standard-student-profile-notch">
@@ -56,7 +56,7 @@ export default function DashboardNotifications({ initials, onLogout, loggingOut 
             className={`standard-student-notification-preview${previewClipped ? " has-more" : ""}`}
           >
             <ul className="student-home-notification-list">
-              {notifications.slice(0, 3).map(({ _id, title, message, isRead }) => (
+              {notifications.map(({ _id, title, message, isRead }) => (
                 <li key={_id}>
                   <strong>{title}{!isRead && <span className="student-home-notification-tag">Unread</span>}</strong>
                   <p>{message}</p>
@@ -67,12 +67,6 @@ export default function DashboardNotifications({ initials, onLogout, loggingOut 
         </div>
       )}
       <div className="student-home-notifications-footer">
-        {notifications?.[3] && (
-          <div className="standard-student-footer-preview">
-            <strong>{notifications[3].title}</strong>
-            <p>{notifications[3].message}</p>
-          </div>
-        )}
         <Link className="student-home-all-notifications" to="/notifications">
           <span>All notifications</span>
           <span aria-hidden="true">→</span>

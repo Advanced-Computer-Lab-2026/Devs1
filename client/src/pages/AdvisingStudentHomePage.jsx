@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import api from "../api/axios";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink } from "react-router-dom";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
 import { getStudentSchedule } from "../api/scheduleApi";
 import { termLabel } from "./advisingFormat";
+import DashboardNotifications from "./DashboardNotifications";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import "./advisingStudentHome.css";
+import "./standardStudentHome.css";
+import "./advisingStudentDashboard.css";
+import "./directoryScrollbar.css";
 
 const scheduleLinks = [
   ["My Schedule", "/my/schedule", "M6 6h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM8 4v4m8-4v4M4 11h16m-12 4h2m4 0h2"],
@@ -14,22 +17,18 @@ const scheduleLinks = [
 ];
 const academicLinks = [
   ["My Academic History", "/my/academic-history", "M7 4h7l5 5v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm7 0v5h5M9 12h6m-6 4h6"],
-  ["Graduation Plan", "/my/graduation-plans", "m4 9 8-4 8 4-8 4-8-4Zm3 2v5c3 2 7 2 10 0v-5m3-2v6"],
-  ["Exit-Exam Requests", "/my/exit-exam-requests", "M9 6H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2M9 4h6v4H9Zm0 10 2 2 4-4"],
+  ["Graduation Plans & Exit Exams", "/my/graduation-plans-and-exit-exams", "m4 9 8-4 8 4-8 4-8-4Zm3 2v5c3 2 7 2 10 0v-5m3-2v6"],
 ];
 const paymentLinks = [
   ["Extra-Hours Requests", "/my/extra-hours-requests", "M13 4a8 8 0 1 0 7 9M11 8v4l3 2m3-10v6m-3-3h6"],
   ["Payments & Deferred Charges", "/my/payment-history", "M6 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm-2 4h16m-12 4h3"],
   ["My Wallet", "/my/wallet", "M4 8l12-4v4M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8h2Zm14 4h-4a2 2 0 0 0 0 4h4"],
 ];
-const notificationsPath = "/notifications";
 const forwardArrow = "M5 12h14m-5-5 5 5-5 5";
-const profilePath = "/my/profile";
-const shortcuts = [
-  ["Home", "/home", "m4 11 8-7 8 7v7a2 2 0 0 1-2 2h-3v-6H9v6H6a2 2 0 0 1-2-2Z"],
-  ...scheduleLinks,
-  ...academicLinks,
-  ...paymentLinks,
+const navigationGroups = [
+  ["Schedule", scheduleLinks],
+  ["Academic", academicLinks],
+  ["Payments", paymentLinks],
 ];
 
 function NavigationIcon({ path, className }) {
@@ -63,9 +62,8 @@ function ActionPanel({ id, title, links, children }) {
 export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) {
   const [schedule, setSchedule] = useState(null);
   const [academicTerm, setAcademicTerm] = useState(null);
-  const [notifications, setNotifications] = useState(null);
   const [scheduleError, setScheduleError] = useState(false);
-  const [notificationsError, setNotificationsError] = useState(false);
+  const navigationRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -79,18 +77,35 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
           setScheduleError(true);
         }
       });
-    api.get("/api/notifications")
-      .then(({ data }) => { if (active) setNotifications(data.notifications); })
-      .catch(() => { if (active) setNotificationsError(true); });
     return () => { active = false; };
   }, []);
 
-  const unreadCount = notifications?.filter(({ isRead }) => !isRead).length ?? 0;
+  useEffect(() => {
+    const navigation = navigationRef.current;
+    const closeOutside = (event) => {
+      const openMenu = navigation.querySelector("details[open]");
+      if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
+    };
+    const closeOnEscape = (event) => {
+      if (event.key !== "Escape") return;
+      const openMenu = navigation.querySelector("details[open]");
+      if (!openMenu) return;
+      openMenu.open = false;
+      openMenu.querySelector("summary").focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    navigation.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      navigation.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
   const names = user.fullName.trim().split(/\s+/);
-  const hasSchedule = Boolean(schedule?.weeklyActivities?.length);
 
   return (
-    <main className={`student-home-page${hasSchedule ? "" : " student-home-without-timetable"}`}>
+    <main className="student-home-page advising-student-dashboard">
       <div className="student-home-shell">
         <header className="student-home-header">
           <div className="student-home-header-section student-home-greeting-notch">
@@ -101,74 +116,57 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
           </div>
           <div className="student-home-header-section student-home-nav-notch">
             <div className="student-home-cutout">
-              <nav className="student-home-shortcuts" aria-label="Student pages">
-                {shortcuts.map(([label, path, icon]) => (
-                  <Link key={path} to={path} aria-label={label} aria-current={path === "/home" ? "page" : undefined}>
-                    <NavigationIcon path={icon} />
-                    <span className="student-home-shortcut-label" aria-hidden="true">{label}</span>
-                  </Link>
+              <nav className="advising-home-navigation view-switcher" aria-label="Student pages" ref={navigationRef}>
+                <NavLink className="admin-nav-item" to="/home" end>Home</NavLink>
+                {navigationGroups.map(([label, links]) => (
+                  <details className="admin-nav-group" key={label} name="student-navigation">
+                    <summary className="admin-nav-item">
+                      {label}
+                      <NavigationIcon path="m9 18 6-6-6-6" />
+                    </summary>
+                    <ul className="admin-nav-dropdown">
+                      {links.map(([linkLabel, path]) => (
+                        <li key={path}><Link to={path}>{linkLabel}</Link></li>
+                      ))}
+                    </ul>
+                  </details>
                 ))}
               </nav>
             </div>
-          </div>
-          <div className="student-home-header-section student-home-profile-notch">
-            <div className="student-home-notifications-status">
-              {notifications && <span className="student-home-notification-tag">{unreadCount} unread</span>}
-            </div>
-            <div className="student-home-cutout">
-              <details className="student-home-profile">
-                <summary aria-label="Open profile menu">{names.slice(0, 2).map((name) => name[0]).join("").toUpperCase()}</summary>
-                <div className="student-home-profile-menu">
-                  <Link to={profilePath}>My Profile</Link>
-                  <button type="button" onClick={onLogout} disabled={loggingOut}>
-                    {loggingOut ? "Logging out…" : "Log out"}
-                  </button>
-                </div>
-              </details>
-            </div>
+            <Link className="advising-home-full-schedule" to="/my/schedule">Full schedule <span aria-hidden="true">→</span></Link>
           </div>
         </header>
 
         <div className="student-home-grid">
-          <ActionPanel id="schedule" title="Schedule" links={scheduleLinks}>
+          <ActionPanel id="schedule" title="Schedule" links={scheduleLinks} />
+          <section className="student-home-panel student-home-week" aria-label="Schedule">
             {scheduleError && <p className="student-home-message" role="status">Unable to load your schedule.</p>}
-          </ActionPanel>
-          {hasSchedule && (
-            <section className="student-home-panel student-home-week" aria-labelledby="student-home-week-heading">
-              <div className="student-home-panel-heading">
-                <h2 id="student-home-week-heading">Weekly Schedule</h2>
-                <Link to="/my/schedule">Full schedule <span aria-hidden="true">→</span></Link>
-              </div>
-              <StudentWeeklyTimetable activities={schedule.weeklyActivities} />
+            <StudentWeeklyTimetable
+              activities={schedule?.weeklyActivities ?? []}
+              daysOff={schedule?.scheduleId ? schedule.daysOff : undefined}
+              showEndTimes
+            />
+            <section className="standard-student-courses directory-scrollbar" aria-labelledby="advising-student-courses-heading">
+              <h2 id="advising-student-courses-heading">Registered courses</h2>
+              {schedule?.courses?.length > 0 ? (
+                <ul className="standard-student-course-list">
+                  {schedule.courses.map((course) => (
+                    <li key={course.courseId}>
+                      <strong>{course.code}</strong>
+                      <span>{course.name}</span>
+                      <small>{course.creditHours} credits</small>
+                    </li>
+                  ))}
+                </ul>
+              ) : schedule && <p className="student-home-message">No registered courses for this schedule.</p>}
             </section>
-          )}
-          <section className="student-home-panel student-home-notifications" aria-labelledby="student-home-notifications-heading">
-            <h2 id="student-home-notifications-heading">Notifications</h2>
-            {notificationsError && <p className="student-home-message" role="status">Unable to load notifications.</p>}
-            {!notifications && !notificationsError && <p className="student-home-message" role="status">Loading notifications…</p>}
-            {notifications?.length === 0 && <p className="student-home-message">You have no notifications.</p>}
-            {notifications?.length > 0 && (
-              <ul className="student-home-notification-list">
-                {notifications.slice(0, 3).map(({ _id, title, message, isRead }) => (
-                  <li key={_id}>
-                    <strong>
-                      {title}
-                      <span className={`student-home-notification-tag${isRead ? " is-read" : ""}`}>
-                        {isRead ? "Read" : "Unread"}
-                      </span>
-                    </strong>
-                    <p>{message}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="student-home-notifications-footer">
-              <Link className="student-home-all-notifications" to={notificationsPath}>
-                All notifications
-                <NavigationIcon path={forwardArrow} className="student-home-action-arrow" />
-              </Link>
-            </div>
           </section>
+          <DashboardNotifications
+            className="student-home-notifications"
+            initials={names.slice(0, 2).map((name) => name[0]).join("").toUpperCase()}
+            onLogout={onLogout}
+            loggingOut={loggingOut}
+          />
           <ActionPanel id="academic" title="Academic Progress" links={academicLinks} />
           <ActionPanel id="payments" title="Payments & Wallet" links={paymentLinks} />
         </div>
