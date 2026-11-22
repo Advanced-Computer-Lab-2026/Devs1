@@ -248,7 +248,7 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, saving, doneDisabled, fe
 // flow, and discard responses for a previous student, term or details snapshot.
 export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, refreshVersion = 0,
   draftSchedule, creatingDraft = false, draftFeedback, onCreateDraft, canCreateDraft = false,
-  onCourseAdded, canRequestExtraHours }) {
+  onCourseAdded, canRequestExtraHours, schedulingPreferences }) {
   const [termsState, setTermsState] = useState(null);
   const [termsRetry, setTermsRetry] = useState(0);
   const [selectedTerm, setSelectedTerm] = useState("");
@@ -978,20 +978,25 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         </section>
       </section>
 
-      {canRequestExtraHours ? (
-        <section className="admin-panel advising-extra-hours-panel">
-          <ExtraHoursRequestSection
-            key={`${studentId}:${selectedTermId}:${coursesRetry}`}
-            studentId={studentId}
-            selectedTermId={selectedTermId}
-            refreshKey={refreshKey}
-            coursesRetry={coursesRetry}
-            setCoursesRetry={setCoursesRetry}
-            data={data}
-            selection={selection}
-            onCourseAdded={onCourseAdded}
-          />
-        </section>
+      {canRequestExtraHours || schedulingPreferences ? (
+        <div className={`advising-draft-followup${canRequestExtraHours ? "" : " preferences-only"}`}>
+          {canRequestExtraHours ? (
+            <section className="admin-panel advising-extra-hours-panel">
+              <ExtraHoursRequestSection
+                key={`${studentId}:${selectedTermId}:${coursesRetry}`}
+                studentId={studentId}
+                selectedTermId={selectedTermId}
+                refreshKey={refreshKey}
+                coursesRetry={coursesRetry}
+                setCoursesRetry={setCoursesRetry}
+                data={data}
+                selection={selection}
+                onCourseAdded={onCourseAdded}
+              />
+            </section>
+          ) : null}
+          {schedulingPreferences}
+        </div>
       ) : null}
       {selectedSlotsCourse ? (
         <AdvisingCourseSlotsDialog
