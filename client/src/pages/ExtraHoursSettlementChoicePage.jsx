@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   getMyExtraHoursRequestsAwaitingChoice,
   confirmMyExtraHoursDeferredCharge,
@@ -25,6 +25,7 @@ const CHOICES = [
 ];
 
 export default function ExtraHoursSettlementChoicePage() {
+  const navigate = useNavigate();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingRequestId, setSavingRequestId] = useState("");
@@ -155,11 +156,7 @@ export default function ExtraHoursSettlementChoicePage() {
   };
 
   const openCardCheckout = (request) => {
-    window.open(
-      `/my/extra-hours-payment/${encodeURIComponent(request.requestId)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    navigate(`/my/extra-hours-payment/${encodeURIComponent(request.requestId)}`);
   };
 
   return (

@@ -1215,8 +1215,19 @@ const extraHoursRequestSequenceBlocker = (requests, schedule) => {
   return "";
 };
 
-const extraHoursChoices = (context, reservedCourseIds = new Set()) => {
+const extraHoursChoices = (context, reservedCourseIds = new Set(), maximumCreditHours = 34) => {
   const selectedIds = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
+  const allowanceHours = draftCourseAllowance(context).hours;
+  const currentCreditHours = Number(context.schedule?.registeredCreditHours || 0);
+  const currentExtraHours = Math.max(0, currentCreditHours - allowanceHours);
+  // Offer only courses that cannot fit within the standard allowance. Courses
+  // that still fit belong in the draft first; this request covers the leftover
+  // eligible course (or courses) whose addition crosses the allowance.
+  const needsExtraHours = (course) => {
+    const resultingCreditHours = currentCreditHours + course.creditHours;
+    const extraHours = Math.max(0, resultingCreditHours - allowanceHours) - currentExtraHours;
+    return extraHours >= 1 && resultingCreditHours <= maximumCreditHours;
+  };
   const currentRecordIds = new Set(context.records
     .filter((record) => record.status === "CURRENT" && record.course)
     .map((record) => String(record.course._id || record.course)));
@@ -1228,7 +1239,7 @@ const extraHoursChoices = (context, reservedCourseIds = new Set()) => {
   const choices = new Map();
   for (const course of buildEligibleAdvisingCourses(context).courses) {
     if (selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) || reservedCourseIds.has(course.courseId) ||
-        !Number.isInteger(course.creditHours) ||
+        !Number.isInteger(course.creditHours) || !needsExtraHours(course) ||
         course.creditHours < 1 || course.creditHours > 8) continue;
     choices.set(course.courseId, {
       courseId: course.courseId,
@@ -1245,7 +1256,7 @@ const extraHoursChoices = (context, reservedCourseIds = new Set()) => {
     if (!offering || selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) ||
         reservedCourseIds.has(course.courseId)) continue;
     if (bachelorProjectTakenInTerm(context.schedule, context.term) && !bachelorCompanionCategory(offering.course)) continue;
-    if (!Number.isInteger(offering.course.creditHours) || offering.course.creditHours < 1 ||
+    if (!Number.isInteger(offering.course.creditHours) || !needsExtraHours(offering.course) || offering.course.creditHours < 1 ||
         offering.course.creditHours > 8) continue;
     choices.set(course.courseId, {
       courseId: course.courseId,
@@ -1289,18 +1300,19 @@ const getExtraHoursEligibility = async (context, openRequests) => {
     }
   }
   const graduatingSoon = await graduatingWithinOneYear(context.student._id);
+  const maximumCreditHours = maximumExtraCreditHours(allowance, graduatingSoon);
   return {
     canRequest: !requestSequenceMessage,
     ...(requestSequenceMessage ? { message: requestSequenceMessage } : {}),
     standardCreditHourAllowance: allowance.hours,
     currentCreditHours: context.schedule.registeredCreditHours,
-    maximumCreditHours: maximumExtraCreditHours(allowance, graduatingSoon),
+    maximumCreditHours,
     graduatingWithinOneYear: graduatingSoon,
     bachelorProject: allowance.bachelorProject,
     companionLimits: allowance.bachelorProject ? COMPANION_LIMITS : null,
     pendingCoordinatorDecision,
     courseRequestStatuses,
-    options: requestSequenceMessage ? [] : extraHoursChoices(context, requestedCourseIds),
+    options: requestSequenceMessage ? [] : extraHoursChoices(context, requestedCourseIds, maximumCreditHours),
   };
 };
 
@@ -1329,7 +1341,8 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
   const graduationWithinOneYear = await graduatingWithinOneYear(student._id);
   const maximumCreditHours = maximumExtraCreditHours(allowance, graduationWithinOneYear);
   const approvedCourseIds = await getApprovedExtraHoursCourseIds(student._id, term._id);
-  const allowedCourses = new Map(extraHoursChoices(context, approvedCourseIds).map((course) => [course.courseId, course]));
+  const allowedCourses = new Map(extraHoursChoices(context, approvedCourseIds, maximumCreditHours)
+    .map((course) => [course.courseId, course]));
   const seen = new Set();
   const requestItems = [];
   let projectedHours = schedule.registeredCreditHours;
