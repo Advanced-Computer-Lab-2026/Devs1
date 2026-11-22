@@ -1,6 +1,8 @@
 const { isPassingGrade } = require("./gpaService");
 const { semesterForMajor } = require("./curriculumService");
 const { normalizeCourseCode } = require("../utils/courseCode");
+const Course = require("../models/Course");
+const AcademicRecord = require("../models/AcademicRecord");
 
 // Requirement 59: every English course, including Research Paper Writing, must
 // be complete before the bachelor project can be taken.
@@ -119,7 +121,25 @@ const evaluateBachelorEligibility = ({ student, records, catalogue }) => {
   };
 };
 
+// Reuse the same transcript and catalogue rules for both student types.
+const loadBachelorEligibility = async ({ student, records, session = null }) => {
+  const read = (query) => session ? query.session(session) : query;
+  const [catalogue, history] = await Promise.all([
+    read(Course.find({ faculty: student.faculty })
+      .select("code name courseType faculty majors recommendedSemester majorSemesters")).lean(),
+    records || read(AcademicRecord.find({ student: student._id })
+      .populate("course", "code").populate("academicTerm", "season")).lean(),
+  ]);
+  const result = evaluateBachelorEligibility({ student, records: history, catalogue });
+  if (history.some((record) => record.course === null || record.academicTerm === null)) {
+    result.eligible = false;
+    result.reasons.push("The academic history has an invalid course or term reference and must be corrected first.");
+  }
+  return result;
+};
+
 module.exports = {
+  loadBachelorEligibility,
   BACHELOR_SEASONS,
   COMPANION_LIMITS,
   MINIMUM_BACHELOR_SEMESTER,

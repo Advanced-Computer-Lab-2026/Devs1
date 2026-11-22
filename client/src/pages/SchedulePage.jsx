@@ -544,7 +544,8 @@ function ScheduleView() {
       )}
 
       {/* Requirement 34: Schedule Swap Options for Normal Students */}
-      {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" && (
+      {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" &&
+        !schedule.courses?.some((course) => course.kind === "BACHELOR_PROJECT") && (
         <section className="admin-panel swap-options-panel" aria-labelledby="swap-options-heading">
           <h3 className="panel-title" id="swap-options-heading">Schedule options</h3>
           <p className="panel-description">Explore whole-schedule swaps with students taking the same courses.</p>

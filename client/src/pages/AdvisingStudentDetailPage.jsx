@@ -402,6 +402,16 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             </div>
           </section> : null}
 
+          {view === "main" ? (
+            details.bachelorProject ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId}
+              bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} /> :
+              <section className="admin-panel" aria-label="Bachelor project eligibility">
+                <h2 className="panel-title">Bachelor project eligibility</h2>
+                {details.advisingSummary ? <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} /> : null}
+                <p className="admin-hint">An academic term is required before adding a bachelor project.</p>
+              </section>
+          ) : null}
+
           {view === "main" ? <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
             refreshVersion={courseRefreshVersion}
             draftSchedule={student.schedule}
@@ -467,11 +477,6 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
               ) : null}
             </div>
           </section>
-
-          {/* Requirement 60: a draft-level choice made before courses are selected,
-              so it sits with the draft rather than inside the course list. */}
-          <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId}
-            bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} />
 
           {/* Requirement 61: failed and unattended courses as mandatory-course
               candidates; an approved removal takes a course off the list. */}

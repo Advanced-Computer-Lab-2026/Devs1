@@ -3,6 +3,7 @@ const Student = require("../models/Student");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const Schedule = require("../models/Schedule");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
+const { loadBachelorEligibility } = require("./bachelorProjectService");
 
 const getMyProfile = async (userId) => {
  
@@ -81,6 +82,7 @@ const getMyProfile = async (userId) => {
     academicStanding: student.academicStanding,
     advisor,
     scheduleStatus,
+    bachelorProject: await loadBachelorEligibility({ student }),
   };
 
   return profile;

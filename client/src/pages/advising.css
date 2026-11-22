@@ -407,6 +407,8 @@
 .bachelor-companions { display: block; margin: 8px 0 12px; }
 .bachelor-offering-line { margin: 8px 0; color: var(--ink); font-size: 13px; }
 .bachelor-choices { margin: 16px 0 6px; }
+.bachelor-offering-picker { max-width: 100%; overflow-x: auto; }
+.bachelor-offering-picker .group-table { min-width: 600px; }
 .bachelor-choices .cell-secondary { display: block; }
 .bachelor-meeting-list { margin: 0; padding-left: 16px; }
 .bachelor-season { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; padding: 0; border: 0; }
@@ -415,6 +417,7 @@
 .bachelor-season input { accent-color: var(--accent, #4772d9); }
 .bachelor-project .primary-button,
 .bachelor-project .secondary-button { margin-bottom: 10px; }
+.bachelor-project .primary-button { color: #fff; box-shadow: none; }
 @media (max-width: 720px) {
   .eligible-courses-table { display: block; overflow-x: auto; }
   .extra-hours-course { grid-template-columns: 22px 1fr; }

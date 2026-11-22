@@ -29,7 +29,7 @@ const {
   bachelorCompanionCategory,
   countCompanions,
   companionLimitMessage,
-  evaluateBachelorEligibility,
+  loadBachelorEligibility,
 } = require("./bachelorProjectService");
 const {
   getMandatoryCourseCandidates,
@@ -812,12 +812,6 @@ const courseSelectionSummary = ({ student, term, schedule }) => {
 
 // Requirements 59 and 60: eligibility is calculated from the transcript and the
 // catalogue's semester 1-6 courses for the student's major.
-const loadBachelorEligibility = async ({ student, records }) => {
-  const catalogue = await Course.find({ faculty: student.faculty })
-    .select("code name courseType faculty majors recommendedSemester majorSemesters").lean();
-  return evaluateBachelorEligibility({ student, records, catalogue });
-};
-
 const BACHELOR_SETTLED_REVERSALS = ["CANCELLED", "REFUNDED"];
 
 // Extra-hours requests whose hours or approval still depend on the current

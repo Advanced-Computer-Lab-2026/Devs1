@@ -367,10 +367,13 @@ const deleteTemplate = async (coordinatorUser, templateId) => {
       const assignedSchedules = await Schedule.find({
         standardScheduleTemplate: template._id,
       })
-        .select("_id student entries.courseOffering")
+        .select("_id student entries.courseOffering bachelorProject")
         .session(session)
         .lean();
 
+      if (assignedSchedules.some((schedule) => schedule.bachelorProject)) {
+        throw httpError(409, "Remove assigned bachelor projects before deleting this schedule template.");
+      }
       if (assignedSchedules.length > 0) {
         const studentIds = assignedSchedules.map((schedule) => schedule.student);
         const students = await Student.find({ _id: { $in: studentIds } })
@@ -580,6 +583,9 @@ const assignNormalStudent = async (coordinatorUser, studentId, templateId) => {
         scheduleQuery = scheduleQuery.session(session);
       }
       const schedule = await scheduleQuery;
+      if (schedule?.bachelorProject) {
+        throw httpError(409, "Remove the student's bachelor project before assigning a course schedule.");
+      }
       const offeringIds = [
         ...new Set([
           ...(schedule?.entries || []).map((entry) => String(entry.courseOffering)),

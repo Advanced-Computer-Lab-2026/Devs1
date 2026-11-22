@@ -555,6 +555,8 @@ const getStudentRegisteredCourses = async (viewer, studentId) => {
     });
   }
 
+  const bachelor = await bachelorScheduleParts(schedule);
+  if (bachelor) coursesData.unshift(bachelor.course);
   return {
     scheduleId: String(schedule._id),
     studentId: String(student._id),
@@ -811,7 +813,7 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
     }
   }
 
-  if (currentSchedule.scheduleType !== "STANDARD" || !currentTemplate) {
+  if (currentSchedule.bachelorProject || currentSchedule.scheduleType !== "STANDARD" || !currentTemplate) {
     return {
       studentId: String(student._id),
       studentGucId: student.studentId,
@@ -1199,7 +1201,7 @@ const getProcessedStandardSwapContext = async (student, term, session) => {
   );
   if (
     !schedule || schedule.status !== "PROCESSED" || schedule.scheduleType !== "STANDARD" ||
-    !schedule.standardScheduleTemplate || !schedule.entries?.length
+    schedule.bachelorProject || !schedule.standardScheduleTemplate || !schedule.entries?.length
   ) return null;
 
   const template = await withSession(

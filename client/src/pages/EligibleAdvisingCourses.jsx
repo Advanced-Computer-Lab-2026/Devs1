@@ -16,6 +16,7 @@ import { getStudentSchedule } from "../api/scheduleApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
+import BachelorOfferingChoices from "./BachelorOfferingChoices";
 import { COURSE_TYPE_LABELS, termLabel } from "./advisingFormat";
 import "./advisingDraftWorkspace.css";
 
@@ -942,6 +943,19 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {feedback ? <p className="eligible-courses-error" role="alert">{feedback.text}</p> : null}
           {data ? (
             <>
+              {data.bachelorProject?.selected?.takenThisTerm ? (
+                <div className="bachelor-offering-picker" role="group" aria-label="Bachelor project offerings" tabIndex={0}>
+                  <BachelorOfferingChoices studentId={studentId} academicTermId={selectedTermId}
+                    offerings={data.bachelorOfferings || []} draft={selection?.draft}
+                    canChange={selection?.canAddCourses} disabled={courseMutationBusy || creatingDraft || loadingCourses}
+                    onFeedback={(value) => setAdditionFeedback(value ? { ...value, academicTermId: selectedTermId } : null)}
+                    onChanged={async () => {
+                      setCoursesRetry((retry) => retry + 1);
+                      setScheduleRetry((retry) => retry + 1);
+                      if (onCourseAdded) await onCourseAdded();
+                    }} />
+                </div>
+              ) : null}
               {creditHoursAvailable ? (
                 <dl className="advising-course-picker-totals" aria-label="Credit hour totals">
                   <div><dt>Selected</dt><dd>{formatHours(creditHours.selected)} / {formatHours(creditHours.allowed)}</dd></div>
