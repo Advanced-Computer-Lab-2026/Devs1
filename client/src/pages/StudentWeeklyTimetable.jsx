@@ -7,9 +7,11 @@ function TimetableActivity({ activity, onActivityClick, showDetails }) {
   const Card = clickable ? "button" : "div";
   return (
     <Card className="student-home-class" title={activity.courseName}
+      data-activity-key={`${activity.courseId || activity.courseCode}:${activity.type}:${activity.frequency || ""}`}
+      data-activity-slot={`${activity.dayName.toUpperCase()}:${activity.startTime}:${activity.endTime}`}
       type={clickable ? "button" : undefined}
       aria-label={clickable ? `View details for ${activity.courseCode}` : undefined}
-      onClick={clickable ? () => onActivityClick(activity) : undefined}>
+      onClick={clickable ? (event) => onActivityClick(activity, event) : undefined}>
       <strong>{activity.courseCode}</strong>
       {showDetails && <span className="student-home-course-name">{activity.courseName}</span>}
       <small>{statusLabel(activity.type)}{activity.frequency === "BIWEEKLY" && " · Biweekly"}</small>

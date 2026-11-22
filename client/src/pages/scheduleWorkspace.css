@@ -7,7 +7,19 @@
 }
 .schedule-workspace .advisor-plans-board { height: 100%; min-height: 0; flex-direction: row; gap: 14px; }
 .schedule-workspace-panel { flex: 1; min-height: 0; }
-.schedule-details-panel { flex: 0 0 clamp(290px, 26vw, 380px); }
+.schedule-details-column { display: flex; flex-direction: column; flex: 0 0 clamp(290px, 26vw, 380px); min-height: 0; min-width: 0; gap: 14px; }
+.schedule-details-panel { flex: 1; min-height: 0; }
+.schedule-swap-footer { flex: none; }
+.schedule-swap-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.schedule-workspace .schedule-swap-actions > :is(a, button) { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 38px; margin: 0; padding: 6px 8px; border-radius: 999px; font: 700 .875rem/1.4 "DM Sans", system-ui, sans-serif; letter-spacing: normal; text-transform: none; text-align: center; text-decoration: none; white-space: normal; box-shadow: 0 3px 8px rgba(16, 43, 46, .18); transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
+.schedule-workspace .schedule-swap-actions > .primary-button { background: #087f8c; color: #fff; }
+.schedule-workspace .schedule-swap-actions > .secondary-button { border: 1px solid #087f8c; background: #fff; color: #087f8c; }
+.schedule-workspace .schedule-swap-actions > :is(a, button):not(:disabled):hover { border-color: #066773; transform: translateY(-2px); box-shadow: 0 8px 18px rgba(16, 43, 46, .26); }
+.schedule-workspace .schedule-swap-actions > .primary-button:not(:disabled):hover { background: #066773; color: #fff; }
+.schedule-workspace .schedule-swap-actions > .secondary-button:not(:disabled):hover { background: #fff; color: #066773; }
+.schedule-workspace .schedule-swap-actions > :is(a, button):focus-visible { outline: 2px solid #087f8c; outline-offset: 3px; }
+.schedule-swap-actions > button:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+.schedule-swap-footer p { margin: 10px 0 0; color: var(--ui-muted); font-size: .8rem; line-height: 1.5; }
 .schedule-details-panel > .advisor-plan-block-heading { border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0; background: var(--ui-panel); }
 .schedule-details-panel > .schedule-details-actions-heading { min-height: 42px; background: transparent; }
 .schedule-details-cap { flex: 1; min-width: 14px; border-start-start-radius: var(--plan-block-radius); border-start-end-radius: var(--plan-block-radius); background: var(--ui-panel); }
@@ -71,8 +83,6 @@ button.schedule-course-card:hover { background: var(--ui-accent-soft); }
 .schedule-workspace .schedule-controls > .admin-panel { margin: 0; padding: 16px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); box-shadow: none; }
 .schedule-workspace .schedule-controls .panel-title { font-size: 1.15rem; }
 .schedule-workspace .schedule-controls .panel-header { flex-wrap: wrap; }
-.schedule-workspace .swap-options-action { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
-.schedule-workspace .swap-options-actions { gap: 12px; }
 .schedule-workspace .schedule-export-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .schedule-workspace .schedule-export-actions .schedule-export-button { min-height: 36px; height: auto; margin: 0; padding: 8px 12px; border-radius: 999px; font-size: .75rem; cursor: pointer; }
 .schedule-workspace .schedule-export-button:disabled { cursor: wait; }
@@ -85,6 +95,7 @@ button.schedule-course-card:hover { background: var(--ui-accent-soft); }
 @media (max-width: 900px) {
   .schedule-workspace .advisor-plans-board { flex-direction: column; overflow: auto; }
   .schedule-workspace-panel { flex: none; min-height: 650px; }
+  .schedule-details-column { flex: none; }
   .schedule-details-panel { flex: none; min-height: 240px; }
   .schedule-workspace .schedule-page-content { overflow: visible; }
 }
@@ -98,11 +109,12 @@ button.schedule-course-card:hover { background: var(--ui-accent-soft); }
   .schedule-workspace .schedule-export-actions .schedule-export-button { padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .schedule-workspace :is(button.student-home-class, button.schedule-course-card) { transition: none; }
+  .schedule-workspace :is(button.student-home-class, button.schedule-course-card), .schedule-workspace .schedule-swap-actions > :is(a, button) { transition: none; }
+  .schedule-workspace .schedule-swap-actions > :is(a, button):not(:disabled):hover { transform: none; }
 }
 @media print {
   .schedule-workspace, .schedule-workspace .advisor-plans-board, .schedule-workspace .schedule-page-content { height: auto !important; min-height: 0 !important; overflow: visible !important; padding: 0 !important; background: #fff !important; }
-  .schedule-workspace .schedule-page-actions, .schedule-workspace .schedule-controls, .schedule-workspace .schedule-details-panel { display: none !important; }
+  .schedule-workspace .schedule-page-actions, .schedule-workspace .schedule-controls, .schedule-workspace .schedule-details-column { display: none !important; }
   .schedule-workspace .schedule-page-grid { display: block; }
   .schedule-workspace .advisor-plan-block { filter: none; }
   .schedule-workspace .student-home-table-scroll { height: 400px; min-height: 0; overflow: visible; border-color: #bbb; }

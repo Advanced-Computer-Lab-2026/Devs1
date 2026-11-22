@@ -12,14 +12,15 @@ try {
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(()=>{
     localStorage.setItem('gucToken','test');
-    localStorage.setItem('gucUser',JSON.stringify({id:'test',role:'STUDENT',studentType:'ADVISING',fullName:'Test Student'}));
+    localStorage.setItem('gucUser',JSON.stringify({id:'test',role:'STUDENT',studentType:window.name==='normal-schedule'?'NORMAL':'ADVISING',fullName:'Test Student'}));
   });
-  let mode='populated';
+  let mode='populated', deadlineMode='open';
   const course={courseId:'course1',code:'CSEN 401',name:'Computer programming',creditHours:4,isMandatory:true};
   await page.route('http://localhost:5000/api/**',route=>{
     const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'};
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
     const path=new URL(route.request().url()).pathname;
+    if(path==='/api/academic-terms/active')return route.fulfill({status:deadlineMode==='error'?500:200,headers,json:deadlineMode==='error'?{message:'Deadline unavailable'}:{term:{wholeScheduleSwapDeadline:deadlineMode==='expired'?'2020-01-01T00:00:00Z':'2099-01-01T00:00:00Z'}}});
     if(path.endsWith('/pdf'))return route.fulfill({headers:{...headers,'content-type':'application/pdf'},body:'%PDF-1.4 test'});
     if(path.includes('/courses/'))return route.fulfill({headers,json:{...course,lectureHours:2,tutorialHours:0,labHours:0,lectures:[{groupNumber:2,day:'SUNDAY',startTime:'08:15',endTime:'09:45',room:'C6.203',assignedStudentCount:20,maximumCapacity:30}],tutorials:[],labs:[]}});
     if(mode==='error')return route.fulfill({status:500,headers,json:{message:'Schedule unavailable'}});
@@ -33,6 +34,7 @@ try {
     await page.setViewportSize({width,height});
     await page.goto(url);
     await page.getByRole('heading',{name:'Registered courses',exact:true}).waitFor();
+    assert.equal(await page.locator('.schedule-swap-footer').count(),0);
     assert.equal(await page.getByRole('table').count(),1);
     assert.equal(await page.locator('.schedule-days-off').count(),0);
     assert.equal(await page.locator('.schedule-workspace-panel > header .schedule-page-heading').count(),1);
@@ -123,6 +125,57 @@ try {
     if(mode==='empty')assert.equal(await page.getByRole('table').count(),1);
     console.log(`PASS ${mode} schedule feedback`);
   }
+  mode='populated';
+  await page.evaluate(()=>{window.name='normal-schedule';});
+  for(const [width,height] of [[1440,900],[1024,768],[768,900],[390,844],[320,568]]) {
+    await page.setViewportSize({width,height});
+    await page.goto(url);
+    const submit=page.getByRole('link',{name:'New swap request'});
+    const view=page.getByRole('link',{name:'View swap requests'});
+    await submit.waitFor();
+    assert.equal(await submit.getAttribute('href'),'/schedule/swap-groups');
+    assert.equal(await view.getAttribute('href'),'/schedule/swap-requests');
+    assert.equal(await page.locator('.swap-options-panel, .swap-options-action').count(),0);
+    assert.equal(await page.getByRole('heading',{name:'Schedule options',exact:true}).count(),0);
+    assert.equal(await page.locator('.schedule-page-grid.has-controls').count(),0);
+    const details=await page.locator('.schedule-details-panel').boundingBox();
+    const a=await submit.boundingBox(), b=await view.boundingBox();
+    assert(a.y>=details.y+details.height && b.y>=details.y+details.height,'Swap buttons must sit below the details container');
+    assert(Math.abs(a.y-b.y)<1 && b.x>=a.x+a.width,'Swap buttons must share one row');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'No horizontal page overflow');
+    if(width>900)assert(b.y+b.height<=height,'Desktop actions must remain visible');
+    if(width===1440) {
+      const style=el=>({font:getComputedStyle(el).font,borderRadius:getComputedStyle(el).borderRadius});
+      assert.deepEqual(await submit.evaluate(style),await view.evaluate(style));
+      assert.equal(await view.evaluate(el=>getComputedStyle(el).fontSize),'14px');
+      assert.equal(await view.evaluate(el=>getComputedStyle(el).borderTopColor),'rgb(8, 127, 140)');
+      assert.equal(await view.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)');
+      for(const control of [submit,view]) {
+        const restingShadow=await control.evaluate(el=>getComputedStyle(el).boxShadow);
+        assert.notEqual(restingShadow,'none');
+        await control.hover();
+        await page.waitForTimeout(220);
+        assert.notEqual(await control.evaluate(el=>getComputedStyle(el).boxShadow),restingShadow);
+        assert.equal(await control.evaluate(el=>getComputedStyle(el).backgroundColor),control===submit?'rgb(6, 103, 115)':'rgb(255, 255, 255)');
+        assert.equal(await control.evaluate(el=>getComputedStyle(el).color),control===submit?'rgb(255, 255, 255)':'rgb(6, 103, 115)');
+        assert.equal(await control.evaluate(el=>getComputedStyle(el).transform),'matrix(1, 0, 0, 1, 0, -2)');
+      }
+      await page.emulateMedia({reducedMotion:'reduce'});
+      assert.equal(await view.evaluate(el=>getComputedStyle(el).transform),'none');
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.mouse.move(0,0);
+      console.log('PASS matching larger fonts, teal border, distinct hover backgrounds, lift animation and reduced motion');
+    }
+    if(process.argv.includes('--screenshots') && width===1440)await page.screenshot({path:'../.tmp-schedule-swap-actions.png'});
+    console.log(`PASS normal student ${width}px: two swap buttons below details, no options section`);
+  }
+  for(deadlineMode of ['expired','error']) {
+    await page.goto(url);
+    await page.getByRole(deadlineMode==='error'?'alert':'status').filter({hasText:deadlineMode==='error'?'Deadline unavailable':'deadline has passed'}).waitFor();
+    assert(await page.getByRole('button',{name:'New swap request'}).isDisabled());
+    assert.equal(await page.getByRole('link',{name:'View swap requests'}).getAttribute('href'),'/schedule/swap-requests');
+  }
+  console.log('PASS expired and unavailable deadlines disable submission while keeping request history available');
   assert.deepEqual(errors,[]);
   console.log('PASS PDF download, print controls and no browser runtime errors');
 } finally {

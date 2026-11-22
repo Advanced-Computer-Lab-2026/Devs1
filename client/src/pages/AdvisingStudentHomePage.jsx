@@ -17,8 +17,7 @@ const scheduleLinks = [
 ];
 const academicLinks = [
   ["My Academic History", "/my/academic-history", "M7 4h7l5 5v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm7 0v5h5M9 12h6m-6 4h6"],
-  ["Graduation Plan", "/my/graduation-plans", "m4 9 8-4 8 4-8 4-8-4Zm3 2v5c3 2 7 2 10 0v-5m3-2v6"],
-  ["Exit-Exam Requests", "/my/exit-exam-requests", "M9 6H7a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2M9 4h6v4H9Zm0 10 2 2 4-4"],
+  ["Graduation Plans & Exit Exams", "/my/graduation-plans-and-exit-exams", "m4 9 8-4 8 4-8 4-8-4Zm3 2v5c3 2 7 2 10 0v-5m3-2v6"],
 ];
 const paymentLinks = [
   ["Extra-Hours Requests", "/my/extra-hours-requests", "M13 4a8 8 0 1 0 7 9M11 8v4l3 2m3-10v6m-3-3h6"],

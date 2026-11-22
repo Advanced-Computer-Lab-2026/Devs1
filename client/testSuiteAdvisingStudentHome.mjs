@@ -80,7 +80,9 @@ try {
     }
   }
   await page.getByText('Academic',{exact:true}).click();
-  await page.getByRole('link',{name:'Graduation Plan',exact:true}).waitFor({state:'visible'});
+  await page.getByRole('link',{name:'Graduation Plans & Exit Exams',exact:true}).waitFor({state:'visible'});
+  assert.equal(await page.locator('.advising-home-navigation').getByRole('link',{name:'Graduation Plans & Exit Exams',exact:true}).getAttribute('href'),'/my/graduation-plans-and-exit-exams');
+  assert.equal(await page.getByRole('link',{name:'Exit-Exam Requests',exact:true}).count(),0);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.advising-home-navigation details[open]').count(),0);
   await page.getByText('Payments',{exact:true}).click();

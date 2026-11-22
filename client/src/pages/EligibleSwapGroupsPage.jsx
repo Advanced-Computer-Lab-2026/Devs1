@@ -1,5 +1,4 @@
-import { formatTime } from "../utils/timeFormat";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
@@ -9,8 +8,11 @@ import {
   getMySwapRequests,
   getStudentSchedule,
 } from "../api/scheduleApi";
-import AppPageShell from "./AppPageShell";
-import ActivityGroupLabels from "./ActivityGroupLabels";
+import SwapPageLayout from "./SwapPageLayout";
+import SwapGroupPicker from "./SwapGroupPicker";
+import AnimatedSwapTimetable from "./AnimatedSwapTimetable";
+import SwapDialog, { SwapDialogCloseButton } from "./SwapDialog";
+import SwapCourseDetails from "./SwapCourseDetails";
 import "./schedule.css";
 
 // Requirement 34: Display weekly schedule for a specific group
@@ -33,65 +35,14 @@ function formatGroupSummary(group) {
   return parts.join(" · ");
 }
 
-function WeeklyScheduleView({ activities, title }) {
-  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-  // Group activities by day
-  const activitiesByDay = {};
-  dayNames.forEach((day) => {
-    activitiesByDay[day] = [];
-  });
-
-  activities.forEach((activity) => {
-    activitiesByDay[activity.dayName] = activitiesByDay[activity.dayName] || [];
-    activitiesByDay[activity.dayName].push(activity);
-  });
-
-  // Sort activities within each day by start time
-  Object.keys(activitiesByDay).forEach((day) => {
-    activitiesByDay[day].sort((a, b) => a.startTime.localeCompare(b.startTime));
-  });
-
-  return (
-    <div className="schedule-view">
-      <h4 className="schedule-view-title">{title}</h4>
-      <div className="weekly-calendar compact-calendar">
-        {dayNames.map((day) => (
-          <div key={day} className="calendar-day compact-day">
-            <div className="day-header">
-              <h5 className="day-name">{day}</h5>
-            </div>
-
-            <div className="day-activities">
-              {activitiesByDay[day] && activitiesByDay[day].length > 0 ? (
-                activitiesByDay[day].map((activity, idx) => (
-                  <div key={idx} className="activity-slot compact-activity">
-                    <div className="activity-type-badge" data-type={activity.type.toLowerCase()}>
-                      {activity.type}{activity.frequency === "BIWEEKLY" ? " · BIWEEKLY" : ""}
-                    </div>
-                    <div className="activity-content">
-                      <div className="activity-course">
-                        <strong>{activity.courseCode}</strong>{activity.courseName ? ` · ${activity.courseName}` : ""}
-                      </div>
-                      <ActivityGroupLabels activity={activity} />
-                      <div className="activity-time">
-                        {formatTime(activity.startTime)} – {formatTime(activity.endTime)}
-                      </div>
-                      <div className="activity-room">
-                        <span aria-hidden="true">📍</span> {activity.room}
-                      </div>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="empty-day">No classes</div>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+function MaximizeScheduleButton({ label, expanded, onClick, disabled }) {
+  return <button className="swap-icon-button swap-maximize-button" type="button" aria-label={label} title={label}
+    aria-haspopup="dialog" aria-expanded={expanded} disabled={disabled} onClick={onClick}>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className="swap-expand-corner-top" d="M13 5h6v6" />
+      <path className="swap-expand-corner-bottom" d="M5 13v6h6" />
+    </svg>
+  </button>;
 }
 
 // Requirement 34: Display eligible destination groups for whole-schedule swap
@@ -99,7 +50,11 @@ export default function EligibleSwapGroupsPage() {
   const [swapData, setSwapData] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
-  const [expandedGroups, setExpandedGroups] = useState(new Set());
+  const [previewTemplateId, setPreviewTemplateId] = useState("");
+  const previewTimetable = useRef(null);
+  const expandedPreview = useRef(null);
+  const [expanded, setExpanded] = useState(null);
+  const [courseSelection, setCourseSelection] = useState(null);
   const [currentSchedule, setCurrentSchedule] = useState(null);
   const [activeRequest, setActiveRequest] = useState(null);
   const [selectedTemplates, setSelectedTemplates] = useState([]);
@@ -174,16 +129,6 @@ export default function EligibleSwapGroupsPage() {
     };
   }, []);
 
-  const toggleGroupExpanded = (groupId) => {
-    const newExpanded = new Set(expandedGroups);
-    if (newExpanded.has(groupId)) {
-      newExpanded.delete(groupId);
-    } else {
-      newExpanded.add(groupId);
-    }
-    setExpandedGroups(newExpanded);
-  };
-
   const toggleDesiredTemplate = (templateId) => {
     setSelectedTemplates((current) => current.includes(templateId)
       ? current.filter((id) => id !== templateId)
@@ -191,9 +136,18 @@ export default function EligibleSwapGroupsPage() {
   };
 
   const submitRequest = async () => {
+    if (submitting) return;
     if (swapDeadline && Date.now() > new Date(swapDeadline).getTime()) {
       setCurrentTime(Date.now());
       setSubmitMessage({ text: "The academic term’s swap deadline has passed. You can no longer submit a swap request.", type: "error" });
+      return;
+    }
+    if (selectedTemplates.length === 0) {
+      operationToast.error({
+        key: "swap-schedule-required",
+        title: "Select a schedule",
+        description: "you must select a schedule first, in order to submit a swap request",
+      });
       return;
     }
     setSubmitting(true);
@@ -216,105 +170,129 @@ export default function EligibleSwapGroupsPage() {
 
   if (loading) {
     return (
-      <AppPageShell
-        eyebrow="SCHEDULE"
-        title="Swap options"
-        backTo="/my/schedule"
-        backLabel="My schedule"
+      <SwapPageLayout
+        title="New swap request"
       >
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator">Loading eligible swap lectures...</p>
+          <p className="admin-hint loading-indicator" role="status">Loading eligible swap lectures...</p>
         </div>
-      </AppPageShell>
+      </SwapPageLayout>
     );
   }
 
   if (message) {
     return (
-      <AppPageShell
-        eyebrow="SCHEDULE"
-        title="Swap options"
-        backTo="/my/schedule"
-        backLabel="My schedule"
+      <SwapPageLayout
+        title="New swap request"
       >
         <div className="admin-panel error-panel">
-          <p className="error-message">{message}</p>
+          <p className="error-message" role="alert">{message}</p>
         </div>
-      </AppPageShell>
+      </SwapPageLayout>
     );
   }
 
   if (!swapData) {
     return (
-      <AppPageShell
-        eyebrow="SCHEDULE"
-        title="Swap options"
-        backTo="/my/schedule"
-        backLabel="My schedule"
+      <SwapPageLayout
+        title="New swap request"
       >
         <div className="admin-panel">
           <p className="admin-hint">Unable to load swap information.</p>
         </div>
-      </AppPageShell>
+      </SwapPageLayout>
     );
   }
 
   const hasEligibleGroups = Array.isArray(swapData.eligibleGroups) && swapData.eligibleGroups.length > 0;
-  const showDestinationSelection = hasEligibleGroups;
+  const eligibleGroups = hasEligibleGroups
+    ? swapData.eligibleGroups.slice().sort((a, b) => Number(a.groupNumber) - Number(b.groupNumber))
+    : [];
+  const previewGroup = eligibleGroups.find((group) => group.templateId === previewTemplateId) || eligibleGroups[0];
+  const previewSchedules = [currentSchedule?.weeklyActivities, ...eligibleGroups.map((group) => group.weeklyActivities)];
+  const changePreview = (templateId) => {
+    if (templateId === previewGroup?.templateId) return;
+    previewTimetable.current?.capture();
+    expandedPreview.current?.capture();
+    setPreviewTemplateId(templateId);
+  };
+  const showCourse = (activity, activities, scheduleLabel, event) => setCourseSelection({
+    activity, activities: activities || [], scheduleLabel, sourceElement: event?.currentTarget,
+    course: currentSchedule?.courses?.find((course) => course.code === activity.courseCode || (activity.courseId && course.courseId === activity.courseId)),
+  });
+  const groupOptions = eligibleGroups.map((group) => ({ value: group.templateId, label: formatGroupSummary(group) }));
+
 
   return (
-    <AppPageShell
-      eyebrow="SCHEDULE SWAP"
-      title="Eligible destination groups"
-      backTo="/my/schedule"
-      backLabel="My schedule"
+    <SwapPageLayout
+      title="New swap request"
+      standalonePanels
     >
-      {/* Current Schedule Info */}
-      {swapData.currentGroupNumber && (
-        <div className="admin-panel info-panel">
-          <div className="info-header">
-            <h3 className="panel-title">Your Current Schedule</h3>
+      <div className="swap-create-grid">
+        <section className="admin-panel swap-compare-card swap-notched-card" aria-labelledby="swap-current-heading">
+          <header className="advisor-plan-block-heading swap-compare-heading">
+            <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
+              <Link className="page-back-button" to="/my/schedule"><span aria-hidden="true">←</span>My schedule</Link>
+            </div></div>
+            <div className="swap-compare-cap">
+            <div className="swap-compare-title-row swap-current-title-row">
+              <h2 className="panel-title" id="swap-current-heading">My Current Schedule</h2>
+              <span className="swap-current-group swap-current-group-tag"><span>{swapData.currentGroupNumber ? formatGroupSummary({
+                  groupNumber: swapData.currentGroupNumber,
+                  selectedGroups: currentSchedule?.courses || [],
+                }) : "Not assigned"}</span></span>
+              <MaximizeScheduleButton label="Expand current schedule" expanded={expanded === "current"} onClick={() => setExpanded("current")} />
+            </div>
+            </div>
+          </header>
+          <div className="swap-compare-body">
+            <AnimatedSwapTimetable activities={currentSchedule?.weeklyActivities} schedules={previewSchedules}
+              onActivityClick={(activity, event) => showCourse(activity, currentSchedule?.weeklyActivities, "Your current schedule", event)} />
           </div>
-          <div className="info-content">
-            <div className="info-item">
-              <span className="info-label">Current group</span>
-              <span className="info-value">{formatGroupSummary({
-                groupNumber: swapData.currentGroupNumber,
-                selectedGroups: currentSchedule?.courses || [],
-              })}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Schedule Type</span>
-              <span className="info-value">{swapData.currentScheduleType === "STANDARD" ? "Standard schedule" : swapData.currentScheduleType === "ADVISING" ? "Advising schedule" : "Not assigned"}</span>
-            </div>
-            <div className="info-item">
-              <span className="info-label">Courses</span>
-              <span className="info-value">{swapData.studentCourseCodeSet.join(", ") || "—"}</span>
-            </div>
-          </div>
-          {currentSchedule?.weeklyActivities?.length > 0 && (
-            <WeeklyScheduleView activities={currentSchedule.weeklyActivities}  />
-          )}
-        </div>
-      )}
+        </section>
 
-      {showDestinationSelection && (
-        <div className="admin-panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Submit a whole-schedule swap request</h2>
-            <span className="section-meta">Select one or more destination groups</span>
+        <section className="admin-panel swap-compare-card swap-notched-card swap-destination-panel" aria-labelledby="swap-destination-heading">
+          <header className="advisor-plan-block-heading swap-compare-heading">
+            <div className="swap-compare-cap">
+            <div className="swap-compare-title-row">
+              <h2 className="panel-title" id="swap-destination-heading">Destination schedule</h2>
+              {previewGroup && <SwapGroupPicker value={previewGroup.templateId} onChange={changePreview} options={groupOptions} />}
+              <MaximizeScheduleButton label="Expand destination schedule" expanded={expanded === "destination"} disabled={!previewGroup} onClick={() => setExpanded("destination")} />
+            </div>
+            </div>
+            <div className="advisor-plans-home-slot coordinator-filter-slot"><div className="advisor-plans-home-cutout coordinator-filter-cutout">
+              <Link className="primary-button" to="/schedule/swap-requests">View swap requests</Link>
+            </div></div>
+          </header>
+          <div className="swap-compare-body">
+            {previewGroup ? (
+              <AnimatedSwapTimetable ref={previewTimetable} activities={previewGroup.weeklyActivities}
+                schedules={previewSchedules} onActivityClick={(activity, event) => showCourse(activity, previewGroup.weeklyActivities, `Destination · ${formatGroupSummary(previewGroup)}`, event)} />
+            ) : (
+              <div className="empty-state-content">
+                <h3 className="empty-state-title">No Eligible Lectures</h3>
+                <p className="admin-hint">{swapData.message || "No standard schedule lectures match your current course set."}</p>
+                <p className="admin-hint">No eligible swap destinations are available for your current schedule. Eligible lectures must have the exact same courses as your current schedule.</p>
+              </div>
+            )}
           </div>
-          {activeRequest && !deadlinePassed ? (
-            <p className="admin-hint" role="status">
-              You already have an open request for {(activeRequest.desiredOptionLabels?.length ? activeRequest.desiredOptionLabels : activeRequest.desiredGroupNumbers.map((group) => `Lecture ${group}`)).join("; ")}. <Link to="/schedule/swap-requests">View or withdraw it</Link>.
-            </p>
-          ) : (
-            <>
-              <div className="swap-destination-options">
-                {swapData.eligibleGroups
-                  .slice()
-                  .sort((a, b) => Number(a.groupNumber) - Number(b.groupNumber))
-                  .map((group) => {
+        </section>
+
+        {hasEligibleGroups && (
+          <section className="admin-panel swap-submit-panel" aria-labelledby="swap-submit-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="swap-submit-heading">Submit swap request</h2>
+              <span className="section-meta">Select one or more destination groups</span>
+            </div>
+            <p className="admin-hint swap-submit-note">Your current schedule is taken from your processed record and cannot be edited. Requests expire at the academic term’s swap deadline.</p>
+            {activeRequest && !deadlinePassed ? (
+              <p className="admin-hint" role="status">
+                You already have an open request for {(activeRequest.desiredOptionLabels?.length ? activeRequest.desiredOptionLabels : activeRequest.desiredGroupNumbers.map((group) => `Lecture ${group}`)).join("; ")}. <Link to="/schedule/swap-requests">View or withdraw it</Link>.
+              </p>
+            ) : (
+              <>
+                <div className="swap-destination-options">
+                  {eligibleGroups.map((group) => {
                     const templateId = group.templateId;
                     return (
                       <label className="swap-destination-option" key={templateId}>
@@ -327,87 +305,45 @@ export default function EligibleSwapGroupsPage() {
                       </label>
                     );
                   })}
-              </div>
-              <button className="primary-button" type="button" onClick={submitRequest} disabled={deadlinePassed || submitting || selectedTemplates.length === 0}>
-                {submitting ? "Submitting..." : "Submit swap request"}
-              </button>
-              {deadlinePassed && <p className="admin-hint" role="status">The academic term’s swap deadline has passed. You can no longer submit a swap request.</p>}
-            </>
-          )}
-          {submitMessage.text && <p className={`feedback feedback-${submitMessage.type}`} role={submitMessage.type === "error" ? "alert" : "status"}>{submitMessage.text}</p>}
-          <p className="admin-hint">Your current schedule is taken from your processed record and cannot be edited. Requests expire at the academic term’s swap deadline.</p>
-        </div>
-      )}
-
-      {/* Eligible Groups */}
-      {hasEligibleGroups ? (
-        <div className="admin-panel swap-groups-panel">
-          <div className="panel-header">
-            <h2 className="panel-title">Available groups for Swap</h2>
-            <span className="section-meta">
-              {swapData.eligibleGroups.length} group option{swapData.eligibleGroups.length === 1 ? "" : "s"}
-            </span>
-          </div>
-
-          <div className="swap-groups-list">
-            {swapData.eligibleGroups.map((group) => {
-              const groupId = group.templateId || `${group.groupNumber}-${JSON.stringify(group.selectedGroups || [])}`;
-              return (
-              <div key={groupId} className="swap-group-card">
-                <button
-                  className="group-card-header"
-                  onClick={() => toggleGroupExpanded(groupId)}
-                  type="button"
-                >
-                  <div className="group-header-content">
-                    <div className="group-info">
-                      <h4 className="group-name">{formatGroupSummary(group)}</h4>
-                      <p className="group-meta">
-                        {group.coursesCount} course{group.coursesCount === 1 ? "" : "s"}
-                        {group.registeredCreditHours > 0 && ` · ${group.registeredCreditHours} credit hours`}
-                      </p>
-                      {group.selectedGroups?.length > 0 && (
-                        <p className="group-meta">
-                          {group.selectedGroups.map((selection) =>
-                            `${selection.courseCode}: L${selection.lectureGroupNumber ?? "—"} T${selection.tutorialGroupNumber ?? "—"}`
-                          ).join(" · ")}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="group-toggle">
-                    <span className="toggle-icon" data-expanded={expandedGroups.has(groupId)}>
-                      ⌄
-                    </span>
-                  </div>
+                </div>
+                <button className="primary-button" type="button" onClick={submitRequest} disabled={deadlinePassed || submitting}
+                  aria-disabled={deadlinePassed || submitting || selectedTemplates.length === 0}>
+                  {submitting ? "Submitting..." : "Submit swap request"}
                 </button>
+                {deadlinePassed && <p className="admin-hint" role="status">The academic term’s swap deadline has passed. You can no longer submit a swap request.</p>}
+              </>
+            )}
+            {submitMessage.text && <p className={`feedback feedback-${submitMessage.type}`} role={submitMessage.type === "error" ? "alert" : "status"}>{submitMessage.text}</p>}
+          </section>
+        )}
 
-                {expandedGroups.has(groupId) && (
-                  <div className="group-card-content">
-                    <WeeklyScheduleView
-                      activities={group.weeklyActivities}
-                      title="Weekly Schedule"
-                    />
-                  </div>
-                )}
-              </div>
-              );
-            })}
-          </div>
+      </div>
+      {expanded && <SwapDialog title={expanded === "current" ? "My Current Schedule" : "Destination schedule"} large headerless onClose={() => setExpanded(null)}>
+        <div className="swap-create-grid swap-modal-schedules is-single">
+          {expanded === "current" ? <section className="swap-modal-card" aria-label="Expanded current schedule">
+            <div className="swap-compare-title-row">
+              <h3 className="panel-title">My Current Schedule</h3>
+              <span className="swap-current-group swap-current-group-tag"><span>{swapData.currentGroupNumber ? formatGroupSummary({ groupNumber: swapData.currentGroupNumber, selectedGroups: currentSchedule?.courses || [] }) : "Not assigned"}</span></span>
+              <SwapDialogCloseButton onClose={() => setExpanded(null)} />
+            </div>
+            <AnimatedSwapTimetable activities={currentSchedule?.weeklyActivities} schedules={previewSchedules}
+              onActivityClick={(activity, event) => showCourse(activity, currentSchedule?.weeklyActivities, "Your current schedule", event)} />
+          </section> : <section className="swap-modal-card" aria-label="Expanded destination schedule">
+            <div className="swap-compare-title-row"><h3 className="panel-title">Destination schedule</h3>
+              {previewGroup && <SwapGroupPicker value={previewGroup.templateId} onChange={changePreview} options={groupOptions} />}
+              <SwapDialogCloseButton onClose={() => setExpanded(null)} />
+            </div>
+            {previewGroup ? <AnimatedSwapTimetable ref={expandedPreview} activities={previewGroup.weeklyActivities} schedules={previewSchedules}
+              onActivityClick={(activity, event) => showCourse(activity, previewGroup.weeklyActivities, `Destination · ${formatGroupSummary(previewGroup)}`, event)} /> : <p className="admin-hint">No eligible destination schedules.</p>}
+          </section>}
         </div>
-      ) : (
-        <div className="admin-panel empty-state">
-          <div className="empty-state-content">
-            <h3 className="empty-state-title">No Eligible Lectures</h3>
-            <p className="empty-state-description">
-              {swapData.message || "No standard schedule lectures match your current course set."}
-            </p>
-            <p className="empty-state-hint">
-              No eligible swap destinations are available for your current schedule. Eligible lectures must have the exact same courses as your current schedule.
-            </p>
-          </div>
-        </div>
-      )}
-    </AppPageShell>
+      </SwapDialog>}
+      {courseSelection && <SwapDialog title={courseSelection.activity.courseCode}
+        subtitle={courseSelection.activity.courseName || courseSelection.course?.name}
+        caption={courseSelection.course?.creditHours != null ? `${courseSelection.course.creditHours} credit hours` : undefined}
+        courseDetails sourceElement={courseSelection.sourceElement} onClose={() => setCourseSelection(null)}>
+        <SwapCourseDetails selection={courseSelection} />
+      </SwapDialog>}
+    </SwapPageLayout>
   );
 }

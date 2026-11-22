@@ -39,7 +39,6 @@ import GraduationPlanBuilderPage from "./pages/GraduationPlanBuilderPage";
 import AdvisorGraduationPlansPage from "./pages/AdvisorGraduationPlansPage";
 import CoordinatorGraduationPlanDetail from "./pages/CoordinatorGraduationPlanDetail";
 import AdvisorGraduationPlanModal from "./pages/AdvisorGraduationPlanModal";
-import ExitExamRequestsPage from "./pages/ExitExamRequestsPage";
 import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
@@ -98,8 +97,7 @@ function App() {
         <Route path="/my/academic-history" element={<RoleRoute roles={["STUDENT"]}><AcademicHistoryPage /></RoleRoute>} />
         <Route path="/my/wallet" element={<RoleRoute roles={["STUDENT"]}><WalletPage /></RoleRoute>} />
         <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />
-        <Route path="/my/graduation-plans" element={<RoleRoute roles={["STUDENT"]}><GraduationPlansPage /></RoleRoute>} />
-        <Route path="/my/exit-exam-requests" element={<RoleRoute roles={["STUDENT"]}><ExitExamRequestsPage /></RoleRoute>} />
+        <Route path="/my/graduation-plans-and-exit-exams" element={<RoleRoute roles={["STUDENT"]}><GraduationPlansPage /></RoleRoute>} />
         <Route path="/financial-records" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/financial-records/:recordId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><FinancialRecordsPage /></RoleRoute>} />
         <Route path="/coordinator/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleActivityHistoryPage /></RoleRoute>} />

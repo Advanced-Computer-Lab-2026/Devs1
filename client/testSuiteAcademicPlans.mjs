@@ -72,7 +72,7 @@ try {
   const refreshBoth = page.getByRole("button", { name: "Refresh both", exact: true });
   const planNav = left.getByRole("navigation", { name: "Graduation plan pages" });
   const examNav = right.getByRole("navigation", { name: "Exit-exam request pages" });
-  await page.goto(`${base}/my/exit-exam-requests`);
+  await page.goto(`${base}/my/graduation-plans-and-exit-exams`);
   await planCards.first().waitFor(); await examCards.first().waitFor();
   assert.equal(await refreshBoth.count(), 1);
   assert.equal(await page.getByRole("heading", { name: "Graduation plan & exit exam", exact: true }).count(), 0);
@@ -151,7 +151,7 @@ try {
   console.log("PASS independent server pagination, final-page counts and concurrent last-page recovery in both columns");
 
   for (const mode of ["error", "invalid", "duplicate", "forbidden"]) {
-    planMode = mode; exitMode = "success"; await page.goto(`${base}/my/graduation-plans`);
+    planMode = mode; exitMode = "success"; await page.goto(`${base}/my/graduation-plans-and-exit-exams`);
     await left.getByRole("alert").waitFor(); await examCards.first().waitFor();
     assert.equal(await planCards.count(), 0);
     planMode = "success"; await left.getByRole("button", { name: "Try again", exact: true }).click(); await planCards.first().waitFor();
@@ -167,6 +167,13 @@ try {
   await left.getByRole("status").waitFor(); await right.getByRole("status").waitFor();
   await planCards.first().waitFor(); await examCards.first().waitFor();
   assert(calls.every((call) => call.limit === 10 && call.page >= 1));
+  const anonymousPage = await browser.newPage();
+  for (const oldPath of ["/my/graduation-plans", "/my/exit-exam-requests"]) {
+    await anonymousPage.goto(`${base}${oldPath}`);
+    await anonymousPage.waitForURL(`${base}/login`);
+    assert.equal(await anonymousPage.locator(".student-academic-page").count(), 0);
+  }
+  await anonymousPage.close();
   assert.deepEqual(errors, []);
-  console.log("PASS independent error recovery, invalid/duplicate response rejection, forbidden/empty/loading states and both entry routes");
+  console.log("PASS independent error recovery, invalid/duplicate response rejection, forbidden/empty/loading states at the combined page URL");
 } finally { await browser?.close(); await server.close(); }

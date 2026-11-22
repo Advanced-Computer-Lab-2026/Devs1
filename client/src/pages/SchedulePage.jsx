@@ -40,7 +40,7 @@ const SCHEDULE_TYPE_LABELS = {
   ADVISING: "Advising Schedule",
 };
 
-function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, actions, tags, details, detailsTitle, onClearDetails, children }) {
+function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
   return (
     <main className="student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace">
       <div className="advisor-plans-board">
@@ -59,21 +59,24 @@ function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, actions, tags, d
             {children}
           </div>
         </section>
-        {details && <section className="advisor-plan-block schedule-details-panel" aria-label="Course details">
-          {(actions || detailsTitle) && (
-            <header className="advisor-plan-block-heading schedule-details-actions-heading">
-              <div className="schedule-details-cap">
-                {detailsTitle && (
-                  <button className="schedule-details-clear" type="button" onClick={onClearDetails} aria-label="Clear selected course">✕</button>
-                )}
-              </div>
-              {actions && <div className="advisor-plans-home-slot coordinator-filter-slot schedule-page-actions">
-                <div className="advisor-plans-home-cutout coordinator-filter-cutout">{actions}</div>
+        {details && <div className="schedule-details-column">
+          <section className="advisor-plan-block schedule-details-panel" aria-label="Course details">
+            {(actions || detailsTitle) && (
+              <header className="advisor-plan-block-heading schedule-details-actions-heading">
+                <div className="schedule-details-cap">
+                  {detailsTitle && (
+                    <button className="schedule-details-clear" type="button" onClick={onClearDetails} aria-label="Clear selected course">✕</button>
+                  )}
+                </div>
+                {actions && <div className="advisor-plans-home-slot coordinator-filter-slot schedule-page-actions">
+                  <div className="advisor-plans-home-cutout coordinator-filter-cutout">{actions}</div>
               </div>}
             </header>
           )}
           <div className="advisor-plan-block-body schedule-details-body directory-scrollbar">{details}</div>
-        </section>}
+        </section>
+        {detailsFooter}
+        </div>}
       </div>
     </main>
   );
@@ -381,6 +384,21 @@ function ScheduleView() {
           studentId={studentId}
         />
       ) : <p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
+      detailsFooter={isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" ? (
+        <div className="schedule-swap-footer no-print">
+          <nav className="schedule-swap-actions" aria-label="Schedule swap actions">
+            {swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
+              <Link className="primary-button" to="/schedule/swap-groups">New swap request</Link>
+            ) : (
+              <button className="primary-button" type="button" disabled>New swap request</button>
+            )}
+            <Link className="secondary-button" to="/schedule/swap-requests">View swap requests</Link>
+          </nav>
+          {swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
+            : swapDeadlineError ? <p className="swap-deadline-message" role="alert">{swapDeadlineError} Please try again later.</p>
+              : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null}
+        </div>
+      ) : null}
       tags={
         <ul className="standard-student-schedule-tags schedule-page-tags" aria-label="Schedule details">
           <li><strong>{statusLabel}</strong></li>
@@ -421,7 +439,7 @@ function ScheduleView() {
       }
     >
 
-      <div className={`schedule-page-grid${canRequestSlotChange || (Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") || (isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED") ? " has-controls" : ""}`}>
+      <div className={`schedule-page-grid${canRequestSlotChange || (Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
         <section className="schedule-timetable-panel" aria-label="Weekly schedule">
           {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
             <p className="student-home-message" role="status">{schedule.message || "No classes scheduled for this academic term."}</p>
@@ -435,38 +453,7 @@ function ScheduleView() {
           {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
             <AdvisingScheduleProcessingPanel key={studentId} studentId={studentId} onChanged={handleScheduleChanged} />
           )}
-      {/* Requirement 34: Schedule Swap Options for Normal Students */}
-      {isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" && (
-        <section className="admin-panel swap-options-panel" aria-labelledby="swap-options-heading">
-          <h3 className="panel-title" id="swap-options-heading">Schedule options</h3>
-          <p className="panel-description">Explore whole-schedule swaps with students taking the same courses.</p>
-          <div className="swap-options-actions">
-            <div className="swap-options-action">
-              <div>
-                <h4>Find a schedule</h4>
-                <p>Compare eligible lecture and tutorial groups, then choose the schedules you would accept in a swap request.</p>
-                {swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
-                  : swapDeadlineError ? <p className="swap-deadline-message" role="alert">{swapDeadlineError} Please try again later.</p>
-                    : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null}
-              </div>
-              <div className="swap-options-entry">
-                {swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
-                  <Link className="primary-button" to="/schedule/swap-groups">Submit swap request <span aria-hidden="true">→</span></Link>
-                ) : (
-                  <button className="primary-button" type="button" disabled>Submit swap request <span aria-hidden="true">→</span></button>
-                )}
-              </div>
-            </div>
-            <div className="swap-options-action">
-              <div>
-                <h4>Track your requests</h4>
-                <p>See requests you submitted, their current status, and schedules received after a completed swap.</p>
-              </div>
-              <Link className="secondary-button" to="/schedule/swap-requests">View swap requests <span aria-hidden="true">→</span></Link>
-            </div>
-          </div>
-        </section>
-      )}
+
 
         </aside>
       </div>
