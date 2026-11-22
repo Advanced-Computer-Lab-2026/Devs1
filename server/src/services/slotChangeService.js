@@ -64,7 +64,16 @@ const checkAdvisingDeadline = async () => {
   }
 };
 
-const toRequestRow = (r) => ({
+const formatAssignedAdvisor = (assignment) => (
+  assignment?.advisor?.user
+    ? {
+        fullName: assignment.advisor.user.fullName,
+        email: assignment.advisor.user.email,
+      }
+    : null
+);
+
+const toRequestRow = (r, assignedAdvisor = null) => ({
   id: String(r._id),
   student: {
     id: String(r.student?._id || ""),
@@ -75,6 +84,7 @@ const toRequestRow = (r) => ({
     studyGroup: r.student?.studyGroup || "",
     currentSemester: r.student?.currentSemester,
   },
+  assignedAdvisor: assignedAdvisor || null,
   course: {
     id: String(r.course?._id || ""),
     code: r.course?.code || "N/A",
@@ -328,7 +338,32 @@ const listSlotChangeRequests = async ({
     getFilterOptions(),
   ]);
 
-  const requests = rawRequests.map(toRequestRow);
+  const advisorByStudentId = new Map();
+  const studentIds = [
+    ...new Set(rawRequests.map((r) => r.student?._id).filter(Boolean).map(String)),
+  ];
+  if (studentIds.length > 0) {
+    const assignments = await AdvisorAssignment.find({
+      student: { $in: studentIds },
+      status: "ACTIVE",
+    })
+      .select("student advisor")
+      .populate({
+        path: "advisor",
+        select: "user",
+        populate: { path: "user", select: "fullName email" },
+      })
+      .lean();
+
+    for (const assignment of assignments) {
+      const formatted = formatAssignedAdvisor(assignment);
+      if (formatted) advisorByStudentId.set(String(assignment.student), formatted);
+    }
+  }
+
+  const requests = rawRequests.map((r) =>
+    toRequestRow(r, advisorByStudentId.get(String(r.student?._id)) || null)
+  );
 
   return {
     count: requests.length,
@@ -614,13 +649,12 @@ const getSlotChangeRequestDetails = async (viewer, requestId) => {
       .lean()
     : null;
 
+  const assignedAdvisor = formatAssignedAdvisor(assignment);
+
   return {
     request: {
-      ...toRequestRow(request),
+      ...toRequestRow(request, assignedAdvisor),
       scheduleId: String(request.schedule),
-      assignedAdvisor: assignment?.advisor?.user
-        ? { fullName: assignment.advisor.user.fullName, email: assignment.advisor.user.email }
-        : null,
       decidedBy: request.decidedBy
         ? { fullName: request.decidedBy.fullName, email: request.decidedBy.email, role: request.decidedBy.role }
         : null,

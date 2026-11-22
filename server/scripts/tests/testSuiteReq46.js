@@ -32,6 +32,8 @@ const URL = "/api/slot-change-requests";
       assert.equal(list.status, 200);
       const selected = list.body.requests.find((row) => row.id === id);
       assert.ok(selected, "request appears in search results");
+      assert.equal(selected.assignedAdvisor.fullName, "Assigned Advisor");
+      assert.ok(selected.assignedAdvisor.email);
       const res = await get(`/${selected.id}`, f.viewers.coordinator);
       assert.equal(res.status, 200);
       const details = res.body.request;

@@ -46,7 +46,11 @@
 .slot-requests-summary p { margin: 0; }
 
 .slot-requests-page .slot-requests-table {
-  min-width: 1080px;
+  min-width: 1180px;
+}
+
+.slot-requests-muted {
+  color: var(--ui-muted);
 }
 
 .slot-requests-page .slot-requests-table th {

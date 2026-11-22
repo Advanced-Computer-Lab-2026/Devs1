@@ -1,4 +1,4 @@
-import { formatTime } from "../utils/timeFormat";
+import { formatDateDDMMYYYY, formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotChangeApi";
@@ -121,7 +121,7 @@ export default function SlotChangeRequestsPage() {
   );
 
   const columns = [
-    "Student", "Course", "Component", "Current Slot", "Preference Note", "Status", "Submitted",
+    "Student", "Advisor", "Course", "Component", "Current Slot", "Preference Note", "Status", "Submitted",
     ...(canCompare ? ["Comparison", "Details"] : []),
   ];
 
@@ -200,6 +200,16 @@ export default function SlotChangeRequestsPage() {
                           <small><span className="advisor-plans-id">{request.student.studentId}</span> · {request.student.major} · Sem {request.student.currentSemester}</small>
                         </td>
                         <td>
+                          {request.assignedAdvisor ? (
+                            <>
+                              <strong className="advisor-plans-name">{request.assignedAdvisor.fullName}</strong>
+                              {request.assignedAdvisor.email ? <small>{request.assignedAdvisor.email}</small> : null}
+                            </>
+                          ) : (
+                            <span className="slot-requests-muted">Unassigned</span>
+                          )}
+                        </td>
+                        <td>
                           <strong>{request.course.code}</strong>
                           <small>{request.course.name}</small>
                         </td>
@@ -213,7 +223,7 @@ export default function SlotChangeRequestsPage() {
                           {request.responseNote && <small>Staff response: {request.responseNote}</small>}
                         </td>
                         <td><span className={`advisor-plan-status ${statusStyles[request.status] || "is-default"}`}>{request.status}</span></td>
-                        <td className="advisor-plans-date">{request.submittedAt ? new Date(request.submittedAt).toLocaleDateString() : "—"}</td>
+                        <td className="advisor-plans-date">{formatDateDDMMYYYY(request.submittedAt)}</td>
                         {canCompare && (
                           <td>
                             <button type="button" className="advisor-plan-action" aria-haspopup="dialog" onClick={() => setComparisonId(request.id)}

@@ -218,6 +218,7 @@ const runAllTests = async () => {
   console.log("\n--- 3. Search Matching (Student ID, Name, Course Code) ---");
 
   await asyncTest("search by studentId queries Student model and filters requests", async () => {
+    const origAssignmentFind = AdvisorAssignment.find;
     const origStudentFind = Student.find;
     const origUserFind = User.find;
     const origCourseFind = Course.find;
@@ -225,6 +226,19 @@ const runAllTests = async () => {
 
     const matchingStudentId = new mongoose.Types.ObjectId();
     const courseId = new mongoose.Types.ObjectId();
+
+    AdvisorAssignment.find = () => ({
+      select: () => ({
+        populate: () => ({
+          lean: async () => [
+            {
+              student: matchingStudentId,
+              advisor: { user: { fullName: "Advisor One", email: "advisor1@guc.edu.eg" } },
+            },
+          ],
+        }),
+      }),
+    });
 
     Student.find = (filter) => ({
       select: () => ({
@@ -287,12 +301,14 @@ const runAllTests = async () => {
       assert.equal(res.count, 1);
       assert.equal(res.requests[0].student.studentId, "64-12345");
       assert.equal(res.requests[0].student.fullName, "Alice Smith");
+      assert.equal(res.requests[0].assignedAdvisor.fullName, "Advisor One");
       assert.ok(queriedFilter.$or, "Should have $or search condition");
       const hasStudentCondition = queriedFilter.$or.some(
         (cond) => cond.student && cond.student.$in.some((id) => id.equals(matchingStudentId))
       );
       assert.ok(hasStudentCondition, "Filter should include matching student ID");
     } finally {
+      AdvisorAssignment.find = origAssignmentFind;
       Student.find = origStudentFind;
       User.find = origUserFind;
       Course.find = origCourseFind;
@@ -301,6 +317,7 @@ const runAllTests = async () => {
   });
 
   await asyncTest("search by student full name resolves User -> Student -> Request", async () => {
+    const origAssignmentFind = AdvisorAssignment.find;
     const origStudentFind = Student.find;
     const origUserFind = User.find;
     const origCourseFind = Course.find;
@@ -308,6 +325,12 @@ const runAllTests = async () => {
 
     const matchingUserId = new mongoose.Types.ObjectId();
     const matchingStudentId = new mongoose.Types.ObjectId();
+
+    AdvisorAssignment.find = () => ({
+      select: () => ({
+        populate: () => ({ lean: async () => [] }),
+      }),
+    });
 
     User.find = (filter) => ({
       select: () => ({
@@ -365,7 +388,9 @@ const runAllTests = async () => {
 
       assert.equal(res.count, 1);
       assert.equal(res.requests[0].student.fullName, "Bob Johnson");
+      assert.equal(res.requests[0].assignedAdvisor, null);
     } finally {
+      AdvisorAssignment.find = origAssignmentFind;
       Student.find = origStudentFind;
       User.find = origUserFind;
       Course.find = origCourseFind;
