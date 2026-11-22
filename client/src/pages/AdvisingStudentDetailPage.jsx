@@ -74,6 +74,49 @@ const formatPreferenceValue = (value, depth = 0) => {
   return entries.length ? entries.map(([key, item]) => `${key}: ${format(item)}`).join(", ") : "{}";
 };
 
+function SchedulingPreferencesPanel({ preferences, term }) {
+  return (
+    <section className="admin-panel advising-scheduling-preferences" aria-labelledby="preferences-heading">
+      <div className="panel-header">
+        <h2 className="panel-title" id="preferences-heading">
+          Scheduling preferences{term ? ` · ${seasonLabel(term.season)} ${term.academicYear}` : ""}
+        </h2>
+        {preferences ? (
+          <span className="section-meta">
+            Last updated {formatDateTime(preferences.updatedAt)}
+            {preferences.submittedAt && preferences.submittedAt !== preferences.updatedAt
+              ? ` · submitted ${formatDateTime(preferences.submittedAt)}`
+              : ""}
+          </span>
+        ) : null}
+      </div>
+      {preferences && preferences.items.length > 0 ? (
+        <ol className="preference-list">
+          {preferences.items.map((preference) => (
+            <li key={`${preference.priority}-${preference.type}`}>
+              <span className="preference-priority">{preference.priority}</span>
+              <span className="preference-type">{PREFERENCE_LABELS[preference.type] || preference.type}</span>
+              <span className="preference-value">{formatPreferenceValue(preference.value)}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="admin-hint">
+          {preferences?.note
+            ? "No ranked preferences submitted for this term. The draft schedule can still be created."
+            : "No preferences submitted for this term. The draft schedule can still be created without them."}
+        </p>
+      )}
+      {preferences?.note ? <p className="preference-note">“{preferences.note}”</p> : null}
+      <p className="detail-note">
+        Preferences are satisfied only when feasible. They never override mandatory courses,
+        prerequisites, published offerings, capacity, timetable clashes, credit-hour limits or
+        extra-hour approvals.
+      </p>
+    </section>
+  );
+}
+
 const WAITING_ON_LABELS = {
   ADVISOR: "Advisor",
   COORDINATOR: "Coordinator",
@@ -362,6 +405,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
           {view === "main" ? <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
             refreshVersion={courseRefreshVersion}
             draftSchedule={student.schedule}
+            schedulingPreferences={<SchedulingPreferencesPanel preferences={details.preferences} term={term} />}
             creatingDraft={creatingDraft}
             draftFeedback={draftFeedback}
             onCreateDraft={handleCreateDraft}
@@ -424,57 +468,10 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             </div>
           </section>
 
-          {/* Requirement 58: the student's latest submitted scheduling preferences,
-              shown while the draft schedule for this term is created or updated. */}
           {/* Requirement 60: a draft-level choice made before courses are selected,
               so it sits with the draft rather than inside the course list. */}
           <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId}
             bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} />
-
-          <section className="admin-panel" aria-labelledby="preferences-heading">
-            <div className="panel-header">
-              <h2 className="panel-title" id="preferences-heading">
-                Scheduling preferences{term ? ` · ${seasonLabel(term.season)} ${term.academicYear}` : ""}
-              </h2>
-              {details.preferences ? (
-                <span className="section-meta">
-                  Last updated {formatDateTime(details.preferences.updatedAt)}
-                  {details.preferences.submittedAt &&
-                  details.preferences.submittedAt !== details.preferences.updatedAt
-                    ? ` · submitted ${formatDateTime(details.preferences.submittedAt)}`
-                    : ""}
-                </span>
-              ) : null}
-            </div>
-            {details.preferences && details.preferences.items.length > 0 ? (
-              <>
-                <ol className="preference-list">
-                  {details.preferences.items.map((preference) => (
-                    <li key={`${preference.priority}-${preference.type}`}>
-                      <span className="preference-priority">{preference.priority}</span>
-                      <span className="preference-type">{PREFERENCE_LABELS[preference.type] || preference.type}</span>
-                      <span className="preference-value">{formatPreferenceValue(preference.value)}</span>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : (
-              <p className="admin-hint">
-                {details.preferences?.note
-                  ? "No ranked preferences submitted for this term. The draft schedule can still be created."
-                  : "No preferences submitted for this term. The draft schedule can still be created without them."}
-              </p>
-            )}
-            {/* Requirement 62: a submitted note is visible even without ranked preferences. */}
-            {details.preferences?.note ? (
-              <p className="preference-note">“{details.preferences.note}”</p>
-            ) : null}
-            <p className="detail-note">
-              Preferences are satisfied only when feasible. They never override mandatory courses,
-              prerequisites, published offerings, capacity, timetable clashes, credit-hour limits or
-              extra-hour approvals.
-            </p>
-          </section>
 
           {/* Requirement 61: failed and unattended courses as mandatory-course
               candidates; an approved removal takes a course off the list. */}
