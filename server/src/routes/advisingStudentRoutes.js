@@ -39,8 +39,12 @@ const {
   saveMyExtraHoursSettlementChoice,
   confirmMyExtraHoursDeferredCharge,
   payMyExtraHoursRequest,
-  simulateMyExtraHoursGatewayOutcome,
 } = require("../controllers/extraHoursSettlementChoiceController");
+const {
+  createMyExtraHoursStripeCheckout,
+  cancelMyExtraHoursStripeCheckout,
+  getMyExtraHoursStripePaymentStatus,
+} = require("../controllers/extraHoursStripePaymentController");
 const {
   validateAdvisingListQuery,
   validateAdvisingStudentParams,
@@ -64,7 +68,8 @@ const {
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
   validateExtraHoursPaymentBody,
-  validateSandboxGatewayOutcomeBody,
+  validateStripeCheckoutBody,
+  validateStripePaymentStatusQuery,
   validateProcessScheduleBody,
   validateReopenScheduleBody,
   validateReviewReadinessQuery,
@@ -191,8 +196,8 @@ router.post(
   validateExtraHoursSettlementChoiceParams,
   confirmMyExtraHoursDeferredCharge
 );
-// Requirement 91: execute a wallet or sandbox-gateway payment only for the
-// signed-in Advising Student's approved pay-now request.
+// Requirement 91: wallet payment remains local; Stripe test checkout starts
+// through its own server-created, test-mode-only Checkout Session.
 router.post(
   "/me/extra-hours-requests/:requestId/payment",
   requireRole("STUDENT"),
@@ -200,14 +205,27 @@ router.post(
   validateExtraHoursPaymentBody,
   payMyExtraHoursRequest
 );
-// Requirements 92 and 94: local-only sandbox outcomes for initial gateway
-// payments and retries after failed/cancelled attempts.
+// Requirements 91 and 93: create/resume a Stripe test checkout session.
 router.post(
-  "/me/extra-hours-requests/:requestId/gateway-sandbox-attempts",
+  "/me/extra-hours-requests/:requestId/stripe-checkout-session",
   requireRole("STUDENT"),
   validateExtraHoursSettlementChoiceParams,
-  validateSandboxGatewayOutcomeBody,
-  simulateMyExtraHoursGatewayOutcome
+  validateStripeCheckoutBody,
+  createMyExtraHoursStripeCheckout
+);
+router.post(
+  "/me/extra-hours-requests/:requestId/stripe-checkout-cancelled",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validateStripeCheckoutBody,
+  cancelMyExtraHoursStripeCheckout
+);
+router.get(
+  "/me/extra-hours-requests/:requestId/stripe-payment-status",
+  requireRole("STUDENT"),
+  validateExtraHoursSettlementChoiceParams,
+  validateStripePaymentStatusQuery,
+  getMyExtraHoursStripePaymentStatus
 );
 
 // Requirement 57: signed-in advising student views/submits their scheduling preferences.

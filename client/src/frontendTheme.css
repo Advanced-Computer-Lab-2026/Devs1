@@ -51,6 +51,31 @@
   --canvas: var(--ui-bg);
 }
 
+/* Keep Sileo notifications on the shared light surface and text palette. */
+:root[data-theme="light"] [data-sileo-viewport][data-theme="light"] {
+  --sileo-state-success: #16734b;
+  --sileo-state-loading: var(--ui-muted);
+  --sileo-state-error: #ad2936;
+  --sileo-state-warning: #8a5d00;
+  --sileo-state-info: var(--ui-accent);
+  --sileo-state-action: var(--ui-accent);
+}
+
+:root[data-theme="light"] [data-sileo-viewport][data-theme="light"] [data-sileo-description] {
+  color: var(--ui-soft);
+}
+
+:root[data-theme="light"] [data-sileo-viewport][data-theme="light"] [data-sileo-toast]::after {
+  content: "";
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--ui-accent);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
 .advisor-plan-block .advisor-plans-table-wrap:not(.directory-scrollbar),
 .graduation-editor-scroll,
 .graduation-course-strip-viewport,

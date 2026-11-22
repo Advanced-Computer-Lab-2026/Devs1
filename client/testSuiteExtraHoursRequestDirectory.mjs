@@ -20,7 +20,7 @@ const choice = (record) => ({
   ...record, decidedAt: record.decision.date, decisionNote: record.decision.note,
   settlementStatus: record.settlement.status, settlementIntent: record.intent || (record.requestId === id(2) ? "PAY_NOW" : null),
   settlementOption: record.requestId === id(2) ? "GATEWAY" : null,
-  lastPaymentAttempt: record.requestId === id(2) ? { method: "GATEWAY", status: "FAILED" } : null,
+  lastPaymentAttempt: record.lastPaymentAttempt || (record.requestId === id(2) ? { method: "GATEWAY", status: "FAILED" } : null),
 });
 let mode = "success";
 let paymentFailure = false;
@@ -159,11 +159,19 @@ try {
   console.log("PASS installment preference, explicit confirmation, refreshed deferred status and confirmation link");
 
   await open(2);
-  const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Retry gateway payment", exact: true }).click();
-  const popup = await popupPromise; assert(popup.url().includes(`/my/extra-hours-payment/${id(2)}`)); await popup.close();
-  await close();
-  console.log("PASS gateway retry still opens the request's checkout");
+  await page.getByRole("button", { name: "Retry Stripe test payment", exact: true }).click();
+  await page.waitForURL(`**/my/extra-hours-payment/${id(2)}`);
+  records[2].settlement = { status: "AWAITING_PAYMENT_CHOICE", label: "Awaiting Payment Choice" };
+  records[2].lastPaymentAttempt = { method: "GATEWAY", status: "PENDING" };
+  await page.goto(url);
+  await open(2);
+  await page.getByRole("button", { name: "Continue Stripe test payment", exact: true }).click();
+  await page.waitForURL(`**/my/extra-hours-payment/${id(2)}`);
+  records[2].settlement = { status: "FAILED", label: "Failed" };
+  delete records[2].lastPaymentAttempt;
+  await page.goto(url);
+  await row(2).waitFor();
+  console.log("PASS failed and pending Stripe payments navigate to the request's checkout in the same tab");
 
   for (const [width, height] of [[1280, 600], [768, 600], [390, 844]]) {
     await page.setViewportSize({ width, height });
@@ -177,7 +185,7 @@ try {
 
   mode = "fallback"; await page.goto(url);
   await page.getByText("History unavailable", { exact: false }).waitFor();
-  await open(2); await page.getByRole("button", { name: "Retry gateway payment", exact: true }).waitFor(); await close();
+  await open(2); await page.getByRole("button", { name: "Retry Stripe test payment", exact: true }).waitFor(); await close();
   mode = "success"; await page.getByRole("button", { name: "Retry", exact: true }).click(); await row(3).waitFor();
   mode = "empty"; await page.reload(); await page.getByText("No extra-hours requests have been submitted.", { exact: true }).waitFor();
   assert.equal(await page.getByRole("table").count(), 0);

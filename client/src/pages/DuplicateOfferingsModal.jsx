@@ -140,95 +140,30 @@ export default function DuplicateOfferingsModal({
         {outcome ? (
           <div>
             <div
-              style={{
-                padding: "14px 18px",
-                borderRadius: "10px",
-                background:
-                  outcome.copiedCount > 0
-                    ? "rgba(86, 199, 160, 0.12)"
-                    : "rgba(234, 179, 8, 0.12)",
-                border: `1px solid ${
-                  outcome.copiedCount > 0
-                    ? "rgba(86, 199, 160, 0.35)"
-                    : "rgba(234, 179, 8, 0.35)"
-                }`,
-                color: outcome.copiedCount > 0 ? "#56c7a0" : "#fde047",
-                marginBottom: "20px",
-                fontSize: "14px",
-                fontWeight: "600",
-              }}
+              className={`duplicate-outcome-banner ${
+                outcome.copiedCount > 0 ? "is-success" : "is-warning"
+              }`}
             >
               {outcome.message}
             </div>
 
             {outcome.copied && outcome.copied.length > 0 ? (
               <div style={{ marginBottom: "20px" }}>
-                <h4
-                  style={{
-                    margin: "0 0 10px",
-                    fontSize: "12px",
-                    letterSpacing: "1px",
-                    textTransform: "uppercase",
-                    color: "var(--ui-soft, #b9c1c1)",
-                  }}
-                >
+                <h4 className="duplicate-outcome-heading">
                   Copied as Draft ({outcome.copiedCount}):
                 </h4>
-                <div
-                  style={{
-                    maxHeight: "160px",
-                    overflowY: "auto",
-                    padding: "10px 14px",
-                    background: "var(--ui-panel, #191b1c)",
-                    border: "1px solid var(--ui-line, rgba(255, 255, 255, 0.1))",
-                    borderRadius: "10px",
-                  }}
-                >
+                <div className="duplicate-outcome-list">
                   {outcome.copied.map((item) => (
-                    <div
-                      key={item.id}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        padding: "6px 0",
-                        fontSize: "13px",
-                        borderBottom:
-                          "1px solid var(--ui-line, rgba(255, 255, 255, 0.06))",
-                      }}
-                    >
-                      <span style={{ color: "var(--ui-text, #f2f6f6)" }}>
-                        <strong style={{ color: "var(--ui-accent, #28bdd2)" }}>
-                          {item.courseCode}
-                        </strong>{" "}
-                        - {item.courseName}
+                    <div key={item.id} className="duplicate-copied-item">
+                      <span className="duplicate-copied-course">
+                        <strong>{item.courseCode}</strong> - {item.courseName}
                       </span>
                       {item.conflictFlags && item.conflictFlags.length > 0 ? (
-                        <span
-                          style={{
-                            fontSize: "11px",
-                            fontWeight: "700",
-                            color: "#f59e0b",
-                            background: "rgba(245, 158, 11, 0.15)",
-                            padding: "3px 8px",
-                            borderRadius: "6px",
-                            border: "1px solid rgba(245, 158, 11, 0.3)",
-                          }}
-                        >
+                        <span className="duplicate-badge duplicate-badge-conflict">
                           {item.conflictFlags.join(", ")}
                         </span>
                       ) : (
-                        <span
-                          style={{
-                            fontSize: "11px",
-                            fontWeight: "700",
-                            color: "#56c7a0",
-                            background: "rgba(86, 199, 160, 0.12)",
-                            padding: "3px 8px",
-                            borderRadius: "6px",
-                            border: "1px solid rgba(86, 199, 160, 0.25)",
-                          }}
-                        >
+                        <span className="duplicate-badge duplicate-badge-ready">
                           Draft Ready
                         </span>
                       )}
@@ -240,41 +175,13 @@ export default function DuplicateOfferingsModal({
 
             {outcome.skipped && outcome.skipped.length > 0 ? (
               <div style={{ marginBottom: "20px" }}>
-                <h4
-                  style={{
-                    margin: "0 0 10px",
-                    fontSize: "12px",
-                    letterSpacing: "1px",
-                    textTransform: "uppercase",
-                    color: "var(--ui-soft, #b9c1c1)",
-                  }}
-                >
+                <h4 className="duplicate-outcome-heading">
                   Skipped Offerings ({outcome.skippedCount}):
                 </h4>
-                <div
-                  style={{
-                    maxHeight: "160px",
-                    overflowY: "auto",
-                    padding: "10px 14px",
-                    background: "rgba(234, 179, 8, 0.05)",
-                    border: "1px solid rgba(234, 179, 8, 0.2)",
-                    borderRadius: "10px",
-                  }}
-                >
+                <div className="duplicate-outcome-list is-skipped">
                   {outcome.skipped.map((item, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        padding: "6px 0",
-                        fontSize: "12px",
-                        color: "#fef08a",
-                        borderBottom: "1px solid rgba(234, 179, 8, 0.1)",
-                      }}
-                    >
-                      <strong style={{ color: "#fff" }}>
-                        {item.courseCode}
-                      </strong>
-                      : {item.reason}
+                    <div key={idx} className="duplicate-skipped-item">
+                      <strong>{item.courseCode}</strong>: {item.reason}
                     </div>
                   ))}
                 </div>
@@ -316,7 +223,8 @@ export default function DuplicateOfferingsModal({
             <div className="duplicate-form-grid">
               <div className="duplicate-field">
                 <label htmlFor="sourceTermId">
-                  Source Academic Term <span style={{ color: "#ef4444" }}>*</span>
+                  Source Academic Term{" "}
+                  <span className="required-marker" aria-hidden="true">*</span>
                 </label>
                 <select
                   id="sourceTermId"
@@ -338,7 +246,8 @@ export default function DuplicateOfferingsModal({
 
               <div className="duplicate-field">
                 <label htmlFor="targetTermId">
-                  Target Academic Term <span style={{ color: "#ef4444" }}>*</span>
+                  Target Academic Term{" "}
+                  <span className="required-marker" aria-hidden="true">*</span>
                 </label>
                 <select
                   id="targetTermId"

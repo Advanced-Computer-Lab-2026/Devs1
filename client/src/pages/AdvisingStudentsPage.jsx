@@ -302,13 +302,13 @@ export default function AdvisingStudentsPage() {
               </td>
               <td className="cell-action">
                 <Link className="advisor-plan-action" to={detailsLink} state={{ from: location.search }}>
-                  Open details <span aria-hidden="true">→</span>
+                  Open details
                 </Link>
                 <Link
                   className="advisor-plan-action"
                   to={`/advising/students/${student.studentId}/academic-history`}
                 >
-                  Academic history <span aria-hidden="true">→</span>
+                  Academic history
                 </Link>
                 {student.schedule &&
                 ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
@@ -316,7 +316,7 @@ export default function AdvisingStudentsPage() {
                     className="advisor-plan-action"
                     to={`/advising/students/${student.studentId}/schedule`}
                   >
-                    Schedule <span aria-hidden="true">→</span>
+                    Schedule
                   </Link>
                 ) : null}
               </td>

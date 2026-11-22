@@ -75,13 +75,11 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
   };
 
   return (
-    <section className="admin-panel extra-hours-history" aria-labelledby={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"} aria-busy={loading}>
+    <section className="extra-hours-history" aria-labelledby={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"} aria-busy={loading}>
       <div className="panel-header">
         <div>
-          <h2 className="panel-title" id={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"}>
-            Extra-hours request history
-          </h2>
-          <p className="section-meta">Coordinator decisions and settlement status, newest requests first.</p>
+          <h2 className="panel-title" id={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"}>Requests</h2>
+          <p className="section-meta">Newest requests first. Expand a request for its decision and payment timeline.</p>
         </div>
         <span className="section-meta">{requests.length} request{requests.length === 1 ? "" : "s"}</span>
       </div>
@@ -95,7 +93,7 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
           setAttempt((current) => current + 1);
         }}>Try again</button>
       </div> : null}
-      {!loading && !message && requests.length === 0 ? <p className="admin-hint">No extra-hours requests have been submitted for this student.</p> : null}
+      {!loading && !message && requests.length === 0 ? <p className="admin-hint">No extra-hours requests are available to show yet.</p> : null}
 
       {!loading && !message && requests.length > 0 ? (
         <div className="extra-hours-history-list">

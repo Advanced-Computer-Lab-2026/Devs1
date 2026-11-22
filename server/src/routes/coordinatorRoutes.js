@@ -18,6 +18,8 @@ const {
   assignAdvisorToStudent,
   assignStandardScheduleToStudent,
   changeAdvisorMembership,
+  assignNormalBachelorProject,
+  removeNormalBachelorProject,
 } = require("../controllers/coordinatorStudentController");
 const {
   validateStudentListQuery,
@@ -53,8 +55,14 @@ const {
 } = require("../validators/graduationPlanValidator");
 
 const router = express.Router();
+const { validateNormalBachelorAssignmentBody, validateNormalBachelorRemovalBody } = require("../validators/bachelorProjectValidator");
 
 router.use(authMiddleware);
+
+router.post("/students/:studentId/bachelor-project", requireRole("COORDINATOR"),
+  validateStudentParams, validateNormalBachelorAssignmentBody, assignNormalBachelorProject);
+router.delete("/students/:studentId/bachelor-project", requireRole("COORDINATOR"),
+  validateStudentParams, validateNormalBachelorRemovalBody, removeNormalBachelorProject);
 
 // Coordinators decide an exit-exam request from its submitted graduation plan.
 router.patch(

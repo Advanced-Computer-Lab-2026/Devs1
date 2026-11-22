@@ -112,7 +112,20 @@ const assignStandardScheduleToStudent = async (req, res) => {
   }
 };
 
+const changeNormalBachelorProject = (removing) => async (req, res) => {
+  try {
+    await require("../services/normalBachelorProjectService").changeNormalBachelorProject(
+      req.user, req.params.studentId, req.body, { removing });
+    res.status(200).json({ message: removing ? "Bachelor project removed." : "Bachelor project assigned." });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to update bachelor assignment:", error);
+    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to update the bachelor project." });
+  }
+};
+
 module.exports = {
+  assignNormalBachelorProject: changeNormalBachelorProject(false),
+  removeNormalBachelorProject: changeNormalBachelorProject(true),
   getStudents,
   getStudent,
   updateUserAccount,

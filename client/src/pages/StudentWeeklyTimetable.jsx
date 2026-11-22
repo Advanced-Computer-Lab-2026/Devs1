@@ -2,18 +2,25 @@ import { formatTime } from "../utils/timeFormat";
 import { DAYS, SLOT_LABELS, SLOT_TIME_PAIRS, statusLabel } from "./courseOfferingConstants";
 import ActivityGroupLabels from "./ActivityGroupLabels";
 
-function TimetableActivity({ activity, onActivityClick, showDetails }) {
+function TimetableActivity({ activity, onActivityClick, showDetails, courseDetails = {} }) {
   const clickable = Boolean(onActivityClick) && activity.type !== "MEETING";
   const Card = clickable ? "button" : "div";
   return (
-    <Card className="student-home-class" title={activity.courseName}
+    <Card className="student-home-class" title={[
+      activity.courseName || courseDetails[activity.courseId]?.name,
+      courseDetails[activity.courseId]?.creditHours != null
+        ? `${courseDetails[activity.courseId].creditHours} credit hours` : null,
+      statusLabel(activity.type),
+      activity.frequency === "BIWEEKLY" ? "Biweekly" : null,
+      activity.room,
+    ].filter(Boolean).join(" · ")}
       data-activity-key={`${activity.courseId || activity.courseCode}:${activity.type}:${activity.frequency || ""}`}
       data-activity-slot={`${activity.dayName.toUpperCase()}:${activity.startTime}:${activity.endTime}`}
       type={clickable ? "button" : undefined}
       aria-label={clickable ? `View details for ${activity.courseCode}` : undefined}
       onClick={clickable ? (event) => onActivityClick(activity, event) : undefined}>
       <strong>{activity.courseCode}</strong>
-      {showDetails && <span className="student-home-course-name">{activity.courseName}</span>}
+      {showDetails && <span className="student-home-course-name">{activity.courseName || courseDetails[activity.courseId]?.name}</span>}
       <small>{statusLabel(activity.type)}{activity.frequency === "BIWEEKLY" && " · Biweekly"}</small>
       {showDetails && <ActivityGroupLabels activity={activity} />}
       {activity.room && <small>{activity.room}</small>}
@@ -21,7 +28,7 @@ function TimetableActivity({ activity, onActivityClick, showDetails }) {
   );
 }
 
-export default function StudentWeeklyTimetable({ activities, showEndTimes = false, daysOff = [], onActivityClick, showDetails = false, scrollClassName = "" }) {
+export default function StudentWeeklyTimetable({ activities, showEndTimes = false, daysOff = [], onActivityClick, showDetails = false, scrollClassName = "", courseDetails = {} }) {
   const offDays = new Set(daysOff.map((day) => day.toUpperCase()));
   const cells = new Map();
   const otherActivities = [];
@@ -60,10 +67,16 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
                   <small>{formatTime(start)}{showEndTimes && <><wbr />–{formatTime(end)}</>}</small>
                 </th>
                 {DAYS.map((day) => (
-                  <td key={day} role="cell" className={offDays.has(day) ? "student-home-day-off" : undefined}>
+                  <td
+                    key={day}
+                    role="cell"
+                    className={[
+                      offDays.has(day) ? "student-home-day-off" : "",
+                    ].filter(Boolean).join(" ") || undefined}
+                  >
                     <div className="student-home-cell-cards">
                     {cells.get(`${day}-${slot}`)?.map((activity, index) => (
-                      <TimetableActivity key={index} activity={activity} onActivityClick={onActivityClick} showDetails={showDetails} />
+                      <TimetableActivity key={index} activity={activity} onActivityClick={onActivityClick} showDetails={showDetails} courseDetails={courseDetails} />
                     ))}
                     </div>
                   </td>
@@ -79,7 +92,7 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
           <ul>
             {otherActivities.map((activity, index) => (
               <li key={index}>
-                {showDetails || onActivityClick ? <TimetableActivity activity={activity} onActivityClick={onActivityClick} showDetails={showDetails} /> : activity.courseCode}
+                {showDetails || onActivityClick ? <TimetableActivity activity={activity} onActivityClick={onActivityClick} showDetails={showDetails} courseDetails={courseDetails} /> : activity.courseCode}
                 <span> · {activity.dayName} · {formatTime(activity.startTime)}–{formatTime(activity.endTime)}</span>
               </li>
             ))}

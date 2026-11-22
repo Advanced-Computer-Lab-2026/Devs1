@@ -24,9 +24,11 @@ const scheduleEntrySchema = new mongoose.Schema(
 );
 
 // Requirement 60: the bachelor project has no lecture, tutorial or lab slots, so
-// it is recorded on the advising schedule rather than as a course entry. When
+// it is recorded on the schedule rather than as a course entry. When
 // its season matches the schedule's term it uses that term's whole standard
 // allowance; otherwise it is planned for the next term of that season.
+// A normal student's standard schedule may hold a specific project only,
+// without a course template when it was created directly for that project.
 const bachelorProjectSchema = new mongoose.Schema(
   {
     season: { type: String, enum: ["WINTER", "SPRING"], required: true },
@@ -114,7 +116,8 @@ const scheduleSchema = new mongoose.Schema(
 );
 
 scheduleSchema.pre("validate", function () {
-  if (this.scheduleType === "STANDARD" && !this.standardScheduleTemplate) {
+  const standardBachelor = this.scheduleType === "STANDARD" && this.bachelorProject?.offering;
+  if (this.scheduleType === "STANDARD" && !this.standardScheduleTemplate && !standardBachelor) {
     this.invalidate(
       "standardScheduleTemplate",
       "A standard schedule must reference its standard schedule template."
@@ -126,8 +129,12 @@ scheduleSchema.pre("validate", function () {
       "An advising schedule cannot reference a standard schedule template."
     );
   }
-  if (this.bachelorProject && this.scheduleType !== "ADVISING") {
-    this.invalidate("bachelorProject", "Only an advising schedule can include the bachelor project.");
+  if (this.bachelorProject && this.scheduleType === "STANDARD" &&
+      (!standardBachelor || this.entries.length || this.registeredCreditHours !== 0)) {
+    this.invalidate("bachelorProject", "A standard bachelor schedule needs a project offering and no course entries or registered hours.");
+  }
+  if (standardBachelor && (!this.bachelorProject.offeringAddedBy || !this.bachelorProject.offeringAddedAt)) {
+    this.invalidate("bachelorProject", "The assigned bachelor offering needs its staff member and assignment date.");
   }
 });
 

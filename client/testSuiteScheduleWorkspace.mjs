@@ -176,6 +176,12 @@ try {
     assert.equal(await page.getByRole('link',{name:'View swap requests'}).getAttribute('href'),'/schedule/swap-requests');
   }
   console.log('PASS expired and unavailable deadlines disable submission while keeping request history available');
+  course.kind='BACHELOR_PROJECT';
+  deadlineMode='open';
+  await page.goto(url);
+  await page.getByRole('heading',{name:'Registered courses',exact:true}).waitFor();
+  assert.equal(await page.locator('.schedule-swap-footer').count(),0,'Bachelor-project schedules must not offer whole-schedule swaps');
+  console.log('PASS bachelor-project swap restriction survives the UI merge');
   assert.deepEqual(errors,[]);
   console.log('PASS PDF download, print controls and no browser runtime errors');
 } finally {

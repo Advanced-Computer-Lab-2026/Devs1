@@ -29,8 +29,16 @@ const {
   bachelorCompanionCategory,
   countCompanions,
   companionLimitMessage,
-  evaluateBachelorEligibility,
+  loadBachelorEligibility,
 } = require("./bachelorProjectService");
+const {
+  getMandatoryCourseCandidates,
+  courseCodeMatchesSemesterParity,
+  mandatoryCourseOffering,
+  buildMandatoryCourseSelection,
+  getRequiredMandatoryCourseIds,
+  loadCandidateOfferings,
+} = require("./mandatoryCourseService");
 
 // Requirement 50. The workflow status is never chosen by an Advisor; it is
 // derived from the student's schedule for the current term and from any
@@ -394,68 +402,6 @@ const getLatestPreferences = async (studentObjectId, term) => {
   };
 };
 
-// Requirement 61: failed and unattended courses that have not been passed since
-// are mandatory-course candidates, listed once per course with every reason that
-// applies. An approved removal takes a course off the mandatory list.
-const getMandatoryCourseCandidates = (records, removals, term) => {
-  const attemptsByCourse = new Map();
-  for (const record of records) {
-    if (!record.course || !record.academicTerm || record.status === "CURRENT") continue;
-    const key = String(record.course._id);
-    if (!attemptsByCourse.has(key)) attemptsByCourse.set(key, []);
-    attemptsByCourse.get(key).push(record);
-  }
-
-  const inCurrentRegistration = new Set(
-    records.filter((record) => record.status === "CURRENT" && record.course).map((record) => String(record.course._id))
-  );
-  const removalByCourse = new Map(removals.map((removal) => [String(removal.course), removal]));
-
-  const toAttempt = (record) => ({
-    academicYear: record.academicTerm.academicYear,
-    season: record.academicTerm.season,
-    attemptType: record.attemptType,
-  });
-
-  const candidates = [];
-  const removed = [];
-
-  for (const [key, attempts] of attemptsByCourse) {
-    if (attempts.some((record) => record.status === "COMPLETED" || isPassingGrade(record.grade))) continue;
-    const unsuccessful = attempts.filter((record) => record.status === "FAILED" || record.status === "UNATTENDED");
-    if (unsuccessful.length === 0) continue;
-
-    const latest = unsuccessful.reduce((a, b) => (compareAttempts(toAttempt(a), toAttempt(b)) >= 0 ? a : b));
-    const { course } = latest;
-    const removal = removalByCourse.get(key);
-    const entry = {
-      courseId: key,
-      code: course.code,
-      name: course.name,
-      courseType: course.courseType,
-      creditHours: course.creditHours,
-      reasons: ["FAILED", "UNATTENDED"].filter((status) => unsuccessful.some((record) => record.status === status)),
-      lastAttempt: {
-        term: { academicYear: latest.academicTerm.academicYear, season: latest.academicTerm.season },
-        grade: latest.grade || null,
-        status: latest.status,
-      },
-      offeredThisTerm: Boolean(term && (course.offeringSeasons || []).includes(term.season)),
-      inCurrentRegistration: inCurrentRegistration.has(key),
-      removalPending: removal?.status === "PENDING",
-    };
-
-    if (removal?.status === "APPROVED") {
-      removed.push({ ...entry, removalDecidedAt: removal.decidedAt || removal.updatedAt, removalNote: removal.responseNote || "" });
-    } else {
-      candidates.push(entry);
-    }
-  }
-
-  const byCode = (a, b) => a.code.localeCompare(b.code);
-  return { candidates: candidates.sort(byCode), removedByApproval: removed.sort(byCode) };
-};
-
 // Requirements 50-52. List rows leave out the request details, which only the
 // advising details page (requirement 53) shows.
 const listAdvisingStudents = async ({ currentAdvisorId, filters = {} } = {}) => {
@@ -544,6 +490,20 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
       .lean(),
   ]);
   const records = allRecords.filter((record) => record.status !== "CURRENT");
+  // Requirements 61 and 63: each candidate states whether it is required in the
+  // current term with the same rule as the course panel and schedule badges.
+  const mandatoryCourses = getMandatoryCourseCandidates(allRecords, removals, term);
+  const termSelection = term ? buildMandatoryCourseSelection({
+    student, term, records: allRecords, removals,
+    offerings: await loadCandidateOfferings(term._id, mandatoryCourses.candidates.map((course) => course.courseId)),
+    schedule: await Schedule.findOne({ student: student._id, academicTerm: term._id }).lean(),
+  }) : [];
+  const selectionById = new Map(termSelection.map((course) => [course.courseId, course]));
+  mandatoryCourses.candidates = mandatoryCourses.candidates.filter((course) => selectionById.has(course.courseId)).map((course) => ({
+    ...course,
+    requiredThisTerm: Boolean(selectionById.get(course.courseId)?.selectable),
+    unavailableReason: selectionById.get(course.courseId)?.unavailableReason ?? "",
+  }));
   const [[row], preferences] = await Promise.all([
     buildAdvisingRows([student], term, currentAdvisorId),
     getLatestPreferences(student._id, term),
@@ -575,7 +535,7 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
     // Requirements 58 and 61: shown while the draft schedule for this term is
     // created or updated.
     preferences,
-    mandatoryCourses: getMandatoryCourseCandidates(allRecords, removals, term),
+    mandatoryCourses,
     advisingSummary: await buildAdvisingSummary({ student, records: allRecords, row }),
     bachelorProject: await getDraftBachelorProject({ student, term, records: allRecords }),
     labels: {
@@ -762,27 +722,35 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
       attemptType: record.attemptType || "REGULAR",
     }, { academicYear: term.academicYear, season: term.season, attemptType: "REGULAR" }) < 0)
     .map((record) => String(record.course._id)));
-  const mandatory = new Set(getMandatoryCourseCandidates(records, removals, term)
-    .candidates.map((course) => course.courseId));
+  const mandatoryCourses = getMandatoryCourseCandidates(records, removals, term);
+  const mandatory = new Set(mandatoryCourses.candidates.map((course) => course.courseId));
+  // Requirements 61 and 70: earlier-semester courses are either passed or
+  // failed/unattended (mandatory), so the non-mandatory list follows the
+  // student's current semester. A failed course whose mandatory status was
+  // waived by an approved removal (Requirements 64 and 69) stays selectable.
+  const waivedMandatory = new Set(mandatoryCourses.removedByApproval.map((course) => course.courseId));
   const courses = [];
 
   for (const offering of offerings) {
     const course = offering.course;
     if (!course || course.faculty !== student.faculty || completed.has(String(course._id)) ||
         mandatory.has(String(course._id))) continue;
+    if (!courseCodeMatchesSemesterParity(course.code, student.currentSemester)) continue;
     if (course.majors?.length && !course.majors.includes(student.major)) continue;
     if (course.offeringSeasons?.length && !course.offeringSeasons.includes(term.season)) continue;
     if (!(course.prerequisites || []).every((prerequisite) => prerequisitesPassed.has(String(prerequisite)))) continue;
 
-    // Published cohorts describe the course's curriculum semester, rather
-    // than requiring a repeat student to still be in that exact semester.
-    // Use the recorded progression; selecting another term does not assume
-    // that the student's semester has advanced automatically.
+    // Published cohorts describe the course's curriculum semester. Use the
+    // recorded progression; selecting another term does not assume that the
+    // student's semester has advanced automatically.
     const curriculumSemester = semesterForMajor(course, student.major);
+    const inProgression = (semester) => (waivedMandatory.has(String(course._id))
+      ? semester <= student.currentSemester
+      : semester === student.currentSemester);
     const cohorts = (offering.eligibleGroups || []).filter((group) =>
-      group.major === student.major && group.semester <= student.currentSemester &&
+      group.major === student.major && inProgression(group.semester) &&
       (!curriculumSemester || group.semester === curriculumSemester));
-    if (!cohorts.length || curriculumSemester > student.currentSemester) continue;
+    if (!cohorts.length || (curriculumSemester && !inProgression(curriculumSemester))) continue;
     // Preserve the offering publication requirements for legacy records that
     // may have been saved without passing the publishing service.
     if (!offering.instructors?.length || !offering.groups?.length) continue;
@@ -815,51 +783,6 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
   };
 };
 
-// Requirements 63 and 83: the published offering through which a mandatory
-// course can be repeated in the selected term. The prerequisites were met when
-// the course was first taken, so only the offering's faculty, major and cohort
-// decide, for both mandatory selection and repeated-course extra hours.
-const mandatoryCourseOffering = ({ student, offerings }, candidate) => {
-  const offering = (offerings || []).find((item) => item.course && String(item.course._id) === candidate.courseId);
-  if (!offering?.instructors?.length || !offering.groups?.length) return null;
-  const { course } = offering;
-  if (course.faculty !== student.faculty || (course.majors?.length && !course.majors.includes(student.major)) ||
-      !(offering.eligibleGroups || []).some((group) =>
-        group.major === student.major && group.semester <= student.currentSemester)) return null;
-  return offering;
-};
-
-// Requirement 63: every mandatory candidate, whether it is in the draft and,
-// when it cannot be selected for the selected term, why. Only selectable
-// courses have to be chosen before other courses.
-const buildMandatoryCourseSelection = (context) => {
-  const inDraft = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
-  const takenWithProject = bachelorProjectTakenInTerm(context.schedule, context.term);
-  return getMandatoryCourseCandidates(context.records, context.removals, context.term).candidates.map((candidate) => {
-    const offering = mandatoryCourseOffering(context, candidate);
-    let unavailableReason = "";
-    if (candidate.inCurrentRegistration) unavailableReason = "Already being repeated in the current registration.";
-    else if (!offering || buildCurriculumWarnings(offering.course, offering.groups, offering.eligibleGroups).length) {
-      unavailableReason = "No published offering for the student's major in this term.";
-    } else if (takenWithProject && !bachelorCompanionCategory(offering.course)) {
-      unavailableReason = "Only core and humanities courses can be taken with the bachelor project.";
-    }
-    return {
-      courseId: candidate.courseId,
-      courseOfferingId: unavailableReason ? null : String(offering._id),
-      code: candidate.code,
-      name: candidate.name,
-      courseType: candidate.courseType,
-      creditHours: unavailableReason ? candidate.creditHours : offering.course.creditHours,
-      reasons: candidate.reasons,
-      removalPending: candidate.removalPending,
-      inDraft: inDraft.has(candidate.courseId),
-      selectable: !unavailableReason,
-      unavailableReason,
-    };
-  });
-};
-
 // Requirement 71: expose only the selected draft's identity and selected course
 // IDs alongside eligibility. The course list and its eligibility stay unchanged.
 const courseSelectionSummary = ({ student, term, schedule }) => {
@@ -889,12 +812,6 @@ const courseSelectionSummary = ({ student, term, schedule }) => {
 
 // Requirements 59 and 60: eligibility is calculated from the transcript and the
 // catalogue's semester 1-6 courses for the student's major.
-const loadBachelorEligibility = async ({ student, records }) => {
-  const catalogue = await Course.find({ faculty: student.faculty })
-    .select("code name courseType faculty majors recommendedSemester majorSemesters").lean();
-  return evaluateBachelorEligibility({ student, records, catalogue });
-};
-
 const BACHELOR_SETTLED_REVERSALS = ["CANCELLED", "REFUNDED"];
 
 // Extra-hours requests whose hours or approval still depend on the current
@@ -1081,8 +998,10 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
       .select("code name courseType creditHours").lean()
     : [];
   const selectedById = new Map(selectedCourses.map((course) => [String(course._id), course]));
-  const mandatoryCourseIds = new Set(getMandatoryCourseCandidates(context.records, context.removals, context.term)
-    .candidates.map((course) => course.courseId));
+  // Requirements 63 and 72: draft labels use the same term-specific rule as the
+  // mandatory list and the removal check, never the stored entry flag.
+  const mandatoryCourses = buildMandatoryCourseSelection(readContext);
+  const mandatoryCourseIds = new Set(mandatoryCourses.filter((course) => course.selectable).map((course) => course.courseId));
   const [openExtraHoursRequests, approvals] = await Promise.all([
     getOpenExtraHoursRequests(readContext),
     readContext.student.currentSemester >= 3 &&
@@ -1103,10 +1022,10 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
         name: course.name,
         courseType: course.courseType,
         creditHours: entry.creditHours,
-        isMandatory: Boolean(entry.isMandatory || mandatoryCourseIds.has(String(entry.course))),
+        isMandatory: mandatoryCourseIds.has(String(entry.course)),
       }] : [];
     }),
-    mandatoryCourses: buildMandatoryCourseSelection(readContext),
+    mandatoryCourses,
     selection: courseSelectionSummary(readContext),
     creditHourSummary,
     extraHours,
@@ -1248,6 +1167,7 @@ const getApprovedExtraHoursCourseIds = async (studentId, academicTermId, session
     academicTerm: academicTermId,
     requestStatus: "OPEN",
     decisionStatus: "APPROVED",
+    settlementStatus: { $nin: ["CANCELLED", "REFUNDED"] },
   }).select("requestedItems.course");
   if (session) query = query.session(session);
   const requests = await query.lean();
@@ -1256,15 +1176,52 @@ const getApprovedExtraHoursCourseIds = async (studentId, academicTermId, session
   ));
 };
 
-const getOpenExtraHoursRequests = (context) => ExtraHoursRequest.find({
-  student: context.student._id,
-  academicTerm: context.term._id,
-  requestStatus: "OPEN",
-  decisionStatus: { $in: ["PENDING", "APPROVED"] },
-}).select("decisionStatus settlementStatus requestedItems.course").lean();
+const getOpenExtraHoursRequests = (context, session = null) => {
+  let query = ExtraHoursRequest.find({
+    student: context.student._id,
+    academicTerm: context.term._id,
+    requestStatus: "OPEN",
+    decisionStatus: { $in: ["PENDING", "APPROVED"] },
+  }).select("decisionStatus settlementStatus requestedItems.course");
+  if (session) query = query.session(session);
+  return query.lean();
+};
 
-const extraHoursChoices = (context, reservedCourseIds = new Set()) => {
+// Keep extra-hours requests sequential: no new request is allowed while a
+// previous approval is awaiting settlement or while its courses still need
+// to be placed into the draft. Reversed approvals no longer reserve hours.
+const extraHoursRequestSequenceBlocker = (requests, schedule) => {
+  const activeRequests = requests.filter((request) =>
+    !["CANCELLED", "REFUNDED"].includes(request.settlementStatus));
+  if (activeRequests.some((request) => request.decisionStatus === "PENDING")) {
+    return "An extra-hours request is already awaiting a Coordinator decision for this term.";
+  }
+  const approvedRequests = activeRequests.filter((request) => request.decisionStatus === "APPROVED");
+  if (approvedRequests.some((request) =>
+    !["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"].includes(request.settlementStatus))) {
+    return "The student must pay or confirm adding the fees to the next installment before another extra-hours request.";
+  }
+  const draftCourseIds = new Set((schedule?.entries || []).map((entry) => String(entry.course).toLowerCase()));
+  if (approvedRequests.some((request) => (request.requestedItems || []).some((item) =>
+    !draftCourseIds.has(String(item.course).toLowerCase())))) {
+    return "Add all approved and settled courses to the draft before requesting more extra hours.";
+  }
+  return "";
+};
+
+const extraHoursChoices = (context, reservedCourseIds = new Set(), maximumCreditHours = 34) => {
   const selectedIds = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
+  const allowanceHours = draftCourseAllowance(context).hours;
+  const currentCreditHours = Number(context.schedule?.registeredCreditHours || 0);
+  const currentExtraHours = Math.max(0, currentCreditHours - allowanceHours);
+  // Offer only courses that cannot fit within the standard allowance. Courses
+  // that still fit belong in the draft first; this request covers the leftover
+  // eligible course (or courses) whose addition crosses the allowance.
+  const needsExtraHours = (course) => {
+    const resultingCreditHours = currentCreditHours + course.creditHours;
+    const extraHours = Math.max(0, resultingCreditHours - allowanceHours) - currentExtraHours;
+    return extraHours >= 1 && resultingCreditHours <= maximumCreditHours;
+  };
   const currentRecordIds = new Set(context.records
     .filter((record) => record.status === "CURRENT" && record.course)
     .map((record) => String(record.course._id || record.course)));
@@ -1276,7 +1233,7 @@ const extraHoursChoices = (context, reservedCourseIds = new Set()) => {
   const choices = new Map();
   for (const course of buildEligibleAdvisingCourses(context).courses) {
     if (selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) || reservedCourseIds.has(course.courseId) ||
-        !Number.isInteger(course.creditHours) ||
+        !Number.isInteger(course.creditHours) || !needsExtraHours(course) ||
         course.creditHours < 1 || course.creditHours > 8) continue;
     choices.set(course.courseId, {
       courseId: course.courseId,
@@ -1293,7 +1250,7 @@ const extraHoursChoices = (context, reservedCourseIds = new Set()) => {
     if (!offering || selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) ||
         reservedCourseIds.has(course.courseId)) continue;
     if (bachelorProjectTakenInTerm(context.schedule, context.term) && !bachelorCompanionCategory(offering.course)) continue;
-    if (!Number.isInteger(offering.course.creditHours) || offering.course.creditHours < 1 ||
+    if (!Number.isInteger(offering.course.creditHours) || !needsExtraHours(offering.course) || offering.course.creditHours < 1 ||
         offering.course.creditHours > 8) continue;
     choices.set(course.courseId, {
       courseId: course.courseId,
@@ -1320,9 +1277,11 @@ const getExtraHoursEligibility = async (context, openRequests) => {
     return { canRequest: false, message: selection.message, options: [] };
   }
   const pendingCoordinatorDecision = openRequests.some((request) => request.decisionStatus === "PENDING");
+  const requestSequenceMessage = extraHoursRequestSequenceBlocker(openRequests, context.schedule);
   const requestedCourseIds = new Set();
   const courseRequestStatuses = {};
   for (const request of openRequests) {
+    if (["CANCELLED", "REFUNDED"].includes(request.settlementStatus)) continue;
     const state = request.decisionStatus === "PENDING"
       ? "PENDING_COORDINATOR"
       : ["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"].includes(request.settlementStatus)
@@ -1335,17 +1294,19 @@ const getExtraHoursEligibility = async (context, openRequests) => {
     }
   }
   const graduatingSoon = await graduatingWithinOneYear(context.student._id);
+  const maximumCreditHours = maximumExtraCreditHours(allowance, graduatingSoon);
   return {
-    canRequest: true,
+    canRequest: !requestSequenceMessage,
+    ...(requestSequenceMessage ? { message: requestSequenceMessage } : {}),
     standardCreditHourAllowance: allowance.hours,
     currentCreditHours: context.schedule.registeredCreditHours,
-    maximumCreditHours: maximumExtraCreditHours(allowance, graduatingSoon),
+    maximumCreditHours,
     graduatingWithinOneYear: graduatingSoon,
     bachelorProject: allowance.bachelorProject,
     companionLimits: allowance.bachelorProject ? COMPANION_LIMITS : null,
     pendingCoordinatorDecision,
     courseRequestStatuses,
-    options: extraHoursChoices(context, requestedCourseIds),
+    options: requestSequenceMessage ? [] : extraHoursChoices(context, requestedCourseIds, maximumCreditHours),
   };
 };
 
@@ -1374,7 +1335,8 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
   const graduationWithinOneYear = await graduatingWithinOneYear(student._id);
   const maximumCreditHours = maximumExtraCreditHours(allowance, graduationWithinOneYear);
   const approvedCourseIds = await getApprovedExtraHoursCourseIds(student._id, term._id);
-  const allowedCourses = new Map(extraHoursChoices(context, approvedCourseIds).map((course) => [course.courseId, course]));
+  const allowedCourses = new Map(extraHoursChoices(context, approvedCourseIds, maximumCreditHours)
+    .map((course) => [course.courseId, course]));
   const seen = new Set();
   const requestItems = [];
   let projectedHours = schedule.registeredCreditHours;
@@ -1467,13 +1429,10 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
       : `The request may add at most three hours above the ${allowance.hours}-hour standard allowance.`);
   }
 
-  const existingPending = await ExtraHoursRequest.exists({
-    student: student._id,
-    academicTerm: term._id,
-    requestStatus: "OPEN",
-    decisionStatus: "PENDING",
-  });
-  if (existingPending) throw httpError(409, "An extra-hours request is already awaiting a Coordinator decision for this term.");
+  const sequenceBlocker = extraHoursRequestSequenceBlocker(
+    await getOpenExtraHoursRequests(context), schedule,
+  );
+  if (sequenceBlocker) throw httpError(409, sequenceBlocker);
 
   const totalCost = requestItems.reduce((total, item) => total + item.subtotal, 0);
   const requestingAdvisor = await Advisor.findOne({ user: staff._id, advisingSystemStatus: "ACTIVE" })
@@ -1516,9 +1475,10 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
       if (locked.matchedCount !== 1) {
         throw httpError(409, "The draft has changed. Reload the eligible courses before requesting extra hours.");
       }
-      const pending = await ExtraHoursRequest.exists({ student: student._id, academicTerm: term._id,
-        requestStatus: "OPEN", decisionStatus: "PENDING" }).session(session);
-      if (pending) throw httpError(409, "An extra-hours request is already awaiting a Coordinator decision for this term.");
+      const requestSequenceBlocker = extraHoursRequestSequenceBlocker(
+        await getOpenExtraHoursRequests(context, session), schedule,
+      );
+      if (requestSequenceBlocker) throw httpError(409, requestSequenceBlocker);
       const approvedCourseIdsAtCommit = await getApprovedExtraHoursCourseIds(student._id, term._id, session);
       if (requestItems.some((item) => approvedCourseIdsAtCommit.has(item.course))) {
         throw httpError(409, "A course with an approved extra-hours request cannot be requested again for this term.");
@@ -1731,14 +1691,9 @@ const validateDraftCoursesForReview = async (context) => {
   }
 
   const mandatoryCourses = buildMandatoryCourseSelection(context);
-  // Requirement 80: an unavailable offering does not waive a mandatory
-  // current-season course. Keep selection-order rules separate from final
-  // completeness, excluding courses already being repeated in registration.
-  const requiredMandatoryIds = new Set(getMandatoryCourseCandidates(records, context.removals, context.term)
-    .candidates.filter((course) => course.offeredThisTerm && !course.inCurrentRegistration)
-    .map((course) => course.courseId));
+  // Only selectable mandatory repeats offered in this term are required before review.
   for (const course of mandatoryCourses) {
-    if ((course.selectable || requiredMandatoryIds.has(course.courseId)) && !course.inDraft) {
+    if (course.selectable && !course.inDraft) {
       issues.push({ type: "MANDATORY_COURSE_MISSING", message: `${course.code}: the mandatory course must be included before student review.` });
     }
   }
@@ -2165,7 +2120,7 @@ const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
   }
 
   const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm);
-  const { student, term, records, removals, schedule, staff } = context;
+  const { student, term, schedule, staff } = context;
   const selection = courseSelectionSummary(context);
   if (!selection.canAddCourses) throw httpError(409, selection.message);
   await verifyAdvisingDeadline(term._id);
@@ -2175,9 +2130,9 @@ const removeAdvisingDraftCourse = async (viewer, studentId, input) => {
 
   const entry = schedule.entries.find((candidate) => String(candidate.course) === courseId.toLowerCase());
   if (!entry) throw httpError(404, "This course is not in the draft schedule.");
-  const mandatoryCourseIds = new Set(getMandatoryCourseCandidates(records, removals, term)
-    .candidates.map((candidate) => candidate.courseId));
-  if (entry.isMandatory || mandatoryCourseIds.has(courseId.toLowerCase())) {
+  // Requirement 72: use the same term-specific classification as the mandatory
+  // list and draft labels. A stale stored isMandatory flag does not block removal.
+  if (getRequiredMandatoryCourseIds(context).has(courseId.toLowerCase())) {
     throw httpError(409, "Mandatory courses cannot be removed from the draft here.");
   }
 
@@ -2485,6 +2440,7 @@ module.exports = {
   deriveWorkflow,
   createAdvisingDraft: announceAdvisingChange(createAdvisingDraft, "Advising draft created"),
   getEligibleAdvisingCourses,
+  buildEligibleAdvisingCourses,
   getAdvisingCourseSlots,
   assignAdvisingCourseSlots: announceAdvisingChange(assignAdvisingCourseSlots, "Course slots assigned"),
   removeAdvisingCourseSlot: announceAdvisingChange(removeAdvisingCourseSlot, "Course slot removed"),

@@ -29,8 +29,9 @@ const schedule = (status) => ({
   daysOff: ["Tuesday", "Thursday", "Friday", "Saturday"],
 });
 const currentSlot = { courseOffering: OFFERING, groupNumber: 1, day: "MONDAY", startTime: "08:15", endTime: "09:45", room: "H1" };
-const listRow = (status = "PENDING") => ({
+const listRow = (status = "PENDING", assignedAdvisor = { fullName: "Assigned Advisor", email: "advisor@guc.edu.eg" }) => ({
   id: REQUEST_ID, student: { id: "e".repeat(24), studentId: "61-00001", fullName: "Advising One", email: "one@student.guc.edu.eg", major: "CS", currentSemester: 5 },
+  assignedAdvisor,
   course: { id: COURSE, code: "CSEN 501", name: "Databases", creditHours: 4 }, componentType: "LECTURE", currentSlot,
   requestedReplacementSlot: null, preferenceNote: "Prefer Tuesday", status, responseNote: "", submittedAt: "2026-11-01T10:00:00.000Z",
 });
@@ -49,7 +50,8 @@ const comparison = (fullGroupTwo = false) => ({
 const state = {};
 const reset = () => Object.assign(state, {
   scheduleStatus: "READY_FOR_STUDENT_REVIEW", myRequests: [], createMode: "success", createBodies: [],
-  rowStatus: "PENDING", detailsMode: "success", decideMode: "success", decideBodies: [], comparisonCalls: 0, fullGroupTwo: false,
+  rowStatus: "PENDING", assignedAdvisor: { fullName: "Assigned Advisor", email: "advisor@guc.edu.eg" },
+  detailsMode: "success", decideMode: "success", decideBodies: [], comparisonCalls: 0, fullGroupTwo: false,
   decided: null,
 });
 reset();
@@ -84,7 +86,7 @@ try {
     }
     if (pathname === "/api/slot-change-requests") return reply(route, 200, {
       count: 1,
-      requests: [listRow(state.rowStatus)],
+      requests: [listRow(state.rowStatus, state.assignedAdvisor)],
       filterOptions: {
         advisors: [{ id: "advisor-1", fullName: "Advisor One" }],
         courses: [{ id: COURSE, code: "CSEN 501", name: "Databases" }],
@@ -187,6 +189,20 @@ try {
   });
 
   // ---------------- Requirement 46 ----------------
+  await check("staff table shows Advisor column and dd-mm-yyyy Submitted date", async () => {
+    reset();
+    await enter(coordinator, "/advising/slot-change-requests");
+    const table = page.getByRole("table", { name: "Slot-Change Requests" });
+    await table.getByRole("columnheader", { name: "Advisor" }).waitFor();
+    await table.getByRole("columnheader", { name: "Submitted" }).waitFor();
+    await table.getByText("Assigned Advisor").waitFor();
+    await table.getByText("advisor@guc.edu.eg").waitFor();
+    await table.getByText("01-11-2026").waitFor();
+    state.assignedAdvisor = null;
+    await page.reload();
+    await table.getByText("Unassigned").waitFor();
+  });
+
   await check("staff can open the filter panel and combine, clear, and close filters", async () => {
     reset();
     await enter(coordinator, "/advising/slot-change-requests");

@@ -28,6 +28,10 @@ export const decideCoordinatorExtraHoursRequest = (requestId, status, responseNo
   });
 // Requirement 9: load the selected student's summary.
 export const getCoordinatorStudent = (studentId) => api.get(`/api/coordinator/students/${encodeURIComponent(studentId)}`);
+export const assignNormalBachelorProject = (studentId, data) =>
+  api.post(`/api/coordinator/students/${encodeURIComponent(studentId)}/bachelor-project`, data);
+export const removeNormalBachelorProject = (studentId, data) =>
+  api.delete(`/api/coordinator/students/${encodeURIComponent(studentId)}/bachelor-project`, { data });
 // Requirement 10: administrators update only the user's account status.
 export const updateAccountStatus = (userId, accountStatus) => api.patch(`/api/coordinator/users/${userId}/account-status`, { accountStatus });
 // Requirement 11: validate an advisor's email and retrieve the display name.

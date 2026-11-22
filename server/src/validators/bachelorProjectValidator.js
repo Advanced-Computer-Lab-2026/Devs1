@@ -32,6 +32,15 @@ const meetings = Joi.array().items(meeting).min(1).max(5).required();
 const idParams = runValidation(Joi.object({ id: objectId.required() }).required(), "params", "Invalid identifier.");
 
 module.exports = {
+  validateNormalBachelorAssignmentBody: runValidation(Joi.object({
+    academicTerm: objectId.required(),
+    bachelorOffering: objectId.required(),
+    version: Joi.number().integer().min(0).strict().required(),
+  }).required(), "body"),
+  validateNormalBachelorRemovalBody: runValidation(Joi.object({
+    academicTerm: objectId.required(),
+    version: Joi.number().integer().min(1).strict().required(),
+  }).required(), "body"),
   validateBachelorProjectListQuery: runValidation(
     Joi.object({
       major: Joi.string().trim().uppercase().valid(...MAJORS),

@@ -208,6 +208,9 @@ const getStudentDetails = async (studentId) => {
     error.statusCode = 404;
     throw error;
   }
+  if (student.studentType === "NORMAL") {
+    student.bachelorProject = await require("./normalBachelorProjectService").getNormalBachelorProject(studentId);
+  }
   return student;
 };
 

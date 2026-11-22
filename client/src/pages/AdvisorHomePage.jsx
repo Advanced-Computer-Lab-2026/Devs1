@@ -19,11 +19,6 @@ function Arrow() {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>;
 }
 
-function PanelLink({ index }) {
-  const [label, to] = destinations[index];
-  return <Link className="advisor-panel-link" to={to}>{label} page <Arrow /></Link>;
-}
-
 function Metric({ label, value }) {
   return <div className="advisor-metric"><dt>{label}</dt><dd>{value ?? "—"}</dd></div>;
 }
@@ -122,7 +117,6 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
             <Metric label="Waiting on a step" value={students.data?.summary.waitingOnStep} />
           </dl>
           {students.data && <AdvisingWorkload students={students.data.students} />}
-          <PanelLink index={0} />
         </div>
       </section>
 
@@ -142,7 +136,6 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
             <Metric label="Unsubmitted plans" value={plans.data?.students.length} />
             <Metric label="Submitted plans" value={plans.data?.submitted.length} />
           </dl>
-          <PanelLink index={1} />
         </div>
       </section>
 
@@ -153,7 +146,6 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
           <Metric label="Total requests" value={slots.data?.count} />
           {["Pending", "Approved", "Rejected", "Withdrawn"].map((status) => <Metric key={status} label={status} value={requests?.filter((request) => request.status === status.toUpperCase()).length} />)}
         </dl>
-        <PanelLink index={2} />
       </section>
     </div>
   </main>;

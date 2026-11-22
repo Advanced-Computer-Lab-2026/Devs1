@@ -384,7 +384,8 @@ function ScheduleView() {
           studentId={studentId}
         />
       ) : <p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
-      detailsFooter={isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" ? (
+      detailsFooter={isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" &&
+        !schedule.courses?.some((course) => course.kind === "BACHELOR_PROJECT") ? (
         <div className="schedule-swap-footer no-print">
           <nav className="schedule-swap-actions" aria-label="Schedule swap actions">
             {swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (

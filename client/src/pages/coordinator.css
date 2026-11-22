@@ -172,12 +172,23 @@
 .advisor-preview > span { display: grid; gap: 4px; margin-right: auto; }
 .advisor-preview > span span { color: #64736d; font-size: 0.85rem; }
 .student-detail-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.student-detail-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.student-detail-heading > button { flex-shrink: 0; }
 .student-detail-heading p { margin: 5px 0 0; color: #64736d; }
 .student-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 22px 0; }
 .student-detail-grid div { min-width: 0; }
 .student-detail-grid dt { margin-bottom: 5px; color: #64736d; font-size: 0.78rem; }
 .student-detail-grid dd { margin: 0; overflow-wrap: anywhere; color: #26332e; font-size: 0.9rem; }
 .directory-summary { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.normal-bachelor-form { display: grid; gap: 10px; margin-top: 16px; }
+.normal-bachelor-form select {
+  width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; font: inherit;
+}
+.normal-bachelor-form button { justify-self: start; width: auto; margin-top: 0; }
+.normal-bachelor-selection { margin: 14px 0; overflow-wrap: anywhere; }
+.normal-bachelor-selection .detail-value { font-family: inherit; font-size: 15px; font-weight: 600; }
+.normal-bachelor-selection .detail-sub { font-family: inherit; font-size: 13px; }
 .directory-summary span { color: #64736d; font-size: 0.85rem; }
 .coordinator-table-scroll { overflow-x: auto; }
 .coordinator-table { min-width: 1160px; }

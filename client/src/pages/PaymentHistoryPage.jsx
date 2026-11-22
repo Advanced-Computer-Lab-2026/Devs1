@@ -107,7 +107,7 @@ export default function PaymentHistoryPage() {
       headerAction={(
         <div className="pending-work-header-actions">
           <Link className="page-back-button" to="/my/wallet">My wallet</Link>
-          <Link className="page-back-button" to="/my/extra-hours-requests">Request history</Link>
+          <Link className="page-back-button" to="/my/extra-hours-requests/history">Request history</Link>
         </div>
       )}
     >

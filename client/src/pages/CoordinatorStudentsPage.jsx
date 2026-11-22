@@ -15,6 +15,7 @@ import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
 import { operationToast } from "../utils/operationToast";
 import AdvisingSummary from "./AdvisingSummary";
+import NormalBachelorProjectPanel from "./NormalBachelorProjectPanel";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./coordinator.css";
 
@@ -61,6 +62,7 @@ export default function CoordinatorStudentsPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const studentListRequestId = useRef(0);
+  const studentModalRef = useRef(null);
 
   const loadStudents = useCallback(async (showLoading = false) => {
     const requestId = ++studentListRequestId.current;
@@ -119,8 +121,23 @@ export default function CoordinatorStudentsPage() {
   const modalOpen = Boolean(selected);
   useEffect(() => {
     if (!modalOpen) return undefined;
+    const previousFocus = document.activeElement;
+    const dialog = studentModalRef.current;
+    dialog?.querySelector("button")?.focus();
     const handleKeyDown = (event) => {
       if (event.key === "Escape") closeStudentModal();
+      if (event.key !== "Tab" || !dialog) return;
+      const controls = [...dialog.querySelectorAll("button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex='0']")]
+        .filter((element) => element.getClientRects().length);
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first?.focus();
+      }
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -128,6 +145,7 @@ export default function CoordinatorStudentsPage() {
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
     };
   }, [modalOpen, closeStudentModal]);
 
@@ -452,6 +470,7 @@ export default function CoordinatorStudentsPage() {
     <div className="modal-overlay" onClick={closeStudentModal}>
       <section
         className="admin-panel student-detail-panel student-detail-modal"
+        ref={studentModalRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="student-detail-title"
@@ -494,6 +513,14 @@ export default function CoordinatorStudentsPage() {
         {/* Requirement 59: advising summary for Coordinators and Administrators. */}
         {selected.studentType === "ADVISING" ? (
           <AdvisingSummary key={selected.studentId} studentId={selected.studentId} />
+        ) : null}
+        {selected.studentType === "NORMAL" ? (
+          <NormalBachelorProjectPanel key={selected.studentId} studentId={selected.studentId}
+            project={selected.bachelorProject} canManage={isCoordinator} onChanged={async () => {
+              const response = await getCoordinatorStudent(selected.studentId);
+              setSelected((current) => current?.studentId === selected.studentId ? response.data : current);
+              await loadStudents();
+            }} />
         ) : null}
         {isCoordinator && selected.studentType === "ADVISING" ? (
           <form className="advisor-lookup-form" onSubmit={saveAdvisorAssignment}>

@@ -3,6 +3,7 @@ import { addAdvisingBachelorProject, removeAdvisingBachelorProject } from "../ap
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { formatDateTime, seasonLabel, termLabel } from "./advisingFormat";
+import { BachelorEligibility } from "./AdvisingSummary";
 
 // Requirement 60: for an eligible student, an Advisor chooses Winter or Spring.
 // The draft term's season adds the project to this term (open, empty draft
@@ -60,6 +61,10 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
             : eligible ? "Eligible" : "Not eligible"}
         </span>
       </div>
+      {selected ? <div>
+        <p className="detail-label">Eligibility</p>
+        <BachelorEligibility bachelorProject={bachelorProject} />
+      </div> : null}
       {feedback ? (
         <p className={feedback.type === "error" ? "eligible-courses-error" : "admin-hint"}
           role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p>
@@ -82,7 +87,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
                 </p>
               ) : (
                 <p className="admin-hint">
-                  Choose the project offering under Other eligible courses below and add it to the draft.
+                  Choose a published project in the Courses to add panel below and add it to the draft.
                 </p>
               )}
               <p className="section-meta bachelor-companions">

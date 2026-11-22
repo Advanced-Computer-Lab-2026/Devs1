@@ -10,7 +10,7 @@ function BrandMark() {
 
 // Page frame for any signed-in role. Every page gets an explicit back link so
 // navigation never depends on the browser's back button.
-export default function AppPageShell({ eyebrow, title, description, backTo, actions, wide = false, children }) {
+export default function AppPageShell({ eyebrow, title, description, backTo, actions, headerNav, wide = false, showHeading = true, children }) {
   const { user } = useAuth();
   return (
     <main className="home-shell" data-role={user?.role?.toLowerCase()}>
@@ -18,22 +18,25 @@ export default function AppPageShell({ eyebrow, title, description, backTo, acti
         <HistoryBackLink className="page-back-button" to={backTo || "/home"}>
           <span aria-hidden="true">←</span>Back
         </HistoryBackLink>
+        {headerNav}
         <Link className="home-brand" to="/home">
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>
         </Link>
       </header>
       <section className={`admin-content${wide ? " is-wide" : ""}`}>
-        <div className="workspace-heading">
-          <div className="page-heading">
-            <div>
-              <p className="kicker">{eyebrow}</p>
-              <h1 className="admin-title">{title}</h1>
+        {showHeading ? (
+          <div className="workspace-heading">
+            <div className="page-heading">
+              <div>
+                <p className="kicker">{eyebrow}</p>
+                <h1 className="admin-title">{title}</h1>
+              </div>
+              {actions ? <div className="page-heading-actions">{actions}</div> : null}
             </div>
-            {actions ? <div className="page-heading-actions">{actions}</div> : null}
+            {description ? <p className="page-description">{description}</p> : null}
           </div>
-          {description ? <p className="page-description">{description}</p> : null}
-        </div>
+        ) : null}
         {children}
       </section>
     </main>
