@@ -11,6 +11,7 @@ import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import CourseDetailsPanel from "./CourseDetailsPanel";
 import SlotChangeRequestForm from "./SlotChangeRequestForm";
 import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
+import CalendarConnectionPanel from "./CalendarConnectionPanel";
 import "./schedule.css";
 import "./coordinator.css";
 import "./advisorGraduationPlans.css";
@@ -458,6 +459,7 @@ function ScheduleView() {
 
         </aside>
       </div>
+      {isStudent && <CalendarConnectionPanel scheduleStatus={schedule.status} />}
     </ScheduleWorkspace>
   );
 }

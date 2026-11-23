@@ -226,18 +226,44 @@ const disconnectCalendar = async (viewer) => {
   }
   const connection = await acquireConnection(viewer, false);
   try {
+    // Delete only the separate calendar created by this application, before
+    // revocation removes our ability to clean up its synchronized meetings.
+    if (connection.calendarId) {
+      if (connection.calendarId === "primary") throw httpError(409, "The calendar connection needs administrative review before disconnecting.");
+      let accessToken = connection.accessToken && decrypt(connection.accessToken, viewer.id);
+      const refresh = async () => {
+        if (!connection.refreshToken) throw httpError(409, "Reconnect Google Calendar before disconnecting so its schedule events can be removed.");
+        const tokens = await provider.token({ grant_type: "refresh_token", refresh_token: decrypt(connection.refreshToken, viewer.id) });
+        validateTokens(tokens);
+        accessToken = tokens.access_token;
+      };
+      if (!accessToken || !connection.tokenExpiresAt || connection.tokenExpiresAt.getTime() <= Date.now() + 60000) await refresh();
+      const removeCalendar = () => provider.api(accessToken, "DELETE", `/calendars/${encodeURIComponent(connection.calendarId)}`);
+      try { await removeCalendar(); }
+      catch (error) {
+        if (error.providerStatus === 401) {
+          await refresh();
+          try { await removeCalendar(); }
+          catch (retryError) { if (![404, 410].includes(retryError.providerStatus)) throw retryError; }
+        } else if (![404, 410].includes(error.providerStatus)) throw error;
+      }
+      // Persist cleanup before revoking, so a retry never targets a stale calendar.
+      await CalendarConnection.updateOne({ _id: connection._id, syncOwner: connection.syncOwner }, {
+        $unset: { calendarId: 1, lastSynchronizedAt: 1 },
+      }, { runValidators: true });
+    }
     let revoked = true;
     if (connection.refreshToken || connection.accessToken) {
       try { revoked = await provider.revoke(decrypt(connection.refreshToken || connection.accessToken, viewer.id)); }
       catch { revoked = false; }
     }
+    if (!revoked) throw httpError(502, "Schedule events were removed, but Google access could not be revoked. Please retry disconnecting.");
     await CalendarConnection.updateOne({ _id: connection._id, syncOwner: connection.syncOwner }, {
       $set: { status: "DISCONNECTED" }, $inc: { authorizationVersion: 1 },
       $unset: { accessToken: 1, refreshToken: 1, tokenExpiresAt: 1 },
     }, { runValidators: true });
     await CalendarOAuthState.deleteMany({ user: viewer.id });
-    return { message: revoked ? "Google Calendar is disconnected. Existing calendar events were kept."
-      : "Disconnected locally. Remove this app's access in your Google account to finish revoking authorization.", revoked };
+    return { message: "Google Calendar is disconnected. The app-created schedule calendar was removed and access was revoked.", revoked };
   } finally { await releaseConnection(connection); }
 };
 

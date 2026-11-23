@@ -1,3 +1,5 @@
+import ProfileLabel from "../components/ProfileLabel";
+import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -127,7 +129,7 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
           </div>
           <div className="advisor-utilities-notch"><div className="advisor-utilities-cutout"><div className="advisor-utilities">
             <Link className="advisor-bell" to="/notifications" aria-label="My notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>{newNotificationCount > 0 && <span className="notification-count">{Math.min(newNotificationCount, 99)}{newNotificationCount > 99 ? "+" : ""}</span>}</Link>
-            <details className="advisor-profile"><summary aria-label="Open profile menu">{initials}</summary><div className="advisor-profile-menu"><strong>{user?.fullName}</strong><span>{user?.email}</span><small>ADVISOR</small><Link to="/my/profile">My profile <Arrow /></Link><button type="button" onClick={handleLogout} disabled={loggingOut}>{loggingOut ? "Logging out…" : "Log out"}</button></div></details>
+            <details className="advisor-profile"><summary aria-label="Open profile menu">{initials}</summary><div className="advisor-profile-menu"><strong>{user?.fullName}</strong><span>{user?.email}</span><small>ADVISOR</small><Link to="/my/profile"><ProfileLabel /> <Arrow /></Link><button type="button" onClick={handleLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button></div></details>
           </div></div></div>
         </div>
         <div className="advisor-card-body advisor-plans-body">

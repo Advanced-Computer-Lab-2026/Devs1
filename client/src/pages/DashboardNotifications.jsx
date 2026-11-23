@@ -1,3 +1,5 @@
+import ProfileLabel from "../components/ProfileLabel";
+import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyNotifications } from "../api/notificationApi";
@@ -41,8 +43,8 @@ export default function DashboardNotifications({ initials, onLogout, loggingOut,
           <details className="student-home-profile">
             <summary aria-label="Open profile menu">{initials}</summary>
             <div className="student-home-profile-menu">
-              <Link to="/my/profile">My profile</Link>
-              <button type="button" onClick={onLogout} disabled={loggingOut}>{loggingOut ? "Logging out…" : "Log out"}</button>
+              <Link to="/my/profile"><ProfileLabel /></Link>
+              <button type="button" onClick={onLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button>
             </div>
           </details>
         </div>

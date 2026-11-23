@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyProfile } from "../api/profileApi";
-import AppPageShell from "./AppPageShell";
-import CalendarConnectionPanel from "./CalendarConnectionPanel";
 import { BachelorEligibility } from "./AdvisingSummary";
 import "./profile.css";
 
@@ -52,6 +51,9 @@ function ProfileField({ label, value }) {
 }
 
 export default function ProfilePage() {
+  const dialogRef = useRef(null);
+  const navigate = useNavigate();
+  const location = useLocation();
   const [profile, setProfile] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -79,16 +81,36 @@ export default function ProfilePage() {
 
   const student = profile?.student;
 
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return undefined;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  const close = () => {
+    if (location.key !== "default") navigate(-1);
+    else navigate("/home", { replace: true });
+  };
+
   return (
-    <AppPageShell
-      eyebrow="ACCOUNT"
-      title="My profile."
-      description="Your account information and role-specific details."
-      backTo="/home"
-      backLabel="Home"
+    <dialog
+      ref={dialogRef}
+      className="profile-dialog"
+      aria-labelledby="profile-dialog-title"
+      onCancel={(event) => { event.preventDefault(); close(); }}
+      onClick={(event) => { if (event.target === dialogRef.current) close(); }}
     >
-      {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading your profile...</p> : null}
+      <div className="profile-dialog-header">
+        <div>
+          <p className="kicker">ACCOUNT</p>
+          <h1 id="profile-dialog-title">My profile</h1>
+        </div>
+        <button className="profile-dialog-close" type="button" aria-label="Close profile" onClick={close}>×</button>
+      </div>
+      <div className="profile-dialog-content">
+        {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+        {loading ? <p className="admin-hint loading-indicator" role="status">Loading your profile...</p> : null}
 
       {profile ? (
         <>
@@ -131,9 +153,9 @@ export default function ProfilePage() {
               ) : null}
             </section>
           ) : null}
-          {profile.role === "STUDENT" && student && <CalendarConnectionPanel />}
         </>
       ) : null}
-    </AppPageShell>
+      </div>
+    </dialog>
   );
 }

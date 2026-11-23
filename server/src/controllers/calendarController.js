@@ -1,6 +1,8 @@
 const service = require("../services/calendarService");
 const { config } = require("../services/calendarSecurity");
+const { getCurrentActiveAcademicTerm } = require("../services/academicTermService");
 const COOKIE = "devs1_calendar_oauth";
+const GOOGLE_CALENDAR_URL = "https://calendar.google.com/";
 const cookieOptions = () => ({ httpOnly: true, sameSite: "lax", secure: new URL(config().redirectUri).protocol === "https:", path: "/api/calendar/google/callback" });
 const respondError = (res, error) => res.status(error.statusCode || 500).json({
   message: error.statusCode ? error.message : "Unable to complete the calendar operation. Please try again.",
@@ -23,7 +25,19 @@ const callback = async (req, res) => {
     const nonce = cookie ? cookie.slice(COOKIE.length + 1) : "";
     const result = await service.completeCalendarAuthorization(req.validated.query, nonce);
     res.clearCookie(COOKIE, cookieOptions());
-    res.redirect(303, `${config().clientOrigin}/my/profile?calendar=${result}`);
+    if (result === "connected") {
+      // Use the same term as synchronization and Cairo's local teaching date.
+      const term = await getCurrentActiveAcademicTerm();
+      const date = term?.teachingStartDate && new Date(term.teachingStartDate);
+      if (date && Number.isFinite(date.getTime())) {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+          timeZone: "Africa/Cairo", year: "numeric", month: "numeric", day: "numeric",
+        }).formatToParts(date).map((part) => [part.type, part.value]));
+        return res.redirect(303, `${GOOGLE_CALENDAR_URL}calendar/r/week/${parts.year}/${parts.month}/${parts.day}`);
+      }
+      return res.redirect(303, GOOGLE_CALENDAR_URL);
+    }
+    return res.redirect(303, `${config().clientOrigin}/my/schedule?calendar=denied`);
   } catch (error) { respondError(res, error); }
 };
 const synchronize = async (req, res) => {
