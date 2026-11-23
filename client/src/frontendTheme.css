@@ -33,7 +33,7 @@
   --ui-panel-raised: #ffffff;
   --ui-line: rgba(16, 44, 47, .1);
   --ui-text: #142426;
-  --ui-muted: #6f7d7e;
+  --ui-muted: #52656b;
   --ui-soft: #445557;
   /* A slightly deeper version of the accent keeps the baby-blue identity
      while making small labels such as student IDs readable on the light canvas. */
@@ -320,7 +320,7 @@ body:not(:has(.academic-terms-page, .course-catalogue-page)) {
   --panel-raised: #ffffff;
   --line: rgba(16, 44, 47, .1);
   --text: #142426;
-  --muted: #6f7d7e;
+  --muted: var(--ui-muted);
   --soft: #445557;
   --accent-soft: rgba(40, 189, 210, .12);
   color: var(--text);

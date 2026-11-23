@@ -1162,7 +1162,7 @@
   --catalogue-panel-raised: #ffffff;
   --catalogue-line: rgba(16, 44, 47, 0.1);
   --catalogue-text: #142426;
-  --catalogue-muted: #6f7d7e;
+  --catalogue-muted: var(--ui-muted, #52656b);
   --catalogue-soft: #445557;
   --catalogue-accent: #16758b;
   --catalogue-accent-soft: rgba(40, 189, 210, 0.12);

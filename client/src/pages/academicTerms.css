@@ -848,7 +848,7 @@ body {
   --term-panel-raised: #ffffff;
   --term-line: rgba(16, 44, 47, 0.1);
   --term-text: #142426;
-  --term-muted: #6f7d7e;
+  --term-muted: var(--ui-muted, #52656b);
   --term-soft: #445557;
   --term-accent: #16758b;
   --term-accent-soft: rgba(40, 189, 210, 0.12);
