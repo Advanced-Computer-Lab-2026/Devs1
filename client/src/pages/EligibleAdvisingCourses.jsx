@@ -958,7 +958,9 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               ) : null}
               {creditHoursAvailable ? (
                 <dl className="advising-course-picker-totals" aria-label="Credit hour totals">
-                  <div><dt>Selected</dt><dd>{formatHours(creditHours.selected)} / {formatHours(creditHours.allowed)}</dd></div>
+                  <div><dt>Selected</dt><dd>{formatHours(creditHours.selected)}</dd></div>
+                  <div><dt>Allowed</dt><dd>{formatHours(creditHours.allowed)}</dd></div>
+                  <div><dt>Extra</dt><dd>{formatHours(creditHours.extra)}</dd></div>
                   <div><dt>Remaining</dt><dd>{formatHours(creditHours.remaining)}</dd></div>
                 </dl>
               ) : <p className="eligible-courses-error" role="alert">{displayMessage(creditHoursMatch ? creditHours.message : null, CREDIT_HOURS_UNAVAILABLE_MESSAGE)}</p>}
