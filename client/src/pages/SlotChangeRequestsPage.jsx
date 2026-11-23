@@ -5,6 +5,8 @@ import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotCh
 import { useAuth } from "../context/useAuth";
 import SlotComparison from "./SlotComparison";
 import SlotChangeRequestDetails from "./SlotChangeRequestDetails";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
 import "./coordinator.css";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
@@ -32,6 +34,8 @@ export default function SlotChangeRequestsPage() {
 
   const [searchText, setSearchText] = useState(searchParam);
   const [requests, setRequests] = useState([]);
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(requests, JSON.stringify([searchParam, statusParam, advisorParam, courseParam, submissionDateParam]), () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const [filterOptions, setFilterOptions] = useState({
     advisors: [],
     courses: [],
@@ -176,7 +180,7 @@ export default function SlotChangeRequestsPage() {
                 {/* <p>Review and manage student slot-change requests.</p> */}
               </div>
               {error && <p className="feedback feedback-error" role="alert">{error}</p>}
-              <div className="advisor-plans-table-wrap" role="group" aria-label="Slot-change requests table" tabIndex={0} aria-busy={loading}>
+              <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Slot-change requests table" tabIndex={0} aria-busy={loading}>
                 <table className="advisor-plans-table slot-requests-table" aria-labelledby="slot-requests-heading">
                   <thead>
                     <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
@@ -193,7 +197,7 @@ export default function SlotChangeRequestsPage() {
                           )}
                         </td>
                       </tr>
-                    ) : requests.map((request) => (
+                    ) : paging.visibleRows.map((request) => (
                       <tr key={request.id} className={request.id === selectedRequestId ? "is-selected" : undefined} aria-selected={request.id === selectedRequestId}>
                         <td>
                           <strong className="advisor-plans-name">{request.student.fullName}</strong>
@@ -246,6 +250,7 @@ export default function SlotChangeRequestsPage() {
                   </tbody>
                 </table>
               </div>
+              <DirectoryPagination pagination={paging} label="Slot-change request pages" noun="requests" loading={loading} />
             </div>
           </section>
 

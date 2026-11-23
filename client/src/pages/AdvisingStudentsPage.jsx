@@ -6,6 +6,8 @@ import { useAuth } from "../context/useAuth";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 import "./coordinator.css";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
 
 const WAITING_ON_LABELS = {
   ADVISOR: "Advisor",
@@ -98,6 +100,8 @@ export default function AdvisingStudentsPage() {
   const active = readParams(searchParams);
   const hasFilters = Object.keys(active).length > 0;
   const students = result?.students || [];
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(students, queryString, () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const options = result?.filterOptions;
   const me = options?.advisors.find((advisor) => advisor.isMe);
   const academicTerm = result?.academicTerm;
@@ -243,7 +247,7 @@ export default function AdvisingStudentsPage() {
         {students.length === 0 && !message && (
           <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{emptyMessage}</td></tr>
         )}
-        {students.map((student) => {
+        {paging.visibleRows.map((student) => {
           const detailsLink = {
             pathname: `/advising/students/${student.studentId}`,
           };
@@ -359,9 +363,10 @@ export default function AdvisingStudentsPage() {
         </details>
       )}
       {errorMessage}
-      <div className="advisor-plans-table-wrap" role="group" aria-label="Advising students table" tabIndex={0}>
+      <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Advising students table" tabIndex={0}>
         {table}
       </div>
+      <DirectoryPagination pagination={paging} label="Advising student pages" noun="students" loading={loading} />
     </AdvisingDirectoryLayout>
   );
 }

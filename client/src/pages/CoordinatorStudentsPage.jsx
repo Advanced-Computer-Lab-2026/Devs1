@@ -17,6 +17,8 @@ import { operationToast } from "../utils/operationToast";
 import AdvisingSummary from "./AdvisingSummary";
 import NormalBachelorProjectPanel from "./NormalBachelorProjectPanel";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
 import "./coordinator.css";
 
 
@@ -44,6 +46,8 @@ export default function CoordinatorStudentsPage() {
     accountStatus: "",
   });
   const [students, setStudents] = useState([]);
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(students, JSON.stringify(filters), () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const [selected, setSelected] = useState(null);
   const [advisorEmail, setAdvisorEmail] = useState("");
   const [assignmentAdvisorEmail, setAssignmentAdvisorEmail] = useState("");
@@ -686,7 +690,7 @@ export default function CoordinatorStudentsPage() {
         </tr>
       </thead>
       <tbody>
-        {students.map((student) => (
+        {paging.visibleRows.map((student) => (
           <tr key={student.id}>
             <td>
               <span className="cell-primary">{student.fullName}</span>
@@ -807,10 +811,11 @@ export default function CoordinatorStudentsPage() {
       >
         {feedback}
         {loading || students.length === 0 ? emptyState : (
-          <div className="advisor-plans-table-wrap" role="group" aria-label="Student directory table" tabIndex={0}>
+          <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Student directory table" tabIndex={0}>
             {table}
           </div>
         )}
+        <DirectoryPagination pagination={paging} label="Student directory pages" noun="students" loading={loading} />
       </AdvisingDirectoryLayout>
       {studentModal}
     </>
