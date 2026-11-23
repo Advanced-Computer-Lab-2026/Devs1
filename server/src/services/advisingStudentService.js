@@ -1850,8 +1850,18 @@ const addDraftCourse = async (viewer, studentId, input, { mandatory }) => {
     scheduleType: "ADVISING", status: "DRAFT", version,
   }, { $set: { entries, registeredCreditHours: total, lastUpdatedBy: staff._id }, $inc: { version: 1 } },
   { new: true, runValidators: true, ...(session ? { session } : {}) });
+  // Requirements 71 and 76: when the groups are chosen together with the course,
+  // the addition and the group assignment (clash, capacity and seat checks of
+  // assignAdvisingCourseSlots) commit in one transaction; any failure keeps the
+  // course out of the draft.
+  const slotInput = {};
+  for (const { field } of SLOT_COMPONENTS) {
+    if (input[field] != null) slotInput[field] = input[field];
+  }
+  const withGroups = Object.keys(slotInput).length > 0;
   let updated;
-  if (mandatory || sourceRequestId) {
+  let slotResult = null;
+  if (mandatory || sourceRequestId || withGroups) {
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
@@ -1884,13 +1894,19 @@ const addDraftCourse = async (viewer, studentId, input, { mandatory }) => {
         }
         updated = await saveSelection(session);
         if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
+        slotResult = withGroups
+          ? await applyCourseSlotAssignment(viewer, studentId, course.courseId,
+            { academicTerm, version: updated.version, ...slotInput }, session)
+          : null;
       });
     } finally { await session.endSession(); }
   } else updated = await saveSelection();
   if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before adding a course.");
   return {
     course: { courseId: course.courseId, code: course.code, name: course.name },
-    draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
+    draft: slotResult?.draft ||
+      { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
+    ...(slotResult ? { assignment: slotResult.assignment, slotMessage: slotResult.message } : {}),
   };
 };
 
@@ -1913,118 +1929,151 @@ const assignAdvisingCourseSlots = async (viewer, studentId, courseId, input = {}
   let result;
   try {
     await session.withTransaction(async () => {
-      const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm, session);
-      const { student, term, schedule, staff } = context;
-      const selection = courseSelectionSummary(context);
-      if (!schedule || schedule.scheduleType !== "ADVISING") throw httpError(404, "The advising draft was not found.");
-      if (!selection.canAddCourses) throw httpError(409, selection.message);
-      if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload the eligible courses before changing course slots.");
-      const courseKey = courseId.toLowerCase();
-      const index = schedule.entries.findIndex((entry) => String(entry.course) === courseKey);
-      if (index < 0) throw httpError(404, "This course is not in the draft schedule.");
-      const currentEntry = schedule.entries[index];
-      const offering = context.offerings.find((candidate) => String(candidate._id) === String(currentEntry.courseOffering));
-      if (!offering?.course || String(offering.course._id) !== courseKey ||
-          String(offering.academicTerm) !== String(term._id) || offering.publicationStatus !== "PUBLISHED") {
-        throw httpError(409, "The selected course offering is no longer published for this academic term.");
-      }
-      const warnings = buildCurriculumWarnings(offering.course, offering.groups, offering.eligibleGroups);
-      if (warnings.length) throw httpError(409, `${offering.course.code} has an inconsistent offering. ${warnings.join(" ")}`);
-
-      const nextEntry = { ...currentEntry };
-      for (const { field } of SLOT_COMPONENTS) {
-        if (!Object.hasOwn(input, field)) continue;
-        nextEntry[field] = input[field] == null ? undefined : Number(input[field]);
-      }
-      const rowsByType = new Map();
-      for (const component of SLOT_COMPONENTS) {
-        const hours = Number(offering.course[`${component.type.toLowerCase()}Hours`] || 0);
-        const number = nextEntry[component.field];
-        if (!(hours > 0)) {
-          if (number != null) throw httpError(400, `${offering.course.code} has no ${component.type.toLowerCase()} hours, so that group must be empty.`);
-          rowsByType.set(component.type, []);
-          continue;
-        }
-        if (!Number.isInteger(Number(number)) || Number(number) < 1 || Number(number) > 999) {
-          throw httpError(400, `${offering.course.code} requires a valid ${component.type.toLowerCase()} group.`);
-        }
-        const rows = rowsForGroup(offering, student.major, component.type, number);
-        const expectedRows = Math.ceil(hours / 2);
-        if (!rows.length || rows.length < expectedRows) {
-          throw httpError(409, `${offering.course.code} ${component.type.toLowerCase()} group ${number} does not contain all required meetings.`);
-        }
-        rowsByType.set(component.type, rows);
-      }
-      const candidateMeetings = [...rowsByType.values()].flat();
-      for (let first = 0; first < candidateMeetings.length; first += 1) {
-        const left = candidateMeetings[first];
-        const leftStart = timeToMinutes(left.startTime);
-        const leftEnd = timeToMinutes(left.endTime);
-        if (leftStart === null || leftEnd === null) throw httpError(409, `${offering.course.code} has a selected slot with invalid times.`);
-        for (const right of candidateMeetings.slice(first + 1)) {
-          if (String(left._id) === String(right._id) || String(left.day).toUpperCase() !== String(right.day).toUpperCase()) continue;
-          const rightStart = timeToMinutes(right.startTime);
-          const rightEnd = timeToMinutes(right.endTime);
-          if (rightStart === null || rightEnd === null) throw httpError(409, `${offering.course.code} has a selected slot with invalid times.`);
-          if (overlaps({ start: leftStart, end: leftEnd }, { start: rightStart, end: rightEnd })) {
-            throw httpError(409, `${offering.course.code} selected groups overlap on ${left.day}.`);
-          }
-        }
-      }
-
-      const entries = schedule.entries.map((entry, entryIndex) => entryIndex === index ? nextEntry : entry);
-      const proposedSchedule = { ...schedule, entries };
-      const scheduleForClashCheck = proposedSchedule.bachelorProject?.offering &&
-          !bachelorProjectTakenInTerm(proposedSchedule, term)
-        ? { ...proposedSchedule, bachelorProject: { ...proposedSchedule.bachelorProject, offering: undefined } }
-        : proposedSchedule;
-      const clashes = (await findValidationIssues(scheduleForClashCheck, student, session))
-        .filter((issue) => issue.type === "CLASH");
-      if (clashes.length) throw httpError(409, clashes.map((issue) => issue.message).join(" "));
-
-      for (const component of SLOT_COMPONENTS) {
-        const before = currentEntry[component.field] == null ? null : Number(currentEntry[component.field]);
-        const after = nextEntry[component.field] == null ? null : Number(nextEntry[component.field]);
-        if (before === after || after === null) continue;
-        for (const row of rowsByType.get(component.type) || []) {
-          const reserved = await updateGroupSeatCount({ offeringId: offering._id, row, session, delta: 1 });
-          if (!reserved) throw httpError(409, `The selected ${component.type.toLowerCase()} group is now full. Reload the available slots and try another group.`);
-        }
-      }
-      for (const component of SLOT_COMPONENTS) {
-        const before = currentEntry[component.field] == null ? null : Number(currentEntry[component.field]);
-        const after = nextEntry[component.field] == null ? null : Number(nextEntry[component.field]);
-        if (before === null || before === after) continue;
-        for (const row of rowsForGroup(offering, student.major, component.type, before)) {
-          await updateGroupSeatCount({ offeringId: offering._id, row, session, delta: -1 });
-        }
-      }
-
-      await new Schedule({ ...schedule, entries, version: version + 1, lastUpdatedBy: staff._id }).validate();
-      const updated = await Schedule.findOneAndUpdate({
-        _id: schedule._id, student: student._id, academicTerm: term._id,
-        scheduleType: "ADVISING", status: "DRAFT", version,
-      }, {
-        $set: { entries, lastUpdatedBy: staff._id },
-        $inc: { version: 1 },
-      }, { new: true, runValidators: true, session });
-      if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before changing course slots.");
-      result = {
-        course: { courseId: courseKey, code: offering.course.code, name: offering.course.name },
-        assignment: {
-          lectureGroupNumber: updated.entries[index].lectureGroupNumber ?? null,
-          tutorialGroupNumber: updated.entries[index].tutorialGroupNumber ?? null,
-          labGroupNumber: updated.entries[index].labGroupNumber ?? null,
-        },
-        draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
-        message: SLOT_COMPONENTS.some(({ field }) => currentEntry[field] != null)
-          ? "Course slot assignment updated successfully."
-          : "Course slots assigned successfully.",
-      };
+      result = await applyCourseSlotAssignment(viewer, studentId, courseId, input, session);
     });
   } finally {
     await session.endSession();
   }
+  return result;
+};
+
+// Requirements 76 and 77: the slot rules used by assignAdvisingCourseSlots. It
+// runs inside the caller's transaction so a course addition and its group
+// assignment (Requirement 71 + 76) can commit or roll back together.
+const applyCourseSlotAssignment = async (viewer, studentId, courseId, input, session) => {
+  const { academicTerm, version } = input;
+  let result;
+  const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm, session);
+  const { student, term, schedule, staff } = context;
+  const selection = courseSelectionSummary(context);
+  if (!schedule || schedule.scheduleType !== "ADVISING") throw httpError(404, "The advising draft was not found.");
+  if (!selection.canAddCourses) throw httpError(409, selection.message);
+  if (schedule.version !== version) throw httpError(409, "The draft has changed. Reload the eligible courses before changing course slots.");
+  const courseKey = courseId.toLowerCase();
+  const index = schedule.entries.findIndex((entry) => String(entry.course) === courseKey);
+  if (index < 0) throw httpError(404, "This course is not in the draft schedule.");
+  const currentEntry = schedule.entries[index];
+  const offering = context.offerings.find((candidate) => String(candidate._id) === String(currentEntry.courseOffering));
+  if (!offering?.course || String(offering.course._id) !== courseKey ||
+      String(offering.academicTerm) !== String(term._id) || offering.publicationStatus !== "PUBLISHED") {
+    throw httpError(409, "The selected course offering is no longer published for this academic term.");
+  }
+  const warnings = buildCurriculumWarnings(offering.course, offering.groups, offering.eligibleGroups);
+  if (warnings.length) throw httpError(409, `${offering.course.code} has an inconsistent offering. ${warnings.join(" ")}`);
+
+  const nextEntry = { ...currentEntry };
+  for (const { field } of SLOT_COMPONENTS) {
+    if (!Object.hasOwn(input, field)) continue;
+    nextEntry[field] = input[field] == null ? undefined : Number(input[field]);
+  }
+  const rowsByType = new Map();
+  for (const component of SLOT_COMPONENTS) {
+    const hours = Number(offering.course[`${component.type.toLowerCase()}Hours`] || 0);
+    const number = nextEntry[component.field];
+    if (!(hours > 0)) {
+      if (number != null) throw httpError(400, `${offering.course.code} has no ${component.type.toLowerCase()} hours, so that group must be empty.`);
+      rowsByType.set(component.type, []);
+      continue;
+    }
+    if (!Number.isInteger(Number(number)) || Number(number) < 1 || Number(number) > 999) {
+      throw httpError(400, `${offering.course.code} requires a valid ${component.type.toLowerCase()} group.`);
+    }
+    const rows = rowsForGroup(offering, student.major, component.type, number);
+    const expectedRows = Math.ceil(hours / 2);
+    if (!rows.length || rows.length < expectedRows) {
+      throw httpError(409, `${offering.course.code} ${component.type.toLowerCase()} group ${number} does not contain all required meetings.`);
+    }
+    rowsByType.set(component.type, rows);
+  }
+  // Requirements 75-77: a tutorial group attends one lecture group (its
+  // lectureGroupNumber) and a lab group follows its tutorial group, or the
+  // lecture group when the course has no tutorials. Same pairing as standard
+  // schedule templates (standardScheduleValidator).
+  const lectureNumber = nextEntry.lectureGroupNumber == null ? null : Number(nextEntry.lectureGroupNumber);
+  const tutorialNumber = nextEntry.tutorialGroupNumber == null ? null : Number(nextEntry.tutorialGroupNumber);
+  const labNumber = nextEntry.labGroupNumber == null ? null : Number(nextEntry.labGroupNumber);
+  if (tutorialNumber !== null && lectureNumber !== null) {
+    const mismatched = (rowsByType.get("TUTORIAL") || []).find((row) => Number(row.lectureGroupNumber) !== lectureNumber);
+    if (mismatched) {
+      throw httpError(409, `${offering.course.code} tutorial group ${tutorialNumber} belongs to lecture group ${mismatched.lectureGroupNumber}, not lecture group ${lectureNumber}. Choose a tutorial of the selected lecture.`);
+    }
+  }
+  if (labNumber !== null) {
+    if (tutorialNumber !== null && labNumber !== tutorialNumber) {
+      throw httpError(409, `${offering.course.code} lab group ${labNumber} does not match tutorial group ${tutorialNumber}. Choose the lab of the selected tutorial.`);
+    }
+    if (tutorialNumber === null && lectureNumber !== null && labNumber !== lectureNumber &&
+        rowsForGroup(offering, student.major, "LAB", lectureNumber).length) {
+      throw httpError(409, `${offering.course.code} lab group ${labNumber} does not match lecture group ${lectureNumber}. Choose the lab of the selected lecture.`);
+    }
+  }
+
+  const candidateMeetings = [...rowsByType.values()].flat();
+  for (let first = 0; first < candidateMeetings.length; first += 1) {
+    const left = candidateMeetings[first];
+    const leftStart = timeToMinutes(left.startTime);
+    const leftEnd = timeToMinutes(left.endTime);
+    if (leftStart === null || leftEnd === null) throw httpError(409, `${offering.course.code} has a selected slot with invalid times.`);
+    for (const right of candidateMeetings.slice(first + 1)) {
+      if (String(left._id) === String(right._id) || String(left.day).toUpperCase() !== String(right.day).toUpperCase()) continue;
+      const rightStart = timeToMinutes(right.startTime);
+      const rightEnd = timeToMinutes(right.endTime);
+      if (rightStart === null || rightEnd === null) throw httpError(409, `${offering.course.code} has a selected slot with invalid times.`);
+      if (overlaps({ start: leftStart, end: leftEnd }, { start: rightStart, end: rightEnd })) {
+        throw httpError(409, `${offering.course.code} selected groups overlap on ${left.day}.`);
+      }
+    }
+  }
+
+  const entries = schedule.entries.map((entry, entryIndex) => entryIndex === index ? nextEntry : entry);
+  const proposedSchedule = { ...schedule, entries };
+  const scheduleForClashCheck = proposedSchedule.bachelorProject?.offering &&
+      !bachelorProjectTakenInTerm(proposedSchedule, term)
+    ? { ...proposedSchedule, bachelorProject: { ...proposedSchedule.bachelorProject, offering: undefined } }
+    : proposedSchedule;
+  const clashes = (await findValidationIssues(scheduleForClashCheck, student, session))
+    .filter((issue) => issue.type === "CLASH");
+  if (clashes.length) throw httpError(409, clashes.map((issue) => issue.message).join(" "));
+
+  for (const component of SLOT_COMPONENTS) {
+    const before = currentEntry[component.field] == null ? null : Number(currentEntry[component.field]);
+    const after = nextEntry[component.field] == null ? null : Number(nextEntry[component.field]);
+    if (before === after || after === null) continue;
+    for (const row of rowsByType.get(component.type) || []) {
+      const reserved = await updateGroupSeatCount({ offeringId: offering._id, row, session, delta: 1 });
+      if (!reserved) throw httpError(409, `The selected ${component.type.toLowerCase()} group is now full. Reload the available slots and try another group.`);
+    }
+  }
+  for (const component of SLOT_COMPONENTS) {
+    const before = currentEntry[component.field] == null ? null : Number(currentEntry[component.field]);
+    const after = nextEntry[component.field] == null ? null : Number(nextEntry[component.field]);
+    if (before === null || before === after) continue;
+    for (const row of rowsForGroup(offering, student.major, component.type, before)) {
+      await updateGroupSeatCount({ offeringId: offering._id, row, session, delta: -1 });
+    }
+  }
+
+  await new Schedule({ ...schedule, entries, version: version + 1, lastUpdatedBy: staff._id }).validate();
+  const updated = await Schedule.findOneAndUpdate({
+    _id: schedule._id, student: student._id, academicTerm: term._id,
+    scheduleType: "ADVISING", status: "DRAFT", version,
+  }, {
+    $set: { entries, lastUpdatedBy: staff._id },
+    $inc: { version: 1 },
+  }, { new: true, runValidators: true, session });
+  if (!updated) throw httpError(409, "The draft has changed. Reload the eligible courses before changing course slots.");
+  result = {
+    course: { courseId: courseKey, code: offering.course.code, name: offering.course.name },
+    assignment: {
+      lectureGroupNumber: updated.entries[index].lectureGroupNumber ?? null,
+      tutorialGroupNumber: updated.entries[index].tutorialGroupNumber ?? null,
+      labGroupNumber: updated.entries[index].labGroupNumber ?? null,
+    },
+    draft: { ...courseSelectionSummary({ ...context, schedule: updated }).draft, registeredCreditHours: updated.registeredCreditHours },
+    message: SLOT_COMPONENTS.some(({ field }) => currentEntry[field] != null)
+      ? "Course slot assignment updated successfully."
+      : "Course slots assigned successfully.",
+  };
   return result;
 };
 

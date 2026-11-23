@@ -30,15 +30,16 @@ export const saveAdvisingCourseSlots = (studentId, academicTerm, courseId, versi
   );
 
 // Requirement 71: the draft version protects against concurrent course edits.
-export const addAdvisingDraftCourse = (studentId, academicTerm, courseOffering, version) =>
+// Requirement 76: optional groups are saved together with the course (or not at all).
+export const addAdvisingDraftCourse = (studentId, academicTerm, courseOffering, version, groups = {}) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/courses`, {
-    academicTerm, courseOffering, version,
+    academicTerm, courseOffering, version, ...groups,
   });
 
 // Requirement 63: mandatory courses are selected like requirement 71 courses.
-export const addAdvisingDraftMandatoryCourse = (studentId, academicTerm, courseOffering, version) =>
+export const addAdvisingDraftMandatoryCourse = (studentId, academicTerm, courseOffering, version, groups = {}) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/mandatory-courses`, {
-    academicTerm, courseOffering, version,
+    academicTerm, courseOffering, version, ...groups,
   });
 
 // Requirement 64: the Advisor and request status are set by the server.
