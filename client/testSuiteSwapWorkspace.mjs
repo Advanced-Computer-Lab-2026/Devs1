@@ -373,8 +373,8 @@ try {
       await dropdown.press('Escape');
     }
     await page.getByRole('link', { name: 'View swap requests', exact: true }).click();
-    await page.getByRole('heading', { name: 'Open requests you can complete', exact: true }).waitFor();
-    assert.equal(await page.getByRole('table').count(), 1);
+    await page.getByRole('heading', { name: 'Open requests', exact: true }).waitFor();
+    assert.equal(await page.getByRole('table').count(), 2);
     assert.equal(await page.getByRole('link', { name: 'My schedule', exact: true }).getAttribute('href'), '/my/schedule');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.argv.includes('--screenshots') && [1440, 390].includes(width)) await page.screenshot({ path: `../.tmp-swap-history-${width}.png` });
@@ -386,14 +386,16 @@ try {
   await page.getByText(/You already have an open request/).waitFor();
   assert.equal(submissions, 1);
   await page.getByRole('link', { name: 'View swap requests', exact: true }).click();
+  await page.locator('tr[data-request-id="mine"]').click();
   await page.getByRole('button', { name: 'Withdraw request', exact: true }).click();
-  await page.getByText('WITHDRAWN', { exact: true }).waitFor();
+  await page.getByText('Withdrawn', { exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Withdraw request', exact: true }).count(), 0);
   conflict = true;
-  await page.getByRole('button', { name: 'Complete swap into Lecture 2 · Tutorial 2', exact: true }).click();
+  await page.locator('tr[data-request-id="incoming"]').click();
+  await page.getByRole('button', { name: 'Swap into Lecture 2 · Tutorial 2', exact: true }).click();
   await page.getByText('Swap no longer available', { exact: true }).waitFor();
   conflict = false;
-  await page.getByRole('button', { name: 'Complete swap into Lecture 2 · Tutorial 2', exact: true }).click();
+  await page.getByRole('button', { name: 'Swap into Lecture 2 · Tutorial 2', exact: true }).click();
   await page.getByText('Swap completed', { exact: true }).waitFor();
   await page.getByText('No open requests currently match your lecture, term, and registered courses.', { exact: true }).waitFor();
   console.log('PASS submission payload, active request prevention, withdrawal, completion and conflict feedback');
@@ -404,7 +406,7 @@ try {
       if (mode === 'error') await page.getByRole('alert').waitFor();
       else if (mode === 'loading') {
         await page.getByRole('status').filter({ hasText: /Loading/ }).waitFor();
-        await page.getByRole('heading', { name: path === 'swap-groups' ? 'My Current Schedule' : 'Open requests you can complete', exact: true }).waitFor();
+        await page.getByRole('heading', { name: path === 'swap-groups' ? 'My Current Schedule' : 'Open requests', exact: true }).waitFor();
       } else await page.getByText(path === 'swap-groups' ? 'No Eligible Lectures' : 'You have not submitted or completed any whole-schedule swap requests.', { exact: true }).waitFor();
     }
   }

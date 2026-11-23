@@ -21,7 +21,7 @@ export function SwapDialogCloseButton({ onClose }) {
   </button>;
 }
 
-export default function SwapDialog({ title, subtitle, caption, large = false, headerless = false, courseDetails = false, sourceElement, onClose, children }) {
+export default function SwapDialog({ title, subtitle, caption, large = false, headerless = false, courseDetails = false, className = "", sourceElement, onClose, children }) {
   const dialogRef = useRef(null);
   const animationRef = useRef(null);
   const closingRef = useRef(false);
@@ -79,7 +79,7 @@ export default function SwapDialog({ title, subtitle, caption, large = false, he
 
   return (
     <DialogCloseContext.Provider value={closeDialog}>
-    <dialog ref={dialogRef} className={`swap-workspace schedule-workspace schedule-student-dashboard swap-dialog${large ? " is-expanded" : ""}${headerless ? " is-headerless" : ""}${courseDetails ? " is-course-details" : ""}`}
+    <dialog ref={dialogRef} className={`swap-workspace schedule-workspace schedule-student-dashboard swap-dialog${large ? " is-expanded" : ""}${headerless ? " is-headerless" : ""}${courseDetails ? " is-course-details" : ""} ${className}`}
       aria-labelledby={headerless ? undefined : headingId} aria-label={headerless ? title : undefined} onCancel={(event) => { event.preventDefault(); closeDialog(); }}
       onClick={(event) => { if (event.target === event.currentTarget) {
         const bounds = event.currentTarget.getBoundingClientRect();

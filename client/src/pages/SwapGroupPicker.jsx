@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 
-export default function SwapGroupPicker({ options, value, onChange }) {
+export default function SwapGroupPicker({ options, value, onChange, label = "Preview group", listLabel = "Destination groups" }) {
   const listId = useId();
   const root = useRef(null);
   const optionRefs = useRef([]);
@@ -59,7 +59,7 @@ export default function SwapGroupPicker({ options, value, onChange }) {
 
   return (
     <div className={`swap-group-picker${open ? " is-open" : ""}`} ref={root}>
-      <button className="swap-group-trigger" type="button" role="combobox" aria-label="Preview group"
+      <button className="swap-group-trigger" type="button" role="combobox" aria-label={label}
         aria-haspopup="listbox" aria-expanded={open} aria-controls={listId}
         aria-activedescendant={open ? `${listId}-${active}` : undefined}
         onKeyDown={handleKeyDown} onClick={() => { setActiveIndex(selectedIndex); setOpen(!open); }}>
@@ -68,7 +68,7 @@ export default function SwapGroupPicker({ options, value, onChange }) {
           <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      {open && <div className="swap-group-menu directory-scrollbar" id={listId} role="listbox" aria-label="Destination groups">
+      {open && <div className="swap-group-menu directory-scrollbar" id={listId} role="listbox" aria-label={listLabel}>
         {options.map((option, index) => <div className={`swap-group-option${index === active ? " is-active" : ""}`}
           key={option.value} id={`${listId}-${index}`} role="option" aria-selected={option.value === value}
           ref={(element) => { optionRefs.current[index] = element; }}
