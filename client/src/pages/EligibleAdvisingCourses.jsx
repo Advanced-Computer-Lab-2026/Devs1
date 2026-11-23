@@ -183,7 +183,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
               <tr key={group.id}>
                 <td>{SLOT_TYPE_LABELS[group.type] || group.type}{group.frequency === "BIWEEKLY" ? " (biweekly)" : ""}</td>
                 <td>{group.groupNumber}{selected ? <span className="cell-secondary">Assigned</span> : null}</td>
-                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "?"}</td>
+                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "-"}</td>
                 <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
                 <td>{formatTime(group.startTime)} – {formatTime(group.endTime)}</td>
                 <td>{group.room}</td>
@@ -958,7 +958,9 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               ) : null}
               {creditHoursAvailable ? (
                 <dl className="advising-course-picker-totals" aria-label="Credit hour totals">
-                  <div><dt>Selected</dt><dd>{formatHours(creditHours.selected)} / {formatHours(creditHours.allowed)}</dd></div>
+                  <div><dt>Selected</dt><dd>{formatHours(creditHours.selected)}</dd></div>
+                  <div><dt>Allowed</dt><dd>{formatHours(creditHours.allowed)}</dd></div>
+                  <div><dt>Extra</dt><dd>{formatHours(creditHours.extra)}</dd></div>
                   <div><dt>Remaining</dt><dd>{formatHours(creditHours.remaining)}</dd></div>
                 </dl>
               ) : <p className="eligible-courses-error" role="alert">{displayMessage(creditHoursMatch ? creditHours.message : null, CREDIT_HOURS_UNAVAILABLE_MESSAGE)}</p>}
