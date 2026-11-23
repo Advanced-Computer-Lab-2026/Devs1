@@ -183,7 +183,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
               <tr key={group.id}>
                 <td>{SLOT_TYPE_LABELS[group.type] || group.type}{group.frequency === "BIWEEKLY" ? " (biweekly)" : ""}</td>
                 <td>{group.groupNumber}{selected ? <span className="cell-secondary">Assigned</span> : null}</td>
-                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "?"}</td>
+                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "-"}</td>
                 <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
                 <td>{formatTime(group.startTime)} – {formatTime(group.endTime)}</td>
                 <td>{group.room}</td>
