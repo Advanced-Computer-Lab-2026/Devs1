@@ -35,6 +35,7 @@ const updateStandardScheduleTemplate = async (req, res) => {
     if (!error.statusCode) console.error("Update template error:", error);
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to update standard schedule template.",
+      ...(error.assignedStudentsCount !== undefined ? { assignedStudentsCount: error.assignedStudentsCount } : {}),
     });
   }
 };

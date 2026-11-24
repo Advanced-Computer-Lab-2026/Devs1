@@ -32,6 +32,9 @@ const templateListQuery = Joi.object({
 
 module.exports = {
   validateTemplateBody: runValidation(templateBody, "body"),
+  validateTemplateUpdateBody: runValidation(templateBody.keys({
+    confirmAssignedSchedules: Joi.boolean().strict(),
+  }), "body"),
   validateTemplateListQuery: runValidation(templateListQuery, "query"),
   validateTemplateParams: runValidation(
     Joi.object({ templateId: objectId.required() }).required(),

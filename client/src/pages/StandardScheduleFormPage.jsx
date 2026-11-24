@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
@@ -58,6 +58,8 @@ export default function StandardScheduleFormPage() {
   const isEditing = Boolean(templateId);
   const navigate = useNavigate();
 
+  const confirmationDialog = useRef(null);
+  const [originalCohort, setOriginalCohort] = useState(null);
   const [terms, setTerms] = useState([]);
   const [form, setForm] = useState(initialForm);
   const [selectedCourses, setSelectedCourses] = useState([]);
@@ -94,6 +96,7 @@ export default function StandardScheduleFormPage() {
             groupNumber: storedGroup || 1,
             publicationStatus: template.publicationStatus || "DRAFT",
           });
+          setOriginalCohort({ major: template.major, semester: Number(template.semester) });
           setAssignedStudentsCount(templateResponse.data.assignedStudentsCount || 0);
           setSelectedCourses(mapTemplateEntries(template.courses || []));
         } else {
@@ -278,8 +281,9 @@ export default function StandardScheduleFormPage() {
     setFeedback(null);
   };
 
-  const submit = async (event) => {
-    event.preventDefault();
+  const submit = async (event, confirmed = false) => {
+    event?.preventDefault();
+    if (submitting) return;
     if (loadingOfferings || !offeringsReady) {
       setFeedback({ type: "error", text: "Wait for the eligible course offerings to finish loading, then save again." });
       return;
@@ -293,12 +297,17 @@ export default function StandardScheduleFormPage() {
       return;
     }
 
+    if (isEditing && assignedStudentsCount > 0 && !confirmed) {
+      confirmationDialog.current.showModal();
+      return;
+    }
+    confirmationDialog.current?.close();
     setSubmitting(true);
     setFeedback(null);
     try {
       const payload = buildTemplatePayload(form, resolvedSelectedCourses);
       if (isEditing) {
-        await updateStandardSchedule(templateId, payload);
+        await updateStandardSchedule(templateId, { ...payload, confirmAssignedSchedules: confirmed });
       } else {
         await createStandardSchedule(payload);
       }
@@ -308,6 +317,9 @@ export default function StandardScheduleFormPage() {
       });
       navigate("/coordinator/standard-schedules");
     } catch (error) {
+      if (error.response?.data?.assignedStudentsCount !== undefined) {
+        setAssignedStudentsCount(error.response.data.assignedStudentsCount);
+      }
       setFeedback({ type: "error", text: errorText(error, "Unable to save standard schedule template.") });
     } finally {
       setSubmitting(false);
@@ -342,11 +354,33 @@ export default function StandardScheduleFormPage() {
         <div className="admin-panel" style={{ marginBottom: 18, borderLeft: "4px solid #ffc107" }}>
           <strong>Assigned to {assignedStudentsCount} student(s).</strong>
           <p className="admin-hint" style={{ marginBottom: 0 }}>
-            The academic term, cohort, publication status, selected offerings, and group numbers are locked while these schedules exist. The title may still be changed.
+            Changes will update the assigned student schedules. Their academic major and semester will remain unchanged. The academic term and publication status cannot change while students are assigned.
           </p>
         </div>
       ) : null}
 
+      <dialog ref={confirmationDialog} className="template-update-dialog" aria-labelledby="template-update-title" aria-describedby="template-update-description"
+        onKeyDown={(event) => {
+          if (event.key !== "Tab") return;
+          const buttons = [...event.currentTarget.querySelectorAll("button:not(:disabled)")];
+          const target = event.shiftKey ? buttons.at(-1) : buttons[0];
+          if (document.activeElement === (event.shiftKey ? buttons[0] : buttons.at(-1))) {
+            event.preventDefault();
+            target?.focus();
+          }
+        }}>
+        <h2 id="template-update-title">Update assigned schedules?</h2>
+        <p id="template-update-description">
+          This will update schedules for {assignedStudentsCount} assigned students.
+          {originalCohort && (originalCohort.major !== form.major || originalCohort.semester !== Number(form.semester))
+            ? " Some students may remain assigned to a template whose new major or semester does not match their own."
+            : " Their academic major and semester will remain unchanged."}
+        </p>
+        <div className="template-update-actions">
+          <button type="button" className="secondary-button" autoFocus onClick={() => confirmationDialog.current.close()}>Cancel</button>
+          <button type="button" className="primary-button" disabled={submitting} onClick={() => submit(null, true)}>Update schedules</button>
+        </div>
+      </dialog>
       <form className="standard-schedule-form" onSubmit={submit}>
         <section className="admin-panel" style={{ marginBottom: 20 }}>
           <h2 style={{ fontSize: "1.1rem", margin: "0 0 16px" }}>Template scope</h2>
@@ -358,17 +392,17 @@ export default function StandardScheduleFormPage() {
               </select>
             </label>
             <label className="admin-field" style={{ display: "grid", gap: 6 }}>Major *
-              <select name="major" value={form.major} onChange={changeField} required disabled={assignedStudentsCount > 0}>
+              <select name="major" value={form.major} onChange={changeField} required>
                 {MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}
               </select>
             </label>
             <label className="admin-field" style={{ display: "grid", gap: 6 }}>Semester *
-              <select name="semester" value={form.semester} onChange={changeField} required disabled={assignedStudentsCount > 0}>
+              <select name="semester" value={form.semester} onChange={changeField} required>
                 {Array.from({ length: 10 }, (_, index) => index + 1).map((semester) => <option key={semester} value={semester}>Semester {semester}</option>)}
               </select>
             </label>
             <label className="admin-field" style={{ display: "grid", gap: 6 }}>Study group *
-              <input type="number" name="groupNumber" min="1" max="999" value={form.groupNumber} onChange={changeField} required disabled={assignedStudentsCount > 0} />
+              <input type="number" name="groupNumber" min="1" max="999" value={form.groupNumber} onChange={changeField} required />
               <span className="admin-hint">Lecture group numbers are fixed to this study group.</span>
             </label>
             <label className="admin-field" style={{ display: "grid", gap: 6 }}>Publication status *

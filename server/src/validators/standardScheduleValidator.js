@@ -41,7 +41,7 @@ const templateIdentityKey = (data) => {
   });
 };
 
-const validateStandardScheduleTemplateData = async (data, excludeTemplateId = null) => {
+const validateStandardScheduleTemplateData = async (data, excludeTemplateId = null, session = null) => {
   const academicTermId = data.academicTerm;
   const major = String(data.major || "").trim().toUpperCase();
   const semester = Number(data.semester);
@@ -69,7 +69,7 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     throw httpError(400, "A published standard schedule template must contain at least one course offering.");
   }
 
-  const term = await AcademicTerm.findById(academicTermId);
+  const term = await AcademicTerm.findById(academicTermId).session(session);
   if (!term) throw httpError(404, "Academic term not found.");
 
   const scopeQuery = {
@@ -98,7 +98,7 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     }
     seenOfferingIds.add(canonicalOfferingId);
 
-    const offering = await CourseOffering.findById(offeringId);
+    const offering = await CourseOffering.findById(offeringId).session(session);
     if (!offering) throw httpError(404, `${prefix}: offering ${offeringId} was not found.`);
 
     // Catalogue course is derived only from the selected offering. It remains
@@ -107,7 +107,7 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     if (!courseId || !mongoose.Types.ObjectId.isValid(courseId)) {
       throw httpError(400, `${prefix}: the offering is not linked to a valid catalogue course.`);
     }
-    const course = await Course.findById(courseId);
+    const course = await Course.findById(courseId).session(session);
     if (!course) throw httpError(404, `${prefix}: its linked catalogue course was not found.`);
 
     if (offering.publicationStatus !== "PUBLISHED") {
@@ -277,7 +277,7 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
     ...(excludeTemplateId && mongoose.Types.ObjectId.isValid(excludeTemplateId)
       ? { _id: { $ne: new mongoose.Types.ObjectId(excludeTemplateId) } }
       : {}),
-  }).select("+templateIdentityKey academicTerm major semester groupNumber courses").lean();
+  }).select("+templateIdentityKey academicTerm major semester groupNumber courses").session(session).lean();
   const duplicate = candidates.find((candidate) =>
     candidate.templateIdentityKey === validated.templateIdentityKey ||
     templateIdentityKey(candidate) === validated.templateIdentityKey
