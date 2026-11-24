@@ -1985,29 +1985,6 @@ const applyCourseSlotAssignment = async (viewer, studentId, courseId, input, ses
     }
     rowsByType.set(component.type, rows);
   }
-  // Requirements 75-77: a tutorial group attends one lecture group (its
-  // lectureGroupNumber) and a lab group follows its tutorial group, or the
-  // lecture group when the course has no tutorials. Same pairing as standard
-  // schedule templates (standardScheduleValidator).
-  const lectureNumber = nextEntry.lectureGroupNumber == null ? null : Number(nextEntry.lectureGroupNumber);
-  const tutorialNumber = nextEntry.tutorialGroupNumber == null ? null : Number(nextEntry.tutorialGroupNumber);
-  const labNumber = nextEntry.labGroupNumber == null ? null : Number(nextEntry.labGroupNumber);
-  if (tutorialNumber !== null && lectureNumber !== null) {
-    const mismatched = (rowsByType.get("TUTORIAL") || []).find((row) => Number(row.lectureGroupNumber) !== lectureNumber);
-    if (mismatched) {
-      throw httpError(409, `${offering.course.code} tutorial group ${tutorialNumber} belongs to lecture group ${mismatched.lectureGroupNumber}, not lecture group ${lectureNumber}. Choose a tutorial of the selected lecture.`);
-    }
-  }
-  if (labNumber !== null) {
-    if (tutorialNumber !== null && labNumber !== tutorialNumber) {
-      throw httpError(409, `${offering.course.code} lab group ${labNumber} does not match tutorial group ${tutorialNumber}. Choose the lab of the selected tutorial.`);
-    }
-    if (tutorialNumber === null && lectureNumber !== null && labNumber !== lectureNumber &&
-        rowsForGroup(offering, student.major, "LAB", lectureNumber).length) {
-      throw httpError(409, `${offering.course.code} lab group ${labNumber} does not match lecture group ${lectureNumber}. Choose the lab of the selected lecture.`);
-    }
-  }
-
   const candidateMeetings = [...rowsByType.values()].flat();
   for (let first = 0; first < candidateMeetings.length; first += 1) {
     const left = candidateMeetings[first];

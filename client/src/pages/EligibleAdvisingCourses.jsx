@@ -101,30 +101,9 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
     { type: "TUTORIAL", field: "tutorialGroupNumber", label: "Tutorial", hours: Number(courseInfo.tutorialHours || 0) },
     { type: "LAB", field: "labGroupNumber", label: "Lab", hours: Number(courseInfo.labHours || 0) },
   ].filter((component) => component.hours > 0);
-  // Requirements 75-77: tutorials belong to a lecture group and labs follow
-  // their tutorial (or the lecture when the course has no tutorials), as in
-  // the offering and standard schedule templates. Choose the lecture first.
-  const hasComponent = (type) => components.some((component) => component.type === type);
-  const lectureChoice = selection.lectureGroupNumber === "" ? null : Number(selection.lectureGroupNumber);
-  const tutorialChoice = selection.tutorialGroupNumber === "" ? null : Number(selection.tutorialGroupNumber);
-  const labsOfNumber = (number) => groups.some((item) => item.type === "LAB" && Number(item.groupNumber) === number);
-  const belongsToSelection = (group) => {
-    if (group.type === "TUTORIAL" && hasComponent("LECTURE")) return Number(group.lectureGroupNumber) === lectureChoice;
-    if (group.type === "LAB" && hasComponent("TUTORIAL")) return Number(group.groupNumber) === tutorialChoice;
-    if (group.type === "LAB" && hasComponent("LECTURE") && lectureChoice !== null && labsOfNumber(lectureChoice)) {
-      return Number(group.groupNumber) === lectureChoice;
-    }
-    return true;
-  };
-  const waitingFor = (type) => {
-    if (type === "TUTORIAL" && hasComponent("LECTURE") && lectureChoice === null) return "Select a lecture group first";
-    if (type === "LAB" && hasComponent("TUTORIAL") && tutorialChoice === null) return "Select a tutorial group first";
-    if (type === "LAB" && !hasComponent("TUTORIAL") && hasComponent("LECTURE") && lectureChoice === null) return "Select a lecture group first";
-    return "";
-  };
   const optionsFor = (type) => {
     const byNumber = new Map();
-    for (const group of groups.filter((item) => item.type === type && belongsToSelection(item))) {
+    for (const group of groups.filter((item) => item.type === type)) {
       const current = byNumber.get(group.groupNumber);
       if (!current) byNumber.set(group.groupNumber, { groupNumber: group.groupNumber, remainingCapacity: group.remainingCapacity });
       else current.remainingCapacity = Math.min(current.remainingCapacity, group.remainingCapacity);
@@ -144,35 +123,19 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
             <div className="advising-slot-assignment-fields">
               {components.map((component) => {
                 const options = optionsFor(component.type);
-                const waiting = waitingFor(component.type);
                 return (
                   <label key={component.field}>
                     <span>{component.label} group</span>
-                    <select value={selection[component.field] ?? ""} disabled={Boolean(waiting)}
+                    <select value={selection[component.field] ?? ""}
                       onChange={(event) => {
-                        const value = event.target.value ? Number(event.target.value) : "";
-                        const nextSelection = { ...selection, [component.field]: value };
-                        // A new lecture clears its dependent tutorial and lab; a new
-                        // tutorial clears its lab. The matching lab is then chosen
-                        // automatically when it is the only one with free seats.
-                        if (component.type === "LECTURE") {
-                          if (hasComponent("TUTORIAL")) nextSelection.tutorialGroupNumber = "";
-                          if (hasComponent("LAB")) nextSelection.labGroupNumber = "";
-                        }
-                        if (component.type === "TUTORIAL" && hasComponent("LAB")) nextSelection.labGroupNumber = "";
-                        const labDependsOnThis = hasComponent("LAB") && value !== "" &&
-                          ((component.type === "TUTORIAL") || (component.type === "LECTURE" && !hasComponent("TUTORIAL")));
-                        if (labDependsOnThis) {
-                          const labs = [...new Set(groups.filter((item) => item.type === "LAB" && Number(item.groupNumber) === value)
-                            .map((item) => Number(item.groupNumber)))];
-                          const labFull = groups.some((item) => item.type === "LAB" && Number(item.groupNumber) === value &&
-                            Number(item.remainingCapacity) <= 0 && Number(assignment.labGroupNumber) !== value);
-                          if (labs.length === 1 && !labFull) nextSelection.labGroupNumber = labs[0];
-                        }
+                        const nextSelection = {
+                          ...selection,
+                          [component.field]: event.target.value ? Number(event.target.value) : "",
+                        };
                         setSelection(nextSelection);
                         onSelectionChange?.(course, nextSelection);
                       }}>
-                      <option value="">{waiting || "Select a group"}</option>
+                      <option value="">Select a group</option>
                       {options.map((option) => {
                         const isCurrent = Number(selection[component.field]) === option.groupNumber;
                         const isFull = option.remainingCapacity <= 0 && !isCurrent;
