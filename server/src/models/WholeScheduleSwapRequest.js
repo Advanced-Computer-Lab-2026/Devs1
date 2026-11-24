@@ -14,6 +14,7 @@ const scheduleSnapshotEntrySchema = new mongoose.Schema(
       ref: "CourseOffering",
       required: true,
     },
+    groupMajor: { type: String, enum: ["CS", "DMET"] },
     lectureGroupNumber: { type: Number },
     tutorialGroupNumber: { type: Number },
     labGroupNumber: { type: Number },
@@ -162,6 +163,8 @@ const wholeScheduleSwapRequestSchema = new mongoose.Schema(
     completedAt: Date,
     withdrawnAt: Date,
     expiredAt: Date,
+    // Unlike deadline expiry, a template edit cannot be reversed by extending the deadline.
+    invalidatedAt: Date,
   },
   {
     timestamps: true,

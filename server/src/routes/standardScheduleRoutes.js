@@ -10,6 +10,7 @@ const {
 } = require("../controllers/standardScheduleController");
 const {
   validateTemplateBody,
+  validateTemplateUpdateBody,
   validateTemplateListQuery,
   validateTemplateParams,
 } = require("../validators/standardScheduleApiValidator");
@@ -45,7 +46,7 @@ router.put(
   "/:templateId",
   requireRole("COORDINATOR"),
   validateTemplateParams,
-  validateTemplateBody,
+  validateTemplateUpdateBody,
   updateStandardScheduleTemplate
 );
 

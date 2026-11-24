@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { createServer } from 'vite';
+import { chromium } from 'playwright';
+
+export async function runUi({ apiPort, token, templateId }) {
+  const root = fileURLToPath(new URL('.', import.meta.url));
+  const output = path.resolve(root, '../.cache/template-updates');
+  await mkdir(output, { recursive: true });
+  const vite = await createServer({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  let browser;
+  try {
+    await vite.listen();
+    browser = await chromium.launch({ channel: 'msedge', headless: true });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await context.addInitScript(({ token }) => {
+      localStorage.setItem('gucToken', token);
+      localStorage.setItem('gucUser', JSON.stringify({ role: 'COORDINATOR', fullName: 'Main Coordinator' }));
+    }, { token });
+    await context.route('http://localhost:5000/**', async route => {
+      const url = new URL(route.request().url());
+      const response = await route.fetch({ url: `http://127.0.0.1:${apiPort}${url.pathname}${url.search}` });
+      await route.fulfill({ response });
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const web = `http://127.0.0.1:${vite.httpServer.address().port}`;
+    await page.goto(`${web}/coordinator/standard-schedules/${templateId}/edit`);
+    const save = page.getByRole('button', { name: 'Save changes', exact: true });
+    await save.waitFor();
+    assert.equal(await page.locator('select[name=major]').isDisabled(), false);
+    assert.equal(await page.locator('select[name=semester]').isDisabled(), false);
+    assert.equal(await page.locator('select[name=academicTerm]').isDisabled(), true);
+    await page.locator('select[name=major]').selectOption('DMET');
+    await page.locator('select[name=semester]').selectOption('7');
+    await page.waitForFunction(() => !document.querySelector('button[type="submit"]').disabled);
+    await save.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(), /new major or semester does not match their own/);
+    assert.equal(await dialog.getByRole('button', { name: 'Cancel', exact: true }).evaluate(el => el === document.activeElement), true);
+    await page.screenshot({ path: path.join(output, 'confirmation-desktop.png'), fullPage: true });
+    await page.keyboard.press('Escape');
+    assert.equal(await dialog.isVisible(), false);
+    assert.equal(await save.evaluate(el => el === document.activeElement), true);
+    await save.click();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    assert.equal(await page.locator('select[name=major]').inputValue(), 'DMET');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await save.click();
+    await page.screenshot({ path: path.join(output, 'confirmation-mobile.png'), fullPage: true });
+    const box = await dialog.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await dialog.evaluate(el => el.contains(document.activeElement)), true);
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.locator('input[name=groupNumber]').fill('3');
+    await page.waitForFunction(() => !document.querySelector('button[type="submit"]').disabled);
+    await save.click();
+    const rejected = page.waitForResponse(res => res.request().method() === 'PUT' && res.url().includes(`/api/standard-schedules/${templateId}`));
+    await dialog.getByRole('button', { name: 'Update schedules', exact: true }).click();
+    assert.equal((await rejected).status(), 409);
+    await page.getByRole('alert').filter({ hasText: /is full/ }).waitFor();
+    assert.equal(await page.locator('select[name=major]').inputValue(), 'DMET');
+    await page.locator('input[name=groupNumber]').fill('2');
+    await page.waitForFunction(() => !document.querySelector('button[type="submit"]').disabled);
+    await save.click();
+    const updated = page.waitForResponse(res => res.request().method() === 'PUT' && res.url().includes(`/api/standard-schedules/${templateId}`));
+    await dialog.getByRole('button', { name: 'Update schedules', exact: true }).click();
+    assert.equal((await updated).status(), 200);
+    await page.waitForURL('**/coordinator/standard-schedules');
+    await page.goto(`${web}/coordinator/standard-schedules/${templateId}/edit`);
+    await save.waitFor();
+    assert.equal(await page.locator('select[name=major]').inputValue(), 'DMET');
+    assert.deepEqual(errors, []);
+    console.log('PASS UI real API: cohort edit, confirmation text, cancel/Escape, focus, mobile layout, capacity error recovery, save and persistence');
+  } finally { await browser?.close(); await vite.close(); }
+}

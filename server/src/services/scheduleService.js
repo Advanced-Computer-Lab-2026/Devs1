@@ -255,7 +255,9 @@ const buildWeeklySchedule = async (schedule) => {
   )
     .select("major")
     .lean();
-  const scheduleMajor = scheduleStudent?.major;
+  const assignedTemplate = schedule.standardScheduleTemplate
+    ? await StandardScheduleTemplate.findById(schedule.standardScheduleTemplate).select("major").lean() : null;
+  const scheduleMajor = assignedTemplate?.major || scheduleStudent?.major;
   // Requirements 31 and 61: advising badges follow the same live academic
   // classification as the advising course panel; standard schedules keep
   // their stored flag.
@@ -309,7 +311,7 @@ const buildWeeklySchedule = async (schedule) => {
     if (entry.lectureGroupNumber && groupsByType.LECTURE) {
       const lectureGroups = groupsByType.LECTURE.filter(
         (g) =>
-          groupBelongsToMajor(g, scheduleMajor) &&
+          groupBelongsToMajor(g, entry.groupMajor || scheduleMajor) &&
           Number(g.groupNumber) === Number(entry.lectureGroupNumber)
       );
       lectureGroups.forEach((lectureGroup) => {
@@ -336,7 +338,7 @@ const buildWeeklySchedule = async (schedule) => {
     if (entry.tutorialGroupNumber && groupsByType.TUTORIAL) {
       const tutorialGroups = groupsByType.TUTORIAL.filter(
         (g) =>
-          groupBelongsToMajor(g, scheduleMajor) &&
+          groupBelongsToMajor(g, entry.groupMajor || scheduleMajor) &&
           Number(g.groupNumber) === Number(entry.tutorialGroupNumber) &&
           (schedule.scheduleType === "ADVISING" || g.lectureGroupNumber === undefined ||
             Number(g.lectureGroupNumber) === Number(entry.lectureGroupNumber))
@@ -364,7 +366,7 @@ const buildWeeklySchedule = async (schedule) => {
     if (entry.labGroupNumber && groupsByType.LAB) {
       const labGroups = groupsByType.LAB.filter(
         (g) =>
-          groupBelongsToMajor(g, scheduleMajor) &&
+          groupBelongsToMajor(g, entry.groupMajor || scheduleMajor) &&
           Number(g.groupNumber) === Number(entry.labGroupNumber)
       );
       labGroups.forEach((labGroup) => {
@@ -624,6 +626,10 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
     throw httpError(404, "No offering found for this course in the current academic term.");
   }
 
+  const assignedTemplate = schedule.standardScheduleTemplate
+    ? await StandardScheduleTemplate.findById(schedule.standardScheduleTemplate).select("major").lean() : null;
+  const scheduleMajor = assignedTemplate?.major || student.major;
+
   // Build groups data based on assigned group numbers
   const groupsByType = {};
   courseOffering.groups.forEach((group) => {
@@ -651,7 +657,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
   if (scheduleEntry.lectureGroupNumber && groupsByType.LECTURE) {
     const lectureGroups = groupsByType.LECTURE.filter(
       (g) =>
-        groupBelongsToMajor(g, student.major) &&
+        groupBelongsToMajor(g, scheduleMajor) &&
         Number(g.groupNumber) === Number(scheduleEntry.lectureGroupNumber)
     );
     lectureGroups.forEach((lectureGroup) => {
@@ -676,7 +682,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
   if (scheduleEntry.tutorialGroupNumber && groupsByType.TUTORIAL) {
     const tutorialGroups = groupsByType.TUTORIAL.filter(
       (g) =>
-        groupBelongsToMajor(g, student.major) &&
+        groupBelongsToMajor(g, scheduleMajor) &&
         Number(g.groupNumber) === Number(scheduleEntry.tutorialGroupNumber) &&
         (schedule.scheduleType === "ADVISING" || g.lectureGroupNumber === undefined ||
           Number(g.lectureGroupNumber) === Number(scheduleEntry.lectureGroupNumber))
@@ -702,7 +708,7 @@ const getStudentCourseDetails = async (viewer, courseId, studentId) => {
   if (scheduleEntry.labGroupNumber && groupsByType.LAB) {
     const labGroups = groupsByType.LAB.filter(
       (g) =>
-        groupBelongsToMajor(g, student.major) &&
+        groupBelongsToMajor(g, scheduleMajor) &&
         Number(g.groupNumber) === Number(scheduleEntry.labGroupNumber)
     );
     labGroups.forEach((labGroup) => {
@@ -835,8 +841,8 @@ const getEligibleSwapGroups = async (viewer, studentId) => {
   // Find all published standard schedule templates for same term/major/semester
   const allTemplates = await StandardScheduleTemplate.find({
     academicTerm: currentTerm._id,
-    major: student.major,
-    semester: student.currentSemester,
+    major: currentTemplate.major,
+    semester: currentTemplate.semester,
     publicationStatus: "PUBLISHED",
   }).lean();
 
@@ -1171,7 +1177,7 @@ const syncSwapRequestDeadlineStatuses = async (term, requester = null) => {
     return;
   }
 
-  const expired = await WholeScheduleSwapRequest.find({ ...scope, status: "EXPIRED" })
+  const expired = await WholeScheduleSwapRequest.find({ ...scope, status: "EXPIRED", invalidatedAt: { $exists: false } })
     .sort({ submittedAt: -1, _id: -1 })
     .select("_id requester")
     .lean();
@@ -1186,7 +1192,7 @@ const syncSwapRequestDeadlineStatuses = async (term, requester = null) => {
     const studentId = String(request.requester);
     if (activeRequesters.has(studentId)) continue;
     const revived = await WholeScheduleSwapRequest.updateOne(
-      { _id: request._id, status: "EXPIRED" },
+      { _id: request._id, status: "EXPIRED", invalidatedAt: { $exists: false } },
       { $set: { status: "OPEN" }, $unset: { expiredAt: "" } },
       { runValidators: true }
     );
@@ -1210,8 +1216,7 @@ const getProcessedStandardSwapContext = async (student, term, session) => {
   );
   if (
     !template || template.publicationStatus !== "PUBLISHED" ||
-    String(template.academicTerm) !== String(term._id) ||
-    template.major !== student.major || Number(template.semester) !== Number(student.currentSemester)
+    String(template.academicTerm) !== String(term._id)
   ) return null;
 
   const scheduleCourseIds = schedule.entries.map((entry) => String(entry.course));
@@ -1242,6 +1247,9 @@ const buildSwapScheduleView = async (context) => {
 };
 
 const snapshotScheduleEntries = async (schedule, session = null) => {
+  const template = schedule.standardScheduleTemplate
+    ? await withSession(StandardScheduleTemplate.findById(schedule.standardScheduleTemplate).select("major").lean(), session) : null;
+  const groupMajor = schedule.groupMajor || template?.major;
   const ids = [...new Set(schedule.entries.map((entry) => String(entry.course)))];
   const courses = await withSession(
     Course.find({ _id: { $in: ids } }).select("code name").lean(),
@@ -1255,6 +1263,7 @@ const snapshotScheduleEntries = async (schedule, session = null) => {
       course: entry.course,
       courseCode: course.code,
       courseName: course.name,
+      groupMajor,
       courseOffering: entry.courseOffering,
       lectureGroupNumber: entry.lectureGroupNumber,
       tutorialGroupNumber: entry.tutorialGroupNumber,
@@ -1352,7 +1361,7 @@ const createSwapRequest = async (viewer, data) => {
       compatibleTemplates: selectedEligibleTemplates.find((group) =>
         String(group.templateId) === String(template._id)
       )?.compatibleTemplateIds || [template._id],
-      entries: await snapshotScheduleEntries({ entries: template.courses }),
+      entries: await snapshotScheduleEntries({ entries: template.courses, groupMajor: template.major }),
       status: "OPEN",
     });
   }
@@ -1460,7 +1469,8 @@ const completeSwapRequest = async (viewer, requestId) => {
         String(request.currentTemplate) !== String(requesterContext.template._id) ||
         Number(request.currentGroupNumber) !== requesterContext.groupNumber
       ) throw httpError(409, "The requester's current schedule changed after the request was submitted.");
-      if (!scheduleEntriesMatchSnapshot(request.currentScheduleSnapshot, requesterContext.schedule.entries)) {
+      if (!scheduleEntriesMatchSnapshot(request.currentScheduleSnapshot, requesterContext.schedule.entries) ||
+          request.currentScheduleSnapshot.some((entry) => entry.groupMajor && entry.groupMajor !== requesterContext.template.major)) {
         throw httpError(409, "The requester's course or component assignments changed after the request was submitted.");
       }
       if (!sameCourseCodeSet(requesterContext.courseCodes, completingContext.courseCodes)) {
@@ -1476,6 +1486,11 @@ const completeSwapRequest = async (viewer, requestId) => {
       });
       if (request.desiredScheduleSnapshots.length && !matchingDestinationOption) {
         throw httpError(403, "Your exact lecture, tutorial and lab schedule was not selected for this request.");
+      }
+      if (matchingDestinationOption && (matchingDestinationOption.status !== "OPEN" ||
+          !scheduleEntriesMatchSnapshot(matchingDestinationOption.entries, completingContext.schedule.entries) ||
+          matchingDestinationOption.entries.some((entry) => entry.groupMajor && entry.groupMajor !== completingContext.template.major))) {
+        throw httpError(409, "The selected destination schedule changed. Submit a new swap request.");
       }
       if (!request.desiredScheduleSnapshots.length && !request.desiredGroupNumbers.includes(completingContext.groupNumber)) {
         throw httpError(403, "Your current group is not one of this requester's desired groups.");
@@ -1529,7 +1544,7 @@ const completeSwapRequest = async (viewer, requestId) => {
         destinationOptions = await Promise.all(matching.map(async (template) => ({
           groupNumber: getTemplateLectureGroupNumber(template),
           template: template._id,
-          entries: await snapshotScheduleEntries({ entries: template.courses }, session),
+          entries: await snapshotScheduleEntries({ entries: template.courses, groupMajor: template.major }, session),
           status: "OPEN",
         })));
       }
@@ -1793,7 +1808,7 @@ const buildDesiredScheduleViews = async (request, student, term) => {
   return Promise.all(matching.map(async (template) => snapshotScheduleView({
     request,
     student,
-    entries: await snapshotScheduleEntries({ entries: template.courses }),
+    entries: await snapshotScheduleEntries({ entries: template.courses, groupMajor: template.major }),
     groupNumber: getTemplateLectureGroupNumber(template),
     template: template._id,
   })));

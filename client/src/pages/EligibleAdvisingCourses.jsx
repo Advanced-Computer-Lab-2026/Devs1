@@ -183,7 +183,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
               <tr key={group.id}>
                 <td>{SLOT_TYPE_LABELS[group.type] || group.type}{group.frequency === "BIWEEKLY" ? " (biweekly)" : ""}</td>
                 <td>{group.groupNumber}{selected ? <span className="cell-secondary">Assigned</span> : null}</td>
-                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "?"}</td>
+                <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "-"}</td>
                 <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
                 <td>{formatTime(group.startTime)} – {formatTime(group.endTime)}</td>
                 <td>{group.room}</td>
@@ -462,7 +462,13 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     setAdditionFeedback(null);
     try {
       const addCourse = mandatory ? addAdvisingDraftMandatoryCourse : addAdvisingDraftCourse;
-      const response = await addCourse(studentId, selectedTermId, course.courseOfferingId, selection.draft.version);
+      // Requirement 76: the chosen groups are sent with the course so the server
+      // saves both together; a clash or full group leaves the draft unchanged.
+      const selectedGroups = courseGroupSelections[course.courseOfferingId] || {};
+      const groupPayload = Object.fromEntries(["lectureGroupNumber", "tutorialGroupNumber", "labGroupNumber"]
+        .filter((field) => selectedGroups[field] !== "" && selectedGroups[field] != null)
+        .map((field) => [field, Number(selectedGroups[field])]));
+      const response = await addCourse(studentId, selectedTermId, course.courseOfferingId, selection.draft.version, groupPayload);
       setCoursesState((current) => {
         // A concurrent removal decision may already have refreshed the panel,
         // or that refresh may have failed. Preserve a newer result or error.
@@ -491,42 +497,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       });
       setCoursesRetry((retry) => retry + 1);
       let text = response.data.message;
-      const selectedGroups = courseGroupSelections[course.courseOfferingId] || {};
-      const groupPayload = {
-        lectureGroupNumber: selectedGroups.lectureGroupNumber || null,
-        tutorialGroupNumber: selectedGroups.tutorialGroupNumber || null,
-        labGroupNumber: selectedGroups.labGroupNumber || null,
-      };
-      if (Object.values(groupPayload).some((groupNumber) => groupNumber != null)) {
-        try {
-          const slotResponse = await saveAdvisingCourseSlots(
-            studentId,
-            selectedTermId,
-            course.courseId,
-            response.data.draft.version,
-            groupPayload
-          );
-          text += ` ${slotResponse.data.message}`;
-          setCourseGroupSelections((current) => {
-            const next = { ...current };
-            delete next[course.courseOfferingId];
-            return next;
-          });
-        } catch (error) {
-          setAdditionFeedback({ academicTermId: selectedTermId, type: "error",
-            text: `${course.name} was added to the draft, but its groups could not be assigned. ${getApiErrorMessage(error, "Use Assign groups to finish selecting its timetable slots.")}` });
-          setCourseGroupSelections((current) => {
-            const next = { ...current };
-            delete next[course.courseOfferingId];
-            return next;
-          });
-          setCoursesRetry((retry) => retry + 1);
-          try { if (onCourseAdded) await onCourseAdded(); } catch { /* Keep the saved draft visible with recovery guidance. */ }
-          if (error.response?.status === 409) setCoursesRetry((retry) => retry + 1);
-          return;
-        }
-        setCoursesRetry((retry) => retry + 1);
-      }
+      if (response.data.slotMessage) text += ` ${response.data.slotMessage}`;
       setCourseGroupSelections((current) => {
         const next = { ...current };
         delete next[course.courseOfferingId];
@@ -958,7 +929,9 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               ) : null}
               {creditHoursAvailable ? (
                 <dl className="advising-course-picker-totals" aria-label="Credit hour totals">
-                  <div><dt>Selected</dt><dd>{formatHours(creditHours.selected)} / {formatHours(creditHours.allowed)}</dd></div>
+                  <div><dt>Selected</dt><dd>{formatHours(creditHours.selected)}</dd></div>
+                  <div><dt>Allowed</dt><dd>{formatHours(creditHours.allowed)}</dd></div>
+                  <div><dt>Extra</dt><dd>{formatHours(creditHours.extra)}</dd></div>
                   <div><dt>Remaining</dt><dd>{formatHours(creditHours.remaining)}</dd></div>
                 </dl>
               ) : <p className="eligible-courses-error" role="alert">{displayMessage(creditHoursMatch ? creditHours.message : null, CREDIT_HOURS_UNAVAILABLE_MESSAGE)}</p>}
