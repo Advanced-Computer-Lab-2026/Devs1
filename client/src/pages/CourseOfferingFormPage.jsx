@@ -2,6 +2,7 @@ import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
+import { findOfferingFieldErrors } from "./courseOfferingFormValidation";
 import { listAcademicTerms, listCatalogueCourses } from "../api/catalogueApi";
 import {
   COURSE_OFFERING_REQUEST_TIMEOUT_MS,
@@ -728,6 +729,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       toMinutes(group.endTime) <= toMinutes(group.startTime)
   );
   const submitErrors = [
+    ...findOfferingFieldErrors(form, selectedCourse, terms),
     ...invalidTimeRanges.map(
       (group) =>
         `${groupLabel(group)} must end after it starts (${group.day} ${formatTime(group.startTime)}-${formatTime(group.endTime)}).`
@@ -1045,6 +1047,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (saving || submitErrors.length > 0) return;
     const invalidFieldErrors = getInvalidFieldErrors(event.currentTarget);
     if (invalidFieldErrors.length > 0) {
       setFeedbackType("error");
@@ -1585,7 +1588,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
         {submitErrors.length > 0 ? (
           <div className="feedback feedback-error" role="alert" id="offering-save-errors">
-            <strong>Course offering cannot be saved yet:</strong>
+            <strong>Complete all required fields and slots, and resolve the validation issues below to enable {isEdit ? "Save" : "Create"}.</strong>
             <ul>
               {submitErrors.map((error, index) => (
                 <li key={`${index}-${error}`}>{error}</li>
@@ -1597,7 +1600,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         <button
           className={`primary-button${saving ? " loading-button" : ""}`}
           type="submit"
-          disabled={saving}
+          disabled={saving || submitErrors.length > 0}
           aria-describedby={submitErrors.length > 0 ? "offering-save-errors" : undefined}
         >
           {saving

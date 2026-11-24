@@ -926,3 +926,13 @@
 .import-sample-btn:hover {
   background: #eef1f7;
 }
+.offering-form > .primary-button:disabled {
+  background: #e2e5e6;
+  border-color: #d2d8da;
+  color: #52656b;
+  opacity: 1;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.offering-form > .primary-button:disabled span { color: inherit; }
