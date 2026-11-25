@@ -563,6 +563,7 @@ const buildAdvisingSummary = async ({ student, records, row }) => {
     workflow: row.workflow,
     schedule: row.schedule,
     bachelorProject: {
+      status: bachelor.status,
       eligible: bachelor.eligible,
       reasons: bachelor.reasons,
       failedCourses: bachelor.failedCourses,

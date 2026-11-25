@@ -97,6 +97,34 @@ const check = async (label, run) => { await run(); console.log(`PASS ${label}`);
       }
       assert.equal((await details(normal.student, admin)).eligible, true);
     });
+    await check("Normal semester 9+ students have completed the project and cannot be assigned another", async () => {
+      for (const currentSemester of [9, 10]) {
+        // Completion follows semester progression even without transcript records.
+        const completed = await normalStudent({ currentSemester }, false);
+        const summary = await details(completed.student);
+        assert.equal(summary.status, "DONE");
+        assert.equal(summary.eligible, false);
+        assert.ok(summary.seasonOptions.every((option) => option.status === "DONE" && !option.canAdd && !option.canRemove));
+        const profile = await api("get", "/api/profile/me", completed.viewer);
+        assert.equal(profile.status, 200);
+        assert.equal(profile.body.student.bachelorProject.status, "DONE");
+        const assignment = await api("post", endpoint(completed.student), coordinator, body(published));
+        assert.equal(assignment.status, 409);
+        assert.match(assignment.body.message, /already completed/i);
+        assert.equal(await Schedule.countDocuments({ student: completed.student._id }), 0);
+        assert.equal((await BachelorOffering.findById(published._id)).assignedStudent, null);
+        await Student.deleteOne({ _id: completed.student._id });
+        await User.deleteOne({ _id: completed.user._id });
+      }
+      const eighthSemester = await normalStudent({ currentSemester: 8 });
+      assert.equal((await details(eighthSemester.student)).status, "ELIGIBLE");
+      await AcademicRecord.deleteMany({ student: eighthSemester.student._id });
+      await Student.deleteOne({ _id: eighthSemester.student._id });
+      await User.deleteOne({ _id: eighthSemester.user._id });
+      const { evaluateBachelorEligibility } = require("../../src/services/bachelorProjectService");
+      assert.equal(evaluateBachelorEligibility({ student: { studentType: "ADVISING", currentSemester: 9 },
+        records: [], catalogue: [] }).status, "NOT_ELIGIBLE");
+    });
     await check("Authentication and coordinator-only writes reject advisors, administrators and students", async () => {
       for (const actor of [null, advisor, admin, normal.viewer]) {
         const expected = actor ? 403 : 401;
@@ -437,7 +465,7 @@ const check = async (label, run) => { await run(); console.log(`PASS ${label}`);
       await assignNormalStudent(coordinator, seasonal.student.studentId, String(courseTemplate._id));
       await runBachelorDetailsUi({ baseUrl: `http://127.0.0.1:${httpServer.address().port}`, fixture, normal,
         blocked: await normalStudent({ currentSemester: 6 }, false), published, springPublished, spring,
-        seasonal, bearer, check });
+        completed: await normalStudent({ currentSemester: 9 }, false), seasonal, bearer, check });
     }
 
     console.log(`Bachelor student details: ${passed} checks passed.`);

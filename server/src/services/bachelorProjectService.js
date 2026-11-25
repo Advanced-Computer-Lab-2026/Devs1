@@ -20,6 +20,19 @@ const BACHELOR_SEASONS = ["WINTER", "SPRING"];
 // The bachelor project is only for students in semester 7 or later.
 const MINIMUM_BACHELOR_SEMESTER = 7;
 
+// Normal students complete the default semester-8 project before semester 9.
+const hasCompletedDefaultBachelorProject = (student) =>
+  student.studentType === "NORMAL" && student.currentSemester >= 9;
+
+const completedBachelorProject = () => ({
+  status: "DONE",
+  eligible: false,
+  reasons: [],
+  failedCourses: [],
+  incompleteCourses: [],
+  missingEnglishCourses: [],
+});
+
 // Requirement 60: a project whose season matches the draft's term is taken in
 // that term and uses its whole allowance. A project for the other season is
 // only planned for the next term of that season, so this draft stays normal.
@@ -62,6 +75,7 @@ const companionLimitMessage = (counts) => {
 // semesters 1-6 are tolerated when all English courses are complete; a course
 // that was never attempted is not complete.
 const evaluateBachelorEligibility = ({ student, records, catalogue }) => {
+  if (hasCompletedDefaultBachelorProject(student)) return completedBachelorProject();
   const validRecords = records.filter((record) => record.course && record.status !== "CURRENT");
   const passed = new Set(validRecords
     .filter((record) => record.status === "COMPLETED" || isPassingGrade(record.grade))
@@ -113,6 +127,7 @@ const evaluateBachelorEligibility = ({ student, records, catalogue }) => {
 
   const byCode = (a, b) => a.code.localeCompare(b.code);
   return {
+    status: reasons.length === 0 ? "ELIGIBLE" : "NOT_ELIGIBLE",
     eligible: reasons.length === 0,
     reasons,
     failedCourses: failedCourses.sort(byCode),
@@ -123,6 +138,7 @@ const evaluateBachelorEligibility = ({ student, records, catalogue }) => {
 
 // Reuse the same transcript and catalogue rules for both student types.
 const loadBachelorEligibility = async ({ student, records, session = null }) => {
+  if (hasCompletedDefaultBachelorProject(student)) return completedBachelorProject();
   const read = (query) => session ? query.session(session) : query;
   const [catalogue, history] = await Promise.all([
     read(Course.find({ faculty: student.faculty })
@@ -133,6 +149,7 @@ const loadBachelorEligibility = async ({ student, records, session = null }) => 
   const result = evaluateBachelorEligibility({ student, records: history, catalogue });
   if (history.some((record) => record.course === null || record.academicTerm === null)) {
     result.eligible = false;
+    result.status = "NOT_ELIGIBLE";
     result.reasons.push("The academic history has an invalid course or term reference and must be corrected first.");
   }
   return result;

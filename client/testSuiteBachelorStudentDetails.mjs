@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 
-export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, published, springPublished, spring, seasonal, bearer, check }) {
+export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, published, springPublished, spring, seasonal, completed, bearer, check }) {
   const root = fileURLToPath(new URL(".", import.meta.url));
   const output = path.resolve(root, "../.cache/bachelor-student-details");
   await mkdir(output, { recursive: true });
@@ -39,6 +39,8 @@ export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, 
     };
     const openDetails = async (page, candidate) => {
       await page.goto(`${web}/coordinator/students`);
+      await page.getByRole("button", { name: "Open filters", exact: true }).click();
+      await page.getByRole("textbox", { name: "Search students", exact: true }).fill(candidate.student.studentId);
       await page.getByRole("button", { name: `View details for ${candidate.user.fullName}`, exact: true }).click();
       return page.getByRole("dialog");
     };
@@ -47,6 +49,18 @@ export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, 
       await Promise.all(animations.filter((animation) =>
         Number.isFinite(animation.effect.getComputedTiming().iterations))
         .map((animation) => animation.finished.catch(() => {})));
+    });
+    await check("UI shows Done for semester 9 normal students without project assignment controls", async () => {
+      const { page, errors } = await open(fixture.viewers.coordinator);
+      const dialog = await openDetails(page, completed);
+      const panel = dialog.getByRole("region", { name: "Bachelor project", exact: true });
+      await panel.getByText("Done", { exact: true }).waitFor();
+      await panel.getByText("Completed in semester 8.", { exact: true }).waitFor();
+      assert.equal(await panel.getByRole("radio").count(), 0);
+      assert.equal(await panel.getByRole("button").count(), 0);
+      await settleDialog(dialog);
+      await page.screenshot({ path: path.join(output, "normal-bachelor-done.png"), fullPage: true, animations: "disabled" });
+      assert.deepEqual(errors, []);
     });
     await check("UI coordinator sees eligibility, selects a project and meetings, assigns, reloads and removes it", async () => {
       const { page, errors } = await open(fixture.viewers.coordinator);
@@ -62,8 +76,7 @@ export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, 
       await button.click();
       await dialog.getByText("Project assigned", { exact: true }).waitFor();
       await page.reload();
-      await page.getByRole("button", { name: `View details for ${normal.user.fullName}`, exact: true }).click();
-      dialog = page.getByRole("dialog");
+      dialog = await openDetails(page, normal);
       await dialog.getByText("Project assigned", { exact: true }).waitFor();
       await dialog.getByRole("button", { name: "Remove bachelor project", exact: true }).click();
       await dialog.getByRole("button", { name: "Assign bachelor project", exact: true }).waitFor();
@@ -84,8 +97,7 @@ export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, 
       assert.equal((await sent).postDataJSON().academicTerm, String(spring._id));
       await panel.getByText("Project assigned", { exact: true }).waitFor();
       await page.reload();
-      await page.getByRole("button", { name: `View details for ${seasonal.user.fullName}`, exact: true }).click();
-      dialog = page.getByRole("dialog");
+      dialog = await openDetails(page, seasonal);
       assert.equal(await dialog.getByRole("radio", { name: /Spring/ }).isChecked(), true);
       await dialog.getByText("Project assigned", { exact: true }).waitFor();
       await settleDialog(dialog);

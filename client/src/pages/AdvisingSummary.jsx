@@ -26,6 +26,14 @@ export function CreditHourAllowance({ allowance }) {
 // Requirement 59: all semester 1-6 and English courses, with up to two failed
 // semester 1-6 courses tolerated.
 export function BachelorEligibility({ bachelorProject }) {
+  if (bachelorProject.status === "DONE") {
+    return (
+      <>
+        <span className="status-badge bachelor-eligible">Done</span>
+        <p className="detail-sub">Completed in semester 8.</p>
+      </>
+    );
+  }
   return (
     <>
       <span className={`status-badge ${bachelorProject.eligible ? "bachelor-eligible" : "bachelor-ineligible"}`}>

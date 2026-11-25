@@ -65,6 +65,7 @@ export default function NormalBachelorProjectPanel({ studentId, project: summary
       <h3 className="panel-title" id="normal-bachelor-heading">Bachelor project</h3>
       <p className="detail-label">Eligibility</p>
       <BachelorEligibility bachelorProject={project} />
+      {project.status !== "DONE" ? <>
       {canManage ? (
         <fieldset className="bachelor-season" disabled={saving}>
           <legend>Take the bachelor project in</legend>
@@ -112,6 +113,7 @@ export default function NormalBachelorProjectPanel({ studentId, project: summary
         </button>
       ) : null}
       {error ? <p className="feedback feedback-error" role="alert">{error}</p> : null}
+      </> : null}
     </section>
   );
 }
