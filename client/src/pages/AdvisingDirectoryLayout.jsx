@@ -4,7 +4,7 @@ import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
 import "./advisorAdvisingStudents.css";
 
-export default function AdvisingDirectoryLayout({ title = "Advising Students", filters, busy, headerLeading, headerSummary, headerStudentCount, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
+export default function AdvisingDirectoryLayout({ title = "Advising Students", filters, busy, headerLeading, headerSummary, headerStudentCount, headerSearch, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
   const filterCloseRef = useRef(null);
@@ -26,11 +26,11 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", f
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
               </div>
-              {headerStudentCount ? (
+              {headerStudentCount || headerSearch ? (
                 <div className="coordinator-directory-title-row">
                   {headerLeading}
                   <h2 id="advisor-directory-heading">{title}</h2>
-                  <span className="coordinator-directory-student-count">{headerStudentCount}</span>
+                  {headerSearch || <span className="coordinator-directory-student-count">{headerStudentCount}</span>}
                   {headerSummary}
                 </div>
               ) : <h2 id="advisor-directory-heading">{title}</h2>}

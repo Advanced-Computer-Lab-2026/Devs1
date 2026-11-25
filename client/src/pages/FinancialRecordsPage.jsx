@@ -121,7 +121,6 @@ function FinancialRecordsList() {
         </button>
       )}
     >
-      <p className="admin-hint financial-list-description">Search payments, deferred charges, refunds and reversals. Dates are shown and filtered in Cairo time. Newest first.</p>
       {loading ? <ContentSkeleton variant="table" columns={["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>

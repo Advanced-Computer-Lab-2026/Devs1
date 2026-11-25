@@ -61,7 +61,6 @@ export default function ContentSkeleton({ label, variant = "details", columns = 
     </section>;
   }
   return <div className={`content-skeleton content-skeleton-${variant}`} role="group" aria-label={label} aria-busy="true">
-    <div className="skeleton-loading-message"><LoadingIndicator>{label}</LoadingIndicator></div>
     <div aria-hidden="true">{content}</div>
   </div>;
 }

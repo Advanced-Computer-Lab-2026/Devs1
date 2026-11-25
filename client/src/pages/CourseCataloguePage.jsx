@@ -688,6 +688,9 @@ export default function CourseCataloguePage() {
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef(null);
+  const searchToggleRef = useRef(null);
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [majorFilter, setMajorFilter] = useState("ALL");
   const [semesterFilter, setSemesterFilter] = useState("ALL");
@@ -989,28 +992,41 @@ export default function CourseCataloguePage() {
     </div>
   );
 
-  const filters = (
-    <section className={isAdmin ? "catalogue-directory-filters" : "catalogue-controls-card"}>
-      <div className="search-bar-wrap">
-        <span className="search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg></span>
+  const catalogueSearch = (
+    <div className={`catalogue-header-search${searchOpen ? " is-open" : ""}`}>
+      <div className="catalogue-header-search-field" inert={!searchOpen}>
         <input
-          type="text"
-          placeholder="Search by course code or title (e.g., CSEN 501, Data Base)..."
+          ref={searchInputRef}
+          id="catalogue-header-search"
+          type="search"
+          aria-label="Search courses by code or title"
+          placeholder="Search course code or title…"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="search-input"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              setSearchOpen(false);
+              searchToggleRef.current?.focus();
+            }
+          }}
         />
-        {searchQuery && (
-          <button
-            type="button"
-            className="clear-search-btn"
-            onClick={() => setSearchQuery("")}
-          >
-            ✕
-          </button>
-        )}
       </div>
+      <button ref={searchToggleRef} type="button" className="catalogue-search-toggle"
+        aria-label={searchOpen ? "Close course search" : "Search courses"}
+        title={searchOpen ? "Close course search" : "Search courses"}
+        aria-expanded={searchOpen} aria-controls="catalogue-header-search"
+        data-active={Boolean(searchQuery.trim())}
+        onClick={() => {
+          setSearchOpen(!searchOpen);
+          if (!searchOpen) window.requestAnimationFrame(() => searchInputRef.current?.focus());
+        }}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+      </button>
+    </div>
+  );
 
+  const filters = (
+    <section className={isAdmin ? "catalogue-directory-filters" : "catalogue-controls-card"}>
       <div className="filter-bar">
         <div className="type-tabs">
           {["ALL", "CORE", "ELECTIVE", "HUMA"].map((t) => (
@@ -1060,7 +1076,7 @@ export default function CourseCataloguePage() {
         <AdvisingDirectoryLayout
           title="University Course Catalogue"
           busy={loading}
-          headerStudentCount={loading ? "Loading…" : `Showing ${filteredCourses.length} of ${courses.length} courses`}
+          headerSearch={catalogueSearch}
           filters={filters}
           filterAdjacentAction={
             <>
@@ -1160,6 +1176,7 @@ export default function CourseCataloguePage() {
             Explore and manage core subjects, electives, and humanities across faculties and majors.
           </p>
         </div>
+        {catalogueSearch}
       </div>
 
       {feedback}
