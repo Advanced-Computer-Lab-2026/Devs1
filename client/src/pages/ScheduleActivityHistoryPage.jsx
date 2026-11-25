@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -6,6 +7,8 @@ import {
   getScheduleActivityErrorMessage,
 } from "../api/scheduleActivityApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
 import { operationToast } from "../utils/operationToast";
 import "./coordinator.css";
 
@@ -57,6 +60,8 @@ export default function ScheduleActivityHistoryPage() {
   const loading = result?.query !== query;
   const activities = loading ? null : result.activities;
   const loadError = loading ? "" : result.error;
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(activities || [], query, () => tableScrollRef.current?.scrollTo({ top: 0 }));
 
   const updateParam = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
@@ -170,18 +175,19 @@ export default function ScheduleActivityHistoryPage() {
       }
     >
       {loadError ? <p className="feedback feedback-error" role="alert">{loadError}</p> : null}
-      {loading ? (
-        <p className="admin-hint" role="status">Loading schedule activity history...</p>
+        {loading && activities?.length > 0 && <ContentSkeleton refreshing label="Refreshing schedule activity history..." />}
+        {loading && !activities?.length ? (
+          <ContentSkeleton variant="table" columns={["Student", "Action", "Version", "Staff member", "Date & time", "Reopening reason"]} label="Loading schedule activity history..." />
       ) : loadError ? null : activities.length === 0 ? (
         <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (
-        <div className="advisor-plans-table-wrap" role="group" aria-label="Schedule activity history table" tabIndex={0}>
+        <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Schedule activity history table" tabIndex={0}>
           <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table">
             <thead>
               <tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr>
             </thead>
             <tbody>
-              {activities.map((activity) => (
+              {paging.visibleRows.map((activity) => (
                 <tr key={activity.id}>
                   <td>
                     <span className="cell-primary">{activity.student.fullName}</span>
@@ -211,6 +217,7 @@ export default function ScheduleActivityHistoryPage() {
           </table>
         </div>
       )}
+      <DirectoryPagination pagination={paging} label="Schedule activity history pages" noun="records" loading={loading} />
     </AdvisingDirectoryLayout>
   );
 }

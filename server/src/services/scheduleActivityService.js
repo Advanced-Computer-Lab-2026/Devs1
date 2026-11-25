@@ -192,6 +192,7 @@ const recordScheduleActivity = async ({
   staff,
   reopeningReason,
   occurredAt = new Date(),
+  session = null,
 }) => {
   if (!student || !schedule || !action || !scheduleVersion || !staff) {
     throw new ScheduleActivityError(
@@ -200,7 +201,7 @@ const recordScheduleActivity = async ({
     );
   }
 
-  return ScheduleActivity.create({
+  return new ScheduleActivity({
     student,
     schedule,
     action,
@@ -213,7 +214,7 @@ const recordScheduleActivity = async ({
     },
     reopeningReason: action === "REOPENED" ? reopeningReason : undefined,
     occurredAt,
-  });
+  }).save(session ? { session } : undefined);
 };
 
 const httpError = (statusCode, message) => {

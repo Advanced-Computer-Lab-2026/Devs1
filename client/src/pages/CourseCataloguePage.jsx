@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
+import ContentSkeleton from "../components/ContentSkeleton";
+import { useState, useEffect, useMemo, useRef } from "react";
 import PageNavigationBar from "../components/PageNavigationBar";
 import { operationToast } from "../utils/operationToast";
 import {
@@ -9,6 +10,8 @@ import {
 } from "../api/courseApi";
 import { useAuth } from "../context/useAuth";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
 import CourseImportModal from "./CourseImportModal";
 import "./courseCatalogue.css";
 
@@ -934,6 +937,8 @@ export default function CourseCataloguePage() {
       return true;
     });
   }, [courses, typeFilter, majorFilter, semesterFilter, searchQuery]);
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(filteredCourses, JSON.stringify([typeFilter, majorFilter, semesterFilter, searchQuery]), () => tableScrollRef.current?.scrollTo({ top: 0 }));
 
   const dialogs = (
     <>
@@ -1076,11 +1081,11 @@ export default function CourseCataloguePage() {
         >
           {feedback}
           {loading ? (
-            <p className="admin-hint loading-indicator" role="status">Loading course catalogue…</p>
+            <ContentSkeleton variant="table" columns={["Course", "Type", "Credits / contact hours", "Faculty / majors", "Semester / seasons", "Prerequisites", "Actions"]} label="Loading course catalogue…" />
           ) : filteredCourses.length === 0 ? (
             <p className="admin-hint">No courses match your filter or search criteria.</p>
           ) : (
-            <div className="advisor-plans-table-wrap" role="group" aria-label="Course catalogue table" tabIndex={0}>
+            <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Course catalogue table" tabIndex={0}>
               <table className="advisor-plans-table advisor-directory-table advising-table" aria-labelledby="advisor-directory-heading">
                 <thead>
                   <tr>
@@ -1094,7 +1099,7 @@ export default function CourseCataloguePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCourses.map((course) => (
+                  {paging.visibleRows.map((course) => (
                     <tr key={course._id}>
                       <td><strong>{course.code}</strong><small>{course.name}</small></td>
                       <td>{course.courseType}</td>
@@ -1136,6 +1141,7 @@ export default function CourseCataloguePage() {
               </table>
             </div>
           )}
+          <DirectoryPagination pagination={paging} label="Course catalogue pages" noun="courses" loading={loading} />
         </AdvisingDirectoryLayout>
       </div>
     );
@@ -1162,20 +1168,20 @@ export default function CourseCataloguePage() {
       {filters}
 
       {/* Courses List */}
-      <section className="catalogue-results-section">
+      <section ref={tableScrollRef} className="catalogue-results-section">
         <div className="results-topline">
           <span>Showing <strong>{filteredCourses.length}</strong> of {courses.length} courses</span>
         </div>
 
         {loading ? (
-          <div className="loading-state">Loading course catalogue...</div>
+          <ContentSkeleton variant="courses" cards={6} label="Loading course catalogue..." />
         ) : filteredCourses.length === 0 ? (
           <div className="empty-state">
             <p>No courses match your filter or search criteria.</p>
           </div>
         ) : (
           <div className="courses-grid">
-            {filteredCourses.map((course) => {
+            {paging.visibleRows.map((course) => {
               const typeClass =
                 course.courseType === "ELECTIVE"
                   ? "type-elective"
@@ -1252,6 +1258,7 @@ export default function CourseCataloguePage() {
             })}
           </div>
         )}
+        <DirectoryPagination pagination={paging} label="Course catalogue pages" noun="courses" loading={loading} />
       </section>
     </div>
   );

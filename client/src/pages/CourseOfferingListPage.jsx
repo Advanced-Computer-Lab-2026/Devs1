@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
@@ -355,7 +356,7 @@ export default function CourseOfferingListPage() {
         </p>
       ) : null}
 
-      {loading ? <p className="admin-hint loading-indicator" role="status">Loading course offerings...</p> : null}
+      {loading ? <ContentSkeleton variant="table" refreshing={offerings.length > 0} columns={["Course", "Academic term", "Status", "Instructors", "Eligible groups", "Capacity", "Available slots", "Actions"]} label="Loading course offerings..." /> : null}
 
       {!loading && !message && !filters.academicTerm && offerings.length === 0 ? (
         <p className="admin-hint">
@@ -369,7 +370,7 @@ export default function CourseOfferingListPage() {
         </p>
       ) : null}
 
-      {!loading && offerings.length > 0 ? (
+      {offerings.length > 0 ? (
         <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Course offerings table" tabIndex={0}>
           <table className="advisor-plans-table advisor-directory-table offering-directory-table" aria-labelledby="advisor-directory-heading">
             <thead><tr>
@@ -442,7 +443,7 @@ export default function CourseOfferingListPage() {
           </table>
         </div>
       ) : null}
-      {!loading && offerings.length > 0 ? (
+      {offerings.length > 0 ? (
         <nav className="offering-pagination" aria-label="Course offering pages">
           <label className="offering-page-size">Rows per page
             <select className="page-back-button" value={pageSize} onChange={(event) => {

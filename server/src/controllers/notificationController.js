@@ -1,6 +1,7 @@
 const {
   getMyNotifications,
   markNotificationAsRead,
+  markAllNotificationsAsRead,
 } = require("../services/notificationService");
 
 const getMyNotificationsController = async (req, res) => {
@@ -30,7 +31,20 @@ const markNotificationAsReadController = async (req, res) => {
   }
 };
 
+const markAllNotificationsAsReadController = async (req, res) => {
+  try {
+    const result = await markAllNotificationsAsRead(req.user.id);
+    return res.status(200).json(result);
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to mark all notifications as read:", error);
+    return res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to update notifications.",
+    });
+  }
+};
+
 module.exports = {
   getMyNotificationsController,
   markNotificationAsReadController,
+  markAllNotificationsAsReadController,
 };

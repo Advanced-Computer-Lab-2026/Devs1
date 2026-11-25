@@ -1,0 +1,36 @@
+.calendar-connection .calendar-connection-heading {
+  margin: 0 0 16px;
+  color: var(--ui-text);
+  font: 700 1.375rem/1.3 "DM Sans", system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.calendar-connection .calendar-connection-description { margin: 0 0 8px; line-height: 1.6; }
+.calendar-connection .calendar-connection-privacy { margin: 0 0 16px; color: var(--ui-muted); font-size: .875rem; line-height: 1.5; }
+.calendar-connection-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.calendar-connection .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px solid #087f8c;
+  border-radius: 999px;
+  background: #fff;
+  color: #087f8c;
+  font: 700 .875rem/1.4 "DM Sans", system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+.calendar-connection .secondary-button:not(:disabled):hover { background: #e7f4f5; border-color: #066773; color: #066773; }
+.calendar-connection .secondary-button:focus-visible { outline: 2px solid #087f8c; outline-offset: 3px; }
+.calendar-connection .secondary-button:disabled { opacity: .55; cursor: not-allowed; }
+.calendar-google-logo { width: 18px; height: 18px; flex: none; }
+.calendar-connection-status.is-connected { color: #18743b; }
+.calendar-connection-status.is-disconnected { color: #b42318; }
+.calendar-connection p { overflow-wrap: anywhere; }
+.calendar-connection .calendar-disconnect-description { margin-top: 16px; }
+.calendar-connection #calendar-schedule-status-hint { margin-top: 16px; }

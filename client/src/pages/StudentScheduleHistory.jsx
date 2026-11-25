@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getStudentScheduleHistory } from "../api/coordinatorApi";
@@ -27,7 +28,7 @@ export default function StudentScheduleHistory({ studentId }) {
     <section className="student-schedule-history" aria-label="Schedule history">
       <h3 className="panel-title">Schedule history</h3>
       <ScheduleHistoryFilters onApply={setFilters} />
-      {!current ? <p className="admin-hint loading-indicator" role="status">Loading schedule history...</p> : null}
+      {!current ? <ContentSkeleton variant="table" columns={["Date and time", "Action", "Schedule version", "Staff member", "Reopening reason"]} label="Loading schedule history..." /> : null}
       {current && !current.data ? (
         <>
           <p className="eligible-courses-error" role="alert">{current.message}</p>

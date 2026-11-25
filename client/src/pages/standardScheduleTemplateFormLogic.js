@@ -225,9 +225,6 @@ export const validateTemplateForm = (form, selectedEntries) => {
   if (!["DRAFT", "PUBLISHED"].includes(String(form.publicationStatus).toUpperCase())) {
     return "Select Draft or Published.";
   }
-  if (String(form.publicationStatus).toUpperCase() === "PUBLISHED" && selectedEntries.length === 0) {
-    return "A published standard schedule template must include at least one course offering.";
-  }
 
   const seenOfferings = new Set();
   for (const entry of selectedEntries) {

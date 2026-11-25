@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -71,7 +72,7 @@ export default function TranscriptByYear({ studentId }) {
       </div>
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading && !transcript ? <p className="admin-hint loading-indicator">Loading transcript...</p> : null}
+      {loading ? <ContentSkeleton variant="table" columns={["Code", "Course", "Type", "Term", "Hours", "Grade", "Result"]} refreshing={Boolean(transcript)} label={transcript ? "Refreshing transcript..." : "Loading transcript..."} /> : null}
       {transcript && years.length === 0 ? (
         <p className="admin-hint">This student has no attended academic years on record yet.</p>
       ) : null}

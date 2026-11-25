@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useParams } from "react-router-dom";
@@ -348,7 +349,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       <div className="advising-student-detail-layout">
         <div className="advising-student-detail-content">
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-          {loading ? <p className="admin-hint loading-indicator">Loading advising details...</p> : null}
+          {loading ? <ContentSkeleton variant="details" fields={8} refreshing={Boolean(student)} label="Loading advising details..." /> : null}
 
           {student ? (
         <>

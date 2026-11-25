@@ -1,3 +1,6 @@
+import ContentSkeleton from "../components/ContentSkeleton";
+import ProfileLabel from "../components/ProfileLabel";
+import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -66,7 +69,7 @@ function PendingWorkChart() {
     return () => { cancelled = true; };
   }, []);
 
-  if (!state) return <p className="coordinator-pending-note" role="status">Loading pending work…</p>;
+  if (!state) return <ContentSkeleton variant="chart" label="Loading pending work..." />;
   if (state.error) return <p className="coordinator-pending-note" role="status">Pending work totals are unavailable.</p>;
 
   const metrics = getPendingWorkMetrics(state.summary);
@@ -161,9 +164,9 @@ export default function CoordinatorHomePage({ newNotificationCount = 0 }) {
                           <strong>{user.fullName}</strong>
                           <span>{user.email}</span>
                           <small>COORDINATOR</small>
-                          <Link to="/my/profile">My Profile <Icon path={arrow} /></Link>
+                          <Link to="/my/profile"><ProfileLabel /> <Icon path={arrow} /></Link>
                           <p>View your account information and role-specific details.</p>
-                          <button type="button" onClick={handleLogout} disabled={loggingOut}>{loggingOut ? "Logging out…" : "Log out"}</button>
+                          <button type="button" onClick={handleLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button>
                         </div>
                       </details>
                     </div>

@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -11,6 +12,7 @@ import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import CourseDetailsPanel from "./CourseDetailsPanel";
 import SlotChangeRequestForm from "./SlotChangeRequestForm";
 import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
+import CalendarConnectionPanel from "./CalendarConnectionPanel";
 import "./schedule.css";
 import "./coordinator.css";
 import "./advisorGraduationPlans.css";
@@ -312,7 +314,7 @@ function ScheduleView() {
         backLabel={backLabel}
       >
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator" role="status">Please wait while we fetch your schedule.</p>
+          <ContentSkeleton variant="timetable" label="Please wait while we fetch your schedule." />
         </div>
       </ScheduleWorkspace>
     );
@@ -458,6 +460,7 @@ function ScheduleView() {
 
         </aside>
       </div>
+      {isStudent && <CalendarConnectionPanel scheduleStatus={schedule.status} />}
     </ScheduleWorkspace>
   );
 }

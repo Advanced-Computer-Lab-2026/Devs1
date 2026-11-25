@@ -4,7 +4,10 @@ import { Link, useSearchParams } from "react-router-dom";
 import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 import { useAuth } from "../context/useAuth";
 import SlotComparison from "./SlotComparison";
+import { SkeletonRows } from "../components/ContentSkeleton";
 import SlotChangeRequestDetails from "./SlotChangeRequestDetails";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
 import "./coordinator.css";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
@@ -32,6 +35,8 @@ export default function SlotChangeRequestsPage() {
 
   const [searchText, setSearchText] = useState(searchParam);
   const [requests, setRequests] = useState([]);
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(requests, JSON.stringify([searchParam, statusParam, advisorParam, courseParam, submissionDateParam]), () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const [filterOptions, setFilterOptions] = useState({
     advisors: [],
     courses: [],
@@ -175,17 +180,18 @@ export default function SlotChangeRequestsPage() {
               <div className="slot-requests-summary">
                 {/* <p>Review and manage student slot-change requests.</p> */}
               </div>
+              {loading && <p className="admin-hint loading-indicator" role="status">Loading slot-change requests...</p>}
               {error && <p className="feedback feedback-error" role="alert">{error}</p>}
-              <div className="advisor-plans-table-wrap" role="group" aria-label="Slot-change requests table" tabIndex={0} aria-busy={loading}>
+              <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Slot-change requests table" tabIndex={0} aria-busy={loading}>
                 <table className="advisor-plans-table slot-requests-table" aria-labelledby="slot-requests-heading">
                   <thead>
                     <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
                   </thead>
                   <tbody>
-                    {loading || requests.length === 0 ? (
+                    {loading && !requests.length ? <SkeletonRows columns={columns.length} /> : requests.length === 0 ? (
                       <tr>
                         <td className="advisor-plans-empty-cell" colSpan={columns.length}>
-                          {loading ? "Loading slot-change requests…" : "No slot-change requests found matching your query or filters."}
+                          No slot-change requests found matching your query or filters.
                           {!loading && hasActiveFilters && (
                             <button type="button" className="advisor-plan-action slot-requests-reset" onClick={handleResetAllFilters}>
                               Reset all filters
@@ -193,7 +199,7 @@ export default function SlotChangeRequestsPage() {
                           )}
                         </td>
                       </tr>
-                    ) : requests.map((request) => (
+                    ) : paging.visibleRows.map((request) => (
                       <tr key={request.id} className={request.id === selectedRequestId ? "is-selected" : undefined} aria-selected={request.id === selectedRequestId}>
                         <td>
                           <strong className="advisor-plans-name">{request.student.fullName}</strong>
@@ -246,6 +252,7 @@ export default function SlotChangeRequestsPage() {
                   </tbody>
                 </table>
               </div>
+              <DirectoryPagination pagination={paging} label="Slot-change request pages" noun="requests" loading={loading} />
             </div>
           </section>
 

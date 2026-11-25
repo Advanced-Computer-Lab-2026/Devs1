@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -17,6 +18,9 @@ import { operationToast } from "../utils/operationToast";
 import AdvisingSummary from "./AdvisingSummary";
 import NormalBachelorProjectPanel from "./NormalBachelorProjectPanel";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import LoadingIndicator from "../components/LoadingIndicator";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
 import "./coordinator.css";
 
 
@@ -44,7 +48,10 @@ export default function CoordinatorStudentsPage() {
     accountStatus: "",
   });
   const [students, setStudents] = useState([]);
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(students, JSON.stringify(filters), () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const [selected, setSelected] = useState(null);
+  const [loadingStudentId, setLoadingStudentId] = useState(null);
   const [advisorEmail, setAdvisorEmail] = useState("");
   const [assignmentAdvisorEmail, setAssignmentAdvisorEmail] = useState("");
   const [advisorPreview, setAdvisorPreview] = useState(null);
@@ -100,6 +107,8 @@ export default function CoordinatorStudentsPage() {
 
   // Requirement 9: load the selected row's student summary.
   const selectStudent = async (studentId) => {
+    if (loadingStudentId) return;
+    setLoadingStudentId(studentId);
     try {
       const response = await getCoordinatorStudent(studentId);
       setSelected(response.data);
@@ -112,6 +121,8 @@ export default function CoordinatorStudentsPage() {
       setMessage("");
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to load student details."));
+    } finally {
+      setLoadingStudentId(null);
     }
   };
 
@@ -438,7 +449,7 @@ export default function CoordinatorStudentsPage() {
           />
         </label>
         <button className="secondary-button" type="submit" disabled={membershipLoading}>
-          {membershipLoading ? "Working..." : "Look up"}
+          {membershipLoading ? <LoadingIndicator>Loading advisor information...</LoadingIndicator> : "Look up"}
         </button>
       </form>
       {advisorPreview ? (
@@ -574,6 +585,7 @@ export default function CoordinatorStudentsPage() {
                 ))}
               </select>
             </label>
+            {templateLoading && <LoadingIndicator>Loading published schedule templates...</LoadingIndicator>}
             <button
               className="secondary-button"
               type="submit"
@@ -686,7 +698,7 @@ export default function CoordinatorStudentsPage() {
         </tr>
       </thead>
       <tbody>
-        {students.map((student) => (
+        {paging.visibleRows.map((student) => (
           <tr key={student.id}>
             <td>
               <span className="cell-primary">{student.fullName}</span>
@@ -742,9 +754,10 @@ export default function CoordinatorStudentsPage() {
                 className="advisor-plan-action"
                 type="button"
                 aria-label={`View details for ${student.fullName}`}
+                disabled={Boolean(loadingStudentId)}
                 onClick={() => selectStudent(student.studentId)}
               >
-                {isAdministrator ? "Details" : "View details →"}
+                {loadingStudentId === student.studentId ? <LoadingIndicator>Loading details...</LoadingIndicator> : isAdministrator ? "Details" : "View details →"}
               </button>
               {student.schedule &&
               ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
@@ -793,7 +806,7 @@ export default function CoordinatorStudentsPage() {
   const studentCount = loading ? "Loading…" : `${students.length} students`;
   const feedback = message ? <p className="feedback feedback-error" role="alert">{message}</p> : null;
   const emptyState = loading
-    ? <p className="admin-hint loading-indicator">Loading students…</p>
+    ? <ContentSkeleton variant="table" columns={["Student", isAdministrator ? "Semester / major" : "Type / major", isAdministrator ? "Type / standing" : "Semester / standing", "Advisor", "Workflow status", ...(!isAdministrator ? ["Blocking step"] : []), "Last update", "Account", isAdministrator ? "Actions" : "Details"]} label="Loading students…" />
     : <p className="admin-hint">No students match these search and filter values.</p>;
 
   return (
@@ -806,11 +819,13 @@ export default function CoordinatorStudentsPage() {
         topContent={membershipPanel}
       >
         {feedback}
-        {loading || students.length === 0 ? emptyState : (
-          <div className="advisor-plans-table-wrap" role="group" aria-label="Student directory table" tabIndex={0}>
+        {loading && students.length > 0 && <ContentSkeleton refreshing label="Refreshing students..." />}
+        {students.length === 0 ? emptyState : (
+          <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Student directory table" tabIndex={0}>
             {table}
           </div>
         )}
+        <DirectoryPagination pagination={paging} label="Student directory pages" noun="students" loading={loading} />
       </AdvisingDirectoryLayout>
       {studentModal}
     </>

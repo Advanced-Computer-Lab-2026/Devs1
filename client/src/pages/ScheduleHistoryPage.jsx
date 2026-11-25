@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import ContentSkeleton from "../components/ContentSkeleton";
+import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getScheduleHistory } from "../api/coordinatorApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import ScheduleHistoryTable from "./ScheduleHistoryTable";
 import ScheduleHistoryFilters from "./ScheduleHistoryFilters";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
 import "./coordinator.css";
 
 // Requirement 123: the global history page shows every advising student's
@@ -25,6 +28,8 @@ export default function ScheduleHistoryPage() {
 
   const current = state?.reload === reload && state.filters === filters ? state : null;
   const loading = !current;
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(current?.data?.entries || [], JSON.stringify(filters), () => tableScrollRef.current?.scrollTo({ top: 0 }));
 
   const count = current?.data?.count;
   const countLabel = count == null ? null : `${count} recorded action${count === 1 ? "" : "s"}`;
@@ -44,14 +49,15 @@ export default function ScheduleHistoryPage() {
         </button>
       )}
     >
-      {loading ? <p className="admin-hint loading-indicator" role="status">Loading schedule history...</p> : null}
+      {loading ? <ContentSkeleton variant="table" columns={["Student", "Action", "Schedule version", "Staff member", "Date and time", "Reopening reason"]} label="Loading schedule history..." /> : null}
       {current && !current.data ? (
         <div className="admin-panel">
           <p className="feedback feedback-error" role="alert">{current.message}</p>
           <button type="button" className="secondary-button" onClick={refresh}>Retry</button>
         </div>
       ) : null}
-      {current?.data && <ScheduleHistoryTable entries={current.data.entries} emptyText={emptyText} directoryLayout />}
+      {current?.data && <ScheduleHistoryTable entries={paging.visibleRows} scrollRef={tableScrollRef} emptyText={emptyText} directoryLayout />}
+      <DirectoryPagination pagination={paging} label="Schedule history pages" noun="actions" loading={loading} />
     </AdvisingDirectoryLayout>
   );
 }

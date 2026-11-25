@@ -1,3 +1,6 @@
+import ContentSkeleton from "../components/ContentSkeleton";
+import ProfileLabel from "../components/ProfileLabel";
+import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyNotifications } from "../api/notificationApi";
@@ -41,13 +44,13 @@ export default function DashboardNotifications({ initials, onLogout, loggingOut,
           <details className="student-home-profile">
             <summary aria-label="Open profile menu">{initials}</summary>
             <div className="student-home-profile-menu">
-              <Link to="/my/profile">My profile</Link>
-              <button type="button" onClick={onLogout} disabled={loggingOut}>{loggingOut ? "Logging out…" : "Log out"}</button>
+              <Link to="/my/profile"><ProfileLabel /></Link>
+              <button type="button" onClick={onLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button>
             </div>
           </details>
         </div>
       </header>
-      {!notifications && <p className="student-home-message" role="status">{notificationsError || "Loading notifications…"}</p>}
+      {!notifications && (notificationsError ? <p className="student-home-message" role="alert">{notificationsError}</p> : <ContentSkeleton variant="notifications" cards={3} label="Loading notifications..." />)}
       {notifications?.length === 0 && <p className="student-home-message">You have no notifications.</p>}
       {notifications?.length > 0 && (
         <div className="standard-student-notification-overview">

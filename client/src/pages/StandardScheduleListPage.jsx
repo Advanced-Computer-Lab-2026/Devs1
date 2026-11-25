@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -194,8 +195,9 @@ export default function StandardScheduleListPage() {
     >
       {/* <p className="standard-template-description">Create and manage published standard schedule templates for normal students by major, semester, and study group.</p> */}
       {message && <p className="feedback feedback-error" role="alert">{message}</p>}
-      {loading ? (
-        <p className="admin-hint loading-indicator">Loading standard templates…</p>
+      {loading && templates.length > 0 && <ContentSkeleton refreshing label="Refreshing standard templates..." />}
+        {loading && !templates.length ? (
+          <ContentSkeleton variant="table" columns={["Study Group", "Major & Semester", "Academic Term", "Courses", "Credit Hours", "Status", "Assigned Students", "Actions"]} label="Loading standard templates…" />
       ) : templates.length === 0 ? (
         <div style={{ padding: "24px 0", textAlign: "center" }}>
           <p className="admin-hint">

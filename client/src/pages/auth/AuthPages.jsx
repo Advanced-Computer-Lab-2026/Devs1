@@ -8,6 +8,7 @@ import {
 import { useAuth } from "../../context/useAuth";
 import BrandMark from "../../components/BrandMark";
 import HistoryBackLink from "../../components/HistoryBackLink";
+import { operationToast } from "../../utils/operationToast";
 import loginLogo from "../../assets/login-logo.png";
 import "./login.css";
 
@@ -18,6 +19,21 @@ const loginPhrases = [
   "Stay organized.",
   "Excel.",
 ];
+
+function PasswordInput(props) {
+  const [visible, setVisible] = useState(false);
+  const label = visible ? "Hide password" : "Show password";
+  return <div className="password-input-wrapper">
+    <input {...props} type={visible ? "text" : "password"} />
+    <button className="password-visibility-toggle" type="button" title={label} aria-label={label} aria-controls={props.id} onClick={() => setVisible((value) => !value)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+        {visible && <path d="m3 3 18 18" />}
+      </svg>
+    </button>
+  </div>;
+}
 
 function AuthLayout({ children, title, description, backTo, login = false }) {
   const visualRef = useRef(null);
@@ -120,8 +136,16 @@ export function LoginPage() {
     setMessage("");
     setLoading(true);
     try {
-      await login(form.email, form.password);
+      const result = await login(form.email, form.password);
       navigate("/home", { replace: true });
+      if (result.probationWarning) {
+        operationToast.warning({
+          key: `probation-warning:${result.probationWarning.id}`,
+          title: result.probationWarning.title,
+          description: result.probationWarning.message,
+          button: { title: "View notification", onClick: () => navigate("/notifications") },
+        });
+      }
     } catch (error) {
       setMessageType("error");
       setMessage(getApiErrorMessage(error, "Unable to log in. Please check your details."));
@@ -140,7 +164,7 @@ export function LoginPage() {
         <label htmlFor="email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="email" name="email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={form.email} onChange={update} required />
         <label htmlFor="password">Password <span className="required-marker" aria-hidden="true">*</span></label>
-        <input id="password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={update} required />
+        <PasswordInput id="password" name="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={update} required />
         <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} type={messageType} />
@@ -223,9 +247,9 @@ export function ResetPasswordPage() {
         <label htmlFor="otp">One-time password <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="otp" name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" placeholder="000000" value={form.otp} onChange={update} required />
         <label htmlFor="new-password">New password <span className="required-marker" aria-hidden="true">*</span></label>
-        <input id="new-password" name="newPassword" type="password" autoComplete="new-password" placeholder="Choose a new password" value={form.newPassword} onChange={update} required />
+        <PasswordInput id="new-password" name="newPassword" autoComplete="new-password" placeholder="Choose a new password" value={form.newPassword} onChange={update} required />
         <label htmlFor="confirm-password">Confirm password <span className="required-marker" aria-hidden="true">*</span></label>
-        <input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" placeholder="Repeat your new password" value={form.confirmPassword} onChange={update} required />
+        <PasswordInput id="confirm-password" name="confirmPassword" autoComplete="new-password" placeholder="Repeat your new password" value={form.confirmPassword} onChange={update} required />
         <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />

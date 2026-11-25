@@ -80,7 +80,7 @@ export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDe
       {decision === "APPROVED" ? (
         <fieldset className="slot-change-alternatives" disabled={busy} aria-busy={!loaded}>
           <legend>Replacement {component} group</legend>
-          {!loaded ? <p className="admin-hint" role="status">Loading available groups...</p> : null}
+          {!loaded ? <p className="admin-hint loading-indicator" role="status">Loading available groups...</p> : null}
           {loaded?.error ? (
             <div role="alert" className="feedback feedback-error">
               {loaded.error}{" "}

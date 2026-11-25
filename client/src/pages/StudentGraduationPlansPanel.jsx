@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getMyGraduationPlans } from "../api/graduationPlanApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -76,7 +77,7 @@ export default function StudentGraduationPlansPanel({ refreshVersion, onLoadingC
         <div className="student-academic-column-heading"><h2 id="student-graduation-heading">Graduation plans</h2></div>
       </header>
       <div ref={scrollRef} className="student-academic-column-body directory-scrollbar" role="region" aria-label="Accepted graduation plans" tabIndex={0}>
-        {loading && <p className="admin-hint" role="status">Loading graduation plans...</p>}
+        {loading && <ContentSkeleton variant="cards" cards={2} label="Loading graduation plans..." />}
         {current?.message && <div className="student-academic-message" role="alert"><p>{current.message}</p><button type="button" className="student-academic-refresh" onClick={refresh}>Try again</button></div>}
         {data?.plans.length === 0 && <p className="student-academic-empty">No accepted graduation plan is available yet. Your plan will appear here after Coordinator acceptance.</p>}
         {data?.plans.map((plan, planIndex) => (

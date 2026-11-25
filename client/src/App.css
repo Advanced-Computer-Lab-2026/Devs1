@@ -1,7 +1,7 @@
 :root {
   --navy: #152b57;
   --ink: #1e3156;
-  --muted: #72809c;
+  --muted: #52656b;
   --blue: #526ed4;
   --blue-soft: #e4ebff;
   --line: #dbe3f4;
@@ -243,7 +243,7 @@ input {
 }
 
 .auth-form input::placeholder {
-  color: #a3aec3;
+  color: var(--muted);
 }
 
 .auth-form input:focus {
@@ -1023,6 +1023,11 @@ input {
   to { transform: rotate(360deg); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .loading-indicator::before,
+  .loading-state::before { animation: none; }
+}
+
 @media (max-width: 768px) {
   .form-grid {
     grid-template-columns: 1fr;
@@ -1466,7 +1471,7 @@ input {
 }
 
 .no-prereq-text {
-  color: #94a3b8;
+  color: var(--muted);
   font-style: italic;
   font-size: 11px;
 }

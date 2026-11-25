@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyPaymentHistory } from "../api/advisingApi";
@@ -128,7 +129,7 @@ export default function PaymentHistoryPage() {
             </button>
           ))}
         </div>
-        {loading ? <p className="admin-hint loading-indicator" role="status">Loading history...</p> : null}
+        {loading ? <ContentSkeleton variant="table" columns={["Date", "Academic term", "Related request", "Reference", ...(paymentsActive ? ["Type"] : []), "Amount", "Settlement option", "Status"]} refreshing={Boolean(history)} label="Loading payments and deferred charges..." /> : null}
         {message ? <div className="payment-history-error" role="alert">
           <p>{message}</p>
           <button className="secondary-button" type="button" onClick={() => {

@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+import { chromium } from "playwright";
+import os from "node:os";
+
+// Routed UI verification with isolated API fixtures. No shared database writes.
+const server = await createServer({ logLevel: "error", server: { host: "127.0.0.1", port: 0 } });
+await server.listen();
+let browser;
+try {
+  browser = await chromium.launch({ channel: "msedge", headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  let role = "COORDINATOR", mode = "normal";
+  const staff = { fullName: "Advisor", email: "advisor@guc.edu.eg", role: "ADVISOR" };
+  const students = Array.from({ length: 27 }, (_, i) => ({ id: `s${i}`, studentId: `61-${String(i + 1).padStart(5, "0")}`, fullName: `Student ${i + 1}`, email: `s${i}@student.guc.edu.eg`, studentType: "ADVISING", major: "CS", currentSemester: 5, academicStanding: "GOOD_ACADEMIC_STANDING", accountStatus: "ACTIVE", advisor: staff, workflow: { status: "DRAFT", label: "Draft", blockingStep: "Complete draft", waitingOn: "ADVISOR" }, schedule: { status: "DRAFT" } }));
+  const courses = students.map((s, i) => ({ _id: s.id, code: `CSEN ${100 + i}`, name: `Course ${i + 1}`, courseType: "CORE", creditHours: 4, majors: ["CS"], prerequisites: [], recommendedSemester: 5, offeringSeasons: ["WINTER"] }));
+  const entries = students.map((s, i) => ({ id: s.id, studentId: s.studentId, studentName: s.fullName, action: "PROCESSED", scheduleVersion: i + 1, staff, occurredAt: "2026-11-01T10:00:00Z" }));
+  const activities = entries.map((e, i) => ({ ...e, student: students[i] }));
+  const requests = students.map(s => ({ id: s.id, student: s, assignedAdvisor: staff, course: { code: "CSEN 501", name: "Databases" }, componentType: "LECTURE", currentSlot: { groupNumber: 1, day: "MONDAY", startTime: "08:15", endTime: "09:45", room: "H1" }, status: "PENDING", submittedAt: "2026-11-01T10:00:00Z" }));
+  await page.route("https://fonts.googleapis.com/**", r => r.fulfill({ contentType: "text/css", body: "" }));
+  await page.route("http://localhost:5000/api/**", r => {
+    const url = new URL(r.request().url());
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers });
+    const pick = rows => mode === "empty" ? [] : mode === "shrunk" ? rows.slice(0, 3) : url.searchParams.get("search") ? rows.slice(-1) : rows;
+    let json = {};
+    if (url.pathname === "/api/coordinator/students") json = { students: pick(students) };
+    if (url.pathname === "/api/advising-students") json = { students: pick(students), total: 27, filterOptions: { advisors: [], advisingReasons: [], scheduleStatuses: [], pendingRequestTypes: [] } };
+    if (url.pathname === "/api/courses") json = { courses: mode === "empty" ? [] : courses };
+    if (url.pathname === "/api/coordinator/schedule-history") json = { entries: pick(entries), count: pick(entries).length };
+    if (url.pathname === "/api/schedule-activities") json = { activities: pick(activities) };
+    if (url.pathname === "/api/slot-change-requests") json = { requests: pick(requests) };
+    return r.fulfill({ headers, json });
+  });
+  const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+  const enter = async path => {
+    if (page.url() === "about:blank") await page.goto(origin + "/login");
+    await page.evaluate(role => {
+      localStorage.setItem("gucToken", "fixture");
+      localStorage.setItem("gucUser", JSON.stringify({ id: "staff", role, fullName: "Staff User" }));
+    }, role);
+    await page.goto(origin + path);
+  };
+  const scenarios = [
+    ["/coordinator/students", "Student directory pages", "Student 27"],
+    ["/advising/students", "Advising student pages", "Student 27"],
+    ["/courses", "Course catalogue pages", "Course 27"],
+    ["/schedule-history", "Schedule history pages", "Student 27"],
+    ["/coordinator/schedule-history", "Schedule activity history pages", "Student 27"],
+    ["/advising/slot-change-requests", "Slot-change request pages", "Student 27"],
+  ];
+  for (const [path, label, last] of scenarios) {
+    mode = "normal";
+    await enter(path);
+    const nav = page.getByRole("navigation", { name: label });
+    await nav.getByText("Page 1 of 3", { exact: true }).waitFor();
+    assert(await nav.getByRole("button", { name: "Previous", exact: true }).isDisabled());
+    const rows = page.locator("tbody tr:not([aria-hidden]):not(.advisor-plans-grid-fill), .courses-grid > .course-card");
+    assert.equal(await rows.count(), 10, path);
+    await nav.getByRole("button", { name: "Next", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await nav.getByText("Page 2 of 3", { exact: true }).waitFor();
+    await nav.getByRole("button", { name: "Next", exact: true }).click();
+    await nav.getByText("Page 3 of 3", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 7);
+    assert(await page.getByText(last, { exact: true }).isVisible());
+    assert(await nav.getByRole("button", { name: "Next", exact: true }).isDisabled());
+    await nav.getByRole("combobox", { name: "Rows per page" }).selectOption("25");
+    await nav.getByText("Page 1 of 2", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 25);
+    await nav.getByRole("combobox", { name: "Rows per page" }).selectOption("50");
+    await nav.getByText("Page 1 of 1", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 27);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert(await nav.isVisible());
+      const bounds = await nav.boundingBox();
+      assert(bounds.x >= -1 && bounds.x + bounds.width <= width + 1, `${path} pagination exceeds ${width}px`);
+      if (process.argv.includes("--screenshots") && label === "Student directory pages") {
+        await page.screenshot({ path: `${os.tmpdir()}/directory-pagination-${width}.png` });
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await nav.getByRole("combobox", { name: "Rows per page" }).selectOption("10");
+    await nav.getByRole("button", { name: "Next", exact: true }).click();
+    if (path === "/courses") {
+      await page.getByPlaceholder("Search by course code or title", { exact: false }).fill("Course 27");
+    } else {
+      await page.getByRole("button", { name: "Open filters", exact: true }).click();
+      const input = page.locator('input[type="search"], input[name="search"]').first();
+      await input.fill("Student 27");
+      if (["/schedule-history", "/coordinator/schedule-history", "/advising/slot-change-requests"].includes(path)) {
+        await input.press("Enter");
+      }
+    }
+    await nav.getByText("Page 1 of 1", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 1, `${path} filters apply before pagination`);
+    console.log(`PASS ${path}: 10/25/50 rows, final page, boundaries, filter reset, desktop/mobile controls`);
+    mode = "empty"; await page.reload();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await nav.count(), 0, `${path} hides pagination for zero results`);
+  }
+  mode = "normal";
+  await enter("/schedule-history");
+  const historyNav = page.getByRole("navigation", { name: "Schedule history pages" });
+  await historyNav.getByText("Page 1 of 3", { exact: true }).waitFor();
+  await historyNav.getByRole("button", { name: "Next", exact: true }).click();
+  await historyNav.getByRole("button", { name: "Next", exact: true }).click();
+  mode = "shrunk";
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await historyNav.getByText("Page 1 of 1", { exact: true }).waitFor();
+  assert.equal(await page.locator("tbody tr:not([aria-hidden]):not(.advisor-plans-grid-fill)").count(), 3);
+  console.log("PASS shrinking results clamp the selected page to a valid page");
+  role = "ADMINISTRATOR"; mode = "normal";
+  for (const path of ["/courses", "/admin/students"]) {
+    await enter(path);
+    await page.getByRole("navigation").getByText("Page 1 of 3", { exact: true }).waitFor();
+    assert.equal(await page.locator("tbody tr:not([aria-hidden]):not(.advisor-plans-grid-fill)").count(), 10);
+    console.log(`PASS administrator ${path} table layout`);
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  await server.close();
+}

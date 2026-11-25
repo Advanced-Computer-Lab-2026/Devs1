@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -120,7 +121,7 @@ export default function WalletPage() {
       >
         <div className="wallet-content">
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-          {loading ? <p className="admin-hint loading-indicator">Loading wallet...</p> : null}
+          {loading ? <ContentSkeleton variant="wallet" refreshing={Boolean(wallet)} label="Loading wallet..." /> : null}
 
           {wallet ? (
             <section className="admin-panel">

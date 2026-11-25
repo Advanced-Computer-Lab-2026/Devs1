@@ -203,12 +203,15 @@ try {
   });
   let withdrawn = false;
   let withdrawalWrites = 0;
+  let releaseHistoryRefresh;
+  const historyRefreshGate = new Promise((resolve) => { releaseHistoryRefresh = resolve; });
   await advisorContext.route("http://localhost:5000/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname === `/api/advising-students/${studentId}`) return route.fulfill({ json: details });
     if (url.pathname === "/api/academic-terms") return route.fulfill({ json: { terms: [] } });
     if (url.pathname.endsWith(`/students/${studentId}/extra-hours-requests`) && request.method() === "GET") {
+      if (withdrawn) await historyRefreshGate;
       const history = makeHistory(withdrawn);
       return route.fulfill({ json: history });
     }
@@ -225,11 +228,20 @@ try {
   advisorPage.on("pageerror", (error) => advisorErrors.push(error.message));
 
   await check("requesting Advisor can withdraw pending request and sees the saved withdrawn state", async () => {
-    await advisorPage.goto(`${webUrl}/advising/students/${studentId}`);
+    await advisorPage.goto(`${webUrl}/advising/students/${studentId}/extra-hours-requests/history`);
     await advisorPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
+    await advisorPage.getByRole("button", { name: "Withdraw request" }).waitFor();
+    const firstCard = await advisorPage.locator(".extra-hours-history-card").first().elementHandle();
+    const cardCount = await advisorPage.locator(".extra-hours-history-card").count();
     await advisorPage.getByRole("button", { name: "Withdraw request" }).click();
+    await advisorPage.getByRole("status").filter({ hasText: "Loading request history..." }).waitFor();
+    assert.equal(await advisorPage.locator(".extra-hours-history-card").count(), cardCount, "Existing history remains visible during refresh");
+    assert.equal(await firstCard.evaluate((card) => card.isConnected), true, "Refresh preserves existing card elements");
+    assert.equal(await advisorPage.getByRole("button", { name: "Withdrawing..." }).isDisabled(), true);
+    releaseHistoryRefresh();
     await advisorPage.getByText("The pending request was withdrawn.", { exact: true }).waitFor();
     await advisorPage.getByText("Withdrawn", { exact: true }).first().waitFor();
+    assert.equal(await advisorPage.locator(".extra-hours-history .loading-indicator:visible").count(), 0);
     assert.equal(await advisorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);
     assert.equal(withdrawalWrites, 1);
   });
@@ -258,7 +270,7 @@ try {
   const coordinatorPage = await coordinatorContext.newPage();
   coordinatorPage.setDefaultTimeout(12000);
   await check("Coordinator can review request history but has no Advisor withdrawal action", async () => {
-    await coordinatorPage.goto(`${webUrl}/advising/students/${studentId}`);
+    await coordinatorPage.goto(`${webUrl}/advising/students/${studentId}/extra-hours-requests/history`);
     await coordinatorPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
     await coordinatorPage.getByText("Coordinator decision: Approved by Test Coordinator").first().waitFor();
     assert.equal(await coordinatorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);

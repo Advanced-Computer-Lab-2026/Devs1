@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyExtraHoursRequestHistory } from "../api/advisingApi";
@@ -61,7 +62,9 @@ function RequestDialog({ request, onClose, busy, children, overlay, onCloseOverl
 
 export default function ExtraHoursRequestDirectory({ actionableRequests, choicesLoading, choiceMessage, refreshVersion, feedback, busy, renderSettlement, paymentOverlay, onClosePayment }) {
   const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingRequest, setLoading] = useState(true);
+  const [loadedVersion, setLoadedVersion] = useState(null);
+  const loading = loadingRequest || loadedVersion !== refreshVersion;
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
@@ -74,7 +77,7 @@ export default function ExtraHoursRequestDirectory({ actionableRequests, choices
     getMyExtraHoursRequestHistory()
       .then(({ data }) => { if (active) { setRequests(data.requests || []); setMessage(""); } })
       .catch((error) => { if (active) setMessage(getApiErrorMessage(error, "Unable to load extra-hours request history.")); })
-      .finally(() => { if (active) setLoading(false); });
+      .finally(() => { if (active) { setLoading(false); setLoadedVersion(refreshVersion); } });
     return () => { active = false; };
   }, [refreshVersion, reload]);
 
@@ -98,7 +101,8 @@ export default function ExtraHoursRequestDirectory({ actionableRequests, choices
           <button className="advisor-plan-action" type="button" onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Retry</button>
         </p>}
         {!selected && renderFeedback()}
-        {loading && <p className="admin-hint" role="status">Loading extra-hours requests…</p>}
+        {loading && <ContentSkeleton variant="table" columns={["Academic term", "Submitted", "Courses", "Hours", "Total cost", "Decision", "Settlement", "Receipt"]} refreshing={rows.length > 0} label="Loading extra-hours requests…" />}
+        {choicesLoading && !loading && <p className="admin-hint loading-indicator" role="status">Refreshing payment options...</p>}
         {!loading && !message && rows.length === 0 && <p className="admin-hint">No extra-hours requests have been submitted.</p>}
         {rows.length > 0 && <>
           <div ref={scrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Extra-hours requests table" tabIndex={0}>

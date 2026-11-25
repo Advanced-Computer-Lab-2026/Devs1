@@ -5,8 +5,11 @@ const Student = require("../models/Student");
 const User = require("../models/User");
 const { GRADE_POINTS, calculateGpa, standingForGpa } = require("./gpaService");
 const { sendProbationWarningEmail } = require("./emailService");
+const { randomUUID } = require("node:crypto");
 
 const WARNING_TYPE = "PROBATION_WARNING_EMAIL";
+const SENT_WARNING_TYPE = "PROBATION_WARNING_EMAIL_SENT";
+const SENT_WARNING_MESSAGE = "A warning email regarding your academic standing has been sent to your GUC email address. Please check your inbox and contact your academic advisor for guidance.";
 const HOUR = 60 * 60 * 1000;
 const EMAIL_LOCK_MS = 10 * 60 * 1000;
 const EMAIL_RETRY_MS = HOUR;
@@ -27,10 +30,13 @@ const warningMessage = (studentName, firstTerm, secondTerm) =>
 const deliveryKey = (studentId, secondTermId, recipientId) =>
   `${WARNING_TYPE}|Student:${studentId}|AcademicTerm:${secondTermId}|recipient:${recipientId}`;
 
-const findWarningEvents = async (now) => {
+const findWarningEvents = async (now, { userId, onLogin = false } = {}) => {
   const [allTerms, students] = await Promise.all([
     AcademicTerm.find({}).select("academicYear season termEndDate").lean(),
-    Student.find({ studentType: "ADVISING", enrollmentStatus: "ACTIVE" }).select("studentId user").lean(),
+    Student.find({ studentType: "ADVISING", enrollmentStatus: "ACTIVE",
+      ...(userId ? { user: userId } : {}),
+      ...(onLogin ? { academicStanding: "PROBATION" } : {}),
+    }).select("studentId user").lean(),
   ]);
   const orderedTerms = [...allTerms].sort(compareTerms);
   const terms = orderedTerms.filter((term) => term.termEndDate <= now);
@@ -74,6 +80,7 @@ const findWarningEvents = async (now) => {
     const cumulativeAttempts = [];
     let consecutiveProbationTerms = 0;
     let previousProbationTerm = null;
+    let latestLoginEvent = null;
     for (const term of orderedTerms) {
       const termRecords = recordsByTerm.get(String(term._id)) || [];
       const hasGradedResult = termRecords.some((record) => Object.hasOwn(GRADE_POINTS, record.grade));
@@ -91,16 +98,18 @@ const findWarningEvents = async (now) => {
       const gpa = calculateGpa(cumulativeAttempts);
       if (standingForGpa(gpa) === "PROBATION") {
         consecutiveProbationTerms += 1;
-        if (consecutiveProbationTerms === 2) {
+        if (consecutiveProbationTerms === 2 || (onLogin && consecutiveProbationTerms > 2)) {
           const nextTermIndex = termIndexById.get(String(term._id)) + 1;
-          events.push({
+          const event = {
             student,
             user,
             firstTerm: previousProbationTerm,
             secondTerm: term,
             followingTerm: orderedTerms[nextTermIndex] || null,
             message: warningMessage(user.fullName, previousProbationTerm, term),
-          });
+          };
+          if (onLogin) latestLoginEvent = event;
+          else events.push(event);
         }
         previousProbationTerm = term;
       } else {
@@ -108,16 +117,17 @@ const findWarningEvents = async (now) => {
         previousProbationTerm = null;
       }
     }
+    if (onLogin && consecutiveProbationTerms >= 2 && latestLoginEvent) events.push(latestLoginEvent);
   }
   // Keep the warning timely: if the following academic term has already ended,
   // the student has passed the period the email is meant to warn about.
-  return events.filter((event) => !event.followingTerm || event.followingTerm.termEndDate > now);
+  return onLogin ? events : events.filter((event) => !event.followingTerm || event.followingTerm.termEndDate > now);
 };
 
-const queueWarning = async (event) => {
-  const key = deliveryKey(event.student._id, event.secondTerm._id, event.user._id);
+const queueWarning = async (event, loginId) => {
+  const key = deliveryKey(event.student._id, event.secondTerm._id, event.user._id) + (loginId ? `|Login:${loginId}` : "");
   try {
-    await Notification.create({
+    return await Notification.create({
       recipient: event.user._id,
       type: WARNING_TYPE,
       title: "Academic probation warning",
@@ -127,16 +137,16 @@ const queueWarning = async (event) => {
       relatedEntity: { entityType: "AcademicTerm", entityId: event.secondTerm._id },
       dedupeKey: key,
     });
-    return true;
   } catch (error) {
     if (error.code === 11000) return false;
     throw error;
   }
 };
 
-const claimPendingEmail = (now) => Notification.findOneAndUpdate(
+const claimPendingEmail = (now, notificationId) => Notification.findOneAndUpdate(
   {
     type: WARNING_TYPE,
+    ...(notificationId ? { _id: notificationId } : {}),
     $or: [
       { emailDeliveryStatus: "PENDING" },
       { emailDeliveryStatus: "FAILED", emailDeliveryRetryAt: { $lte: now } },
@@ -151,10 +161,10 @@ const claimPendingEmail = (now) => Notification.findOneAndUpdate(
   { returnDocument: "after", sort: { createdAt: 1, _id: 1 }, runValidators: true }
 );
 
-const sendPendingEmails = async ({ now, emailSender, logger }) => {
+const sendPendingEmails = async ({ now, emailSender, logger, notificationId }) => {
   const totals = { sent: 0, failed: 0 };
   while (true) {
-    const notification = await claimPendingEmail(now);
+    const notification = await claimPendingEmail(now, notificationId);
     if (!notification) break;
     try {
       const recipient = await User.findOne({ _id: notification.recipient, role: "STUDENT", accountStatus: "ACTIVE" })
@@ -163,6 +173,18 @@ const sendPendingEmails = async ({ now, emailSender, logger }) => {
         throw new Error("The active student's GUC email address is unavailable.");
       }
       await emailSender(recipient.email, notification.message);
+      await Notification.findOneAndUpdate(
+        { dedupeKey: `${SENT_WARNING_TYPE}|Email:${notification._id}` },
+        { $setOnInsert: {
+          recipient: notification.recipient,
+          type: SENT_WARNING_TYPE,
+          title: "Academic standing warning",
+          message: SENT_WARNING_MESSAGE,
+          channels: ["IN_APP"],
+          relatedEntity: notification.relatedEntity,
+        } },
+        { upsert: true, returnDocument: "after", runValidators: true }
+      );
       await Notification.updateOne(
         { _id: notification._id, emailDeliveryStatus: "SENDING" },
         { $set: { emailDeliveryStatus: "SENT", emailSentAt: new Date() }, $unset: { emailDeliveryLockExpiresAt: 1 } },
@@ -193,6 +215,22 @@ const sendDueProbationWarnings = async ({ now = new Date(), emailSender = sendPr
   return { eligibleWarnings: events.length, ...delivery };
 };
 
+const sendLoginProbationWarning = async (userId, { now = new Date(), emailSender = sendProbationWarningEmail, logger = console } = {}) => {
+  const events = await findWarningEvents(now, { userId, onLogin: true });
+  if (!events.length) return { eligibleWarnings: 0, sent: 0, failed: 0 };
+  // Separate logins intentionally have separate outbox entries. The existing
+  // atomic email claim still prevents two workers sending the same entry.
+  const notification = await queueWarning(events[0], randomUUID());
+  if (!notification) return { eligibleWarnings: 1, sent: 0, failed: 0 };
+  const delivery = await sendPendingEmails({ now, emailSender, logger, notificationId: notification._id });
+  const confirmation = await Notification.findOne({
+    recipient: userId, dedupeKey: `${SENT_WARNING_TYPE}|Email:${notification._id}`, channels: "IN_APP",
+  }).select("title message").lean();
+  return { eligibleWarnings: 1, ...delivery,
+    ...(confirmation ? { notification: { id: String(confirmation._id), title: confirmation.title, message: confirmation.message } } : {}),
+  };
+};
+
 const startProbationWarningJob = ({ intervalMs = HOUR, logger = console, emailSender = sendProbationWarningEmail } = {}) => {
   let running = false;
   const run = async () => {
@@ -217,4 +255,4 @@ const startProbationWarningJob = ({ intervalMs = HOUR, logger = console, emailSe
   return { stop: () => clearInterval(timer), runNow: run, firstRun };
 };
 
-module.exports = { WARNING_TYPE, deliveryKey, warningMessage, sendDueProbationWarnings, startProbationWarningJob };
+module.exports = { WARNING_TYPE, deliveryKey, warningMessage, sendDueProbationWarnings, startProbationWarningJob, sendLoginProbationWarning };

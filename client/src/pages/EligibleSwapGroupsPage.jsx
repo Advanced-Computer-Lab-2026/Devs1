@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -174,7 +175,7 @@ export default function EligibleSwapGroupsPage() {
         title="New swap request"
       >
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator" role="status">Loading eligible swap lectures...</p>
+          <ContentSkeleton variant="cards" cards={2} label="Loading eligible swap lectures..." />
         </div>
       </SwapPageLayout>
     );

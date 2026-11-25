@@ -1,3 +1,6 @@
+import { SkeletonLine } from "../components/ContentSkeleton";
+import ProfileLabel from "../components/ProfileLabel";
+import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -19,8 +22,8 @@ function Arrow() {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>;
 }
 
-function Metric({ label, value }) {
-  return <div className="advisor-metric"><dt>{label}</dt><dd>{value ?? "—"}</dd></div>;
+function Metric({ label, value, loading = false }) {
+  return <div className="advisor-metric"><dt>{label}</dt><dd>{value ?? (loading ? <SkeletonLine width="50px" className="skeleton-total-line" /> : "—")}</dd></div>;
 }
 
 const waitingRoles = [
@@ -58,7 +61,7 @@ function AdvisingWorkload({ students }) {
 
 function LoadState({ state }) {
   if (state.error) return <p className="advisor-load-error" role="alert">{state.error}</p>;
-  if (!state.data) return <p className="advisor-load-note" role="status">Loading overview…</p>;
+  if (!state.data) return <p className="advisor-load-note loading-indicator" role="status">Loading overview…</p>;
   return null;
 }
 
@@ -112,9 +115,9 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
           <div className="advisor-term"><span className="advisor-status-dot" /><span>Current term</span><strong>{students.data ? termLabel(students.data.academicTerm) || "No current term" : "—"}</strong></div>
           <LoadState state={students} />
           <dl className="advisor-student-metrics">
-            <Metric label="Advising students" value={students.data?.total} />
-            <Metric label="Assigned to me" value={students.data?.summary.assignedToMe} />
-            <Metric label="Waiting on a step" value={students.data?.summary.waitingOnStep} />
+            <Metric loading={!students.data && !students.error} label="Advising students" value={students.data?.total} />
+            <Metric loading={!students.data && !students.error} label="Assigned to me" value={students.data?.summary.assignedToMe} />
+            <Metric loading={!students.data && !students.error} label="Waiting on a step" value={students.data?.summary.waitingOnStep} />
           </dl>
           {students.data && <AdvisingWorkload students={students.data.students} />}
         </div>
@@ -127,14 +130,14 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
           </div>
           <div className="advisor-utilities-notch"><div className="advisor-utilities-cutout"><div className="advisor-utilities">
             <Link className="advisor-bell" to="/notifications" aria-label="My notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>{newNotificationCount > 0 && <span className="notification-count">{Math.min(newNotificationCount, 99)}{newNotificationCount > 99 ? "+" : ""}</span>}</Link>
-            <details className="advisor-profile"><summary aria-label="Open profile menu">{initials}</summary><div className="advisor-profile-menu"><strong>{user?.fullName}</strong><span>{user?.email}</span><small>ADVISOR</small><Link to="/my/profile">My profile <Arrow /></Link><button type="button" onClick={handleLogout} disabled={loggingOut}>{loggingOut ? "Logging out…" : "Log out"}</button></div></details>
+            <details className="advisor-profile"><summary aria-label="Open profile menu">{initials}</summary><div className="advisor-profile-menu"><strong>{user?.fullName}</strong><span>{user?.email}</span><small>ADVISOR</small><Link to="/my/profile"><ProfileLabel /> <Arrow /></Link><button type="button" onClick={handleLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button></div></details>
           </div></div></div>
         </div>
         <div className="advisor-card-body advisor-plans-body">
           <LoadState state={plans} />
           <dl className="advisor-plan-metrics">
-            <Metric label="Unsubmitted plans" value={plans.data?.students.length} />
-            <Metric label="Submitted plans" value={plans.data?.submitted.length} />
+            <Metric loading={!plans.data && !plans.error} label="Unsubmitted plans" value={plans.data?.students.length} />
+            <Metric loading={!plans.data && !plans.error} label="Submitted plans" value={plans.data?.submitted.length} />
           </dl>
         </div>
       </section>
@@ -143,8 +146,8 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
         <h2 id="advisor-slots-title">Slot-Change Requests</h2>
         <LoadState state={slots} />
         <dl className="advisor-slot-metrics">
-          <Metric label="Total requests" value={slots.data?.count} />
-          {["Pending", "Approved", "Rejected", "Withdrawn"].map((status) => <Metric key={status} label={status} value={requests?.filter((request) => request.status === status.toUpperCase()).length} />)}
+          <Metric loading={!slots.data && !slots.error} label="Total requests" value={slots.data?.count} />
+          {["Pending", "Approved", "Rejected", "Withdrawn"].map((status) => <Metric loading={!slots.data && !slots.error} key={status} label={status} value={requests?.filter((request) => request.status === status.toUpperCase()).length} />)}
         </dl>
       </section>
     </div>

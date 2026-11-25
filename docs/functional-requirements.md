@@ -955,7 +955,7 @@ Each entry below records one non-empty cell at its original Excel coordinate. Fo
 | `B119` | 53 |  | n |  |  |
 | `C119` | Advising Student |  | s |  |  |
 | `D119` | receive a warning email after remaining on probation for two consecutive semesters |  | s |  |  |
-| `E119` | The email is sent to the student's GUC email after the second consecutive probation semester. It warns that if the student does not leave probation in the following semester, the student may be exposed to termination from the university. |  | s |  |  |
+| `E119` | The email is sent to the student's GUC email after the second consecutive probation semester. It is also sent on every successful login while the active Advising Student remains on probation after at least two consecutive completed probation semesters. Failed logins do not send warnings. After successful email delivery, save a persistent in-app notification confirming the warning email was sent and asking the student to check their inbox; display the same confirmation as a Sileo warning during login. Failed email delivery must not display a sent confirmation. It warns that if the student does not leave probation in the following semester, the student may be exposed to termination from the university. |  | s |  |  |
 | `F119` | 2 |  | n |  |  |
 | `G119` | 2 |  | n |  |  |
 | `A120` | 119 |  | n |  |  |

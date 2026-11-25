@@ -1,7 +1,9 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
+import { findOfferingFieldErrors } from "./courseOfferingFormValidation";
 import { listAcademicTerms, listCatalogueCourses } from "../api/catalogueApi";
 import {
   COURSE_OFFERING_REQUEST_TIMEOUT_MS,
@@ -647,10 +649,11 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   const [feedbackType, setFeedbackType] = useState("error");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
+  const [referenceLoading, setReferenceLoading] = useState(true);
 
   useEffect(() => {
     const requestConfig = { timeout: COURSE_OFFERING_REQUEST_TIMEOUT_MS };
-    listCatalogueCourses(undefined, requestConfig)
+    const courseRequest = listCatalogueCourses(undefined, requestConfig)
       .then((response) => setCourses(response.data.courses))
       .catch((error) => {
         setCourses([]);
@@ -658,7 +661,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           getCourseOfferingErrorMessage(error, "Unable to load catalogue courses.")
         );
       });
-    listAcademicTerms(undefined, requestConfig)
+    const termRequest = listAcademicTerms(undefined, requestConfig)
       .then((response) => setTerms(response.data.terms))
       .catch((error) => {
         setTerms([]);
@@ -666,6 +669,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           getCourseOfferingErrorMessage(error, "Unable to load academic terms.")
         );
       });
+    Promise.all([courseRequest, termRequest]).finally(() => setReferenceLoading(false));
   }, []);
 
   // Only runs for an existing offering. setState is confined to the async
@@ -728,6 +732,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
       toMinutes(group.endTime) <= toMinutes(group.startTime)
   );
   const submitErrors = [
+    ...findOfferingFieldErrors(form, selectedCourse, terms),
     ...invalidTimeRanges.map(
       (group) =>
         `${groupLabel(group)} must end after it starts (${group.day} ${formatTime(group.startTime)}-${formatTime(group.endTime)}).`
@@ -1045,6 +1050,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (saving || submitErrors.length > 0) return;
     const invalidFieldErrors = getInvalidFieldErrors(event.currentTarget);
     if (invalidFieldErrors.length > 0) {
       setFeedbackType("error");
@@ -1117,10 +1123,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
     }
   };
 
-  if (loading) {
+  if (loading || referenceLoading) {
     return (
       <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
-        <p className="admin-hint loading-indicator">Please wait while the offering is loaded.</p>
+        <ContentSkeleton variant="form" fields={4} label="Loading course offering, catalogue courses and academic terms..." />
       </AdminPageShell>
     );
   }
@@ -1585,7 +1591,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
         {submitErrors.length > 0 ? (
           <div className="feedback feedback-error" role="alert" id="offering-save-errors">
-            <strong>Course offering cannot be saved yet:</strong>
+            <strong>Complete all required fields and slots, and resolve the validation issues below to enable {isEdit ? "Save" : "Create"}.</strong>
             <ul>
               {submitErrors.map((error, index) => (
                 <li key={`${index}-${error}`}>{error}</li>
@@ -1597,7 +1603,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         <button
           className={`primary-button${saving ? " loading-button" : ""}`}
           type="submit"
-          disabled={saving}
+          disabled={saving || submitErrors.length > 0}
           aria-describedby={submitErrors.length > 0 ? "offering-save-errors" : undefined}
         >
           {saving

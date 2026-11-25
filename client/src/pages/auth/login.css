@@ -228,3 +228,25 @@
     opacity: 1;
   }
 }
+.password-input-wrapper { position: relative; min-width: 0; }
+.auth-form .password-input-wrapper input { padding-right: 52px; }
+.auth-form .password-visibility-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ui-muted, #53656b);
+  cursor: pointer;
+}
+.password-visibility-toggle svg { width: 22px; height: 22px; }
+.auth-form .password-visibility-toggle:hover { background: var(--ui-accent-soft, #e7f4f5); color: #087f8c; }
+.auth-form .password-visibility-toggle:focus-visible { outline: 2px solid #087f8c; outline-offset: -2px; }

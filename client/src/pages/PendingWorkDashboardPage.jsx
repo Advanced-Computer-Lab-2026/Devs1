@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -255,7 +256,7 @@ export default function PendingWorkDashboardPage() {
         </div>
       )}
     >
-      {!state ? <p className="admin-hint loading-indicator" role="status">Loading pending work...</p> : null}
+      {loading ? <ContentSkeleton variant="dashboard" refreshing={Boolean(data)} columns={["Student", "Type", "Advisor", "Workflow status and blocking step", "Requests awaiting action", "Last update"]} label={data ? "Refreshing pending work..." : "Loading pending work..."} /> : null}
       {state && !data ? (
         <div className="admin-panel">
           <p className="feedback feedback-error" role="alert">{state.message}</p>

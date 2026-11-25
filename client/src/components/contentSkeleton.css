@@ -1,0 +1,28 @@
+.content-skeleton { min-width: 0; width: 100%; margin: 12px 0; }
+.skeleton-block { display: block; max-width: 100%; height: 14px; border-radius: 4px; background: #dce4e6; animation: skeleton-pulse 1.6s ease-in-out infinite; }
+.skeleton-caption-line { height: 10px; margin-top: 8px; }
+.skeleton-heading-line { height: 22px; margin-bottom: 18px; }
+.skeleton-total-line { height: 34px; margin: 18px 0; }
+.skeleton-loading-message { display: block; margin: 0 0 12px; color: var(--muted, #52636b); font-size: 13px; line-height: 1.5; }
+.skeleton-loading-message .loading-indicator { justify-content: flex-start; }
+.skeleton-table-scroll { overflow-x: auto; border: 1px solid var(--line, #dce4e6); border-radius: 12px; }
+.content-skeleton .skeleton-table { width: 100%; min-width: 800px; table-layout: fixed; border-collapse: collapse; }
+.content-skeleton .skeleton-table th { width: auto; color: var(--muted, #52636b); background: #f0f5f5; text-align: left; padding: 14px 16px; font: 600 12px/1.4 "Avenir Next", "Trebuchet MS", sans-serif; white-space: normal; overflow-wrap: anywhere; }
+.content-skeleton .skeleton-table td { width: auto; min-width: 0; }
+.content-skeleton-profile .profile-field .skeleton-block + .skeleton-block { margin-top: 8px; }
+.skeleton-table-row td { height: 64px; padding: 16px; border-bottom: 1px solid var(--line, #dce4e6); }
+.skeleton-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.skeleton-field { padding: 12px 0; min-width: 0; }
+.skeleton-field .skeleton-caption-line { margin: 0 0 10px; }
+.skeleton-detail { padding: 20px; border: 1px solid var(--line, #dce4e6); border-radius: 14px; background: var(--ui-panel, #fff); }
+.skeleton-detail-form > .skeleton-heading-line:not(:first-child) { margin-top: 30px; }
+.skeleton-cards { display: grid; gap: 16px; }
+.skeleton-cards-courses { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.skeleton-card { min-width: 0; padding: 20px; border: 1px solid var(--line, #dce4e6); border-radius: 14px; background: #fff; }
+.skeleton-card > .skeleton-block { margin-bottom: 12px; }
+.skeleton-chart { height: 180px; display: flex; align-items: end; gap: 24px; padding: 12px; }
+.skeleton-chart > div { height: 100%; flex: 1; display: flex; flex-direction: column; justify-content: end; gap: 14px; }
+.skeleton-timetable-cell { min-height: 48px; width: 80%; margin: 6px auto; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (max-width: 600px) { .skeleton-field-grid { grid-template-columns: 1fr; gap: 8px; } .skeleton-card, .skeleton-detail { padding: 16px; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-block { animation: none; } }

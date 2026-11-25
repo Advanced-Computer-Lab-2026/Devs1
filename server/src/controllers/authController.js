@@ -7,7 +7,7 @@ const {
 
 const login = async (req, res) => {
   try {
-    const user = await loginUser(req.body.email, req.body.password);
+    const { probationWarning, ...user } = await loginUser(req.body.email, req.body.password);
     const token = jwt.sign(
       { id: user.id.toString(), role: user.role },
       process.env.JWT_SECRET,
@@ -18,6 +18,7 @@ const login = async (req, res) => {
       message: "Login successful.",
       token,
       user,
+      ...(probationWarning ? { probationWarning } : {}),
     });
   } catch (error) {
     const statusCode =

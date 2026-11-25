@@ -8,9 +8,9 @@ import "./directoryScrollbar.css";
 import "./scheduleWorkspace.css";
 import "./swapWorkspace.css";
 
-export default function SwapPageLayout({ title, description, actions, standalonePanels = false, children }) {
+export default function SwapPageLayout({ title, description, actions, standalonePanels = false, className = "", children }) {
   return (
-    <main className={`advisor-plans-workspace advisor-directory-page schedule-student-dashboard schedule-workspace swap-workspace${standalonePanels ? " is-panel-layout" : ""}`}>
+    <main className={`advisor-plans-workspace advisor-directory-page schedule-student-dashboard schedule-workspace swap-workspace${standalonePanels ? " is-panel-layout" : ""} ${className}`}>
       <div className="advisor-plans-board">
         <section className="advisor-plan-block swap-workspace-panel" aria-labelledby={standalonePanels ? undefined : "swap-page-heading"} aria-label={standalonePanels ? "Schedule swap" : undefined}>
           {!standalonePanels && <header className="advisor-plan-block-heading">

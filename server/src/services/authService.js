@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Student = require("../models/Student");
 const { sendPasswordResetOTP } = require("./emailService");
+const { sendLoginProbationWarning } = require("./probationWarningService");
 
 const OTP_VALIDITY_MS = 10 * 60 * 1000;
 
@@ -34,6 +35,16 @@ const loginUser = async (email, password) => {
     studentType = student?.studentType;
   }
 
+  let probationWarning;
+  if (studentType === "ADVISING") {
+    try {
+      const result = await sendLoginProbationWarning(user._id);
+      probationWarning = result.notification;
+    } catch {
+      console.error("Unable to prepare the login probation warning email.");
+    }
+  }
+
   return {
     id: user._id,
     username: user.username,
@@ -41,6 +52,7 @@ const loginUser = async (email, password) => {
     email: user.email,
     role: user.role,
     ...(studentType ? { studentType } : {}),
+    ...(probationWarning ? { probationWarning } : {}),
   };
 };
 

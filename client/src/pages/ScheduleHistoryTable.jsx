@@ -5,10 +5,10 @@ const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", {
 // Requirement 123: each recorded entry shows the student ID, action, schedule
 // version, staff member's full name, GUC email and role, date and time, and the
 // reopening reason when applicable. Entries are read-only.
-export default function ScheduleHistoryTable({ entries, showStudent = true, emptyText, directoryLayout = false }) {
+export default function ScheduleHistoryTable({ entries, showStudent = true, emptyText, directoryLayout = false, scrollRef }) {
   if (!entries.length) return <p className="admin-hint">{emptyText || "No schedule processing or reopening has been recorded yet."}</p>;
   return (
-    <div className={directoryLayout ? "advisor-plans-table-wrap" : "coordinator-table-scroll"}
+    <div ref={scrollRef} className={directoryLayout ? "advisor-plans-table-wrap" : "coordinator-table-scroll"}
       role={directoryLayout ? "group" : undefined} aria-label={directoryLayout ? "Schedule history table" : undefined}
       tabIndex={directoryLayout ? 0 : undefined}>
       <table className={directoryLayout

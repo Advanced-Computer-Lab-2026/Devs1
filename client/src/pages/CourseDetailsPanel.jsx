@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
@@ -109,7 +110,7 @@ export default function CourseDetailsPanel({ courseId, courseCode, courseName, i
         <div className="modal-content">
           {loading ? (
             <div className="admin-panel">
-              <p className="admin-hint loading-indicator" role="status">Loading course details...</p>
+              <ContentSkeleton variant="details" fields={6} label="Loading course details..." />
             </div>
           ) : message ? (
             <div className="admin-panel error-panel">

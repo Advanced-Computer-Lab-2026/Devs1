@@ -108,6 +108,11 @@ module.exports = {
       academicTerm: objectId.required(),
       courseOffering: objectId.required(),
       version: Joi.number().integer().min(1).strict().required(),
+      // Requirement 76: optional groups chosen with the course; the course and
+      // its groups are then saved together or not at all.
+      lectureGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
+      tutorialGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
+      labGroupNumber: Joi.number().integer().min(1).max(999).strict().allow(null),
     }).required(),
     "body"
   ),
