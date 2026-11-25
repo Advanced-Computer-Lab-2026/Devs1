@@ -1,4 +1,3 @@
-import LoadingIndicator from "./LoadingIndicator";
 import StudentWeeklyTimetable from "../pages/StudentWeeklyTimetable";
 import "./contentSkeleton.css";
 
@@ -17,6 +16,10 @@ export function SkeletonRows({ columns, rows = 5 }) {
   ));
 }
 
+export function SkeletonCourseItems() {
+  return <ul className="standard-student-course-list" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <li key={index}><SkeletonLine width="70%" /><SkeletonLine /><SkeletonLine width="45%" /></li>)}</ul>;
+}
+
 function FieldGrid({ fields }) {
   return <div className="skeleton-field-grid">{Array.from({ length: fields }, (_, index) => (
     <div key={index} className="skeleton-field"><SkeletonLine width="38%" className="skeleton-caption-line" /><SkeletonLine width={index % 2 ? "68%" : "88%"} /></div>
@@ -25,12 +28,12 @@ function FieldGrid({ fields }) {
 
 // Content-only placeholders: keep page navigation, dialog shells and actions real.
 // Refreshes retain the mounted content and use compact inline progress instead.
-export default function ContentSkeleton({ label, variant = "details", columns = [], rows = 5, fields = 6, cards = 3, refreshing = false, student = false }) {
-  if (refreshing) return <LoadingIndicator>{label}</LoadingIndicator>;
+export default function ContentSkeleton({ label, variant = "details", columns = [], rows = 5, fields = 6, cards = 3, refreshing = false, student = false, tableClassName, tableWrapClassName }) {
+  if (refreshing) return <span className="skeleton-refresh" role="status" aria-label={label}><SkeletonLine width="96px" /></span>;
   let content;
   if (variant === "table" || variant === "dashboard") {
-    content = <>{variant === "dashboard" && <FieldGrid fields={4} />}<div className="skeleton-table-scroll"><table className="skeleton-table">
-      <colgroup>{columns.map((_, index) => <col key={index} style={{ width: `${100 / columns.length}%` }} />)}</colgroup>
+    content = <>{variant === "dashboard" && <FieldGrid fields={4} />}<div className={tableWrapClassName || "skeleton-table-scroll"}><table className={tableClassName || "skeleton-table"}>
+      {!tableClassName && <colgroup>{columns.map((_, index) => <col key={index} style={{ width: `${100 / columns.length}%` }} />)}</colgroup>}
       <thead><tr>{columns.map((column, index) => <th scope="col" key={index}>{column}</th>)}</tr></thead>
       <tbody><SkeletonRows columns={columns.length} rows={rows} /></tbody>
     </table></div></>;
@@ -45,8 +48,17 @@ export default function ContentSkeleton({ label, variant = "details", columns = 
     </section>)}</>;
   } else if (variant === "chart") {
     content = <div className="skeleton-chart">{[58, 82, 40].map((height) => <div key={height}><SkeletonLine width="65%" /><span className="skeleton-block" style={{ height: `${height}%` }} /></div>)}</div>;
+  } else if (variant === "notification-feed") {
+    content = <section className="notifications-list">{Array.from({ length: cards }, (_, index) => <article className="notification-card" key={index}>
+      <span className="notification-marker skeleton-block" />
+      <div className="notification-content">
+        <div className="notification-heading"><SkeletonLine width="40%" className="skeleton-heading-line" /><SkeletonLine width="100px" /></div>
+        <SkeletonLine width="85%" /><SkeletonLine width="65%" className="skeleton-caption-line" />
+      </div>
+      <SkeletonLine width="96px" />
+    </article>)}</section>;
   } else if (["cards", "notifications", "timeline", "courses"].includes(variant)) {
-    content = <div className={`skeleton-cards skeleton-cards-${variant}`}>{Array.from({ length: cards }, (_, index) => <div className={`skeleton-card ${variant === "notifications" ? "notification-card" : ""}`} key={index}>
+    content = <div className={`skeleton-cards skeleton-cards-${variant}`}>{Array.from({ length: cards }, (_, index) => <div className="skeleton-card" key={index}>
       <SkeletonLine width="38%" className="skeleton-heading-line" /><SkeletonLine width="84%" /><SkeletonLine width="66%" />
       {variant !== "notifications" && <FieldGrid fields={variant === "courses" ? 2 : 4} />}
     </div>)}</div>;
@@ -61,7 +73,7 @@ export default function ContentSkeleton({ label, variant = "details", columns = 
     </section>;
   }
   return <div className={`content-skeleton content-skeleton-${variant}`} role="group" aria-label={label} aria-busy="true">
-    <div className="skeleton-loading-message"><LoadingIndicator>{label}</LoadingIndicator></div>
-    <div aria-hidden="true">{content}</div>
+    <span className="skeleton-status" role="status">{label}</span>
+    <div className="skeleton-content" aria-hidden="true">{content}</div>
   </div>;
 }

@@ -211,7 +211,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
         ) : null}
         {loading && requests.length > 0 && <ContentSkeleton refreshing label="Refreshing extra-hours requests..." />}
         {loading && !requests.length ? (
-          <ContentSkeleton variant="table" columns={requestColumns} label="Loading extra-hours requests..." />
+          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table" tableWrapClassName="advisor-plans-table-wrap" columns={requestColumns} label="Loading extra-hours requests..." />
         ) : message ? (
           <p className="admin-hint">Unable to display requests. Try searching again or clearing filters.</p>
         ) : displayedRequests.length === 0 ? (

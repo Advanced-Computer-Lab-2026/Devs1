@@ -87,10 +87,10 @@ export async function runUnifiedHistoryUi({ baseUrl, viewers, bearer }) {
     await page.getByRole("button", { name: "Refresh schedule activity history" }).click();
     await page.locator(".content-skeleton").waitFor();
     assert(await page.locator(".skeleton-block:visible").count() > 0);
-    assert.equal(await page.locator(".loading-indicator").evaluate(el => getComputedStyle(el, "::before").animationName), "loading-spin");
-    assert.match(await page.locator(".loading-indicator").innerText(), /Loading schedule activity history/);
+    assert.equal(await page.locator(".content-skeleton .loading-indicator").count(), 0);
+    assert.match(await page.locator(".skeleton-status").innerText(), /Loading schedule activity history/);
     mode = "normal"; release(); await settle(10);
-    console.log("PASS empty/invalid-date/error/retry/refresh and skeleton + circle + message");
+    console.log("PASS empty/invalid-date/error/retry/refresh and skeleton-only feedback");
     const output = path.resolve(root, "../docs/screenshots/unified-history");
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: path.join(output, "desktop.png"), fullPage: true });

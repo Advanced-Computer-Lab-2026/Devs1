@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useState } from "react";
@@ -68,22 +68,21 @@ function PendingWorkChart() {
     return () => { cancelled = true; };
   }, []);
 
-  if (!state) return <ContentSkeleton variant="chart" label="Loading pending work..." />;
-  if (state.error) return <p className="coordinator-pending-note" role="status">Pending work totals are unavailable.</p>;
+  if (state?.error) return <p className="coordinator-pending-note" role="status">Pending work totals are unavailable.</p>;
 
-  const metrics = getPendingWorkMetrics(state.summary);
+  const metrics = getPendingWorkMetrics(state?.summary || { studentCount: 0, withPendingWork: 0, requestsAwaitingAction: 0, waitingOn: {} });
   const maximum = Math.max(1, ...metrics.map(([, count]) => count));
 
   return (
-    <dl className="coordinator-pending-chart" aria-label="Pending work totals">
+    <dl className="coordinator-pending-chart" aria-label="Pending work totals" aria-busy={!state}>
       {metrics.map(([label, count]) => (
         <div key={label} className="coordinator-pending-bar">
           <dt>{label}</dt>
-          <dd style={{ "--pending-bar-height": `${count / maximum * 100}%` }}>
+          <dd style={{ "--pending-bar-height": `${state ? count / maximum * 100 : 45}%` }}>
             <span className="coordinator-pending-track" aria-hidden="true">
-              <span />
+              <span className={!state ? "skeleton-block" : undefined} />
             </span>
-            <strong>{count}</strong>
+            <strong>{state ? count : <SkeletonLine width="20px" />}</strong>
           </dd>
         </div>
       ))}

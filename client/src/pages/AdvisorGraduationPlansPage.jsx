@@ -163,7 +163,7 @@ export default function AdvisorGraduationPlansPage() {
     <div className="advisor-plans-board">
       <h1 className="advisor-plans-title">Graduation Plans</h1>
       {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator" role="status">Loading your graduation plans…</p> : null}
+      {loading ? <p className="skeleton-status" role="status">Loading your graduation plans…</p> : null}
       <div className="advisor-plans-grid" aria-busy={loading}>
         <section className="advisor-plan-block" aria-labelledby="advisor-drafts-heading">
           <header className="advisor-plan-block-heading">

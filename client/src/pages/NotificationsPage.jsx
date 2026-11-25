@@ -113,14 +113,14 @@ export default function NotificationsPage() {
         ) : null}
 
         {loading ? (
-          <ContentSkeleton variant="notifications" cards={4} refreshing={notifications.length > 0} label="Loading notifications..." />
+          <ContentSkeleton variant="notification-feed" cards={4} refreshing={notifications.length > 0} label="Loading notifications..." />
         ) : null}
 
         {!loading && !loadFailed && notifications.length === 0 ? (
           <p className="admin-hint notifications-state">You have no notifications yet.</p>
         ) : null}
 
-        {!loading && !loadFailed && notifications.length > 0 ? (
+        {!loadFailed && notifications.length > 0 ? (
           <section className="notifications-list" aria-label="Your notifications">
             {notifications.map((notification) => (
               <article

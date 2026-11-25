@@ -757,7 +757,7 @@ export default function AcademicTermsPage() {
         )}
         {loading && terms.length > 0 && <ContentSkeleton refreshing label="Refreshing academic terms..." />}
         {loading && !terms.length ? (
-          <ContentSkeleton variant="table" columns={["Academic term", "Term dates", "Teaching dates", "Registration", "Advising", "Schedule swap", "Actions"]} label="Loading academic terms…" />
+          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table academic-terms-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Academic term", "Term dates", "Teaching dates", "Registration", "Advising", "Schedule swap", "Actions"]} label="Loading academic terms…" />
         ) : terms.length === 0 ? (
           <p className="admin-hint">No academic terms created yet.</p>
         ) : (

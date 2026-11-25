@@ -365,7 +365,7 @@ export default function AdvisingStudentsPage() {
         </details>
       )}
       {errorMessage}
-      {loading && <p className="admin-hint loading-indicator" role="status">Loading advising students...</p>}
+      {loading && <p className="skeleton-status" role="status">Loading advising students...</p>}
       <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Advising students table" tabIndex={0}>
         {table}
       </div>

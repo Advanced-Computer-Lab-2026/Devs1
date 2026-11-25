@@ -88,19 +88,17 @@ try {
       await indicator.waitFor();
       const style = await indicator.evaluate(el => ({ skeleton: el.classList.contains("skeleton-block"), animation: getComputedStyle(el, el.classList.contains("skeleton-block") ? null : "::before").animationName }));
       assert.equal(style.animation, style.skeleton ? "skeleton-pulse" : "loading-spin", route);
-      assert(await page.getByRole("status").filter({ hasText: /loading|fetch|wait|refresh/i }).count() > 0, route);
-      const spinner = page.locator(".loading-indicator:visible").first();
-      await spinner.waitFor();
-      assert.equal(await spinner.evaluate(el => getComputedStyle(el, "::before").animationName), "loading-spin", route);
-      assert(await page.locator(".skeleton-block:visible").count() > 0, `${route} shows skeletons and the spinner together`);
+
+      assert.equal(await page.locator(".content-skeleton .loading-indicator:visible").count(), 0, `${route}: skeletons have no visible spinner`);
+      assert(await page.locator(".skeleton-block:visible").count() > 0, `${route} shows skeletons`);
       if (route === "/my/profile") {
         assert.equal(await page.locator(".content-skeleton-profile .profile-field").count(), 11);
         assert.equal(await page.getByRole("button", { name: "Close profile" }).isEnabled(), true);
       }
       if (route === "/admin/course-offerings") {
-        assert.deepEqual(await page.locator(".skeleton-table th").allTextContents(), ["Course", "Academic term", "Status", "Instructors", "Eligible groups", "Capacity", "Available slots", "Actions"]);
+        assert.deepEqual(await page.locator(".content-skeleton .offering-directory-table th").allTextContents(), ["Course", "Academic term", "Status", "Instructors", "Eligible groups", "Capacity", "Available slots", "Actions"]);
         assert.equal(await page.locator(".skeleton-table-row").count(), 5);
-        const widths = await page.locator(".skeleton-table th").evaluateAll(headers => headers.map(header => header.getBoundingClientRect().width));
+        const widths = await page.locator(".content-skeleton .offering-directory-table th").evaluateAll(headers => headers.map(header => header.getBoundingClientRect().width));
         assert(widths.every(value => value >= 70), "Table skeleton columns must not collapse");
       }
       if (route === "/my/schedule") {
@@ -115,7 +113,7 @@ try {
       release();
       await page.waitForFunction(() => ![...document.querySelectorAll(".loading-indicator, .skeleton-block")].some(el => el.getClientRects().length));
       assert.deepEqual(errors, [], route);
-      console.log(`PASS ${role} ${route}: skeleton + spinning circle + message, then stops on error`);
+      console.log(`PASS ${role} ${route}: skeleton-only feedback, then stops on error`);
     } catch (error) {
       console.error(role, route, errors, await page.locator("body").innerText());
       throw error;
@@ -143,7 +141,7 @@ try {
   const indicator = page.locator(".skeleton-block:visible").first();
   await indicator.waitFor();
   assert.equal(await indicator.evaluate(el => getComputedStyle(el).animationName), "none");
-  assert.equal(await page.locator(".loading-indicator:visible").evaluate(el => getComputedStyle(el, "::before").animationName), "none");
+  assert.equal(await page.locator(".loading-indicator:visible").count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   release();
   await page.getByText("You have no notifications yet.", { exact: true }).waitFor();

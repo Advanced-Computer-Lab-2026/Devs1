@@ -61,7 +61,7 @@ function AdvisingWorkload({ students }) {
 
 function LoadState({ state }) {
   if (state.error) return <p className="advisor-load-error" role="alert">{state.error}</p>;
-  if (!state.data) return <p className="advisor-load-note loading-indicator" role="status">Loading overview…</p>;
+  if (!state.data) return <p className="skeleton-status" role="status">Loading overview…</p>;
   return null;
 }
 

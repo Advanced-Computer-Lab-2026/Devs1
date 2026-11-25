@@ -101,7 +101,7 @@ export default function ExtraHoursRequestDirectory({ actionableRequests, choices
           <button className="advisor-plan-action" type="button" onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Retry</button>
         </p>}
         {!selected && renderFeedback()}
-        {loading && <ContentSkeleton variant="table" columns={["Academic term", "Submitted", "Courses", "Hours", "Total cost", "Decision", "Settlement", "Receipt"]} refreshing={rows.length > 0} label="Loading extra-hours requests…" />}
+        {loading && <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table offering-directory-table extra-hours-request-table" tableWrapClassName="advisor-plans-table-wrap directory-scrollbar" columns={["Academic term", "Submitted", "Courses", "Hours", "Total cost", "Decision", "Settlement", "Receipt"]} refreshing={rows.length > 0} label="Loading extra-hours requests…" />}
         {choicesLoading && !loading && <p className="admin-hint loading-indicator" role="status">Refreshing payment options...</p>}
         {!loading && !message && rows.length === 0 && <p className="admin-hint">No extra-hours requests have been submitted.</p>}
         {rows.length > 0 && <>

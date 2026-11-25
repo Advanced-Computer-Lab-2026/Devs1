@@ -188,7 +188,7 @@ export default function ScheduleActivityHistoryPage() {
         {!rangeError && <button className="secondary-button" type="button" onClick={() => setReload((value) => value + 1)}>Retry history</button>}
       </div> : null}
       {loading ? (
-          <ContentSkeleton variant="table" columns={columns} label="Loading schedule activity history..." />
+          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table schedule-history-table" tableWrapClassName="advisor-plans-table-wrap" columns={columns} label="Loading schedule activity history..." />
       ) : loadError ? null : activities.length === 0 ? (
         <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (

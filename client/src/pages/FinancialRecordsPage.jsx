@@ -122,7 +122,7 @@ function FinancialRecordsList() {
       )}
     >
       <p className="admin-hint financial-list-description">Search payments, deferred charges, refunds and reversals. Dates are shown and filtered in Cairo time. Newest first.</p>
-      {loading ? <ContentSkeleton variant="table" columns={["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
+      {loading ? <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>
         {data.records.length ? <div className="advisor-plans-table-wrap" role="group" aria-label="Financial records table" tabIndex={0}>

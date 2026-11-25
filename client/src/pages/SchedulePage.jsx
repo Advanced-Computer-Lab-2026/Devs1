@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonCourseItems, SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -308,13 +308,21 @@ function ScheduleView() {
   if (loading) {
     return (
       <ScheduleWorkspace
-        eyebrow="SCHEDULE"
-        title="Your schedule"
+        title={isStudent ? "My schedule" : "Student schedule"}
+        tags={<ul className="standard-student-schedule-tags schedule-page-tags" aria-label="Loading schedule details">
+          {[70, 120, 180].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
+        </ul>}
+        details={<p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
         backTo={backTo}
         backLabel={backLabel}
       >
-        <div className="admin-panel">
-          <ContentSkeleton variant="timetable" label="Please wait while we fetch your schedule." />
+        <div className="schedule-page-grid">
+          <section className="schedule-timetable-panel" aria-label="Weekly schedule">
+            <ContentSkeleton variant="timetable" label="Loading your schedule..." />
+            <section className="standard-student-courses schedule-registered-courses">
+              <h2>Registered courses</h2><SkeletonCourseItems />
+            </section>
+          </section>
         </div>
       </ScheduleWorkspace>
     );

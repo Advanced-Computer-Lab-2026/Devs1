@@ -46,7 +46,7 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
 
   return (
     <>
-      <div className={`student-home-table-scroll${scrollClassName ? ` ${scrollClassName}` : ""}`} tabIndex={0} role="region" aria-label="Weekly timetable">
+      <div className={`student-home-table-scroll${loading ? " is-skeleton" : ""}${scrollClassName ? ` ${scrollClassName}` : ""}`} tabIndex={loading ? -1 : 0} role="region" aria-label="Weekly timetable" aria-busy={loading}>
         <table className="student-home-timetable" role="table" aria-label="Classes by weekday and slot">
           <thead role="rowgroup">
             <tr role="row">
