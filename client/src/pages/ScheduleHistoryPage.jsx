@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getScheduleHistory } from "../api/coordinatorApi";
@@ -48,7 +49,7 @@ export default function ScheduleHistoryPage() {
         </button>
       )}
     >
-      {loading ? <p className="admin-hint loading-indicator" role="status">Loading schedule history...</p> : null}
+      {loading ? <ContentSkeleton variant="table" columns={["Student", "Action", "Schedule version", "Staff member", "Date and time", "Reopening reason"]} label="Loading schedule history..." /> : null}
       {current && !current.data ? (
         <div className="admin-panel">
           <p className="feedback feedback-error" role="alert">{current.message}</p>

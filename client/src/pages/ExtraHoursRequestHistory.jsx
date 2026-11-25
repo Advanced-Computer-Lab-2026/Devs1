@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import {
   getAdvisingStudentExtraHoursRequestHistory,
@@ -88,7 +89,7 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
       </div>
 
       {actionMessage ? <p className={`feedback feedback-${actionMessage.type}`} role={actionMessage.type === "error" ? "alert" : "status"}>{actionMessage.text}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator" role="status">Loading request history...</p> : null}
+      {loading ? <ContentSkeleton variant="timeline" cards={2} refreshing={requests.length > 0} label="Loading request history..." /> : null}
       {message ? <div className="extra-hours-history-error" role="alert">
         <p>{message}</p>
         <button className="secondary-button" type="button" onClick={() => {

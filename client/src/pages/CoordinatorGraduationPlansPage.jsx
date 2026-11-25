@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { listCoordinatorGraduationPlans } from "../api/coordinatorApi";
@@ -120,6 +121,7 @@ export default function CoordinatorGraduationPlansPage() {
               </div> : null}
             </header>
             <div className="advisor-plan-block-body coordinator-plan-list">
+              {loading && !data.plans.length && <LoadingIndicator>Loading submitted graduation plans...</LoadingIndicator>}
               {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
               {loading && data.plans.length > 0 && <LoadingIndicator>Refreshing submitted graduation plans...</LoadingIndicator>}
               <div className="advisor-plans-table-wrap" role="group" aria-label="Submitted graduation plans table" tabIndex={0}>
@@ -136,7 +138,8 @@ export default function CoordinatorGraduationPlansPage() {
                         <td><Link className="advisor-plan-view-button" to={{ pathname: encodeURIComponent(plan.id), search }} aria-label={`View plan for ${plan.studentName}`}>View</Link></td>
                       </tr>
                     ))}
-                    {!data.plans.length && !message ? (
+                    {loading && !data.plans.length && <SkeletonRows columns={COLUMNS.length} />}
+                    {!loading && !data.plans.length && !message ? (
                       <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{loading ? <LoadingIndicator>Loading submitted graduation plans...</LoadingIndicator> : "No submitted plans match these filters."}</td></tr>
                     ) : null}
                     <tr className="advisor-plans-grid-fill" aria-hidden="true">{COLUMNS.map((column) => <td key={column} />)}</tr>

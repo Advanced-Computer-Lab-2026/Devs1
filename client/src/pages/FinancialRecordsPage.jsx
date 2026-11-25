@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { listFinancialRecords, downloadFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
@@ -121,7 +122,7 @@ function FinancialRecordsList() {
       )}
     >
       <p className="admin-hint financial-list-description">Search payments, deferred charges, refunds and reversals. Dates are shown and filtered in Cairo time. Newest first.</p>
-      {loading ? <p role="status" className="admin-hint loading-indicator">Loading financial records...</p> : null}
+      {loading ? <ContentSkeleton variant="table" columns={["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>
         {data.records.length ? <div className="advisor-plans-table-wrap" role="group" aria-label="Financial records table" tabIndex={0}>
@@ -202,7 +203,7 @@ function FinancialRecordDetails({ recordId }) {
   };
   return <AppPageShell eyebrow="FINANCIAL RECORD" title="Financial record details"
     backTo={`/financial-records${suffix}`} backLabel="Back to results" wide>
-    {loading ? <p role="status" className="admin-hint loading-indicator">Loading financial record...</p> : null}
+    {loading ? <ContentSkeleton variant="details" fields={8} refreshing={Boolean(record)} label="Loading financial record..." /> : null}
     {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
     {feedback ? <p className="financial-action-feedback" role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
     {record ? <>

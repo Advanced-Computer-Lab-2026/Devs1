@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
@@ -143,12 +144,12 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
           <ActionPanel id="schedule" title="Schedule" links={scheduleLinks} />
           <section className="student-home-panel student-home-week" aria-label="Schedule">
             {scheduleError && <p className="student-home-message" role="status">Unable to load your schedule.</p>}
-            {scheduleLoading && <p className="student-home-message loading-indicator" role="status">Loading your schedule...</p>}
-            <StudentWeeklyTimetable
+            {scheduleLoading && <ContentSkeleton variant="timetable" label="Loading your schedule..." />}
+            {!scheduleLoading && <StudentWeeklyTimetable
               activities={schedule?.weeklyActivities ?? []}
               daysOff={schedule?.scheduleId ? schedule.daysOff : undefined}
               showEndTimes
-            />
+            />}
             <section className="standard-student-courses directory-scrollbar" aria-labelledby="advising-student-courses-heading">
               <h2 id="advising-student-courses-heading">Registered courses</h2>
               {schedule?.courses?.length > 0 ? (

@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -313,7 +314,7 @@ function ScheduleView() {
         backLabel={backLabel}
       >
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator" role="status">Please wait while we fetch your schedule.</p>
+          <ContentSkeleton variant="timetable" label="Please wait while we fetch your schedule." />
         </div>
       </ScheduleWorkspace>
     );

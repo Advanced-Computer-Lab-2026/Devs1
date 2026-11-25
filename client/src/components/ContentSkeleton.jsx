@@ -1,0 +1,67 @@
+import LoadingIndicator from "./LoadingIndicator";
+import StudentWeeklyTimetable from "../pages/StudentWeeklyTimetable";
+import "./contentSkeleton.css";
+
+export function SkeletonLine({ width = "100%", className = "" }) {
+  return <span aria-hidden="true" className={`skeleton-block ${className}`} style={{ width }} />;
+}
+
+export function SkeletonRows({ columns, rows = 5 }) {
+  return Array.from({ length: rows }, (_, row) => (
+    <tr key={row} className="skeleton-table-row" aria-hidden="true">
+      {Array.from({ length: columns }, (_, column) => <td key={column}>
+        <SkeletonLine width={`${[72, 88, 60][(row + column) % 3]}%`} />
+        {column === 0 && <SkeletonLine width="48%" className="skeleton-caption-line" />}
+      </td>)}
+    </tr>
+  ));
+}
+
+function FieldGrid({ fields }) {
+  return <div className="skeleton-field-grid">{Array.from({ length: fields }, (_, index) => (
+    <div key={index} className="skeleton-field"><SkeletonLine width="38%" className="skeleton-caption-line" /><SkeletonLine width={index % 2 ? "68%" : "88%"} /></div>
+  ))}</div>;
+}
+
+// Content-only placeholders: keep page navigation, dialog shells and actions real.
+// Refreshes retain the mounted content and use compact inline progress instead.
+export default function ContentSkeleton({ label, variant = "details", columns = [], rows = 5, fields = 6, cards = 3, refreshing = false, student = false }) {
+  if (refreshing) return <LoadingIndicator>{label}</LoadingIndicator>;
+  let content;
+  if (variant === "table" || variant === "dashboard") {
+    content = <>{variant === "dashboard" && <FieldGrid fields={4} />}<div className="skeleton-table-scroll"><table className="skeleton-table">
+      <colgroup>{columns.map((_, index) => <col key={index} style={{ width: `${100 / columns.length}%` }} />)}</colgroup>
+      <thead><tr>{columns.map((column, index) => <th scope="col" key={index}>{column}</th>)}</tr></thead>
+      <tbody><SkeletonRows columns={columns.length} rows={rows} /></tbody>
+    </table></div></>;
+  } else if (variant === "timetable") {
+    content = <StudentWeeklyTimetable activities={[]} loading showEndTimes />;
+  } else if (variant === "profile") {
+    content = <>{[3, ...(student ? [8] : [])].map((count, index) => <section key={index} className="admin-panel profile-panel">
+      <h2 className="panel-title">{index ? "Student details" : "Account details"}</h2>
+      <div className="profile-grid">{Array.from({ length: count }, (_, field) => <div className="profile-field" key={field}>
+        <SkeletonLine width="42%" className="skeleton-caption-line" /><SkeletonLine width={field % 2 ? "85%" : "66%"} />
+      </div>)}</div>
+    </section>)}</>;
+  } else if (variant === "chart") {
+    content = <div className="skeleton-chart">{[58, 82, 40].map((height) => <div key={height}><SkeletonLine width="65%" /><span className="skeleton-block" style={{ height: `${height}%` }} /></div>)}</div>;
+  } else if (["cards", "notifications", "timeline", "courses"].includes(variant)) {
+    content = <div className={`skeleton-cards skeleton-cards-${variant}`}>{Array.from({ length: cards }, (_, index) => <div className={`skeleton-card ${variant === "notifications" ? "notification-card" : ""}`} key={index}>
+      <SkeletonLine width="38%" className="skeleton-heading-line" /><SkeletonLine width="84%" /><SkeletonLine width="66%" />
+      {variant !== "notifications" && <FieldGrid fields={variant === "courses" ? 2 : 4} />}
+    </div>)}</div>;
+  } else if (variant === "wallet") {
+    content = <><div className="admin-panel"><SkeletonLine width="130px" /><SkeletonLine width="180px" className="skeleton-total-line" /></div>
+      <div className="skeleton-table-scroll"><table className="skeleton-table"><colgroup>{Array.from({ length: 5 }, (_, index) => <col key={index} style={{ width: "20%" }} />)}</colgroup><thead><tr>{["Date", "Type", "Related request / payment", "Amount", "Resulting balance"].map(title => <th key={title}>{title}</th>)}</tr></thead><tbody><SkeletonRows columns={5} /></tbody></table></div></>;
+  } else {
+    content = <section className={`skeleton-detail skeleton-detail-${variant}`}>
+      <SkeletonLine width="35%" className="skeleton-heading-line" /><FieldGrid fields={fields} />
+      {variant === "form" && <><SkeletonLine width="24%" className="skeleton-heading-line" /><FieldGrid fields={6} /></>}
+      {variant === "receipt" && <SkeletonLine width="40%" className="skeleton-total-line" />}
+    </section>;
+  }
+  return <div className={`content-skeleton content-skeleton-${variant}`} role="group" aria-label={label} aria-busy="true">
+    <div className="skeleton-loading-message"><LoadingIndicator>{label}</LoadingIndicator></div>
+    <div aria-hidden="true">{content}</div>
+  </div>;
+}

@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -158,8 +159,9 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                 <p className="feedback feedback-error" role="alert">The submission end date must not be before the start date.</p>
               ) : null}
               {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-              {loading ? (
-                <p className="admin-hint loading-indicator" role="status">Loading course-removal requests...</p>
+              {loading && requests.length > 0 && <ContentSkeleton refreshing label="Refreshing course-removal requests..." />}
+        {loading && !requests.length ? (
+          <ContentSkeleton variant="table" columns={["Student", "Course", "Advisor", "Reason", "Status", "Submitted", "Details"]} label="Loading course-removal requests..." />
               ) : requests.length === 0 ? (
                 <p className="admin-hint">
                   {total === 0 ? "No mandatory-course removal requests have been submitted." : "No removal requests match this search and these filters."}

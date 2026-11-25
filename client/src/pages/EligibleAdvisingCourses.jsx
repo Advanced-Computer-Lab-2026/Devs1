@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -79,7 +80,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
     labGroupNumber: selectedGroups?.labGroupNumber ?? view?.data?.assignment?.labGroupNumber ?? "",
   }));
   if (loading) {
-    return <p className="admin-hint loading-indicator" role="status">Loading available slots for {course.code}...</p>;
+    return <ContentSkeleton variant="table" columns={["Type", "Group", "Lecture group", "Day", "Time", "Room", "Remaining capacity"]} label={`Loading available slots for ${course.code}...`} />;
   }
   if (view?.error) {
     return (
@@ -840,7 +841,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               <button className="secondary-button" type="button" onClick={() => setScheduleRetry((retry) => retry + 1)}>Retry timetable</button>
             </div>
           ) : null}
-          {!currentSchedule ? <p className="admin-hint loading-indicator" role="status">Loading the draft timetable...</p> : null}
+          {!currentSchedule ? <ContentSkeleton variant="timetable" label="Loading the draft timetable..." /> : null}
           {currentSchedule && scheduleMatchesSelectedTerm ? (
             <>
               <p className="advising-draft-instruction">
@@ -904,7 +905,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             </div>
           ) : null}
           {termsReady && !termsMessage && terms.length === 0 ? <p className="admin-hint">No academic terms are available to check course eligibility.</p> : null}
-          {loadingCourses ? <p className="admin-hint loading-indicator" role="status">Loading eligible courses...</p> : null}
+          {loadingCourses ? <ContentSkeleton variant="courses" cards={4} label="Loading eligible courses..." /> : null}
           {currentCourses?.message ? (
             <div className="eligible-courses-error" role="alert">
               <p>{currentCourses.message}</p>

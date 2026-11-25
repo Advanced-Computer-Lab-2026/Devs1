@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { getSlotChangeComparison, getSlotChangeErrorMessage } from "../api/slotChangeApi";
@@ -82,7 +83,7 @@ export default function SlotComparison({ requestId, onClose }) {
           <button type="button" className="secondary-button" onClick={() => {
             setError(""); setResult(null); setAttempt((value) => value + 1);
           }}>Retry comparison</button>
-        </div> : !result ? <p role="status" className="loading-indicator">Loading slot comparison...</p> : <>
+        </div> : !result ? <ContentSkeleton variant="table" columns={["Group", "Meetings", "Seats", "Timetable clashes", "Availability"]} label="Loading slot comparison..." /> : <>
           <div className="slot-comparison-summary">
             <h3>{result.student.fullName}</h3>
             <p className="slot-comparison-student-id">{result.student.studentId}</p>

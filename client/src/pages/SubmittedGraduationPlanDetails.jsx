@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useId } from "react";
 import { formatDateTime, formatHours } from "./advisingFormat";
 import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanSeason } from "./GraduationPlanLayout";
@@ -89,7 +90,7 @@ export default function SubmittedGraduationPlanDetails({ plan, loading, message,
       <section className="graduation-editor-plan" aria-label="Graduation plan">
         {planHeader}
         <div className="graduation-editor-body graduation-editor-scroll graduation-editor-plan-content" role="group" aria-label="Plan contents" tabIndex={0}>
-          {loading ? <p className="admin-hint loading-indicator" role="status">Loading submitted plan…</p> : null}
+          {loading ? <ContentSkeleton variant="cards" cards={2} label="Loading submitted plan…" /> : null}
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
           {plan && !plan.detailsAvailable ? <p className="feedback feedback-error" role="alert">{plan.message || "Plan details are unavailable."}</p> : null}
           {plan?.detailsAvailable ? (

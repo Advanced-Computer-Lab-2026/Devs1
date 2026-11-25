@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 import { useAuth } from "../context/useAuth";
 import SlotComparison from "./SlotComparison";
-import LoadingIndicator from "../components/LoadingIndicator";
+import { SkeletonRows } from "../components/ContentSkeleton";
 import SlotChangeRequestDetails from "./SlotChangeRequestDetails";
 import DirectoryPagination from "../components/DirectoryPagination";
 import useDirectoryPagination from "../components/useDirectoryPagination";
@@ -180,6 +180,7 @@ export default function SlotChangeRequestsPage() {
               <div className="slot-requests-summary">
                 {/* <p>Review and manage student slot-change requests.</p> */}
               </div>
+              {loading && <p className="admin-hint loading-indicator" role="status">Loading slot-change requests...</p>}
               {error && <p className="feedback feedback-error" role="alert">{error}</p>}
               <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Slot-change requests table" tabIndex={0} aria-busy={loading}>
                 <table className="advisor-plans-table slot-requests-table" aria-labelledby="slot-requests-heading">
@@ -187,10 +188,10 @@ export default function SlotChangeRequestsPage() {
                     <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
                   </thead>
                   <tbody>
-                    {loading || requests.length === 0 ? (
+                    {loading && !requests.length ? <SkeletonRows columns={columns.length} /> : requests.length === 0 ? (
                       <tr>
                         <td className="advisor-plans-empty-cell" colSpan={columns.length}>
-                          {loading ? <LoadingIndicator>Loading slot-change requests...</LoadingIndicator> : "No slot-change requests found matching your query or filters."}
+                          No slot-change requests found matching your query or filters.
                           {!loading && hasActiveFilters && (
                             <button type="button" className="advisor-plan-action slot-requests-reset" onClick={handleResetAllFilters}>
                               Reset all filters

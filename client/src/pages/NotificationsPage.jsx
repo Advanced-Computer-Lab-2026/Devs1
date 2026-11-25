@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import api from "../api/axios";
@@ -112,9 +113,7 @@ export default function NotificationsPage() {
         ) : null}
 
         {loading ? (
-          <p className="admin-hint loading-indicator notifications-state" role="status">
-            Loading notifications...
-          </p>
+          <ContentSkeleton variant="notifications" cards={4} refreshing={notifications.length > 0} label="Loading notifications..." />
         ) : null}
 
         {!loading && !loadFailed && notifications.length === 0 ? (

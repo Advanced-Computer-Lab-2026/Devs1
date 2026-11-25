@@ -1,3 +1,4 @@
+import { SkeletonLine } from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useState } from "react";
@@ -21,8 +22,8 @@ function Arrow() {
   return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>;
 }
 
-function Metric({ label, value }) {
-  return <div className="advisor-metric"><dt>{label}</dt><dd>{value ?? "—"}</dd></div>;
+function Metric({ label, value, loading = false }) {
+  return <div className="advisor-metric"><dt>{label}</dt><dd>{value ?? (loading ? <SkeletonLine width="50px" className="skeleton-total-line" /> : "—")}</dd></div>;
 }
 
 const waitingRoles = [
@@ -114,9 +115,9 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
           <div className="advisor-term"><span className="advisor-status-dot" /><span>Current term</span><strong>{students.data ? termLabel(students.data.academicTerm) || "No current term" : "—"}</strong></div>
           <LoadState state={students} />
           <dl className="advisor-student-metrics">
-            <Metric label="Advising students" value={students.data?.total} />
-            <Metric label="Assigned to me" value={students.data?.summary.assignedToMe} />
-            <Metric label="Waiting on a step" value={students.data?.summary.waitingOnStep} />
+            <Metric loading={!students.data && !students.error} label="Advising students" value={students.data?.total} />
+            <Metric loading={!students.data && !students.error} label="Assigned to me" value={students.data?.summary.assignedToMe} />
+            <Metric loading={!students.data && !students.error} label="Waiting on a step" value={students.data?.summary.waitingOnStep} />
           </dl>
           {students.data && <AdvisingWorkload students={students.data.students} />}
         </div>
@@ -135,8 +136,8 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
         <div className="advisor-card-body advisor-plans-body">
           <LoadState state={plans} />
           <dl className="advisor-plan-metrics">
-            <Metric label="Unsubmitted plans" value={plans.data?.students.length} />
-            <Metric label="Submitted plans" value={plans.data?.submitted.length} />
+            <Metric loading={!plans.data && !plans.error} label="Unsubmitted plans" value={plans.data?.students.length} />
+            <Metric loading={!plans.data && !plans.error} label="Submitted plans" value={plans.data?.submitted.length} />
           </dl>
         </div>
       </section>
@@ -145,8 +146,8 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
         <h2 id="advisor-slots-title">Slot-Change Requests</h2>
         <LoadState state={slots} />
         <dl className="advisor-slot-metrics">
-          <Metric label="Total requests" value={slots.data?.count} />
-          {["Pending", "Approved", "Rejected", "Withdrawn"].map((status) => <Metric key={status} label={status} value={requests?.filter((request) => request.status === status.toUpperCase()).length} />)}
+          <Metric loading={!slots.data && !slots.error} label="Total requests" value={slots.data?.count} />
+          {["Pending", "Approved", "Rejected", "Withdrawn"].map((status) => <Metric loading={!slots.data && !slots.error} key={status} label={status} value={requests?.filter((request) => request.status === status.toUpperCase()).length} />)}
         </dl>
       </section>
     </div>

@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -198,7 +199,7 @@ export default function GraduationPlanBuilderPage() {
             <div className="graduation-editor-scroll graduation-editor-plan-content" role="group" aria-label="Plan contents" tabIndex={0}>
               {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
               {workspace?.plan?.responseNote ? <p className="graduation-builder-response-note"><strong>Coordinator response</strong><span>{workspace.plan.responseNote}</span></p> : null}
-              {loading ? <p className="admin-hint loading-indicator" role="status">Loading courses and future terms…</p> : null}
+              {loading ? <ContentSkeleton variant="cards" cards={2} label="Loading courses and future terms…" /> : null}
               {!loading && workspace ? (
                 <GraduationPlanGrid
                   summary={`${placedCount} / ${workspace.remainingCourses.length} placed`}
