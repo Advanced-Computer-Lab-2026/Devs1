@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -1125,7 +1126,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   if (loading || referenceLoading) {
     return (
       <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
-        <p className="admin-hint loading-indicator" role="status">Loading course offering, catalogue courses and academic terms...</p>
+        <ContentSkeleton variant="form" fields={4} label="Loading course offering, catalogue courses and academic terms..." />
       </AdminPageShell>
     );
   }

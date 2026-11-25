@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -157,7 +158,7 @@ export default function BachelorCataloguePage() {
         }
       >
         {feedback && <p className="admin-hint" role="status">{feedback}</p>}
-        {state.loading && <p className="admin-hint loading-indicator" role="status">Loading bachelor projects…</p>}
+        {state.loading && <ContentSkeleton refreshing={state.projects.length > 0} variant="table" columns={["Code", "Project", "Supervisor", "Major", "Actions"]} label="Loading bachelor projects…" />}
         {state.message && <p className="eligible-courses-error" role="alert">{state.message}</p>}
         {!state.loading && !state.message && state.projects.length === 0 && (
           <p className="admin-hint">No bachelor projects match.</p>

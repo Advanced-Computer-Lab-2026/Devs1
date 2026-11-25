@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -188,7 +189,7 @@ export default function BachelorOfferingsPage() {
         </label>
         {feedback && <p className="admin-hint" role="status">{feedback}</p>}
         {state.message && <p className="eligible-courses-error" role="alert">{state.message}</p>}
-        {state.loading && <p className="admin-hint loading-indicator" role="status">Loading bachelor offerings…</p>}
+        {state.loading && <ContentSkeleton refreshing={state.offerings.length > 0} variant="table" columns={["Project", "Supervisor", "Major", "Weekly meetings", "Status", "Student", "Actions"]} label="Loading bachelor offerings…" />}
         {!state.loading && !state.message && state.offerings.length === 0 && (
           <p className="admin-hint">
             {!termId ? "No Winter or Spring academic terms exist yet."

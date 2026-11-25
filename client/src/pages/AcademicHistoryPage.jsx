@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -183,7 +184,7 @@ export default function AcademicHistoryPage() {
   const content = (
     <>
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator" role="status">Loading academic history...</p> : null}
+      {loading ? <ContentSkeleton variant="table" columns={historyView === "remaining" ? ["Code", "Course", "Hours", "Prerequisites", "Offered in", "Status"] : historyView === "current" ? ["Code", "Course", "Type", "Term", "Hours"] : ["Code", "Course", "Type", "Attempt", "Hours", "Grade"]} refreshing={Boolean(history)} label="Loading academic history..." /> : null}
 
       {history ? (
         <>

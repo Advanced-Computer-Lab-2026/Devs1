@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useState } from "react";
@@ -68,7 +69,7 @@ function PendingWorkChart() {
     return () => { cancelled = true; };
   }, []);
 
-  if (!state) return <p className="coordinator-pending-note loading-indicator" role="status">Loading pending work…</p>;
+  if (!state) return <ContentSkeleton variant="chart" label="Loading pending work..." />;
   if (state.error) return <p className="coordinator-pending-note" role="status">Pending work totals are unavailable.</p>;
 
   const metrics = getPendingWorkMetrics(state.summary);

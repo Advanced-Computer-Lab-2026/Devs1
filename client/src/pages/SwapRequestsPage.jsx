@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -120,7 +121,7 @@ export default function SwapRequestsPage() {
         <Link className="page-back-button" to="/my/schedule"><span aria-hidden="true">←</span>My schedule</Link>
         <Link className="primary-button" to="/schedule/swap-groups">New swap request</Link>
       </nav>}
-      {loading && <div className="admin-panel"><p className="admin-hint loading-indicator" role="status">Loading swap requests...</p></div>}
+      {loading && <div className="admin-panel"><ContentSkeleton variant="cards" cards={2} label="Loading swap requests..." /></div>}
       {message && <div className="admin-panel error-panel"><p className="error-message" role="alert">{message}</p>
         <button className="secondary-button" type="button" onClick={() => { setLoading(true); setMessage(""); setAttempt((current) => current + 1); }}>Try again</button>
       </div>}

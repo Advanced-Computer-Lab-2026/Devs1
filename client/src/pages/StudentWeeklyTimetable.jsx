@@ -28,7 +28,7 @@ function TimetableActivity({ activity, onActivityClick, showDetails, courseDetai
   );
 }
 
-export default function StudentWeeklyTimetable({ activities, showEndTimes = false, daysOff = [], onActivityClick, showDetails = false, scrollClassName = "", courseDetails = {} }) {
+export default function StudentWeeklyTimetable({ activities, showEndTimes = false, daysOff = [], onActivityClick, showDetails = false, scrollClassName = "", courseDetails = {}, loading = false }) {
   const offDays = new Set(daysOff.map((day) => day.toUpperCase()));
   const cells = new Map();
   const otherActivities = [];
@@ -75,6 +75,7 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
                     ].filter(Boolean).join(" ") || undefined}
                   >
                     <div className="student-home-cell-cards">
+                    {loading && <span className="skeleton-block skeleton-timetable-cell" aria-hidden="true" />}
                     {cells.get(`${day}-${slot}`)?.map((activity, index) => (
                       <TimetableActivity key={index} activity={activity} onActivityClick={onActivityClick} showDetails={showDetails} courseDetails={courseDetails} />
                     ))}

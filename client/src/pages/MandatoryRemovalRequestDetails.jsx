@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -82,7 +83,7 @@ function RemovalRequestDetails({ requestId, onClose, onDecided }) {
           </button>
         </div>
 
-        {!current ? <p className="admin-hint loading-indicator" role="status">Loading request…</p> : null}
+        {!current ? <ContentSkeleton variant="details" fields={6} label="Loading request…" /> : null}
         {current?.message ? <p className="feedback feedback-error" role="alert">{current.message}</p> : null}
         {feedback.text ? (
           <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>

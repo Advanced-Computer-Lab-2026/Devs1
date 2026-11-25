@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { getSlotChangeRequestDetails, decideSlotChangeRequest, getSlotChangeErrorMessage } from "../api/slotChangeApi";
@@ -95,7 +96,7 @@ function RequestDetails({ requestId, onClose, onDecided }) {
           </button>
         </div>
 
-        {!state ? <p className="admin-hint loading-indicator" role="status">Loading request...</p> : null}
+        {!state ? <ContentSkeleton variant="details" fields={6} label="Loading request..." /> : null}
         {current?.message ? <p className="feedback feedback-error" role="alert">{current.message}</p> : null}
         {feedback.text ? (
           <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>

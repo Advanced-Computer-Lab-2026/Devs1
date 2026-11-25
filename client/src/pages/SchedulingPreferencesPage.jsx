@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import TimeInput from "../components/TimeInput";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -458,7 +459,7 @@ export default function SchedulingPreferencesPage() {
 
       {loading ? (
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator" role="status">Loading scheduling preferences...</p>
+          <ContentSkeleton variant="details" fields={6} label="Loading scheduling preferences..." />
         </div>
       ) : (
         <>

@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -244,7 +245,8 @@ export default function AdvisingStudentsPage() {
         </tr>
       </thead>
       <tbody>
-        {students.length === 0 && !message && (
+        {loading && students.length === 0 ? <SkeletonRows columns={COLUMNS.length} /> : null}
+        {!loading && students.length === 0 && !message && (
           <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{emptyMessage}</td></tr>
         )}
         {paging.visibleRows.map((student) => {

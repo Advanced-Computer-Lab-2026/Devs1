@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { downloadMyExtraHoursReceipt, getMyExtraHoursReceipt, readBlobErrorMessage } from "../api/advisingApi";
@@ -93,7 +94,7 @@ export default function ExtraHoursReceiptPage() {
         >Print</button> : null}
       </> : null}
     >
-      {loading ? <p className="admin-hint loading-indicator" role="status">Loading document...</p> : null}
+      {loading ? <ContentSkeleton variant="receipt" fields={6} refreshing={Boolean(receipt)} label="Loading document..." /> : null}
       {message ? <div className="extra-hours-receipt-message" role="alert">
         <p>{message}</p>
         {!receipt ? <button className="secondary-button" type="button" onClick={() => {

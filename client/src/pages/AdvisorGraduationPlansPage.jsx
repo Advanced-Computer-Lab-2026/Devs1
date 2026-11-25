@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../components/ContentSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { deleteMyDraftGraduationPlan, getMyAdvisorGraduationPlans } from "../api/graduationPlanApi";
@@ -19,7 +20,7 @@ const statusClass = (status) => ({
   REJECTED: "rejected",
 })[status] || "default";
 
-function PlanTable({ headingId, columns, emptyMessage, children }) {
+function PlanTable({ headingId, columns, emptyMessage, children, loading }) {
   return (
     <div className="advisor-plans-table-wrap" role="group" aria-labelledby={headingId} tabIndex={0}>
       <table className="advisor-plans-table" aria-labelledby={headingId}>
@@ -27,6 +28,7 @@ function PlanTable({ headingId, columns, emptyMessage, children }) {
           {columns.map((column) => <th key={column} scope="col">{column}</th>)}
         </tr></thead>
         <tbody>
+          {loading ? <SkeletonRows columns={columns.length} /> : null}
           {children}
           {emptyMessage ? <tr><td className="advisor-plans-empty-cell" colSpan={columns.length}>{emptyMessage}</td></tr> : null}
           <tr className="advisor-plans-grid-fill" aria-hidden="true">
@@ -47,9 +49,10 @@ function PlanDate({ value, emptyLabel = "Date unavailable" }) {
   );
 }
 
-function StudentTable({ students, onDelete, showEmpty }) {
+function StudentTable({ students, onDelete, showEmpty, loading }) {
   return (
     <PlanTable
+      loading={loading}
       headingId="advisor-drafts-heading"
       columns={["ID", "Name", "Updated", "Operations"]}
       emptyMessage={showEmpty && !students.length ? "No assigned advising students in semester 8 or above have an unsubmitted plan." : ""}
@@ -84,9 +87,10 @@ function StudentTable({ students, onDelete, showEmpty }) {
   );
 }
 
-function SubmittedPlanTable({ plans, showEmpty }) {
+function SubmittedPlanTable({ plans, showEmpty, loading }) {
   return (
     <PlanTable
+      loading={loading}
       headingId="advisor-submitted-heading"
       columns={["ID", "Name", "Submitted", "Status", "Action"]}
       emptyMessage={showEmpty && !plans.length ? "No submitted plans yet." : ""}
@@ -171,7 +175,7 @@ export default function AdvisorGraduationPlansPage() {
             <h2 id="advisor-drafts-heading">Unsubmitted graduation plans</h2>
           </header>
           <div className="advisor-plan-block-body">
-            <StudentTable students={data.students} onDelete={setPendingDelete} showEmpty={showEmpty} />
+            <StudentTable loading={loading && !data.students.length} students={data.students} onDelete={setPendingDelete} showEmpty={showEmpty} />
           </div>
         </section>
         <section className="advisor-plan-block" aria-labelledby="advisor-submitted-heading">
@@ -179,7 +183,7 @@ export default function AdvisorGraduationPlansPage() {
             <h2 id="advisor-submitted-heading">Submitted graduation plans</h2>
           </header>
           <div className="advisor-plan-block-body">
-            <SubmittedPlanTable plans={data.submitted} showEmpty={showEmpty} />
+            <SubmittedPlanTable loading={loading && !data.submitted.length} plans={data.submitted} showEmpty={showEmpty} />
           </div>
         </section>
       </div>

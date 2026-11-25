@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -112,7 +113,7 @@ export default function CourseOfferingDetailPage() {
   if (loading) {
     return (
       <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
-        <p className="admin-hint loading-indicator" role="status">Please wait while the offering is loaded.</p>
+        <ContentSkeleton variant="details" fields={8} label="Please wait while the offering is loaded." />
       </AdminPageShell>
     );
   }

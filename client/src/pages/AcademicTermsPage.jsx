@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import DateTimeInput from "../components/DateTimeInput";
 import { useState, useEffect } from "react";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
@@ -754,8 +755,9 @@ export default function AcademicTermsPage() {
         {message.text && (
           <div className={`feedback feedback-${message.type}`} role="alert">{message.text}</div>
         )}
-        {loading ? (
-          <p className="admin-hint loading-indicator" role="status">Loading academic terms…</p>
+        {loading && terms.length > 0 && <ContentSkeleton refreshing label="Refreshing academic terms..." />}
+        {loading && !terms.length ? (
+          <ContentSkeleton variant="table" columns={["Academic term", "Term dates", "Teaching dates", "Registration", "Advising", "Schedule swap", "Actions"]} label="Loading academic terms…" />
         ) : terms.length === 0 ? (
           <p className="admin-hint">No academic terms created yet.</p>
         ) : (

@@ -1,3 +1,5 @@
+import ContentSkeleton from "../components/ContentSkeleton";
+import { useAuth } from "../context/useAuth";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -51,6 +53,7 @@ function ProfileField({ label, value }) {
 }
 
 export default function ProfilePage() {
+  const { user } = useAuth();
   const dialogRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -110,7 +113,7 @@ export default function ProfilePage() {
       </div>
       <div className="profile-dialog-content">
         {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-        {loading ? <p className="admin-hint loading-indicator" role="status">Loading your profile...</p> : null}
+        {loading ? <ContentSkeleton variant="profile" student={user?.role === "STUDENT"} label="Loading your profile..." /> : null}
 
       {profile ? (
         <>

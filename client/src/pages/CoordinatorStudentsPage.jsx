@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -805,7 +806,7 @@ export default function CoordinatorStudentsPage() {
   const studentCount = loading ? "Loading…" : `${students.length} students`;
   const feedback = message ? <p className="feedback feedback-error" role="alert">{message}</p> : null;
   const emptyState = loading
-    ? <p className="admin-hint loading-indicator" role="status">Loading students…</p>
+    ? <ContentSkeleton variant="table" columns={["Student", isAdministrator ? "Semester / major" : "Type / major", isAdministrator ? "Type / standing" : "Semester / standing", "Advisor", "Workflow status", ...(!isAdministrator ? ["Blocking step"] : []), "Last update", "Account", isAdministrator ? "Actions" : "Details"]} label="Loading students…" />
     : <p className="admin-hint">No students match these search and filter values.</p>;
 
   return (
@@ -818,7 +819,8 @@ export default function CoordinatorStudentsPage() {
         topContent={membershipPanel}
       >
         {feedback}
-        {loading || students.length === 0 ? emptyState : (
+        {loading && students.length > 0 && <ContentSkeleton refreshing label="Refreshing students..." />}
+        {students.length === 0 ? emptyState : (
           <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Student directory table" tabIndex={0}>
             {table}
           </div>

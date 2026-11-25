@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
@@ -208,8 +209,9 @@ export default function CoordinatorExtraHoursRequestsPage() {
             {feedback.text}
           </p>
         ) : null}
-        {loading ? (
-          <p className="admin-hint loading-indicator" role="status">Loading extra-hours requests...</p>
+        {loading && requests.length > 0 && <ContentSkeleton refreshing label="Refreshing extra-hours requests..." />}
+        {loading && !requests.length ? (
+          <ContentSkeleton variant="table" columns={requestColumns} label="Loading extra-hours requests..." />
         ) : message ? (
           <p className="admin-hint">Unable to display requests. Try searching again or clearing filters.</p>
         ) : displayedRequests.length === 0 ? (

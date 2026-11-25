@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -174,8 +175,9 @@ export default function ScheduleActivityHistoryPage() {
       }
     >
       {loadError ? <p className="feedback feedback-error" role="alert">{loadError}</p> : null}
-      {loading ? (
-        <p className="admin-hint loading-indicator" role="status">Loading schedule activity history...</p>
+        {loading && activities?.length > 0 && <ContentSkeleton refreshing label="Refreshing schedule activity history..." />}
+        {loading && !activities?.length ? (
+          <ContentSkeleton variant="table" columns={["Student", "Action", "Version", "Staff member", "Date & time", "Reopening reason"]} label="Loading schedule activity history..." />
       ) : loadError ? null : activities.length === 0 ? (
         <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (

@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useState, useEffect, useMemo, useRef } from "react";
 import PageNavigationBar from "../components/PageNavigationBar";
 import { operationToast } from "../utils/operationToast";
@@ -1080,7 +1081,7 @@ export default function CourseCataloguePage() {
         >
           {feedback}
           {loading ? (
-            <p className="admin-hint loading-indicator" role="status">Loading course catalogue…</p>
+            <ContentSkeleton variant="table" columns={["Course", "Type", "Credits / contact hours", "Faculty / majors", "Semester / seasons", "Prerequisites", "Actions"]} label="Loading course catalogue…" />
           ) : filteredCourses.length === 0 ? (
             <p className="admin-hint">No courses match your filter or search criteria.</p>
           ) : (
@@ -1173,7 +1174,7 @@ export default function CourseCataloguePage() {
         </div>
 
         {loading ? (
-          <div className="loading-state" role="status">Loading course catalogue...</div>
+          <ContentSkeleton variant="courses" cards={6} label="Loading course catalogue..." />
         ) : filteredCourses.length === 0 ? (
           <div className="empty-state">
             <p>No courses match your filter or search criteria.</p>

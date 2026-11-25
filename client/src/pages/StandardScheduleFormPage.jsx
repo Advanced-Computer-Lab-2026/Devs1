@@ -1,3 +1,4 @@
+import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -362,7 +363,7 @@ export default function StandardScheduleFormPage() {
 
   if (loading || pageError) {
     return <TemplateWorkspace title={title}>
-      {loading ? <p className="template-empty loading-indicator" role="status">Loading template configuration…</p> :
+      {loading ? <ContentSkeleton variant="form" fields={4} label="Loading template configuration…" /> :
         <div className="template-notice is-error" role="alert">
           <p>{pageError}</p><button type="button" className="template-button" onClick={() => setPageAttempt((value) => value + 1)}>Retry loading template</button>
         </div>}
