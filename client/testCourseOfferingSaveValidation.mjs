@@ -43,6 +43,8 @@ try {
   assert(await create.isDisabled());
   await page.getByText(/Complete all required fields and slots/).waitFor();
   assert.equal(await create.evaluate(el => getComputedStyle(el).cursor), "not-allowed");
+  assert.equal(await create.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(226, 229, 230)");
+  assert.equal(await create.evaluate(el => getComputedStyle(el).color), "rgb(82, 101, 107)");
   await page.locator("#course").selectOption(course.id);
   await page.locator("#academicTerm").selectOption(term.id);
   await page.locator("#instructor-name-0").fill("Doctor Test");
