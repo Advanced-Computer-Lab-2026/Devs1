@@ -252,7 +252,7 @@ export default function BachelorOfferingsPage() {
 
         {feedback && <p className="admin-hint" role="status">{feedback}</p>}
         {state.message && <p className="eligible-courses-error" role="alert">{state.message}</p>}
-        {state.loading && <ContentSkeleton refreshing={state.offerings.length > 0} variant="table" columns={["Project", "Supervisor", "Major", "Status", "Student", "Actions"]} label="Loading bachelor offerings…" />}
+        {state.loading && <ContentSkeleton refreshing={state.offerings.length > 0} variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table bachelor-offerings-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Project", "Supervisor", "Major", "Status", "Student", "Actions"]} label="Loading bachelor offerings…" />}
         {!state.loading && !state.message && state.offerings.length === 0 && (
           <p className="admin-hint">
             {!termId ? "No Winter or Spring academic terms exist yet."

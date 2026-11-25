@@ -806,7 +806,7 @@ export default function CoordinatorStudentsPage() {
   const studentCount = loading ? "Loading…" : `${students.length} students`;
   const feedback = message ? <p className="feedback feedback-error" role="alert">{message}</p> : null;
   const emptyState = loading
-    ? <ContentSkeleton variant="table" columns={["Student", isAdministrator ? "Semester / major" : "Type / major", isAdministrator ? "Type / standing" : "Semester / standing", "Advisor", "Workflow status", ...(!isAdministrator ? ["Blocking step"] : []), "Last update", "Account", isAdministrator ? "Actions" : "Details"]} label="Loading students…" />
+    ? <ContentSkeleton variant="table" tableClassName={`advisor-plans-table advisor-directory-table advising-table${isAdministrator ? " admin-student-directory-table" : ""}`} tableWrapClassName="advisor-plans-table-wrap" columns={["Student", isAdministrator ? "Semester / major" : "Type / major", isAdministrator ? "Type / standing" : "Semester / standing", "Advisor", "Workflow status", ...(!isAdministrator ? ["Blocking step"] : []), "Last update", "Account", isAdministrator ? "Actions" : "Details"]} label="Loading students…" />
     : <p className="admin-hint">No students match these search and filter values.</p>;
 
   return (

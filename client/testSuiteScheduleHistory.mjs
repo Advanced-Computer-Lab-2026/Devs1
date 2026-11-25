@@ -53,10 +53,10 @@ try {
   await page.route("http://localhost:5000/api/**", async (route) => {
     const { pathname } = new URL(route.request().url());
     if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204, body: "" });
-    if (pathname === "/api/coordinator/schedule-history") {
+    if (pathname === "/api/schedule-activities") {
       globalCalls += 1;
       if (mode === "error") return reply(route, 500, { message: "Unable to load the schedule history." });
-      return reply(route, 200, mode === "empty" ? { count: 0, entries: [] } : { count: entries.length, entries });
+      return reply(route, 200, { count: mode === "empty" ? 0 : entries.length, activities: mode === "empty" ? [] : entries.map(entry => ({ ...entry, student: { studentId: entry.studentId, fullName: entry.studentName } })) });
     }
     if (pathname === "/api/coordinator/students/61-00001/schedule-history") {
       if (mode === "student-error") return reply(route, 500, { message: "Unable to load the schedule history." });
@@ -88,13 +88,13 @@ try {
     }, role);
     await page.goto(`${url}${target}`);
   };
-  const globalTable = page.getByRole("region", { name: "Schedule history" });
+  const globalTable = page.getByRole("region", { name: "Schedule Activity History", exact: true });
 
   await check("Coordinator opens the global history from the home page", async () => {
     await enter("COORDINATOR", "/home");
-    await page.getByRole("link", { name: /View History/ }).click();
+    await page.getByRole("link", { name: /View Audit History/ }).click();
     await page.waitForURL("**/schedule-history");
-    await globalTable.getByText("3 recorded actions").waitFor();
+    await globalTable.getByText("3 records", { exact: true }).waitFor();
   });
 
   await check("each entry shows student ID, action, version, staff name, email and role, date and reason", async () => {
@@ -105,7 +105,7 @@ try {
       "Coordinator", "Student passed a makeup exam.", "Winter 2026/2027"]) {
       await first.getByText(text, { exact: true }).first().waitFor();
     }
-    assert.match(await first.getByRole("cell").nth(4).innerText(), /^11\/3\/2026/);
+    assert.match(await first.getByRole("cell").nth(5).innerText(), /^11\/3\/2026/);
     const second = rows.nth(1);
     for (const text of ["61-00002", "Processed", "Version 2", "Sara Advisor", "sara.advisor@guc.edu.eg", "Advisor", "Not applicable"]) {
       await second.getByText(text, { exact: true }).first().waitFor();
@@ -113,11 +113,12 @@ try {
     assert.equal(await page.getByRole("button", { name: /process schedule|reopen schedule/i }).count(), 0, "history offers no schedule mutations");
   });
 
-  await check("refresh reloads the history; empty history explains itself", async () => {
+  await check("opening the page again reloads the history; empty history explains itself", async () => {
     const before = globalCalls;
     mode = "empty";
-    await page.getByRole("button", { name: "Refresh" }).click();
-    await globalTable.getByText("No schedule processing or reopening has been recorded yet.").waitFor();
+    assert.equal(await page.getByRole("button", { name: /refresh/i }).count(), 0, "the page has no Refresh button");
+    await page.reload();
+    await globalTable.getByText("No schedule activity records match your search and filters.").waitFor();
     assert.ok(globalCalls > before);
     mode = "ok";
   });
@@ -127,19 +128,19 @@ try {
     await enter("COORDINATOR", "/schedule-history");
     await page.getByRole("alert").getByText("Unable to load the schedule history.").waitFor();
     mode = "ok";
-    await page.getByRole("button", { name: "Retry" }).click();
-    await globalTable.getByText("3 recorded actions").waitFor();
+    await page.getByRole("button", { name: "Retry history" }).click();
+    await globalTable.getByText("3 records", { exact: true }).waitFor();
   });
 
   await check("Administrator reaches the directory-style history from the admin dashboard", async () => {
     await enter("ADMINISTRATOR", "/home");
-    await page.getByRole("link", { name: /Schedule history/i }).and(page.locator('a[href="/schedule-history"]')).first().click();
+    await page.getByRole("link", { name: /Schedule Activity History/i }).and(page.locator('a[href="/admin/schedule-history"]')).first().click();
     await page.waitForURL("**/schedule-history");
-    await globalTable.getByText("3 recorded actions").waitFor();
+    await globalTable.getByText("3 records", { exact: true }).waitFor();
     await globalTable.getByRole("link", { name: "Home" }).waitFor();
-    const table = globalTable.getByRole("group", { name: "Schedule history table" });
+    const table = globalTable.getByRole("group", { name: "Schedule activity history table" });
     assert.equal(await table.getByRole("columnheader").first().textContent(), "Student");
-    const filters = page.getByRole("form", { name: "Schedule history filters" });
+    const filters = page.getByRole("form", { name: "Schedule activity filters" });
     await filters.waitFor({ state: "hidden" });
     await globalTable.getByRole("button", { name: "Open filters" }).click();
     await filters.getByRole("searchbox", { name: "Search history" }).waitFor();
@@ -234,7 +235,7 @@ try {
   await check("history fits a phone-width screen", async () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await enter("ADMINISTRATOR", "/schedule-history");
-    await globalTable.getByText("3 recorded actions").waitFor();
+    await globalTable.getByText("3 records", { exact: true }).waitFor();
     const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: window.innerWidth }));
     assert.ok(widths.page <= widths.viewport, JSON.stringify(widths));
   });

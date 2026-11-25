@@ -1,3 +1,4 @@
+import { SkeletonRows, SkeletonLine } from "../components/ContentSkeleton";
 import { requestDestinations, requestFrom, requestStatus, requestStatusLabel, requestTerm } from "./swapRequestFormat";
 
 function SubmissionTime({ value }) {
@@ -9,7 +10,7 @@ function SubmissionTime({ value }) {
   </time>;
 }
 
-export default function SwapRequestTable({ title, headingId, requests, emptyMessage, onOpen, selectedId, action, actionSide = "left" }) {
+export default function SwapRequestTable({ title, headingId, requests, emptyMessage, onOpen, selectedId, action, actionSide = "left", loading = false }) {
   const actionSlot = action && <div className={`advisor-plans-home-slot${actionSide === "right" ? " coordinator-filter-slot" : ""}`}>
     <div className={`advisor-plans-home-cutout${actionSide === "right" ? " coordinator-filter-cutout" : ""}`}>{action}</div>
   </div>;
@@ -18,17 +19,18 @@ export default function SwapRequestTable({ title, headingId, requests, emptyMess
       {actionSide === "left" && actionSlot}
       <div className="swap-compare-cap swap-request-table-heading">
         <h2 className="panel-title" id={headingId}>{title}</h2>
-        <span className="swap-request-count" aria-label={`${requests.length} requests`}>{requests.length}</span>
+        <span className="swap-request-count" aria-label={loading ? "Loading request count" : `${requests.length} requests`}>{loading ? <SkeletonLine width="12px" /> : requests.length}</span>
       </div>
       {actionSide === "right" && actionSlot}
     </header>
     <div className="swap-request-table-body">
     <p className="swap-request-table-hint">Select a request to view its details and schedule.</p>
     <div className="swap-request-table-scroll directory-scrollbar" tabIndex={0} role="region" aria-label={`${title} table`}>
-      <table className="swap-requests-table" aria-labelledby={headingId}>
+      <table className="swap-requests-table" aria-labelledby={headingId} aria-busy={loading}>
         <colgroup>{[23, 24, 18, 16, 19].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}</colgroup>
         <thead><tr>{["From", "To", "Status", "Term", "Submitted"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>
+          {loading && <SkeletonRows columns={5} rows={3} />}
           {requests.map((request) => <tr key={request.requestId} data-request-id={request.requestId} tabIndex={0} className={`swap-request-row${selectedId === request.requestId ? " is-selected" : ""}`}
             aria-haspopup="dialog" aria-label={`View swap request from ${requestFrom(request)} to ${requestDestinations(request).join("; ")}`}
             onClick={(event) => onOpen(request, event.currentTarget)}
@@ -44,7 +46,7 @@ export default function SwapRequestTable({ title, headingId, requests, emptyMess
             <td>{requestTerm(request)}</td>
             <td><SubmissionTime value={request.submittedAt} /></td>
           </tr>)}
-          {!requests.length && <tr><td colSpan={5} className="swap-request-table-empty">{emptyMessage}</td></tr>}
+          {!loading && !requests.length && <tr><td colSpan={5} className="swap-request-table-empty">{emptyMessage}</td></tr>}
         </tbody>
       </table>
     </div>

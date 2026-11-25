@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonCourseItems } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
@@ -152,7 +152,7 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
             />}
             <section className="standard-student-courses directory-scrollbar" aria-labelledby="advising-student-courses-heading">
               <h2 id="advising-student-courses-heading">Registered courses</h2>
-              {schedule?.courses?.length > 0 ? (
+              {scheduleLoading ? <SkeletonCourseItems /> : schedule?.courses?.length > 0 ? (
                 <ul className="standard-student-course-list">
                   {schedule.courses.map((course) => (
                     <li key={course.courseId}>

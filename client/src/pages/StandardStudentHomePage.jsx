@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonCourseItems, SkeletonLine } from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +59,9 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
                 <span>Welcome back, <strong>{names[0]}</strong></span>
               </h1>
             </div>
+            {!schedule && !scheduleError && <ul className="standard-student-schedule-tags" aria-label="Loading schedule details">
+              {[60, 90, 80].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
+            </ul>}
             {schedule && (
               <ul className="standard-student-schedule-tags" aria-label="Schedule details">
                 <li>Credits: {schedule.registeredCreditHours}</li>
@@ -79,7 +82,7 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
           />}
           <section className="standard-student-courses" aria-labelledby="standard-student-courses-heading">
             <h2 id="standard-student-courses-heading">Registered courses</h2>
-            {schedule?.courses.length > 0 ? (
+            {!schedule && !scheduleError ? <SkeletonCourseItems /> : schedule?.courses.length > 0 ? (
               <ul className="standard-student-course-list">
                 {schedule.courses.map((course) => (
                   <li key={course.courseId}>

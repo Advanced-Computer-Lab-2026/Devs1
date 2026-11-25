@@ -14,7 +14,9 @@ import { operationToast } from "../utils/operationToast";
 import "./coordinator.css";
 import "./directoryScrollbar.css";
 
-const columns = ["Student", "Action", "Version", "Staff member", "Date & time", "Reopening reason"];
+const columns = ["Student", "Academic term", "Action", "Schedule version", "Staff member", "Date & time", "Reopening reason"];
+const roleLabels = { ADVISOR: "Advisor", COORDINATOR: "Coordinator", ADMINISTRATOR: "Administrator" };
+const actionLabels = { PROCESSED: "Processed", REOPENED: "Reopened" };
 
 export default function ScheduleActivityHistoryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,6 +30,7 @@ export default function ScheduleActivityHistoryPage() {
   const [searchText, setSearchText] = useState(searchParam);
   const [previousSearch, setPreviousSearch] = useState(searchParam);
   const [result, setResult] = useState(null);
+  const [reload, setReload] = useState(0);
   const [exporting, setExporting] = useState(false);
   const exportRef = useRef(false);
   const query = JSON.stringify({
@@ -37,6 +40,7 @@ export default function ScheduleActivityHistoryPage() {
     to: toParam.trim() || undefined,
     studentId: studentIdParam.trim() || undefined,
   });
+  const rangeError = fromParam && toParam && fromParam > toParam ? "The end date must be on or after the start date." : "";
 
   if (previousSearch !== searchParam) {
     setPreviousSearch(searchParam);
@@ -44,24 +48,25 @@ export default function ScheduleActivityHistoryPage() {
   }
 
   useEffect(() => {
+    if (rangeError) return undefined;
     let cancelled = false;
 
     listScheduleActivities(JSON.parse(query))
       .then(({ data }) => {
-        if (!cancelled) setResult({ query, activities: data.activities || [] });
+        if (!cancelled) setResult({ query, reload, activities: data.activities || [] });
       })
       .catch((error) => {
         if (!cancelled) {
-          setResult({ query, error: getScheduleActivityErrorMessage(error, "Failed to load schedule activity history.") });
+          setResult({ query, reload, error: getScheduleActivityErrorMessage(error, "Failed to load schedule activity history.") });
         }
       });
 
     return () => { cancelled = true; };
-  }, [query]);
+  }, [query, reload, rangeError]);
 
-  const loading = result?.query !== query;
-  const activities = loading ? null : result.activities;
-  const loadError = loading ? "" : result.error;
+  const loading = !rangeError && (result?.query !== query || result?.reload !== reload);
+  const activities = loading || rangeError ? null : result?.activities;
+  const loadError = rangeError || (loading ? "" : result?.error);
   const tableScrollRef = useRef(null);
   const paging = useDirectoryPagination(activities || [], query, () => tableScrollRef.current?.scrollTo({ top: 0 }));
 
@@ -91,7 +96,7 @@ export default function ScheduleActivityHistoryPage() {
   };
 
   const handleExportCsv = async () => {
-    if (exportRef.current) return;
+    if (exportRef.current || loading || loadError || !activities) return;
     exportRef.current = true;
     setExporting(true);
     operationToast.loading({ key: "schedule-activity-export", title: "Exporting schedule activity", description: "Preparing the filtered CSV file." });
@@ -134,7 +139,7 @@ export default function ScheduleActivityHistoryPage() {
       <div>
         <label htmlFor="activity-search">Search history</label>
         <input id="activity-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)}
-          placeholder="Student ID, staff name, or email" />
+          placeholder="Student ID, staff name, or GUC email" maxLength={160} />
       </div>
       <div>
         <label htmlFor="activity-action">Action type</label>
@@ -157,6 +162,7 @@ export default function ScheduleActivityHistoryPage() {
         {searchText ? <button className="secondary-button" type="button" onClick={handleClearSearch}>Clear search</button> : null}
         {hasActiveFilters ? <button className="secondary-button" type="button" onClick={handleResetAllFilters}>Clear filters</button> : null}
       </div>
+      <p className="admin-hint">Date filters include both selected days (UTC). Either date may be left empty.</p>
     </form>
   );
 
@@ -168,7 +174,7 @@ export default function ScheduleActivityHistoryPage() {
       headerStudentCount={activities ? `${activities.length} record${activities.length === 1 ? "" : "s"}` : null}
       filterAdjacentAction={
         <button className="page-back-button directory-export-button" type="button" onClick={handleExportCsv}
-          disabled={exporting || !activities} aria-label={exportLabel} title={exportLabel}>
+          disabled={exporting || loading || Boolean(loadError) || !activities} aria-label={exportLabel} title="Export all filtered results as CSV">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
@@ -177,15 +183,16 @@ export default function ScheduleActivityHistoryPage() {
         </button>
       }
     >
-      {loadError ? <p className="feedback feedback-error" role="alert">{loadError}</p> : null}
-        {loading && activities?.length > 0 && <ContentSkeleton refreshing label="Refreshing schedule activity history..." />}
-        {loading && !activities?.length ? (
-          <ContentSkeleton variant="table" columns={["Student", "Action", "Version", "Staff member", "Date & time", "Reopening reason"]} label="Loading schedule activity history..." />
+      {loadError ? <div className="admin-panel" role="alert"><p className="eligible-courses-error">{loadError}</p>
+        {!rangeError && <button className="secondary-button" type="button" onClick={() => setReload((value) => value + 1)}>Retry history</button>}
+      </div> : null}
+      {loading ? (
+          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table schedule-history-table" tableWrapClassName="advisor-plans-table-wrap" columns={columns} label="Loading schedule activity history..." />
       ) : loadError ? null : activities.length === 0 ? (
         <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (
         <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Schedule activity history table" tabIndex={0}>
-          <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table">
+          <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table" aria-label="Schedule activity history">
             <thead>
               <tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr>
             </thead>
@@ -193,17 +200,19 @@ export default function ScheduleActivityHistoryPage() {
               {paging.visibleRows.map((activity) => (
                 <tr key={activity.id}>
                   <td>
-                    <span className="cell-primary">{activity.student.fullName}</span>
+                    <span className="cell-primary schedule-history-student-name">{activity.student.fullName}</span>
                     <span className="cell-secondary mono">{activity.student.studentId}</span>
                     {activity.student.major ? (
                       <span className="cell-secondary">{activity.student.major} · Sem {activity.student.currentSemester}</span>
                     ) : null}
                   </td>
-                  <td><span className={`status-badge schedule-history-${activity.action.toLowerCase()}`}>{activity.action}</span></td>
-                  <td className="mono">v{activity.scheduleVersion}</td>
+                  <td>{activity.academicTerm || <span className="cell-muted">Unavailable</span>}</td>
+                  <td><span className={`status-badge schedule-history-${activity.action.toLowerCase()}`}>{actionLabels[activity.action] || activity.action}</span></td>
+                  <td className="mono">Version {activity.scheduleVersion}</td>
                   <td>
                     <span className="cell-primary">{activity.staff.fullName}</span>
-                    <span className="cell-secondary">{activity.staff.role} · {activity.staff.email}</span>
+                    <span className="cell-secondary">{activity.staff.email}</span>
+                    <span className="cell-secondary">{roleLabels[activity.staff.role] || activity.staff.role}</span>
                   </td>
                   <td className="cell-nowrap">{activity.occurredAt ? new Date(activity.occurredAt).toLocaleString("en-US", { hour12: true }) : "—"}</td>
                   <td className="schedule-history-reason">

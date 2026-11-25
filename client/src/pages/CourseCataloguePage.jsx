@@ -1135,7 +1135,7 @@ export default function CourseCataloguePage() {
         >
           {feedback}
           {loading ? (
-            <ContentSkeleton variant="table" columns={["Course", "Type", "Credits / contact hours", "Faculty / majors", "Semester / seasons", "Prerequisites", "Actions"]} label="Loading course catalogue…" />
+            <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Course", "Type", "Credits / contact hours", "Faculty / majors", "Semester / seasons", "Prerequisites", "Actions"]} label="Loading course catalogue…" />
           ) : filteredCourses.length === 0 ? (
             <p className="admin-hint">No courses match your filter or search criteria.</p>
           ) : (

@@ -357,7 +357,7 @@ export default function CourseOfferingListPage() {
         </p>
       ) : null}
 
-      {loading ? <ContentSkeleton variant="table" refreshing={offerings.length > 0} columns={["Course", "Academic term", "Status", "Instructors", "Eligible groups", "Capacity", "Available slots", "Actions"]} label="Loading course offerings..." /> : null}
+      {loading ? <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table offering-directory-table" tableWrapClassName="advisor-plans-table-wrap directory-scrollbar" refreshing={offerings.length > 0} columns={["Course", "Academic term", "Status", "Instructors", "Eligible groups", "Capacity", "Available slots", "Actions"]} label="Loading course offerings..." /> : null}
 
       {!loading && !message && !filters.academicTerm && offerings.length === 0 ? (
         <p className="admin-hint">

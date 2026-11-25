@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
 import { useEffect, useState } from "react";
@@ -22,7 +22,6 @@ const groups = [
     title: "Schedules",
     pages: [
       ["Schedule activity history", "View Audit History", "/coordinator/schedule-history", "M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"],
-      ["Schedule history", "View History", "/schedule-history", "M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l3 2"],
       ["Standard Schedule Templates", "Manage Templates", "/coordinator/standard-schedules", "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4m-7 3v11m6-11v11"],
       ["Slot-Change Requests", "View Requests", "/advising/slot-change-requests", "M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"],
     ],
@@ -69,22 +68,21 @@ function PendingWorkChart() {
     return () => { cancelled = true; };
   }, []);
 
-  if (!state) return <ContentSkeleton variant="chart" label="Loading pending work..." />;
-  if (state.error) return <p className="coordinator-pending-note" role="status">Pending work totals are unavailable.</p>;
+  if (state?.error) return <p className="coordinator-pending-note" role="status">Pending work totals are unavailable.</p>;
 
-  const metrics = getPendingWorkMetrics(state.summary);
+  const metrics = getPendingWorkMetrics(state?.summary || { studentCount: 0, withPendingWork: 0, requestsAwaitingAction: 0, waitingOn: {} });
   const maximum = Math.max(1, ...metrics.map(([, count]) => count));
 
   return (
-    <dl className="coordinator-pending-chart" aria-label="Pending work totals">
+    <dl className="coordinator-pending-chart" aria-label="Pending work totals" aria-busy={!state}>
       {metrics.map(([label, count]) => (
         <div key={label} className="coordinator-pending-bar">
           <dt>{label}</dt>
-          <dd style={{ "--pending-bar-height": `${count / maximum * 100}%` }}>
+          <dd style={{ "--pending-bar-height": `${state ? count / maximum * 100 : 45}%` }}>
             <span className="coordinator-pending-track" aria-hidden="true">
-              <span />
+              <span className={!state ? "skeleton-block" : undefined} />
             </span>
-            <strong>{count}</strong>
+            <strong>{state ? count : <SkeletonLine width="20px" />}</strong>
           </dd>
         </div>
       ))}

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkPaginationLayout } from "./paginationLayoutChecks.mjs";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 
@@ -131,10 +132,18 @@ try {
       assert(a.x < b.x && a.width > b.width && Math.abs(a.y - b.y) < 1);
       assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
     } else assert(b.y >= a.y + a.height);
+    await checkPaginationLayout(page, planNav, { viewportBottom: width > 850 });
+    await checkPaginationLayout(page, examNav, { viewportBottom: width > 850 });
     if (process.argv.includes("--screenshots") && width === 1440) await page.screenshot({ path: "../.tmp-academic-plans-desktop.png" });
     if (process.argv.includes("--screenshots") && width === 390) await page.screenshot({ path: "../.tmp-academic-plans-mobile.png", fullPage: true });
   }
   console.log("PASS wider graduation column, right-side exam cards, independent scrolling and stacked mobile layout");
+  for (const size of [25, 50, 10]) {
+    await planNav.getByRole("combobox", { name: "Rows per page" }).selectOption(String(size));
+    await page.waitForFunction(count => document.querySelectorAll('.student-graduation-plan-card').length === count, Math.min(size, plans.length));
+    await examNav.getByRole("combobox", { name: "Rows per page" }).selectOption(String(size));
+    await page.waitForFunction(count => document.querySelectorAll('.student-exit-exam-card').length === count, Math.min(size, requests.length));
+  }
 
   await examNav.getByRole("button", { name: "Next", exact: true }).click();
   await right.locator('[data-request-id="exit10"]').waitFor();
@@ -166,7 +175,12 @@ try {
   await refreshBoth.click();
   await left.getByRole("status").waitFor(); await right.getByRole("status").waitFor();
   await planCards.first().waitFor(); await examCards.first().waitFor();
-  assert(calls.every((call) => call.limit === 10 && call.page >= 1));
+  assert(calls.every((call) => [10, 25, 50].includes(call.limit) && call.page >= 1));
+  for (const source of ["plans", "exams"]) {
+    const sizes = new Set(calls.filter(call => call.source === source).map(call => call.limit));
+    // Each independent column sends the selected page size to the existing API.
+    assert.deepEqual([...sizes].sort((a, b) => a - b), [10, 25, 50]);
+  }
   const anonymousPage = await browser.newPage();
   for (const oldPath of ["/my/graduation-plans", "/my/exit-exam-requests"]) {
     await anonymousPage.goto(`${base}${oldPath}`);

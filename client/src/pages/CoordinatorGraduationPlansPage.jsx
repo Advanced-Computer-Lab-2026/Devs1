@@ -121,7 +121,7 @@ export default function CoordinatorGraduationPlansPage() {
               </div> : null}
             </header>
             <div className="advisor-plan-block-body coordinator-plan-list">
-              {loading && !data.plans.length && <LoadingIndicator>Loading submitted graduation plans...</LoadingIndicator>}
+              {loading && !data.plans.length && <span className="skeleton-status" role="status">Loading submitted graduation plans...</span>}
               {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
               {loading && data.plans.length > 0 && <LoadingIndicator>Refreshing submitted graduation plans...</LoadingIndicator>}
               <div className="advisor-plans-table-wrap" role="group" aria-label="Submitted graduation plans table" tabIndex={0}>

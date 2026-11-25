@@ -190,7 +190,7 @@ function FinancialRecordsList() {
         </button>
       )}
     >
-      {loading ? <ContentSkeleton variant="table" columns={["Student", "Type", "Amount", "Settlement option", "Date", "Status"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
+      {loading ? <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Student", "Type", "Amount", "Settlement option", "Date", "Status"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>
         {data.records.length ? <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Financial records table" tabIndex={0}>
@@ -216,7 +216,7 @@ function FinancialRecordsList() {
             </tbody>
           </table>
         </div> : <p className="admin-hint">{data.total ? "No financial records on this page." : "No financial records match your search and filters."}</p>}
-        <DirectoryPagination arrows label="Financial record pages" noun="records" pagination={{
+        <DirectoryPagination arrows firstPage label="Results pagination" noun="records" pagination={{
           page: data.page, pageSize: data.pageSize, totalPages: Math.max(1, data.totalPages),
           firstIndex: (data.page - 1) * data.pageSize, total: data.total, pageTo,
           changePageSize: (size) => {

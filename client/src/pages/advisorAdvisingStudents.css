@@ -32,7 +32,7 @@
 
 .advisor-directory-page .directory-summary span { color: var(--ui-muted); }
 
-.advisor-directory-page .advisor-directory-table { min-width: 1060px; }
+.advisor-directory-page .advisor-directory-table { min-width: 1060px; table-layout: fixed; }
 
 .advisor-directory-page .advisor-directory-table th {
   position: sticky;

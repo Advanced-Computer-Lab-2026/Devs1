@@ -1,4 +1,3 @@
-import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -117,20 +116,19 @@ export default function SwapRequestsPage() {
 
   return (
     <SwapPageLayout className="is-requests-page" title="Swap requests" standalonePanels>
-      {(loading || message) && <nav className="swap-request-state-actions" aria-label="Swap navigation">
+      {message && <nav className="swap-request-state-actions" aria-label="Swap navigation">
         <Link className="page-back-button" to="/my/schedule"><span aria-hidden="true">←</span>My schedule</Link>
         <Link className="primary-button" to="/schedule/swap-groups">New swap request</Link>
       </nav>}
-      {loading && <div className="admin-panel"><ContentSkeleton variant="cards" cards={2} label="Loading swap requests..." /></div>}
       {message && <div className="admin-panel error-panel"><p className="error-message" role="alert">{message}</p>
         <button className="secondary-button" type="button" onClick={() => { setLoading(true); setMessage(""); setAttempt((current) => current + 1); }}>Try again</button>
       </div>}
-      {!loading && !message && <div className="swap-request-columns">
-        <SwapRequestTable title="Open requests" headingId="swap-open-requests-heading" requests={openRequests}
+      {!message && <div className="swap-request-columns">
+        <SwapRequestTable loading={loading} title="Open requests" headingId="swap-open-requests-heading" requests={openRequests}
           action={<Link className="page-back-button" to="/my/schedule"><span aria-hidden="true">←</span>My schedule</Link>}
           emptyMessage={openData?.message || "No open requests currently match your lecture, term, and registered courses."}
           onOpen={openRequest("open")} selectedId={selection?.kind === "open" ? selection.request.requestId : null} />
-        <SwapRequestTable title="Submitted requests" headingId="swap-submitted-requests-heading" requests={submittedRequests}
+        <SwapRequestTable loading={loading} title="Submitted requests" headingId="swap-submitted-requests-heading" requests={submittedRequests}
           actionSide="right" action={<Link className="primary-button" to="/schedule/swap-groups">New swap request</Link>}
           emptyMessage="You have not submitted or completed any whole-schedule swap requests."
           onOpen={openRequest("submitted")} selectedId={selection?.kind === "submitted" ? selection.request.requestId : null} />

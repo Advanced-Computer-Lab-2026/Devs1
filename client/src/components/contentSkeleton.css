@@ -1,10 +1,8 @@
-.content-skeleton { min-width: 0; width: 100%; margin: 12px 0; }
+.content-skeleton { min-width: 0; width: 100%; max-width: 100%; margin: 0; box-sizing: border-box; }
 .skeleton-block { display: block; max-width: 100%; height: 14px; border-radius: 4px; background: #dce4e6; animation: skeleton-pulse 1.6s ease-in-out infinite; }
 .skeleton-caption-line { height: 10px; margin-top: 8px; }
 .skeleton-heading-line { height: 22px; margin-bottom: 18px; }
 .skeleton-total-line { height: 34px; margin: 18px 0; }
-.skeleton-loading-message { display: block; margin: 0 0 12px; color: var(--muted, #52636b); font-size: 13px; line-height: 1.5; }
-.skeleton-loading-message .loading-indicator { justify-content: flex-start; }
 .skeleton-table-scroll { overflow-x: auto; border: 1px solid var(--line, #dce4e6); border-radius: 12px; }
 .content-skeleton .skeleton-table { width: 100%; min-width: 800px; table-layout: fixed; border-collapse: collapse; }
 .content-skeleton .skeleton-table th { width: auto; color: var(--muted, #52636b); background: #f0f5f5; text-align: left; padding: 14px 16px; font: 600 12px/1.4 "Avenir Next", "Trebuchet MS", sans-serif; white-space: normal; overflow-wrap: anywhere; }
@@ -22,7 +20,28 @@
 .skeleton-card > .skeleton-block { margin-bottom: 12px; }
 .skeleton-chart { height: 180px; display: flex; align-items: end; gap: 24px; padding: 12px; }
 .skeleton-chart > div { height: 100%; flex: 1; display: flex; flex-direction: column; justify-content: end; gap: 14px; }
-.skeleton-timetable-cell { min-height: 48px; width: 80%; margin: 6px auto; }
+.skeleton-timetable-cell { flex: 1 1 24px; min-height: 14px; height: 24px; width: 80%; margin: 6px auto; }
 @keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @media (max-width: 600px) { .skeleton-field-grid { grid-template-columns: 1fr; gap: 8px; } .skeleton-card, .skeleton-detail { padding: 16px; } }
 @media (prefers-reduced-motion: reduce) { .skeleton-block { animation: none; } }
+
+/* Loading must occupy the same flex track as the content it replaces. */
+.skeleton-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skeleton-content { min-width: 0; min-height: 0; max-width: 100%; }
+.content-skeleton-timetable { display: contents; }
+.content-skeleton-timetable > .skeleton-content { display: contents; }
+.student-home-table-scroll.is-skeleton .student-home-cell-cards { overflow: hidden; }
+:is(.standard-student-dashboard, .advising-student-dashboard) .skeleton-timetable-cell { min-height: 0; }
+.content-skeleton-notifications { flex: 1 1 0; min-height: 0; overflow: clip; margin-block-start: 14px; }
+.content-skeleton-notifications > .skeleton-content { height: 100%; overflow: clip; }
+.skeleton-cards-notifications { gap: 0; }
+.skeleton-cards-notifications .skeleton-card { padding: 14px 0; border: 0; border-bottom: 1px solid var(--ui-line, #dce4e6); border-radius: 0; background: transparent; }
+.skeleton-cards-notifications .skeleton-heading-line { height: 16px; }
+.skeleton-refresh { display: inline-block; width: 96px; height: 0; vertical-align: top; position: relative; }
+.skeleton-refresh > .skeleton-block { position: absolute; top: 0; height: 3px; }
+.content-skeleton-chart { flex: 1; min-height: 0; overflow: clip; }
+.content-skeleton-chart > .skeleton-content { height: 100%; }
+.content-skeleton-chart .skeleton-chart { height: 100%; min-height: 64px; box-sizing: border-box; }
+.skeleton-chart > div { min-width: 0; min-height: 0; overflow: hidden; }
+
+.skeleton-tag { height: 17px; }

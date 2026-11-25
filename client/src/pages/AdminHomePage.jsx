@@ -107,14 +107,7 @@ const studentActions = [
 
 const scheduleActions = [
   {
-    label: "Schedule History",
-    desc: "Processed & reopened schedules",
-    to: "/schedule-history",
-    icon: "document",
-  },
-  {
-    label: "Schedule History",
-    navigationLabel: "Schedule Activity History",
+    label: "Schedule Activity History",
     desc: "Audit processing & reopening actions",
     to: "/admin/schedule-history",
     icon: "clock",

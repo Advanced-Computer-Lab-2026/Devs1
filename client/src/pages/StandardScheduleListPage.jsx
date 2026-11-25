@@ -198,7 +198,7 @@ export default function StandardScheduleListPage() {
       {message && <p className="feedback feedback-error" role="alert">{message}</p>}
       {loading && templates.length > 0 && <ContentSkeleton refreshing label="Refreshing standard templates..." />}
         {loading && !templates.length ? (
-          <ContentSkeleton variant="table" columns={["Study Group", "Major & Semester", "Academic Term", "Courses", "Credit Hours", "Status", "Assigned Students", "Actions"]} label="Loading standard templates…" />
+          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Study Group", "Major & Semester", "Academic Term", "Courses", "Credit Hours", "Status", "Assigned Students", "Actions"]} label="Loading standard templates…" />
       ) : templates.length === 0 ? (
         <div style={{ padding: "24px 0", textAlign: "center" }}>
           <p className="admin-hint">

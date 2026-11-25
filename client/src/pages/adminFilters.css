@@ -20,7 +20,7 @@
 .admin-filter-workspace .offering-pagination .offering-page-size select.page-back-button {
   padding: 8px 12px;
   border: 1px solid var(--ui-line);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--ui-panel);
   color: var(--ui-text);
   font: 600 13px "DM Sans", system-ui, sans-serif;
@@ -28,7 +28,8 @@
 }
 .admin-filter-workspace .offering-pagination .offering-page-size select.page-back-button::before { content: none; }
 :root[data-theme] .admin-filter-workspace .offering-pagination .offering-page-size select.page-back-button:is(:focus, :focus-visible) {
-  outline: none;
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
   box-shadow: none;
   border-color: #087f8c;
 }

@@ -426,7 +426,7 @@ export default function NotificationsPage() {
 
           {loading ? (
             <ContentSkeleton
-              variant="notifications"
+              variant="notification-feed"
               cards={4}
               refreshing={notifications.length > 0}
               label="Loading notifications..."
@@ -455,7 +455,7 @@ export default function NotificationsPage() {
             </div>
           ) : null}
 
-          {!loading && !loadFailed && filteredNotifications.length > 0 ? (
+          {!loadFailed && filteredNotifications.length > 0 ? (
             <section className="notifications-list" aria-label="Your notifications">
               {filteredNotifications.map((notification) => {
                 const category = getNotificationCategory(notification);

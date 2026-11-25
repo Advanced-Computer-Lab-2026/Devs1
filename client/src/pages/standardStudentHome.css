@@ -375,3 +375,13 @@
   --notch-radius: 20px;
 }
 
+
+/* Reserve the course strip before its request completes, keeping the timetable steady. */
+:is(.standard-student-dashboard, .advising-student-dashboard) .standard-student-courses {
+  flex: 0 0 clamp(100px, 22dvh, 170px);
+  height: clamp(100px, 22dvh, 170px);
+  max-height: none;
+  min-height: 0;
+  overflow: auto;
+}
+.standard-student-panel-header { min-height: 44px; }
