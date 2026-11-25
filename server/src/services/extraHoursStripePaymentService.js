@@ -4,7 +4,7 @@ const FinancialRecord = require("../models/FinancialRecord");
 const Student = require("../models/Student");
 const { getActiveAdvisingStudent } = require("./extraHoursSettlementChoiceService");
 const stripeGateway = require("./stripeGateway");
-const { notifyRequestAdvisor } = require("./notificationService");
+const { notifyRequestAdvisor, notifyStudentOnPayment } = require("./notificationService");
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 const isRetryable = (request) => {
@@ -128,6 +128,9 @@ const recordSessionOutcome = async (stripeSession, outcome) => {
   const dbSession = await mongoose.startSession();
   let result = null;
   let newlyPaid = false;
+  let studentObjectId = null;
+  let paidAmount = null;
+  let financialRecordId = null;
   try {
     await dbSession.withTransaction(async () => {
       const request = await ExtraHoursRequest.findOne({ _id: requestId, student: studentId }).session(dbSession);
@@ -159,7 +162,7 @@ const recordSessionOutcome = async (stripeSession, outcome) => {
         attempt.attemptedAt = attempt.attemptedAt || now;
         request.settlementStatus = "PAID";
         await request.save({ session: dbSession, validateModifiedOnly: true });
-        await new FinancialRecord({
+        const financialRecord = new FinancialRecord({
           student: request.student,
           extraHoursRequest: request._id,
           recordType: "CHARGE",
@@ -169,7 +172,11 @@ const recordSessionOutcome = async (stripeSession, outcome) => {
           status: "PAID",
           relevantDate: now,
           createdBy: studentProfile.user,
-        }).save({ session: dbSession });
+        });
+        await financialRecord.save({ session: dbSession });
+        studentObjectId = request.student;
+        paidAmount = amount;
+        financialRecordId = financialRecord._id;
         result = { requestId: String(request._id), transactionReference: stripeSession.id, status: "PAID" };
         result.actorUserId = String(studentProfile.user);
         newlyPaid = true;
@@ -199,6 +206,17 @@ const recordSessionOutcome = async (stripeSession, outcome) => {
     await notifyRequestAdvisor({ actorUserId: result.actorUserId, requestId: result.requestId,
       type: "EXTRA_HOURS_PAID", title: "Extra-hours request paid",
       message: "The student paid the approved extra-hours request through Stripe test mode." });
+    try {
+      await notifyStudentOnPayment({
+        studentUserId: result.actorUserId,
+        studentObjectId,
+        amount: paidAmount,
+        transactionReference: result.transactionReference,
+        recordId: financialRecordId,
+      });
+    } catch (err) {
+      console.error("Failed to notify student on Stripe payment:", err);
+    }
   }
   return result;
 };

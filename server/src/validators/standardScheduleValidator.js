@@ -65,9 +65,6 @@ const validateStandardScheduleTemplateData = async (data, excludeTemplateId = nu
   if (!["DRAFT", "PUBLISHED"].includes(publicationStatus)) {
     throw httpError(400, "Publication status must be DRAFT or PUBLISHED.");
   }
-  if (publicationStatus === "PUBLISHED" && courses.length === 0) {
-    throw httpError(400, "A published standard schedule template must contain at least one course offering.");
-  }
 
   const term = await AcademicTerm.findById(academicTermId).session(session);
   if (!term) throw httpError(404, "Academic term not found.");

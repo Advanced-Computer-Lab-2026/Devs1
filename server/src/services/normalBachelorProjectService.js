@@ -49,7 +49,10 @@ const loadTermContext = async (studentContext, term, session = null) => {
   return { ...studentContext, term, schedule, swap, template };
 };
 
-const blocker = ({ student, term, schedule, swap, template }) => {
+const blocker = ({ student, term, schedule, swap, template, eligibility }) => {
+  if (eligibility?.status === "DONE") {
+    return "The bachelor project is already completed in semester 8.";
+  }
   if (student.enrollmentStatus !== "ACTIVE" || student.user.accountStatus !== "ACTIVE") {
     return "A bachelor project cannot be assigned to an inactive student.";
   }

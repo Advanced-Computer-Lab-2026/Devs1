@@ -5,7 +5,7 @@ const FinancialRecord = require("../models/FinancialRecord");
 const Student = require("../models/Student");
 const WalletTransaction = require("../models/WalletTransaction");
 const { getActiveAdvisingStudent } = require("./extraHoursSettlementChoiceService");
-const { notifyRequestAdvisor } = require("./notificationService");
+const { notifyRequestAdvisor, notifyStudentOnPayment } = require("./notificationService");
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
@@ -20,6 +20,8 @@ const payForExtraHoursRequest = async (viewer, requestId, method) => {
   const session = await mongoose.startSession();
   const transactionReference = `WALLET-${randomUUID()}`;
   let outcome;
+  let studentObjectId;
+  let financialRecordId;
   try {
     await session.withTransaction(async () => {
       const student = await getActiveAdvisingStudent(viewer, session);
@@ -109,6 +111,8 @@ const payForExtraHoursRequest = async (viewer, requestId, method) => {
         createdBy: viewer.id,
       });
       await financialRecord.save({ session });
+      studentObjectId = student._id;
+      financialRecordId = financialRecord._id;
 
       outcome = {
         requestId: String(request._id),
@@ -119,9 +123,22 @@ const payForExtraHoursRequest = async (viewer, requestId, method) => {
         walletBalance,
       };
     });
-    if (outcome) await notifyRequestAdvisor({ actorUserId: viewer.id, requestId: outcome.requestId,
-      type: "EXTRA_HOURS_PAID", title: "Extra-hours request paid",
-      message: "The student paid the approved extra-hours request." });
+    if (outcome) {
+      await notifyRequestAdvisor({ actorUserId: viewer.id, requestId: outcome.requestId,
+        type: "EXTRA_HOURS_PAID", title: "Extra-hours request paid",
+        message: "The student paid the approved extra-hours request." });
+      try {
+        await notifyStudentOnPayment({
+          studentUserId: viewer.id,
+          studentObjectId,
+          amount: outcome.amount,
+          transactionReference: outcome.transactionReference,
+          recordId: financialRecordId,
+        });
+      } catch (err) {
+        console.error("Failed to notify student on wallet payment:", err);
+      }
+    }
     return outcome;
   } finally {
     await session.endSession();

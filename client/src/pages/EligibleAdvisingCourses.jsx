@@ -262,7 +262,6 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const [removingCourse, setRemovingCourse] = useState("");
   const [savingSlotsCourseId, setSavingSlotsCourseId] = useState("");
   const courseMutationRef = useRef(false);
-  const autoAddAttemptedRef = useRef(new Set());
   const [additionFeedback, setAdditionFeedback] = useState(null);
   const [selectedSlotsCourse, setSelectedSlotsCourse] = useState(null);
   // Keep each offering's slot data when its dialog closes so the Add button
@@ -410,7 +409,6 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const otherEligibleCourses = availableCourses.filter((course) => !coreCoursesThisSemester.includes(course));
 
   const retryEligibleCourses = () => {
-    autoAddAttemptedRef.current.clear();
     setCoursesRetry((retry) => retry + 1);
   };
 
@@ -453,9 +451,10 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         (Number(group.remainingCapacity) > 0 || Number(slotData.assignment?.[field]) === groupNumber));
     });
   };
-  const handleAddCourse = async (course, { mandatory = false, automatic = false } = {}) => {
-    if (courseMutationRef.current || !selection?.canAddCourses ||
-        (!automatic && !courseGroupSelectionIsComplete(course))) return;
+  // Requirement 63: the Advisor or Coordinator selects each mandatory course
+  // (with its groups) before other courses; nothing is added automatically.
+  const handleAddCourse = async (course, { mandatory = false } = {}) => {
+    if (courseMutationRef.current || !selection?.canAddCourses || !courseGroupSelectionIsComplete(course)) return;
     // React state updates render after the current event. Hold an immediate
     // guard through the details refresh so repeated activations cannot race.
     courseMutationRef.current = true;
@@ -509,7 +508,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       } catch {
         text += " Reload the student's details to see the latest state.";
       }
-      if (!automatic) operationToast.success({ title: `${course.code} added to draft`, description: text });
+      operationToast.success({ title: `${course.code} added to draft`, description: text });
     } catch (error) {
       setAdditionFeedback({ academicTermId: selectedTermId,
         text: getApiErrorMessage(error, "Unable to add the course to the draft schedule."), type: "error" });
@@ -521,26 +520,6 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       setAddingCourse("");
     }
   };
-
-  useEffect(() => {
-    if (!data || !selection?.canAddCourses || selection.draft?.status !== "DRAFT" ||
-        !creditHoursAvailable || courseMutationRef.current || courseMutationBusy) return;
-
-    const course = mandatoryCourses.find((candidate) => candidate.selectable && !candidate.inDraft &&
-      draftAdditionStatus(candidate, currentCreditHourSummary, extraHours).allowed);
-    if (!course) return;
-    const grant = (currentCreditHourSummary.activatedExtraHourGrants || []).find((item) => item.courseId === course.courseId);
-    const requestState = extraHours?.courseRequestStatuses?.[course.courseId] || "";
-    const attemptKey = [studentId, selectedTermId, selection.draft.version, course.courseId,
-      requestState, grant?.hours ?? "", grant?.totalAllowed ?? ""].join(":");
-    if (autoAddAttemptedRef.current.has(attemptKey)) return;
-    autoAddAttemptedRef.current.add(attemptKey);
-    void handleAddCourse(course, { mandatory: true, automatic: true });
-  }, [
-    data, selection?.canAddCourses, selection?.draft?.status, selection?.draft?.version,
-    creditHoursAvailable, currentCreditHourSummary, courseMutationBusy, mandatoryCourses,
-    extraHours, studentId, selectedTermId, coursesRetry, handleAddCourse,
-  ]);
 
   const renderCourseCard = (course, { mandatory = false } = {}) => {
     const mandatoryReasons = Array.isArray(course.reasons) ? course.reasons : [];
@@ -560,7 +539,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         : !addStatus.allowed ? addStatus.message
           : "";
     const canChooseGroups = Boolean(course.courseOfferingId && !courseMutationBusy && selection?.canAddCourses &&
-      (inDraft || (!isMandatory && !mandatoryPending && addStatus.allowed)));
+      (inDraft || (addStatus.allowed && (isMandatory ? course.selectable : !mandatoryPending))));
     const canAdd = !inDraft && selection?.canAddCourses && !courseMutationBusy &&
       slotSelectionComplete && (isMandatory ? course.selectable && addStatus.allowed : !mandatoryPending && addStatus.allowed);
     const mandatoryTag = mandatoryReasons.includes("FAILED") && mandatoryReasons.includes("UNATTENDED")
@@ -598,7 +577,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               {slotsOpen ? "Close groups" : inDraft ? "Edit groups" : "Choose groups"}
             </button>
           ) : null}
-          {!inDraft && !isMandatory && selection?.draft?.status === "DRAFT" ? (
+          {!inDraft && (!isMandatory || course.selectable) && selection?.draft?.status === "DRAFT" ? (
             <button className="primary-button" type="button"
               aria-label={`Add ${course.name} to draft`}
               aria-describedby={[
@@ -845,7 +824,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {currentSchedule && scheduleMatchesSelectedTerm ? (
             <>
               <p className="advising-draft-instruction">
-                Mandatory courses are added to the draft automatically when credit limits allow; use Change groups to assign their slots. For other courses, choose groups before adding them to the draft.
+                Add the mandatory courses first: choose groups for each one, then add it to the draft. Other courses can be added once every mandatory course is in the draft.
               </p>
               <div className="advising-draft-timetable">
                 <StudentWeeklyTimetable
