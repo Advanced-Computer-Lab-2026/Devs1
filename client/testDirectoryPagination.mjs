@@ -127,10 +127,10 @@ try {
   await historyNav.getByRole("button", { name: "Next", exact: true }).click();
   await historyNav.getByRole("button", { name: "Next", exact: true }).click();
   mode = "shrunk";
-  await page.getByRole("button", { name: "Refresh schedule activity history", exact: true }).click();
+  await page.reload();
   await historyNav.getByText("Page 1 of 1", { exact: true }).waitFor();
   assert.equal(await page.locator("tbody tr:not([aria-hidden]):not(.advisor-plans-grid-fill)").count(), 3);
-  console.log("PASS shrinking results clamp the selected page to a valid page");
+  console.log("PASS reloading with fewer results shows a valid page");
   role = "ADMINISTRATOR"; mode = "normal";
   for (const path of ["/courses", "/admin/students", "/admin/course-offerings"]) {
     await enter(path);

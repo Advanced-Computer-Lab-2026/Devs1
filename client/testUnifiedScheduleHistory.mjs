@@ -43,6 +43,10 @@ export async function runUnifiedHistoryUi({ baseUrl, viewers, bearer }) {
     const settle = async count => {
       await page.waitForFunction(() => !document.querySelector(".content-skeleton"));
       await table.waitFor();
+      // Filter changes update the URL before the new request settles; wait for it.
+      await page.waitForFunction((expected) => document.querySelectorAll(
+        'table[aria-label="Schedule activity history"] tbody tr:not(.advisor-plans-grid-fill)').length === expected,
+      count, { timeout: 10000 }).catch(() => {});
       assert.equal(await rows.count(), count);
     };
     const downloadCsv = async () => {
@@ -84,13 +88,14 @@ export async function runUnifiedHistoryUi({ baseUrl, viewers, bearer }) {
     mode = "normal";
     await page.getByRole("button", { name: "Retry history" }).click(); await settle(10);
     mode = "loading"; held = new Promise(resolve => { release = resolve; });
-    await page.getByRole("button", { name: "Refresh schedule activity history" }).click();
+    assert.equal(await page.getByRole("button", { name: /refresh/i }).count(), 0, "the page has no Refresh button");
+    await page.reload();
     await page.locator(".content-skeleton").waitFor();
     assert(await page.locator(".skeleton-block:visible").count() > 0);
     assert.equal(await page.locator(".content-skeleton .loading-indicator").count(), 0);
     assert.match(await page.locator(".skeleton-status").innerText(), /Loading schedule activity history/);
     mode = "normal"; release(); await settle(10);
-    console.log("PASS empty/invalid-date/error/retry/refresh and skeleton-only feedback");
+    console.log("PASS empty/invalid-date/error/retry/reload and skeleton-only feedback");
     const output = path.resolve(root, "../docs/screenshots/unified-history");
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: path.join(output, "desktop.png"), fullPage: true });
