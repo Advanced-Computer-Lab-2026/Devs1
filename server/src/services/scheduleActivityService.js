@@ -15,7 +15,9 @@ const escapeRegex = (string) =>
 
 const escapeCsvCell = (value) => {
   if (value === null || value === undefined) return "";
-  const stringValue = String(value);
+  const raw = String(value);
+  // Spreadsheet programs must treat user-authored names/reasons as text.
+  const stringValue = /^[\s]*[=+@-]/.test(raw) || /^[\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(stringValue)) {
     return `"${stringValue.replace(/"/g, '""')}"`;
   }
@@ -98,17 +100,7 @@ const buildActivityFilter = async ({ action, from, to, search, studentId }) => {
 const listScheduleActivities = async (params = {}) => {
   const filter = await buildActivityFilter(params);
 
-  const rawActivities = await ScheduleActivity.find(filter)
-    .populate({
-      path: "student",
-      select: "studentId major currentSemester user",
-      populate: {
-        path: "user",
-        select: "fullName email",
-      },
-    })
-    .sort({ occurredAt: -1, createdAt: -1 })
-    .lean();
+  const rawActivities = await findEntries(filter);
 
   const activities = rawActivities.map((act) => ({
     id: String(act._id),
@@ -122,6 +114,7 @@ const listScheduleActivities = async (params = {}) => {
     },
     action: act.action,
     scheduleVersion: act.scheduleVersion,
+    academicTerm: termLabel(act.schedule?.academicTerm),
     staff: {
       id: String(act.staff?.user || ""),
       fullName: act.staff?.fullName || "Staff Member",
@@ -141,6 +134,8 @@ const listScheduleActivities = async (params = {}) => {
 const generateScheduleActivitiesCsv = (activities) => {
   const headers = [
     "Student ID",
+    "Student Name",
+    "Academic Term",
     "Action",
     "Schedule Version",
     "Staff Member Name",
@@ -162,6 +157,8 @@ const generateScheduleActivitiesCsv = (activities) => {
 
     return [
       escapeCsvCell(studentId),
+      escapeCsvCell(act.student?.fullName || ""),
+      escapeCsvCell(act.academicTerm || ""),
       escapeCsvCell(action),
       escapeCsvCell(scheduleVersion),
       escapeCsvCell(staffName),
@@ -245,35 +242,14 @@ const toEntry = (activity) => ({
 });
 
 const findEntries = (filter) => ScheduleActivity.find(filter)
-  .populate({ path: "student", select: "studentId user", populate: { path: "user", select: "fullName" } })
+  .populate({ path: "student", select: "studentId major currentSemester user", populate: { path: "user", select: "fullName email" } })
   .populate({ path: "schedule", select: "academicTerm", populate: { path: "academicTerm", select: "academicYear season" } })
-  .sort({ occurredAt: -1, _id: -1 })
+  .sort({ occurredAt: -1, createdAt: -1, _id: -1 })
   .lean();
 
-const historyFilter = async ({ search, action, occurredFrom, occurredTo } = {}) => {
-  const filter = {};
-  if (search?.trim()) {
-    const expression = new RegExp(escapeRegex(search.trim()), "i");
-    const students = await Student.find({ studentId: expression }).select("_id").lean();
-    // Staff details are immutable activity snapshots, not the account's current name/email.
-    filter.$or = [
-      { student: { $in: students.map((student) => student._id) } },
-      { "staff.fullName": expression },
-      { "staff.email": expression },
-    ];
-  }
-  if (action) filter.action = action;
-  if (occurredFrom || occurredTo) {
-    filter.occurredAt = {};
-    if (occurredFrom) filter.occurredAt.$gte = new Date(`${occurredFrom}T00:00:00.000Z`);
-    if (occurredTo) {
-      const nextDay = new Date(`${occurredTo}T00:00:00.000Z`);
-      nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-      filter.occurredAt.$lt = nextDay;
-    }
-  }
-  return filter;
-};
+// Compatibility adapter: both API contracts share the same query implementation.
+const historyFilter = ({ search, action, occurredFrom, occurredTo } = {}) =>
+  buildActivityFilter({ search, action, from: occurredFrom, to: occurredTo });
 
 // Requirements 123-125: search/filter recorded actions while retaining newest-first order.
 const listScheduleHistory = async (filters = {}) => {

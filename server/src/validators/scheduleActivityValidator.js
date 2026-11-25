@@ -17,7 +17,7 @@ const calendarDate = Joi.string()
   });
 
 const querySchema = Joi.object({
-  search: Joi.string().trim().max(160).allow(""),
+  search: Joi.string().trim().max(160).pattern(/^[^\u0000]*$/).allow(""),
   action: Joi.string()
     .trim()
     .uppercase()
@@ -33,7 +33,7 @@ const querySchema = Joi.object({
     }
     return value;
   })
-  .unknown(true);
+  .unknown(false);
 
 const validateScheduleActivityQuery = runValidation(
   querySchema,

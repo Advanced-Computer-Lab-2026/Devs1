@@ -22,7 +22,6 @@ const groups = [
     title: "Schedules",
     pages: [
       ["Schedule activity history", "View Audit History", "/coordinator/schedule-history", "M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"],
-      ["Schedule history", "View History", "/schedule-history", "M3 10a9 9 0 1 1 2 8M3 4v6h6m3-3v5l3 2"],
       ["Standard Schedule Templates", "Manage Templates", "/coordinator/standard-schedules", "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4m-7 3v11m6-11v11"],
       ["Slot-Change Requests", "View Requests", "/advising/slot-change-requests", "M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"],
     ],
