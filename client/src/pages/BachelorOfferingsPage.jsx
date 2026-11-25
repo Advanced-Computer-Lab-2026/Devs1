@@ -21,6 +21,14 @@ import { MAJOR_LABELS, seasonLabel, termLabel } from "./advisingFormat";
 import "./bachelorAdmin.css";
 
 const MAX_MEETINGS = 5;
+const sizeProjectPicker = (event) => {
+  const field = event.target;
+  if (!(field instanceof HTMLSelectElement)) return;
+  const dialog = field.closest("dialog");
+  if (!dialog) return;
+  const availableHeight = dialog.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom - 18;
+  field.style.setProperty("--project-picker-height", `${Math.max(40, availableHeight)}px`);
+};
 const slotKey = (meeting) => `${meeting.startTime}-${meeting.endTime}`;
 const newMeeting = () => ({ day: "SUNDAY", startTime: SLOT_TIME_PAIRS[0].start, endTime: SLOT_TIME_PAIRS[0].end, location: "" });
 const formatMeeting = (meeting) =>
@@ -37,13 +45,39 @@ export default function BachelorOfferingsPage() {
   const [reload, setReload] = useState(0);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [removingMeetings, setRemovingMeetings] = useState(false);
   const [formError, setFormError] = useState("");
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [busyId, setBusyId] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [offeringDetails, setOfferingDetails] = useState(null);
   const dialogRef = useRef(null);
+  const meetingsRef = useRef(null);
+  const meetingPositionsRef = useRef(null);
   const dialogOpen = form !== null || offeringDetails !== null;
+
+  useLayoutEffect(() => {
+    const previous = meetingPositionsRef.current;
+    meetingPositionsRef.current = null;
+    if (!previous || !meetingsRef.current) return;
+    [...meetingsRef.current.children].filter((card) => !card.hasAttribute("data-exiting")).forEach((card, index) => {
+      const old = previous[index];
+      card.getAnimations().forEach((animation) => animation.cancel());
+      const next = card.getBoundingClientRect();
+      card.animate([
+        old
+          ? { transform: `translate(${old.left - next.left}px, ${old.top - next.top}px)`, width: `${old.width}px`, opacity: 1 }
+          : { transform: "translateX(70px)", width: `${next.width}px`, opacity: 0 },
+        { transform: "translate(0, 0)", width: `${next.width}px`, opacity: 1 },
+      ], {
+        duration: 480,
+        delay: old ? 0 : 480,
+        fill: "backwards",
+        easing: "cubic-bezier(.34, 1.35, .64, 1)",
+      });
+    });
+  }, [form?.meetings.length]);
 
   useLayoutEffect(() => {
     if (!dialogOpen) return undefined;
@@ -85,17 +119,38 @@ export default function BachelorOfferingsPage() {
   const term = terms.find((item) => String(item._id) === termId);
   const offeredProjectIds = new Set(state.offerings.map((offering) => offering.project?.id));
 
-  const setMeetingCount = (count) => setForm((current) => {
-    const meetings = current.meetings.slice(0, count);
-    while (meetings.length < count) meetings.push(newMeeting());
-    return { ...current, meetings };
-  });
+  const setMeetingCount = async (count) => {
+    if (removingMeetings) return;
+    const container = meetingsRef.current;
+    if (container && count !== form.meetings.length && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const cards = [...container.children];
+      if (count < cards.length) {
+        setRemovingMeetings(true);
+        const exits = cards.slice(count).map((card) => card.animate([
+          { transform: "translateX(0)", opacity: 1 },
+          { transform: "translateX(-6px)", opacity: 1, offset: .2 },
+          { transform: "translateX(90px)", opacity: 0 },
+        ], { duration: 300, easing: "ease-in", fill: "forwards" }));
+        await Promise.allSettled(exits.map((animation) => animation.finished));
+        setRemovingMeetings(false);
+        if (meetingsRef.current !== container) return;
+      }
+      meetingPositionsRef.current = cards.map((card) => card.getBoundingClientRect());
+    }
+    setForm((current) => {
+      if (!current) return current;
+      const meetings = current.meetings.slice(0, count);
+      while (meetings.length < count) meetings.push(newMeeting());
+      return { ...current, meetings };
+    });
+  };
   const updateMeeting = (index, changes) => setForm((current) => ({
     ...current,
     meetings: current.meetings.map((meeting, position) => (position === index ? { ...meeting, ...changes } : meeting)),
   }));
 
   const openCreate = () => {
+    setShowRequiredErrors(false);
     setForm({ id: null, projectId: "", meetings: [newMeeting()] });
     setFormError("");
     setFeedback("");
@@ -114,7 +169,7 @@ export default function BachelorOfferingsPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || removingMeetings) return;
     setSaving(true);
     setFormError("");
     const meetings = form.meetings.map(({ day, startTime, endTime, location }) => ({ day, startTime, endTime, location: location.trim() }));
@@ -314,11 +369,14 @@ export default function BachelorOfferingsPage() {
           </dl>
         )}
         {form && (
-          <form className="bachelor-form" onSubmit={handleSubmit}>
+          <form className={`bachelor-form${showRequiredErrors ? " show-required-errors" : ""}`} onSubmit={handleSubmit}
+            onPointerDownCapture={sizeProjectPicker} onKeyDownCapture={sizeProjectPicker}>
             {form.id ? null : (
-              <label className="bachelor-form-wide">
+              <label className="bachelor-form-full">
                 Bachelor project <span className="required-marker">*</span>
-                <select value={form.projectId} onChange={(event) => setForm((current) => ({ ...current, projectId: event.target.value }))} required>
+                <select value={form.projectId}
+                  aria-invalid={showRequiredErrors && !form.projectId ? true : undefined}
+                  onChange={(event) => setForm((current) => ({ ...current, projectId: event.target.value }))} required>
                   <option value="">Choose a project</option>
                   {projects.filter((project) => !offeredProjectIds.has(project.id)).map((project) => (
                     <option key={project.id} value={project.id}>
@@ -328,23 +386,23 @@ export default function BachelorOfferingsPage() {
                 </select>
               </label>
             )}
-            <label>
+            <label className="bachelor-form-full">
               Meetings per week <span className="required-marker">*</span>
-              <input type="number" min={1} max={MAX_MEETINGS} value={form.meetings.length}
+              <input type="number" min={1} max={MAX_MEETINGS} value={form.meetings.length} disabled={removingMeetings}
                 onChange={(event) => setMeetingCount(Math.min(MAX_MEETINGS, Math.max(1, Number(event.target.value) || 1)))} />
             </label>
-            <div className="bachelor-form-full bachelor-meetings">
+            <div ref={meetingsRef} className="bachelor-form-full bachelor-meetings">
               {form.meetings.map((meeting, index) => (
-                <fieldset key={index} className="bachelor-meeting">
-                  <legend>Meeting {index + 1}</legend>
+                <div key={index} className="bachelor-meeting" role="group" aria-label={`Meeting ${index + 1}`}>
+                  <span className="bachelor-meeting-number">{index + 1}</span>
                   <label>
-                    Day
+                    <span className="bachelor-meeting-field-label">Day</span>
                     <select value={meeting.day} onChange={(event) => updateMeeting(index, { day: event.target.value })}>
                       {DAYS.map((day) => <option key={day} value={day}>{seasonLabel(day)}</option>)}
                     </select>
                   </label>
                   <label>
-                    Slot
+                    <span className="bachelor-meeting-field-label">Slot</span>
                     <select value={slotKey(meeting)} onChange={(event) => {
                       const pair = SLOT_TIME_PAIRS.find((item) => `${item.start}-${item.end}` === event.target.value);
                       updateMeeting(index, { startTime: pair.start, endTime: pair.end });
@@ -355,16 +413,37 @@ export default function BachelorOfferingsPage() {
                     </select>
                   </label>
                   <label>
-                    Location
+                    <span className="bachelor-meeting-field-label">Location</span>
                     <input value={meeting.location} onChange={(event) => updateMeeting(index, { location: event.target.value })}
                       placeholder="Office, room or online" maxLength={100} />
                   </label>
-                </fieldset>
+                </div>
               ))}
             </div>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="primary-button" type="submit" disabled={saving || (!form.id && !form.projectId)}>
+              <button className="primary-button bachelor-offering-submit" type="submit" disabled={saving || removingMeetings}
+                aria-disabled={saving || removingMeetings || (!form.id && !form.projectId)}
+                onClick={(event) => {
+                  if (form.id || form.projectId) return;
+                  event.preventDefault();
+                  setShowRequiredErrors(true);
+                  const fields = [...event.currentTarget.form.querySelectorAll("input:invalid, select:invalid, textarea:invalid")];
+                  fields[0]?.focus();
+                  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                    fields.forEach((field) => {
+                      field.getAnimations().forEach((animation) => animation.cancel());
+                      field.animate([
+                        { transform: "translateX(0)" },
+                        { transform: "translateX(-5px)" },
+                        { transform: "translateX(5px)" },
+                        { transform: "translateX(-4px)" },
+                        { transform: "translateX(4px)" },
+                        { transform: "translateX(0)" },
+                      ], { duration: 360, easing: "ease-in-out" });
+                    });
+                  }
+                }}>
                 {saving ? "Saving..." : form.id ? "Save meetings" : "Create offering"}
               </button>
             </div>
