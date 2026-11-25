@@ -31,8 +31,6 @@ const sizeProjectPicker = (event) => {
 };
 const slotKey = (meeting) => `${meeting.startTime}-${meeting.endTime}`;
 const newMeeting = () => ({ day: "SUNDAY", startTime: SLOT_TIME_PAIRS[0].start, endTime: SLOT_TIME_PAIRS[0].end, location: "" });
-const formatMeeting = (meeting) =>
-  `${seasonLabel(meeting.day)} ${formatTime(meeting.startTime)}–${formatTime(meeting.endTime)}${meeting.location ? ` · ${meeting.location}` : ""}`;
 
 // Requirement 60: bachelor offerings, like course offerings: a catalogue
 // project offered in a Winter or Spring term with weekly meetings with its
@@ -156,7 +154,7 @@ export default function BachelorOfferingsPage() {
     setFeedback("");
   };
   const openEdit = (offering) => {
-    setForm({ id: offering.id, projectId: offering.project?.id, projectLabel: `${offering.project?.code} · ${offering.project?.title}`, meetings: offering.meetings });
+    setForm({ id: offering.id, projectId: offering.project?.id, projectCode: offering.project?.code, projectTitle: offering.project?.title, meetings: offering.meetings });
     setFormError("");
     setFeedback("");
   };
@@ -203,7 +201,7 @@ export default function BachelorOfferingsPage() {
   };
 
   return (
-    <div className="bachelor-catalogue-page directory-body-scroll">
+    <div className="bachelor-catalogue-page bachelor-offerings-page directory-body-scroll">
       <AdvisingDirectoryLayout
         title="Bachelor Offerings"
         busy={state.loading}
@@ -244,7 +242,7 @@ export default function BachelorOfferingsPage() {
         </label>
         {feedback && <p className="admin-hint" role="status">{feedback}</p>}
         {state.message && <p className="eligible-courses-error" role="alert">{state.message}</p>}
-        {state.loading && <ContentSkeleton refreshing={state.offerings.length > 0} variant="table" columns={["Project", "Supervisor", "Major", "Weekly meetings", "Status", "Student", "Actions"]} label="Loading bachelor offerings…" />}
+        {state.loading && <ContentSkeleton refreshing={state.offerings.length > 0} variant="table" columns={["Project", "Supervisor", "Major", "Status", "Student", "Actions"]} label="Loading bachelor offerings…" />}
         {!state.loading && !state.message && state.offerings.length === 0 && (
           <p className="admin-hint">
             {!termId ? "No Winter or Spring academic terms exist yet."
@@ -260,7 +258,6 @@ export default function BachelorOfferingsPage() {
                   <th scope="col">Project</th>
                   <th scope="col">Supervisor</th>
                   <th scope="col">Major</th>
-                  <th scope="col">Weekly meetings</th>
                   <th scope="col">Status</th>
                   <th scope="col">Student</th>
                   <th scope="col">Actions</th>
@@ -280,11 +277,6 @@ export default function BachelorOfferingsPage() {
                     </td>
                     <td>{offering.project?.supervisor.fullName || "—"}</td>
                     <td><ProjectMajorTags majors={offering.project?.majors ?? []} /></td>
-                    <td>
-                      <ul className="bachelor-meeting-list">
-                        {offering.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>{formatMeeting(meeting)}</li>)}
-                      </ul>
-                    </td>
                     <td>
                       <span className={`status-badge bachelor-status-${offering.publicationStatus.toLowerCase()}`}>
                         {statusLabel(offering.publicationStatus)}
@@ -322,16 +314,26 @@ export default function BachelorOfferingsPage() {
       </AdvisingDirectoryLayout>
 
       <dialog ref={dialogRef}
-        className={`bachelor-project-dialog${offeringDetails ? " bachelor-project-details-dialog" : ""}`}
+        className={`bachelor-project-dialog bachelor-offering-dialog${offeringDetails ? " bachelor-project-details-dialog" : ""}`}
         aria-labelledby="bachelor-offering-dialog-heading"
         onCancel={(event) => { event.preventDefault(); closeDialog(); }}
       >
         {dialogOpen && (
           <header className="bachelor-project-dialog-header">
-            <h2 className="panel-title" id="bachelor-offering-dialog-heading">
-              {offeringDetails ? offeringDetails.project?.title || "Bachelor offering"
-                : form.id ? `Edit meetings · ${form.projectLabel}` : `New offering · ${termLabel(term)}`}
-            </h2>
+            {!offeringDetails && form?.id ? (
+              <div className="bachelor-edit-meetings-heading">
+                <p className="bachelor-edit-meetings-eyebrow">Edit meetings</p>
+                <h2 className="panel-title" id="bachelor-offering-dialog-heading">{form.projectCode}</h2>
+                <p className="bachelor-edit-meetings-subtitle">{form.projectTitle}</p>
+              </div>
+            ) : offeringDetails ? (
+              <div className="bachelor-edit-meetings-heading">
+                <h2 className="panel-title" id="bachelor-offering-dialog-heading">{offeringDetails.project?.code || "Bachelor offering"}</h2>
+                <p className="bachelor-edit-meetings-subtitle">{offeringDetails.project?.title}</p>
+              </div>
+            ) : <h2 className="panel-title" id="bachelor-offering-dialog-heading">
+              {`New offering · ${termLabel(term)}`}
+            </h2>}
             <button className="advisor-plan-action" type="button" aria-label="Close" onClick={closeDialog} disabled={saving}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -342,7 +344,6 @@ export default function BachelorOfferingsPage() {
         )}
         {offeringDetails && (
           <dl className="bachelor-project-details">
-            <div><dt>Project code</dt><dd className="mono">{offeringDetails.project?.code || "—"}</dd></div>
             <div><dt>Academic term</dt><dd>{termLabel(offeringDetails.academicTerm || term)}</dd></div>
             <div><dt>Supervisor</dt><dd>{offeringDetails.project?.supervisor.fullName || "—"}</dd></div>
             <div>
@@ -351,14 +352,28 @@ export default function BachelorOfferingsPage() {
                 ? <a href={`mailto:${offeringDetails.project.supervisor.email}`}>{offeringDetails.project.supervisor.email}</a>
                 : "Not provided"}</dd>
             </div>
-            <div><dt>Required majors</dt><dd><ProjectMajorTags majors={offeringDetails.project?.majors ?? []} /></dd></div>
+            <div className="bachelor-offering-majors"><dt>Required majors</dt><dd><ProjectMajorTags majors={offeringDetails.project?.majors ?? []} /></dd></div>
             <div><dt>Status</dt><dd>{statusLabel(offeringDetails.publicationStatus)}</dd></div>
             <div><dt>Student</dt><dd>{offeringDetails.assignedStudent?.studentId || "Available"}</dd></div>
-            <div className="bachelor-project-description">
+            <div className="bachelor-project-description bachelor-offering-weekly-meetings">
               <dt>Weekly meetings</dt>
               <dd>
-                <ul className="bachelor-meeting-list">
-                  {offeringDetails.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>{formatMeeting(meeting)}</li>)}
+                <ul className="bachelor-meeting-list" style={{ "--meeting-count": offeringDetails.meetings.length || 1 }}>
+                  {offeringDetails.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>
+                    <span className="bachelor-meeting-card-day">{seasonLabel(meeting.day)}</span>
+                    <span className="bachelor-meeting-card-detail">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                      </svg>
+                      <span>{formatTime(meeting.startTime)}–{formatTime(meeting.endTime)}</span>
+                    </span>
+                    {meeting.location && <span className="bachelor-meeting-card-detail">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" />
+                      </svg>
+                      <span>{meeting.location}</span>
+                    </span>}
+                  </li>)}
                 </ul>
               </dd>
             </div>
@@ -422,7 +437,7 @@ export default function BachelorOfferingsPage() {
             </div>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="primary-button bachelor-offering-submit" type="submit" disabled={saving || removingMeetings}
+              <button className="primary-button bachelor-form-submit" type="submit" disabled={saving || removingMeetings}
                 aria-disabled={saving || removingMeetings || (!form.id && !form.projectId)}
                 onClick={(event) => {
                   if (form.id || form.projectId) return;

@@ -38,6 +38,7 @@ export default function BachelorCataloguePage() {
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -65,6 +66,7 @@ export default function BachelorCataloguePage() {
   }, [search, major, reload]);
 
   const openForm = useCallback((project) => {
+    setShowRequiredErrors(false);
     setEditingId(project ? project.id : null);
     setForm(project ? toForm(project) : EMPTY_FORM);
     setFormError("");
@@ -86,6 +88,24 @@ export default function BachelorCataloguePage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (saving) return;
+    const invalidFields = [...event.currentTarget.querySelectorAll("input:invalid, textarea:invalid")];
+    event.currentTarget.querySelectorAll("input[required], textarea[required]").forEach((field) => {
+      if (!field.value.trim() && !invalidFields.includes(field)) invalidFields.push(field);
+    });
+    if (!form.majors.length) invalidFields.push(event.currentTarget.querySelector(".bachelor-majors"));
+    if (invalidFields.length) {
+      setShowRequiredErrors(true);
+      const first = invalidFields[0];
+      (first.matches("fieldset") ? first.querySelector("input") : first)?.focus();
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        invalidFields.forEach((field) => {
+          field.getAnimations().forEach((animation) => animation.cancel());
+          field.animate([0, -5, 5, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+            { duration: 360, easing: "ease-in-out" });
+        });
+      }
+      return;
+    }
     setSaving(true);
     setFormError("");
     const body = {
@@ -214,7 +234,7 @@ export default function BachelorCataloguePage() {
       </AdvisingDirectoryLayout>
       <dialog
         ref={projectDialogRef}
-        className={`bachelor-project-dialog${projectDetails ? " bachelor-project-details-dialog" : ""}`}
+        className={`bachelor-project-dialog bachelor-catalogue-dialog${projectDetails ? " bachelor-project-details-dialog" : ""}`}
         aria-labelledby="bachelor-project-dialog-heading"
         onCancel={(event) => {
           event.preventDefault();
@@ -235,7 +255,7 @@ export default function BachelorCataloguePage() {
           </header>
         )}
         {projectDetails && (
-          <dl className="bachelor-project-details">
+          <dl className="bachelor-project-details bachelor-catalogue-details">
             <div><dt>Project code</dt><dd className="mono">{projectDetails.code}</dd></div>
             <div><dt>Supervisor</dt><dd>{projectDetails.supervisor.fullName}</dd></div>
             <div>
@@ -257,24 +277,24 @@ export default function BachelorCataloguePage() {
           </dl>
         )}
         {form && (
-          <form className="bachelor-form" onSubmit={handleSubmit}>
+          <form className={`bachelor-form${showRequiredErrors ? " show-required-errors" : ""}`} onSubmit={handleSubmit} noValidate>
             <label>
               Code <span className="required-marker">*</span>
-              <input value={form.code} onChange={update("code")} placeholder="BP-001" required maxLength={6} />
+              <input value={form.code} aria-invalid={showRequiredErrors && !form.code.trim() || undefined} onChange={update("code")} placeholder="BP-001" required maxLength={6} />
             </label>
             <label className="bachelor-form-wide">
               Title <span className="required-marker">*</span>
-              <input value={form.title} onChange={update("title")} required maxLength={200} />
+              <input value={form.title} aria-invalid={showRequiredErrors && !form.title.trim() || undefined} onChange={update("title")} required maxLength={200} />
             </label>
             <label>
               Supervising doctor <span className="required-marker">*</span>
-              <input value={form.supervisorName} onChange={update("supervisorName")} placeholder="Dr. Name Surname" required maxLength={120} />
+              <input value={form.supervisorName} aria-invalid={showRequiredErrors && !form.supervisorName.trim() || undefined} onChange={update("supervisorName")} placeholder="Dr. Name Surname" required maxLength={120} />
             </label>
             <label>
               Supervisor email
               <input type="email" value={form.supervisorEmail} onChange={update("supervisorEmail")} placeholder="name@guc.edu.eg" maxLength={120} />
             </label>
-            <fieldset className="bachelor-majors">
+            <fieldset className="bachelor-majors" aria-invalid={showRequiredErrors && !form.majors.length || undefined}>
               <legend>Required major <span className="required-marker">*</span></legend>
               {Object.entries(MAJOR_LABELS).map(([value, label]) => (
                 <label key={value}>
@@ -285,11 +305,18 @@ export default function BachelorCataloguePage() {
             </fieldset>
             <label className="bachelor-form-full">
               Project description <span className="required-marker">*</span>
-              <textarea value={form.description} onChange={update("description")} rows={5} required maxLength={5000} />
+              <textarea value={form.description} aria-invalid={showRequiredErrors && !form.description.trim() || undefined} onChange={update("description")}
+                onPointerDown={(event) => {
+                  const field = event.currentTarget;
+                  const dialog = projectDialogRef.current;
+                  const fixedHeight = dialog.scrollHeight - field.getBoundingClientRect().height;
+                  field.style.maxHeight = `${Math.max(110, Math.min(180, window.innerHeight * .9 - fixedHeight - 4))}px`;
+                }} rows={5} required maxLength={5000} />
             </label>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="primary-button" type="submit" disabled={saving || form.majors.length === 0}>
+              <button className="primary-button bachelor-form-submit" type="submit" disabled={saving}
+                aria-disabled={saving || !form.majors.length || !form.code.trim() || !form.title.trim() || !form.supervisorName.trim() || !form.description.trim()}>
                 {saving ? "Saving..." : editingId ? "Save changes" : "Create project"}
               </button>
             </div>

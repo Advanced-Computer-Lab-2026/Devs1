@@ -10,6 +10,45 @@
 .financial-table-scroll caption { text-align: left; font-size: .85rem; color: var(--ui-muted); padding: 0 0 14px; }
 .financial-reference { max-width: 220px; overflow-wrap: anywhere; }
 .financial-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.financial-record-row { cursor: pointer; }
+.financial-record-row td { transition: background-color 160ms ease; }
+.financial-record-row:is(:hover, :focus-within) td { background: var(--ui-accent-soft); }
+.financial-record-row .financial-record-link { color: inherit; text-decoration: none; }
+.financial-record-link:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; border-radius: 4px; }
+.financial-table-date { display: flex; flex-direction: column; gap: 4px; white-space: nowrap; }
+.financial-table-time { color: var(--ui-muted); font-size: 12px; font-weight: 400; }
+.financial-records-page .offering-page-controls .page-back-button {
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  color: var(--ui-accent);
+}
+
+.financial-records-page .offering-page-controls .page-back-button:hover {
+  box-shadow: none;
+}
+
+.financial-records-page .offering-page-controls .page-back-button::before {
+  content: none;
+  box-shadow: none;
+}
+
+.financial-records-page .offering-page-controls .page-back-button svg {
+  stroke-width: 2.6;
+}
+.financial-records-page:not(.financial-record-details-page) .advisor-plans-table-wrap {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--ui-accent) 12%, var(--ui-panel-raised)) 0 var(--plan-row-height, 48px),
+    var(--ui-panel-raised) var(--plan-row-height, 48px) 100%
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .financial-record-row td { transition: none; }
+}
 .financial-tag {
   display: inline-block;
   max-width: 100%;
@@ -69,4 +108,124 @@
 .advisor-directory-page .financial-pagination {
   flex: none;
   margin: 0;
+}
+
+.financial-record-details-page,
+.financial-record-details-page :is(h2, h3, p, label, textarea, button, dt, dd, table) {
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
+.financial-record-details-page .advisor-plan-block-body.coordinator-plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px;
+  background: var(--ui-bg);
+  border: 0;
+}
+
+.financial-record-details-page .admin-panel {
+  flex: none;
+  margin: 0;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--ui-line);
+  border-radius: 20px;
+  background: var(--ui-panel);
+  box-shadow: var(--advisor-card-shadow);
+}
+
+.financial-record-details-page .panel-title {
+  margin: 0 0 16px;
+  color: var(--ui-text);
+  font: 700 19px/1.3 "DM Sans", system-ui, sans-serif;
+  letter-spacing: -.025em;
+  text-transform: none;
+}
+
+.financial-record-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  flex: none;
+}
+
+.financial-record-overview > div {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-panel);
+  box-shadow: var(--advisor-card-shadow);
+  overflow-wrap: anywhere;
+}
+
+.financial-summary-label { color: var(--ui-muted); font-size: 12px; font-weight: 600; }
+.financial-summary-amount { color: var(--ui-accent); font-size: clamp(22px, 2.4vw, 30px); line-height: 1.15; letter-spacing: -.035em; }
+.financial-summary-student-id { color: var(--ui-muted); font-size: 13px; }
+
+.financial-record-details-page .financial-details-grid { gap: 12px; margin: 0; }
+.financial-record-details-page .financial-details-grid > div {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-panel);
+}
+.financial-record-details-page .financial-details-grid dt { font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.financial-record-details-page .financial-details-grid dd { font-size: 14px; line-height: 1.5; }
+.financial-record-details-page a:not(.page-back-button) { color: var(--ui-accent); text-underline-offset: 3px; }
+
+.financial-record-details-page .financial-adjustment-form p { color: var(--ui-soft); font-size: 14px; line-height: 1.6; }
+.financial-record-details-page .financial-adjustment-form label { font-size: 13px; }
+.financial-record-details-page .financial-adjustment-form textarea {
+  min-height: 100px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font-size: 14px;
+}
+.financial-record-details-page .financial-adjustment-form textarea:focus {
+  outline: none;
+  border-color: var(--ui-accent);
+  box-shadow: none;
+}
+.financial-record-details-page .primary-button {
+  width: fit-content;
+  margin: 0 0 0 auto;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: none;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.financial-record-details-page .primary-button:enabled:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(16, 44, 47, .18); }
+.financial-record-details-page button:disabled { cursor: not-allowed; }
+.financial-record-details-page .financial-table-scroll { margin-top: 20px; border-radius: 14px; }
+.financial-record-details-page .financial-table-scroll table { min-width: 560px; border: 1px solid var(--ui-line); }
+.financial-record-details-page .financial-table-scroll caption { color: var(--ui-soft); font-weight: 600; font-size: 13px; }
+.financial-record-details-page .financial-adjustment-entry { padding: 16px; border: 1px solid var(--ui-line); border-radius: 14px; font-size: 14px; }
+.financial-record-details-page .financial-adjustment-entry p { margin: 8px 0 0; color: var(--ui-soft); }
+
+@media (max-width: 850px) {
+  .financial-record-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+  .financial-record-overview { grid-template-columns: minmax(0, 1fr); }
+  .financial-record-details-page .advisor-plan-block-body.coordinator-plan-list { padding: 10px; gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .financial-record-details-page .primary-button { transition: none; }
+  .financial-record-details-page .primary-button:enabled:hover { transform: none; }
 }

@@ -1,13 +1,14 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { listFinancialRecords, downloadFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
-import AppPageShell from "./AppPageShell";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DirectoryPagination from "../components/DirectoryPagination";
 import { termLabel } from "./advisingFormat";
 import "./financialRecords.css";
+import "./directoryScrollbar.css";
 
 const OPTIONS = ["WALLET", "GATEWAY", "DEFERRED"];
 const STATUSES = ["PENDING", "PAID", "OUTSTANDING", "FAILED", "CANCELLED", "REFUNDED"];
@@ -60,23 +61,31 @@ function LoadError({ message, retry }) {
 }
 
 function FinancialRecordsList() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
   const [exporting, setExporting] = useState(false);
   const exportRef = useRef(false);
+  const tableScrollRef = useRef(null);
+  const pageSize = [10, 25, 50].includes(Number(params.get("pageSize"))) ? Number(params.get("pageSize")) : 10;
   const query = params.toString();
   const key = `${query}:${attempt}`;
   useEffect(() => {
     let cancelled = false;
-    listFinancialRecords(Object.fromEntries(new URLSearchParams(query)))
+    listFinancialRecords({ ...Object.fromEntries(new URLSearchParams(query)), pageSize })
       .then((response) => { if (!cancelled) setResult({ key, data: response.data }); })
       .catch((error) => { if (!cancelled) setResult({ key, error: getApiErrorMessage(error, "Unable to load financial records.") }); });
     return () => { cancelled = true; };
-  }, [query, key]);
+  }, [query, key, pageSize]);
   const loading = result?.key !== key;
   const data = !loading ? result?.data : null;
-  const pageTo = (page) => { const next = new URLSearchParams(params); next.set("page", String(page)); setParams(next); };
+  const pageTo = (page) => {
+    const next = new URLSearchParams(params);
+    next.set("page", String(page));
+    setParams(next);
+    tableScrollRef.current?.scrollTo({ top: 0 });
+  };
   const suffix = query ? `?${query}` : "";
   const exportFilteredRecords = async () => {
     if (exportRef.current) return;
@@ -103,7 +112,8 @@ function FinancialRecordsList() {
   const recordCount = data ? `${data.total} record${data.total === 1 ? "" : "s"}` : null;
   const filters = (
     <FinancialFilters key={query} params={params} onApply={(values) => {
-      setParams(values); if (new URLSearchParams(values).toString() === query) setAttempt((current) => current + 1);
+      const next = { ...values, pageSize: String(pageSize) };
+      setParams(next); if (new URLSearchParams(next).toString() === query) setAttempt((current) => current + 1);
     }} />
   );
 
@@ -121,39 +131,56 @@ function FinancialRecordsList() {
         </button>
       )}
     >
-      {loading ? <ContentSkeleton variant="table" columns={["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
+      {loading ? <ContentSkeleton variant="table" columns={["Student", "Type", "Amount", "Settlement option", "Date", "Status"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>
-        {data.records.length ? <div className="advisor-plans-table-wrap" role="group" aria-label="Financial records table" tabIndex={0}>
+        {data.records.length ? <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Financial records table" tabIndex={0}>
           <table className="advisor-plans-table advisor-directory-table advising-table">
             <caption className="visually-hidden">Search and filter results</caption>
-            <thead><tr>{["Student", "Request ID", "Type", "Amount", "Settlement option", "Reference", "Date (Cairo)", "Status", "Details"].map((name) =>
+            <thead><tr>{["Student", "Type", "Amount", "Settlement option", "Date", "Status"].map((name) =>
               <th scope="col" key={name}>{name}</th>)}</tr></thead>
-            <tbody>{data.records.map((record) => <tr key={record.id}>
-              <td><span className="cell-primary">{record.student?.fullName || "Unavailable"}</span>
+            <tbody>{data.records.map((record) => <tr key={record.id} className="financial-record-row"
+              onClick={(event) => {
+                if (!event.target.closest("a")) navigate(`/financial-records/${record.id}${suffix}`);
+              }}>
+              <td><Link className="cell-primary financial-record-link" to={`/financial-records/${record.id}${suffix}`}
+                aria-label={`View financial record for ${record.student?.fullName || record.student?.studentId || "student"}`}>
+                {record.student?.fullName || "Unavailable"}</Link>
                 <span className="cell-secondary">{record.student?.studentId || "Unavailable"}</span></td>
-              <td className="financial-reference">{record.requestId}</td><td><FinancialTag value={record.recordType} /></td>
+              <td><FinancialTag value={record.recordType} /></td>
               <td className="financial-amount">{money(record.amount)}</td><td><FinancialTag value={record.settlementOption} /></td>
-              <td className="financial-reference">{record.transactionReference || record.deferredChargeReference || "—"}</td>
-              <td>{dateTime(record.relevantDate)}</td><td><FinancialTag value={record.status} /></td>
-              <td><Link className="advisor-plan-action" aria-label={`View details for ${record.transactionReference || record.deferredChargeReference || record.id}`}
-                to={`/financial-records/${record.id}${suffix}`}>View details</Link></td>
+              <td><FinancialTableDate value={record.relevantDate} /></td><td><FinancialTag value={record.status} /></td>
             </tr>)}
               <tr className="advisor-plans-grid-fill" aria-hidden="true">
-                <td /><td /><td /><td /><td /><td /><td /><td /><td />
+                <td /><td /><td /><td /><td /><td />
               </tr>
             </tbody>
           </table>
         </div> : <p className="admin-hint">{data.total ? "No financial records on this page." : "No financial records match your search and filters."}</p>}
-        <div className="financial-pagination" aria-label="Results pagination">
-          {data.page > 1 ? <button className="secondary-button" type="button" onClick={() => pageTo(1)}>First page</button> : null}
-          <button className="secondary-button" type="button" disabled={data.page <= 1} onClick={() => pageTo(data.page - 1)}>Previous</button>
-          <span>Page {data.page} of {Math.max(1, data.totalPages)}</span>
-          <button className="secondary-button" type="button" disabled={data.page >= data.totalPages} onClick={() => pageTo(data.page + 1)}>Next</button>
-        </div>
+        <DirectoryPagination arrows label="Financial record pages" noun="records" pagination={{
+          page: data.page, pageSize: data.pageSize, totalPages: Math.max(1, data.totalPages),
+          firstIndex: (data.page - 1) * data.pageSize, total: data.total, pageTo,
+          changePageSize: (size) => {
+            const next = new URLSearchParams(params);
+            next.set("pageSize", String(size)); next.set("page", "1");
+            setParams(next);
+            tableScrollRef.current?.scrollTo({ top: 0 });
+          },
+        }} />
       </> : null}
     </AdvisingDirectoryLayout>
   );
+}
+
+function FinancialTableDate({ value }) {
+  if (!value) return "Unavailable";
+  const date = new Date(value);
+  return <time className="financial-table-date" dateTime={date.toISOString()}>
+    <span>{date.toLocaleDateString("en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" })}</span>
+    <span className="financial-table-time">{date.toLocaleTimeString("en-GB", {
+      timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: true,
+    }).toLowerCase()}</span>
+  </time>;
 }
 
 function FinancialTag({ value }) {
@@ -200,12 +227,19 @@ function FinancialRecordDetails({ recordId }) {
       if (error.response?.status === 409) setAttempt((current) => current + 1);
     } finally { savingRef.current = false; setSaving(false); }
   };
-  return <AppPageShell eyebrow="FINANCIAL RECORD" title="Financial record details"
-    backTo={`/financial-records${suffix}`} backLabel="Back to results" wide>
+  return <AdvisingDirectoryLayout title="Financial record details" busy={loading}
+    backTo={`/financial-records${suffix}`} backLabel="Back to results"
+    headerStudentCount={record ? <FinancialTag value={record.status} /> : null}>
     {loading ? <ContentSkeleton variant="details" fields={8} refreshing={Boolean(record)} label="Loading financial record..." /> : null}
     {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
     {feedback ? <p className="financial-action-feedback" role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
     {record ? <>
+      <section className="financial-record-overview" aria-label="Record summary">
+        <div><span className="financial-summary-label">Amount</span><strong className="financial-summary-amount">{money(record.amount)}</strong></div>
+        <div><span className="financial-summary-label">Record type</span><FinancialTag value={record.recordType} /></div>
+        <div><span className="financial-summary-label">Settlement option</span><FinancialTag value={record.settlementOption} /></div>
+        <div><span className="financial-summary-label">Student</span><strong>{record.student?.fullName || "Unavailable"}</strong><span className="financial-summary-student-id">{record.student?.studentId}</span></div>
+      </section>
       {record.availableActions?.length ? <form className="admin-panel financial-adjustment-form" onSubmit={handleAdjustment}>
         <h2 className="panel-title">{record.availableActions.includes("REFUND") ? "Refund paid charge" : "Cancel unpaid deferred charge"}</h2>
         <p>{record.availableActions.includes("REFUND")
@@ -221,7 +255,7 @@ function FinancialRecordDetails({ recordId }) {
         <dl className="financial-details-grid">
           <Field name="Record ID">{record.id}</Field><Field name="Record type">{label(record.recordType)}</Field>
           <Field name="Amount">{money(record.amount)}</Field><Field name="Settlement option">{label(record.settlementOption)}</Field>
-          <Field name="Status">{label(record.status)}</Field><Field name="Relevant date (Cairo)">{dateTime(record.relevantDate)}</Field>
+          <Field name="Status"><FinancialTag value={record.status} /></Field><Field name="Relevant date (Cairo)">{dateTime(record.relevantDate)}</Field>
           <Field name="Transaction reference">{record.transactionReference}</Field><Field name="Deferred-charge reference">{record.deferredChargeReference}</Field>
           <Field name="Created (Cairo)">{dateTime(record.createdAt)}</Field><Field name="Last updated (Cairo)">{dateTime(record.updatedAt)}</Field>
           <Field name="Recorded by">{record.createdBy}</Field><Field name="Reversal reason">{record.reversalReason}</Field>
@@ -248,7 +282,7 @@ function FinancialRecordDetails({ recordId }) {
           </> : null}
         </dl>
         {!record.request ? <p className="admin-hint">Related request details are unavailable.</p> : <div className="financial-table-scroll">
-          <table className="group-table advising-table"><caption>Requested courses and itemized cost</caption>
+          <table className="advisor-plans-table advising-table"><caption>Requested courses and itemized cost</caption>
             <thead><tr>{["Course", "Hours", "Price per hour", "Subtotal"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
             <tbody>{record.request.items.map((item, index) => <tr key={`${item.code}-${index}`}>
               <td>{item.code} · {item.name}</td><td>{item.requestedHours}</td><td>{money(item.pricePerHour)}</td><td>{money(item.subtotal)}</td>
@@ -256,10 +290,10 @@ function FinancialRecordDetails({ recordId }) {
           </table></div>}
       </section>
     </> : null}
-  </AppPageShell>;
+  </AdvisingDirectoryLayout>;
 }
 
 export default function FinancialRecordsPage() {
   const { recordId } = useParams();
-  return <div className="financial-records-page">{recordId ? <FinancialRecordDetails key={recordId} recordId={recordId} /> : <FinancialRecordsList />}</div>;
+  return <div className={`financial-records-page${recordId ? " financial-record-details-page directory-body-scroll" : ""}`}>{recordId ? <FinancialRecordDetails key={recordId} recordId={recordId} /> : <FinancialRecordsList />}</div>;
 }
