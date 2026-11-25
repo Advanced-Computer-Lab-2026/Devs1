@@ -9,7 +9,7 @@
   border-color: transparent;
 }
 
-.standard-student-dashboard :is(.standard-student-week, .standard-student-notices, .standard-student-options) {
+.standard-student-dashboard :is(.standard-student-week, .standard-student-notices) {
   min-height: 0;
 }
 
@@ -109,8 +109,7 @@
   box-shadow: 0 3px 12px rgb(16 43 46 / 10%);
 }
 
-:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-table-scroll,
-.standard-student-dashboard .standard-student-options .student-home-actions {
+:is(.standard-student-dashboard, .advising-student-dashboard, .schedule-student-dashboard) .student-home-table-scroll {
   margin-block-start: 14px;
 }
 
@@ -217,13 +216,9 @@
 
 .standard-student-sidebar {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, .85fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--student-gap);
   min-width: 0;
-}
-
-.standard-student-dashboard .standard-student-options {
-  overflow: auto;
 }
 
 .standard-student-notification-overview {
@@ -252,23 +247,6 @@
   flex-shrink: 0;
   margin-block-end: -8px;
   padding-block-start: 8px;
-}
-
-.standard-student-footer-preview {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  padding-block-start: 4px;
-  font-size: .875rem;
-  pointer-events: none;
-}
-
-.standard-student-footer-preview::after {
-  position: absolute;
-  inset: 0;
-  inset-block-start: -9px;
-  background: linear-gradient(to top, var(--student-panel) 35%, transparent);
-  content: "";
 }
 
 .standard-student-notices .student-home-all-notifications {
@@ -307,7 +285,7 @@
   border-start-end-radius: 0;
 }
 
-.standard-student-dashboard :is(.standard-student-week, .standard-student-notices, .standard-student-options) {
+.standard-student-dashboard :is(.standard-student-week, .standard-student-notices) {
   box-shadow: 0 4px 14px rgb(16 43 46 / 12%);
 }
 
@@ -350,22 +328,15 @@
 }
 
 .standard-student-notices .student-home-notifications-footer { justify-content: flex-end; }
-.standard-student-options .student-home-actions a { justify-content: space-between; }
-
-.standard-student-unavailable {
-  display: block;
-  padding: 12px;
-  color: var(--student-muted);
-}
-
 @media (max-width: 880px) {
   .standard-student-dashboard .standard-student-board {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
+    grid-template-rows: minmax(600px, 85dvh) minmax(420px, 65dvh);
+    align-content: start;
     overflow: auto;
   }
 
-  .standard-student-sidebar { grid-template-rows: auto; }
+  .standard-student-sidebar { grid-template-rows: minmax(0, 1fr); min-height: 0; }
 }
 .standard-student-dashboard {
   --corner-control-height: 38px;

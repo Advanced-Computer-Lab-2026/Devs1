@@ -373,6 +373,8 @@ function ScheduleView() {
   const canRequestSlotChange = isStudent && !studentId && studentType === "ADVISING" &&
     schedule.type === "ADVISING" && schedule.status === "READY_FOR_STUDENT_REVIEW";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
+  const hasBachelorProject = schedule.courses?.some((course) => course.kind === "BACHELOR_PROJECT");
+  const showSwapCreation = schedule.status === "PROCESSED" && !hasBachelorProject;
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
     : schedule.studentName;
@@ -394,20 +396,20 @@ function ScheduleView() {
           studentId={studentId}
         />
       ) : <p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
-      detailsFooter={isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" &&
-        !schedule.courses?.some((course) => course.kind === "BACHELOR_PROJECT") ? (
+      detailsFooter={isStudent && studentType === "NORMAL" ? (
         <div className="schedule-swap-footer no-print">
           <nav className="schedule-swap-actions" aria-label="Schedule swap actions">
-            {swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
+            {!hasBachelorProject && (showSwapCreation && swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
               <Link className="primary-button" to="/schedule/swap-groups">New swap request</Link>
             ) : (
               <button className="primary-button" type="button" disabled>New swap request</button>
-            )}
+            ))}
             <Link className="secondary-button" to="/schedule/swap-requests">View swap requests</Link>
           </nav>
-          {swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
+          {!hasBachelorProject && !showSwapCreation && <p className="swap-deadline-message" role="status">Your schedule must be processed before you can submit a swap request.</p>}
+          {showSwapCreation && (swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
             : swapDeadlineError ? <p className="swap-deadline-message" role="alert">{swapDeadlineError} Please try again later.</p>
-              : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null}
+              : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null)}
         </div>
       ) : null}
       tags={

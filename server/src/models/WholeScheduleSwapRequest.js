@@ -163,6 +163,8 @@ const wholeScheduleSwapRequestSchema = new mongoose.Schema(
     completedAt: Date,
     withdrawnAt: Date,
     expiredAt: Date,
+    deadlineExpiryNotifiedAt: Date,
+    withdrawalNotifiedAt: Date,
     // Unlike deadline expiry, a template edit cannot be reversed by extending the deadline.
     invalidatedAt: Date,
   },
