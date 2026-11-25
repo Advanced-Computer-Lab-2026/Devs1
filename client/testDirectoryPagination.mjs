@@ -103,7 +103,11 @@ try {
     await nav.getByRole("combobox", { name: "Rows per page" }).selectOption("10");
     await nav.getByRole("button", { name: "Next", exact: true }).click();
     if (path === "/courses") {
-      await page.getByPlaceholder("Search by course code or title", { exact: false }).fill("Course 27");
+      await page.getByRole("button", { name: "Search courses", exact: true }).click();
+      await page.getByRole("searchbox", { name: "Search courses by code or title", exact: true }).fill("Course 27");
+    } else if (path === "/financial-records") {
+      await page.getByRole("button", { name: "Search financial records", exact: true }).click();
+      await page.getByRole("searchbox", { name: "Search financial records", exact: true }).fill("Student 27");
     } else {
       await page.getByRole("button", { name: "Open filters", exact: true }).click();
       const input = page.locator('input[type="search"], input[name="search"]').first();
@@ -111,7 +115,6 @@ try {
       if (["/schedule-history", "/coordinator/schedule-history", "/advising/slot-change-requests"].includes(path)) {
         await input.press("Enter");
       }
-      if (path === "/financial-records") await page.getByRole("button", { name: "Search & filter", exact: true }).click();
     }
     await nav.getByText("Page 1 of 1", { exact: true }).waitFor();
     assert.equal(await rows.count(), 1, `${path} filters apply before pagination`);

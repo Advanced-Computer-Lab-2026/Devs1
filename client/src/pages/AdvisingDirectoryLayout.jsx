@@ -1,10 +1,13 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
+import "./adminFilters.css";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
 import "./advisorAdvisingStudents.css";
 
-export default function AdvisingDirectoryLayout({ title = "Advising Students", filters, busy, headerLeading, headerSummary, headerStudentCount, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
+export default function AdvisingDirectoryLayout({ title = "Advising Students", backTo = "/home", backLabel = "Home", filters, onResetFilters, busy, headerLeading, headerSummary, headerStudentCount, headerSearch, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
+  const { user } = useAuth();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
   const filterCloseRef = useRef(null);
@@ -15,7 +18,7 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", f
   };
 
   return (
-    <main className="advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page">
+    <main className={`advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page${user?.role === "ADMINISTRATOR" ? " admin-filter-workspace" : ""}`}>
       <div className="advisor-plans-board">
         {topContent}
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
@@ -23,14 +26,14 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", f
             <header className="advisor-plan-block-heading">
               <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
-                  <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
+                  <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>{backLabel}</Link>
                 </div>
               </div>
-              {headerStudentCount ? (
+              {headerStudentCount || headerSearch || headerLeading || headerSummary ? (
                 <div className="coordinator-directory-title-row">
                   {headerLeading}
                   <h2 id="advisor-directory-heading">{title}</h2>
-                  <span className="coordinator-directory-student-count">{headerStudentCount}</span>
+                  {headerSearch || <span className="coordinator-directory-student-count">{headerStudentCount}</span>}
                   {headerSummary}
                 </div>
               ) : <h2 id="advisor-directory-heading">{title}</h2>}
@@ -57,7 +60,13 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", f
             <aside id="advisor-directory-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="advisor-directory-filter-heading" hidden={!filtersOpen}>
               <header className="advisor-plan-block-heading coordinator-filters-heading">
                 <h2 id="advisor-directory-filter-heading">Filters</h2>
-                {filterHeaderAction}
+                {filterHeaderAction || (user?.role === "ADMINISTRATOR" && onResetFilters && (
+                  <button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={onResetFilters}>
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />
+                    </svg>
+                  </button>
+                ))}
                 <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                     <path d="m6 6 12 12M18 6 6 18" />

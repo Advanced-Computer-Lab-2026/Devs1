@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AdminFilterDateInput from "../components/AdminFilterDateInput";
 
 const emptyFilters = { search: "", action: "", occurredFrom: "", occurredTo: "" };
 
@@ -30,8 +31,8 @@ export default function ScheduleHistoryFilters({ onApply }) {
           <option value="REOPENED">Reopened</option>
         </select>
       </label>
-      <label>From date<input type="date" name="occurredFrom" value={draft.occurredFrom} onChange={update} /></label>
-      <label>To date<input type="date" name="occurredTo" value={draft.occurredTo} onChange={update} /></label>
+      <label>From date<AdminFilterDateInput label="From date" name="occurredFrom" value={draft.occurredFrom} onChange={update} /></label>
+      <label>To date<AdminFilterDateInput label="To date" name="occurredTo" value={draft.occurredTo} onChange={update} /></label>
       <button type="submit" className="secondary-button">Apply filters</button>
       <button type="button" className="secondary-button" onClick={() => {
         setDraft(emptyFilters); setError(""); onApply({});

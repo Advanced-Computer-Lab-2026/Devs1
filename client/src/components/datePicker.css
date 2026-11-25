@@ -1,0 +1,64 @@
+.rounded-date-trigger {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: 14px "DM Sans", system-ui, sans-serif;
+  cursor: pointer;
+}
+.rounded-date-trigger:focus-within { border-color: #087f8c; outline: none; box-shadow: none; }
+.rounded-date-trigger[data-invalid="true"] { border-color: #c93645; }
+.rounded-date-input::-webkit-calendar-picker-indicator { display: none; }
+.rounded-date-calendar-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.rounded-date-calendar-button:focus-visible { outline: none; }
+.rounded-date-trigger svg { flex: none; color: var(--ui-muted); }
+.rounded-calendar {
+  position: fixed;
+  inset: auto;
+  top: calc(anchor(bottom) + 6px);
+  left: anchor(left);
+  position-try-fallbacks: flip-block, flip-inline;
+  box-sizing: border-box;
+  width: anchor-size(width);
+  max-width: min(anchor-size(width), calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  box-shadow: 0 8px 24px rgba(16, 44, 47, .15);
+  font: 14px "DM Sans", system-ui, sans-serif;
+}
+.rounded-calendar-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.rounded-calendar button { border: 0; border-radius: 10px; background: transparent; color: var(--ui-text); font: inherit; cursor: pointer; }
+.rounded-calendar-heading button { width: 30px; height: 30px; color: var(--ui-accent); font-size: 24px; }
+.rounded-calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.rounded-calendar-weekday { padding: 6px 0; text-align: center; color: var(--ui-muted); font-size: 11px; font-weight: 600; }
+.rounded-calendar-days button { aspect-ratio: 1; padding: 0; }
+.rounded-calendar button:hover { background: var(--ui-accent-soft); color: var(--ui-accent); }
+.rounded-calendar-days button[data-today="true"] { box-shadow: inset 0 0 0 1px var(--ui-accent); }
+.rounded-calendar-days button[data-selected="true"] { background: #087f8c; color: #fff; }
+.rounded-calendar button:focus-visible { outline: 1px solid #087f8c; outline-offset: 1px; }
+.rounded-calendar-footer { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ui-line); }
+.rounded-calendar-footer button { padding: 6px 10px; color: var(--ui-accent); font-weight: 600; }

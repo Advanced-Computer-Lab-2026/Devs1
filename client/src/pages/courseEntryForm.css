@@ -1,0 +1,128 @@
+/* Shared visual direction with AcademicTermForm; course behavior stays intact. */
+:root[data-theme] .course-catalogue-page .course-entry-dialog {
+  position: relative;
+  box-sizing: border-box;
+  width: min(1200px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 24px 24px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 20px;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  box-shadow: var(--advisor-card-shadow);
+  font-family: "DM Sans", system-ui, sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ui-accent) 60%, var(--ui-panel)) transparent;
+}
+.course-entry-dialog > .course-modal-header { margin: 0 0 24px; padding: 0 32px 0 0; border: 0; }
+.course-entry-dialog > .course-modal-header .step-label { color: var(--ui-accent); font: 600 11px/1.3 "DM Sans", system-ui, sans-serif; letter-spacing: 0; }
+.course-entry-dialog > .course-modal-header .modal-title { margin: 4px 0 0; color: var(--ui-text); font: 700 clamp(22px, 2.6vw, 26px)/1.2 "DM Sans", system-ui, sans-serif; letter-spacing: -.025em; }
+.course-catalogue-page .course-entry-dialog > .course-modal-header .close-icon-btn {
+  position: absolute; top: 10px; right: 10px; display: grid; place-items: center;
+  width: 34px; height: 34px; padding: 0; border: 0; background: transparent;
+  color: var(--ui-muted); box-shadow: none; cursor: pointer;
+}
+.course-catalogue-page .course-entry-dialog > .course-modal-header .close-icon-btn:hover { color: #c93645; background: transparent; transform: none; }
+.course-entry-dialog .course-form-columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.course-entry-dialog .course-form-column { min-width: 0; margin: 0; padding: 0 0 0 20px; border: 0; border-left: 1px solid var(--ui-line); }
+.course-entry-dialog .course-form-column:first-child { padding-left: 0; border-left: 0; }
+.course-entry-dialog .course-form-column legend { margin: 0 0 18px; padding: 0; color: var(--ui-text); font: 700 16px/1.4 "DM Sans", system-ui, sans-serif; letter-spacing: 0; }
+.course-entry-dialog .course-form-column .form-group { min-width: 0; width: 100%; margin: 0; }
+.course-entry-dialog .course-form-column .form-group + .form-group { margin-top: 22px; }
+.course-entry-dialog .course-form-column .form-group > label { margin: 0 0 6px; color: var(--ui-soft); font: 600 12px/1.4 "DM Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+:root[data-theme] .course-catalogue-page .course-entry-dialog .course-form-column :is(input:not([type="checkbox"]), select) {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 42px; min-height: 42px;
+  margin: 0; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 14px;
+  background: var(--ui-panel); color: var(--ui-text); font: 14px "DM Sans", system-ui, sans-serif; box-shadow: none;
+}
+:root[data-theme] .course-catalogue-page .course-entry-dialog .course-form-column :is(input:not([type="checkbox"]), select):is(:focus, :focus-visible) {
+  border-color: #087f8c; outline: none; box-shadow: none;
+}
+:root[data-theme] .course-catalogue-page .course-entry-dialog .course-form-column :is(input, select):user-invalid { border-color: #c93645; }
+.course-entry-dialog .checkbox-group { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.course-catalogue-page .course-entry-dialog .checkbox-pill { min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ui-text); font: 600 12px "DM Sans", system-ui, sans-serif; }
+.course-entry-dialog input[type="checkbox"] { accent-color: #087f8c; }
+.course-entry-dialog .semester-rule-hint { display: block; margin-top: 6px; color: var(--ui-muted); font: 11px/1.5 "DM Sans", system-ui, sans-serif; }
+.course-entry-dialog .prereq-selector-list { max-height: 128px; margin-top: 8px; padding: 5px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--ui-accent) transparent; }
+.course-entry-dialog .prereq-tag-btn { width: 100%; padding: 7px 8px; white-space: normal; text-align: left; font: 12px/1.4 "DM Sans", system-ui, sans-serif; }
+.course-entry-dialog .no-prereq-msg { font: 12px/1.5 "DM Sans", system-ui, sans-serif; }
+.course-entry-dialog .selected-prereqs-summary { margin-top: 10px; }
+.course-entry-dialog .summary-label { font-size: 11px; }
+.course-entry-dialog > .course-form > .modal-footer { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--ui-line); }
+:root[data-theme] .course-catalogue-page .course-entry-dialog > .course-form > .modal-footer > button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  width: fit-content; min-width: 0; height: 42px; min-height: 42px; margin: 0; padding: 10px 20px;
+  border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-panel); color: var(--ui-text);
+  font: 700 14px/1.4 "DM Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; box-shadow: none; cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+:root[data-theme] .course-catalogue-page .course-entry-dialog > .course-form > .modal-footer > .save-course-btn { background: #087f8c; border-color: #087f8c; color: #fff; }
+:root[data-theme] .course-catalogue-page .course-entry-dialog > .course-form > .modal-footer > button:enabled:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(16, 44, 47, .18); }
+.course-entry-dialog button:disabled { cursor: not-allowed; opacity: .6; }
+.course-entry-dialog > .course-form { margin-bottom: 0; }
+.course-entry-dialog > .course-form > .modal-footer { margin-bottom: 0; padding-bottom: 0; }
+:root[data-theme] .course-catalogue-page .course-entry-dialog > .course-form > .modal-footer > .save-course-btn[aria-disabled="true"],
+:root[data-theme] .course-catalogue-page .course-entry-dialog > .course-form > .modal-footer > .save-course-btn[aria-disabled="true"]:hover {
+  opacity: .6; cursor: not-allowed; transform: none; box-shadow: none;
+}
+:root[data-theme] .course-catalogue-page .course-entry-dialog .show-required-errors :is(input, select):invalid,
+:root[data-theme] .course-catalogue-page .course-entry-dialog .show-required-errors [aria-invalid="true"] {
+  border-color: #c93645;
+}
+.course-entry-dialog .checkbox-group[aria-invalid="true"] { border: 1px solid #c93645; border-radius: 8px; padding: 5px; }
+:root[data-theme] .course-catalogue-page .course-entry-dialog .course-form-column .readonly-input {
+  background: var(--ui-bg); color: var(--ui-muted); opacity: 1; border-color: var(--ui-line); cursor: not-allowed;
+}
+.course-number-control {
+  display: flex; align-items: center; justify-content: center; min-height: 58px;
+  border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel);
+}
+.course-number-control:focus-within { border-color: #087f8c; }
+.course-number-control .time-wheel { width: 48px; }
+.course-number-control .time-wheel-arrow:disabled { opacity: .3; }
+:root[data-theme] .course-catalogue-page .course-entry-dialog .course-number-control .time-wheel-edit {
+  position: absolute; top: 0; left: 0; width: 36px; height: 24px; min-height: 24px; margin: 0; padding: 0;
+  border: 0; border-radius: 6px; background: var(--ui-panel); color: var(--ui-accent);
+  font: 700 14px "DM Sans", system-ui, sans-serif; text-align: center;
+}
+.course-prerequisite-trigger {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 14px;
+  background: var(--ui-panel); color: var(--ui-text); font: 14px "DM Sans", system-ui, sans-serif; cursor: pointer;
+}
+.course-prerequisite-trigger svg { color: var(--ui-accent); flex: none; }
+:root[data-theme] .course-catalogue-page .course-entry-dialog .course-prerequisite-trigger:focus-visible { border-color: #087f8c; outline: none; }
+.course-prerequisite-popup {
+  position: fixed; position-anchor: --course-prerequisites; inset: auto; top: calc(anchor(bottom) + 6px); left: anchor(left);
+  position-try-fallbacks: flip-block, flip-inline; box-sizing: border-box; width: anchor-size(width); max-width: anchor-size(width);
+  max-height: min(360px, 70dvh); overflow: auto; margin: 0; padding: 10px;
+  border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); color: var(--ui-text);
+  box-shadow: 0 8px 24px rgba(16, 44, 47, .14); scrollbar-width: thin; scrollbar-color: var(--ui-accent) transparent;
+}
+.course-prerequisite-popup .prereq-selector-list { max-height: 220px; border: 0; padding-inline: 0; }
+@supports (appearance: base-select) {
+  .course-form-column select, .course-form-column select::picker(select) { appearance: base-select; }
+  :root[data-theme] .course-catalogue-page .course-entry-dialog .course-form-column select { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .course-form-column select::picker-icon { color: var(--ui-accent); }
+  .course-form-column select::picker(select) {
+    box-sizing: border-box; width: anchor-size(width); min-width: anchor-size(width); max-width: anchor-size(width);
+    max-height: 240px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--ui-accent) transparent; clip-path: inset(0 round 14px);
+    margin-top: 6px; padding: 6px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); color: var(--ui-text);
+    box-shadow: 0 8px 24px rgba(16, 44, 47, .14); font: 14px "DM Sans", system-ui, sans-serif;
+  }
+  .course-form-column option { padding: 8px 10px; border-radius: 9px; }
+  .course-form-column option:is(:hover, :focus, :checked) { background: var(--ui-accent-soft); color: var(--ui-accent); }
+}
+@media (max-width: 1000px) {
+  .course-entry-dialog .course-form-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .course-entry-dialog .course-form-column:nth-child(3) { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 560px) {
+  .course-entry-dialog .course-form-columns { grid-template-columns: minmax(0, 1fr); }
+  .course-entry-dialog .course-form-column { padding-left: 0; border-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] .course-catalogue-page .course-entry-dialog > .course-form > .modal-footer > button { transition: none; }
+  :root[data-theme] .course-catalogue-page .course-entry-dialog > .course-form > .modal-footer > button:enabled:hover { transform: none; }
+}

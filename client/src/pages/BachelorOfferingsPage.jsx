@@ -14,6 +14,9 @@ import {
   updateBachelorOffering,
 } from "../api/bachelorApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
+import "./directoryScrollbar.css";
 import { ProjectMajorTags } from "./BachelorMajors";
 import ConfirmDialog from "./ConfirmDialog";
 import { DAYS, SLOT_TIME_PAIRS, statusLabel } from "./courseOfferingConstants";
@@ -21,10 +24,16 @@ import { MAJOR_LABELS, seasonLabel, termLabel } from "./advisingFormat";
 import "./bachelorAdmin.css";
 
 const MAX_MEETINGS = 5;
+const sizeProjectPicker = (event) => {
+  const field = event.target;
+  if (!(field instanceof HTMLSelectElement)) return;
+  const dialog = field.closest("dialog");
+  if (!dialog) return;
+  const availableHeight = dialog.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom - 18;
+  field.style.setProperty("--project-picker-height", `${Math.max(40, availableHeight)}px`);
+};
 const slotKey = (meeting) => `${meeting.startTime}-${meeting.endTime}`;
 const newMeeting = () => ({ day: "SUNDAY", startTime: SLOT_TIME_PAIRS[0].start, endTime: SLOT_TIME_PAIRS[0].end, location: "" });
-const formatMeeting = (meeting) =>
-  `${seasonLabel(meeting.day)} ${formatTime(meeting.startTime)}–${formatTime(meeting.endTime)}${meeting.location ? ` · ${meeting.location}` : ""}`;
 
 // Requirement 60: bachelor offerings, like course offerings: a catalogue
 // project offered in a Winter or Spring term with weekly meetings with its
@@ -34,16 +43,44 @@ export default function BachelorOfferingsPage() {
   const [termId, setTermId] = useState("");
   const [projects, setProjects] = useState([]);
   const [state, setState] = useState({ loading: true, offerings: [], message: "" });
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(state.offerings, termId, () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const [reload, setReload] = useState(0);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [removingMeetings, setRemovingMeetings] = useState(false);
   const [formError, setFormError] = useState("");
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [busyId, setBusyId] = useState("");
   const [pendingDelete, setPendingDelete] = useState(null);
   const [offeringDetails, setOfferingDetails] = useState(null);
   const dialogRef = useRef(null);
+  const meetingsRef = useRef(null);
+  const meetingPositionsRef = useRef(null);
   const dialogOpen = form !== null || offeringDetails !== null;
+
+  useLayoutEffect(() => {
+    const previous = meetingPositionsRef.current;
+    meetingPositionsRef.current = null;
+    if (!previous || !meetingsRef.current) return;
+    [...meetingsRef.current.children].filter((card) => !card.hasAttribute("data-exiting")).forEach((card, index) => {
+      const old = previous[index];
+      card.getAnimations().forEach((animation) => animation.cancel());
+      const next = card.getBoundingClientRect();
+      card.animate([
+        old
+          ? { transform: `translate(${old.left - next.left}px, ${old.top - next.top}px)`, width: `${old.width}px`, opacity: 1 }
+          : { transform: "translateX(70px)", width: `${next.width}px`, opacity: 0 },
+        { transform: "translate(0, 0)", width: `${next.width}px`, opacity: 1 },
+      ], {
+        duration: 480,
+        delay: old ? 0 : 480,
+        fill: "backwards",
+        easing: "cubic-bezier(.34, 1.35, .64, 1)",
+      });
+    });
+  }, [form?.meetings.length]);
 
   useLayoutEffect(() => {
     if (!dialogOpen) return undefined;
@@ -85,23 +122,44 @@ export default function BachelorOfferingsPage() {
   const term = terms.find((item) => String(item._id) === termId);
   const offeredProjectIds = new Set(state.offerings.map((offering) => offering.project?.id));
 
-  const setMeetingCount = (count) => setForm((current) => {
-    const meetings = current.meetings.slice(0, count);
-    while (meetings.length < count) meetings.push(newMeeting());
-    return { ...current, meetings };
-  });
+  const setMeetingCount = async (count) => {
+    if (removingMeetings) return;
+    const container = meetingsRef.current;
+    if (container && count !== form.meetings.length && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const cards = [...container.children];
+      if (count < cards.length) {
+        setRemovingMeetings(true);
+        const exits = cards.slice(count).map((card) => card.animate([
+          { transform: "translateX(0)", opacity: 1 },
+          { transform: "translateX(-6px)", opacity: 1, offset: .2 },
+          { transform: "translateX(90px)", opacity: 0 },
+        ], { duration: 300, easing: "ease-in", fill: "forwards" }));
+        await Promise.allSettled(exits.map((animation) => animation.finished));
+        setRemovingMeetings(false);
+        if (meetingsRef.current !== container) return;
+      }
+      meetingPositionsRef.current = cards.map((card) => card.getBoundingClientRect());
+    }
+    setForm((current) => {
+      if (!current) return current;
+      const meetings = current.meetings.slice(0, count);
+      while (meetings.length < count) meetings.push(newMeeting());
+      return { ...current, meetings };
+    });
+  };
   const updateMeeting = (index, changes) => setForm((current) => ({
     ...current,
     meetings: current.meetings.map((meeting, position) => (position === index ? { ...meeting, ...changes } : meeting)),
   }));
 
   const openCreate = () => {
+    setShowRequiredErrors(false);
     setForm({ id: null, projectId: "", meetings: [newMeeting()] });
     setFormError("");
     setFeedback("");
   };
   const openEdit = (offering) => {
-    setForm({ id: offering.id, projectId: offering.project?.id, projectLabel: `${offering.project?.code} · ${offering.project?.title}`, meetings: offering.meetings });
+    setForm({ id: offering.id, projectId: offering.project?.id, projectCode: offering.project?.code, projectTitle: offering.project?.title, meetings: offering.meetings });
     setFormError("");
     setFeedback("");
   };
@@ -114,7 +172,7 @@ export default function BachelorOfferingsPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || removingMeetings) return;
     setSaving(true);
     setFormError("");
     const meetings = form.meetings.map(({ day, startTime, endTime, location }) => ({ day, startTime, endTime, location: location.trim() }));
@@ -147,29 +205,7 @@ export default function BachelorOfferingsPage() {
     }
   };
 
-  return (
-    <div className="bachelor-catalogue-page directory-body-scroll">
-      <AdvisingDirectoryLayout
-        title="Bachelor Offerings"
-        busy={state.loading}
-        headerStudentCount={state.loading ? "Loading…" : `${state.offerings.length} ${state.offerings.length === 1 ? "offering" : "offerings"}`}
-        filterAdjacentAction={
-          <>
-            <Link className="page-back-button standard-template-create" to="/admin/bachelor-projects"
-              aria-label="Bachelor Projects" title="Bachelor Projects">
-              <span className="standard-template-create-label">Bachelor Projects</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 12h14m-6-6 6 6-6 6" />
-              </svg>
-            </Link>
-            <button className="page-back-button standard-template-create" type="button" aria-label="New offering"
-              title="New offering" onClick={openCreate} disabled={!termId}>
-              <span className="standard-template-create-label">New offering</span><span aria-hidden="true">+</span>
-            </button>
-          </>
-        }
-      >
+  const termSelector = (
         <label className="bachelor-offering-term">
           <span className="bachelor-offering-term-label">Academic term</span>
           <span className="bachelor-offering-term-control">
@@ -187,9 +223,36 @@ export default function BachelorOfferingsPage() {
             </svg>
           </span>
         </label>
+  );
+
+  return (
+    <div className="bachelor-catalogue-page bachelor-offerings-page">
+      <AdvisingDirectoryLayout
+        title="Bachelor Offerings"
+        busy={state.loading}
+        headerLeading={<span className="bachelor-offering-count">{state.loading ? "Loading…" : `${state.offerings.length} ${state.offerings.length === 1 ? "offering" : "offerings"}`}</span>}
+        headerSearch={termSelector}
+        filterAdjacentAction={
+          <>
+            <Link className="page-back-button standard-template-create" to="/admin/bachelor-projects"
+              aria-label="Bachelor Projects" title="Bachelor Projects">
+              <span className="standard-template-create-label">Bachelor Projects</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </Link>
+            <button className="page-back-button standard-template-create" type="button" aria-label="New offering"
+              title="New offering" onClick={openCreate} disabled={!termId}>
+              <span className="standard-template-create-label">New offering</span><span aria-hidden="true">+</span>
+            </button>
+          </>
+        }
+      >
+
         {feedback && <p className="admin-hint" role="status">{feedback}</p>}
         {state.message && <p className="eligible-courses-error" role="alert">{state.message}</p>}
-        {state.loading && <ContentSkeleton refreshing={state.offerings.length > 0} variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table bachelor-offerings-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Project", "Supervisor", "Major", "Weekly meetings", "Status", "Student", "Actions"]} label="Loading bachelor offerings…" />}
+        {state.loading && <ContentSkeleton refreshing={state.offerings.length > 0} variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table bachelor-offerings-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Project", "Supervisor", "Major", "Status", "Student", "Actions"]} label="Loading bachelor offerings…" />}
         {!state.loading && !state.message && state.offerings.length === 0 && (
           <p className="admin-hint">
             {!termId ? "No Winter or Spring academic terms exist yet."
@@ -197,7 +260,7 @@ export default function BachelorOfferingsPage() {
           </p>
         )}
         {state.offerings.length > 0 && (
-          <div className="advisor-plans-table-wrap" role="group" aria-label="Bachelor offerings table" tabIndex={0}>
+          <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Bachelor offerings table" tabIndex={0}>
             <table className="advisor-plans-table advisor-directory-table advising-table bachelor-offerings-table"
               aria-labelledby="advisor-directory-heading">
               <thead>
@@ -205,14 +268,13 @@ export default function BachelorOfferingsPage() {
                   <th scope="col">Project</th>
                   <th scope="col">Supervisor</th>
                   <th scope="col">Major</th>
-                  <th scope="col">Weekly meetings</th>
                   <th scope="col">Status</th>
                   <th scope="col">Student</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {state.offerings.map((offering) => (
+                {paging.visibleRows.map((offering) => (
                   <tr key={offering.id} className="bachelor-project-row" title="View details" onClick={(event) => {
                     if (!event.target.closest("button")) setOfferingDetails(offering);
                   }}>
@@ -225,11 +287,6 @@ export default function BachelorOfferingsPage() {
                     </td>
                     <td>{offering.project?.supervisor.fullName || "—"}</td>
                     <td><ProjectMajorTags majors={offering.project?.majors ?? []} /></td>
-                    <td>
-                      <ul className="bachelor-meeting-list">
-                        {offering.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>{formatMeeting(meeting)}</li>)}
-                      </ul>
-                    </td>
                     <td>
                       <span className={`status-badge bachelor-status-${offering.publicationStatus.toLowerCase()}`}>
                         {statusLabel(offering.publicationStatus)}
@@ -260,23 +317,35 @@ export default function BachelorOfferingsPage() {
                     </td>
                   </tr>
                 ))}
+                <tr className="advisor-plans-grid-fill" aria-hidden="true"><td /><td /><td /><td /><td /><td /></tr>
               </tbody>
             </table>
           </div>
         )}
+        <DirectoryPagination arrows label="Bachelor offering pages" noun="offerings" pagination={paging} />
       </AdvisingDirectoryLayout>
 
       <dialog ref={dialogRef}
-        className={`bachelor-project-dialog${offeringDetails ? " bachelor-project-details-dialog" : ""}`}
+        className={`bachelor-project-dialog bachelor-offering-dialog${offeringDetails ? " bachelor-project-details-dialog" : ""}`}
         aria-labelledby="bachelor-offering-dialog-heading"
         onCancel={(event) => { event.preventDefault(); closeDialog(); }}
       >
         {dialogOpen && (
           <header className="bachelor-project-dialog-header">
-            <h2 className="panel-title" id="bachelor-offering-dialog-heading">
-              {offeringDetails ? offeringDetails.project?.title || "Bachelor offering"
-                : form.id ? `Edit meetings · ${form.projectLabel}` : `New offering · ${termLabel(term)}`}
-            </h2>
+            {!offeringDetails && form?.id ? (
+              <div className="bachelor-edit-meetings-heading">
+                <p className="bachelor-edit-meetings-eyebrow">Edit meetings</p>
+                <h2 className="panel-title" id="bachelor-offering-dialog-heading">{form.projectCode}</h2>
+                <p className="bachelor-edit-meetings-subtitle">{form.projectTitle}</p>
+              </div>
+            ) : offeringDetails ? (
+              <div className="bachelor-edit-meetings-heading">
+                <h2 className="panel-title" id="bachelor-offering-dialog-heading">{offeringDetails.project?.code || "Bachelor offering"}</h2>
+                <p className="bachelor-edit-meetings-subtitle">{offeringDetails.project?.title}</p>
+              </div>
+            ) : <h2 className="panel-title" id="bachelor-offering-dialog-heading">
+              {`New offering · ${termLabel(term)}`}
+            </h2>}
             <button className="advisor-plan-action" type="button" aria-label="Close" onClick={closeDialog} disabled={saving}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -287,7 +356,6 @@ export default function BachelorOfferingsPage() {
         )}
         {offeringDetails && (
           <dl className="bachelor-project-details">
-            <div><dt>Project code</dt><dd className="mono">{offeringDetails.project?.code || "—"}</dd></div>
             <div><dt>Academic term</dt><dd>{termLabel(offeringDetails.academicTerm || term)}</dd></div>
             <div><dt>Supervisor</dt><dd>{offeringDetails.project?.supervisor.fullName || "—"}</dd></div>
             <div>
@@ -296,29 +364,47 @@ export default function BachelorOfferingsPage() {
                 ? <a href={`mailto:${offeringDetails.project.supervisor.email}`}>{offeringDetails.project.supervisor.email}</a>
                 : "Not provided"}</dd>
             </div>
-            <div><dt>Required majors</dt><dd><ProjectMajorTags majors={offeringDetails.project?.majors ?? []} /></dd></div>
+            <div className="bachelor-offering-majors"><dt>Required majors</dt><dd><ProjectMajorTags majors={offeringDetails.project?.majors ?? []} /></dd></div>
             <div><dt>Status</dt><dd>{statusLabel(offeringDetails.publicationStatus)}</dd></div>
             <div><dt>Student</dt><dd>{offeringDetails.assignedStudent?.studentId || "Available"}</dd></div>
-            <div className="bachelor-project-description">
-              <dt>Weekly meetings</dt>
-              <dd>
-                <ul className="bachelor-meeting-list">
-                  {offeringDetails.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>{formatMeeting(meeting)}</li>)}
-                </ul>
-              </dd>
-            </div>
-            <div className="bachelor-project-description">
+            <div className="bachelor-project-description bachelor-offering-description">
               <dt>Project description</dt>
               <dd>{offeringDetails.project?.description || "Not provided"}</dd>
             </div>
+            <div className="bachelor-project-description bachelor-offering-weekly-meetings">
+              <dt>Weekly meetings</dt>
+              <dd>
+                <ul className="bachelor-meeting-list" style={{ "--meeting-count": offeringDetails.meetings.length || 1 }}>
+                  {offeringDetails.meetings.map((meeting) => <li key={`${meeting.day}-${meeting.startTime}`}>
+                    <span className="bachelor-meeting-card-day">{seasonLabel(meeting.day)}</span>
+                    <span className="bachelor-meeting-card-detail">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                      </svg>
+                      <span>{formatTime(meeting.startTime)}–{formatTime(meeting.endTime)}</span>
+                    </span>
+                    {meeting.location && <span className="bachelor-meeting-card-detail">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" />
+                      </svg>
+                      <span>{meeting.location}</span>
+                    </span>}
+                  </li>)}
+                </ul>
+              </dd>
+            </div>
+
           </dl>
         )}
         {form && (
-          <form className="bachelor-form" onSubmit={handleSubmit}>
+          <form className={`bachelor-form${showRequiredErrors ? " show-required-errors" : ""}`} onSubmit={handleSubmit}
+            onPointerDownCapture={sizeProjectPicker} onKeyDownCapture={sizeProjectPicker}>
             {form.id ? null : (
-              <label className="bachelor-form-wide">
+              <label className="bachelor-form-full">
                 Bachelor project <span className="required-marker">*</span>
-                <select value={form.projectId} onChange={(event) => setForm((current) => ({ ...current, projectId: event.target.value }))} required>
+                <select value={form.projectId}
+                  aria-invalid={showRequiredErrors && !form.projectId ? true : undefined}
+                  onChange={(event) => setForm((current) => ({ ...current, projectId: event.target.value }))} required>
                   <option value="">Choose a project</option>
                   {projects.filter((project) => !offeredProjectIds.has(project.id)).map((project) => (
                     <option key={project.id} value={project.id}>
@@ -328,23 +414,23 @@ export default function BachelorOfferingsPage() {
                 </select>
               </label>
             )}
-            <label>
+            <label className="bachelor-form-full">
               Meetings per week <span className="required-marker">*</span>
-              <input type="number" min={1} max={MAX_MEETINGS} value={form.meetings.length}
+              <input type="number" min={1} max={MAX_MEETINGS} value={form.meetings.length} disabled={removingMeetings}
                 onChange={(event) => setMeetingCount(Math.min(MAX_MEETINGS, Math.max(1, Number(event.target.value) || 1)))} />
             </label>
-            <div className="bachelor-form-full bachelor-meetings">
+            <div ref={meetingsRef} className="bachelor-form-full bachelor-meetings">
               {form.meetings.map((meeting, index) => (
-                <fieldset key={index} className="bachelor-meeting">
-                  <legend>Meeting {index + 1}</legend>
+                <div key={index} className="bachelor-meeting" role="group" aria-label={`Meeting ${index + 1}`}>
+                  <span className="bachelor-meeting-number">{index + 1}</span>
                   <label>
-                    Day
+                    <span className="bachelor-meeting-field-label">Day</span>
                     <select value={meeting.day} onChange={(event) => updateMeeting(index, { day: event.target.value })}>
                       {DAYS.map((day) => <option key={day} value={day}>{seasonLabel(day)}</option>)}
                     </select>
                   </label>
                   <label>
-                    Slot
+                    <span className="bachelor-meeting-field-label">Slot</span>
                     <select value={slotKey(meeting)} onChange={(event) => {
                       const pair = SLOT_TIME_PAIRS.find((item) => `${item.start}-${item.end}` === event.target.value);
                       updateMeeting(index, { startTime: pair.start, endTime: pair.end });
@@ -355,16 +441,37 @@ export default function BachelorOfferingsPage() {
                     </select>
                   </label>
                   <label>
-                    Location
+                    <span className="bachelor-meeting-field-label">Location</span>
                     <input value={meeting.location} onChange={(event) => updateMeeting(index, { location: event.target.value })}
                       placeholder="Office, room or online" maxLength={100} />
                   </label>
-                </fieldset>
+                </div>
               ))}
             </div>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="primary-button" type="submit" disabled={saving || (!form.id && !form.projectId)}>
+              <button className="primary-button bachelor-form-submit" type="submit" disabled={saving || removingMeetings}
+                aria-disabled={saving || removingMeetings || (!form.id && !form.projectId)}
+                onClick={(event) => {
+                  if (form.id || form.projectId) return;
+                  event.preventDefault();
+                  setShowRequiredErrors(true);
+                  const fields = [...event.currentTarget.form.querySelectorAll("input:invalid, select:invalid, textarea:invalid")];
+                  fields[0]?.focus();
+                  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                    fields.forEach((field) => {
+                      field.getAnimations().forEach((animation) => animation.cancel());
+                      field.animate([
+                        { transform: "translateX(0)" },
+                        { transform: "translateX(-5px)" },
+                        { transform: "translateX(5px)" },
+                        { transform: "translateX(-4px)" },
+                        { transform: "translateX(4px)" },
+                        { transform: "translateX(0)" },
+                      ], { duration: 360, easing: "ease-in-out" });
+                    });
+                  }
+                }}>
                 {saving ? "Saving..." : form.id ? "Save meetings" : "Create offering"}
               </button>
             </div>

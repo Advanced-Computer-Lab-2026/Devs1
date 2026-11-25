@@ -1,4 +1,11 @@
 /* Requirement 60: Bachelor catalogue and Bachelor offerings admin pages. */
+.bachelor-project-dialog,
+.bachelor-project-dialog :is(h1, h2, h3, p, label, legend, input, select, textarea, button, dt, dd, span),
+.bachelor-catalogue-page .modal-content,
+.bachelor-catalogue-page .modal-content :is(h3, p, button, span) {
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
 .bachelor-filters,
 .bachelor-form {
   display: grid;
@@ -7,6 +14,11 @@
 }
 
 .bachelor-form { margin-top: 14px; }
+
+.bachelor-project-dialog .bachelor-form,
+.bachelor-project-dialog .bachelor-form :is(label, legend, input, select, textarea, button) {
+  font-family: "DM Sans", system-ui, sans-serif;
+}
 .bachelor-form-wide { grid-column: span 2; }
 .bachelor-form-full { grid-column: 1 / -1; }
 
@@ -40,6 +52,87 @@
 
 .bachelor-form textarea { resize: vertical; min-height: 110px; }
 
+.bachelor-project-dialog .bachelor-form :is(input:not([type="checkbox"]), textarea) {
+  border-radius: 14px;
+}
+
+.bachelor-project-dialog .bachelor-form :is(input:not([type="checkbox"]), select) {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+}
+
+.bachelor-project-dialog .bachelor-form select {
+  appearance: none;
+  min-height: 44px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  padding: 11px 40px 11px 14px;
+  background-color: var(--ui-panel);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236f7d7e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  color: var(--ui-text);
+  cursor: pointer;
+  transition: border-color 160ms ease;
+}
+
+@supports (appearance: base-select) {
+  .bachelor-project-dialog .bachelor-form select,
+  .bachelor-project-dialog .bachelor-form select::picker(select) { appearance: base-select; }
+
+  .bachelor-project-dialog .bachelor-form select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background-image: none;
+    padding-right: 14px;
+  }
+
+  .bachelor-project-dialog .bachelor-form select::picker-icon { color: var(--ui-muted); }
+
+  .bachelor-project-dialog .bachelor-form select::picker(select) {
+    position-try-fallbacks: none;
+    top: calc(anchor(bottom) + 6px);
+    bottom: auto;
+    box-sizing: border-box;
+    width: anchor-size(width);
+    min-width: anchor-size(width);
+    max-width: anchor-size(width);
+    max-block-size: var(--project-picker-height, none);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-muted) transparent;
+    clip-path: inset(0 round 14px);
+    margin-top: 0;
+    margin-bottom: 0;
+    padding: 6px;
+    border: 1px solid var(--ui-line);
+    border-radius: 14px;
+    background: var(--ui-panel);
+    color: var(--ui-text);
+    box-shadow: 0 8px 24px rgba(16, 44, 47, .14);
+    font: 14px "DM Sans", system-ui, sans-serif;
+  }
+
+
+  .bachelor-project-dialog .bachelor-form option {
+    min-width: 0;
+    min-height: 38px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .bachelor-project-dialog .bachelor-form option:is(:hover, :focus, :checked) {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent);
+  }
+}
+
 .bachelor-filters input:focus,
 .bachelor-filters select:focus,
 .bachelor-form input:focus,
@@ -48,6 +141,33 @@
   outline: none;
   border-color: var(--blue);
   box-shadow: 0 0 0 3px rgba(82, 110, 212, 0.13);
+}
+
+.bachelor-project-dialog .bachelor-form :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--ui-accent);
+  box-shadow: none;
+}
+
+.bachelor-project-dialog .bachelor-form select:focus {
+  border-color: var(--ui-line);
+}
+
+.bachelor-project-dialog .bachelor-form select:open {
+  border-color: var(--ui-accent);
+}
+
+.bachelor-project-dialog .bachelor-form.show-required-errors :is(input, select, textarea):invalid {
+  border-color: #c93645;
+}
+
+.bachelor-project-dialog .bachelor-form.show-required-errors [aria-invalid="true"] {
+  border-color: #c93645;
+}
+
+.bachelor-project-dialog .bachelor-form .bachelor-majors {
+  border-radius: 14px;
+  background: transparent;
 }
 
 .bachelor-majors,
@@ -71,6 +191,31 @@
 
 .bachelor-form-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
+.bachelor-form-actions .bachelor-form-submit {
+  width: fit-content;
+  margin-inline: 0;
+  padding: 10px 20px;
+  justify-content: center;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  border-radius: 999px;
+  box-shadow: none;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.bachelor-form-actions .bachelor-form-submit:hover {
+  background: var(--ui-accent);
+  box-shadow: 0 6px 12px rgba(16, 44, 47, .18);
+}
+
+.bachelor-form-actions .bachelor-form-submit:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: .7;
+  transform: none;
+  box-shadow: none;
+}
+
 .bachelor-table-scroll { overflow-x: auto; margin-top: 14px; }
 .bachelor-table td { vertical-align: top; }
 .bachelor-table .cell-secondary { display: block; }
@@ -90,15 +235,60 @@
 
 .bachelor-project-dialog {
   box-sizing: border-box;
-  width: min(760px, calc(100% - 24px));
+  width: min(1100px, calc(100% - 24px));
   max-height: 90dvh;
   padding: clamp(16px, 3vw, 28px);
   overflow: auto;
   border: 1px solid var(--ui-line);
   border-radius: 20px;
-  background: var(--ui-panel-raised);
+  background: var(--ui-bg);
   color: var(--ui-text);
+  font-family: "DM Sans", system-ui, sans-serif;
   box-shadow: var(--advisor-card-shadow);
+}
+
+.bachelor-project-dialog:has(.bachelor-form) {
+  width: min(1100px, calc(100% - 24px));
+  background: var(--ui-bg);
+}
+
+.bachelor-project-dialog .bachelor-project-dialog-header h2 {
+  font-size: clamp(22px, 2.6vw, 26px);
+  line-height: 1.2;
+}
+
+.bachelor-project-dialog .bachelor-project-dialog-header {
+  margin-bottom: 24px;
+  padding-right: 32px;
+}
+
+.bachelor-project-dialog .bachelor-project-dialog-header .advisor-plan-action {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-muted);
+  transition: color 160ms ease;
+}
+
+.bachelor-project-dialog .bachelor-project-dialog-header .advisor-plan-action svg {
+  width: 20px;
+  height: 20px;
+}
+
+.bachelor-project-dialog .bachelor-project-dialog-header .advisor-plan-action:hover {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #c93645;
+  transform: none;
 }
 
 .bachelor-project-dialog::backdrop {
@@ -117,6 +307,28 @@
   overflow-wrap: anywhere;
 }
 
+.bachelor-offering-dialog .bachelor-edit-meetings-heading { min-width: 0; }
+.bachelor-offering-dialog .bachelor-edit-meetings-eyebrow {
+  margin: 0 0 4px;
+  color: var(--ui-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.bachelor-offering-dialog .bachelor-edit-meetings-subtitle {
+  margin: 3px 0 0;
+  color: #000;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.bachelor-offering-dialog.bachelor-project-details-dialog .bachelor-edit-meetings-subtitle {
+  color: var(--ui-accent);
+  font-weight: 700;
+}
+
 .bachelor-project-dialog-header .advisor-plan-action {
   flex: none;
   justify-content: center;
@@ -127,13 +339,13 @@
 
 .bachelor-project-details-dialog .bachelor-project-dialog-header {
   align-items: flex-start;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--ui-line);
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .bachelor-project-details-dialog .panel-title {
   color: var(--ui-text);
-  font: 700 clamp(1.15rem, 2.4vw, 1.6rem)/1.15 "DM Sans", system-ui, sans-serif;
+  font: 700 clamp(22px, 2.6vw, 26px)/1.2 "DM Sans", system-ui, sans-serif;
   letter-spacing: -.035em;
   text-transform: none;
 }
@@ -151,6 +363,29 @@
   border: 1px solid var(--ui-line);
   border-radius: 14px;
   background: var(--ui-panel);
+}
+
+.bachelor-project-details.bachelor-catalogue-details {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bachelor-project-dialog:has(.bachelor-catalogue-details) {
+  width: min(760px, calc(100% - 24px));
+}
+
+.bachelor-catalogue-dialog:has(.bachelor-form) {
+  width: min(760px, calc(100% - 24px));
+}
+
+.bachelor-catalogue-dialog .bachelor-form textarea {
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 110px;
+  max-height: 180px;
+}
+
+@media (max-width: 560px) {
+  .bachelor-project-details.bachelor-catalogue-details { grid-template-columns: minmax(0, 1fr); }
 }
 
 .bachelor-project-details dt {
@@ -177,6 +412,94 @@
   grid-column: 1 / -1;
 }
 
+.bachelor-offering-dialog .bachelor-offering-majors {
+  grid-column-start: 1;
+}
+
+.bachelor-offering-dialog .bachelor-project-details {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 24px;
+}
+
+.bachelor-offering-dialog.bachelor-project-details-dialog {
+  width: min(960px, calc(100% - 24px));
+}
+
+.bachelor-offering-dialog .bachelor-project-details > div:not(.bachelor-project-description) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.bachelor-offering-dialog .bachelor-project-details > .bachelor-offering-description {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.bachelor-offering-dialog .bachelor-project-details > .bachelor-offering-weekly-meetings {
+  position: relative;
+  margin-top: 8px;
+  padding-top: 20px;
+  background: transparent;
+}
+
+.bachelor-offering-weekly-meetings > dt {
+  position: absolute;
+  top: -9px;
+  left: 14px;
+  padding-inline: 6px;
+  background: var(--ui-bg);
+}
+
+.bachelor-offering-weekly-meetings .bachelor-meeting-list {
+  display: grid;
+  grid-template-columns: repeat(var(--meeting-count, 1), minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bachelor-offering-weekly-meetings .bachelor-meeting-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+  .bachelor-offering-dialog .bachelor-project-details { grid-template-columns: minmax(0, 1fr); }
+  .bachelor-offering-weekly-meetings .bachelor-meeting-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  }
+}
+
+.bachelor-offering-weekly-meetings .bachelor-meeting-card-day {
+  margin-bottom: 4px;
+  color: var(--ui-text);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.bachelor-offering-weekly-meetings .bachelor-meeting-card-detail {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.bachelor-meeting-card-detail svg {
+  flex: none;
+  color: var(--ui-accent);
+}
+
 .bachelor-project-description dd {
   line-height: 1.55;
   white-space: pre-wrap;
@@ -184,6 +507,13 @@
 
 .bachelor-catalogue-page .bachelor-projects-table {
   min-width: 760px;
+}
+
+.bachelor-catalogue-page .advisor-plans-table-wrap {
+  border-radius: 14px;
+  background: linear-gradient(to bottom,
+    color-mix(in srgb, var(--ui-accent) 12%, var(--ui-panel-raised)) 0 var(--plan-row-height, 48px),
+    var(--ui-panel-raised) var(--plan-row-height, 48px) 100%);
 }
 
 .bachelor-offering-term {
@@ -242,7 +572,56 @@
   outline: none;
 }
 
-.bachelor-catalogue-page .bachelor-offerings-table :is(th, td):is(:nth-child(2), :nth-child(5), :nth-child(6), :last-child) {
+.bachelor-offerings-page .coordinator-directory-title-row > .bachelor-offering-count {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  align-self: start;
+  margin-top: 10px;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+
+.bachelor-offerings-page .advisor-plan-block-body.coordinator-plan-list {
+  padding-inline: 10px;
+  border-inline: 0;
+  scrollbar-gutter: stable both-edges;
+}
+.bachelor-offerings-page .coordinator-directory-title-row > .bachelor-offering-term {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
+  margin-top: 10px;
+  min-width: 0;
+}
+.bachelor-offerings-page .coordinator-directory-title-row .bachelor-offering-term-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:root .bachelor-offerings-page .admin-filter-workspace .bachelor-offering-term select {
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+@supports (appearance: base-select) {
+  .bachelor-offerings-page .bachelor-offering-term-control > svg { display: none; }
+}
+@media (max-width: 680px) {
+  .bachelor-offerings-page .coordinator-directory-title-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .bachelor-offerings-page .coordinator-directory-title-row > h2 { grid-column: 1 / -1; }
+  .bachelor-offerings-page .coordinator-directory-title-row > .bachelor-offering-count { grid-column: 1; grid-row: 2; }
+  .bachelor-offerings-page .coordinator-directory-title-row > .bachelor-offering-term { grid-column: 2; grid-row: 2; }
+}
+
+.bachelor-catalogue-page .bachelor-offerings-table :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(5), :last-child) {
   width: 1%;
   min-width: 0;
   white-space: nowrap;
@@ -356,4 +735,33 @@
 @media (max-width: 720px) {
   .bachelor-form-wide { grid-column: 1 / -1; }
   .bachelor-meeting { grid-template-columns: 1fr; }
+}
+
+.bachelor-offering-dialog .bachelor-meetings {
+  position: relative;
+  overflow: hidden;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.bachelor-offering-dialog .bachelor-meeting {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 14px;
+}
+.bachelor-offering-dialog .bachelor-meeting label { min-width: 0; }
+.bachelor-offering-dialog .bachelor-meeting :is(input, select) { margin-top: 0; }
+.bachelor-offering-dialog .bachelor-meeting :is(input, select) {
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.bachelor-offering-dialog .bachelor-meeting-number { color: var(--ui-text); font-size: 14px; font-weight: 700; }
+.bachelor-offering-dialog .bachelor-meeting-number::before { content: "Meeting "; }
+.bachelor-offering-dialog .bachelor-meeting-field-label {
+  display: block;
+  margin-bottom: 6px;
 }

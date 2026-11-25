@@ -1,3 +1,5 @@
+import "./directoryScrollbar.css";
+
 const ACTION_LABELS = { PROCESSED: "Processed", REOPENED: "Reopened" };
 const ROLE_LABELS = { ADVISOR: "Advisor", COORDINATOR: "Coordinator", ADMINISTRATOR: "Administrator" };
 const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—");
@@ -8,7 +10,7 @@ const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", {
 export default function ScheduleHistoryTable({ entries, showStudent = true, emptyText, directoryLayout = false, scrollRef }) {
   if (!entries.length) return <p className="admin-hint">{emptyText || "No schedule processing or reopening has been recorded yet."}</p>;
   return (
-    <div ref={scrollRef} className={directoryLayout ? "advisor-plans-table-wrap" : "coordinator-table-scroll"}
+    <div ref={scrollRef} className={directoryLayout ? "advisor-plans-table-wrap directory-scrollbar" : "coordinator-table-scroll"}
       role={directoryLayout ? "group" : undefined} aria-label={directoryLayout ? "Schedule history table" : undefined}
       tabIndex={directoryLayout ? 0 : undefined}>
       <table className={directoryLayout

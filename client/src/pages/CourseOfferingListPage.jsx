@@ -1,5 +1,5 @@
-import DirectoryPagination from "../components/DirectoryPagination";
 import ContentSkeleton from "../components/ContentSkeleton";
+import DirectoryPagination from "../components/DirectoryPagination";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
@@ -445,7 +445,10 @@ export default function CourseOfferingListPage() {
         </div>
       ) : null}
       {offerings.length > 0 ? (
-        <DirectoryPagination pagination={{ page, pageSize, totalPages, firstIndex, total: offerings.length, pageTo, changePageSize: (size) => { setPageSize(size); pageTo(1); } }} label="Course offering pages" noun="offerings" />
+        <DirectoryPagination arrows label="Course offering pages" noun="offerings" pagination={{
+          page, pageSize, totalPages, firstIndex, total: offerings.length, pageTo,
+          changePageSize: (size) => { setPageSize(size); pageTo(1); },
+        }} />
       ) : null}
     </AdvisingDirectoryLayout>
     </div>
