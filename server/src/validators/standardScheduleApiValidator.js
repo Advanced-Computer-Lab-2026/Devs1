@@ -8,7 +8,7 @@ const courseEntry = Joi.object({
   lectureGroupNumber: Joi.number().integer().min(1).max(999),
   tutorialGroupNumber: Joi.number().integer().min(1).max(999),
   labGroupNumber: Joi.number().integer().min(1).max(999),
-}).required();
+});
 
 const templateBody = Joi.object({
   academicTerm: objectId.required(),

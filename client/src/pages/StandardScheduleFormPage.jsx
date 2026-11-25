@@ -359,6 +359,7 @@ export default function StandardScheduleFormPage() {
         await createStandardSchedule(payload);
       }
       operationToast.success({
+        key: isEditing ? `template-save:${templateId}` : "template-create",
         title: isEditing ? "Schedule template updated" : "Schedule template created",
         description: isEditing ? "The template changes were saved." : `${form.major} Semester ${form.semester} Group ${form.groupNumber} is ready to review.`,
       });
@@ -367,7 +368,13 @@ export default function StandardScheduleFormPage() {
       if (error.response?.data?.assignedStudentsCount !== undefined) {
         setAssignedStudentsCount(error.response.data.assignedStudentsCount);
       }
-      setFeedback({ type: "error", text: errorText(error, "Unable to save standard schedule template.") });
+      const message = errorText(error, "Unable to save standard schedule template.");
+      setFeedback({ type: "error", text: message });
+      operationToast.error({
+        key: isEditing ? `template-save:${templateId}` : "template-create",
+        title: isEditing ? "Unable to update schedule template" : "Unable to create schedule template",
+        description: message,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -651,9 +658,9 @@ export default function StandardScheduleFormPage() {
               </div>
 
               <footer className="template-save-bar">
-                <div id="template-save-status" className={saveIssue && !offeringsPending ? "is-blocked" : undefined} aria-live="polite">
+                <div id="template-save-status" className={(saveIssue && !offeringsPending) || feedback?.type === "error" ? "is-blocked" : undefined} aria-live="polite">
                   <strong>{resolvedSelectedCourses.length} {courseWord} · {totalCreditHours} {creditWord}</strong>
-                  <p>{saveIssue || "Ready to save this template."}</p>
+                  <p>{saveIssue || (feedback?.type === "error" ? feedback.text : "Ready to save this template.")}</p>
                 </div>
                 <div className="template-save-actions">
                   <button type="button" className="template-button" disabled={submitting} onClick={() => navigate("/coordinator/standard-schedules")}>Cancel</button>
