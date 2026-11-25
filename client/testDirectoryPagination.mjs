@@ -47,7 +47,7 @@ try {
     ["/coordinator/students", "Student directory pages", "Student 27"],
     ["/advising/students", "Advising student pages", "Student 27"],
     ["/courses", "Course catalogue pages", "Course 27"],
-    ["/schedule-history", "Schedule history pages", "Student 27"],
+    ["/schedule-history", "Schedule activity history pages", "Student 27"],
     ["/coordinator/schedule-history", "Schedule activity history pages", "Student 27"],
     ["/advising/slot-change-requests", "Slot-change request pages", "Student 27"],
   ];
@@ -104,12 +104,12 @@ try {
   }
   mode = "normal";
   await enter("/schedule-history");
-  const historyNav = page.getByRole("navigation", { name: "Schedule history pages" });
+  const historyNav = page.getByRole("navigation", { name: "Schedule activity history pages" });
   await historyNav.getByText("Page 1 of 3", { exact: true }).waitFor();
   await historyNav.getByRole("button", { name: "Next", exact: true }).click();
   await historyNav.getByRole("button", { name: "Next", exact: true }).click();
   mode = "shrunk";
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await page.getByRole("button", { name: "Refresh schedule activity history", exact: true }).click();
   await historyNav.getByText("Page 1 of 1", { exact: true }).waitFor();
   assert.equal(await page.locator("tbody tr:not([aria-hidden]):not(.advisor-plans-grid-fill)").count(), 3);
   console.log("PASS shrinking results clamp the selected page to a valid page");
