@@ -43,10 +43,13 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
   }, [studentId, studentView, attempt]);
 
   const refreshHistory = async () => {
-    const response = studentView
-      ? await getMyExtraHoursRequestHistory()
-      : await getAdvisingStudentExtraHoursRequestHistory(studentId);
-    setRequests(response.data.requests || []);
+    setLoading(true);
+    try {
+      const response = studentView
+        ? await getMyExtraHoursRequestHistory()
+        : await getAdvisingStudentExtraHoursRequestHistory(studentId);
+      setRequests(response.data.requests || []);
+    } finally { setLoading(false); }
   };
 
   const withdraw = async (request) => {
@@ -85,7 +88,7 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
       </div>
 
       {actionMessage ? <p className={`feedback feedback-${actionMessage.type}`} role={actionMessage.type === "error" ? "alert" : "status"}>{actionMessage.text}</p> : null}
-      {loading ? <p className="admin-hint" role="status">Loading request history...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading request history...</p> : null}
       {message ? <div className="extra-hours-history-error" role="alert">
         <p>{message}</p>
         <button className="secondary-button" type="button" onClick={() => {
@@ -95,7 +98,7 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
       </div> : null}
       {!loading && !message && requests.length === 0 ? <p className="admin-hint">No extra-hours requests are available to show yet.</p> : null}
 
-      {!loading && !message && requests.length > 0 ? (
+      {!message && requests.length > 0 ? (
         <div className="extra-hours-history-list">
           {requests.map((request) => (
             <ExtraHoursRequestDetails request={request} key={request.requestId} studentView={studentView}

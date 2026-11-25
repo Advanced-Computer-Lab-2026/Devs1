@@ -120,7 +120,7 @@ export default function WalletPage() {
       >
         <div className="wallet-content">
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-          {loading ? <p className="admin-hint loading-indicator">Loading wallet...</p> : null}
+          {loading ? <p className="admin-hint loading-indicator" role="status">Loading wallet...</p> : null}
 
           {wallet ? (
             <section className="admin-panel">

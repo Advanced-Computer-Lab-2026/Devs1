@@ -348,7 +348,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       <div className="advising-student-detail-layout">
         <div className="advising-student-detail-content">
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-          {loading ? <p className="admin-hint loading-indicator">Loading advising details...</p> : null}
+          {loading ? <p className="admin-hint loading-indicator" role="status">Loading advising details...</p> : null}
 
           {student ? (
         <>

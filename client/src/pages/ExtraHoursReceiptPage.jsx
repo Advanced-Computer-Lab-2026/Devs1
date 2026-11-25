@@ -93,7 +93,7 @@ export default function ExtraHoursReceiptPage() {
         >Print</button> : null}
       </> : null}
     >
-      {loading ? <p className="admin-hint" role="status">Loading document...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading document...</p> : null}
       {message ? <div className="extra-hours-receipt-message" role="alert">
         <p>{message}</p>
         {!receipt ? <button className="secondary-button" type="button" onClick={() => {

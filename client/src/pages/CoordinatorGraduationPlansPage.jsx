@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { listCoordinatorGraduationPlans } from "../api/coordinatorApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { formatDateTime, formatRelative } from "./advisingFormat";
+import LoadingIndicator from "../components/LoadingIndicator";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
 
@@ -120,6 +121,7 @@ export default function CoordinatorGraduationPlansPage() {
             </header>
             <div className="advisor-plan-block-body coordinator-plan-list">
               {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+              {loading && data.plans.length > 0 && <LoadingIndicator>Refreshing submitted graduation plans...</LoadingIndicator>}
               <div className="advisor-plans-table-wrap" role="group" aria-label="Submitted graduation plans table" tabIndex={0}>
                 <table className="advisor-plans-table coordinator-graduation-table" aria-labelledby="coordinator-submitted-heading">
                   <thead><tr>{COLUMNS.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
@@ -135,7 +137,7 @@ export default function CoordinatorGraduationPlansPage() {
                       </tr>
                     ))}
                     {!data.plans.length && !message ? (
-                      <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{loading ? "Loading submitted plans…" : "No submitted plans match these filters."}</td></tr>
+                      <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{loading ? <LoadingIndicator>Loading submitted graduation plans...</LoadingIndicator> : "No submitted plans match these filters."}</td></tr>
                     ) : null}
                     <tr className="advisor-plans-grid-fill" aria-hidden="true">{COLUMNS.map((column) => <td key={column} />)}</tr>
                   </tbody>

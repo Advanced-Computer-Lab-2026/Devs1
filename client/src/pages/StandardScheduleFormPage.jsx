@@ -362,7 +362,7 @@ export default function StandardScheduleFormPage() {
 
   if (loading || pageError) {
     return <TemplateWorkspace title={title}>
-      {loading ? <p className="template-empty" role="status">Loading template configuration…</p> :
+      {loading ? <p className="template-empty loading-indicator" role="status">Loading template configuration…</p> :
         <div className="template-notice is-error" role="alert">
           <p>{pageError}</p><button type="button" className="template-button" onClick={() => setPageAttempt((value) => value + 1)}>Retry loading template</button>
         </div>}
@@ -497,7 +497,7 @@ export default function StandardScheduleFormPage() {
               <label className="template-field template-search">Search available courses
                 <input type="search" value={courseSearch} onChange={(event) => setCourseSearch(event.target.value)} placeholder="Course code or name" />
               </label>
-              {offeringsPending ? <p className="template-empty" role="status">Loading eligible offerings…</p> : null}
+              {offeringsPending ? <p className="template-empty loading-indicator" role="status">Loading eligible offerings…</p> : null}
               {offeringError ? <div className="template-notice is-error" role="alert"><p>{offeringError}</p><button type="button" className="template-button" onClick={() => setOfferingAttempt((value) => value + 1)}>Retry offerings</button></div> : null}
               {!scopeComplete ? <p className="template-empty">Choose a term, major, semester and valid study group to see available courses.</p> : null}
               {!offeringsPending && scopeComplete && !offeringError && visibleOfferings.length === 0 ? <div className="template-empty"><strong>No eligible offerings</strong><p>No published courses match these template details. Check the cohort or choose another study group.</p></div> : null}

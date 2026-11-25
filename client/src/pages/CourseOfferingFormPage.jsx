@@ -648,10 +648,11 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   const [feedbackType, setFeedbackType] = useState("error");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
+  const [referenceLoading, setReferenceLoading] = useState(true);
 
   useEffect(() => {
     const requestConfig = { timeout: COURSE_OFFERING_REQUEST_TIMEOUT_MS };
-    listCatalogueCourses(undefined, requestConfig)
+    const courseRequest = listCatalogueCourses(undefined, requestConfig)
       .then((response) => setCourses(response.data.courses))
       .catch((error) => {
         setCourses([]);
@@ -659,7 +660,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           getCourseOfferingErrorMessage(error, "Unable to load catalogue courses.")
         );
       });
-    listAcademicTerms(undefined, requestConfig)
+    const termRequest = listAcademicTerms(undefined, requestConfig)
       .then((response) => setTerms(response.data.terms))
       .catch((error) => {
         setTerms([]);
@@ -667,6 +668,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           getCourseOfferingErrorMessage(error, "Unable to load academic terms.")
         );
       });
+    Promise.all([courseRequest, termRequest]).finally(() => setReferenceLoading(false));
   }, []);
 
   // Only runs for an existing offering. setState is confined to the async
@@ -1120,10 +1122,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
     }
   };
 
-  if (loading) {
+  if (loading || referenceLoading) {
     return (
       <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
-        <p className="admin-hint loading-indicator">Please wait while the offering is loaded.</p>
+        <p className="admin-hint loading-indicator" role="status">Loading course offering, catalogue courses and academic terms...</p>
       </AdminPageShell>
     );
   }

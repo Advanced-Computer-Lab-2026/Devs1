@@ -159,7 +159,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
               ) : null}
               {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
               {loading ? (
-                <p className="admin-hint loading-indicator">Loading requests…</p>
+                <p className="admin-hint loading-indicator" role="status">Loading course-removal requests...</p>
               ) : requests.length === 0 ? (
                 <p className="admin-hint">
                   {total === 0 ? "No mandatory-course removal requests have been submitted." : "No removal requests match this search and these filters."}

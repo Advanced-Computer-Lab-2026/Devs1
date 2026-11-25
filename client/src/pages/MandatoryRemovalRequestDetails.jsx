@@ -82,7 +82,7 @@ function RemovalRequestDetails({ requestId, onClose, onDecided }) {
           </button>
         </div>
 
-        {!current ? <p className="admin-hint loading-indicator">Loading request…</p> : null}
+        {!current ? <p className="admin-hint loading-indicator" role="status">Loading request…</p> : null}
         {current?.message ? <p className="feedback feedback-error" role="alert">{current.message}</p> : null}
         {feedback.text ? (
           <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>

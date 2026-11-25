@@ -175,7 +175,7 @@ export default function ScheduleActivityHistoryPage() {
     >
       {loadError ? <p className="feedback feedback-error" role="alert">{loadError}</p> : null}
       {loading ? (
-        <p className="admin-hint" role="status">Loading schedule activity history...</p>
+        <p className="admin-hint loading-indicator" role="status">Loading schedule activity history...</p>
       ) : loadError ? null : activities.length === 0 ? (
         <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (

@@ -67,7 +67,7 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
             )}
           </header>
           <h2 className="standard-student-schedule-heading" id="standard-student-schedule-heading">Schedule</h2>
-          {!schedule && <p className="student-home-message" role="status">{scheduleError || "Loading your schedule…"}</p>}
+          {!schedule && <p className={`student-home-message${scheduleError ? "" : " loading-indicator"}`} role={scheduleError ? "alert" : "status"}>{scheduleError || "Loading your schedule…"}</p>}
           {schedule && !schedule.weeklyActivities.length && (
             <p className="student-home-message">{schedule.message || "No classes are scheduled."}</p>
           )}
@@ -109,7 +109,7 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
                 </details>
               </div>
             </header>
-            {!notifications && <p className="student-home-message" role="status">{notificationsError || "Loading notifications…"}</p>}
+            {!notifications && <p className={`student-home-message${notificationsError ? "" : " loading-indicator"}`} role={notificationsError ? "alert" : "status"}>{notificationsError || "Loading notifications…"}</p>}
             {notifications?.length === 0 && <p className="student-home-message">You have no notifications.</p>}
             {notifications?.length > 0 && (
               <div className="standard-student-notification-overview">

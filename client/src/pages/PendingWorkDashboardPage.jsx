@@ -255,7 +255,7 @@ export default function PendingWorkDashboardPage() {
         </div>
       )}
     >
-      {!state ? <p className="admin-hint loading-indicator" role="status">Loading pending work...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">{state ? "Refreshing pending work..." : "Loading pending work..."}</p> : null}
       {state && !data ? (
         <div className="admin-panel">
           <p className="feedback feedback-error" role="alert">{state.message}</p>

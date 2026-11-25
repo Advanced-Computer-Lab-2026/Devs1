@@ -68,7 +68,7 @@ function PendingWorkChart() {
     return () => { cancelled = true; };
   }, []);
 
-  if (!state) return <p className="coordinator-pending-note" role="status">Loading pending work…</p>;
+  if (!state) return <p className="coordinator-pending-note loading-indicator" role="status">Loading pending work…</p>;
   if (state.error) return <p className="coordinator-pending-note" role="status">Pending work totals are unavailable.</p>;
 
   const metrics = getPendingWorkMetrics(state.summary);

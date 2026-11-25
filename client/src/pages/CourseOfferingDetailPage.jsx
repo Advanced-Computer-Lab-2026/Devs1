@@ -112,7 +112,7 @@ export default function CourseOfferingDetailPage() {
   if (loading) {
     return (
       <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
-        <p className="admin-hint loading-indicator">Please wait while the offering is loaded.</p>
+        <p className="admin-hint loading-indicator" role="status">Please wait while the offering is loaded.</p>
       </AdminPageShell>
     );
   }

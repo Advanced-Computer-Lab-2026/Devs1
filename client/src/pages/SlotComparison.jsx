@@ -82,7 +82,7 @@ export default function SlotComparison({ requestId, onClose }) {
           <button type="button" className="secondary-button" onClick={() => {
             setError(""); setResult(null); setAttempt((value) => value + 1);
           }}>Retry comparison</button>
-        </div> : !result ? <p role="status">Loading slot comparison...</p> : <>
+        </div> : !result ? <p role="status" className="loading-indicator">Loading slot comparison...</p> : <>
           <div className="slot-comparison-summary">
             <h3>{result.student.fullName}</h3>
             <p className="slot-comparison-student-id">{result.student.studentId}</p>

@@ -112,7 +112,7 @@ export default function NotificationsPage() {
         ) : null}
 
         {loading ? (
-          <p className="admin-hint loading-indicator notifications-state">
+          <p className="admin-hint loading-indicator notifications-state" role="status">
             Loading notifications...
           </p>
         ) : null}

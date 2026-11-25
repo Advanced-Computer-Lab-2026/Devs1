@@ -183,7 +183,7 @@ export default function AcademicHistoryPage() {
   const content = (
     <>
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <p className="admin-hint loading-indicator">Loading academic history...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">Loading academic history...</p> : null}
 
       {history ? (
         <>

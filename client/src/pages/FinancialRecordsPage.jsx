@@ -121,7 +121,7 @@ function FinancialRecordsList() {
       )}
     >
       <p className="admin-hint financial-list-description">Search payments, deferred charges, refunds and reversals. Dates are shown and filtered in Cairo time. Newest first.</p>
-      {loading ? <p role="status" className="admin-hint">Loading financial records...</p> : null}
+      {loading ? <p role="status" className="admin-hint loading-indicator">Loading financial records...</p> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
       {data ? <>
         {data.records.length ? <div className="advisor-plans-table-wrap" role="group" aria-label="Financial records table" tabIndex={0}>
@@ -202,7 +202,7 @@ function FinancialRecordDetails({ recordId }) {
   };
   return <AppPageShell eyebrow="FINANCIAL RECORD" title="Financial record details"
     backTo={`/financial-records${suffix}`} backLabel="Back to results" wide>
-    {loading ? <p role="status" className="admin-hint">Loading financial record...</p> : null}
+    {loading ? <p role="status" className="admin-hint loading-indicator">Loading financial record...</p> : null}
     {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
     {feedback ? <p className="financial-action-feedback" role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
     {record ? <>

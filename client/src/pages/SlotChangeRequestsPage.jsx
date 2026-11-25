@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 import { useAuth } from "../context/useAuth";
 import SlotComparison from "./SlotComparison";
+import LoadingIndicator from "../components/LoadingIndicator";
 import SlotChangeRequestDetails from "./SlotChangeRequestDetails";
 import DirectoryPagination from "../components/DirectoryPagination";
 import useDirectoryPagination from "../components/useDirectoryPagination";
@@ -189,7 +190,7 @@ export default function SlotChangeRequestsPage() {
                     {loading || requests.length === 0 ? (
                       <tr>
                         <td className="advisor-plans-empty-cell" colSpan={columns.length}>
-                          {loading ? "Loading slot-change requests…" : "No slot-change requests found matching your query or filters."}
+                          {loading ? <LoadingIndicator>Loading slot-change requests...</LoadingIndicator> : "No slot-change requests found matching your query or filters."}
                           {!loading && hasActiveFilters && (
                             <button type="button" className="advisor-plan-action slot-requests-reset" onClick={handleResetAllFilters}>
                               Reset all filters

@@ -86,7 +86,7 @@ export default function CoordinatorExtraHoursRequestDetails({ request, onClose }
         </p>
 
         <h3 className="extra-hours-request-detail-heading">Decision and settlement history</h3>
-        {!currentHistory ? <p className="admin-hint" role="status">Loading request history...</p> : null}
+        {!currentHistory ? <p className="admin-hint loading-indicator" role="status">Loading request history...</p> : null}
         {currentHistory?.message ? <p className="feedback feedback-error" role="alert">{currentHistory.message}</p> : null}
         {currentHistory?.events.length ? <ol className="extra-hours-history-timeline">
           {currentHistory.events.map((event, index) => (

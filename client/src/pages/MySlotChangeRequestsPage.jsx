@@ -124,7 +124,7 @@ export default function MySlotChangeRequestsPage() {
 
       {loading ? (
         <div className="admin-panel">
-          <p className="admin-hint loading-indicator">Loading your requests...</p>
+          <p className="admin-hint loading-indicator" role="status">Loading your requests...</p>
         </div>
       ) : error ? (
         <div className="admin-panel error-panel">

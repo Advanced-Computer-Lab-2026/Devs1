@@ -209,7 +209,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
           </p>
         ) : null}
         {loading ? (
-          <p className="admin-hint loading-indicator">Loading requests…</p>
+          <p className="admin-hint loading-indicator" role="status">Loading extra-hours requests...</p>
         ) : message ? (
           <p className="admin-hint">Unable to display requests. Try searching again or clearing filters.</p>
         ) : displayedRequests.length === 0 ? (

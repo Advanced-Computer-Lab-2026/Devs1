@@ -71,7 +71,7 @@ export default function TranscriptByYear({ studentId }) {
       </div>
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading && !transcript ? <p className="admin-hint loading-indicator">Loading transcript...</p> : null}
+      {loading ? <p className="admin-hint loading-indicator" role="status">{transcript ? "Refreshing transcript..." : "Loading transcript..."}</p> : null}
       {transcript && years.length === 0 ? (
         <p className="admin-hint">This student has no attended academic years on record yet.</p>
       ) : null}

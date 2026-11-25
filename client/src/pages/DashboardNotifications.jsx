@@ -49,7 +49,7 @@ export default function DashboardNotifications({ initials, onLogout, loggingOut,
           </details>
         </div>
       </header>
-      {!notifications && <p className="student-home-message" role="status">{notificationsError || "Loading notifications…"}</p>}
+      {!notifications && <p className={`student-home-message${notificationsError ? "" : " loading-indicator"}`} role={notificationsError ? "alert" : "status"}>{notificationsError || "Loading notifications…"}</p>}
       {notifications?.length === 0 && <p className="student-home-message">You have no notifications.</p>}
       {notifications?.length > 0 && (
         <div className="standard-student-notification-overview">

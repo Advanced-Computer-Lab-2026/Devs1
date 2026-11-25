@@ -24,13 +24,12 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
   const [reload, setReload] = useState(0);
   const canSynchronize = scheduleStatus === "PROCESSED";
   useEffect(() => {
-    const refresh = () => setReload((value) => value + 1);
+    const refresh = () => { setLoadingStatus(true); setReload((value) => value + 1); };
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, []);
   useEffect(() => {
     let cancelled = false;
-    setLoadingStatus(true);
     getCalendarStatus().then(({ data }) => { if (!cancelled) { setStatus(data); setError(""); } })
       .catch((err) => { if (!cancelled) setError(getApiErrorMessage(err, "Unable to load your calendar connection.")); })
       .finally(() => { if (!cancelled) setLoadingStatus(false); });
@@ -109,7 +108,7 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
         {!canSynchronize && <p id="calendar-schedule-status-hint">Your schedule must be processed before you can connect or synchronize it with Google Calendar.</p>}
         {status.status !== "DISCONNECTED" && <p className="calendar-disconnect-description">Disconnecting removes the app-created GUC schedule calendar and revokes this app's Google access.</p>}
       </>}
-      {error && <button type="button" className="secondary-button" disabled={busy || loadingStatus} onClick={() => setReload((value) => value + 1)}>Refresh calendar connection</button>}
+      {error && <button type="button" className="secondary-button" disabled={busy || loadingStatus} onClick={() => { setLoadingStatus(true); setReload((value) => value + 1); }}>Refresh calendar connection</button>}
     </section>
   );
 }

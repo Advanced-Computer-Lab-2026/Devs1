@@ -1023,6 +1023,11 @@ input {
   to { transform: rotate(360deg); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .loading-indicator::before,
+  .loading-state::before { animation: none; }
+}
+
 @media (max-width: 768px) {
   .form-grid {
     grid-template-columns: 1fr;

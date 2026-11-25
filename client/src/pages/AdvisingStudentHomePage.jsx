@@ -63,6 +63,7 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
   const [schedule, setSchedule] = useState(null);
   const [academicTerm, setAcademicTerm] = useState(null);
   const [scheduleError, setScheduleError] = useState(false);
+  const [scheduleLoading, setScheduleLoading] = useState(true);
   const navigationRef = useRef(null);
 
   useEffect(() => {
@@ -76,7 +77,8 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
         if (active && error.response?.status !== 403) {
           setScheduleError(true);
         }
-      });
+      })
+      .finally(() => { if (active) setScheduleLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -141,6 +143,7 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
           <ActionPanel id="schedule" title="Schedule" links={scheduleLinks} />
           <section className="student-home-panel student-home-week" aria-label="Schedule">
             {scheduleError && <p className="student-home-message" role="status">Unable to load your schedule.</p>}
+            {scheduleLoading && <p className="student-home-message loading-indicator" role="status">Loading your schedule...</p>}
             <StudentWeeklyTimetable
               activities={schedule?.weeklyActivities ?? []}
               daysOff={schedule?.scheduleId ? schedule.daysOff : undefined}

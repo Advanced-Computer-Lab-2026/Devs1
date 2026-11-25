@@ -67,7 +67,7 @@ export default function AdvisingSummary({ studentId }) {
   return (
     <section className="advising-summary" aria-labelledby="advising-summary-heading">
       <h3 className="panel-title" id="advising-summary-heading">Advising summary</h3>
-      {!current ? <p className="admin-hint loading-indicator">Loading advising summary...</p> : null}
+      {!current ? <p className="admin-hint loading-indicator" role="status">Loading advising summary...</p> : null}
       {current?.message ? (
         <>
           <p className="eligible-courses-error" role="alert">{current.message}</p>

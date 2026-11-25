@@ -195,7 +195,7 @@ export default function StandardScheduleListPage() {
       {/* <p className="standard-template-description">Create and manage published standard schedule templates for normal students by major, semester, and study group.</p> */}
       {message && <p className="feedback feedback-error" role="alert">{message}</p>}
       {loading ? (
-        <p className="admin-hint loading-indicator">Loading standard templates…</p>
+        <p className="admin-hint loading-indicator" role="status">Loading standard templates…</p>
       ) : templates.length === 0 ? (
         <div style={{ padding: "24px 0", textAlign: "center" }}>
           <p className="admin-hint">

@@ -128,7 +128,7 @@ export default function PaymentHistoryPage() {
             </button>
           ))}
         </div>
-        {loading ? <p className="admin-hint loading-indicator" role="status">Loading history...</p> : null}
+        {loading ? <p className="admin-hint loading-indicator" role="status">Loading payments and deferred charges...</p> : null}
         {message ? <div className="payment-history-error" role="alert">
           <p>{message}</p>
           <button className="secondary-button" type="button" onClick={() => {

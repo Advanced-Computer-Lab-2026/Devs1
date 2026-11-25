@@ -1173,7 +1173,7 @@ export default function CourseCataloguePage() {
         </div>
 
         {loading ? (
-          <div className="loading-state">Loading course catalogue...</div>
+          <div className="loading-state" role="status">Loading course catalogue...</div>
         ) : filteredCourses.length === 0 ? (
           <div className="empty-state">
             <p>No courses match your filter or search criteria.</p>

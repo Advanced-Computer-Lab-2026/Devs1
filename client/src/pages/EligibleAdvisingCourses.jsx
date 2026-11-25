@@ -79,7 +79,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
     labGroupNumber: selectedGroups?.labGroupNumber ?? view?.data?.assignment?.labGroupNumber ?? "",
   }));
   if (loading) {
-    return <p className="admin-hint loading-indicator">Loading available slots for {course.code}...</p>;
+    return <p className="admin-hint loading-indicator" role="status">Loading available slots for {course.code}...</p>;
   }
   if (view?.error) {
     return (
