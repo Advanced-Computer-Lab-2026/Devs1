@@ -201,7 +201,7 @@ export default function ScheduleActivityHistoryPage() {
               {paging.visibleRows.map((activity) => (
                 <tr key={activity.id}>
                   <td>
-                    <span className="cell-primary">{activity.student.fullName}</span>
+                    <span className="cell-primary schedule-history-student-name">{activity.student.fullName}</span>
                     <span className="cell-secondary mono">{activity.student.studentId}</span>
                     {activity.student.major ? (
                       <span className="cell-secondary">{activity.student.major} · Sem {activity.student.currentSemester}</span>
