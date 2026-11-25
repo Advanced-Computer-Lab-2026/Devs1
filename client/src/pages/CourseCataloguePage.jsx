@@ -11,9 +11,12 @@ import {
 import { useAuth } from "../context/useAuth";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import DirectoryPagination from "../components/DirectoryPagination";
+import { NumberWheel } from "../components/EditableTimeInput";
 import useDirectoryPagination from "../components/useDirectoryPagination";
 import CourseImportModal from "./CourseImportModal";
 import "./courseCatalogue.css";
+import "./courseEntryForm.css";
+import "./directoryScrollbar.css";
 
 // Winter runs the odd semesters and Spring the even ones, so the recommended
 // semester picker only offers semesters that can actually run in the selected
@@ -182,6 +185,8 @@ function CourseFormModal({
   submitting,
 }) {
   const [prereqSearch, setPrereqSearch] = useState("");
+  const [prereqOpen, setPrereqOpen] = useState(false);
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
   // Holds a semester change that would drop prerequisites, so the form is only
   // touched once the administrator has confirmed it.
   const [pendingPrereqChange, setPendingPrereqChange] = useState(null);
@@ -358,7 +363,7 @@ function CourseFormModal({
       onClick={onClose}
     >
     <section
-      className={`admin-card create-course-card${isClosing ? " closing" : ""}`}
+      className={`admin-card create-course-card course-entry-dialog${isClosing ? " closing" : ""}`}
       onClick={(event) => event.stopPropagation()}
     >
       <ConfirmModal
@@ -383,13 +388,37 @@ function CourseFormModal({
             {isEditing ? `Edit Course: ${form.code}` : "Add Course to Catalogue"}
           </h2>
         </div>
-        <button type="button" className="close-icon-btn" onClick={onClose} aria-label="Close">
-          ✕
+        <button type="button" className="close-icon-btn" onClick={onClose} aria-label="Close" disabled={submitting}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </div>
 
-      <form onSubmit={onSubmit} className="course-form">
-        <div className="form-grid">
+      <form noValidate onSubmit={(event) => {
+        event.preventDefault();
+        if (submitting) return;
+        const invalid = [...event.currentTarget.querySelectorAll("input:invalid, select:invalid")];
+        event.currentTarget.querySelectorAll("input[required][type='text']").forEach((field) => {
+          if (!field.value.trim() && !invalid.includes(field)) invalid.push(field);
+        });
+        if (!form.majors.length) invalid.push(event.currentTarget.querySelector(".course-majors-group"));
+        if (!form.offeringSeasons.length) invalid.push(event.currentTarget.querySelector(".course-seasons-group"));
+        if (!form.recommendedSemester) invalid.push(event.currentTarget.querySelector("#recommendedSemester"));
+        if (invalid.length) {
+          setShowRequiredErrors(true);
+          (invalid[0].matches("input, select") ? invalid[0] : invalid[0].querySelector("input"))?.focus();
+          if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            [...new Set(invalid)].forEach((field) => {
+              field.getAnimations().forEach((animation) => animation.cancel());
+              field.animate([0, -5, 5, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 360, easing: "ease-in-out" });
+            });
+          }
+          return;
+        }
+        onSubmit(event);
+      }} className={`course-form${showRequiredErrors ? " show-required-errors" : ""}`}>
+        <div className="course-form-columns">
+          <fieldset className="course-form-column">
+            <legend>Course information</legend>
           <div className="form-group">
             <label htmlFor="courseCode">
               Course Code <span className="required-marker">*</span>
@@ -399,6 +428,7 @@ function CourseFormModal({
               name="code"
               type="text"
               placeholder="e.g. CSEN 501"
+              aria-invalid={showRequiredErrors && !form.code.trim() || undefined}
               value={form.code}
               onChange={handleInputChange}
               required
@@ -414,6 +444,7 @@ function CourseFormModal({
               name="name"
               type="text"
               placeholder="e.g. Data Base I"
+              aria-invalid={showRequiredErrors && !form.name.trim() || undefined}
               value={form.name}
               onChange={handleInputChange}
               required
@@ -438,7 +469,9 @@ function CourseFormModal({
             </select>
           </div>
           
-          <div className="form-row">
+          </fieldset>
+          <fieldset className="course-form-column">
+            <legend>Provided by / to</legend>
             <div className="form-group">
             <label htmlFor="faculty">
               Faculty <span className="required-marker">*</span>
@@ -447,6 +480,7 @@ function CourseFormModal({
               id="faculty"
               name="faculty"
               type="text"
+              aria-invalid={showRequiredErrors && !form.faculty.trim() || undefined}
               value={form.faculty}
               onChange={handleInputChange}
               required
@@ -458,7 +492,7 @@ function CourseFormModal({
             <label>
               Applicable Majors <span className="required-marker">*</span>
             </label>
-            <div className="checkbox-group">
+            <div className="checkbox-group course-majors-group" aria-invalid={showRequiredErrors && !form.majors.length || undefined}>
               {["CS", "DMET"].map((major) => (
                 <label key={major} className="checkbox-pill">
                   <input
@@ -471,56 +505,41 @@ function CourseFormModal({
               ))}
             </div>
           </div>
-          </div>
-          
-
+          </fieldset>
+          <fieldset className="course-form-column">
+            <legend>Weekly hours</legend>
           {/* Contact Hours Breakdown */}
           <div className="form-group">
             <label htmlFor="lectureHours">
               Lecture Hours / Week <span className="required-marker">*</span>
             </label>
-            <input
-              id="lectureHours"
-              name="lectureHours"
-              type="number"
-              min="0"
-              max={maxContactHours(form, "lectureHours")}
-              value={form.lectureHours}
-              onChange={handleInputChange}
-              required
-            />
+            <div className="course-number-control">
+              <NumberWheel id="lectureHours" label="Lecture hours per week" values={Array.from({ length: maxContactHours(form, "lectureHours") + 1 }, (_, index) => index)}
+                value={Number(form.lectureHours) || 0} wrap={false} padded={false} disabled={submitting}
+                onChange={(next) => handleInputChange({ target: { name: "lectureHours", type: "number", value: String(next) } })} />
+            </div>
           </div>
 
           <div className="form-group">
             <label htmlFor="tutorialHours">
               Tutorial Hours / Week <span className="required-marker">*</span>
             </label>
-            <input
-              id="tutorialHours"
-              name="tutorialHours"
-              type="number"
-              min="0"
-              max={maxContactHours(form, "tutorialHours")}
-              value={form.tutorialHours}
-              onChange={handleInputChange}
-              required
-            />
+            <div className="course-number-control">
+              <NumberWheel id="tutorialHours" label="Tutorial hours per week" values={Array.from({ length: maxContactHours(form, "tutorialHours") + 1 }, (_, index) => index)}
+                value={Number(form.tutorialHours) || 0} wrap={false} padded={false} disabled={submitting}
+                onChange={(next) => handleInputChange({ target: { name: "tutorialHours", type: "number", value: String(next) } })} />
+            </div>
           </div>
 
           <div className="form-group">
             <label htmlFor="labHours">
               Lab Hours / Week <span className="required-marker">*</span>
             </label>
-            <input
-              id="labHours"
-              name="labHours"
-              type="number"
-              min="0"
-              max={maxContactHours(form, "labHours")}
-              value={form.labHours}
-              onChange={handleInputChange}
-              required
-            />
+            <div className="course-number-control">
+              <NumberWheel id="labHours" label="Lab hours per week" values={Array.from({ length: maxContactHours(form, "labHours") + 1 }, (_, index) => index)}
+                value={Number(form.labHours) || 0} wrap={false} padded={false} disabled={submitting}
+                onChange={(next) => handleInputChange({ target: { name: "labHours", type: "number", value: String(next) } })} />
+            </div>
           </div>
 
           <div className="form-group">
@@ -540,7 +559,7 @@ function CourseFormModal({
               disabled
               className="readonly-input"
               style={{
-                backgroundColor: "rgba(28, bd, d2, 0.7)",
+                backgroundColor: "var(--ui-bg)",
                 cursor: "not-allowed",
                 fontWeight: "600",
               }}
@@ -551,12 +570,15 @@ function CourseFormModal({
             </span>
           </div>
 
+          </fieldset>
+          <fieldset className="course-form-column">
+            <legend>Eligibility</legend>
           {/* Offering Seasons Multi-Select */}
           <div className="form-group">
             <label>
               Offering Seasons <span className="required-marker">*</span>
             </label>
-            <div className="checkbox-group">
+            <div className="checkbox-group course-seasons-group" aria-invalid={showRequiredErrors && !form.offeringSeasons.length || undefined}>
               {OFFERING_SEASONS.map((season) => (
                 <label key={season} className="checkbox-pill">
                   <input
@@ -581,6 +603,7 @@ function CourseFormModal({
               name="recommendedSemester"
               className="select-input"
               value={form.recommendedSemester ?? ""}
+              aria-invalid={showRequiredErrors && !form.recommendedSemester || undefined}
               onChange={handleInputChange}
               disabled={semesterOptions.length === 0}
               required
@@ -603,9 +626,19 @@ function CourseFormModal({
 
           {/* Prerequisites Picker */}
           <div className="form-group full-width">
-            <label>Prerequisites</label>
+            <label htmlFor="course-prerequisite-trigger">Prerequisites</label>
+            <div className="course-prerequisite-control" style={{ anchorName: "--course-prerequisites" }}>
+              <button id="course-prerequisite-trigger" type="button" className="course-prerequisite-trigger"
+                popoverTarget="course-prerequisite-options" aria-haspopup="dialog" aria-expanded={prereqOpen} disabled={submitting}>
+                <span>{form.prerequisites.length ? `${form.prerequisites.length} selected` : "Choose prerequisites"}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </button>
+            </div>
+            <div id="course-prerequisite-options" className="course-prerequisite-popup" popover="auto" role="dialog" aria-label="Choose prerequisites"
+              onToggle={(event) => setPrereqOpen(event.currentTarget.matches(":popover-open"))}>
             <input
               type="text"
+              aria-label="Search prerequisites"
               placeholder="Search existing courses to add as prerequisite..."
               value={prereqSearch}
               onChange={(e) => setPrereqSearch(e.target.value)}
@@ -636,6 +669,7 @@ function CourseFormModal({
                 })
               )}
             </div>
+            </div>
             <span className="semester-rule-hint">
               A prerequisite must cover {form.majors.join(" and ")} and sit in a
               semester before {form.recommendedSemester || "this course"}.
@@ -661,13 +695,15 @@ function CourseFormModal({
               </div>
             )}
           </div>
+          </fieldset>
         </div>
 
         <div className="modal-footer">
           <button type="button" className="secondary-button" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="submit" className="primary-button save-course-btn" disabled={submitting}>
+          <button type="submit" className="primary-button save-course-btn" disabled={submitting}
+            aria-disabled={submitting || !form.code.trim() || !form.name.trim() || !form.faculty.trim() || !form.majors.length || !form.offeringSeasons.length || !form.recommendedSemester}>
             {submitting ? "Saving Course..." : isEditing ? "Update Course" : "Add to Catalogue"}
           </button>
         </div>
@@ -972,6 +1008,7 @@ export default function CourseCataloguePage() {
         }}
       />
       <CourseFormModal
+        key={`${modalOpen}-${editingCourseId || "new"}`}
         isOpen={modalOpen}
         isClosing={isCourseFormClosing}
         isEditing={isEditing}
@@ -1071,13 +1108,14 @@ export default function CourseCataloguePage() {
 
   if (isAdmin) {
     return (
-      <div className="course-catalogue-page admin-course-catalogue directory-body-scroll">
+      <div className="course-catalogue-page admin-course-catalogue">
         {dialogs}
         <AdvisingDirectoryLayout
           title="University Course Catalogue"
           busy={loading}
           headerSearch={catalogueSearch}
           filters={filters}
+          onResetFilters={() => { setTypeFilter("ALL"); setMajorFilter("ALL"); setSemesterFilter("ALL"); }}
           filterAdjacentAction={
             <>
               <button type="button" className="page-back-button standard-template-create" aria-label="Import CSV"
@@ -1101,7 +1139,7 @@ export default function CourseCataloguePage() {
           ) : filteredCourses.length === 0 ? (
             <p className="admin-hint">No courses match your filter or search criteria.</p>
           ) : (
-            <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Course catalogue table" tabIndex={0}>
+            <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Course catalogue table" tabIndex={0}>
               <table className="advisor-plans-table advisor-directory-table advising-table" aria-labelledby="advisor-directory-heading">
                 <thead>
                   <tr>
@@ -1153,11 +1191,12 @@ export default function CourseCataloguePage() {
                       </td>
                     </tr>
                   ))}
+                  <tr className="advisor-plans-grid-fill" aria-hidden="true"><td /><td /><td /><td /><td /><td /><td /></tr>
                 </tbody>
               </table>
             </div>
           )}
-          <DirectoryPagination pagination={paging} label="Course catalogue pages" noun="courses" loading={loading} />
+          <DirectoryPagination arrows pagination={paging} label="Course catalogue pages" noun="courses" loading={loading} />
         </AdvisingDirectoryLayout>
       </div>
     );

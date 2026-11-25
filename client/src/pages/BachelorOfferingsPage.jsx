@@ -14,6 +14,9 @@ import {
   updateBachelorOffering,
 } from "../api/bachelorApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
+import "./directoryScrollbar.css";
 import { ProjectMajorTags } from "./BachelorMajors";
 import ConfirmDialog from "./ConfirmDialog";
 import { DAYS, SLOT_TIME_PAIRS, statusLabel } from "./courseOfferingConstants";
@@ -40,6 +43,8 @@ export default function BachelorOfferingsPage() {
   const [termId, setTermId] = useState("");
   const [projects, setProjects] = useState([]);
   const [state, setState] = useState({ loading: true, offerings: [], message: "" });
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(state.offerings, termId, () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const [reload, setReload] = useState(0);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -200,29 +205,7 @@ export default function BachelorOfferingsPage() {
     }
   };
 
-  return (
-    <div className="bachelor-catalogue-page bachelor-offerings-page directory-body-scroll">
-      <AdvisingDirectoryLayout
-        title="Bachelor Offerings"
-        busy={state.loading}
-        headerStudentCount={state.loading ? "Loading…" : `${state.offerings.length} ${state.offerings.length === 1 ? "offering" : "offerings"}`}
-        filterAdjacentAction={
-          <>
-            <Link className="page-back-button standard-template-create" to="/admin/bachelor-projects"
-              aria-label="Bachelor Projects" title="Bachelor Projects">
-              <span className="standard-template-create-label">Bachelor Projects</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 12h14m-6-6 6 6-6 6" />
-              </svg>
-            </Link>
-            <button className="page-back-button standard-template-create" type="button" aria-label="New offering"
-              title="New offering" onClick={openCreate} disabled={!termId}>
-              <span className="standard-template-create-label">New offering</span><span aria-hidden="true">+</span>
-            </button>
-          </>
-        }
-      >
+  const termSelector = (
         <label className="bachelor-offering-term">
           <span className="bachelor-offering-term-label">Academic term</span>
           <span className="bachelor-offering-term-control">
@@ -240,6 +223,33 @@ export default function BachelorOfferingsPage() {
             </svg>
           </span>
         </label>
+  );
+
+  return (
+    <div className="bachelor-catalogue-page bachelor-offerings-page">
+      <AdvisingDirectoryLayout
+        title="Bachelor Offerings"
+        busy={state.loading}
+        headerLeading={<span className="bachelor-offering-count">{state.loading ? "Loading…" : `${state.offerings.length} ${state.offerings.length === 1 ? "offering" : "offerings"}`}</span>}
+        headerSearch={termSelector}
+        filterAdjacentAction={
+          <>
+            <Link className="page-back-button standard-template-create" to="/admin/bachelor-projects"
+              aria-label="Bachelor Projects" title="Bachelor Projects">
+              <span className="standard-template-create-label">Bachelor Projects</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </Link>
+            <button className="page-back-button standard-template-create" type="button" aria-label="New offering"
+              title="New offering" onClick={openCreate} disabled={!termId}>
+              <span className="standard-template-create-label">New offering</span><span aria-hidden="true">+</span>
+            </button>
+          </>
+        }
+      >
+
         {feedback && <p className="admin-hint" role="status">{feedback}</p>}
         {state.message && <p className="eligible-courses-error" role="alert">{state.message}</p>}
         {state.loading && <ContentSkeleton refreshing={state.offerings.length > 0} variant="table" columns={["Project", "Supervisor", "Major", "Status", "Student", "Actions"]} label="Loading bachelor offerings…" />}
@@ -250,7 +260,7 @@ export default function BachelorOfferingsPage() {
           </p>
         )}
         {state.offerings.length > 0 && (
-          <div className="advisor-plans-table-wrap" role="group" aria-label="Bachelor offerings table" tabIndex={0}>
+          <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Bachelor offerings table" tabIndex={0}>
             <table className="advisor-plans-table advisor-directory-table advising-table bachelor-offerings-table"
               aria-labelledby="advisor-directory-heading">
               <thead>
@@ -264,7 +274,7 @@ export default function BachelorOfferingsPage() {
                 </tr>
               </thead>
               <tbody>
-                {state.offerings.map((offering) => (
+                {paging.visibleRows.map((offering) => (
                   <tr key={offering.id} className="bachelor-project-row" title="View details" onClick={(event) => {
                     if (!event.target.closest("button")) setOfferingDetails(offering);
                   }}>
@@ -307,10 +317,12 @@ export default function BachelorOfferingsPage() {
                     </td>
                   </tr>
                 ))}
+                <tr className="advisor-plans-grid-fill" aria-hidden="true"><td /><td /><td /><td /><td /><td /></tr>
               </tbody>
             </table>
           </div>
         )}
+        <DirectoryPagination arrows label="Bachelor offering pages" noun="offerings" pagination={paging} />
       </AdvisingDirectoryLayout>
 
       <dialog ref={dialogRef}
@@ -355,6 +367,10 @@ export default function BachelorOfferingsPage() {
             <div className="bachelor-offering-majors"><dt>Required majors</dt><dd><ProjectMajorTags majors={offeringDetails.project?.majors ?? []} /></dd></div>
             <div><dt>Status</dt><dd>{statusLabel(offeringDetails.publicationStatus)}</dd></div>
             <div><dt>Student</dt><dd>{offeringDetails.assignedStudent?.studentId || "Available"}</dd></div>
+            <div className="bachelor-project-description bachelor-offering-description">
+              <dt>Project description</dt>
+              <dd>{offeringDetails.project?.description || "Not provided"}</dd>
+            </div>
             <div className="bachelor-project-description bachelor-offering-weekly-meetings">
               <dt>Weekly meetings</dt>
               <dd>
@@ -377,10 +393,7 @@ export default function BachelorOfferingsPage() {
                 </ul>
               </dd>
             </div>
-            <div className="bachelor-project-description">
-              <dt>Project description</dt>
-              <dd>{offeringDetails.project?.description || "Not provided"}</dd>
-            </div>
+
           </dl>
         )}
         {form && (

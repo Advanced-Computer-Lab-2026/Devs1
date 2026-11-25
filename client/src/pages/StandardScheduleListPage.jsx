@@ -185,6 +185,7 @@ export default function StandardScheduleListPage() {
     <AdvisingDirectoryLayout
       title="Standard Schedule Templates"
       filters={templateFilters}
+      onResetFilters={() => setFilters({ academicTerm: "", major: "", semester: "", publicationStatus: "" })}
       busy={loading}
       headerStudentCount={loading ? "Loading…" : `${templates.length} ${templates.length === 1 ? "template" : "templates"}`}
       filterAdjacentAction={(

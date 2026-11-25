@@ -1,4 +1,5 @@
 import ContentSkeleton from "../components/ContentSkeleton";
+import AdminFilterDateInput from "../components/AdminFilterDateInput";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -11,6 +12,7 @@ import DirectoryPagination from "../components/DirectoryPagination";
 import useDirectoryPagination from "../components/useDirectoryPagination";
 import { operationToast } from "../utils/operationToast";
 import "./coordinator.css";
+import "./directoryScrollbar.css";
 
 const columns = ["Student", "Action", "Version", "Staff member", "Date & time", "Reopening reason"];
 
@@ -144,11 +146,11 @@ export default function ScheduleActivityHistoryPage() {
       </div>
       <div>
         <label htmlFor="filter-from">From date</label>
-        <input id="filter-from" type="date" value={fromParam} onChange={(event) => updateParam("from", event.target.value)} />
+        <AdminFilterDateInput id="filter-from" label="From date" value={fromParam} onChange={(event) => updateParam("from", event.target.value)} />
       </div>
       <div>
         <label htmlFor="filter-to">To date</label>
-        <input id="filter-to" type="date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
+        <AdminFilterDateInput id="filter-to" label="To date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
       </div>
       <div className="directory-filter-actions">
         <button className="primary-button" type="submit">Search</button>
@@ -161,7 +163,8 @@ export default function ScheduleActivityHistoryPage() {
   const exportLabel = exporting ? "Exporting..." : "Export CSV";
 
   return (
-    <AdvisingDirectoryLayout title="Schedule Activity History" filters={filters} busy={loading}
+    <div className="schedule-history-directory">
+    <AdvisingDirectoryLayout title="Schedule Activity History" filters={filters} busy={loading} onResetFilters={handleResetAllFilters}
       headerStudentCount={activities ? `${activities.length} record${activities.length === 1 ? "" : "s"}` : null}
       filterAdjacentAction={
         <button className="page-back-button directory-export-button" type="button" onClick={handleExportCsv}
@@ -181,7 +184,7 @@ export default function ScheduleActivityHistoryPage() {
       ) : loadError ? null : activities.length === 0 ? (
         <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (
-        <div ref={tableScrollRef} className="advisor-plans-table-wrap" role="group" aria-label="Schedule activity history table" tabIndex={0}>
+        <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Schedule activity history table" tabIndex={0}>
           <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table">
             <thead>
               <tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr>
@@ -217,7 +220,8 @@ export default function ScheduleActivityHistoryPage() {
           </table>
         </div>
       )}
-      <DirectoryPagination pagination={paging} label="Schedule activity history pages" noun="records" loading={loading} />
+      <DirectoryPagination arrows pagination={paging} label="Schedule activity history pages" noun="records" loading={loading} />
     </AdvisingDirectoryLayout>
+    </div>
   );
 }

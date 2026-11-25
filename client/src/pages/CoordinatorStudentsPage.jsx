@@ -814,6 +814,7 @@ export default function CoordinatorStudentsPage() {
       <AdvisingDirectoryLayout
         title="Student Directory"
         filters={directoryFilters}
+        onResetFilters={() => setFilters((current) => Object.fromEntries(Object.keys(current).map((key) => [key, ""])))}
         busy={loading}
         headerStudentCount={studentCount}
         topContent={membershipPanel}

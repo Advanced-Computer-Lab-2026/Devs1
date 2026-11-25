@@ -528,6 +528,12 @@
 .schedule-history-refresh { margin-inline-start: 8px; }
 .schedule-history-refresh + .coordinator-filter-toggle { margin-inline-start: 8px; }
 .schedule-history-table { min-width: 820px; }
+.schedule-history-directory .advisor-plans-table-wrap {
+  border-radius: 14px;
+  background: linear-gradient(to bottom,
+    color-mix(in srgb, var(--ui-accent) 12%, var(--ui-panel-raised)) 0 var(--plan-row-height, 48px),
+    var(--ui-panel-raised) var(--plan-row-height, 48px) 100%);
+}
 .schedule-history-table .cell-secondary { display: block; }
 .schedule-history-reason { max-width: 320px; white-space: normal; overflow-wrap: anywhere; }
 .schedule-history-processed { background: rgba(86, 199, 160, .15); color: #2f9e7a; }

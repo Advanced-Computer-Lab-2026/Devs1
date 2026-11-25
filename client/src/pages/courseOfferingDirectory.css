@@ -29,6 +29,23 @@
   outline: none;
   box-shadow: none;
 }
+.offering-pagination .offering-page-size select.page-back-button {
+  appearance: auto;
+  color-scheme: light;
+  font: 700 12px "DM Sans", system-ui, sans-serif;
+  color: var(--ui-text);
+  background: var(--ui-panel);
+}
+.offering-pagination .offering-page-size select.page-back-button option {
+  font: 700 12px "DM Sans", system-ui, sans-serif;
+  color: var(--ui-text);
+  background: var(--ui-panel);
+}
+:root[data-theme] .offering-pagination .offering-page-size select.page-back-button:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--ui-accent);
+}
 .offering-page-controls { margin-inline-start: auto; }
 .offering-pagination .page-back-button {
   box-sizing: border-box;
@@ -42,7 +59,7 @@
 .offering-pagination .page-back-button:focus-visible { transform: none; }
 .offering-page-controls button:not(:disabled) { cursor: pointer; }
 .offering-page-controls button:disabled { opacity: .45; cursor: not-allowed; }
-.course-offering-directory .offering-page-controls .page-back-button {
+:is(.course-offering-directory, .academic-terms-page, .bachelor-catalogue-page, .schedule-history-directory) .offering-page-controls .page-back-button {
   width: 38px;
   min-width: 38px;
   height: 38px;
@@ -51,9 +68,9 @@
   color: var(--ui-accent);
   box-shadow: none;
 }
-.course-offering-directory .offering-page-controls .page-back-button:hover { box-shadow: none; }
-.course-offering-directory .offering-page-controls .page-back-button::before { content: none; box-shadow: none; }
-.course-offering-directory .offering-page-controls .page-back-button svg { stroke-width: 2.6; }
+:is(.course-offering-directory, .academic-terms-page, .bachelor-catalogue-page, .schedule-history-directory) .offering-page-controls .page-back-button:hover { box-shadow: none; }
+:is(.course-offering-directory, .academic-terms-page, .bachelor-catalogue-page, .schedule-history-directory) .offering-page-controls .page-back-button::before { content: none; box-shadow: none; }
+:is(.course-offering-directory, .academic-terms-page, .bachelor-catalogue-page, .schedule-history-directory) .offering-page-controls .page-back-button svg { stroke-width: 2.6; }
 @media (max-width: 680px) {
   .offering-page-controls { justify-content: space-between; width: 100%; margin-inline-start: 0; }
 }

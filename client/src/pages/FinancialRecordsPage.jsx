@@ -1,11 +1,12 @@
 import ContentSkeleton from "../components/ContentSkeleton";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { listFinancialRecords, downloadFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import DirectoryPagination from "../components/DirectoryPagination";
+import DatePicker from "../components/DatePicker";
 import { termLabel } from "./advisingFormat";
 import "./financialRecords.css";
 import "./directoryScrollbar.css";
@@ -18,27 +19,72 @@ const dateTime = (value) => value ? new Date(value).toLocaleString("en-GB", {
   timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short", hour12: true,
 }) : "Unavailable";
 const inputNames = ["search", "dateFrom", "dateTo", "settlementOption", "status"];
+const filterNames = inputNames.filter((name) => name !== "search");
+
+function FinancialHeaderSearch({ value, onSearch }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState({ applied: value, text: value });
+  const text = draft.applied === value ? draft.text : value;
+  const inputRef = useRef(null);
+  const buttonRef = useRef(null);
+  const timerRef = useRef(null);
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  return <div className={`financial-header-search${open ? " is-open" : ""}`}>
+    <div className="financial-header-search-field" inert={!open}>
+      <input ref={inputRef} id="financial-header-search" type="search" maxLength={160}
+        aria-label="Search financial records" placeholder="Student ID or reference…" value={text}
+        onChange={(event) => {
+          const next = event.target.value;
+          setDraft({ applied: value, text: next });
+          window.clearTimeout(timerRef.current);
+          timerRef.current = window.setTimeout(() => onSearch(next.trim()), 300);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
+        }} />
+    </div>
+    <button ref={buttonRef} type="button" className="financial-search-toggle" data-active={Boolean(text.trim())}
+      aria-label={open ? "Close search" : "Search financial records"} title={open ? "Close search" : "Search financial records"}
+      aria-expanded={open} aria-controls="financial-header-search" onClick={() => {
+        setOpen(!open);
+        if (!open) window.requestAnimationFrame(() => inputRef.current?.focus());
+      }}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+    </button>
+  </div>;
+}
 
 function FinancialFilters({ params, onApply }) {
-  const [values, setValues] = useState(() => Object.fromEntries(inputNames.map((key) => [key, params.get(key) || ""])));
+  const appliedValues = Object.fromEntries(filterNames.map((key) => [key, params.get(key) || ""]));
+  const filterKey = JSON.stringify(appliedValues);
+  const [draft, setDraft] = useState(() => ({ filterKey, values: appliedValues }));
+  const values = draft.filterKey === filterKey ? draft.values : appliedValues;
   const [error, setError] = useState("");
-  const change = (event) => setValues((current) => ({ ...current, [event.target.name]: event.target.value }));
-  return <form className="directory-record-filters financial-record-filters" aria-label="Financial record search and filters" onSubmit={(event) => {
-    event.preventDefault();
-    if (values.dateFrom && values.dateTo && values.dateFrom > values.dateTo) {
+  const timerRef = useRef(null);
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+  const apply = (next) => {
+    if (next.dateFrom && next.dateTo && next.dateFrom > next.dateTo) {
       setError("The start date must not be after the end date."); return;
     }
     setError("");
-    onApply(Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value)));
+    onApply(Object.fromEntries(Object.entries(next).map(([key, value]) => [key, value.trim()]).filter(([, value]) => value)));
+  };
+  const change = (event) => {
+    const next = { ...values, [event.target.name]: event.target.value };
+    setDraft({ filterKey, values: next });
+    window.clearTimeout(timerRef.current);
+    if (event.target.name === "search") timerRef.current = window.setTimeout(() => apply(next), 300);
+    else apply(next);
+  };
+  return <form className="directory-record-filters financial-record-filters" aria-label="Financial record search and filters" onSubmit={(event) => {
+    event.preventDefault();
+    window.clearTimeout(timerRef.current);
+    apply(values);
   }}>
-    <div className="financial-search-field"><label htmlFor="financial-search">Search financial records</label>
-      <input id="financial-search" name="search" type="search" value={values.search} onChange={change} maxLength={160}
-        placeholder="Student ID, request ID, transaction or deferred-charge reference" />
-      <p className="financial-help">Search matches student IDs and references, or a complete request ID.</p></div>
-    <div><label htmlFor="financial-date-from">From date (Cairo)</label>
-      <input id="financial-date-from" name="dateFrom" type="date" value={values.dateFrom} onChange={change} /></div>
-    <div><label htmlFor="financial-date-to">To date (Cairo)</label>
-      <input id="financial-date-to" name="dateTo" type="date" value={values.dateTo} onChange={change} /></div>
+    <div><label htmlFor="financial-date-from">From date</label>
+      <DatePicker id="financial-date-from" name="dateFrom" label="From date" value={values.dateFrom} onChange={change} /></div>
+    <div><label htmlFor="financial-date-to">To date</label>
+      <DatePicker id="financial-date-to" name="dateTo" label="To date" value={values.dateTo} onChange={change} /></div>
     <div><label htmlFor="financial-option">Settlement option</label>
       <select id="financial-option" name="settlementOption" value={values.settlementOption} onChange={change}>
         <option value="">All settlement options</option>{OPTIONS.map((value) => <option key={value} value={value}>{label(value)}</option>)}
@@ -48,10 +94,6 @@ function FinancialFilters({ params, onApply }) {
         <option value="">All statuses</option>{STATUSES.map((value) => <option key={value} value={value}>{label(value)}</option>)}
       </select></div>
     {error ? <p className="financial-inline-error" role="alert">{error}</p> : null}
-    <div className="directory-filter-actions"><button className="primary-button" type="submit">Search & filter</button>
-      <button className="secondary-button" type="button" onClick={() => {
-        setValues(Object.fromEntries(inputNames.map((name) => [name, ""]))); setError(""); onApply({});
-      }}>Reset</button></div>
   </form>;
 }
 
@@ -61,6 +103,7 @@ function LoadError({ message, retry }) {
 }
 
 function FinancialRecordsList() {
+  const [filterResetKey, setFilterResetKey] = useState(0);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [attempt, setAttempt] = useState(0);
@@ -109,17 +152,33 @@ function FinancialRecordsList() {
       });
     } finally { exportRef.current = false; setExporting(false); }
   };
-  const recordCount = data ? `${data.total} record${data.total === 1 ? "" : "s"}` : null;
   const filters = (
-    <FinancialFilters key={query} params={params} onApply={(values) => {
-      const next = { ...values, pageSize: String(pageSize) };
+    <FinancialFilters key={filterResetKey} params={params} onApply={(values) => {
+      const next = { ...values, ...(params.get("search") ? { search: params.get("search") } : {}), pageSize: String(pageSize) };
       setParams(next); if (new URLSearchParams(next).toString() === query) setAttempt((current) => current + 1);
     }} />
   );
 
   return (
     <AdvisingDirectoryLayout title="Extra-hours Financial Records" filters={filters} busy={loading}
-      headerStudentCount={recordCount}
+      onResetFilters={() => {
+        setParams((current) => {
+          const next = new URLSearchParams(current);
+          filterNames.forEach((name) => next.delete(name));
+          next.delete("page");
+          return next;
+        });
+        setFilterResetKey((key) => key + 1);
+      }}
+      headerSearch={<FinancialHeaderSearch value={params.get("search") || ""} onSearch={(search) => {
+        setParams((current) => {
+          const next = new URLSearchParams(current);
+          if (search) next.set("search", search); else next.delete("search");
+          next.delete("page");
+          return next;
+        });
+        tableScrollRef.current?.scrollTo({ top: 0 });
+      }} />}
       filterAdjacentAction={data && (
         <button className="page-back-button directory-export-button" type="button" onClick={exportFilteredRecords} disabled={exporting}
           aria-label={exporting ? "Exporting..." : "Export CSV"} title={exporting ? "Exporting..." : "Export CSV"}>
@@ -188,10 +247,16 @@ function FinancialTag({ value }) {
 }
 
 function Field({ name, children }) {
-  return <div><dt>{name}</dt><dd>{children ?? "Unavailable"}</dd></div>;
+  const emphasis = ["Amount", "Request total"].includes(name) ? "amount"
+    : name === "Student" ? "student"
+      : /ID|reference|Recorded by|Created|updated|date/i.test(name) ? "secondary" : "normal";
+  return <div data-emphasis={emphasis}><dt>{name}</dt><dd>{children ?? "Unavailable"}</dd></div>;
 }
 
 function FinancialRecordDetails({ recordId }) {
+  const [adjustmentOpen, setAdjustmentOpen] = useState(false);
+  const [showReasonError, setShowReasonError] = useState(false);
+  const adjustmentDialogRef = useRef(null);
   const [params] = useSearchParams();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
@@ -209,10 +274,28 @@ function FinancialRecordDetails({ recordId }) {
   }, [recordId, key]);
   const loading = result?.key !== key;
   const record = !loading ? result?.data : null;
+  const adjustmentAvailable = Boolean(record?.availableActions?.length);
+  useLayoutEffect(() => {
+    if (!adjustmentOpen || !adjustmentAvailable) return undefined;
+    const dialog = adjustmentDialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [adjustmentOpen, adjustmentAvailable]);
   const suffix = params.toString() ? `?${params}` : "";
   const handleAdjustment = async (event) => {
     event.preventDefault();
-    if (savingRef.current || !reason.trim() || !record?.availableActions?.length) return;
+    if (savingRef.current || !record?.availableActions?.length) return;
+    if (!reason.trim()) {
+      setShowReasonError(true);
+      const field = event.currentTarget.querySelector("textarea");
+      field.focus();
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        field.getAnimations().forEach((animation) => animation.cancel());
+        field.animate([0, -5, 5, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+          { duration: 360, easing: "ease-in-out" });
+      }
+      return;
+    }
     savingRef.current = true; setSaving(true); setFeedback(null);
     try {
       const action = record.availableActions.includes("REFUND") ? refundFinancialRecord : cancelDeferredCharge;
@@ -221,59 +304,93 @@ function FinancialRecordDetails({ recordId }) {
         description: response.data.message,
       });
       setReason("");
+      setAdjustmentOpen(false);
       setAttempt((current) => current + 1);
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to complete this action."), success: false });
-      if (error.response?.status === 409) setAttempt((current) => current + 1);
+      if (error.response?.status === 409) {
+        setAdjustmentOpen(false);
+        setAttempt((current) => current + 1);
+      }
     } finally { savingRef.current = false; setSaving(false); }
   };
-  return <AdvisingDirectoryLayout title="Financial record details" busy={loading}
-    backTo={`/financial-records${suffix}`} backLabel="Back to results"
-    headerStudentCount={record ? <FinancialTag value={record.status} /> : null}>
+  return <main className="financial-details-workspace advisor-directory-page" aria-label="Financial record details">
+    {!record && <nav className="financial-details-navigation" aria-label="Financial record navigation">
+      <Link className="page-back-button" to={`/financial-records${suffix}`}><span aria-hidden="true">←</span>Back to results</Link>
+    </nav>}
     {loading ? <ContentSkeleton variant="details" fields={8} refreshing={Boolean(record)} label="Loading financial record..." /> : null}
     {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
-    {feedback ? <p className="financial-action-feedback" role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
+    {feedback && !adjustmentOpen ? <p className="financial-action-feedback" role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
     {record ? <>
-      <section className="financial-record-overview" aria-label="Record summary">
-        <div><span className="financial-summary-label">Amount</span><strong className="financial-summary-amount">{money(record.amount)}</strong></div>
-        <div><span className="financial-summary-label">Record type</span><FinancialTag value={record.recordType} /></div>
-        <div><span className="financial-summary-label">Settlement option</span><FinancialTag value={record.settlementOption} /></div>
-        <div><span className="financial-summary-label">Student</span><strong>{record.student?.fullName || "Unavailable"}</strong><span className="financial-summary-student-id">{record.student?.studentId}</span></div>
-      </section>
-      {record.availableActions?.length ? <form className="admin-panel financial-adjustment-form" onSubmit={handleAdjustment}>
-        <h2 className="panel-title">{record.availableActions.includes("REFUND") ? "Refund paid charge" : "Cancel unpaid deferred charge"}</h2>
-        <p>{record.availableActions.includes("REFUND")
+      {adjustmentAvailable && adjustmentOpen ? <dialog ref={adjustmentDialogRef} className="financial-adjustment-dialog"
+        aria-labelledby="financial-adjustment-title" aria-describedby="financial-adjustment-description"
+        onCancel={(event) => { event.preventDefault(); if (!savingRef.current) setAdjustmentOpen(false); }}>
+        <button type="button" className="financial-adjustment-close" aria-label="Close" disabled={saving}
+          onClick={() => setAdjustmentOpen(false)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+        <form className="financial-adjustment-form" onSubmit={handleAdjustment} noValidate>
+        <h2 className="panel-title" id="financial-adjustment-title">{record.availableActions.includes("REFUND") ? "Refund paid charge" : "Cancel unpaid deferred charge"}</h2>
+        <p id="financial-adjustment-description">{record.availableActions.includes("REFUND")
           ? `${money(record.amount)} will be credited to the student's wallet. The related extra hours and unapplied course additions will be revoked.`
           : `${money(record.amount)} will be removed from the next installment. The wallet stays unchanged. The related extra hours and unapplied course additions will be revoked.`}</p>
-        <label htmlFor="financial-adjustment-reason">Reason (required)</label>
-        <textarea id="financial-adjustment-reason" value={reason} onChange={(event) => setReason(event.target.value)} required maxLength={2000} rows={3} disabled={saving} />
-        <button type="submit" className="primary-button" disabled={saving || !reason.trim()}>
+        <label htmlFor="financial-adjustment-reason">Reason</label>
+        <textarea id="financial-adjustment-reason" value={reason} onChange={(event) => setReason(event.target.value)}
+          aria-invalid={showReasonError && !reason.trim() || undefined}
+          onPointerDown={(event) => {
+            const field = event.currentTarget;
+            const fixedHeight = adjustmentDialogRef.current.scrollHeight - field.getBoundingClientRect().height;
+            field.style.maxHeight = `${Math.max(100, Math.min(180, window.innerHeight * .9 - fixedHeight - 4))}px`;
+          }} required maxLength={2000} rows={3} disabled={saving} />
+        {feedback ? <p className="financial-action-feedback" role="alert">{feedback.text}</p> : null}
+        <button type="submit" className="primary-button" disabled={saving} aria-disabled={saving || !reason.trim()}>
           {saving ? "Processing..." : record.availableActions.includes("REFUND") ? "Refund to wallet" : "Cancel deferred charge"}
         </button>
-      </form> : null}
-      <section className="admin-panel"><h2 className="panel-title">Financial record</h2>
+      </form></dialog> : null}
+      <div className="financial-record-sections">
+      <section className="admin-panel financial-main-panel advisor-plan-block">
+        <header className="advisor-plan-block-heading">
+          <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
+            <Link className="page-back-button" to={`/financial-records${suffix}`}><span aria-hidden="true">←</span>Back to results</Link>
+          </div></div>
+          <h2 className="panel-title">Financial record</h2>
+        </header>
+        <div className="financial-panel-body">
         <dl className="financial-details-grid">
-          <Field name="Record ID">{record.id}</Field><Field name="Record type">{label(record.recordType)}</Field>
-          <Field name="Amount">{money(record.amount)}</Field><Field name="Settlement option">{label(record.settlementOption)}</Field>
-          <Field name="Status"><FinancialTag value={record.status} /></Field><Field name="Relevant date (Cairo)">{dateTime(record.relevantDate)}</Field>
+          <Field name="Amount">{money(record.amount)}</Field><Field name="Record type">{label(record.recordType)}</Field>
+          <Field name="Settlement option">{label(record.settlementOption)}</Field><Field name="Record ID">{record.id}</Field>
+          <Field name="Status"><FinancialTag value={record.status} /></Field><Field name="Relevant date">{dateTime(record.relevantDate)}</Field>
           <Field name="Transaction reference">{record.transactionReference}</Field><Field name="Deferred-charge reference">{record.deferredChargeReference}</Field>
-          <Field name="Created (Cairo)">{dateTime(record.createdAt)}</Field><Field name="Last updated (Cairo)">{dateTime(record.updatedAt)}</Field>
+          <Field name="Created">{dateTime(record.createdAt)}</Field><Field name="Last updated">{dateTime(record.updatedAt)}</Field>
           <Field name="Recorded by">{record.createdBy}</Field><Field name="Reversal reason">{record.reversalReason}</Field>
           {record.reversedFrom ? <Field name="Original financial record">
             <Link to={`/financial-records/${record.reversedFrom.id}${suffix}`}>{record.reversedFrom.id}</Link>
           </Field> : null}
         </dl>
+        </div>
       </section>
-      {record.adjustments?.length ? <section className="admin-panel"><h2 className="panel-title">Adjustment history</h2>
+      {record.adjustments?.length ? <section className="admin-panel financial-adjustment-history"><h2 className="panel-title">Adjustment history</h2>
         {record.adjustments.map((entry) => <div className="financial-adjustment-entry" key={entry.id}>
           <Link to={`/financial-records/${entry.id}${suffix}`}>{label(entry.recordType)} · {money(entry.amount)} · {label(entry.status)}</Link>
           <p>{dateTime(entry.date)} · {entry.createdBy || "Unavailable"}</p><p>{entry.reason || "No reason recorded"}</p>
         </div>)}
       </section> : null}
-      <section className="admin-panel"><h2 className="panel-title">Student and extra-hours request</h2>
-        <dl className="financial-details-grid">
+      <section className="admin-panel financial-main-panel financial-student-panel advisor-plan-block">
+        <header className="advisor-plan-block-heading">
+          <h2 className="panel-title">Student and extra-hours request</h2>
+          {adjustmentAvailable && <div className="advisor-plans-home-slot coordinator-filter-slot"><div className="advisor-plans-home-cutout coordinator-filter-cutout">
+            <button type="button" className="page-back-button financial-adjustment-open" aria-haspopup="dialog"
+              onClick={() => { setFeedback(null); setShowReasonError(false); setAdjustmentOpen(true); }}>
+              {record.availableActions.includes("REFUND") ? "Refund paid charge" : "Cancel unpaid deferred charge"}
+            </button>
+          </div></div>}
+        </header>
+        <div className="financial-panel-body">
+        <dl className="financial-student-strip">
           <Field name="Student">{record.student?.fullName}</Field><Field name="Student ID">{record.student?.studentId}</Field>
           <Field name="Student email">{record.student?.email}</Field><Field name="Major">{record.student?.major}</Field>
+        </dl>
+        <dl className="financial-details-grid">
           <Field name="Request ID">{record.requestId}</Field><Field name="Academic term">{termLabel(record.academicTerm) || null}</Field>
           {record.request ? <>
             <Field name="Request status">{label(record.request.requestStatus)}</Field><Field name="Coordinator decision">{label(record.request.decisionStatus)}</Field>
@@ -283,14 +400,17 @@ function FinancialRecordDetails({ recordId }) {
         </dl>
         {!record.request ? <p className="admin-hint">Related request details are unavailable.</p> : <div className="financial-table-scroll">
           <table className="advisor-plans-table advising-table"><caption>Requested courses and itemized cost</caption>
+            <colgroup><col className="financial-course-column" /><col className="financial-hours-column" /><col className="financial-price-column" /><col className="financial-subtotal-column" /></colgroup>
             <thead><tr>{["Course", "Hours", "Price per hour", "Subtotal"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
             <tbody>{record.request.items.map((item, index) => <tr key={`${item.code}-${index}`}>
               <td>{item.code} · {item.name}</td><td>{item.requestedHours}</td><td>{money(item.pricePerHour)}</td><td>{money(item.subtotal)}</td>
             </tr>)}</tbody>
           </table></div>}
+        </div>
       </section>
+      </div>
     </> : null}
-  </AdvisingDirectoryLayout>;
+  </main>;
 }
 
 export default function FinancialRecordsPage() {

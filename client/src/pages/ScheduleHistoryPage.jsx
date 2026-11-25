@@ -15,6 +15,7 @@ export default function ScheduleHistoryPage() {
   const [state, setState] = useState(null);
   const [reload, setReload] = useState(0);
   const [filters, setFilters] = useState({});
+  const [filterResetKey, setFilterResetKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,8 +39,10 @@ export default function ScheduleHistoryPage() {
   const refresh = () => setReload((value) => value + 1);
 
   return (
+    <div className="schedule-history-directory">
     <AdvisingDirectoryLayout title="Schedule history" busy={loading} headerStudentCount={countLabel}
-      filters={<ScheduleHistoryFilters onApply={setFilters} />} filterAdjacentAction={(
+      onResetFilters={() => { setFilters({}); setFilterResetKey((key) => key + 1); }}
+      filters={<ScheduleHistoryFilters key={filterResetKey} onApply={setFilters} />} filterAdjacentAction={(
         <button type="button" className="page-back-button coordinator-filter-toggle schedule-history-refresh" aria-label={refreshLabel}
           title={refreshLabel} onClick={refresh} disabled={loading}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -57,7 +60,8 @@ export default function ScheduleHistoryPage() {
         </div>
       ) : null}
       {current?.data && <ScheduleHistoryTable entries={paging.visibleRows} scrollRef={tableScrollRef} emptyText={emptyText} directoryLayout />}
-      <DirectoryPagination pagination={paging} label="Schedule history pages" noun="actions" loading={loading} />
+      <DirectoryPagination arrows pagination={paging} label="Schedule history pages" noun="actions" loading={loading} />
     </AdvisingDirectoryLayout>
+    </div>
   );
 }

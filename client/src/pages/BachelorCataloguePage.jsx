@@ -10,6 +10,9 @@ import {
   updateBachelorProject,
 } from "../api/bachelorApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import DirectoryPagination from "../components/DirectoryPagination";
+import useDirectoryPagination from "../components/useDirectoryPagination";
+import "./directoryScrollbar.css";
 import { BachelorMajorFilter, ProjectMajorTags } from "./BachelorMajors";
 import ConfirmDialog from "./ConfirmDialog";
 import { MAJOR_LABELS } from "./advisingFormat";
@@ -33,6 +36,8 @@ export default function BachelorCataloguePage() {
   const [selectedMajors, setSelectedMajors] = useState([]);
   const major = selectedMajors.length === 1 ? selectedMajors[0] : "";
   const [state, setState] = useState({ loading: true, projects: [], message: "" });
+  const tableScrollRef = useRef(null);
+  const paging = useDirectoryPagination(state.projects, JSON.stringify([search, selectedMajors]), () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const [reload, setReload] = useState(0);
   const [form, setForm] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -154,11 +159,12 @@ export default function BachelorCataloguePage() {
   );
 
   return (
-    <div className="bachelor-catalogue-page directory-body-scroll">
+    <div className="bachelor-catalogue-page">
       <AdvisingDirectoryLayout
         title="Bachelor Projects"
         busy={state.loading}
         filters={filters}
+        onResetFilters={() => { setSearch(""); setSelectedMajors([]); }}
         headerStudentCount={state.loading ? "Loading…" : `${state.projects.length} ${state.projects.length === 1 ? "project" : "projects"}`}
         filterAdjacentAction={
           <>
@@ -184,7 +190,7 @@ export default function BachelorCataloguePage() {
           <p className="admin-hint">No bachelor projects match.</p>
         )}
         {state.projects.length > 0 && (
-          <div className="advisor-plans-table-wrap" role="group" aria-label="Bachelor projects table" tabIndex={0}>
+          <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Bachelor projects table" tabIndex={0}>
             <table className="advisor-plans-table advisor-directory-table advising-table bachelor-projects-table"
               aria-labelledby="advisor-directory-heading">
               <thead>
@@ -197,7 +203,7 @@ export default function BachelorCataloguePage() {
                 </tr>
               </thead>
               <tbody>
-                {state.projects.map((project) => (
+                {paging.visibleRows.map((project) => (
                   <tr key={project.id} className="bachelor-project-row" title="View details" onClick={(event) => {
                     if (!event.target.closest("button")) setProjectDetails(project);
                   }}>
@@ -227,10 +233,12 @@ export default function BachelorCataloguePage() {
                     </td>
                   </tr>
                 ))}
+                <tr className="advisor-plans-grid-fill" aria-hidden="true"><td /><td /><td /><td /><td /></tr>
               </tbody>
             </table>
           </div>
         )}
+        <DirectoryPagination arrows label="Bachelor project pages" noun="projects" pagination={paging} />
       </AdvisingDirectoryLayout>
       <dialog
         ref={projectDialogRef}
