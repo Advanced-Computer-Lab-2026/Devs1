@@ -88,6 +88,24 @@ const markNotificationAsRead = async (userId, notificationId) => {
   return (await enrichSwapNotifications([notification], userId))[0];
 };
 
+const markAllNotificationsAsRead = async (userId) => {
+  const now = new Date();
+  const result = await Notification.updateMany(
+    {
+      recipient: userId,
+      channels: "IN_APP",
+      isRead: false,
+    },
+    {
+      $set: {
+        isRead: true,
+        readAt: now,
+      },
+    }
+  );
+  return { updatedCount: result.modifiedCount || 0, readAt: now };
+};
+
 const createNotification = async ({
   recipient,
   type,
@@ -823,6 +841,7 @@ const notifyStudentOnExitExamDecision = async ({
 module.exports = {
   getMyNotifications,
   markNotificationAsRead,
+  markAllNotificationsAsRead,
   createNotification,
   notifyAffectedUsers,
   notifyRequestAdvisor,
