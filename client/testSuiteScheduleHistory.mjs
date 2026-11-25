@@ -113,10 +113,11 @@ try {
     assert.equal(await page.getByRole("button", { name: /process schedule|reopen schedule/i }).count(), 0, "history offers no schedule mutations");
   });
 
-  await check("refresh reloads the history; empty history explains itself", async () => {
+  await check("opening the page again reloads the history; empty history explains itself", async () => {
     const before = globalCalls;
     mode = "empty";
-    await page.getByRole("button", { name: "Refresh schedule activity history" }).click();
+    assert.equal(await page.getByRole("button", { name: /refresh/i }).count(), 0, "the page has no Refresh button");
+    await page.reload();
     await globalTable.getByText("No schedule activity records match your search and filters.").waitFor();
     assert.ok(globalCalls > before);
     mode = "ok";

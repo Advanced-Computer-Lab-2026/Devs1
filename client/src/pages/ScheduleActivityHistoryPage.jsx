@@ -170,9 +170,6 @@ export default function ScheduleActivityHistoryPage() {
     <AdvisingDirectoryLayout title="Schedule Activity History" filters={filters} busy={loading}
       headerStudentCount={activities ? `${activities.length} record${activities.length === 1 ? "" : "s"}` : null}
       filterAdjacentAction={
-        <>
-        <button className="page-back-button" type="button" aria-label="Refresh schedule activity history" title="Refresh" disabled={loading}
-          onClick={() => setReload((value) => value + 1)}>Refresh</button>
         <button className="page-back-button directory-export-button" type="button" onClick={handleExportCsv}
           disabled={exporting || loading || Boolean(loadError) || !activities} aria-label={exportLabel} title="Export all filtered results as CSV">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -181,7 +178,6 @@ export default function ScheduleActivityHistoryPage() {
           </svg>
           <span className="directory-export-label">{exportLabel}</span>
         </button>
-        </>
       }
     >
       {loadError ? <div className="admin-panel" role="alert"><p className="eligible-courses-error">{loadError}</p>
