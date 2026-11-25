@@ -1,3 +1,4 @@
+import DirectoryPagination from "../components/DirectoryPagination";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -69,7 +70,7 @@ function FinancialRecordsList() {
   const key = `${query}:${attempt}`;
   useEffect(() => {
     let cancelled = false;
-    listFinancialRecords(Object.fromEntries(new URLSearchParams(query)))
+    listFinancialRecords({ pageSize: 10, ...Object.fromEntries(new URLSearchParams(query)) })
       .then((response) => { if (!cancelled) setResult({ key, data: response.data }); })
       .catch((error) => { if (!cancelled) setResult({ key, error: getApiErrorMessage(error, "Unable to load financial records.") }); });
     return () => { cancelled = true; };
@@ -103,7 +104,8 @@ function FinancialRecordsList() {
   const recordCount = data ? `${data.total} record${data.total === 1 ? "" : "s"}` : null;
   const filters = (
     <FinancialFilters key={query} params={params} onApply={(values) => {
-      setParams(values); if (new URLSearchParams(values).toString() === query) setAttempt((current) => current + 1);
+      const next = { ...values, ...(params.has("pageSize") ? { pageSize: params.get("pageSize") } : {}) };
+      setParams(next); if (new URLSearchParams(next).toString() === query) setAttempt((current) => current + 1);
     }} />
   );
 
@@ -146,12 +148,11 @@ function FinancialRecordsList() {
             </tbody>
           </table>
         </div> : <p className="admin-hint">{data.total ? "No financial records on this page." : "No financial records match your search and filters."}</p>}
-        <div className="financial-pagination" aria-label="Results pagination">
-          {data.page > 1 ? <button className="secondary-button" type="button" onClick={() => pageTo(1)}>First page</button> : null}
-          <button className="secondary-button" type="button" disabled={data.page <= 1} onClick={() => pageTo(data.page - 1)}>Previous</button>
-          <span>Page {data.page} of {Math.max(1, data.totalPages)}</span>
-          <button className="secondary-button" type="button" disabled={data.page >= data.totalPages} onClick={() => pageTo(data.page + 1)}>Next</button>
-        </div>
+        <DirectoryPagination label="Results pagination" noun="records" firstPage pagination={{
+          page: data.page, pageSize: data.pageSize, totalPages: Math.max(1, data.totalPages),
+          firstIndex: (data.page - 1) * data.pageSize, total: data.total, pageTo,
+          changePageSize: (size) => { const next = new URLSearchParams(params); next.set("pageSize", String(size)); next.set("page", "1"); setParams(next); },
+        }} />
       </> : null}
     </AdvisingDirectoryLayout>
   );

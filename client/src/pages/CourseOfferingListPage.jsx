@@ -1,3 +1,4 @@
+import DirectoryPagination from "../components/DirectoryPagination";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -444,24 +445,7 @@ export default function CourseOfferingListPage() {
         </div>
       ) : null}
       {offerings.length > 0 ? (
-        <nav className="offering-pagination" aria-label="Course offering pages">
-          <label className="offering-page-size">Rows per page
-            <select className="page-back-button" value={pageSize} onChange={(event) => {
-              setPageSize(Number(event.target.value));
-              pageTo(1);
-            }}>
-              {[10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
-          </label>
-          <span className="offering-page-range" role="status">
-            {firstIndex + 1}–{Math.min(firstIndex + pageSize, offerings.length)} of {offerings.length} offerings
-          </span>
-          <div className="offering-page-controls">
-            <button className="page-back-button" type="button" disabled={page === 1} onClick={() => pageTo(page - 1)}>Previous</button>
-            <span>Page {page} of {totalPages}</span>
-            <button className="page-back-button" type="button" disabled={page === totalPages} onClick={() => pageTo(page + 1)}>Next</button>
-          </div>
-        </nav>
+        <DirectoryPagination pagination={{ page, pageSize, totalPages, firstIndex, total: offerings.length, pageTo, changePageSize: (size) => { setPageSize(size); pageTo(1); } }} label="Course offering pages" noun="offerings" />
       ) : null}
     </AdvisingDirectoryLayout>
     </div>

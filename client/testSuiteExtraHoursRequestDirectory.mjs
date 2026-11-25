@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkPaginationLayout } from "./paginationLayoutChecks.mjs";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 
@@ -132,6 +133,11 @@ try {
   assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight));
   await scroll.evaluate((element) => { element.scrollTop = 0; });
   console.log("PASS pagination, row counts, table-only scrolling and sticky header");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await checkPaginationLayout(page, page.locator(".offering-pagination"));
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   if (process.argv.includes("--screenshots")) await page.screenshot({ path: "../.tmp-extra-hours-table.png" });
 
   await open(0);

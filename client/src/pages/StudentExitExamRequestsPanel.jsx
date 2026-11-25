@@ -1,3 +1,4 @@
+import DirectoryPagination from "../components/DirectoryPagination";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getMyExitExamRequests } from "../api/exitExamRequestApi";
@@ -5,7 +6,6 @@ import { getApiErrorMessage } from "../api/authApi";
 import { formatDateTime } from "./advisingFormat";
 import "./exitExamRequests.css";
 
-const PAGE_SIZE = 10;
 const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" };
 const validDate = (value) => value === null || (typeof value === "string" && Number.isFinite(new Date(value).getTime()));
 const validRequest = (request) => request && typeof request.id === "string" &&
@@ -13,13 +13,13 @@ const validRequest = (request) => request && typeof request.id === "string" &&
   typeof request.responseNote === "string" && validDate(request.submittedAt) && validDate(request.decidedAt) &&
   (request.course === null || (request.course && typeof request.course.id === "string" &&
     typeof request.course.code === "string" && typeof request.course.name === "string"));
-const validPage = (data, page) => Array.isArray(data?.requests) && data.requests.length <= PAGE_SIZE &&
-  data.requests.every(validRequest) && data.pagination?.page === page && data.pagination.limit === PAGE_SIZE &&
+const validPage = (data, page, pageSize) => Array.isArray(data?.requests) && data.requests.length <= pageSize &&
+  data.requests.every(validRequest) && data.pagination?.page === page && data.pagination.limit === pageSize &&
   Number.isSafeInteger(data.pagination.total) && data.pagination.total >= 0 &&
-  data.pagination.totalPages === Math.ceil(data.pagination.total / PAGE_SIZE) &&
+  data.pagination.totalPages === Math.ceil(data.pagination.total / pageSize) &&
   // Requirement 115: inconsistent pages must not hide submitted requests or
   // display duplicate records after concurrent changes.
-  data.requests.length === Math.min(PAGE_SIZE, Math.max(0, data.pagination.total - (page - 1) * PAGE_SIZE)) &&
+  data.requests.length === Math.min(pageSize, Math.max(0, data.pagination.total - (page - 1) * pageSize)) &&
   new Set(data.requests.map((request) => request.id)).size === data.requests.length;
 
 const responseLabel = (request) => request.responseNote.trim() ? request.responseNote : (request.status === "PENDING"
@@ -29,6 +29,7 @@ const decisionDate = (request) => request.decidedAt ? formatDateTime(request.dec
 
 export default function StudentExitExamRequestsPanel({ refreshVersion, onLoadingChange, headerTrailing }) {
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState(null);
   const scrollRef = useRef(null);
@@ -36,28 +37,28 @@ export default function StudentExitExamRequestsPanel({ refreshVersion, onLoading
   useEffect(() => {
     let cancelled = false;
     const invalidResponse = new Error("Invalid exit-exam request response.");
-    getMyExitExamRequests(page, PAGE_SIZE)
+    getMyExitExamRequests(page, pageSize)
       .then((response) => {
         if (cancelled) return;
-        if (!validPage(response.data, page)) throw invalidResponse;
+        if (!validPage(response.data, page, pageSize)) throw invalidResponse;
         const lastPage = Math.max(1, response.data.pagination.totalPages);
         if (page > lastPage) {
           setAttempt((value) => value + 1);
           setPage(lastPage);
           return;
         }
-        setView({ page, attempt, refreshVersion, data: response.data, message: "" });
+        setView({ page, pageSize, attempt, refreshVersion, data: response.data, message: "" });
       })
       .catch((error) => {
         const fallback = "Unable to load your exit-exam requests.";
         const message = error === invalidResponse ? fallback : getApiErrorMessage(error, fallback);
-        if (!cancelled) setView({ page, attempt, refreshVersion, data: null,
+        if (!cancelled) setView({ page, pageSize, attempt, refreshVersion, data: null,
           message: typeof message === "string" ? message : fallback });
       });
     return () => { cancelled = true; };
-  }, [page, attempt, refreshVersion]);
+  }, [page, pageSize, attempt, refreshVersion]);
 
-  const current = view?.page === page && view.attempt === attempt && view.refreshVersion === refreshVersion ? view : null;
+  const current = view?.page === page && view.pageSize === pageSize && view.attempt === attempt && view.refreshVersion === refreshVersion ? view : null;
   const loading = !current;
   useEffect(() => { onLoadingChange(loading); }, [loading, onLoadingChange]);
   const data = current?.data;
@@ -87,11 +88,11 @@ export default function StudentExitExamRequestsPanel({ refreshVersion, onLoading
           <section className="student-exit-exam-response" aria-label="Coordinator response"><h4>Coordinator response</h4><p>{responseLabel(request)}</p></section>
         </article>)}
       </div>
-      {pagination?.totalPages > 1 && <nav className="student-academic-pagination" aria-label="Exit-exam request pages" aria-busy={loading}>
-        <button type="button" onClick={() => pageTo(page - 1)} disabled={loading || page <= 1}>Previous</button>
-        <span>Page {page} of {pagination.totalPages}</span>
-        <button type="button" onClick={() => pageTo(page + 1)} disabled={loading || page >= pagination.totalPages}>Next</button>
-      </nav>}
+      {pagination?.total > 0 && <DirectoryPagination label="Exit-exam request pages" noun="requests" busy={loading} pagination={{
+        page, pageSize, totalPages: Math.max(1, pagination.totalPages), total: pagination.total,
+        firstIndex: (page - 1) * pageSize, pageTo,
+        changePageSize: (size) => { setPageSize(size); pageTo(1); },
+      }} />}
     </section>
   );
 }

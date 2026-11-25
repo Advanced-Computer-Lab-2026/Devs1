@@ -1,3 +1,4 @@
+import DirectoryPagination from "../components/DirectoryPagination";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -136,19 +137,7 @@ export default function ExtraHoursRequestDirectory({ actionableRequests, choices
               </tbody>
             </table>
           </div>
-          <nav className="offering-pagination" aria-label="Extra-hours request pages">
-            <label className="offering-page-size">Rows per page
-              <select className="page-back-button" value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); pageTo(1); }}>
-                {[10, 25, 50].map((size) => <option key={size} value={size}>{size}</option>)}
-              </select>
-            </label>
-            <span className="offering-page-range" role="status">{firstIndex + 1}–{Math.min(firstIndex + pageSize, rows.length)} of {rows.length} requests</span>
-            <div className="offering-page-controls">
-              <button className="page-back-button" type="button" disabled={currentPage === 1} onClick={() => pageTo(currentPage - 1)}>Previous</button>
-              <span>Page {currentPage} of {totalPages}</span>
-              <button className="page-back-button" type="button" disabled={currentPage === totalPages} onClick={() => pageTo(currentPage + 1)}>Next</button>
-            </div>
-          </nav>
+        <DirectoryPagination pagination={{ page: currentPage, pageSize, totalPages, firstIndex, total: rows.length, pageTo, changePageSize: (size) => { setPageSize(size); pageTo(1); } }} label="Extra-hours request pages" noun="requests" />
         </>}
         {selected && <RequestDialog request={selected} onClose={() => setSelectedId(null)} busy={busy} overlay={paymentOverlay} onCloseOverlay={onClosePayment}>
           {renderFeedback()}

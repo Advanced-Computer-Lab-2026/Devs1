@@ -17,19 +17,39 @@
 }
 .offering-filter-reset:hover { background: var(--ui-accent-soft); }
 .offering-filter-reset:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
-.offering-pagination { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding: 12px 4px 2px; color: var(--ui-muted); font-size: .8rem; }
-.offering-page-size, .offering-page-controls { display: flex; align-items: center; gap: 10px; }
-.offering-page-size select {
-  width: auto;
-  padding: 8px 30px 8px 14px;
+.offering-pagination { position: sticky; bottom: 0; z-index: 3; display: flex; flex: 0 0 auto; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin: auto 0 0; padding: 12px 4px 2px; background: var(--ui-panel, #fff); color: var(--ui-muted); font: 400 .8rem/1.4 "DM Sans", system-ui, sans-serif; }
+.offering-pagination .offering-page-size, .offering-pagination .offering-page-controls { display: flex; flex: none; flex-direction: row; align-items: center; gap: 10px; margin: 0; padding: 0; font: inherit; }
+.offering-pagination .offering-page-controls { flex-wrap: wrap; }
+.offering-pagination .offering-page-size-text { order: 0; }
+.offering-pagination .offering-page-size select { order: 1; }
+.offering-pagination .offering-page-controls > .pagination-first { order: 0; }
+.offering-pagination .offering-page-controls > .pagination-previous { order: 1; }
+.offering-pagination .offering-page-controls > span { order: 2; }
+.offering-pagination .offering-page-controls > .pagination-next { order: 3; }
+.offering-pagination .offering-page-size select {
+  box-sizing: border-box;
+  appearance: auto;
+  flex: none;
+  width: 84px;
+  min-width: 84px;
+  max-width: 84px;
+  height: 38px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel, #fff);
+  color: var(--ui-text);
   cursor: pointer;
-  font-family: inherit;
-}
-.offering-page-size select:focus {
-  outline: none;
+  font: 600 12px/1.4 "DM Sans", system-ui, sans-serif;
   box-shadow: none;
 }
-.offering-page-controls { margin-inline-start: auto; }
+.offering-pagination .offering-page-size select:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.offering-pagination .offering-page-controls { margin-inline-start: auto; }
+.offering-page-range, .offering-page-controls > span { margin: 0; line-height: 38px; white-space: nowrap; }
 .offering-pagination .page-back-button {
   box-sizing: border-box;
   min-width: 84px;
@@ -38,12 +58,28 @@
   border-radius: 10px;
   justify-content: center;
 }
+.offering-pagination .offering-page-controls button.page-back-button { display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--ui-line); background: var(--ui-panel, #fff); color: var(--ui-text); font: 600 12px/1.4 "DM Sans", system-ui, sans-serif; }
 .offering-pagination .page-back-button:hover,
 .offering-pagination .page-back-button:focus-visible { transform: none; }
 .offering-page-controls button:not(:disabled) { cursor: pointer; }
 .offering-page-controls button:disabled { opacity: .45; cursor: not-allowed; }
+.student-academic-column > .offering-pagination { padding: 12px 14px; border-radius: 0 0 var(--plan-block-radius) var(--plan-block-radius); }
+.advisor-plan-block-body.coordinator-plan-list:has(> .offering-pagination),
+.directory-body-scroll .advisor-plan-block-body.coordinator-plan-list:has(> .offering-pagination) { overflow: hidden; }
+.advisor-plan-block-body.coordinator-plan-list:has(> .offering-pagination) > .advisor-plans-table-wrap,
+.directory-body-scroll .coordinator-plan-list:has(> .offering-pagination) > .advisor-plans-table-wrap { flex: 1 1 0; min-height: 0; overflow: auto; }
+body:has(.course-catalogue-page:not(.admin-course-catalogue) .offering-pagination) { margin: 0; }
+:root .course-catalogue-page:not(.admin-course-catalogue):has(.offering-pagination) { display: flex; flex-direction: column; height: 100dvh; min-height: 0; width: 100%; margin: 0; padding: 15px; overflow: hidden; }
+:root .course-catalogue-page:not(.admin-course-catalogue) .catalogue-results-section:has(> .offering-pagination) { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
+:root .course-catalogue-page:not(.admin-course-catalogue) .catalogue-results-section:has(> .offering-pagination) > .courses-grid { flex: 1; min-height: 0; overflow: auto; }
 @media (max-width: 680px) {
-  .offering-page-controls { justify-content: space-between; width: 100%; margin-inline-start: 0; }
+  .offering-pagination { gap: 8px 12px; }
+  .offering-pagination .offering-page-controls { justify-content: space-between; width: 100%; margin-inline-start: 0; }
+}
+@media (max-width: 980px) {
+  .coordinator-plan-list-layout:has(.offering-pagination):not(.is-filters-open) { grid-template-areas: "plans"; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .coordinator-plan-list-layout.is-filters-open:has(.offering-pagination) { grid-template-areas: "filters" "plans"; grid-template-rows: auto minmax(0, 1fr); }
+  .coordinator-plan-list-layout:has(.offering-pagination) .coordinator-filters-card { max-height: 45dvh; }
 }
 .course-offering-directory .coordinator-filter-cutout { gap: 6px; }
 .course-offering-directory .coordinator-filter-toggle {

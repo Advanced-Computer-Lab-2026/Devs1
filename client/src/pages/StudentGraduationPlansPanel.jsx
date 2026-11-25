@@ -1,3 +1,4 @@
+import DirectoryPagination from "../components/DirectoryPagination";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getMyGraduationPlans } from "../api/graduationPlanApi";
@@ -5,7 +6,6 @@ import { getApiErrorMessage } from "../api/authApi";
 import { formatDateTime } from "./advisingFormat";
 import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanSeason } from "./GraduationPlanLayout";
 
-const PAGE_SIZE = 10;
 // Accepted plans retain their recorded credit precision, including fractions.
 const formatPlannedHours = (hours) => String(hours);
 const validHours = (value) => Number.isFinite(value) && value >= 0;
@@ -19,28 +19,29 @@ const validPlan = (plan) => plan && typeof plan.id === "string" && typeof plan.d
     validHours(term.totalCreditHours) && Array.isArray(term.courses) && term.courses.every((course) =>
       course && typeof course.courseId === "string" && typeof course.code === "string" &&
       typeof course.name === "string" && validHours(course.creditHours) && typeof course.viaExitExam === "boolean"))));
-const validPage = (data, page) => Array.isArray(data?.plans) &&
+const validPage = (data, page, pageSize) => Array.isArray(data?.plans) &&
   data.plans.every(validPlan) &&
-  data.pagination?.page === page && data.pagination.limit === PAGE_SIZE &&
+  data.pagination?.page === page && data.pagination.limit === pageSize &&
   Number.isSafeInteger(data.pagination.total) && data.pagination.total >= 0 &&
-  data.pagination.totalPages === Math.ceil(data.pagination.total / PAGE_SIZE) &&
+  data.pagination.totalPages === Math.ceil(data.pagination.total / pageSize) &&
   // Requirement 114: inconsistent counts must not masquerade as an empty or
   // complete collection, including after an acceptance changes between reads.
-  data.plans.length === Math.min(PAGE_SIZE, Math.max(0, data.pagination.total - (page - 1) * PAGE_SIZE)) &&
+  data.plans.length === Math.min(pageSize, Math.max(0, data.pagination.total - (page - 1) * pageSize)) &&
   new Set(data.plans.map((plan) => plan.id)).size === data.plans.length;
 
 export default function StudentGraduationPlansPanel({ refreshVersion, onLoadingChange, headerLeading }) {
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
     const invalidResponse = new Error("Invalid graduation-plan response.");
-    getMyGraduationPlans(page, PAGE_SIZE)
+    getMyGraduationPlans(page, pageSize)
       .then((response) => {
         if (cancelled) return;
-        if (!validPage(response.data, page)) throw invalidResponse;
+        if (!validPage(response.data, page, pageSize)) throw invalidResponse;
         // Acceptance can change between visits. Return to an available page
         // instead of showing an empty page as an empty collection.
         const lastPage = Math.max(1, response.data.pagination.totalPages);
@@ -49,19 +50,19 @@ export default function StudentGraduationPlansPanel({ refreshVersion, onLoadingC
           setPage(lastPage);
           return;
         }
-        setView({ page, attempt, refreshVersion, data: response.data, message: "" });
+        setView({ page, pageSize, attempt, refreshVersion, data: response.data, message: "" });
       })
       .catch((error) => {
         // Requirement 114: malformed server errors must remain recoverable text.
         const fallback = "Unable to load your graduation plans.";
         const message = error === invalidResponse ? fallback : getApiErrorMessage(error, fallback);
-        if (!cancelled) setView({ page, attempt, refreshVersion, data: null,
+        if (!cancelled) setView({ page, pageSize, attempt, refreshVersion, data: null,
           message: typeof message === "string" ? message : fallback });
       });
     return () => { cancelled = true; };
-  }, [page, attempt, refreshVersion]);
+  }, [page, pageSize, attempt, refreshVersion]);
 
-  const current = view?.page === page && view.attempt === attempt && view.refreshVersion === refreshVersion ? view : null;
+  const current = view?.page === page && view.pageSize === pageSize && view.attempt === attempt && view.refreshVersion === refreshVersion ? view : null;
   const loading = !current;
   useEffect(() => { onLoadingChange(loading); }, [loading, onLoadingChange]);
   const data = current?.data;
@@ -83,7 +84,7 @@ export default function StudentGraduationPlansPanel({ refreshVersion, onLoadingC
         {data?.plans.map((plan, planIndex) => (
           <article className="student-graduation-plan-card" key={plan.id} aria-labelledby={`graduation-plan-${plan.id}`}>
             <header className="student-academic-card-heading">
-              <div><h3 id={`graduation-plan-${plan.id}`}>Accepted plan {(page - 1) * PAGE_SIZE + planIndex + 1}</h3>
+              <div><h3 id={`graduation-plan-${plan.id}`}>Accepted plan {(page - 1) * pageSize + planIndex + 1}</h3>
                 <p>{plan.acceptedAt && !Number.isNaN(new Date(plan.acceptedAt).getTime()) ? `Accepted ${formatDateTime(plan.acceptedAt)}` : "Acceptance date unavailable"}</p></div>
               {plan.detailsAvailable && <span>{formatPlannedHours(plan.totalCreditHours)} planned credit hours</span>}
             </header>
@@ -104,11 +105,11 @@ export default function StudentGraduationPlansPanel({ refreshVersion, onLoadingC
           </article>
         ))}
       </div>
-      {pagination?.totalPages > 1 && <nav className="student-academic-pagination" aria-label="Graduation plan pages" aria-busy={loading}>
-        <button type="button" onClick={() => pageTo(page - 1)} disabled={loading || page <= 1}>Previous</button>
-        <span>Page {page} of {pagination.totalPages}</span>
-        <button type="button" onClick={() => pageTo(page + 1)} disabled={loading || page >= pagination.totalPages}>Next</button>
-      </nav>}
+      {pagination?.total > 0 && <DirectoryPagination label="Graduation plan pages" noun="plans" busy={loading} pagination={{
+        page, pageSize, totalPages: Math.max(1, pagination.totalPages), total: pagination.total,
+        firstIndex: (page - 1) * pageSize, pageTo,
+        changePageSize: (size) => { setPageSize(size); pageTo(1); },
+      }} />}
     </section>
   );
 }
