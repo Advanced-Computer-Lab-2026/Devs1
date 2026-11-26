@@ -13,6 +13,8 @@ import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel from "./BachelorProjectPanel";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
+import CoordinatorStudentDetailsShell from "./CoordinatorStudentDetailsShell";
+import CoordinatorStudentInformation from "./CoordinatorStudentInformation";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 import "./advisingStudentDetail.css";
 
@@ -304,11 +306,13 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     setDetails((current) => current?.student?.studentId === studentId ? response.data : current);
   };
 
+  const PageShell = isCoordinator ? CoordinatorStudentDetailsShell : AppPageShell;
+
   return (
-    <AppPageShell
+    <PageShell
       backTo={backTo}
       backLabel="Advising students"
-      headerNav={student ? (
+      headerNav={!isCoordinator && student ? (
         <nav id="advising-student-pages" className={`advising-student-detail-nav${studentNavExpanded ? " is-expanded" : ""}`} aria-label="Student pages">
           <button className="advising-student-nav-toggle" type="button"
             aria-label={studentNavExpanded ? "Collapse navigation" : "Expand navigation"}
@@ -321,10 +325,10 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
           <NavLink end className="advising-student-nav-link" to="/home" aria-label="Home" title="Home">
             <StudentDetailNavIcon name="home" /><span>Home</span>
           </NavLink>
-          <NavLink end className="advising-student-nav-link" to={`/advising/students/${studentId}`} aria-label="Student details and schedule" title="Student details and schedule">
+          <NavLink end className="advising-student-nav-link" to={`/advising/students/${studentId}`} state={location.state} aria-label="Student details and schedule" title="Student details and schedule">
             <StudentDetailNavIcon name="student" /><span>Student details &amp; schedule</span>
           </NavLink>
-          <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/other-details`} aria-label="Other student information" title="Other student information">
+          <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/other-details`} state={location.state} aria-label="Other student information" title="Other student information">
             <StudentDetailNavIcon name="academic" /><span>Other student information</span>
           </NavLink>
           <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/academic-history`} aria-label="Academic history" title="Academic history">
@@ -357,6 +361,10 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
           {student ? (
         <>
           {view === "main" ? <section className="admin-panel advising-student-profile" aria-label="Student profile">
+            {isCoordinator ? <div className="panel-header coordinator-student-profile-heading">
+              <h2 className="panel-title">Student overview</h2>
+              <span className={`status-badge workflow-${student.workflow.status.toLowerCase()}`}>{student.workflow.label}</span>
+            </div> : null}
             <div className="detail-header summary-grid">
               <div>
                 <p className="detail-label">Student name</p>
@@ -648,10 +656,13 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             )}
           </section>
           </> : null}
+          {isCoordinator && view === "main" ? <CoordinatorStudentInformation key={`information-${studentId}`} studentId={studentId} refreshKey={details}
+            onAdvisorChanged={(advisor) => setDetails((current) => current?.student?.studentId === studentId
+              ? { ...current, student: { ...current.student, advisor } } : current)} /> : null}
         </>
           ) : null}
         </div>
       </div>
-    </AppPageShell>
+    </PageShell>
   );
 }

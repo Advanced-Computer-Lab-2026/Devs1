@@ -55,22 +55,22 @@ export function BachelorEligibility({ bachelorProject }) {
 
 // Requirement 59: read-only summary for Coordinators and Administrators in the
 // student directory. The status is derived by the server, never selected here.
-export default function AdvisingSummary({ studentId }) {
+export default function AdvisingSummary({ studentId, refreshKey }) {
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     getAdvisingSummary(studentId)
-      .then((response) => { if (!cancelled) setState({ studentId, retry, data: response.data, message: "" }); })
+      .then((response) => { if (!cancelled) setState({ studentId, retry, refreshKey, data: response.data, message: "" }); })
       .catch((error) => {
-        if (!cancelled) setState({ studentId, retry, data: null,
+        if (!cancelled) setState({ studentId, retry, refreshKey, data: null,
           message: getApiErrorMessage(error, "Unable to load the advising summary.") });
       });
     return () => { cancelled = true; };
-  }, [studentId, retry]);
+  }, [studentId, retry, refreshKey]);
 
-  const current = state?.studentId === studentId && state.retry === retry ? state : null;
+  const current = state?.studentId === studentId && state.retry === retry && state.refreshKey === refreshKey ? state : null;
   const summary = current?.data;
 
   return (
