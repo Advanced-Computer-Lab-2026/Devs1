@@ -1,0 +1,63 @@
+.offering-detail-page { --plan-block-radius: 18px; box-sizing: border-box; height: 100dvh; padding: 14px; overflow: hidden; background: var(--ui-bg); color: var(--ui-text); font-family: "DM Sans", system-ui, sans-serif; }
+:root .offering-detail-page > .home-shell { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0; border: 0; background: transparent; box-shadow: none; }
+:root .offering-detail-page .home-shell[data-role] .admin-content { display: flex; flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.offering-detail-layout { display: grid; flex: 1; min-height: 0; min-width: 0; grid-template-columns: minmax(500px, 1.15fr) minmax(0, 2fr); gap: 18px; }
+.offering-detail-layout.is-single { grid-template-columns: minmax(0, 1fr); }
+.offering-detail-layout > .advisor-plan-block { min-height: 0; filter: var(--advisor-card-drop-shadow); }
+.offering-detail-heading { min-height: 64px; }
+.offering-detail-heading-title { display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; margin: 0; padding: 10px 14px; border-radius: 18px 18px 0 0; background: var(--ui-panel); }
+:root .offering-detail-page .home-shell[data-role] .offering-detail-heading h1,
+:root .offering-detail-page .home-shell[data-role] .offering-detail-heading h2 { margin: 0; color: var(--ui-text); font: 700 clamp(18px, 1.6vw, 23px)/1.25 "DM Sans", system-ui, sans-serif; letter-spacing: -.025em; }
+:root .offering-detail-page .home-shell[data-role] .offering-detail-heading h2 { display: flex; padding: 12px; text-align: center; }
+.offering-detail-heading-title p { margin: 5px 0 0; color: var(--ui-muted); font-size: 13px; line-height: 1.4; }
+.offering-detail-actions { gap: 8px; }
+:root .offering-detail-page .home-shell[data-role] .page-back-button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 8px 14px; border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-panel); color: var(--ui-text); font: 700 13px/1.4 "DM Sans", system-ui, sans-serif; white-space: nowrap; text-decoration: none; cursor: pointer; }
+:root .offering-detail-page .home-shell[data-role] .offering-detail-delete { color: #b52c3b; }
+:root .offering-detail-page .home-shell[data-role] .offering-detail-edit { color: var(--ui-accent); }
+.offering-detail-page .offering-detail-summary-body { display: flex; flex-direction: column; gap: 20px; overflow: auto; padding: 16px; }
+.offering-detail-page .offering-detail-slots-body { display: flex; flex-direction: column; gap: 16px; overflow: hidden; padding: 16px; }
+:root .offering-detail-page .home-shell[data-role] .admin-panel { flex: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+:root .offering-detail-page .home-shell[data-role] .offering-detail-summary-body .admin-panel + .admin-panel { padding-top: 16px; border-top: 1px solid var(--ui-line); }
+:root .offering-detail-page .home-shell[data-role] .panel-title { margin: 0 0 12px; color: var(--ui-text); font: 700 16px/1.4 "DM Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.offering-detail-page .detail-header,
+.offering-detail-page .detail-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.offering-detail-page .detail-header { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.offering-detail-page .detail-header > div:first-child { grid-column: 1 / -1; }
+:root .offering-detail-page .home-shell[data-role] .detail-label { margin: 0 0 6px; color: var(--ui-muted); font: 500 12px/1.4 "DM Sans", system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+:root .offering-detail-page .home-shell[data-role] .detail-value { margin: 0; color: var(--ui-text); font: 600 15px/1.4 "DM Sans", system-ui, sans-serif; }
+.offering-detail-page .detail-note,
+.offering-detail-page .admin-hint { margin: 10px 0 0; color: var(--ui-muted); font-size: 12px; line-height: 1.5; }
+.offering-detail-page .detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.offering-detail-page .detail-list li { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 12px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-accent-soft); overflow-wrap: anywhere; }
+.offering-detail-page .detail-list-name { font-size: 13px; font-weight: 600; }
+.offering-detail-page .detail-list-meta { color: var(--ui-muted); font-size: 12px; line-height: 1.4; }
+.offering-detail-page .curriculum-note { margin: 0; padding: 10px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: 12px; line-height: 1.5; }
+.offering-detail-page .curriculum-note.is-incomplete { background: #fff7e6; color: #805b1f; }
+.offering-detail-table-scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--ui-line); border-radius: 14px; }
+.offering-detail-deadlines-scroll { overflow: auto; border: 1px solid var(--ui-line); border-radius: 14px; }
+.offering-detail-page .group-table { display: table; width: 100%; margin: 0; border-collapse: collapse; table-layout: auto; font: 13px/1.4 "DM Sans", system-ui, sans-serif; }
+.offering-detail-table-scroll .group-table { min-width: 0; }
+.offering-detail-page .group-table :is(th, td) { width: auto; padding: 12px 10px; border-bottom: 1px solid var(--ui-line); border-right: 1px solid var(--ui-line); white-space: nowrap; text-align: left; }
+.offering-detail-page .group-table th { position: sticky; top: 0; z-index: 1; background: var(--ui-accent-soft); color: var(--ui-soft); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.offering-detail-page .offering-detail-table-scroll .group-table :is(th, td) { padding: 10px 5px; }
+.offering-detail-page .offering-detail-table-scroll .group-table th { white-space: normal; }
+.offering-detail-page .offering-detail-table-scroll .group-table :is(th, td):nth-child(5) { width: 54px; padding-inline: 6px; text-align: center; }
+.offering-detail-page .offering-detail-table-scroll .group-table th:nth-child(5) { white-space: normal; }
+.offering-detail-page .offering-detail-timestamps { flex: none; margin: 0; }
+.offering-detail-page :is(a, button, [tabindex]):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+@media (max-width: 1050px) {
+  .offering-detail-slots .offering-detail-heading { flex-wrap: wrap-reverse; }
+  .offering-detail-slots .offering-detail-heading-title { flex-basis: 100%; }
+  .offering-detail-actions { padding-bottom: 8px; }
+  .offering-detail-slots .coordinator-filter-slot { margin-left: auto; }
+  .offering-detail-slots .coordinator-filter-slot::after,
+  .offering-detail-slots .coordinator-filter-cutout::after { display: none; }
+}
+@media (max-width: 800px) {
+  .offering-detail-page { height: auto; min-height: 100dvh; padding: 10px; overflow: visible; }
+  :root .offering-detail-page > .home-shell { height: auto; }
+  .offering-detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .offering-detail-page .offering-detail-summary-body { overflow: visible; }
+  .offering-detail-page .offering-detail-slots-body { overflow: visible; }
+  .offering-detail-table-scroll { flex: none; max-height: 480px; }
+}
