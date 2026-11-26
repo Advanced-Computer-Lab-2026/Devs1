@@ -8,6 +8,11 @@ import { getAcademicTermById } from "../api/academicTermApi";
 import { deleteCourseOffering, getCourseOffering } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
 import ConfirmDialog from "./ConfirmDialog";
+import HistoryBackLink from "../components/HistoryBackLink";
+import "./advisorGraduationPlans.css";
+import "./coordinatorGraduationPlans.css";
+import "./directoryScrollbar.css";
+import "./courseOfferingDetail.css";
 import { COMPONENT_TYPES, statusLabel } from "./courseOfferingConstants";
 
 const formatDate = (value) => {
@@ -112,52 +117,28 @@ export default function CourseOfferingDetailPage() {
 
   if (loading) {
     return (
-      <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
-        <ContentSkeleton variant="details" fields={8} label="Please wait while the offering is loaded." />
-      </AdminPageShell>
+      <OfferingDetailLayout title="Course offering" loading
+        sidebar={<ContentSkeleton variant="details" fields={8} label="Loading offering details..." />}>
+        <div className="offering-detail-table-scroll directory-scrollbar">
+          <ContentSkeleton variant="table" tableClassName="group-table" columns={["Type", "Frequency", "Major", "Slot number", "Lecture number", "Day", "Start", "End", "Room", "Max capacity", "Assigned", "Remaining"]} label="Loading offering slots..." />
+        </div>
+      </OfferingDetailLayout>
     );
   }
 
   if (!offering) {
     return (
-      <AdminPageShell
-        eyebrow="COURSE OFFERING"
-        title="Course offering."
-      >
-        <p className="feedback feedback-error" role="alert">
-          {message || "This course offering could not be found."}
-        </p>
-      </AdminPageShell>
+      <OfferingDetailLayout title="Course offering"
+        sidebar={<p className="feedback feedback-error" role="alert">{message || "This course offering could not be found."}</p>} />
     );
   }
 
   return (
-    <AdminPageShell
-      eyebrow="OFFERING DETAIL"
-      title={`${offering.courseDetails?.code || "Course offering"}.`}
-      description={`${offering.courseDetails?.name || ""}${
-        offering.courseDetails?.creditHours
-          ? ` · ${offering.courseDetails.creditHours} credit hours`
-          : ""
-      }`}
-      actions={
-        <div className="home-nav">
-          <Link
-            className="primary-button action-button"
-            to={`/admin/course-offerings/${offering.id}/edit`}
-          >
-            Edit offering <span aria-hidden="true">→</span>
-          </Link>
-          <button
-            className="ghost-button action-button danger-button"
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-          >
-            Delete offering
-          </button>
-        </div>
-      }
-    >
+    <OfferingDetailLayout
+      title={offering.courseDetails?.code || "Course offering"}
+      description={`${offering.courseDetails?.name || ""}${offering.courseDetails?.creditHours ? ` · ${offering.courseDetails.creditHours} credit hours` : ""}`}
+      slotCount={offering.groups.length}
+      overlay={
       <ConfirmDialog
         isOpen={confirmingDelete}
         title={`Delete ${offering.courseDetails?.code || "this offering"}?`}
@@ -167,12 +148,17 @@ export default function CourseOfferingDetailPage() {
         onConfirm={handleDelete}
         onCancel={() => setConfirmingDelete(false)}
       />
-
-      {message ? (
-        <p className="feedback feedback-error" role="alert">{message}</p>
-      ) : null}
-
-      <section className="admin-panel">
+      }
+      actions={
+        <>
+          <Link className="page-back-button offering-detail-edit" to={`/admin/course-offerings/${offering.id}/edit`}>Edit offering <span aria-hidden="true">→</span></Link>
+          <button className="page-back-button offering-detail-delete" type="button" onClick={() => setConfirmingDelete(true)}>Delete offering</button>
+        </>
+      }
+      sidebar={
+        <>
+          {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
+          <section className="admin-panel">
         <div className="detail-header">
           <div>
             <p className="detail-label">Academic term</p>
@@ -212,31 +198,39 @@ export default function CourseOfferingDetailPage() {
             : "This offering is not published, so it cannot be scheduled. Publish it to make it available."}
         </p>
       </section>
-
-      {deadlines ? (
-        <section className="admin-panel">
-          <h3 className="panel-title">Term deadlines</h3>
-          <table className="group-table">
-            <caption className="visually-hidden">
-              Registration, advising and schedule swap deadlines
-            </caption>
-            <thead>
-              <tr>
-                <th>Activity</th>
-                <th>Window</th>
-                <th>State</th>
-              </tr>
-            </thead>
-            <tbody>
-              {deadlineRow("Registration", deadlines.registration)}
-              {deadlineRow("Advising", deadlines.advising)}
-              {deadlineRow("Whole schedule swap", deadlines.wholeScheduleSwap)}
-            </tbody>
-          </table>
-        </section>
-      ) : null}
-
-      <section className="admin-panel">
+          <section className="admin-panel">
+        <h3 className="panel-title">Assigned instructors</h3>
+        {offering.instructors.length > 0 ? (
+          <ul className="detail-list">
+            {offering.instructors.map((instructor) => (
+              <li key={instructor.email}>
+                <span className="detail-list-name">{instructor.fullName}</span>
+                <span className="detail-list-meta">{instructor.email} · {instructor.role === "TA" ? "TA" : "Doctor"}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="admin-hint">No instructors assigned.</p>
+        )}
+      </section>
+          <section className="admin-panel">
+        <h3 className="panel-title">Eligible major and semester groups</h3>
+        {offering.eligibleGroups.length > 0 ? (
+          <ul className="detail-list">
+            {offering.eligibleGroups.map((group) => (
+              <li key={`${group.major}-${group.semester}-${group.studyGroup}`}>
+                <span className="detail-list-name">
+                  {group.major} · Semester {group.semester}
+                </span>
+                <span className="detail-list-meta">Study group {group.studyGroup}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="admin-hint">No eligible groups listed.</p>
+        )}
+      </section>
+          <section className="admin-panel">
         <h3 className="panel-title">Curriculum sheet compliance</h3>
         {offering.curriculum ? (
           <>
@@ -259,43 +253,33 @@ export default function CourseOfferingDetailPage() {
           <p className="admin-hint">Curriculum counts are unavailable.</p>
         )}
       </section>
+          {deadlines ? (<section className="admin-panel">
+          <h3 className="panel-title">Term deadlines</h3>
+          <div className="offering-detail-deadlines-scroll directory-scrollbar" tabIndex={0} role="region" aria-label="Term deadlines">
+<table className="group-table">
+            <caption className="visually-hidden">
+              Registration, advising and schedule swap deadlines
+            </caption>
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th>Window</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody>
+              {deadlineRow("Registration", deadlines.registration)}
+              {deadlineRow("Advising", deadlines.advising)}
+              {deadlineRow("Whole schedule swap", deadlines.wholeScheduleSwap)}
+            </tbody>
+          </table>
+</div>
+        </section>) : null}
+        </>
+      }
+    >
 
-      <section className="admin-panel">
-        <h3 className="panel-title">Assigned instructors</h3>
-        {offering.instructors.length > 0 ? (
-          <ul className="detail-list">
-            {offering.instructors.map((instructor) => (
-              <li key={instructor.email}>
-                <span className="detail-list-name">{instructor.fullName}</span>
-                <span className="detail-list-meta">{instructor.email} · {instructor.role === "TA" ? "TA" : "Doctor"}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="admin-hint">No instructors assigned.</p>
-        )}
-      </section>
-
-      <section className="admin-panel">
-        <h3 className="panel-title">Eligible major and semester groups</h3>
-        {offering.eligibleGroups.length > 0 ? (
-          <ul className="detail-list">
-            {offering.eligibleGroups.map((group) => (
-              <li key={`${group.major}-${group.semester}-${group.studyGroup}`}>
-                <span className="detail-list-name">
-                  {group.major} · Semester {group.semester}
-                </span>
-                <span className="detail-list-meta">Study group {group.studyGroup}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="admin-hint">No eligible groups listed.</p>
-        )}
-      </section>
-
-      {offering.conflictFlags.length > 0 ? (
-        <section className="admin-panel">
+      {offering.conflictFlags.length > 0 ? (<section className="admin-panel">
           <h3 className="panel-title">Conflicts</h3>
           <p className="offering-conflicts">
             {offering.conflictFlags.map((flag) => (
@@ -308,13 +292,8 @@ export default function CourseOfferingDetailPage() {
             These slots clash with another offering in the same term. They are
             recorded for review and do not block saving.
           </p>
-        </section>
-      ) : null}
+        </section>) : null}
 
-      <section className="admin-panel">
-        <h3 className="panel-title">
-          Lecture, tutorial and lab slots ({offering.groups.length})
-        </h3>
 
         <div className="detail-totals">
           <div>
@@ -331,6 +310,7 @@ export default function CourseOfferingDetailPage() {
           </div>
         </div>
 
+        <div className="offering-detail-table-scroll directory-scrollbar" role="region" aria-label="Course offering slots" tabIndex={0}>
         <table className="group-table">
           <caption className="visually-hidden">All lecture, tutorial and lab slots</caption>
           <thead>
@@ -375,14 +355,47 @@ export default function CourseOfferingDetailPage() {
             ) : null}
           </tbody>
         </table>
-      </section>
+        </div>
 
-      <p className="detail-note">
+      <p className="detail-note offering-detail-timestamps">
         Created {formatDate(offering.createdAt)}
-        {offering.updatedAt && offering.updatedAt !== offering.createdAt
-          ? ` · Last updated ${formatDate(offering.updatedAt)}`
-          : ""}
+        {offering.updatedAt && offering.updatedAt !== offering.createdAt ? ` · Last updated ${formatDate(offering.updatedAt)}` : ""}
       </p>
-    </AdminPageShell>
+    </OfferingDetailLayout>
+  );
+}
+
+function OfferingDetailLayout({ title, description, actions, sidebar, children, overlay, slotCount, loading = false }) {
+  return (
+    <div className="offering-detail-page">
+      <AdminPageShell title={title} hideHeader hideHeading>
+        {overlay}
+        <div className={`offering-detail-layout${children ? "" : " is-single"}`}>
+          <section className="advisor-plan-block offering-detail-summary" aria-labelledby="offering-detail-title" aria-busy={loading}>
+            <header className="advisor-plan-block-heading offering-detail-heading">
+              <div className="advisor-plans-home-slot">
+                <div className="advisor-plans-home-cutout">
+                  <HistoryBackLink to="/admin/course-offerings" className="page-back-button"><span aria-hidden="true">←</span>Back</HistoryBackLink>
+                </div>
+              </div>
+              <div className="offering-detail-heading-title">
+                <h1 id="offering-detail-title">{title}</h1>
+                {description ? <p>{description}</p> : null}
+              </div>
+            </header>
+            <div className="advisor-plan-block-body offering-detail-summary-body directory-scrollbar">{sidebar}</div>
+          </section>
+          {children ? (
+            <section className="advisor-plan-block offering-detail-slots" aria-labelledby="offering-detail-slots-title" aria-busy={loading}>
+              <header className="advisor-plan-block-heading offering-detail-heading">
+                <h2 id="offering-detail-slots-title" className="offering-detail-heading-title">Lecture, tutorial and lab slots{slotCount !== undefined ? ` (${slotCount})` : ""}</h2>
+                {actions ? <div className="advisor-plans-home-slot coordinator-filter-slot"><div className="advisor-plans-home-cutout coordinator-filter-cutout offering-detail-actions">{actions}</div></div> : null}
+              </header>
+              <div className="advisor-plan-block-body offering-detail-slots-body">{children}</div>
+            </section>
+          ) : null}
+        </div>
+      </AdminPageShell>
+    </div>
   );
 }
