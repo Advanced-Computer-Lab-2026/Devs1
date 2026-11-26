@@ -602,6 +602,8 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                         <td>
                           {course.removalPending ? (
                             <span className="cell-secondary">Awaiting Coordinator decision</span>
+                          ) : !course.offeredThisTerm ? (
+                            <span className="cell-secondary">This course isn't offered in this semester, so a removal can't be requested now.</span>
                           ) : removalCourseId === course.courseId ? (
                             <MandatoryCourseRemovalRequestForm course={course} busy={submittingRemoval} disabled={creatingDraft}
                               onSubmit={handleRemovalRequest} onCancel={() => setRemovalCourseId("")} />

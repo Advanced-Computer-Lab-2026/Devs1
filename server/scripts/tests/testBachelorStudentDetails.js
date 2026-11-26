@@ -125,6 +125,31 @@ const check = async (label, run) => { await run(); console.log(`PASS ${label}`);
       assert.equal(evaluateBachelorEligibility({ student: { studentType: "ADVISING", currentSemester: 9 },
         records: [], catalogue: [] }).status, "NOT_ELIGIBLE");
     });
+    await check("Early-semester normal and advising students show one reason while semester 6 retains details", async () => {
+      const { evaluateBachelorEligibility } = require("../../src/services/bachelorProjectService");
+      const expected = ["The bachelor project becomes available after semester 6, subject to the completion requirements for semesters 1-6 and all English courses."];
+      for (const studentType of ["NORMAL", "ADVISING"]) {
+        for (const currentSemester of [1, 2, 3, 4, 5, 6]) {
+          const result = evaluateBachelorEligibility({
+            student: { studentType, currentSemester, faculty: "MET", major: "CS" }, records: [], catalogue,
+          });
+          assert.equal(result.eligible, false);
+          if (currentSemester <= 5) assert.deepEqual(result.reasons, expected);
+          else assert.ok(result.reasons.some((reason) => reason.includes("English courses not completed:")));
+        }
+        const candidate = await normalStudent({ studentType, currentSemester: 5 }, false);
+        const profile = await api("get", "/api/profile/me", candidate.viewer);
+        assert.equal(profile.status, 200);
+        assert.deepEqual(profile.body.student.bachelorProject.reasons, expected);
+        const summary = await api("get", studentType === "NORMAL"
+          ? `/api/coordinator/students/${candidate.student.studentId}`
+          : `/api/advising-students/${candidate.student.studentId}/advising-summary`, coordinator);
+        assert.equal(summary.status, 200);
+        assert.deepEqual(summary.body.bachelorProject.reasons, expected);
+        await Student.deleteOne({ _id: candidate.student._id });
+        await User.deleteOne({ _id: candidate.user._id });
+      }
+    });
     await check("Authentication and coordinator-only writes reject advisors, administrators and students", async () => {
       for (const actor of [null, advisor, admin, normal.viewer]) {
         const expected = actor ? 403 : 401;
@@ -464,7 +489,8 @@ const check = async (label, run) => { await run(); console.log(`PASS ${label}`);
       const seasonal = await normalStudent();
       await assignNormalStudent(coordinator, seasonal.student.studentId, String(courseTemplate._id));
       await runBachelorDetailsUi({ baseUrl: `http://127.0.0.1:${httpServer.address().port}`, fixture, normal,
-        blocked: await normalStudent({ currentSemester: 6 }, false), published, springPublished, spring,
+        blocked: await normalStudent({ currentSemester: 5 }, false),
+        earlyAdvising: await normalStudent({ studentType: "ADVISING", currentSemester: 5 }, false), published, springPublished, spring,
         completed: await normalStudent({ currentSemester: 9 }, false), seasonal, bearer, check });
     }
 

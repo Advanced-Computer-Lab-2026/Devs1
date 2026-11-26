@@ -115,12 +115,6 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
         </>
       ) : (
         <>
-          <p className="detail-note">
-            Requires every semester 1-6 course and every English course, including RPW. One or two failed semester 1-6
-            courses are allowed. Up to four courses can be taken with the project (at most two core and two humanities:
-            German, Seminar, Introduction to Management, Project Management) through the extra-hours approval and
-            payment flow.
-          </p>
           {!eligible && reasons.length ? (
             <ul className="bachelor-reasons">
               {reasons.map((reason) => <li key={reason}>{reason}</li>)}
