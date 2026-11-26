@@ -24,6 +24,7 @@ import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import LoadingIndicator from "../components/LoadingIndicator";
 import DirectoryPagination from "../components/DirectoryPagination";
 import useDirectoryPagination from "../components/useDirectoryPagination";
+import AdvisorMembershipDialog from "./AdvisorMembershipDialog";
 import "./coordinator.css";
 import "./coordinatorStudentDirectory.css";
 
@@ -72,6 +73,7 @@ export default function CoordinatorStudentsPage() {
   const [assignmentAdvisorEmail, setAssignmentAdvisorEmail] = useState("");
   const [advisorPreview, setAdvisorPreview] = useState(null);
   const [membershipFeedback, setMembershipFeedback] = useState(null);
+  const [membershipOpen, setMembershipOpen] = useState(false);
   const [membershipLoading, setMembershipLoading] = useState(false);
   const [pendingMembershipAction, setPendingMembershipAction] = useState(null);
   const [assignmentLoading, setAssignmentLoading] = useState(false);
@@ -341,7 +343,9 @@ export default function CoordinatorStudentsPage() {
         : await removeAdvisor(advisorEmail);
       setAdvisorPreview(response.data.advisor);
       const membershipAction = action === "add" ? "added to" : "removed from";
-      operationToast.success({ title: action === "add" ? "Advisor added" : "Advisor removed", description: `${response.data.advisor.fullName} (${response.data.advisor.email}) was ${membershipAction} the advising system.` });
+      const membershipMessage = `${response.data.advisor.fullName} (${response.data.advisor.email}) was ${membershipAction} the advising system.`;
+      setMembershipFeedback({ type: "success", text: membershipMessage });
+      operationToast.success({ title: action === "add" ? "Advisor added" : "Advisor removed", description: membershipMessage });
       if (action === "remove") setAdvisorPreview(null);
     } catch (error) {
       setMembershipFeedback({
@@ -466,7 +470,7 @@ export default function CoordinatorStudentsPage() {
   const membershipPanel = isCoordinator ? (
     <section className="admin-panel advisor-membership-panel">
       <div>
-        <h2>Advisor membership</h2>
+        <h2 id="advisor-membership-heading">Advisor membership</h2>
         <p className="admin-hint">Look up an advisor by GUC email, then add or remove them from the advising system.</p>
       </div>
       <form className="advisor-lookup-form" onSubmit={previewAdvisor}>
@@ -485,7 +489,7 @@ export default function CoordinatorStudentsPage() {
             required
           />
         </label>
-        <button className="secondary-button action-text-button" type="submit" disabled={membershipLoading}>
+        <button className="primary-button action-text-button advisor-membership-lookup" type="submit" disabled={membershipLoading}>
           {membershipLoading && pendingMembershipAction === "lookup" ? <LoadingIndicator>Looking up advisor...</LoadingIndicator> : "Look up"}
         </button>
       </form>
@@ -495,17 +499,17 @@ export default function CoordinatorStudentsPage() {
             <strong>{advisorPreview.fullName}</strong>
             <span>{advisorPreview.email}</span>
           </span>
-          <button className="secondary-button action-text-button" type="button" onClick={() => changeAdvisor("add")} disabled={membershipLoading}>
-            {membershipLoading && pendingMembershipAction === "add" ? "Adding advisor..." : "Add advisor"}
-          </button>
-          <button className="secondary-button action-text-button" type="button" onClick={() => changeAdvisor("remove")} disabled={membershipLoading}>
+          <button className="secondary-button action-text-button advisor-membership-remove" type="button" onClick={() => changeAdvisor("remove")} disabled={membershipLoading}>
             {membershipLoading && pendingMembershipAction === "remove" ? "Removing advisor..." : "Remove advisor"}
+          </button>
+          <button className="primary-button action-text-button advisor-membership-add" type="button" onClick={() => changeAdvisor("add")} disabled={membershipLoading}>
+            {membershipLoading && pendingMembershipAction === "add" ? "Adding advisor..." : "Add advisor"}
           </button>
         </div>
       ) : null}
       {membershipFeedback ? (
         <p
-          className={`feedback feedback-${membershipFeedback.type}`}
+          className={`advisor-membership-feedback feedback-${membershipFeedback.type}`}
           role={membershipFeedback.type === "error" ? "alert" : "status"}
         >
           {membershipFeedback.text}
@@ -872,7 +876,7 @@ export default function CoordinatorStudentsPage() {
         headerSummary={isCoordinator && advisingData?.summary ? <div id="student-directory-advising-summary" className="coordinator-directory-summary-cards" aria-hidden={!summaryOpen}><div className="coordinator-directory-summary-clip"><div className="coordinator-directory-summary-content"><div className="stat-row" aria-label="Advising summary">
           {[["Advising students", advisingData.total], ["Assigned to me", advisingData.summary.assignedToMe], ["Waiting on a step", advisingData.summary.waitingOnStep], ["Without an advisor", advisingData.summary.withoutAdvisor], ["Current term", advisingData.academicTerm ? `${seasonLabel(advisingData.academicTerm.season)} ${advisingData.academicTerm.academicYear}` : "None"]].map(([label, value]) => <div className="stat-tile" key={label}><p className="detail-label">{label}</p><p className="detail-value">{value}</p></div>)}
         </div></div></div></div> : null}
-        topContent={membershipPanel}
+        filterAdjacentAction={isCoordinator ? <button type="button" className="page-back-button coordinator-advisors-toggle" aria-haspopup="dialog" onClick={() => setMembershipOpen(true)}>Advisors</button> : null}
       >
         {feedback}
         {loading && students.length > 0 && <ContentSkeleton refreshing label="Refreshing students..." />}
@@ -883,6 +887,7 @@ export default function CoordinatorStudentsPage() {
         )}
         <DirectoryPagination pagination={paging} label="Student directory pages" noun="students" loading={loading} />
       </AdvisingDirectoryLayout>
+      {isCoordinator && membershipOpen ? <AdvisorMembershipDialog onClose={() => setMembershipOpen(false)}>{membershipPanel}</AdvisorMembershipDialog> : null}
       {studentModal}
     </>
   );
