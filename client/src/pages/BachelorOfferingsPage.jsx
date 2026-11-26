@@ -231,7 +231,7 @@ export default function BachelorOfferingsPage() {
         title="Bachelor Offerings"
         busy={state.loading}
         headerLeading={<span className="bachelor-offering-count">{state.loading ? "Loading…" : `${state.offerings.length} ${state.offerings.length === 1 ? "offering" : "offerings"}`}</span>}
-        headerSearch={termSelector}
+        filters={termSelector}
         filterAdjacentAction={
           <>
             <Link className="page-back-button standard-template-create" to="/admin/bachelor-projects"

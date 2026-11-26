@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -346,15 +347,7 @@ export default function CoordinatorStudentsPage() {
   const directoryFilters = (
     <>
     {/* Requirement 7: search by student ID, full name, or GUC email. */}
-    <label className="coordinator-search">
-      Search students
-      <input
-        name="search"
-        value={filters.search}
-        onChange={updateFilter}
-        placeholder="Student ID, name, or GUC email"
-      />
-    </label>
+
 
     {/* Requirement 8: filter by type, advisor, major, semester, standing, workflow, blocker, or account status. */}
     <label>
@@ -813,6 +806,12 @@ export default function CoordinatorStudentsPage() {
     <>
       <AdvisingDirectoryLayout
         title="Student Directory"
+        headerSearch={<TableSearch label="Search students"><input
+        name="search"
+        value={filters.search}
+        onChange={updateFilter}
+        placeholder="Student ID, name, or GUC email"
+      /></TableSearch>}
         filters={directoryFilters}
         onResetFilters={() => setFilters((current) => Object.fromEntries(Object.keys(current).map((key) => [key, ""])))}
         busy={loading}

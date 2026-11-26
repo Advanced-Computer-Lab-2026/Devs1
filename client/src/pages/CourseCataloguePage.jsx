@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -725,9 +726,6 @@ export default function CourseCataloguePage() {
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searchInputRef = useRef(null);
-  const searchToggleRef = useRef(null);
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [majorFilter, setMajorFilter] = useState("ALL");
   const [semesterFilter, setSemesterFilter] = useState("ALL");
@@ -1031,36 +1029,10 @@ export default function CourseCataloguePage() {
   );
 
   const catalogueSearch = (
-    <div className={`catalogue-header-search${searchOpen ? " is-open" : ""}`}>
-      <div className="catalogue-header-search-field" inert={!searchOpen}>
-        <input
-          ref={searchInputRef}
-          id="catalogue-header-search"
-          type="search"
-          aria-label="Search courses by code or title"
-          placeholder="Search course code or title…"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              setSearchOpen(false);
-              searchToggleRef.current?.focus();
-            }
-          }}
-        />
-      </div>
-      <button ref={searchToggleRef} type="button" className="catalogue-search-toggle"
-        aria-label={searchOpen ? "Close course search" : "Search courses"}
-        title={searchOpen ? "Close course search" : "Search courses"}
-        aria-expanded={searchOpen} aria-controls="catalogue-header-search"
-        data-active={Boolean(searchQuery.trim())}
-        onClick={() => {
-          setSearchOpen(!searchOpen);
-          if (!searchOpen) window.requestAnimationFrame(() => searchInputRef.current?.focus());
-        }}>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-      </button>
-    </div>
+    <TableSearch label="Search courses">
+      <input type="search" aria-label="Search courses by code or title" placeholder="Search course code or title…"
+        value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+    </TableSearch>
   );
 
   const filters = (

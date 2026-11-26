@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -324,15 +325,7 @@ export default function NotificationsPage() {
 
   const notificationFilters = (
     <>
-      <label>
-        Search notifications
-        <input
-          type="search"
-          value={searchText}
-          onChange={(event) => setSearchText(event.target.value)}
-          placeholder="Title or message"
-        />
-      </label>
+
 
       <label>
         Status
@@ -399,6 +392,13 @@ export default function NotificationsPage() {
       <AdvisingDirectoryLayout
         title="Notifications"
         filters={notificationFilters}
+        onResetFilters={clearFilters}
+        headerSearch={<TableSearch label="Search notifications"><input
+          type="search"
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+          placeholder="Title or message"
+        /></TableSearch>}
         busy={loading}
         headerStudentCount={countLabel}
         filterAdjacentAction={markAllAction}

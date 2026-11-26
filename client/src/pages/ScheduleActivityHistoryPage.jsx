@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import AdminFilterDateInput from "../components/AdminFilterDateInput";
 import { useEffect, useRef, useState } from "react";
@@ -136,11 +137,7 @@ export default function ScheduleActivityHistoryPage() {
 
   const filters = (
     <form className="directory-record-filters" aria-label="Schedule activity filters" onSubmit={handleSearchSubmit}>
-      <div>
-        <label htmlFor="activity-search">Search history</label>
-        <input id="activity-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)}
-          placeholder="Student ID, staff name, or GUC email" maxLength={160} />
-      </div>
+
       <div>
         <label htmlFor="activity-action">Action type</label>
         <select id="activity-action" value={actionParam} onChange={(event) => updateParam("action", event.target.value)}>
@@ -158,8 +155,8 @@ export default function ScheduleActivityHistoryPage() {
         <AdminFilterDateInput id="filter-to" label="To date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
       </div>
       <div className="directory-filter-actions">
-        <button className="primary-button" type="submit">Search</button>
-        {searchText ? <button className="secondary-button" type="button" onClick={handleClearSearch}>Clear search</button> : null}
+
+
         {hasActiveFilters ? <button className="secondary-button" type="button" onClick={handleResetAllFilters}>Clear filters</button> : null}
       </div>
       <p className="admin-hint">Date filters include both selected days (UTC). Either date may be left empty.</p>
@@ -170,7 +167,8 @@ export default function ScheduleActivityHistoryPage() {
 
   return (
     <div className="schedule-history-directory">
-    <AdvisingDirectoryLayout title="Schedule Activity History" filters={filters} busy={loading} onResetFilters={handleResetAllFilters}
+    <AdvisingDirectoryLayout title="Schedule Activity History" headerSearch={<TableSearch label="Search history" onSubmit={handleSearchSubmit} onClear={handleClearSearch}><input id="activity-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)}
+          placeholder="Student ID, staff name, or GUC email" maxLength={160} /></TableSearch>} filters={filters} busy={loading} onResetFilters={handleResetAllFilters}
       headerStudentCount={activities ? `${activities.length} record${activities.length === 1 ? "" : "s"}` : null}
       filterAdjacentAction={
         <button className="page-back-button directory-export-button" type="button" onClick={handleExportCsv}

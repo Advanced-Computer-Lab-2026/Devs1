@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -22,36 +23,18 @@ const inputNames = ["search", "dateFrom", "dateTo", "settlementOption", "status"
 const filterNames = inputNames.filter((name) => name !== "search");
 
 function FinancialHeaderSearch({ value, onSearch }) {
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ applied: value, text: value });
   const text = draft.applied === value ? draft.text : value;
-  const inputRef = useRef(null);
-  const buttonRef = useRef(null);
   const timerRef = useRef(null);
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
-  return <div className={`financial-header-search${open ? " is-open" : ""}`}>
-    <div className="financial-header-search-field" inert={!open}>
-      <input ref={inputRef} id="financial-header-search" type="search" maxLength={160}
+  return <TableSearch label="Search financial records"><input id="financial-header-search" type="search" maxLength={160}
         aria-label="Search financial records" placeholder="Student ID or reference…" value={text}
         onChange={(event) => {
           const next = event.target.value;
           setDraft({ applied: value, text: next });
           window.clearTimeout(timerRef.current);
           timerRef.current = window.setTimeout(() => onSearch(next.trim()), 300);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
-        }} />
-    </div>
-    <button ref={buttonRef} type="button" className="financial-search-toggle" data-active={Boolean(text.trim())}
-      aria-label={open ? "Close search" : "Search financial records"} title={open ? "Close search" : "Search financial records"}
-      aria-expanded={open} aria-controls="financial-header-search" onClick={() => {
-        setOpen(!open);
-        if (!open) window.requestAnimationFrame(() => inputRef.current?.focus());
-      }}>
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-    </button>
-  </div>;
+        }}/></TableSearch>;
 }
 
 function FinancialFilters({ params, onApply }) {

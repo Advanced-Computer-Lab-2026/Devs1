@@ -201,6 +201,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
   return (
     <>
       <AdvisingDirectoryLayout title="Extra-hours Requests" filters={requestFilters} busy={loading}
+        onResetFilters={() => setFilters(initialFilters)}
         headerStudentCount={loading ? "Loading…" : `${displayedRequests.length} ${displayedRequests.length === 1 ? "request" : "requests"}`}
       >
         {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}

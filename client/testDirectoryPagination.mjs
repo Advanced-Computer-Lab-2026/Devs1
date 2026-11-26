@@ -109,7 +109,7 @@ try {
       await page.getByRole("button", { name: "Search financial records", exact: true }).click();
       await page.getByRole("searchbox", { name: "Search financial records", exact: true }).fill("Student 27");
     } else {
-      await page.getByRole("button", { name: "Open filters", exact: true }).click();
+      await page.locator(".table-search-toggle").first().click();
       const input = page.locator('input[type="search"], input[name="search"]').first();
       await input.fill("Student 27");
       if (["/schedule-history", "/coordinator/schedule-history", "/advising/slot-change-requests"].includes(path)) {
