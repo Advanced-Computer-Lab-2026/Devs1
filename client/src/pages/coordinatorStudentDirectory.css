@@ -1,0 +1,11 @@
+﻿/* Keep the consolidated directory summary and search accessible on narrow screens. */
+@media (max-width: 680px) {
+  :root .coordinator-directory-title-row:has(#student-directory-advising-summary) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+  }
+  :root .coordinator-directory-title-row:has(#student-directory-advising-summary) > h2 { grid-column: 1 / -1; grid-row: 1; }
+  :root .coordinator-directory-title-row:has(#student-directory-advising-summary) > .coordinator-directory-summary-toggle { grid-column: 1; grid-row: 2; }
+  :root .coordinator-directory-title-row:has(#student-directory-advising-summary) > .table-header-tools { grid-column: 2; grid-row: 2; }
+  :root #student-directory-advising-summary { grid-column: 1 / -1; grid-row: 3; }
+}

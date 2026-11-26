@@ -11,6 +11,7 @@ const {
   decideExtraHoursRequest,
 } = require("../controllers/coordinatorExtraHoursController");
 const {
+  lookupUser,
   getStudents,
   getStudent,
   updateUserAccount,
@@ -22,6 +23,7 @@ const {
   removeNormalBachelorProject,
 } = require("../controllers/coordinatorStudentController");
 const {
+  validateUserLookupQuery,
   validateStudentListQuery,
   validateStudentParams,
   validateUserParams,
@@ -58,6 +60,7 @@ const router = express.Router();
 const { validateNormalBachelorAssignmentBody, validateNormalBachelorRemovalBody } = require("../validators/bachelorProjectValidator");
 
 router.use(authMiddleware);
+router.get("/users/lookup", requireRole("ADMINISTRATOR"), validateUserLookupQuery, lookupUser);
 
 router.post("/students/:studentId/bachelor-project", requireRole("COORDINATOR"),
   validateStudentParams, validateNormalBachelorAssignmentBody, assignNormalBachelorProject);

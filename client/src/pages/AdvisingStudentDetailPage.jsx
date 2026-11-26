@@ -12,6 +12,8 @@ import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestFo
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel from "./BachelorProjectPanel";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
+import CoordinatorStudentManagement from "./CoordinatorStudentManagement";
+import StudentScheduleHistory from "./StudentScheduleHistory";
 import AppPageShell from "./AppPageShell";
 import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
 import "./advisingStudentDetail.css";
@@ -187,7 +189,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   const fromPendingWork = isCoordinator && typeof location.state?.pendingWorkSearch === "string";
   const backTo = fromPendingWork
     ? `/coordinator/pending-work${location.state.pendingWorkSearch}`
-    : `/advising/students${location.state?.from || ""}`;
+    : `${isCoordinator ? "/coordinator/students" : "/advising/students"}${location.state?.from || ""}`;
   const student = details?.student;
   const labels = details?.labels;
   const term = details?.academicTerm;
@@ -307,7 +309,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   return (
     <AppPageShell
       backTo={backTo}
-      backLabel="Advising students"
+      backLabel={isCoordinator ? "Student Directory" : "Advising students"}
       headerNav={student ? (
         <nav id="advising-student-pages" className={`advising-student-detail-nav${studentNavExpanded ? " is-expanded" : ""}`} aria-label="Student pages">
           <button className="advising-student-nav-toggle" type="button"
@@ -405,6 +407,15 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
               </div>
             </div>
           </section> : null}
+
+          {view === "main" && isCoordinator ? <>
+            <CoordinatorStudentManagement studentId={studentId} onAdvisorChanged={(advisor) => {
+              setDetails((current) => ({ ...current, student: { ...current.student, advisor } }));
+            }} />
+            <section className="admin-panel" aria-label="Student schedule activity history">
+              <StudentScheduleHistory studentId={studentId} />
+            </section>
+          </> : null}
 
           {view === "main" ? (
             details.bachelorProject ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId}

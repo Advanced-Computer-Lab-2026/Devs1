@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import DashboardNotifications from "./DashboardNotifications";
+import ActivateUserModal from "./ActivateUserModal";
 import "./adminHome.css";
 
 /* ── SVG icon helper (matching the mockup's icon set) ────────────────────── */
@@ -120,10 +121,11 @@ const navigationGroups = [
   { label: "Students", links: studentActions },
 ];
 
-function AdminActionGroup({ title, actions, className = "" }) {
+function AdminActionGroup({ title, actions, className = "", children }) {
   return (
     <section className={`admin-action-group ${className}`} aria-label={title}>
       <h2>{title}</h2>
+      {children}
       {actions.map((action) => (
         <Link
           className={`quick-action${action.primary ? " primary-action" : ""}`}
@@ -147,6 +149,7 @@ function AdminActionGroup({ title, actions, className = "" }) {
 /* ── Main admin dashboard ────────────────────────────────────────────────── */
 
 export default function AdminHomePage({ user, onLogout, loggingOut }) {
+  const [activatingUser, setActivatingUser] = useState(false);
   const dashboardRef = useRef(null);
   const navigationRef = useRef(null);
 
@@ -252,9 +255,16 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
           loggingOut={loggingOut}
         />
 
-        <AdminActionGroup title="Student Management" actions={studentActions} className="quick-actions panel" />
+        <AdminActionGroup title="Student Management" actions={studentActions} className="quick-actions panel">
+          <button type="button" className="quick-action" onClick={() => setActivatingUser(true)}>
+            <span><Icon name="users" /></span>
+            <div><strong>Activate / deactivate user</strong><small>Find an account by username</small></div>
+            <Icon name="chevron" />
+          </button>
+        </AdminActionGroup>
         <AdminActionGroup title="Scheduling" actions={scheduleActions} className="insights-panel panel" />
       </main>
+      {activatingUser && <ActivateUserModal onClose={() => setActivatingUser(false)} />}
 
     </div>
   );
