@@ -105,18 +105,23 @@
   :is(.admin-filter-workspace, .catalogue-filter-workspace) .coordinator-filters-card select,
   :is(.admin-filter-workspace, .catalogue-filter-workspace) .coordinator-filters-card select::picker(select),
   :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term select,
-  :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term select::picker(select) { appearance: base-select; }
+  :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term select::picker(select),
+  .new-slot-change-dialog select,
+  .new-slot-change-dialog select::picker(select) { appearance: base-select; }
   :root :is(.admin-filter-workspace, .catalogue-filter-workspace) .coordinator-filters-card select,
-  :root :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term select {
+  :root :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term select,
+  :root .new-slot-change-dialog select {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     background-image: none;
   }
-  :is(.admin-filter-workspace, .catalogue-filter-workspace) select::picker-icon { color: var(--ui-accent); }
+  :is(.admin-filter-workspace, .catalogue-filter-workspace) select::picker-icon,
+  .new-slot-change-dialog select::picker-icon { color: var(--ui-accent); }
   :is(.admin-filter-workspace, .catalogue-filter-workspace) .coordinator-filters-card select::picker(select),
-  :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term select::picker(select) {
+  :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term select::picker(select),
+  .new-slot-change-dialog select::picker(select) {
     box-sizing: border-box;
     width: anchor-size(width);
     min-width: anchor-size(width);
@@ -137,7 +142,9 @@
     font: 14px "DM Sans", system-ui, sans-serif;
   }
   :is(.admin-filter-workspace, .catalogue-filter-workspace) .coordinator-filters-card option,
-  :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term option { padding: 10px 12px; border-radius: 9px; white-space: normal; overflow-wrap: anywhere; }
+  :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term option,
+  .new-slot-change-dialog option { padding: 10px 12px; border-radius: 9px; white-space: normal; overflow-wrap: anywhere; }
   :is(.admin-filter-workspace, .catalogue-filter-workspace) .coordinator-filters-card option:is(:hover, :focus, :checked),
-  :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term option:is(:hover, :focus, :checked) { background: var(--ui-accent-soft); color: var(--ui-accent); }
+  :is(.admin-filter-workspace, .catalogue-filter-workspace) .bachelor-offering-term option:is(:hover, :focus, :checked),
+  .new-slot-change-dialog option:is(:hover, :focus, :checked) { background: var(--ui-accent-soft); color: var(--ui-accent); }
 }

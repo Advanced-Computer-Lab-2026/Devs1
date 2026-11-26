@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyProfile } from "../api/profileApi";
-import { BachelorEligibility } from "./AdvisingSummary";
 import "./profile.css";
 
 const ROLE_LABELS = {
@@ -148,12 +147,6 @@ export default function ProfilePage() {
                   value={SCHEDULE_STATUS_LABELS[student.scheduleStatus] || student.scheduleStatus}
                 />
               </dl>
-              {student.bachelorProject ? (
-                <div className="profile-field">
-                  <h3 className="detail-label">Bachelor project eligibility</h3>
-                  <BachelorEligibility bachelorProject={student.bachelorProject} />
-                </div>
-              ) : null}
             </section>
           ) : null}
         </>

@@ -57,6 +57,7 @@ const validateForgotPassword = validate(schemas.forgotPassword);
 const validateResetPassword = validate(schemas.resetPassword);
 
 module.exports = {
+  emailSchema,
   validateLogin,
   validateForgotPassword,
   validateResetPassword,

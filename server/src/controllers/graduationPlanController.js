@@ -2,6 +2,7 @@ const {
   getMyAcceptedGraduationPlans,
   getGraduationPlanBuilder,
   saveGraduationPlan,
+  createAdvisorExitExamRequest,
   getMyAdvisorGraduationPlans,
   getMyAdvisorSubmittedPlan,
   deleteMyDraftGraduationPlan,
@@ -44,6 +45,16 @@ const saveBuilderPlan = async (req, res) => {
     res.status(error.statusCode || 500).json({
       message: error.statusCode ? error.message : "Unable to save the graduation plan.",
     });
+  }
+};
+
+const createExitExamRequest = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    res.status(201).json(await createAdvisorExitExamRequest(req.user, req.params.studentId, req.validated.body));
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to create exit-exam request:", error);
+    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to submit the exit-exam request." });
   }
 };
 
@@ -123,6 +134,7 @@ module.exports = {
   listMyAcceptedGraduationPlans,
   getBuilder,
   saveBuilderPlan,
+  createExitExamRequest,
   listMyAdvisorPlans,
   getAdvisorPlanDetail,
   deleteDraft,

@@ -3,7 +3,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
 // Notifications page (REQ 117-120) in its directory layout: cards, categories,
-// action links, filters, mark as read / mark all read, and every page state.
+// filters, individual mark as read, and every page state.
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ headless: true, channel: 'msedge' });
@@ -60,9 +60,8 @@ try {
   assert.equal(await page.getByText('ADVISING_SCHEDULE_UPDATED').count(), 0, 'raw notification types are hidden');
   assert.equal(await page.locator('.notification-category', { hasText: 'Schedules' }).count(), 1);
   assert.equal(await page.locator('.notification-category', { hasText: 'Graduation Plans' }).count(), 1);
-  assert.equal(await page.getByRole('link', { name: /View schedule/ }).getAttribute('href'), '/my/schedule');
-  assert.equal(await page.getByRole('link', { name: /View graduation plan/ }).getAttribute('href'), '/my/graduation-plans-and-exit-exams');
-  assert.equal(await markAll.count(), 1);
+  assert.equal(await page.locator('.notification-card a').count(), 0);
+  assert.equal(await markAll.count(), 0);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `Notifications overflow at ${width}px`);
@@ -100,13 +99,7 @@ try {
   assert.equal(await page.getByText('0 unread · 2 total').count(), 1);
   assert.equal(await markAll.count(), 0);
 
-  // Mark all read clears every unread notification with one request.
-  await page.reload();
-  await page.getByText('1 unread · 2 total').waitFor();
-  await markAll.click();
-  await page.getByText('0 unread · 2 total').waitFor();
-  assert.equal(await unread.count(), 0);
-  assert.equal(markAllCalls, 1);
+  assert.equal(markAllCalls, 0, 'Individual mark-as-read must not call the bulk endpoint');
 
   // Every role sees the same directory-style page without overflow.
   for (const role of ['ADVISOR', 'COORDINATOR', 'ADMINISTRATOR']) {
@@ -141,7 +134,7 @@ try {
   await retry.click();
   await page.getByRole('heading', { name: 'Course slots assigned' }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('PASS populated, categories, action links, filters, mark as read, mark all read, roles, loading, empty, error, retry and responsive layout');
+  console.log('PASS populated, categories, no destination links or bulk action, filters, mark as read, roles, loading, empty, error, retry and responsive layout');
 } finally {
   await page.close();
   await browser.close();

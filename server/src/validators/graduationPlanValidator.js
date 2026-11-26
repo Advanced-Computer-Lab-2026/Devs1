@@ -18,6 +18,11 @@ const validateSaveGraduationPlanBody = runValidation(Joi.object({
   }).unknown(false)).required(),
 }).unknown(false).required(), "body");
 
+const validateCreateExitExamRequestBody = runValidation(Joi.object({
+  courseId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
+  reason: Joi.string().trim().min(1).max(2000).required(),
+}).unknown(false).required(), "body");
+
 const validateGraduationPlanIdParams = runValidation(Joi.object({
   planId: Joi.string().pattern(/^[0-9a-fA-F]{24}$/).required(),
 }).required(), "params");
@@ -42,6 +47,7 @@ const validateCoordinatorGraduationDecisionBody = runValidation(Joi.object({
 module.exports = {
   validateMyGraduationPlansQuery,
   validateSaveGraduationPlanBody,
+  validateCreateExitExamRequestBody,
   validateGraduationPlanIdParams,
   validateCoordinatorGraduationPlansQuery,
   validateCoordinatorGraduationDecisionBody,

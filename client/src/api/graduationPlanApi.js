@@ -10,6 +10,9 @@ export const getGraduationPlanBuilder = (studentId) =>
 export const saveGraduationPlan = (studentId, action, terms) =>
   api.put(`/api/advising-students/${encodeURIComponent(studentId)}/graduation-plan`, { action, terms });
 
+export const createExitExamRequest = (studentId, courseId, reason) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/exit-exam-requests`, { courseId, reason });
+
 export const getMyAdvisorGraduationPlans = () => api.get("/api/advising-students/graduation-plans");
 
 export const getMyAdvisorSubmittedPlan = (planId) =>

@@ -29,12 +29,12 @@ try {
     try {
       await page.goto(origin + "/my/slot-change-requests");
       await page.getByRole("heading", { name: "CSEN 501", exact: true }).waitFor();
-      const action = page.getByRole("link", { name: "Request a slot change from my schedule", exact: true });
+      const action = page.getByRole("button", { name: "New request", exact: true });
       assert.equal(await action.count(), 0, "No premature action while schedule status is unknown");
       release();
       if (status === "READY_FOR_STUDENT_REVIEW") {
         await action.waitFor();
-        assert.equal(await action.getAttribute("href"), "/my/schedule");
+        assert(await action.isEnabled());
       } else {
         await page.getByText(status === "error" ? "Unable to check your schedule status. Reload this page to try again." : "Your schedule must be ready for student review before you can submit a new slot-change request.", { exact: true }).waitFor();
         assert.equal(await action.count(), 0);

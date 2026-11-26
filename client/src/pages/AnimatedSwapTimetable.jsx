@@ -17,7 +17,8 @@ function readCards(root) {
 // several sessions in one cell, so changing groups never shifts the grid.
 function previewRows(schedules) {
   return SLOT_TIME_PAIRS.map(({ start }) => {
-    let count = 0;
+    // Empty slots retain the space used by their initial loading placeholder.
+    let count = 1;
     for (const activities of schedules) {
       const byDay = new Map();
       for (const activity of activities || []) {
@@ -31,7 +32,7 @@ function previewRows(schedules) {
   }).join(" ");
 }
 
-const AnimatedSwapTimetable = forwardRef(function AnimatedSwapTimetable({ activities, schedules, onActivityClick }, ref) {
+const AnimatedSwapTimetable = forwardRef(function AnimatedSwapTimetable({ activities, schedules, onActivityClick, loading = false }, ref) {
   const root = useRef(null);
   const snapshot = useRef(null);
   const animations = useRef([]);
@@ -125,7 +126,7 @@ const AnimatedSwapTimetable = forwardRef(function AnimatedSwapTimetable({ activi
 
   return (
     <div ref={root} className="swap-schedule-preview swap-animated-timetable" style={{ "--swap-preview-rows": previewRows(schedules) }}>
-      <StudentWeeklyTimetable activities={activities || []} onActivityClick={onActivityClick} showEndTimes scrollClassName="directory-scrollbar" />
+      <StudentWeeklyTimetable loading={loading} activities={activities || []} onActivityClick={onActivityClick} showEndTimes scrollClassName="directory-scrollbar" />
     </div>
   );
 });

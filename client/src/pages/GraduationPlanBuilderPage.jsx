@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
-import { getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
+import { createExitExamRequest, getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatHours } from "./advisingFormat";
 import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanHeader, GraduationPlanSeason } from "./GraduationPlanLayout";
@@ -22,7 +22,10 @@ export default function GraduationPlanBuilderPage() {
   const [pendingAction, setPendingAction] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
+  const [examReason, setExamReason] = useState("");
+  const [requestingExam, setRequestingExam] = useState(false);
   const exitExamDialog = useRef(null);
+  const requestExamDialog = useRef(null);
   const saving = pendingAction !== null;
   const saveDraftLabel = pendingAction === "DRAFT" ? "Saving draft…" : "Save draft";
 
@@ -114,8 +117,10 @@ export default function GraduationPlanBuilderPage() {
     !assignments[course.courseId] && course.courseId !== exitExamCourse
   );
   const examCandidate = remainingCourses.length === 1 && !exitExamCourse ? remainingCourses[0] : null;
-  const canUseExam = Boolean(examCandidate?.status === "FAILED" && workspace.terms.length &&
-    workspace.approvedExitExams.some((exam) => exam.courseId === examCandidate.courseId));
+  const candidateRequest = examCandidate && workspace?.exitExamRequests?.find((exam) => exam.courseId === examCandidate.courseId);
+  const remainingFailedCount = workspace?.remainingCourses?.filter((course) => course.status === "FAILED").length || 0;
+  const canRequestExam = Boolean(examCandidate?.status === "FAILED" && remainingFailedCount === 1 && workspace.terms.length && !candidateRequest);
+  const canUseExam = Boolean(examCandidate?.status === "FAILED" && workspace.terms.length && candidateRequest);
 
   const handleSave = async (action) => {
     if (saving || workspace?.plan?.status === "SUBMITTED") return;
@@ -161,11 +166,28 @@ export default function GraduationPlanBuilderPage() {
     setConfirmClear(false);
   };
 
-  const useApprovedExam = () => {
+  const useExitExam = () => {
     if (!canUseExam || readOnly || saving) return;
     setExitExamCourse(examCandidate.courseId);
     setFeedback({ text: "", type: "" });
     exitExamDialog.current.close();
+  };
+
+  const submitExitExamRequest = async () => {
+    if (!canRequestExam || !examReason.trim() || requestingExam) return;
+    setRequestingExam(true);
+    setFeedback({ text: "", type: "" });
+    try {
+      const response = await createExitExamRequest(studentId, examCandidate.courseId, examReason.trim());
+      setExamReason("");
+      requestExamDialog.current.close();
+      await load();
+      setFeedback({ text: response.data.message, type: "success" });
+    } catch (error) {
+      setFeedback({ text: getApiErrorMessage(error, "Unable to submit the exit-exam request."), type: "error" });
+    } finally {
+      setRequestingExam(false);
+    }
   };
 
   return (
@@ -293,10 +315,16 @@ export default function GraduationPlanBuilderPage() {
                 {!remainingCourses.length ? <p className="graduation-builder-empty">Every remaining course is placed.</p> : null}
               </div>
             </div>
-            {!readOnly && canUseExam ? <footer className="graduation-editor-exam-action">
-              <button className="secondary-button" type="button" disabled={saving} onClick={() => exitExamDialog.current.showModal()}>
-                Use approved exit exam <span aria-hidden="true">→</span>
-              </button>
+            {!readOnly && (canRequestExam || canUseExam) ? <footer className="graduation-editor-exam-action">
+              {canRequestExam ? <button className="secondary-button" type="button" disabled={saving} onClick={() => requestExamDialog.current.showModal()}>
+                Request exit exam <span aria-hidden="true">→</span>
+              </button> : null}
+              {canUseExam ? <>
+                {candidateRequest.status === "PENDING" ? <p role="status">Request pending. Include it in the submitted plan for Coordinator review.</p> : null}
+                <button className="secondary-button" type="button" disabled={saving} onClick={() => exitExamDialog.current.showModal()}>
+                  Use {candidateRequest.status === "APPROVED" ? "approved " : "pending "}exit exam <span aria-hidden="true">→</span>
+                </button>
+              </> : null}
             </footer> : null}
           </> : null}
         </aside>
@@ -311,12 +339,23 @@ export default function GraduationPlanBuilderPage() {
         onCancel={() => setConfirmClear(false)}
       />
       <dialog className="modal-content graduation-editor-exam-dialog" ref={exitExamDialog} aria-labelledby="graduation-exam-heading">
-        <h2 className="modal-title" id="graduation-exam-heading">Use an approved exit exam</h2>
+        <h2 className="modal-title" id="graduation-exam-heading">Use exit exam</h2>
         {examCandidate ? <p><strong>{examCandidate.code}</strong> · {examCandidate.name}</p> : null}
-        <p className="modal-description">Use the approved exit exam for this remaining course.</p>
+        <p className="modal-description">Represent this failed course with the {candidateRequest?.status === "APPROVED" ? "approved" : "pending"} exit-exam request in the graduation plan.</p>
         <div className="modal-footer">
           <button className="secondary-button" type="button" onClick={() => exitExamDialog.current.close()}>Cancel</button>
-          <button className="primary-button action-text-button" type="button" onClick={useApprovedExam}>Use approved exam</button>
+          <button className="primary-button action-text-button" type="button" onClick={useExitExam}>Use exit exam</button>
+        </div>
+      </dialog>
+      <dialog className="modal-content graduation-editor-exam-dialog" ref={requestExamDialog} aria-labelledby="graduation-request-exam-heading">
+        <h2 className="modal-title" id="graduation-request-exam-heading">Request an exit exam</h2>
+        {examCandidate ? <p><strong>{examCandidate.code}</strong> · {examCandidate.name}</p> : null}
+        <label className="field-label" htmlFor="graduation-exit-exam-reason">Reason</label>
+        <textarea id="graduation-exit-exam-reason" value={examReason} onChange={(event) => setExamReason(event.target.value)} maxLength={2000} rows={4} required />
+        <p className="modal-description">The Coordinator will review this request with the submitted graduation plan.</p>
+        <div className="modal-footer">
+          <button className="secondary-button" type="button" disabled={requestingExam} onClick={() => requestExamDialog.current.close()}>Cancel</button>
+          <button className="primary-button action-text-button" type="button" disabled={requestingExam || !examReason.trim()} onClick={submitExitExamRequest}>{requestingExam ? "Submitting…" : "Submit request"}</button>
         </div>
       </dialog>
     </main>

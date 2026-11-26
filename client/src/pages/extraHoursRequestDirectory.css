@@ -1,4 +1,4 @@
-.extra-hours-request-directory .extra-hours-request-table { min-width: 1120px; }
+.extra-hours-request-directory .extra-hours-request-table { min-width: 1120px; table-layout: fixed; }
 .extra-hours-request-directory :is(.page-back-button, .advisor-plan-action).extra-hours-teal-action {
   background: #087f8c;
   border-color: #087f8c;

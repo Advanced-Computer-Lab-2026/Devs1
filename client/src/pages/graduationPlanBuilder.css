@@ -76,6 +76,11 @@
   color: #142426;
 }
 
+:where(main.graduation-builder-page) .graduation-course-card.is-failed {
+  --course-card-outline: #d84a54;
+  border-color: #d84a54;
+}
+
 .graduation-builder-course-list .graduation-course-card {
   gap: 1px;
 }

@@ -67,5 +67,5 @@ export const decideCoordinatorExitExamRequest = (requestId, status, responseNote
 export const getStudentScheduleHistory = (studentId, filters = {}) =>
   api.get(`/api/coordinator/students/${encodeURIComponent(studentId)}/schedule-history`, { params: filters });
 
-export const lookupUserByUsername = (username) =>
-  api.get("/api/coordinator/users/lookup", { params: { username } });
+export const lookupUserByEmail = (email) =>
+  api.get("/api/coordinator/users/lookup", { params: { email } });

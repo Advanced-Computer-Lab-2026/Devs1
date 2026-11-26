@@ -79,8 +79,8 @@ const {
 const router = express.Router();
 const { listMyPaymentHistory } = require("../controllers/paymentHistoryController");
 const { validatePaymentHistoryQuery } = require("../validators/advisingStudentValidator");
-const { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, listMyAdvisorPlans, getAdvisorPlanDetail, deleteDraft } = require("../controllers/graduationPlanController");
-const { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody, validateGraduationPlanIdParams } = require("../validators/graduationPlanValidator");
+const { listMyAcceptedGraduationPlans, getBuilder, saveBuilderPlan, createExitExamRequest, listMyAdvisorPlans, getAdvisorPlanDetail, deleteDraft } = require("../controllers/graduationPlanController");
+const { validateMyGraduationPlansQuery, validateSaveGraduationPlanBody, validateCreateExitExamRequestBody, validateGraduationPlanIdParams } = require("../validators/graduationPlanValidator");
 const { listMyExitExamRequests } = require("../controllers/exitExamRequestController");
 const { validateMyExitExamRequestsQuery } = require("../validators/exitExamRequestValidator");
 const {
@@ -110,6 +110,11 @@ router.put(
   "/:studentId/graduation-plan",
   requireRole("ADVISOR"), requireActiveAdvisor, validateAdvisingStudentParams,
   validateSaveGraduationPlanBody, saveBuilderPlan
+);
+router.post(
+  "/:studentId/exit-exam-requests",
+  requireRole("ADVISOR"), requireActiveAdvisor, validateAdvisingStudentParams,
+  validateCreateExitExamRequestBody, createExitExamRequest
 );
 
 // Requirement 115: own history only, before the student-ID routes.

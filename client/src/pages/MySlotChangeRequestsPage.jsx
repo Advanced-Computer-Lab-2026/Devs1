@@ -1,41 +1,18 @@
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { formatTime, formatTimestamp } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import NewSlotChangeRequestModal from "./NewSlotChangeRequestModal";
 import { operationToast } from "../utils/operationToast";
 import {
   getMySlotChangeRequests,
   withdrawSlotChangeRequest,
   getSlotChangeErrorMessage,
 } from "../api/slotChangeApi";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import { getStudentSchedule } from "../api/scheduleApi";
-import LoadingIndicator from "../components/LoadingIndicator";
 import "./coordinator.css";
 import "./mySlotChangeRequests.css";
-
-const STATUS_BADGE_STYLES = {
-  PENDING: {
-    background: "rgba(234, 179, 8, 0.15)",
-    color: "#fde047",
-    border: "1px solid rgba(234, 179, 8, 0.3)",
-  },
-  APPROVED: {
-    background: "rgba(86, 199, 160, 0.15)",
-    color: "#56c7a0",
-    border: "1px solid rgba(86, 199, 160, 0.3)",
-  },
-  REJECTED: {
-    background: "rgba(239, 68, 68, 0.15)",
-    color: "#fca5a5",
-    border: "1px solid rgba(239, 68, 68, 0.3)",
-  },
-  WITHDRAWN: {
-    background: "rgba(148, 163, 184, 0.15)",
-    color: "#94a3b8",
-    border: "1px solid rgba(148, 163, 184, 0.25)",
-  },
-};
 
 const formatDateTime = (value) => {
   if (!value) return "—";
@@ -56,6 +33,7 @@ export default function MySlotChangeRequestsPage() {
   const [actionError, setActionError] = useState("");
   const [withdrawingId, setWithdrawingId] = useState(null);
   const [scheduleState, setScheduleState] = useState(null);
+  const [newRequestOpen, setNewRequestOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,27 +90,24 @@ export default function MySlotChangeRequestsPage() {
   };
 
   return (
-    <AppPageShell
-      className="my-slot-change-requests"
-      eyebrow="SLOT-CHANGE REQUESTS"
-      title="My slot-change requests."
-      description="Track each request, its status, and the Advisor or Coordinator response, including any approved replacement slot."
-      backTo="/home"
-      backLabel="Back to overview"
-    >
+    <div className="directory-body-scroll my-slot-change-directory">
+    <AdvisingDirectoryLayout title="My slot-change requests" backTo="/home" backLabel="Home"
+      busy={loading || !scheduleState} headerStudentCount={loading ? "Loading..." : `${requests.length} request${requests.length === 1 ? "" : "s"}`}>
+      <div className="my-slot-change-content">
+      <p className="admin-hint my-slot-change-description">Track each request, its status, and the Advisor or Coordinator response, including any approved replacement slot.</p>
+      <div className="my-slot-change-new-request">
+        {!scheduleState ? <div className="my-slot-change-status-skeleton" aria-busy="true">
+          <span className="skeleton-status" role="status">Checking your schedule status...</span>
+          <SkeletonLine width="330px" />
+        </div> : scheduleState.error ? <p className="admin-hint" role="alert">Unable to check your schedule status. Reload this page to try again.</p>
+          : scheduleState.status === "READY_FOR_STUDENT_REVIEW" ? (
+            <button type="button" className="primary-button" onClick={() => setNewRequestOpen(true)}>New request</button>
+          ) : <p className="admin-hint" role="status">Your schedule must be ready for student review before you can submit a new slot-change request.</p>}
+      </div>
       {actionError ? (
         <div
           className="feedback feedback-error"
           role="alert"
-          style={{
-            marginBottom: "18px",
-            padding: "12px 16px",
-            background: "rgba(239, 68, 68, 0.15)",
-            border: "1px solid rgba(239, 68, 68, 0.35)",
-            borderRadius: "8px",
-            color: "#fca5a5",
-            fontSize: "14px",
-          }}
         >
           {actionError}
         </div>
@@ -142,7 +117,7 @@ export default function MySlotChangeRequestsPage() {
         <StudentDataSkeleton kind="slot-requests" label="Loading your requests..." />
       ) : error ? (
         <div className="admin-panel error-panel">
-          <p className="error-message">{error}</p>
+          <p className="error-message" role="alert">{error}</p>
         </div>
       ) : (
         <div className="stacked-panels">
@@ -160,7 +135,7 @@ export default function MySlotChangeRequestsPage() {
                   </div>
                   <span
                     className="status-badge"
-                    style={STATUS_BADGE_STYLES[request.status] || STATUS_BADGE_STYLES.PENDING}
+                    data-status={request.status}
                   >
                     {request.status}
                   </span>
@@ -222,14 +197,7 @@ export default function MySlotChangeRequestsPage() {
                   <div style={{ marginTop: "14px", paddingTop: "12px", borderTop: "1px solid var(--ui-line, rgba(255, 255, 255, 0.08))" }}>
                     <button
                       type="button"
-                      className="secondary-button"
-                      style={{
-                        color: "#fca5a5",
-                        borderColor: "rgba(239, 68, 68, 0.4)",
-                        background: "rgba(239, 68, 68, 0.08)",
-                        fontSize: "13px",
-                        padding: "8px 16px",
-                      }}
+                      className="secondary-button action-text-button slot-withdraw-button"
                       disabled={Boolean(withdrawingId)}
                       onClick={() => handleWithdraw(request.id)}
                     >
@@ -243,14 +211,15 @@ export default function MySlotChangeRequestsPage() {
         </div>
       )}
 
-      <div style={{ marginTop: "18px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
-        {/* Requirement 40: new requests are made from the schedule under review. */}
-        {!scheduleState ? <LoadingIndicator>Checking your schedule status...</LoadingIndicator>
-          : scheduleState.error ? <p className="admin-hint" role="alert">Unable to check your schedule status. Reload this page to try again.</p>
-            : scheduleState.status === "READY_FOR_STUDENT_REVIEW" ? (
-              <Link className="secondary-button" to="/my/schedule">Request a slot change from my schedule</Link>
-            ) : <p className="admin-hint" role="status">Your schedule must be ready for student review before you can submit a new slot-change request.</p>}
       </div>
-    </AppPageShell>
+    </AdvisingDirectoryLayout>
+    {newRequestOpen && <NewSlotChangeRequestModal onClose={() => setNewRequestOpen(false)}
+      onScheduleLoaded={(schedule) => setScheduleState({ status: schedule.status })}
+      onSubmitted={() => {
+        setNewRequestOpen(false);
+        getMySlotChangeRequests().then(({ data }) => { setRequests(data.requests || []); setError(""); })
+          .catch(() => setActionError("Your request was submitted, but the list could not be refreshed. Reload this page to see it."));
+      }} />}
+    </div>
   );
 }
