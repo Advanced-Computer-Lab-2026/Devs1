@@ -106,15 +106,6 @@ const studentActions = [
   },
 ];
 
-const scheduleActions = [
-  {
-    label: "Schedule Activity History",
-    desc: "Audit processing & reopening actions",
-    to: "/admin/schedule-history",
-    icon: "clock",
-  },
-];
-
 const navigationGroups = [
   { label: "Academic", links: academicActions },
   { label: "Bachelor", links: bachelorActions },
@@ -251,6 +242,7 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
 
         <DashboardNotifications
           initials={initials}
+          skeletonCards={6}
           onLogout={onLogout}
           loggingOut={loggingOut}
         />
@@ -262,7 +254,6 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
             <Icon name="chevron" />
           </button>
         </AdminActionGroup>
-        <AdminActionGroup title="Scheduling" actions={scheduleActions} className="insights-panel panel" />
       </main>
       {activatingUser && <ActivateUserModal onClose={() => setActivatingUser(false)} />}
 
