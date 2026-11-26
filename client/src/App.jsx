@@ -46,6 +46,7 @@ import "./frontendTheme.css";
 import "./roleAlignment.css";
 import "./xControls.css";
 import "./actionButtons.css";
+import "./modalAlignment.css";
 import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
 import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";

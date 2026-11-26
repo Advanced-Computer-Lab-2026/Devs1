@@ -1,0 +1,57 @@
+/* Visual tokens taken from the administrator catalogue and academic-term modals.
+   Keep each dialog's width, layout, scroll owner and interaction implementation. */
+:root {
+  --modal-radius: 18px;
+  --modal-shadow: 0 25px 65px rgba(16, 44, 47, .2);
+  --modal-backdrop: rgba(16, 44, 47, .42);
+}
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) {
+  box-sizing: border-box;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--modal-radius);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  box-shadow: var(--modal-shadow);
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-accent) transparent;
+}
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) :where(h1, h2, h3, p, label, legend, input, select, textarea, button, dt, dd) {
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) :is(.modal-title, .panel-title, .swap-dialog-heading h2, .slot-comparison-heading h2, .graduation-editor-title, #template-update-title, #financial-adjustment-title, #preferences-policy-title, #graduation-exam-heading, #extra-hours-payment-failed-title, #extra-hours-request-dialog-title, #advising-course-slots-dialog-title) {
+  color: var(--ui-text);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: normal;
+}
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) :is(.admin-hint, .section-meta, .modal-description) {
+  color: var(--ui-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) :is(input:not([type="checkbox"]):not([type="radio"]), textarea) {
+  border-radius: 12px;
+  border-color: var(--ui-line);
+  background-color: var(--ui-panel);
+  color: var(--ui-text);
+  font-size: 14px;
+}
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .financial-adjustment-dialog, .graduation-editor-exam-dialog, .template-update-dialog, .preferences-policy-dialog) { padding: 28px; }
+:root[data-theme] body :is(.extra-hours-decision-overlay, .extra-hours-pay-window-backdrop, .extra-hours-payment-result-backdrop) { background: var(--modal-backdrop); backdrop-filter: blur(6px); }
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog)::backdrop {
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(6px);
+}
+@media (max-width: 600px) {
+  :root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .financial-adjustment-dialog, .graduation-editor-exam-dialog, .template-update-dialog, .preferences-policy-dialog) { padding: 18px; }
+}
+
+:root[data-theme] body .modal-overlay:not(.course-catalogue-page *, .academic-terms-page *) { background: var(--modal-backdrop); backdrop-filter: blur(6px); }
