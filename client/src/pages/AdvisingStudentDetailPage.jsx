@@ -184,7 +184,10 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   }, [studentId]);
 
   // Return to the list with the same search and filters it was opened from.
-  const backTo = `/advising/students${location.state?.from || ""}`;
+  const fromPendingWork = isCoordinator && typeof location.state?.pendingWorkSearch === "string";
+  const backTo = fromPendingWork
+    ? `/coordinator/pending-work${location.state.pendingWorkSearch}`
+    : `/advising/students${location.state?.from || ""}`;
   const student = details?.student;
   const labels = details?.labels;
   const term = details?.academicTerm;

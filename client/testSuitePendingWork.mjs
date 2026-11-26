@@ -54,7 +54,7 @@ const check = async (name, fn) => { await fn(); passed += 1; console.log(`PASS $
 try {
   await vite.listen();
   const url = `http://127.0.0.1:${vite.httpServer.address().port}`;
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, channel: process.env.PENDING_WORK_BROWSER_CHANNEL || undefined });
   const page = await (await browser.newContext()).newPage();
   page.setDefaultTimeout(10000);
   const errors = [];
@@ -67,7 +67,14 @@ try {
     if (pathname === "/api/coordinator/pending-work") {
       calls += 1;
       if (mode === "error") return route.fulfill({ headers, status: 500, json: { message: "Unable to load the pending-work dashboard." } });
-      return route.fulfill({ headers, json: dashboard });
+      const rows = ["many", "groupedMany"].includes(mode) ? Array.from({ length: 27 }, (_, index) => ({
+        ...students[index % students.length], id: `paged-${index}`, studentId: `70-${String(index + 1).padStart(5, "0")}`,
+        fullName: `Paging Student ${index + 1}`,
+      })) : mode === "empty" ? [] : students;
+      const groups = mode === "groupedMany" ? { ...dashboard.groups, byAdvisor: [{
+        ...dashboard.groups.byAdvisor[0], studentIds: rows.map((row) => row.id), studentCount: rows.length,
+      }] } : dashboard.groups;
+      return route.fulfill({ headers, json: { ...dashboard, groups, students: rows, summary: { ...dashboard.summary, studentCount: rows.length } } });
     }
     return route.fulfill({ headers, json: {} });
   });
@@ -94,9 +101,22 @@ try {
     }
   });
 
-  await check("grouped by student type: status, blocking step and requests awaiting action per student", async () => {
-    const normal = page.getByRole("region", { name: "Normal students" });
-    const advising = page.getByRole("region", { name: "Advising students" });
+  await check("no grouping: all students share one table with student types and workflow details", async () => {
+    const normal = page.getByRole("region", { name: "All students" });
+    const advising = normal;
+    assert.equal(await normal.getByRole("table").count(), 1);
+    assert.equal(await normal.locator("tbody tr").count(), 4);
+    await normal.getByRole("columnheader", { name: "Student type", exact: true }).waitFor();
+    assert.equal(await normal.getByRole("cell", { name: "Normal", exact: true }).count(), 2);
+    assert.equal(await normal.getByRole("cell", { name: "Advising", exact: true }).count(), 2);
+    const tables = page.getByTitle("Show Tables", { exact: true });
+    assert.equal(await tables.getAttribute("aria-disabled"), "true");
+    await tables.dispatchEvent("click");
+    assert.equal(await tables.evaluate((el) => el.parentElement.open), false);
+    await tables.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    assert.equal(await tables.evaluate((el) => el.parentElement.open), false);
     await normal.getByText("Swap Request Open", { exact: true }).waitFor();
     await normal.getByText("Student to complete or withdraw the swap request").waitFor();
     await normal.getByText("Swap Completed", { exact: true }).first().waitFor();
@@ -125,6 +145,31 @@ try {
     await page.getByRole("region", { name: "Mandatory-course removal requests" }).getByText("None.").waitFor();
   });
 
+  await check("table filtering works when grouped and clears when returning to no grouping", async () => {
+    const tables = page.getByTitle("Show Tables", { exact: true });
+    assert.equal(await tables.getAttribute("aria-disabled"), null);
+    await tables.click();
+    await page.getByRole("button", { name: "Slot-change requests", exact: true }).click();
+    await page.getByRole("region", { name: "Open group swaps" }).waitFor({ state: "hidden" });
+    assert.equal(await page.getByRole("region", { name: "Open group swaps" }).count(), 0);
+    await page.getByTitle("Grouping", { exact: true }).click();
+    assert.equal(await page.getByRole("button", { name: "Student type", exact: true }).count(), 0);
+    await page.getByRole("button", { name: "No grouping", exact: true }).click();
+    await page.getByRole("region", { name: "All students" }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("table"), null);
+    await page.reload();
+    await page.getByRole("region", { name: "All students" }).waitFor();
+    assert.equal(await page.locator("tbody tr").count(), 4);
+    assert.equal(await tables.getAttribute("aria-disabled"), "true");
+  });
+
+  await check("old student-type links fall back to the combined table", async () => {
+    await enter("COORDINATOR", "/coordinator/pending-work?groupBy=studentType&table=NORMAL");
+    await page.getByRole("region", { name: "All students" }).waitFor();
+    assert.equal(await page.locator("tbody tr").count(), 4);
+    assert.equal(await page.getByTitle("Show Tables", { exact: true }).getAttribute("aria-disabled"), "true");
+  });
+
   await check("grouped by Advisor, with unassigned advising students separate", async () => {
     await page.getByTitle("Grouping", { exact: true }).click();
     await page.getByRole("button", { name: "Advisor" }).click();
@@ -139,13 +184,14 @@ try {
   await check("the grouping survives a reload and the page has no edit controls", async () => {
     await page.reload();
     await page.getByRole("region", { name: "No assigned Advisor" }).waitFor();
-    assert.equal(await page.locator("main select, main input, main textarea").count(), 0);
+    assert.equal(await page.locator("main input, main textarea").count(), 0);
+    assert.equal(await page.getByRole("combobox", { name: "Rows per page" }).count(), 0);
   });
 
   await check("refresh reloads the dashboard", async () => {
     const before = calls;
     await page.getByRole("button", { name: "Refresh" }).click();
-    await page.waitForFunction(() => !document.querySelector("button[disabled]"));
+    await page.waitForFunction(() => !document.querySelector('button[aria-label="Refresh"]').disabled);
     assert.ok(calls > before);
   });
 
@@ -158,6 +204,125 @@ try {
     await page.getByRole("region", { name: "Pending work summary" }).waitFor();
   });
 
+  await check("pagination matches admin controls, ranges, boundaries and page sizes", async () => {
+    mode = "many";
+    await enter("COORDINATOR");
+    const table = page.getByRole("region", { name: "All students" });
+    const paging = table.getByRole("navigation", { name: "Student workflow pages" });
+    await paging.getByText("1–10 of 27 students", { exact: true }).waitFor();
+    assert.equal(await table.locator("tbody tr").count(), 10);
+    assert.equal(await paging.getByRole("button", { name: "Previous", exact: true }).isDisabled(), true);
+    await paging.getByRole("button", { name: "Next", exact: true }).click();
+    await paging.getByText("11–20 of 27 students", { exact: true }).waitFor();
+    await table.getByRole("link", { name: "Paging Student 11", exact: true }).waitFor();
+    assert.equal(await table.getByRole("link", { name: "Paging Student 1", exact: true }).count(), 0);
+    await paging.getByRole("button", { name: "Next", exact: true }).click();
+    assert.equal(await table.locator("tbody tr").count(), 7);
+    assert.equal(await paging.getByRole("button", { name: "Next", exact: true }).isDisabled(), true);
+    await paging.getByRole("button", { name: "Previous", exact: true }).click();
+    await paging.getByText("Page 2 of 3", { exact: true }).waitFor();
+    await paging.getByRole("combobox", { name: "Rows per page" }).selectOption("25");
+    await paging.getByText("1–25 of 27 students", { exact: true }).waitFor();
+    assert.equal(await table.locator("tbody tr").count(), 25);
+    await paging.getByRole("button", { name: "Next", exact: true }).click();
+    assert.equal(await table.locator("tbody tr").count(), 2);
+    await paging.getByRole("combobox", { name: "Rows per page" }).selectOption("50");
+    assert.equal(await table.locator("tbody tr").count(), 27);
+    await paging.getByText("Page 1 of 1", { exact: true }).waitFor();
+    await paging.getByRole("combobox", { name: "Rows per page" }).selectOption("10");
+    await paging.getByRole("button", { name: "Next", exact: true }).click();
+    mode = "ok";
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await paging.getByText("1–4 of 4 students", { exact: true }).waitFor();
+    assert.equal(await table.locator("tbody tr").count(), 4);
+  });
+
+  await check("only no grouping paginates; Advisor groups keep all rows and request groups have no paging", async () => {
+    mode = "groupedMany";
+    await enter("COORDINATOR", "/coordinator/pending-work?groupBy=advisor");
+    const advisorTable = page.getByRole("region", { name: "Sara Advisor" });
+    await advisorTable.getByRole("link", { name: "Paging Student 27", exact: true }).waitFor();
+    assert.equal(await advisorTable.locator("tbody tr").count(), 27);
+    assert.equal(await page.getByRole("navigation", { name: "Student workflow pages" }).count(), 0);
+    await page.getByTitle("Grouping", { exact: true }).click();
+    await page.getByRole("button", { name: "No grouping", exact: true }).click();
+    const allStudents = page.getByRole("region", { name: "All students" });
+    await allStudents.waitFor();
+    assert.equal(await allStudents.locator("tbody tr").count(), 10);
+    assert.equal(await page.getByRole("navigation", { name: "Student workflow pages" }).count(), 1);
+    await page.getByTitle("Grouping", { exact: true }).click();
+    await page.getByRole("button", { name: "Request type", exact: true }).click();
+    await page.getByRole("region", { name: "Open group swaps" }).waitFor();
+    assert.equal(await page.getByRole("combobox", { name: "Rows per page" }).count(), 0);
+    mode = "ok";
+  });
+
+  await check("empty students show an empty state without pagination", async () => {
+    mode = "empty";
+    await enter("COORDINATOR");
+    await page.getByText("No students in this group.", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("navigation", { name: "Student workflow pages" }).count(), 0);
+    mode = "ok";
+  });
+
+  await check("student rows highlight and navigate from cells in every grouping", async () => {
+    for (const [query, region, name, target] of [
+      ["", "All students", "Normal Three", "/coordinator/students/61-00003/schedule"],
+      ["?groupBy=advisor", "Sara Advisor", "Advising One", "/advising/students/61-00001"],
+      ["?groupBy=requestType", "Open group swaps", "Normal Three", "/coordinator/students/61-00003/schedule"],
+      ["?groupBy=requestType", "Slot-change requests", "Advising One", "/advising/students/61-00001"],
+    ]) {
+      await enter("COORDINATOR", `/coordinator/pending-work${query}`);
+      const row = page.getByRole("region", { name: region, exact: true }).getByRole("row", { name: `View ${name}'s details`, exact: true });
+      await row.waitFor();
+      await page.mouse.move(0, 0);
+      const cell = row.getByRole("cell").nth(1);
+      const background = await cell.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await cell.hover();
+      assert.notEqual(await cell.evaluate((el) => getComputedStyle(el).backgroundColor), background);
+      assert.equal(await row.evaluate((el) => getComputedStyle(el).cursor), "pointer");
+      await cell.click();
+      await page.waitForURL((url) => url.pathname === target);
+      await page.reload();
+      const back = page.getByRole("link", { name: name === "Advising One" ? "Back" : "Pending Work", exact: true });
+      assert.equal(await back.getAttribute("href"), `/coordinator/pending-work${query}`);
+      await back.click();
+      await page.waitForURL((url) => `${url.pathname}${url.search}` === `/coordinator/pending-work${query}`);
+      await page.getByRole("region", { name: region, exact: true }).waitFor();
+    }
+  });
+
+  await check("row keyboard activation and the original student link open the same details", async () => {
+    for (const action of ["Enter", "Space", "link"]) {
+      await enter("COORDINATOR");
+      const row = page.getByRole("row", { name: "View Advising One's details", exact: true });
+      await row.waitFor();
+      if (action === "link") await row.getByRole("link", { name: "Advising One", exact: true }).click();
+      else {
+        await row.focus();
+        await page.keyboard.press(action);
+      }
+      await page.waitForURL((url) => url.pathname === "/advising/students/61-00001");
+      await page.getByRole("link", { name: "Back", exact: true }).click();
+      await page.waitForURL((url) => url.pathname === "/coordinator/pending-work");
+    }
+  });
+
+  await check("return navigation preserves the selected request table and direct visits retain directory defaults", async () => {
+    const origin = "/coordinator/pending-work?groupBy=requestType&table=SLOT_CHANGE";
+    await enter("COORDINATOR", origin);
+    await page.getByRole("link", { name: "Advising One", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/advising/students/61-00001");
+    await page.getByRole("link", { name: "Back", exact: true }).click();
+    await page.waitForURL((url) => `${url.pathname}${url.search}` === origin);
+    await page.getByRole("region", { name: "Slot-change requests", exact: true }).waitFor();
+    assert.equal(await page.getByRole("region", { name: "Open group swaps", exact: true }).count(), 0);
+    await enter("COORDINATOR", "/advising/students/61-00001");
+    assert.equal(await page.getByRole("link", { name: "Back", exact: true }).getAttribute("href"), "/advising/students");
+    await enter("COORDINATOR", "/coordinator/students/61-00003/schedule");
+    assert.equal(await page.getByRole("link", { name: "Student directory", exact: true }).getAttribute("href"), "/coordinator/students");
+  });
+
   await check("Advisors, Administrators and students are kept out", async () => {
     for (const role of ["ADVISOR", "ADMINISTRATOR", "STUDENT"]) {
       await enter(role);
@@ -168,7 +333,7 @@ try {
   await check("dashboard fits a phone-width screen", async () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await enter("COORDINATOR");
-    await page.getByRole("region", { name: "Normal students" }).waitFor();
+    await page.getByRole("region", { name: "All students" }).waitFor();
     const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, viewport: window.innerWidth }));
     assert.ok(widths.page <= widths.viewport, JSON.stringify(widths));
   });
