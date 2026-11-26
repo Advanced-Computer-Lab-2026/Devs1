@@ -163,6 +163,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
           </fieldset>
         </div>
       ) : null}
+      <div className="advising-course-slots-table-scroll" tabIndex={0} role="region" aria-label={`Available groups for ${course.code}`}>
       <table className="group-table eligible-courses-table">
         <caption className="visually-hidden">Available lecture, tutorial and lab slots for {course.code}</caption>
         <thead>
@@ -197,6 +198,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -250,7 +252,7 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, saving, doneDisabled, fe
 // flow, and discard responses for a previous student, term or details snapshot.
 export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, refreshVersion = 0,
   draftSchedule, creatingDraft = false, draftFeedback, onCreateDraft, canCreateDraft = false,
-  onCourseAdded, canRequestExtraHours, schedulingPreferences }) {
+  onCourseAdded, canRequestExtraHours, schedulingPreferences, showScheduleLink = true, showPickerIntro = true, showDraftHeading = true }) {
   const [termsState, setTermsState] = useState(null);
   const [termsRetry, setTermsRetry] = useState(0);
   const [selectedTerm, setSelectedTerm] = useState("");
@@ -789,14 +791,14 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   return (
     <>
       <section className="advising-draft-workspace" aria-label="Draft schedule and eligible courses">
-        <section className="admin-panel advising-draft-schedule-panel" aria-labelledby="advising-draft-schedule-heading">
-          <div className="panel-header advising-draft-panel-heading">
-            <div>
+        <section className="admin-panel advising-draft-schedule-panel" aria-labelledby={showDraftHeading ? "advising-draft-schedule-heading" : undefined} aria-label={showDraftHeading ? undefined : "Draft schedule"}>
+          {showDraftHeading || (!draftSchedule && canCreateDraft) ? <div className="panel-header advising-draft-panel-heading">
+            {showDraftHeading ? <div>
               <h2 className="panel-title" id="advising-draft-schedule-heading">Draft schedule</h2>
               <p className="section-meta">{academicTerm ? termLabel(academicTerm) : "Current academic term"}</p>
-            </div>
+            </div> : null}
             <div className="advising-draft-header-actions">
-              {scheduleData?.status ? <span className={`status-badge workflow-${scheduleData.status.toLowerCase()}`}>
+              {showDraftHeading && scheduleData?.status ? <span className={`status-badge workflow-${scheduleData.status.toLowerCase()}`}>
                 {({ DRAFT: "Draft", READY_FOR_STUDENT_REVIEW: "Ready for student review", PROCESSED: "Processed" })[scheduleData.status] || scheduleData.status}
               </span> : null}
               {!draftSchedule && canCreateDraft ? (
@@ -804,11 +806,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                   {creatingDraft ? "Creating draft..." : "Create draft schedule"}
                 </button>
               ) : null}
-              {draftSchedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(draftSchedule.status) ? (
+              {showScheduleLink && draftSchedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(draftSchedule.status) ? (
                 <Link className="secondary-button" to={`/advising/students/${encodeURIComponent(studentId)}/schedule`}>Open schedule</Link>
               ) : null}
             </div>
-          </div>
+          </div> : null}
           {draftFeedback?.text ? (
             <p className={`feedback feedback-${draftFeedback.type}`} role={draftFeedback.type === "error" ? "alert" : "status"}>
               {draftFeedback.text}
@@ -823,9 +825,9 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {!currentSchedule ? <ContentSkeleton variant="timetable" label="Loading the draft timetable..." /> : null}
           {currentSchedule && scheduleMatchesSelectedTerm ? (
             <>
-              <p className="advising-draft-instruction">
+              {showDraftHeading ? <p className="advising-draft-instruction">
                 Add the mandatory courses first: choose groups for each one, then add it to the draft. Other courses can be added once every mandatory course is in the draft.
-              </p>
+              </p> : null}
               <div className="advising-draft-timetable">
                 <StudentWeeklyTimetable
                   activities={scheduleData.weeklyActivities || []}
@@ -861,8 +863,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             </div>
             {terms.length > 0 ? (
               <label className="year-select advising-course-term">
-                <span>Academic term</span>
-                <select value={selectedTermId} onChange={(event) => {
+                {showDraftHeading ? <span>Academic term</span> : null}
+                <select aria-label="Academic term" title={showDraftHeading ? undefined : "Academic term"} value={selectedTermId} onChange={(event) => {
                   setSelectedTerm(event.target.value);
                   setSelectedSlotsCourse(null);
                   setSlotsViews({});
@@ -875,7 +877,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               </label>
             ) : null}
           </div>
-          <p className="advising-course-picker-intro">Choose available lecture, tutorial and lab groups in a course card first, then add the course to the draft.</p>
+          {showPickerIntro ? <p className="advising-course-picker-intro">Choose available lecture, tutorial and lab groups in a course card first, then add the course to the draft.</p> : null}
           {!termsReady ? <p className="admin-hint loading-indicator" role="status">Loading academic terms...</p> : null}
           {termsMessage ? (
             <div className="eligible-courses-error" role="alert">

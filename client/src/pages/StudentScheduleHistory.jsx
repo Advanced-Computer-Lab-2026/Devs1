@@ -5,13 +5,15 @@ import { getStudentScheduleHistory } from "../api/coordinatorApi";
 import ScheduleHistoryTable from "./ScheduleHistoryTable";
 import ScheduleHistoryFilters from "./ScheduleHistoryFilters";
 import { studentHistoryCsv } from "../utils/studentHistoryCsv";
+import ScheduleHistoryDetailsModal from "./ScheduleHistoryDetailsModal";
 import "./studentScheduleHistory.css";
 
 // Requirement 123: the selected advising student's processing and reopening history.
-export default function StudentScheduleHistory({ studentId }) {
+export default function StudentScheduleHistory({ studentId, showHeading = true, compact = false, renderPanel }) {
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
   const [filters, setFilters] = useState({});
+  const [selectedEntry, setSelectedEntry] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,16 +40,16 @@ export default function StudentScheduleHistory({ studentId }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  return (
-    <section className="student-schedule-history" aria-label="Schedule history">
-      <div className="student-history-heading">
+  const Container = showHeading ? "section" : "div";
+  const exportAction = <button type="button" className={`secondary-button action-text-button student-history-export${renderPanel ? " student-history-header-export" : ""}`} onClick={exportHistory}
+    disabled={!current?.data?.entries?.length} title="Export the currently filtered student history">Export CSV</button>;
+  const content = (
+    <Container className="student-schedule-history" aria-label={showHeading ? "Schedule history" : undefined}>
+      {showHeading ? <div className="student-history-heading">
         <h3 className="panel-title">Schedule history</h3>
-      </div>
-      <ScheduleHistoryFilters onApply={setFilters} exportAction={
-        <button type="button" className="secondary-button action-text-button student-history-export" onClick={exportHistory}
-          disabled={!current?.data?.entries?.length} title="Export the currently filtered student history">Export CSV</button>
-      } />
-      {!current ? <ContentSkeleton variant="table" columns={["Date and time", "Action", "Schedule version", "Staff member", "Reopening reason"]} label="Loading schedule history..." /> : null}
+      </div> : null}
+      <ScheduleHistoryFilters onApply={setFilters} exportAction={renderPanel ? null : exportAction} compact={compact} filtersActive={Object.keys(filters).length > 0} />
+      {!current ? <ContentSkeleton variant="table" columns={compact ? ["Date", "Action", "Schedule version", "Staff member"] : ["Date and time", "Action", "Schedule version", "Staff member", "Reopening reason"]} label="Loading schedule history..." /> : null}
       {current && !current.data ? (
         <>
           <p className="eligible-courses-error" role="alert">{current.message}</p>
@@ -57,9 +59,11 @@ export default function StudentScheduleHistory({ studentId }) {
         </>
       ) : null}
       {current?.data ? (
-        <ScheduleHistoryTable entries={current.data.entries} showStudent={false}
+        <ScheduleHistoryTable entries={current.data.entries} showStudent={false} compact={compact} onSelect={compact ? setSelectedEntry : undefined}
           emptyText={Object.keys(filters).length ? "No schedule activity matches these filters." : "This student's schedule has not been processed or reopened yet."} />
       ) : null}
-    </section>
+      {selectedEntry ? <ScheduleHistoryDetailsModal entry={selectedEntry} studentId={studentId} onClose={() => setSelectedEntry(null)} /> : null}
+    </Container>
   );
+  return renderPanel ? renderPanel(content, exportAction) : content;
 }
