@@ -27,6 +27,7 @@
   font-weight: 800;
   line-height: 1.18;
   letter-spacing: normal;
+  text-transform: none;
 }
 :root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) :is(.admin-hint, .section-meta, .modal-description) {
   color: var(--ui-muted);
@@ -55,3 +56,24 @@
 }
 
 :root[data-theme] body .modal-overlay:not(.course-catalogue-page *, .academic-terms-page *) { background: var(--modal-backdrop); backdrop-filter: blur(6px); }
+
+/* Prevent page-level button rules from leaking into modal actions. */
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) :is(button.primary-button, button.secondary-button, button.ghost-button):not([aria-label*="Close"]):not([aria-label*="close"]) {
+  width: auto;
+  min-height: 40px;
+  height: 40px;
+  margin: 0;
+  box-sizing: border-box;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font: 600 14px/1.2 "DM Sans", system-ui, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+}
+
+:root[data-theme] body .extra-hours-decision-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
