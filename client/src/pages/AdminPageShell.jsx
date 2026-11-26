@@ -8,7 +8,7 @@ function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><span>U</span></span>;
 }
 
-export default function AdminPageShell({ eyebrow, title, description, actions, backTo = "/home", children }) {
+export default function AdminPageShell({ eyebrow, title, description, actions, headerContent, hideHeader = false, hideHeading = false, backTo = "/home", children }) {
   const { user } = useAuth();
 
   if (user?.role !== ADMIN_ROLE) {
@@ -36,17 +36,17 @@ export default function AdminPageShell({ eyebrow, title, description, actions, b
 
   return (
     <main className="home-shell" data-role="administrator">
-      <header className="home-header">
+      {!hideHeader && <header className="home-header">
         <HistoryBackLink className="page-back-button" to={backTo}>
           <span aria-hidden="true">←</span>Back
         </HistoryBackLink>
-        <Link className="home-brand" to="/home">
+        {headerContent !== undefined ? headerContent : <Link className="home-brand" to="/home">
           <BrandMark />
           <span>University Schedule<br /><strong>Management System</strong></span>
-        </Link>
-      </header>
+        </Link>}
+      </header>}
       <section className="admin-content">
-        <div className="workspace-heading">
+        {!hideHeading && <div className="workspace-heading">
           <div className="page-heading">
             <div>
               <p className="kicker">{eyebrow}</p>
@@ -55,7 +55,7 @@ export default function AdminPageShell({ eyebrow, title, description, actions, b
             {actions ? <div className="page-heading-actions">{actions}</div> : null}
           </div>
           {description ? <p className="home-intro">{description}</p> : null}
-        </div>
+        </div>}
         {children}
       </section>
     </main>

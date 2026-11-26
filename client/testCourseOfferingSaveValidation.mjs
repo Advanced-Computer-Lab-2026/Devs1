@@ -45,10 +45,13 @@ try {
   const create = page.getByRole("button", { name: "Create course offering" });
   await create.waitFor();
   assert(await create.isDisabled());
+  await page.getByRole("button", { name: /items need attention/ }).click();
   await page.getByText(/Complete all required fields and slots/).waitFor();
+  await page.keyboard.press("Escape");
   assert.equal(await create.evaluate(el => getComputedStyle(el).cursor), "not-allowed");
-  assert.equal(await create.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(226, 229, 230)");
-  assert.equal(await create.evaluate(el => getComputedStyle(el).color), "rgb(82, 101, 107)");
+  assert.equal(await create.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(8, 127, 140)");
+  assert.equal(await create.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+  assert.equal(await create.evaluate(el => getComputedStyle(el).opacity), "0.6");
   await page.locator("#course").selectOption(course.id);
   await page.locator("#academicTerm").selectOption(term.id);
   await page.locator("#instructor-name-0").fill("Doctor Test");

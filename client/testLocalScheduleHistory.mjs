@@ -26,7 +26,8 @@ try{
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__local-review?role=${role}`);
   await page.getByText('Dr. Sara Advisor',{exact:true}).waitFor();
   const summary=page.getByText('Search and filters',{exact:true}), exp=page.getByRole('button',{name:'Export CSV',exact:true});
-  const a=await summary.boundingBox(),b=await exp.boundingBox();assert(Math.abs(a.y-b.y)<1,role+' controls aligned');assert(Math.abs(a.height-b.height)<1,role+' controls equal height');
+  await page.mouse.move(0,0);await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect?.getComputedTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
+  const a=await summary.boundingBox(),b=await exp.boundingBox();assert(Math.abs(a.y-b.y)<1,role+' controls aligned '+JSON.stringify({a,b}));assert(Math.abs(a.height-b.height)<1,role+' controls equal height');
   await summary.click();const opened=await summary.boundingBox(),exported=await exp.boundingBox();assert(Math.abs(opened.y-exported.y)<1,'Expanded controls aligned');
   assert(await page.locator('.coordinator-table-scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  }

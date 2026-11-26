@@ -1,6 +1,6 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
-import { useEffect, useState } from "react";
+import { Children, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
 import { findOfferingFieldErrors } from "./courseOfferingFormValidation";
@@ -13,6 +13,7 @@ import {
   updateCourseOffering,
 } from "../api/courseOfferingApi";
 import AdminPageShell from "./AdminPageShell";
+import HistoryBackLink from "../components/HistoryBackLink";
 import {
   COMPONENT_TYPES,
   DAYS,
@@ -29,8 +30,87 @@ import {
   appendTutorialAndLabRows,
   updateTutorialAndLabCapacity,
 } from "./courseOfferingGroupLogic";
+import "./courseOfferingEditor.css";
+import "./directoryScrollbar.css";
+import "./advisorGraduationPlans.css";
+import "./coordinatorGraduationPlans.css";
+
+const OFFERING_STEPS = ["Offering", "Assigned instructors", "Eligible major and semester groups"];
+
+// Slide cards in/out and animate flex reflow without changing layout mid-animation.
+function useOfferingCardMotion(count) {
+  const containerRef = useRef(null);
+  const positionsRef = useRef(null);
+  const busyRef = useRef(false);
+  const [changing, setChanging] = useState(false);
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useLayoutEffect(() => {
+    const previous = positionsRef.current;
+    positionsRef.current = null;
+    if (!previous || !containerRef.current || reducedMotion()) return;
+    [...containerRef.current.children].forEach((card, index) => {
+      const old = previous[index];
+      card.getAnimations().forEach((animation) => animation.cancel());
+      const next = card.getBoundingClientRect();
+      card.animate([
+        old
+          ? { transform: `translate(${old.left - next.left}px, ${old.top - next.top}px) scale(${next.width ? old.width / next.width : 1}, ${next.height ? old.height / next.height : 1})`, transformOrigin: "top left", opacity: 1 }
+          : { transform: "translateX(70px)", transformOrigin: "top left", opacity: 0 },
+        { transform: "translate(0, 0) scale(1, 1)", transformOrigin: "top left", opacity: 1 },
+      ], { duration: 480, delay: 0, fill: "backwards", easing: "cubic-bezier(.34, 1.35, .64, 1)" });
+    });
+  }, [count]);
+
+  const add = (onAdd) => {
+    if (busyRef.current) return;
+    if (!reducedMotion() && containerRef.current) {
+      positionsRef.current = [...containerRef.current.children].map((card) => card.getBoundingClientRect());
+    }
+    onAdd();
+  };
+  const remove = async (index, onRemove) => {
+    if (busyRef.current) return;
+    const container = containerRef.current;
+    const card = container?.children[index];
+    if (card && !reducedMotion()) {
+      busyRef.current = true;
+      setChanging(true);
+      card.getAnimations().forEach((animation) => animation.cancel());
+      const exit = card.animate([
+        { transform: "translateX(0)", opacity: 1 },
+        { transform: "translateX(-6px)", opacity: 1, offset: .2 },
+        { transform: "translateX(90px)", opacity: 0 },
+      ], { duration: 300, easing: "ease-in", fill: "forwards" });
+      await Promise.allSettled([exit.finished]);
+      // Index keys reuse DOM nodes after removal; clear the exiting animation first.
+      exit.cancel();
+      busyRef.current = false;
+      setChanging(false);
+      if (containerRef.current !== container) return;
+      positionsRef.current = [...container.children]
+        .filter((_, cardIndex) => cardIndex !== index)
+        .map((remaining) => remaining.getBoundingClientRect());
+    }
+    onRemove();
+  };
+  const attachContainer = (node) => { containerRef.current = node; };
+  return { attachContainer, changing, add, remove };
+}
 
 const emptyInstructor = { fullName: "", email: "", role: "DOCTOR" };
+const sizeOfferingDropdown = (event) => {
+  const select = event.target;
+  if (select.tagName !== "SELECT") return;
+  if (event.currentTarget.matches("dialog")) {
+    select.style.setProperty("--offering-slot-anchor", `--offering-slot-${select.id}`);
+  }
+  const containerBottom = event.currentTarget.matches("dialog")
+    ? window.innerHeight
+    : Math.min(event.currentTarget.getBoundingClientRect().bottom, window.innerHeight);
+  const availableHeight = Math.max(40, containerBottom - select.getBoundingClientRect().bottom - 16);
+  select.style.setProperty("--offering-dropdown-height", `${availableHeight}px`);
+};
 const emptyEligibleGroup = { major: "CS", semester: "", studyGroup: "1" };
 const emptyGroup = {
   type: "LECTURE",
@@ -644,6 +724,9 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
     eligibleGroups: [emptyEligibleGroup],
     groups: [],
   });
+  const instructorMotion = useOfferingCardMotion(form.instructors.length);
+  const eligibleGroupMotion = useOfferingCardMotion(form.eligibleGroups.length);
+  const cardsChanging = instructorMotion.changing || eligibleGroupMotion.changing;
   const [courses, setCourses] = useState([]);
   const [terms, setTerms] = useState([]);
   const [message, setMessage] = useState("");
@@ -651,6 +734,30 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
   const [referenceLoading, setReferenceLoading] = useState(true);
+  const [showRequiredErrors, setShowRequiredErrors] = useState(false);
+  const [activeStep, setActiveStep] = useState(0);
+  const [slotEditor, setSlotEditor] = useState(null);
+  const slotDialogRef = useRef(null);
+
+  const closeSlotEditor = () => {
+    slotDialogRef.current?.close();
+    setSlotEditor(null);
+  };
+
+  const openSlotEditor = (index) => setSlotEditor({ index, groups: form.groups });
+  const cancelSlotEditor = () => {
+    setForm((current) => ({ ...current, groups: slotEditor.groups }));
+    closeSlotEditor();
+  };
+  const applySlotEditor = (dialog) => {
+    const invalid = [...dialog.querySelectorAll("input, select")]
+      .find((field) => !field.checkValidity());
+    if (invalid) {
+      invalid.reportValidity();
+      return;
+    }
+    closeSlotEditor();
+  };
 
   useEffect(() => {
     const requestConfig = { timeout: COURSE_OFFERING_REQUEST_TIMEOUT_MS };
@@ -1051,12 +1158,42 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (saving || submitErrors.length > 0) return;
+    if (saving || cardsChanging) return;
     const invalidFieldErrors = getInvalidFieldErrors(event.currentTarget);
-    if (invalidFieldErrors.length > 0) {
-      setFeedbackType("error");
-      setMessage(`Please fix these fields before saving: ${invalidFieldErrors.join(" ")}`);
-      event.currentTarget.querySelector(":invalid")?.focus();
+    if (submitErrors.length > 0 || invalidFieldErrors.length > 0) {
+      setShowRequiredErrors(true);
+      const firstDetailsError = submitErrors.find((error) => !error.startsWith("Slot "));
+      if (firstDetailsError?.startsWith("Instructor") || firstDetailsError?.startsWith("Assign between")) setActiveStep(1);
+      else if (firstDetailsError?.startsWith("Eligible group") || firstDetailsError?.startsWith("Provide between")) setActiveStep(2);
+      else if (firstDetailsError?.startsWith("Select ")) setActiveStep(0);
+      const formElement = event.currentTarget;
+      const invalidFields = new Set([...formElement.querySelectorAll("input:invalid, select:invalid")]
+        .filter((field) => field.willValidate));
+      submitErrors.forEach((error) => {
+        const match = error.match(/^(Instructor|Eligible group|Slot) (\d+):/);
+        if (!match) return;
+        const selector = match[1] === "Instructor" ? ".offering-instructors .inline-row"
+          : match[1] === "Eligible group" ? ".offering-eligibility .inline-row" : ".offering-slot-row";
+        const row = formElement.querySelectorAll(selector)[Number(match[2]) - 1];
+        if (row) {
+          row.dataset.invalid = "true";
+          invalidFields.add(row);
+        }
+      });
+      if (structureErrors.length || slotClashes.length || invalidTimeRanges.length) {
+        const slots = formElement.querySelector(".offering-slots-panel");
+        slots.dataset.invalid = "true";
+        if (!invalidFields.size) invalidFields.add(slots);
+      }
+      const targets = [...invalidFields].filter((field) =>
+        ![...invalidFields].some((parent) => parent !== field && parent.contains(field)));
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        targets.forEach((field) => {
+          field.getAnimations().forEach((animation) => animation.cancel());
+          field.animate([0, -5, 5, -4, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 360, easing: "ease-in-out" });
+        });
+      }
+      operationToast.error({ key: "offering-validation", title: "Complete the offering details", description: [...new Set([...submitErrors, ...invalidFieldErrors])][0] });
       return;
     }
 
@@ -1132,43 +1269,79 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
 
   if (loading || referenceLoading) {
     return (
-      <AdminPageShell eyebrow="COURSE OFFERING" title="Loading offering...">
+      <div className={`offering-editor-page${modal ? " is-modal" : ""}`}>
+      <AdminPageShell headerContent={null} eyebrow={isEdit ? "EDIT OFFERING" : "NEW OFFERING"} title={isEdit ? "Edit course offering." : "New course offering."}>
         <ContentSkeleton variant="form" fields={4} label="Loading course offering, catalogue courses and academic terms..." />
       </AdminPageShell>
+      </div>
     );
   }
 
+  const validationSummary = submitErrors.length > 0 ? (
+    <div className="offering-validation-summary">
+      <button type="button" className="ghost-button" popoverTarget="offering-save-errors">
+        {submitErrors.length} {submitErrors.length === 1 ? "item needs" : "items need"} attention
+      </button>
+      <div className="offering-validation-popup directory-scrollbar" id="offering-save-errors" popover="auto" role="region" aria-label="Offering validation issues">
+        <strong>Complete all required fields and slots, and resolve these issues to {isEdit ? "save" : "create"}.</strong>
+        <ul>
+          {submitErrors.map((error, index) => <li key={`${index}-${error}`}>{error}</li>)}
+        </ul>
+      </div>
+    </div>
+  ) : isEdit ? null : <p className="offering-ready-status">All required details are complete.</p>;
+
   return (
+    <div className={`offering-editor-page${modal ? " is-modal" : ""}`}>
     <AdminPageShell
       eyebrow={isEdit ? "EDIT OFFERING" : "NEW OFFERING"}
       title={isEdit ? "Edit course offering." : "New course offering."}
       description="A course offering delivers one catalogue course in one academic term, with its assigned instructors, eligible major / semester groups and every lecture, tutorial and lab slot."
-      actions={
-        modal ? (
-          <button className="ghost-button action-button" type="button" onClick={onCancel}>
-            Close
-          </button>
-        ) : null
-      }
+      hideHeader
+      hideHeading
     >
-      {message ? (
-        <p
-          className={`feedback feedback-${feedbackType}`}
-          role={feedbackType === "error" ? "alert" : "status"}
-        >
-          {message}
-        </p>
-      ) : null}
-
       <form
-        className="offering-form"
+        className={`offering-form${showRequiredErrors ? " has-validation-errors" : ""}`}
         noValidate
         onSubmit={handleSubmit}
-        onChange={() => {
+        onChange={(event) => {
           if (message) setMessage("");
+          event.currentTarget.querySelectorAll("[data-invalid]").forEach((field) => delete field.dataset.invalid);
         }}
       >
-        <section className="admin-panel">
+        <div className="offering-editor-layout">
+        <section className="offering-details-panel advisor-plan-block" aria-labelledby="offering-details-title">
+          <header className="advisor-plan-block-heading offering-panel-heading">
+            <div className="advisor-plans-home-slot">
+              <div className="advisor-plans-home-cutout">
+                {modal ? <button type="button" className="ghost-button" onClick={onCancel}>Close</button>
+                  : <HistoryBackLink to="/home" className="page-back-button"><span aria-hidden="true">←</span>Back</HistoryBackLink>}
+              </div>
+            </div>
+            <div className="offering-details-heading">
+            <h1 id="offering-details-title" className="offering-panel-title">{isEdit ? "Edit course offering" : "New course offering"}</h1>
+          <nav className="offering-step-navigation" aria-label="Offering form steps">
+            <ol className="offering-step-list">
+              {OFFERING_STEPS.map((label, index) => (
+                <li key={label} className={index <= activeStep ? "is-reached" : ""}>
+                  <button type="button" id={`offering-step-${index}`} className="offering-step-button"
+                    aria-label={label} title={label}
+                    aria-current={index === activeStep ? "step" : undefined}
+                    aria-controls={`offering-step-panel-${index}`} onClick={() => setActiveStep(index)}>
+                    <span className="offering-step-circle" aria-hidden="true">{index + 1}</span>
+                    <span>{["Offering", "Instructors", "Groups"][index]}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+            </div>
+          </header>
+        <div className="advisor-plan-block-body offering-details-body" onFocusCapture={sizeOfferingDropdown} onPointerDownCapture={sizeOfferingDropdown}>
+
+        <div className="offering-editor-sidebar directory-scrollbar">
+          {message ? <p className={`feedback feedback-${feedbackType}`} role={feedbackType === "error" ? "alert" : "status"}>{message}</p> : null}
+        <section className="admin-panel offering-basics offering-step-panel" id="offering-step-panel-0" aria-labelledby="offering-step-0" data-offering-step="0" hidden={activeStep !== 0}>
           <h3 className="panel-title">Offering</h3>
           <div className="form-grid">
             <div>
@@ -1220,16 +1393,6 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       </option>
                     ))}
                   </select>
-                  {selectedCourse ? (
-                    <p className="field-hint">
-                      {selectedCourse.code} runs in{" "}
-                      {[...new Set([...(selectedCourse.offeringSeasons || []), "SUMMER"])]
-                        .sort((a, b) => SEASON_ORDER.indexOf(a) - SEASON_ORDER.indexOf(b))
-                        .map(statusLabel)
-                        .join(", ")}
-                      .
-                    </p>
-                  ) : null}
                 </>
               )}
             </div>
@@ -1238,6 +1401,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
               <label htmlFor="publicationStatus">Publication status</label>
               <select
                 id="publicationStatus"
+                title="Only a published offering can be scheduled."
                 value={form.publicationStatus}
                 onChange={(event) => updateField("publicationStatus", event.target.value)}
               >
@@ -1245,42 +1409,57 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                   <option key={status} value={status}>{statusLabel(status)}</option>
                 ))}
               </select>
-              <p className="field-hint">Only a published offering can be scheduled.</p>
             </div>
           </div>
         </section>
 
+        <div className="offering-step-panel" id="offering-step-panel-1" aria-labelledby="offering-step-1" data-offering-step="1" hidden={activeStep !== 1}>
         <InstructorsSection
           instructors={form.instructors}
+          cardRef={instructorMotion.attachContainer}
+          changing={instructorMotion.changing}
           onChange={(index, field, value) => updateRow("instructors", index, field, value)}
-          onAdd={() => addRow("instructors", emptyInstructor)}
-          onRemove={(index) => removeRow("instructors", index)}
+          onAdd={() => instructorMotion.add(() => addRow("instructors", emptyInstructor))}
+          onRemove={(index) => instructorMotion.remove(index, () => removeRow("instructors", index))}
         />
 
+        </div>
+        <div className="offering-step-panel" id="offering-step-panel-2" aria-labelledby="offering-step-2" data-offering-step="2" hidden={activeStep !== 2}>
         <EligibleGroupsSection
           eligibleGroups={form.eligibleGroups}
+          cardRef={eligibleGroupMotion.attachContainer}
+          changing={eligibleGroupMotion.changing}
           onChange={handleUpdateEligibleGroup}
-          onAdd={handleAddEligibleGroup}
-          onRemove={handleRemoveEligibleGroup}
+          onAdd={() => eligibleGroupMotion.add(handleAddEligibleGroup)}
+          onRemove={(index) => eligibleGroupMotion.remove(index, () => handleRemoveEligibleGroup(index))}
         />
+        </div>
+        </div>
+          <div className="offering-step-controls">
+            <button type="button" className="ghost-button" disabled={activeStep === 0} onClick={() => setActiveStep((step) => step - 1)}>Previous</button>
+            <span className="field-hint" aria-live="polite">Step {activeStep + 1} of {OFFERING_STEPS.length}</span>
+            <button type="button" className="ghost-button" disabled={activeStep === OFFERING_STEPS.length - 1} onClick={() => setActiveStep((step) => step + 1)}>Next</button>
+          </div>
+        </div>
+        </section>
 
-        <section className="admin-panel">
-          {selectedCourse ? (
-            <div className="curriculum-note">
-              <strong>Catalogue slot requirements:</strong>{" "}
-              {slotRequirements.LECTURE} lecture slot(s) per lecture group
-              {slotRequirements.TUTORIAL > 0 ? ` / ${slotRequirements.TUTORIAL} tutorial slot(s) per tutorial group` : ""}
-              {slotRequirements.LAB > 0 ? ` / ${slotRequirements.LAB} lab slot(s) per lab group` : ""}.
-              {selectedCourse.lectureHours % HOURS_PER_GROUP === 1
-                ? " One lecture slot must be biweekly; the remaining lecture slot(s) are weekly."
-                : " Lecture slots are weekly unless the catalogue requirement indicates otherwise."}
-              {slotRequirements.TUTORIAL > 0 && slotRequirements.LAB > 0
-                ? " Every tutorial group must have a matching lab number and the same maximum capacity."
-                : ""}
+        <section className="offering-slots-panel advisor-plan-block" aria-labelledby="offering-slots-title">
+          <header className="advisor-plan-block-heading offering-panel-heading">
+            <h2 id="offering-slots-title" className="offering-panel-title">Lecture, tutorial and lab slots</h2>
+            <div className="advisor-plans-home-slot coordinator-filter-slot">
+              <div className="advisor-plans-home-cutout coordinator-filter-cutout offering-slot-header-actions">
+                {validationSummary}
+                <button className="ghost-button offering-guide-trigger" type="button" popoverTarget="offering-slot-guide" aria-label="Slot guide" title="Slot guide">
+                  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 16 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 9h3v13M4 22h8" /><circle cx="8" cy="3" r="1.8" fill="currentColor" stroke="none" />
+                  </svg>
+                </button>
+              </div>
             </div>
-          ) : null}
+          </header>
+          <div className="advisor-plan-block-body offering-slots-body">
+
           <div className="panel-header">
-            <h3 className="panel-title">Lecture, tutorial and lab slots</h3>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {selectedCourse && selectedCourse.tutorialHours > 0
                 ? [...logicalGroups(form.groups, "LECTURE").values()].map((rows) => {
@@ -1305,62 +1484,31 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
             </div>
           </div>
 
-          <p className={`curriculum-note${curriculumComplete ? "" : " is-incomplete"}`}>
-            <strong>Group structure</strong>
-            {actualGroupCounts.LECTURE} lecture group(s) / {actualGroupCounts.TUTORIAL} tutorial group(s) / {actualGroupCounts.LAB} lab group(s).
-            {curriculumComplete
-              ? " The added groups are valid."
-              : " Fix the listed structure issues before publishing."}
-            <span style={{ display: "none" }}>
-            {actual.LECTURE}/{required.LECTURE} lecture · {actual.TUTORIAL}/
-            {required.TUTORIAL} tutorial · {actual.LAB}/{required.LAB} lab
-            {curriculumComplete
-              ? " — complete."
-              : " — a published offering must match these counts."}
-            </span>
-          </p>
 
-          {invalidTimeRanges.length > 0 ? (
-            <p className="feedback feedback-error" role="alert">
-              Each slot must end after it starts. Please fix {invalidTimeRanges.length}{" "}
-              slot(s):{" "}
-              {invalidTimeRanges
-                .map(
-                  (group) =>
-                    `${groupLabel(group)} (${group.day} ${formatTime(group.startTime)}-${formatTime(group.endTime)})`
-                )
-                .join("; ")}
-              .
-            </p>
-          ) : null}
 
-          {slotClashes.length > 0 ? (
-            <div className="feedback feedback-error" role="alert">
-              <strong>
-                These timings clash and cannot be saved ({slotClashes.length}):
-              </strong>
-              <ul>
-                {slotClashes.map((clash, clashIndex) => (
-                  <li key={clashIndex}>{clash}</li>
-                ))}
-              </ul>
+          <div id="offering-slot-guide" className="offering-validation-popup offering-guide-popup directory-scrollbar" popover="auto" role="region" aria-label="Slot rules and room guide">
+          <p>A course offering delivers one catalogue course in one academic term, with its assigned instructors, eligible major / semester groups and every lecture, tutorial and lab slot.</p>
+          {selectedCourse ? (
+            <div className="curriculum-note">
+              <strong>Catalogue slot requirements:</strong>{" "}
+              {slotRequirements.LECTURE} lecture slot(s) per lecture group
+              {slotRequirements.TUTORIAL > 0 ? ` / ${slotRequirements.TUTORIAL} tutorial slot(s) per tutorial group` : ""}
+              {slotRequirements.LAB > 0 ? ` / ${slotRequirements.LAB} lab slot(s) per lab group` : ""}.
+              {selectedCourse.lectureHours % HOURS_PER_GROUP === 1
+                ? " One lecture slot must be biweekly; the remaining lecture slot(s) are weekly."
+                : " Lecture slots are weekly unless the catalogue requirement indicates otherwise."}
+              {slotRequirements.TUTORIAL > 0 && slotRequirements.LAB > 0
+                ? " Every tutorial group must have a matching lab number and the same maximum capacity."
+                : ""}
             </div>
           ) : null}
-
-          <p className="field-hint">
+          <strong>Slot rules and room guide</strong>
+          <p>
             Lecture groups are generated for each eligible major and study group, with lecture numbers locked to the study group number. Add tutorials from their lecture group button; the lecture link is fixed and tutorial numbers run sequentially within each major. When the course has labs, each tutorial automatically gets a matching lab group with the same number and locked capacity. Tutorial capacities must still add up to the parent lecture capacity.
+            <br />
+            {roomHintForType("LECTURE")} {roomHintForType("TUTORIAL")} Assigned student counts update when students are assigned to this course. A lecture group may have weekly slots or one biweekly slot.
           </p>
-
-          {structureErrors.length > 0 ? (
-            <div className="feedback feedback-error" role="alert">
-              <strong>Offering structure:</strong>
-              <ul>
-                {structureErrors.map((error, errorIndex) => (
-                  <li key={errorIndex}>{error}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          </div>
 
           {form.groups.length === 0 ? (
             <p className="admin-hint">
@@ -1370,7 +1518,66 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
             </p>
           ) : null}
 
-          {form.groups.map((group, index) => {
+          <div className="offering-slot-grid directory-scrollbar" tabIndex={0} role="region" aria-label="Lecture, tutorial and lab slots">
+            <table className="offering-slots-table">
+              <thead><tr>
+                <th scope="col">Type / group</th><th scope="col">Day</th><th scope="col">Time</th>
+                <th scope="col">Room</th><th scope="col">Capacity</th><th scope="col">Assigned</th><th scope="col">Frequency</th><th scope="col">Actions</th>
+              </tr></thead>
+              <tbody>
+                {form.groups.map((group, index) => (
+                  <tr className="offering-slot-row" key={group.id || `new-${index}`}
+                    data-invalid={showRequiredErrors && submitErrors.some((error) => error.startsWith(`Slot ${index + 1}:`)) ? "true" : undefined}
+                    onClick={() => openSlotEditor(index)}>
+                    <th scope="row">
+                      {statusLabel(group.type)} · {group.major || "—"} {group.groupNumber}
+                    </th>
+                    <td>{statusLabel(group.day)}</td>
+                    <td>{group.startTime && group.endTime ? `${formatTime(group.startTime)}–${formatTime(group.endTime)}` : "Not set"}</td>
+                    <td>{group.room || "Not set"}</td>
+                    <td>{group.maximumCapacity === "" ? "Not set" : group.maximumCapacity}</td>
+                    <td>{Number(group.assignedStudentCount) || 0}</td>
+                    <td>{statusLabel(group.frequency || "WEEKLY")}</td>
+                    <td onClick={(event) => event.stopPropagation()}><div className="offering-slot-actions"><button type="button" className="offering-slot-edit" aria-haspopup="dialog"
+                      aria-label={`Edit slot ${index + 1}: ${groupLabel(group)}`}
+                      title="Edit slot"
+                      onClick={(event) => { event.stopPropagation(); openSlotEditor(index); }}>
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m16 3 5 5-12 12-6 1 1-6L16 3Z" /><path d="m14 5 5 5" />
+                      </svg>
+                    </button>
+                    <button type="button" className="offering-slot-edit offering-slot-delete"
+                      aria-label={`Delete slot ${index + 1}: ${groupLabel(group)}`}
+                      disabled={group.type === "LAB" && Number(selectedCourse?.tutorialHours || 0) > 0 && form.groups.some((candidate) => candidate.type === "TUTORIAL" && logicalGroupKey(candidate) === logicalGroupKey(group))}
+                      title={group.type === "LAB" && Number(selectedCourse?.tutorialHours || 0) > 0 && form.groups.some((candidate) => candidate.type === "TUTORIAL" && logicalGroupKey(candidate) === logicalGroupKey(group)) ? "Remove the linked tutorial to delete this lab" : "Delete slot"}
+                      onClick={(event) => { event.stopPropagation(); removeGroupSlot(index); }}>
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
+                      </svg>
+                    </button></div></td>
+                  </tr>
+                ))}
+                {!form.groups.length ? <tr><td colSpan={8}>No slots added.</td></tr> : null}
+              </tbody>
+            </table>
+          </div>
+          {slotEditor && form.groups[slotEditor.index] ? (
+            <dialog className="offering-slot-dialog directory-scrollbar" aria-labelledby="slot-editor-title"
+              onFocusCapture={sizeOfferingDropdown} onPointerDownCapture={sizeOfferingDropdown}
+              ref={(node) => { slotDialogRef.current = node; if (node && !node.open) node.showModal(); }}
+              onCancel={(event) => { event.preventDefault(); cancelSlotEditor(); }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && event.target.matches("input, select")) {
+                  event.preventDefault();
+                  applySlotEditor(event.currentTarget);
+                }
+              }}>
+              <div className="panel-header">
+                <h3 id="slot-editor-title" className="panel-title">Edit {statusLabel(form.groups[slotEditor.index].type).toLowerCase()} slot {slotEditor.index + 1}</h3>
+                <button type="button" className="offering-slot-close" onClick={cancelSlotEditor} aria-label="Close slot editor" title="Close"><span aria-hidden="true">×</span></button>
+              </div>
+          {[form.groups[slotEditor.index]].map((group) => {
+            const index = slotEditor.index;
             const maximumCapacity = Number(group.maximumCapacity) || 0;
             const assignedStudentCount = Number(group.assignedStudentCount) || 0;
             const pairedTutorial =
@@ -1388,10 +1595,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
               hasPairedTutorial;
 
             return (
-              <fieldset className="slot-row" key={group.id || `new-${index}`}>
-                <legend>Slot {index + 1}</legend>
-                <div className="form-grid">
-                  <div>
+              <div key={group.id || `new-${index}`}>
+              <fieldset className="slot-fields" aria-labelledby="slot-editor-title">
+                <SlotFieldSections>
+                  <div data-locked={true}>
                     <label htmlFor={`group-type-${index}`}>Type</label>
                     <select
                       id={`group-type-${index}`}
@@ -1405,7 +1612,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                     </select>
                   </div>
 
-                  <div>
+                  <div data-locked={majorIsLocked && Boolean(group.major)}>
                     <label htmlFor={`group-major-${index}`}>Major <span className="required-marker">*</span></label>
                     {majorIsLocked && group.major ? (
                       <input id={`group-major-${index}`} value={group.major} disabled />
@@ -1429,7 +1636,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                     )}
                   </div>
 
-                  <div>
+                  <div data-locked={group.type === "LECTURE" || group.type === "TUTORIAL" || hasPairedTutorial}>
                     <label htmlFor={`group-number-${index}`}>
                       {group.type === "LECTURE" ? "Lecture number" : group.type === "TUTORIAL" ? "Tutorial number" : "Lab number"} <span className="required-marker">*</span>
                     </label>
@@ -1437,6 +1644,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       id={`group-number-${index}`}
                       type="number"
                       min="1"
+                      max="999"
                       value={group.groupNumber}
                       onChange={(event) => handleGroupFieldChange(index, "groupNumber", event.target.value)}
                       disabled={
@@ -1449,7 +1657,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                   </div>
 
                   {group.type === "TUTORIAL" ? (
-                    <div>
+                    <div data-locked={true}>
                       <label htmlFor={`lecture-parent-${index}`}>Lecture group <span className="required-marker">*</span></label>
                       <select
                         id={`lecture-parent-${index}`}
@@ -1464,11 +1672,10 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                           .sort((a, b) => Number(a.groupNumber) - Number(b.groupNumber))
                           .map((lecture) => (
                             <option key={logicalGroupKey(lecture)} value={lecture.groupNumber}>
-                              {groupLabel(lecture)}
+                              {lecture.major} · {lecture.groupNumber}
                             </option>
                           ))}
                       </select>
-                      <p className="field-hint">Locked to this tutorial's lecture group.</p>
                     </div>
                   ) : null}
 
@@ -1483,7 +1690,6 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                         <option value="WEEKLY">Weekly</option>
                         <option value="BIWEEKLY">Biweekly</option>
                       </select>
-                      <p className="field-hint">A lecture group may have weekly slots or one biweekly slot.</p>
                     </div>
                   ) : null}
 
@@ -1543,28 +1749,26 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       placeholder={group.type === "LECTURE" ? "H15" : "c5.101"}
                       required
                     />
-                    <p className="field-hint">{roomHintForType(group.type)}</p>
                   </div>
 
-                  <div>
+                  <div data-locked={hasPairedTutorial}>
                     <label htmlFor={`group-max-${index}`}>Maximum capacity <span className="required-marker">*</span></label>
                     <input
                       id={`group-max-${index}`}
                       type="number"
-                      min="0"
+                      min={assignedStudentCount}
+                      max="5000"
+                      step="1"
                       value={group.maximumCapacity}
+                      aria-describedby={`group-remaining-${index}`}
                       onChange={(event) => handleGroupFieldChange(index, "maximumCapacity", event.target.value)}
                       readOnly={hasPairedTutorial}
                       required
                     />
-                    {hasPairedTutorial ? (
-                      <p className="field-hint">
-                        Locked to {groupLabel(pairedTutorial)} maximum capacity.
-                      </p>
-                    ) : null}
+                    <p id={`group-remaining-${index}`} className="field-hint offering-slot-capacity">Remaining capacity: {Math.max(0, maximumCapacity - assignedStudentCount)}</p>
                   </div>
 
-                  <div>
+                  <div data-locked={true}>
                     <label htmlFor={`group-assigned-${index}`}>Assigned students</label>
                     <input
                       id={`group-assigned-${index}`}
@@ -1572,67 +1776,97 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                       value={assignedStudentCount}
                       readOnly
                     />
-                    <p className="field-hint">
-                      Updated when students are assigned to this course. Remaining capacity: {Math.max(0, maximumCapacity - assignedStudentCount)}
-                    </p>
                   </div>
-                </div>
+                </SlotFieldSections>
+
+                {group.type === "TUTORIAL" ? <p className="field-hint">Locked to this tutorial's lecture group.</p> : null}
 
                 {hasPairedTutorial ? (
                   <p className="field-hint">
-                    This lab is linked to {groupLabel(pairedTutorial)}. Remove its tutorial group to remove the lab.
+                    This lab is linked to {groupLabel(pairedTutorial)} with the same locked maximum capacity. Remove its tutorial group to remove the lab.
                   </p>
-                ) : (
-                  <button
-                    className="ghost-button danger-button action-text-button"
-                    type="button"
-                    onClick={() => removeGroupSlot(index)}
-                  >
-                    Remove slot
-                  </button>
-                )}
+                ) : null}
               </fieldset>
+              <div className="offering-slot-dialog-footer">
+                {!hasPairedTutorial ? (
+                  <button className="ghost-button danger-button action-text-button" type="button" onClick={() => { removeGroupSlot(index); closeSlotEditor(); }}>Remove slot</button>
+                ) : null}
+                <button type="button" className="primary-button action-text-button" onClick={(event) => applySlotEditor(event.currentTarget.closest("dialog"))}>Apply slot changes</button>
+              </div>
+              </div>
             );
           })}
-        </section>
-
-        {submitErrors.length > 0 ? (
-          <div className="feedback feedback-error" role="alert" id="offering-save-errors">
-            <strong>Complete all required fields and slots, and resolve the validation issues below to enable {isEdit ? "Save" : "Create"}.</strong>
-            <ul>
-              {submitErrors.map((error, index) => (
-                <li key={`${index}-${error}`}>{error}</li>
-              ))}
-            </ul>
+            </dialog>
+          ) : null}
           </div>
-        ) : null}
-
-        <button
-          className={(`primary-button${saving ? " loading-button" : ""}`) + " action-text-button"}
-          type="submit"
-          disabled={saving || submitErrors.length > 0}
-          aria-describedby={submitErrors.length > 0 ? "offering-save-errors" : undefined}
-        >
-          {saving
-            ? "Saving..."
-            : isEdit
-              ? "Save course offering"
-              : "Create course offering"}
-          <span aria-hidden="true">→</span>
-        </button>
+        <footer className="offering-editor-footer">
+          <div className="offering-footer-summary">
+          <p className={`curriculum-note${curriculumComplete ? "" : " is-incomplete"}`}>
+            <strong>Group structure</strong>
+            {actualGroupCounts.LECTURE} lecture group(s) / {actualGroupCounts.TUTORIAL} tutorial group(s) / {actualGroupCounts.LAB} lab group(s).
+            {curriculumComplete
+              ? " The added groups are valid."
+              : " Fix the listed structure issues before publishing."}
+            <span style={{ display: "none" }}>
+            {actual.LECTURE}/{required.LECTURE} lecture · {actual.TUTORIAL}/
+            {required.TUTORIAL} tutorial · {actual.LAB}/{required.LAB} lab
+            {curriculumComplete
+              ? " — complete."
+              : " — a published offering must match these counts."}
+            </span>
+          </p>
+          </div>
+          <div className="offering-submit-slot">
+          <div className="offering-submit-cutout">
+          <button className={`primary-button action-text-button${saving ? " loading-button" : ""}`} type="submit" disabled={saving || cardsChanging || submitErrors.length > 0} aria-disabled={saving || cardsChanging || submitErrors.length > 0}>
+            {saving ? "Saving..." : isEdit ? "Save course offering" : "Create course offering"}
+            <span aria-hidden="true">→</span>
+          </button>
+          </div>
+          </div>
+        </footer>
+        </section>
+        </div>
       </form>
     </AdminPageShell>
+    </div>
   );
 }
 
-function InstructorsSection({ instructors, onChange, onAdd, onRemove }) {
+function SlotFieldSections({ children }) {
+  const fields = Children.toArray(children);
   return (
-    <section className="admin-panel">
+    <>
+      <div className="offering-slot-locked-fields" role="group" aria-label="Slot information">
+        <dl className="offering-slot-info">
+          {fields.filter((field) => field.props["data-locked"]).map((field) => {
+            const [label, control, ...hints] = Children.toArray(field.props.children);
+            const value = control.type === "select"
+              ? Children.toArray(control.props.children).find((option) => String(option.props.value) === String(control.props.value))?.props.children
+              : control.props.value;
+            return (
+              <div key={control.props.id}>
+                <dt>{Children.toArray(label.props.children).filter((child) => child?.props?.className !== "required-marker")}</dt>
+                <dd id={control.props.id}>{value ?? "—"}{hints}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      </div>
+      <div className="form-grid">{fields.filter((field) => !field.props["data-locked"])}</div>
+    </>
+  );
+}
+
+function InstructorsSection({ instructors, onChange, onAdd, onRemove, cardRef, changing }) {
+  return (
+    <section className="admin-panel offering-instructors">
       <div className="panel-header">
         <h3 className="panel-title">Assigned instructors</h3>
-        <button className="ghost-button action-text-button" type="button" onClick={onAdd}>Add instructor</button>
+        <button className="ghost-button offering-add-icon" type="button" onClick={onAdd} disabled={changing} aria-label="Add instructor" title="Add instructor"><span aria-hidden="true">+</span></button>
       </div>
 
+      <div className="offering-record-columns" ref={cardRef} aria-busy={changing} style={{ "--offering-card-columns": Math.max(1, Math.min(instructors.length, 2)) }}>
       {instructors.map((instructor, index) => (
         <div className="inline-row" key={index}>
           <div>
@@ -1640,6 +1874,8 @@ function InstructorsSection({ instructors, onChange, onAdd, onRemove }) {
             <input
               id={`instructor-name-${index}`}
               value={instructor.fullName}
+              minLength={2}
+              maxLength={120}
               onChange={(event) => onChange(index, "fullName", event.target.value)}
               required
             />
@@ -1667,27 +1903,31 @@ function InstructorsSection({ instructors, onChange, onAdd, onRemove }) {
             </select>
           </div>
           <button
-            className="ghost-button danger-button action-text-button"
+            className="ghost-button danger-button"
             type="button"
             onClick={() => onRemove(index)}
-            disabled={instructors.length === 1}
+            disabled={instructors.length === 1 || changing}
+            aria-label={`Remove instructor ${index + 1}`}
+            title="Remove instructor"
           >
-            Remove
+            <span aria-hidden="true">×</span>
           </button>
         </div>
       ))}
+      </div>
     </section>
   );
 }
 
-function EligibleGroupsSection({ eligibleGroups, onChange, onAdd, onRemove }) {
+function EligibleGroupsSection({ eligibleGroups, onChange, onAdd, onRemove, cardRef, changing }) {
   return (
-    <section className="admin-panel">
+    <section className="admin-panel offering-eligibility">
       <div className="panel-header">
         <h3 className="panel-title">Eligible major and semester groups</h3>
-        <button className="ghost-button action-text-button" type="button" onClick={onAdd}>Add group</button>
+        <button className="ghost-button offering-add-icon" type="button" onClick={onAdd} disabled={changing} aria-label="Add group" title="Add group"><span aria-hidden="true">+</span></button>
       </div>
 
+      <div className="offering-record-columns" ref={cardRef} aria-busy={changing} style={{ "--offering-card-columns": Math.max(1, Math.min(eligibleGroups.length, 3)) }}>
       {eligibleGroups.map((group, index) => (
         <div className="inline-row" key={index}>
           <div>
@@ -1722,15 +1962,18 @@ function EligibleGroupsSection({ eligibleGroups, onChange, onAdd, onRemove }) {
             />
           </div>
           <button
-            className="ghost-button danger-button action-text-button"
+            className="ghost-button danger-button"
             type="button"
             onClick={() => onRemove(index)}
-            disabled={eligibleGroups.length === 1}
+            disabled={eligibleGroups.length === 1 || changing}
+            aria-label={`Remove eligible group ${index + 1}`}
+            title="Remove group"
           >
-            Remove
+            <span aria-hidden="true">×</span>
           </button>
         </div>
       ))}
+      </div>
     </section>
   );
 }

@@ -13,7 +13,7 @@ function handler(file,name,overrides={}) {
  assert(node,`${file}: ${name} exists`);
  const calls=[];
  const context={console,Set,Date,Number,Object,Error,encodeURIComponent,
-  operationToast:{success:noop,error:noop,warning:noop},
+  operationToast:{success:noop,error:noop,warning:noop,loading:noop},
   navigate:(...args)=>calls.push(['navigate',...args]),
   onClose:()=>calls.push(['close']),onDecided:()=>calls.push(['refresh']),
   getApiErrorMessage:()=> 'Request failed',getCourseOfferingErrorMessage:()=> 'Request failed',getSlotChangeErrorMessage:()=> 'Request failed',
@@ -33,7 +33,7 @@ async function verify(file,name,args,vars,api,destination){
   tests++;
  }
 }
-const courseVars={saving:false,submitErrors:[],getInvalidFieldErrors:()=>[],findSlotClashes:()=>[],form:{groups:[],academicTerm:'t1'},structureErrors:[],isEdit:true,offeringId:'o1',buildPayload:()=>({course:'c1',academicTerm:'t1',groups:[]}),location:{state:null}};
+const courseVars={saving:false,cardsChanging:false,submitErrors:[],getInvalidFieldErrors:()=>[],findSlotClashes:()=>[],form:{groups:[],academicTerm:'t1'},structureErrors:[],isEdit:true,offeringId:'o1',buildPayload:()=>({course:'c1',academicTerm:'t1',groups:[]}),location:{state:null}};
 await verify('CourseOfferingFormPage','handleSubmit',[event],courseVars,'updateCourseOffering','/admin/course-offerings');
 await verify('CourseOfferingFormPage','handleSubmit',[event],{...courseVars,isEdit:false,modal:false},'createCourseOffering','/admin/course-offerings');
 const listState={filters:{academicTerm:'t1',major:'CS'},page:3,pageSize:25,searchQuery:'CSEN'};
@@ -50,7 +50,7 @@ for(const action of ['REFUND','CANCEL_DEFERRED'])await verify('FinancialRecordsP
 let release;const pending=handler('CourseOfferingFormPage','handleSubmit',{...courseVars,updateCourseOffering:()=>new Promise(resolve=>{release=resolve;})});
 const done=pending.run(event);assert(!pending.calls.some(c=>c[0]==='navigate'));release({data:{}});await done;assert(pending.calls.some(c=>c[0]==='navigate'));tests++;
 // Existing validation guards still prevent requests/navigation.
-const invalid=handler('CourseOfferingFormPage','handleSubmit',{...courseVars,submitErrors:['Required slot missing'],updateCourseOffering:()=>{throw Error('Should not call API');}});await invalid.run(event);assert.equal(invalid.calls.length,0);tests++;
+const invalid=handler('CourseOfferingFormPage','handleSubmit',{...courseVars,cardsChanging:true,updateCourseOffering:()=>{throw Error('Should not call API');}});await invalid.run(event);assert.equal(invalid.calls.length,0);tests++;
 // Bulk forms close only when there are no unresolved row errors/conflicts.
 for (const fail of [false,true]) {
  const f=handler('DuplicateOfferingsModal','handleSubmit',{
@@ -63,7 +63,7 @@ const conflicts=handler('DuplicateOfferingsModal','handleSubmit',{sourceTermId:'
 await conflicts.run(event);assert(!conflicts.calls.some(c=>c[0]==='close'));tests++;
 for(const kind of ['success','failure','rowErrors']){
  const f=handler('CourseImportModal','handleConfirm',{
-  fileInputRef:{current:{files:[{}]}},readFile:async()=> 'csv',onImported:noop,
+  busy:false,fileName:'courses.csv',outcome:{dryRun:true,result:{errors:[]}},importErrorDescription:()=> 'Request failed',fileInputRef:{current:{files:[{}]}},readFile:async()=> 'csv',onImported:noop,
   handleClose:()=>f.calls.push(['close']),
   importCourses:async()=>{if(kind==='failure')throw Error('offline');return {data:{result:{errors:kind==='rowErrors'?['Invalid course']:[]}}};}
  });
