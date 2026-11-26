@@ -130,7 +130,7 @@ export function GraduationPlanCourseCard({ course, className, offeringLabel, onR
   </>;
 
   return (
-    <article className={`graduation-course-card ${className}${onRemove ? " is-editable" : ""}${prerequisiteWarning ? " is-prerequisite-invalid" : ""}`} {...dragHandlers}>
+    <article className={`graduation-course-card ${className}${course.status === "FAILED" ? " is-failed" : ""}${onRemove ? " is-editable" : ""}${prerequisiteWarning ? " is-prerequisite-invalid" : ""}`} {...dragHandlers}>
       {offeringLabel || onRemove ? (
         <div className="graduation-course-card-meta">
           {offeringLabel ? (

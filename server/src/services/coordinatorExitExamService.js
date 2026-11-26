@@ -54,6 +54,15 @@ const decideCoordinatorExitExamRequest = async (viewer, requestId, decision) => 
     if (failedCourses.length !== 1 || failedCourses[0].courseId !== String(failedCourse._id)) {
       throw httpError(409, "Approval requires this to be the student's only remaining failed course. Refresh the academic history before deciding.");
     }
+  } else {
+    const returnedPlan = await GraduationPlan.updateOne(
+      { _id: submittedPlan._id, status: "SUBMITTED", "terms.courses.exitExamRequest": requestId },
+      { $set: { status: "DRAFT", responseNote }, $unset: { submittedAt: 1, decidedAt: 1, decidedBy: 1 } },
+      { runValidators: true }
+    );
+    if (returnedPlan.modifiedCount !== 1) {
+      throw httpError(409, "The graduation plan changed before the exit-exam rejection could be saved. Reload the plan and try again.");
+    }
   }
 
   const decidedAt = new Date();
