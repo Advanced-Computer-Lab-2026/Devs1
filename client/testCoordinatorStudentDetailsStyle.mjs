@@ -34,6 +34,7 @@ let failDetails = false;
 let createCalls = 0;
 let assignmentCalls = 0;
 let failAccount = false;
+let selectedDraftCourses = [];
 try {
   await vite.listen();
   browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -82,7 +83,7 @@ try {
       json = { ...details(), message: "Draft schedule created." };
     } else if (pathname === "/api/academic-terms") json = { terms: [term] };
     else if (pathname.endsWith("/eligible-courses")) json = {
-      academicTerm: term, count: courses.length, currentSemester: 5, courses, selectedCourses: [], mandatoryCourses: [],
+      academicTerm: term, count: courses.length, currentSemester: 5, courses, selectedCourses: selectedDraftCourses, mandatoryCourses: [],
       selection: { canAddCourses: Boolean(student.schedule), draft: student.schedule },
       creditHourSummary: { available: true, draftVersion: student.schedule?.version ?? null, selected: 0, allowed: 28, standardForCourses: 28, extra: 0, remaining: 28, reservedForBachelor: 0 },
     };
@@ -137,6 +138,20 @@ try {
   assert.equal(createCalls, 1);
   console.log("PASS existing create-draft action updates the workspace");
   await page.screenshot({ path: "../../artifacts/coordinator-student-details/schedule-workspace-desktop.png", fullPage: true });
+  const firstCourseCard = page.locator(".advising-course-card").first();
+  const addToDraft = firstCourseCard.getByRole("button", { name: "Add Introduction to Databases to draft", exact: true });
+  assert.ok(await addToDraft.isDisabled());
+  assert.equal(await addToDraft.evaluate((button) => getComputedStyle(button).cursor), "not-allowed");
+  await firstCourseCard.hover();
+  assert.equal(await firstCourseCard.getByRole("tooltip").count(), 0);
+  assert.equal(await firstCourseCard.getAttribute("title"), null);
+  assert.equal(await firstCourseCard.getByRole("button", { name: "Choose course groups for Introduction to Databases", exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(255, 255, 255)");
+  await firstCourseCard.getByRole("button", { name: "Choose course groups for Introduction to Databases", exact: true }).hover();
+  await page.waitForFunction(() => {
+    const button = document.querySelector(".advising-course-card-actions .secondary-button:hover");
+    return button && getComputedStyle(button).transform === "matrix(1, 0, 0, 1, 0, -2)";
+  });
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/course-actions-hover.png", fullPage: true, animations: "disabled" });
   await page.getByRole("button", { name: "Choose course groups for Introduction to Databases", exact: true }).click();
   const groupsDialog = page.getByRole("dialog", { name: "Introduction to Databases", exact: true });
   await groupsDialog.getByRole("combobox", { name: "Lecture group", exact: true }).waitFor();
@@ -145,6 +160,19 @@ try {
   await page.screenshot({ path: "../../artifacts/coordinator-student-details/choose-groups-desktop.png", fullPage: true });
   await groupsDialog.getByRole("button", { name: "Done", exact: true }).click();
   await groupsDialog.waitFor({ state: "hidden" });
+  assert.ok(await addToDraft.isEnabled());
+  await addToDraft.hover();
+  await page.waitForFunction(() => {
+    const button = document.querySelector(".advising-course-card .primary-button:hover");
+    if (!button) return false;
+    const style = getComputedStyle(button);
+    const probe = document.createElement("span");
+    probe.style.color = style.getPropertyValue("--ui-accent");
+    button.append(probe);
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    return style.backgroundColor === accent && style.color === "rgb(255, 255, 255)";
+  });
   await page.setViewportSize({ width: 390, height: 900 });
   await page.getByRole("button", { name: "Choose course groups for Introduction to Databases", exact: true }).click();
   await groupsDialog.waitFor();
@@ -157,6 +185,36 @@ try {
   await groupsDialog.waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   console.log("PASS Choose Groups keeps readable table columns, saved selections and mobile horizontal scrolling");
+  selectedDraftCourses = courses.slice(0, 2);
+  await page.reload();
+  const draftCards = page.locator(".advising-draft-course");
+  await draftCards.first().getByText("CSEN 501", { exact: true }).waitFor();
+  assert.equal(await draftCards.first().locator(".advising-draft-course-name").innerText(), "Introduction to Databases");
+  const draftCardBoxes = await draftCards.evaluateAll((cards) => cards.map((card) => { const box = card.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width }; }));
+  assert.ok(draftCardBoxes[0].width < 250 && draftCardBoxes[0].x < draftCardBoxes[1].x && Math.abs(draftCardBoxes[0].y - draftCardBoxes[1].y) < 1);
+  const changeGroupsButton = draftCards.first().getByRole("button", { name: "Change timetable groups for Introduction to Databases", exact: true });
+  const deleteDraftButton = draftCards.first().getByRole("button", { name: "Remove Introduction to Databases from draft", exact: true });
+  const changeGroupsBox = await changeGroupsButton.boundingBox();
+  const deleteDraftBox = await deleteDraftButton.boundingBox();
+  assert.ok(deleteDraftBox.x < changeGroupsBox.x && changeGroupsBox.height <= 30);
+  await deleteDraftButton.hover();
+  await page.waitForFunction(() => {
+    const button = document.querySelector(".advising-draft-course .advising-draft-remove:hover");
+    return button && getComputedStyle(button).color === "rgb(201, 54, 69)" && getComputedStyle(button).borderTopColor === "rgb(201, 54, 69)";
+  });
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/draft-delete-hover.png", fullPage: true });
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/draft-cards-desktop.png", fullPage: true });
+  await changeGroupsButton.click();
+  await groupsDialog.waitFor();
+  await page.keyboard.press("Escape");
+  await groupsDialog.waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 390, height: 900 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/draft-cards-mobile.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  selectedDraftCourses = [];
+  console.log("PASS compact draft cards show course codes and subtitles with smaller right-aligned actions");
   await back.click();
   await page.getByRole("region", { name: "Student profile", exact: true }).waitFor();
   assert.equal(await back.getAttribute("href"), "/coordinator/pending-work?groupBy=none");

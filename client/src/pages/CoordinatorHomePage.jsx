@@ -1,8 +1,8 @@
 import { SkeletonLine } from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { getPendingWorkDashboard } from "../api/coordinatorApi";
 import { getPendingWorkMetrics } from "./pendingWorkMetrics";
@@ -10,6 +10,7 @@ import "./adminHome.css";
 import "./advisorHome.css";
 import "./coordinatorHome.css";
 import "./advisingStudentHome.css";
+import "./advisingStudentDashboard.css";
 
 const groups = [
   {
@@ -43,9 +44,6 @@ const groups = [
   },
 ];
 
-const railPages = [groups[0], groups[2], groups[1], groups[3]].flatMap(({ pages }) => pages);
-
-const home = "m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7";
 const arrow = "M4 12h16m-7-7 7 7-7 7";
 const bell = "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4";
 
@@ -94,26 +92,29 @@ export default function CoordinatorHomePage({ newNotificationCount = 0 }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
-  const [railLabel, setRailLabel] = useState(null);
-
-  const showRailLabel = ({ currentTarget }) => {
-    const { left, right, top, bottom, width, height } = currentTarget.getBoundingClientRect();
-    const viewportWidth = document.documentElement.clientWidth;
-    const below = right + 220 > viewportWidth;
-    setRailLabel({
-      text: currentTarget.getAttribute("aria-label"),
-      below,
-      left: below ? Math.max(104, Math.min(left + width / 2, viewportWidth - 104)) : right + 8,
-      top: below ? bottom + 8 : top + height / 2,
-    });
-  };
-
-  const railLabelEvents = {
-    onMouseEnter: showRailLabel,
-    onMouseLeave: () => setRailLabel(null),
-    onFocus: showRailLabel,
-    onBlur: () => setRailLabel(null),
-  };
+  const navigationRef = useRef(null);
+  useEffect(() => {
+    const navigation = navigationRef.current;
+    const closeOutside = (event) => {
+      const openMenu = navigation.querySelector("details[open]");
+      if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
+    };
+    const closeOnEscape = (event) => {
+      if (event.key !== "Escape") return;
+      const openMenu = navigation.querySelector("details[open]");
+      if (!openMenu) return;
+      openMenu.open = false;
+      openMenu.querySelector("summary").focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    navigation.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      navigation.removeEventListener("keydown", closeOnEscape);
+    };
+  }, []);
   const initials = user.fullName.trim().replace(/^dr\.?\s+/i, "").split(/\s+/).slice(0, 2).map((name) => name[0]).join("").toUpperCase() || "C";
 
   const handleLogout = async () => {
@@ -127,46 +128,43 @@ export default function CoordinatorHomePage({ newNotificationCount = 0 }) {
 
   return (
     <main className="admin-home-page page advisor-home-page coordinator-home-page">
-      <div className="coordinator-board" style={{ "--coordinator-rail-items": railPages.length + 1 }}>
-        <nav className="coordinator-rail" aria-label="Coordinator pages" onScroll={() => setRailLabel(null)}>
-          <Link to="/home" aria-label="Home" aria-current="page" {...railLabelEvents}><Icon path={home} /></Link>
-          {railPages.map(([label, , to, icon]) => (
-            <Link key={to} to={to} aria-label={label} {...railLabelEvents}><Icon path={icon} /></Link>
-          ))}
-        </nav>
-        {railLabel && (
-          <span
-            key={railLabel.text}
-            className={railLabel.below ? "coordinator-rail-label coordinator-rail-label-below" : "coordinator-rail-label"}
-            style={{ left: railLabel.left, top: railLabel.top }}
-            aria-hidden="true"
-          >
-            {railLabel.text}
-          </span>
-        )}
+      <div className="coordinator-board">
+        <header className="coordinator-home-navigation student-home-header-section student-home-nav-notch">
+          <div className="student-home-cutout">
+            <nav className="advising-home-navigation view-switcher" aria-label="Coordinator pages" ref={navigationRef}>
+              <NavLink className="admin-nav-item" to="/home" end>Home</NavLink>
+              {[groups[0], groups[2], groups[1], groups[3]].map(({ title, pages }) => (
+                <details className="admin-nav-group" key={title} name="coordinator-navigation">
+                  <summary className="admin-nav-item">{title}<Icon path="m9 18 6-6-6-6" size={12} /></summary>
+                  <ul className="admin-nav-dropdown">
+                    {pages.map(([label, , to]) => <li key={to}><Link to={to}>{label}</Link></li>)}
+                  </ul>
+                </details>
+              ))}
+            </nav>
+          </div>
+          <div className="coordinator-home-utilities advisor-utilities-notch">
+            <div className="advisor-utilities-cutout">
+              <div className="advisor-utilities">
+                <Link className="advisor-bell" to="/notifications" aria-label="My Notifications" title="View your in-app notifications and mark them as read."><Icon path={bell} />{newNotificationCount > 0 && <span className="notification-count">{Math.min(newNotificationCount, 99)}{newNotificationCount > 99 ? "+" : ""}</span>}</Link>
+                <details className="advisor-profile student-home-profile">
+                  <summary aria-label="Open profile menu">{initials}</summary>
+                  <div className="student-home-profile-menu">
+                    <Link to="/my/profile"><ProfileLabel /></Link>
+                    <button type="button" onClick={handleLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+        </header>
 
         {groups.map(({ title, pages }, index) => (
-          <section className={index === 1 ? "coordinator-panel coordinator-schedules" : "coordinator-panel"} key={title} aria-labelledby={`coordinator-section-${index}`}>
+          <section className="coordinator-panel" key={title} aria-labelledby={`coordinator-section-${index}`}>
             <div className="advisor-utilities-row">
               <div className="advisor-utilities-fill">
                 <h2 id={`coordinator-section-${index}`}>{title}</h2>
               </div>
-              {index === 1 && (
-                <div className="advisor-utilities-notch">
-                  <div className="advisor-utilities-cutout">
-                    <div className="advisor-utilities">
-                      <Link className="advisor-bell" to="/notifications" aria-label="My Notifications" title="View your in-app notifications and mark them as read."><Icon path={bell} />{newNotificationCount > 0 && <span className="notification-count">{Math.min(newNotificationCount, 99)}{newNotificationCount > 99 ? "+" : ""}</span>}</Link>
-                      <details className="advisor-profile student-home-profile">
-                        <summary aria-label="Open profile menu">{initials}</summary>
-                        <div className="student-home-profile-menu">
-                          <Link to="/my/profile"><ProfileLabel /></Link>
-                          <button type="button" onClick={handleLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button>
-                        </div>
-                      </details>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
 
             <ul className={index === 0 ? "coordinator-links coordinator-action-links" : "coordinator-links"}>
