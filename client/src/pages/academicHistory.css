@@ -47,6 +47,8 @@
 }
 
 .academic-history-student .summary-grid > div {
+  min-height: 77px;
+  box-sizing: border-box;
   padding: 10px 12px;
   border: 1px solid var(--ui-line);
   border-radius: 12px;
@@ -56,12 +58,11 @@
 
 .academic-history-student .history-table {
   display: table;
-  min-width: 44rem;
-  table-layout: auto;
+  min-width: 56rem;
+  table-layout: fixed;
 }
 
 .academic-history-student .history-table thead th {
-  width: auto;
   white-space: nowrap;
 }
 

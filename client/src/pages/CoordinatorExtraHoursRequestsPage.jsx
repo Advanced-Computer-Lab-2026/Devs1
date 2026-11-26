@@ -71,6 +71,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
   const [detailsRequest, setDetailsRequest] = useState(null);
   const [decisionNote, setDecisionNote] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
+  const [pendingDecision, setPendingDecision] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
 
@@ -117,6 +118,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
 
   const saveDecision = async (status) => {
     if (!decisionRequest || savingDecision || !decisionNote.trim()) return;
+    setPendingDecision(status);
     setSavingDecision(true);
     setFeedback(null);
     try {
@@ -192,7 +194,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
           <option value="REFUNDED">Refunded</option>
         </select>
       </label>
-      <button className="secondary-button" type="button" onClick={() => setFilters(initialFilters)}>
+      <button className="secondary-button action-text-button" type="button" onClick={() => setFilters(initialFilters)}>
         Clear filters
       </button>
     </div>
@@ -201,6 +203,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
   return (
     <>
       <AdvisingDirectoryLayout title="Extra-hours Requests" filters={requestFilters} busy={loading}
+        onResetFilters={() => setFilters(initialFilters)}
         headerStudentCount={loading ? "Loading…" : `${displayedRequests.length} ${displayedRequests.length === 1 ? "request" : "requests"}`}
       >
         {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
@@ -305,20 +308,20 @@ export default function CoordinatorExtraHoursRequestsPage() {
             {feedback?.type === "error" ? <p className="feedback feedback-error" role="alert">{feedback.text}</p> : null}
             <div className="extra-hours-decision-actions">
               <button
-                className="secondary-button"
+                className="secondary-button action-text-button"
                 type="button"
                 onClick={() => saveDecision("REJECTED")}
                 disabled={savingDecision || !decisionNote.trim()}
               >
-                {savingDecision ? "Saving…" : "Reject request"}
+                {savingDecision && pendingDecision === "REJECTED" ? "Rejecting request..." : "Reject request"}
               </button>
               <button
-                className="primary-button"
+                className="primary-button action-text-button"
                 type="button"
                 onClick={() => saveDecision("APPROVED")}
                 disabled={savingDecision || !decisionNote.trim()}
               >
-                {savingDecision ? "Saving…" : "Approve request"}
+                {savingDecision && pendingDecision === "APPROVED" ? "Approving request..." : "Approve request"}
               </button>
             </div>
           </section>

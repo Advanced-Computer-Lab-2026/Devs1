@@ -1,7 +1,7 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { Children, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
 import { findOfferingFieldErrors } from "./courseOfferingFormValidation";
 import { listAcademicTerms, listCatalogueCourses } from "../api/catalogueApi";
@@ -711,6 +711,7 @@ const fromOffering = (offering) => ({
 export default function CourseOfferingFormPage({ modal = false, onCreated, onCancel }) {
   const { offeringId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isEdit = Boolean(offeringId) && offeringId !== "new";
 
   const [form, setForm] = useState({
@@ -1235,6 +1236,12 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         delete changes.academicTerm;
         await updateCourseOffering(offeringId, changes);
         operationToast.success({ title: "Course offering updated", description: "The offering changes were saved." });
+        navigate("/admin/course-offerings", {
+          replace: true,
+          state: location.state?.courseOfferingList
+            ? { courseOfferingList: location.state.courseOfferingList }
+            : { academicTerm: form.academicTerm },
+        });
       } else {
         const response = await createCourseOffering(buildPayload());
         operationToast.success({ title: "Course offering created", description: "The new offering is ready to review." });
@@ -1459,7 +1466,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                     const lecture = rows[0];
                     return (
                       <button
-                        className="ghost-button"
+                        className="ghost-button action-text-button"
                         type="button"
                         key={logicalGroupKey(lecture)}
                         onClick={() => handleAddSlot("TUTORIAL", lecture)}
@@ -1470,7 +1477,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                   })
                 : null}
               {selectedCourse && selectedCourse.labHours > 0 && !selectedCourse.tutorialHours ? (
-                <button className="ghost-button" type="button" onClick={() => handleAddSlot("LAB")}>
+                <button className="ghost-button action-text-button" type="button" onClick={() => handleAddSlot("LAB")}>
                   Add lab slot
                 </button>
               ) : null}
@@ -1782,9 +1789,9 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
               </fieldset>
               <div className="offering-slot-dialog-footer">
                 {!hasPairedTutorial ? (
-                  <button className="ghost-button danger-button" type="button" onClick={() => { removeGroupSlot(index); closeSlotEditor(); }}>Remove slot</button>
+                  <button className="ghost-button danger-button action-text-button" type="button" onClick={() => { removeGroupSlot(index); closeSlotEditor(); }}>Remove slot</button>
                 ) : null}
-                <button type="button" className="primary-button" onClick={(event) => applySlotEditor(event.currentTarget.closest("dialog"))}>Apply slot changes</button>
+                <button type="button" className="primary-button action-text-button" onClick={(event) => applySlotEditor(event.currentTarget.closest("dialog"))}>Apply slot changes</button>
               </div>
               </div>
             );
@@ -1811,7 +1818,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
           </div>
           <div className="offering-submit-slot">
           <div className="offering-submit-cutout">
-          <button className={`primary-button${saving ? " loading-button" : ""}`} type="submit" disabled={saving || cardsChanging} aria-disabled={saving || cardsChanging || submitErrors.length > 0}>
+          <button className={`primary-button action-text-button${saving ? " loading-button" : ""}`} type="submit" disabled={saving || cardsChanging || submitErrors.length > 0} aria-disabled={saving || cardsChanging || submitErrors.length > 0}>
             {saving ? "Saving..." : isEdit ? "Save course offering" : "Create course offering"}
             <span aria-hidden="true">→</span>
           </button>

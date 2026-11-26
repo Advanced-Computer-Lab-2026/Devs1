@@ -1,3 +1,5 @@
+import "./adminFilters.css";
+import TableSearch from "../components/TableSearch";
 import { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -63,22 +65,22 @@ export default function CoordinatorGraduationPlansPage() {
   };
 
   return (
-    <main className="advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page">
+    <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page">
       <div className="advisor-plans-board">
         {/* <h1 className="advisor-plans-title">Graduation Plans</h1> */}
         {state?.notice ? <p className="feedback feedback-success coordinator-plan-notice" role="status">{state.notice}</p> : null}
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <aside id="coordinator-plan-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="coordinator-filters-heading" hidden={!filtersOpen}>
             <header className="advisor-plan-block-heading coordinator-filters-heading">
-              <h2 id="coordinator-filters-heading">Filters</h2>
+              <h2 id="coordinator-filters-heading">Filters</h2><button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={() => setSearchParams({}, { replace: true })}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+    </button>
               <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
               </button>
             </header>
             <div className="advisor-plan-block-body coordinator-graduation-filters">
-              <label>Search student ID, advisor name or GUC email
-                <input name="search" type="search" value={filters.search} onChange={updateFilter} placeholder="Search submitted plans" maxLength={100} />
-              </label>
+
               <label>Advisor
                 <select name="advisor" value={filters.advisor} onChange={updateFilter}>
                   <option value="">All Advisors</option>
@@ -89,7 +91,7 @@ export default function CoordinatorGraduationPlansPage() {
               <label>Submitted to<input type="date" name="submittedTo" value={filters.submittedTo} onChange={updateFilter} min={filters.submittedFrom || undefined} /></label>
               <div className="coordinator-filter-actions">
                 <small>{data.total} {data.total === 1 ? "plan" : "plans"}</small>
-                <button className="secondary-button" type="button" onClick={() => setSearchParams({}, { replace: true })}>Clear filters</button>
+                <button className="secondary-button action-text-button" type="button" onClick={() => setSearchParams({}, { replace: true })}>Clear filters</button>
               </div>
             </div>
           </aside>
@@ -100,7 +102,7 @@ export default function CoordinatorGraduationPlansPage() {
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
               </div>
-              <h2 id="coordinator-submitted-heading">Submitted graduation plans</h2>
+              <div className="table-search-heading"><h2 id="coordinator-submitted-heading">Submitted graduation plans</h2><TableSearch label="Search submitted plans"><input name="search" type="search" aria-label="Search student ID, advisor name or GUC email" value={filters.search} onChange={updateFilter} placeholder="Search submitted plans" maxLength={100} /></TableSearch></div>
               {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">
                 <div className="advisor-plans-home-cutout coordinator-filter-cutout">
                   <button

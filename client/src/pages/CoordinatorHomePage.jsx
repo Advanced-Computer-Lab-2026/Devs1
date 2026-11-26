@@ -9,6 +9,7 @@ import { getPendingWorkMetrics } from "./pendingWorkMetrics";
 import "./adminHome.css";
 import "./advisorHome.css";
 import "./coordinatorHome.css";
+import "./advisingStudentHome.css";
 
 const groups = [
   {
@@ -156,14 +157,10 @@ export default function CoordinatorHomePage({ newNotificationCount = 0 }) {
                   <div className="advisor-utilities-cutout">
                     <div className="advisor-utilities">
                       <Link className="advisor-bell" to="/notifications" aria-label="My Notifications" title="View your in-app notifications and mark them as read."><Icon path={bell} />{newNotificationCount > 0 && <span className="notification-count">{Math.min(newNotificationCount, 99)}{newNotificationCount > 99 ? "+" : ""}</span>}</Link>
-                      <details className="advisor-profile">
+                      <details className="advisor-profile student-home-profile">
                         <summary aria-label="Open profile menu">{initials}</summary>
-                        <div className="advisor-profile-menu">
-                          <strong>{user.fullName}</strong>
-                          <span>{user.email}</span>
-                          <small>COORDINATOR</small>
-                          <Link to="/my/profile"><ProfileLabel /> <Icon path={arrow} /></Link>
-                          <p>View your account information and role-specific details.</p>
+                        <div className="student-home-profile-menu">
+                          <Link to="/my/profile"><ProfileLabel /></Link>
                           <button type="button" onClick={handleLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button>
                         </div>
                       </details>

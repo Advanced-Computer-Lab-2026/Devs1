@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -22,36 +23,18 @@ const inputNames = ["search", "dateFrom", "dateTo", "settlementOption", "status"
 const filterNames = inputNames.filter((name) => name !== "search");
 
 function FinancialHeaderSearch({ value, onSearch }) {
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ applied: value, text: value });
   const text = draft.applied === value ? draft.text : value;
-  const inputRef = useRef(null);
-  const buttonRef = useRef(null);
   const timerRef = useRef(null);
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
-  return <div className={`financial-header-search${open ? " is-open" : ""}`}>
-    <div className="financial-header-search-field" inert={!open}>
-      <input ref={inputRef} id="financial-header-search" type="search" maxLength={160}
+  return <TableSearch label="Search financial records"><input id="financial-header-search" type="search" maxLength={160}
         aria-label="Search financial records" placeholder="Student ID or reference…" value={text}
         onChange={(event) => {
           const next = event.target.value;
           setDraft({ applied: value, text: next });
           window.clearTimeout(timerRef.current);
           timerRef.current = window.setTimeout(() => onSearch(next.trim()), 300);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
-        }} />
-    </div>
-    <button ref={buttonRef} type="button" className="financial-search-toggle" data-active={Boolean(text.trim())}
-      aria-label={open ? "Close search" : "Search financial records"} title={open ? "Close search" : "Search financial records"}
-      aria-expanded={open} aria-controls="financial-header-search" onClick={() => {
-        setOpen(!open);
-        if (!open) window.requestAnimationFrame(() => inputRef.current?.focus());
-      }}>
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-    </button>
-  </div>;
+        }}/></TableSearch>;
 }
 
 function FinancialFilters({ params, onApply }) {
@@ -99,7 +82,7 @@ function FinancialFilters({ params, onApply }) {
 
 function LoadError({ message, retry }) {
   return <div className="financial-inline-error" role="alert"><p>{message}</p>
-    <button className="secondary-button" type="button" onClick={retry}>Try again</button></div>;
+    <button className="secondary-button action-text-button" type="button" onClick={retry}>Try again</button></div>;
 }
 
 function FinancialRecordsList() {
@@ -254,6 +237,7 @@ function Field({ name, children }) {
 }
 
 function FinancialRecordDetails({ recordId }) {
+  const navigate = useNavigate();
   const [adjustmentOpen, setAdjustmentOpen] = useState(false);
   const [showReasonError, setShowReasonError] = useState(false);
   const adjustmentDialogRef = useRef(null);
@@ -303,9 +287,7 @@ function FinancialRecordDetails({ recordId }) {
       operationToast.success({ title: record.availableActions.includes("REFUND") ? "Refund completed" : "Deferred charge cancelled",
         description: response.data.message,
       });
-      setReason("");
-      setAdjustmentOpen(false);
-      setAttempt((current) => current + 1);
+      navigate(`/financial-records${suffix}`, { replace: true });
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to complete this action."), success: false });
       if (error.response?.status === 409) {
@@ -343,7 +325,7 @@ function FinancialRecordDetails({ recordId }) {
             field.style.maxHeight = `${Math.max(100, Math.min(180, window.innerHeight * .9 - fixedHeight - 4))}px`;
           }} required maxLength={2000} rows={3} disabled={saving} />
         {feedback ? <p className="financial-action-feedback" role="alert">{feedback.text}</p> : null}
-        <button type="submit" className="primary-button" disabled={saving} aria-disabled={saving || !reason.trim()}>
+        <button type="submit" className="primary-button action-text-button" disabled={saving} aria-disabled={saving || !reason.trim()}>
           {saving ? "Processing..." : record.availableActions.includes("REFUND") ? "Refund to wallet" : "Cancel deferred charge"}
         </button>
       </form></dialog> : null}

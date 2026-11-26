@@ -1,7 +1,7 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { getAcademicTermById } from "../api/academicTermApi";
@@ -52,6 +52,7 @@ const deadlineRow = (title, entry) => {
 export default function CourseOfferingDetailPage() {
   const { offeringId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [offering, setOffering] = useState(null);
   const [deadlines, setDeadlines] = useState(null);
@@ -107,6 +108,9 @@ export default function CourseOfferingDetailPage() {
       operationToast.success({ title: "Course offering deleted", description: response.data?.message || "The offering was removed." });
       navigate("/admin/course-offerings", {
         replace: true,
+        state: location.state?.courseOfferingList
+          ? { courseOfferingList: location.state.courseOfferingList }
+          : { academicTerm: offering.academicTerm },
       });
     } catch (error) {
       setMessage(getApiErrorMessage(error, "Unable to delete the course offering."));
@@ -151,7 +155,7 @@ export default function CourseOfferingDetailPage() {
       }
       actions={
         <>
-          <Link className="page-back-button offering-detail-edit" to={`/admin/course-offerings/${offering.id}/edit`}>Edit offering <span aria-hidden="true">→</span></Link>
+          <Link className="page-back-button offering-detail-edit" to={`/admin/course-offerings/${offering.id}/edit`} state={location.state}>Edit offering <span aria-hidden="true">→</span></Link>
           <button className="page-back-button offering-detail-delete" type="button" onClick={() => setConfirmingDelete(true)}>Delete offering</button>
         </>
       }

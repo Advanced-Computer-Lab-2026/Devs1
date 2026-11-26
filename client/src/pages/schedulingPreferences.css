@@ -16,6 +16,9 @@
 .preferences-workspace .detail-sub { margin: 7px 0 0; color: var(--ui-muted); font-size: .75rem; }
 .preferences-workspace :is(.deadline-open-tag, .deadline-passed-tag) { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: .75rem; font-weight: 600; }
 .preferences-workspace .deadline-passed-tag { background: #fff1e5; color: #915000; }
+@media (max-width: 360px) {
+  .preferences-workspace .summary-grid .detail-value { min-height: 2lh; }
+}
 .preferences-workspace .deadline-locked-panel { background: #fff8ed; border-color: #ead5af; }
 .deadline-locked-text { margin: 0; color: #83501b; font-size: .85rem; line-height: 1.6; }
 .preferences-workspace .preferences-form { display: grid; flex: 1 0 auto; grid-template-columns: minmax(0, 2.3fr) minmax(270px, 1fr); gap: 18px; align-items: stretch; }

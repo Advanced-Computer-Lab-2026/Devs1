@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import TimeInput from "../components/TimeInput";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -427,13 +427,13 @@ export default function SchedulingPreferencesPage() {
               <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>{backLabel}</Link>
             </div></div>
             <div className="preferences-page-heading coordinator-directory-title-row">
-              {!loading && <button type="button" className="coordinator-directory-summary-toggle" aria-expanded={summaryOpen}
+              <button type="button" disabled={loading} className="coordinator-directory-summary-toggle" aria-expanded={summaryOpen}
                 aria-controls="preferences-summary" onClick={() => setSummaryOpen((open) => !open)}>
                 Summary
                 <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m5 5 14 14M9 19h10V9" />
                 </svg>
-              </button>}
+              </button>
               <h1 id="preferences-page-title">{studentId ? "Scheduling preferences" : "My scheduling preferences"}</h1>
               {studentId && studentHeading && <p>{studentHeading}</p>}
             </div>
@@ -458,9 +458,7 @@ export default function SchedulingPreferencesPage() {
       ) : null}
 
       {loading ? (
-        <div className="admin-panel">
-          <ContentSkeleton variant="details" fields={6} label="Loading scheduling preferences..." />
-        </div>
+        <StudentDataSkeleton kind="preferences" label="Loading scheduling preferences..." />
       ) : (
         <>
           {/* Term and Deadline Overview Panel */}
@@ -536,7 +534,7 @@ export default function SchedulingPreferencesPage() {
                 {canEdit && (
                   <button
                     type="button"
-                    className="secondary-button"
+                    className="secondary-button action-text-button"
                     onClick={handleAddPreference}
                   >
                     + Add preference

@@ -260,7 +260,7 @@ export default function PendingWorkDashboardPage() {
       {state && !data ? (
         <div className="admin-panel">
           <p className="feedback feedback-error" role="alert">{state.message}</p>
-          <button type="button" className="secondary-button" onClick={() => setReload((value) => value + 1)}>Retry</button>
+          <button type="button" className="secondary-button action-text-button" onClick={() => setReload((value) => value + 1)}>Retry</button>
         </div>
       ) : null}
 

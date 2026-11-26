@@ -57,6 +57,7 @@ function RemovalRequestDetails({ requestId, onClose, onDecided }) {
       operationToast.success({ title: status === "APPROVED" ? "Removal approved" : "Removal rejected", description: response.data.message });
       setReload((value) => value + 1);
       onDecided();
+      onClose();
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to save the removal decision."), type: "error" });
       // Another Coordinator may have decided it first; show the saved state.

@@ -434,11 +434,11 @@ function ScheduleView() {
             ) : null}
             {canExport ? (
               <>
-                <button className="page-back-button schedule-export-button" type="button" onClick={() => window.print()}>
+                <button className="page-back-button schedule-export-button action-text-button" type="button" onClick={() => window.print()}>
                   Print
                 </button>
                 <button
-                  className="page-back-button schedule-export-button is-primary"
+                  className="page-back-button schedule-export-button is-primary action-text-button"
                   type="button"
                   onClick={handleDownload}
                   disabled={downloading}
@@ -452,7 +452,7 @@ function ScheduleView() {
       }
     >
 
-      <div className={`schedule-page-grid${canRequestSlotChange || (Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
+      <div className={`schedule-page-grid${canRequestSlotChange ? " has-student-controls" : (Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
         <section className="schedule-timetable-panel" aria-label="Weekly schedule">
           {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
             <p className="student-home-message" role="status">{schedule.message || "No classes scheduled for this academic term."}</p>

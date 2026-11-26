@@ -180,7 +180,7 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
       <section className="admin-panel schedule-processing-panel no-print" aria-label="Schedule processing">
         {feedbackContent}
         <p className="feedback feedback-error" role="alert">{loaded.message}</p>
-        <button type="button" className="secondary-button" onClick={refreshValidation}>Retry</button>
+        <button type="button" className="secondary-button action-text-button" onClick={refreshValidation}>Retry</button>
       </section>
     );
   }
@@ -243,14 +243,14 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
               <p>Mark this schedule Ready for Student Review? Draft editing stops, and the student can view it and request slot changes.</p>
               <div className="slot-change-request-actions">
                 <button type="button" className="secondary-button" onClick={() => setConfirming(null)} disabled={saving}>Cancel</button>
-                <button type="button" className="primary-button" onClick={() => run("ready")} disabled={!canMarkReady || saving}>
+                <button type="button" className="primary-button action-text-button" onClick={() => run("ready")} disabled={!canMarkReady || saving}>
                   {saving ? "Saving..." : "Confirm student review"}
                 </button>
               </div>
             </div>
           ) : (
             <div className="slot-change-request-actions">
-              <button type="button" className="secondary-button" onClick={refreshValidation} disabled={saving}>Refresh validation</button>
+              <button type="button" className="secondary-button action-text-button" onClick={refreshValidation} disabled={saving}>Refresh validation</button>
               <button type="button" className="primary-button" disabled={!canMarkReady || saving}
                 onClick={() => setConfirming("ready")}>
                 Mark Ready for Student Review
@@ -277,14 +277,14 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
               <p>Process this schedule? It becomes final, and the student can no longer request slot changes.</p>
               <div className="slot-change-request-actions">
                 <button type="button" className="secondary-button" onClick={() => setConfirming(null)} disabled={saving}>Cancel</button>
-                <button type="button" className="primary-button" onClick={() => run("process")} disabled={!canProcess || saving}>
+                <button type="button" className="primary-button action-text-button" onClick={() => run("process")} disabled={!canProcess || saving}>
                   {saving ? "Processing..." : "Confirm processing"}
                 </button>
               </div>
             </div>
           ) : (
             <div className="slot-change-request-actions">
-              <button type="button" className="primary-button" disabled={!canProcess || !loaded || saving}
+              <button type="button" className="primary-button action-text-button" disabled={!canProcess || !loaded || saving}
                 onClick={() => setConfirming("process")}>
                 Process schedule
               </button>
@@ -308,14 +308,14 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
               <p>Reopen this schedule? It returns to Draft and is hidden from the student until it is ready for review again.</p>
               <div className="slot-change-request-actions">
                 <button type="button" className="secondary-button" onClick={() => setConfirming(null)} disabled={saving}>Cancel</button>
-                <button type="button" className="primary-button" onClick={() => run("reopen")} disabled={!canReopen || saving}>
+                <button type="button" className="primary-button action-text-button" onClick={() => run("reopen")} disabled={!canReopen || saving}>
                   {saving ? "Reopening..." : "Confirm reopening"}
                 </button>
               </div>
             </div>
           ) : (
             <div className="slot-change-request-actions">
-              <button type="submit" className="secondary-button" disabled={!canReopen || !trimmedReason || reasonTooLong || !loaded || saving}>
+              <button type="submit" className="secondary-button action-text-button" disabled={!canReopen || !trimmedReason || reasonTooLong || !loaded || saving}>
                 Reopen schedule
               </button>
             </div>

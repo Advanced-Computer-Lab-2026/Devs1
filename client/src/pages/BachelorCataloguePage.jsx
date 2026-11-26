@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -150,10 +151,7 @@ export default function BachelorCataloguePage() {
 
   const filters = (
     <>
-      <label>
-        Search
-        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Code, title or supervisor" maxLength={100} />
-      </label>
+
       <BachelorMajorFilter selectedMajors={selectedMajors} setSelectedMajors={setSelectedMajors} />
     </>
   );
@@ -162,6 +160,7 @@ export default function BachelorCataloguePage() {
     <div className="bachelor-catalogue-page">
       <AdvisingDirectoryLayout
         title="Bachelor Projects"
+        headerSearch={<TableSearch label="Search bachelor projects"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Code, title or supervisor" maxLength={100} /></TableSearch>}
         busy={state.loading}
         filters={filters}
         onResetFilters={() => { setSearch(""); setSelectedMajors([]); }}
@@ -323,7 +322,7 @@ export default function BachelorCataloguePage() {
             </label>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="primary-button bachelor-form-submit" type="submit" disabled={saving}
+              <button className="primary-button bachelor-form-submit action-text-button" type="submit" disabled={saving}
                 aria-disabled={saving || !form.majors.length || !form.code.trim() || !form.title.trim() || !form.supervisorName.trim() || !form.description.trim()}>
                 {saving ? "Saving..." : editingId ? "Save changes" : "Create project"}
               </button>

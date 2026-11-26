@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -324,15 +325,7 @@ export default function NotificationsPage() {
 
   const notificationFilters = (
     <>
-      <label>
-        Search notifications
-        <input
-          type="search"
-          value={searchText}
-          onChange={(event) => setSearchText(event.target.value)}
-          placeholder="Title or message"
-        />
-      </label>
+
 
       <label>
         Status
@@ -363,7 +356,7 @@ export default function NotificationsPage() {
 
       {hasActiveFilters ? (
         <div className="coordinator-filter-actions">
-          <button type="button" onClick={clearFilters}>
+          <button className="action-text-button" type="button" onClick={clearFilters}>
             Clear filters
           </button>
         </div>
@@ -378,7 +371,7 @@ export default function NotificationsPage() {
   const markAllAction = !loading && unreadCount > 0 ? (
     <button
       type="button"
-      className="page-back-button notifications-mark-all"
+      className="page-back-button notifications-mark-all action-text-button"
       onClick={handleMarkAllAsRead}
       disabled={markingAll}
       aria-label="Mark all notifications as read"
@@ -399,6 +392,13 @@ export default function NotificationsPage() {
       <AdvisingDirectoryLayout
         title="Notifications"
         filters={notificationFilters}
+        onResetFilters={clearFilters}
+        headerSearch={<TableSearch label="Search notifications"><input
+          type="search"
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
+          placeholder="Title or message"
+        /></TableSearch>}
         busy={loading}
         headerStudentCount={countLabel}
         filterAdjacentAction={markAllAction}
@@ -409,7 +409,7 @@ export default function NotificationsPage() {
               <p>{message}</p>
               {loadFailed ? (
                 <button
-                  className="notification-read-action"
+                  className="notification-read-action action-text-button"
                   type="button"
                   onClick={() => {
                     setLoading(true);
@@ -446,7 +446,7 @@ export default function NotificationsPage() {
             <div className="notifications-state">
               <p>No notifications match your current filters.</p>
               <button
-                className="notification-read-action"
+                className="notification-read-action action-text-button"
                 type="button"
                 onClick={clearFilters}
               >
@@ -490,7 +490,7 @@ export default function NotificationsPage() {
                         ) : null}
                         {!notification.isRead ? (
                           <button
-                            className="notification-read-action"
+                            className="notification-read-action action-text-button"
                             type="button"
                             onClick={() => handleMarkAsRead(notification._id)}
                             disabled={markingId === notification._id || markingAll}

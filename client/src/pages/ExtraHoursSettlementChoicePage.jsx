@@ -185,7 +185,7 @@ export default function ExtraHoursSettlementChoicePage() {
           <div className="extra-hours-choice-actions" aria-label="Choose a settlement path">
             {CHOICES.map((choice) => (
             <button
-              className={choice.value === "PAY_NOW" ? "extra-hours-pay-now-choice" : "extra-hours-installment-choice"}
+              className={(choice.value === "PAY_NOW" ? "extra-hours-pay-now-choice" : "extra-hours-installment-choice") + " action-text-button"}
               type="button"
               key={choice.value}
               disabled={busy}
@@ -200,7 +200,7 @@ export default function ExtraHoursSettlementChoicePage() {
         {!retryableGateway && request.settlementIntent === "NEXT_INSTALLMENT" ? (
           <div className="extra-hours-choice-actions" aria-label="Confirm deferred charge">
             <button
-              className="extra-hours-installment-choice"
+              className="extra-hours-installment-choice action-text-button"
               type="button"
               disabled={busy}
               onClick={() => handleConfirmDeferredCharge(request)}

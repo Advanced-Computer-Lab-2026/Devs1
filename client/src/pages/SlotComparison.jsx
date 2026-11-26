@@ -80,7 +80,7 @@ export default function SlotComparison({ requestId, onClose }) {
           </button>
         </div>
         {error ? <div role="alert" className="slot-comparison-error"><p>{error}</p>
-          <button type="button" className="secondary-button" onClick={() => {
+          <button type="button" className="secondary-button action-text-button" onClick={() => {
             setError(""); setResult(null); setAttempt((value) => value + 1);
           }}>Retry comparison</button>
         </div> : !result ? <ContentSkeleton variant="table" columns={["Group", "Meetings", "Seats", "Timetable clashes", "Availability"]} label="Loading slot comparison..." /> : <>

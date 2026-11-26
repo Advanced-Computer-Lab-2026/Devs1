@@ -72,7 +72,7 @@ function StudentTable({ students, onDelete, showEmpty, loading }) {
             </Link>
             {student.draft ? (
               <button
-                className="advisor-plan-action is-delete"
+                className="advisor-plan-action is-delete action-text-button"
                 type="button"
                 onClick={() => onDelete({ ...student.draft, studentName: student.studentName })}
                 aria-label={`Delete draft for ${student.studentName}`}

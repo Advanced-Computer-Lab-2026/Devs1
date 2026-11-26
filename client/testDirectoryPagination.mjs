@@ -56,11 +56,14 @@ try {
     ["/financial-records", "Results pagination", "Student 27"],
     ["/advising/students", "Advising student pages", "Student 27"],
     ["/courses", "Course catalogue pages", "Course 27"],
+    ["/admin/course-offerings", "Course offering pages", "Course 27"],
     ["/schedule-history", "Schedule activity history pages", "Student 27"],
     ["/coordinator/schedule-history", "Schedule activity history pages", "Student 27"],
     ["/advising/slot-change-requests", "Slot-change request pages", "Student 27"],
   ];
   for (const [path, label, last] of scenarios) {
+    if (process.argv.includes("--offerings-only") && path !== "/admin/course-offerings") continue;
+    role = path === "/admin/course-offerings" ? "ADMINISTRATOR" : "COORDINATOR";
     mode = "normal";
     await enter(path);
     const nav = page.getByRole("navigation", { name: label });
@@ -105,11 +108,14 @@ try {
     if (path === "/courses") {
       await page.getByRole("button", { name: "Search courses", exact: true }).click();
       await page.getByRole("searchbox", { name: "Search courses by code or title", exact: true }).fill("Course 27");
+    } else if (path === "/admin/course-offerings") {
+      await page.getByRole("button", { name: "Search course offerings", exact: true }).click();
+      await page.getByRole("searchbox", { name: "Search offerings by course code or title", exact: true }).fill("Course 27");
     } else if (path === "/financial-records") {
       await page.getByRole("button", { name: "Search financial records", exact: true }).click();
       await page.getByRole("searchbox", { name: "Search financial records", exact: true }).fill("Student 27");
     } else {
-      await page.getByRole("button", { name: "Open filters", exact: true }).click();
+      await page.locator(".table-search-toggle").first().click();
       const input = page.locator('input[type="search"], input[name="search"]').first();
       await input.fill("Student 27");
       if (["/schedule-history", "/coordinator/schedule-history", "/advising/slot-change-requests"].includes(path)) {
@@ -118,12 +124,25 @@ try {
     }
     await nav.getByText("Page 1 of 1", { exact: true }).waitFor();
     assert.equal(await rows.count(), 1, `${path} filters apply before pagination`);
+    if (path === "/admin/course-offerings") {
+      const search = page.getByRole("searchbox", { name: "Search offerings by course code or title", exact: true });
+      await search.fill("  csen 126  ");
+      await page.getByRole("link", { name: "CSEN 126", exact: true }).waitFor();
+      assert.equal(await rows.count(), 1, "Code search ignores case and surrounding spaces");
+      await search.fill("no matching offering");
+      await page.getByText("No course offerings match your search. Try a different course code or title.").waitFor();
+      assert.equal(await nav.count(), 0);
+      await search.fill("");
+      await nav.getByText("Page 1 of 3", { exact: true }).waitFor();
+      assert.equal(await rows.count(), 10, "Clearing restores all offerings on the first page");
+    }
     console.log(`PASS ${path}: 10/25/50 rows, final page, boundaries, filter reset, desktop/mobile controls`);
     mode = "empty"; await page.reload();
     await page.waitForLoadState("networkidle");
     assert.equal(await nav.count(), 0, `${path} hides pagination for zero results`);
   }
   mode = "normal";
+  role = "COORDINATOR";
   await enter("/schedule-history");
   const historyNav = page.getByRole("navigation", { name: "Schedule activity history pages" });
   await historyNav.getByText("Page 1 of 3", { exact: true }).waitFor();
