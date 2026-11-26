@@ -10,7 +10,6 @@ import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import CourseDetailsPanel from "./CourseDetailsPanel";
-import SlotChangeRequestForm from "./SlotChangeRequestForm";
 import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
 import CalendarConnectionPanel from "./CalendarConnectionPanel";
 import "./schedule.css";
@@ -373,11 +372,6 @@ function ScheduleView() {
     (isAdvisor || isCoordinator) &&
     schedule.type === "ADVISING" &&
     schedule.status === "DRAFT";
-  // Requirement 40: slot-change requests are open only while the completed
-  // advising schedule awaits the student's review (the server also enforces
-  // the advising deadline).
-  const canRequestSlotChange = isStudent && !studentId && studentType === "ADVISING" &&
-    schedule.type === "ADVISING" && schedule.status === "READY_FOR_STUDENT_REVIEW";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
   const hasBachelorProject = schedule.courses?.some((course) => course.kind === "BACHELOR_PROJECT");
   const showSwapCreation = schedule.status === "PROCESSED" && !hasBachelorProject;
@@ -416,6 +410,12 @@ function ScheduleView() {
           {showSwapCreation && (swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
             : swapDeadlineError ? <p className="swap-deadline-message" role="alert">{swapDeadlineError} Please try again later.</p>
               : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null)}
+        </div>
+      ) : isStudent && studentType === "ADVISING" ? (
+        <div className="schedule-swap-footer no-print">
+          <nav className="schedule-swap-actions" aria-label="Slot-change request actions">
+            <Link className="secondary-button" to="/my/slot-change-requests">View requests</Link>
+          </nav>
         </div>
       ) : null}
       tags={
@@ -458,7 +458,7 @@ function ScheduleView() {
       }
     >
 
-      <div className={`schedule-page-grid${canRequestSlotChange ? " has-student-controls" : (Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
+      <div className={`schedule-page-grid${(Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
         <section className="schedule-timetable-panel" aria-label="Weekly schedule">
           {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
             <p className="student-home-message" role="status">{schedule.message || "No classes scheduled for this academic term."}</p>
@@ -468,7 +468,6 @@ function ScheduleView() {
           <CourseSummary courses={schedule.courses || []} registeredCreditHours={schedule.registeredCreditHours} onCourseClick={handleCourseClick} />
         </section>
         <aside className="schedule-controls no-print" aria-label="Schedule actions">
-          {canRequestSlotChange && <SlotChangeRequestForm schedule={schedule} />}
           {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
             <AdvisingScheduleProcessingPanel key={studentId} studentId={studentId} onChanged={handleScheduleChanged} />
           )}

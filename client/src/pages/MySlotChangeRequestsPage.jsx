@@ -1,7 +1,7 @@
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { formatTime, formatTimestamp } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import NewSlotChangeRequestModal from "./NewSlotChangeRequestModal";
 import { operationToast } from "../utils/operationToast";
 import {
   getMySlotChangeRequests,
@@ -33,6 +33,7 @@ export default function MySlotChangeRequestsPage() {
   const [actionError, setActionError] = useState("");
   const [withdrawingId, setWithdrawingId] = useState(null);
   const [scheduleState, setScheduleState] = useState(null);
+  const [newRequestOpen, setNewRequestOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,7 +101,7 @@ export default function MySlotChangeRequestsPage() {
           <SkeletonLine width="330px" />
         </div> : scheduleState.error ? <p className="admin-hint" role="alert">Unable to check your schedule status. Reload this page to try again.</p>
           : scheduleState.status === "READY_FOR_STUDENT_REVIEW" ? (
-            <Link className="primary-button" to="/my/schedule">Request a slot change from my schedule</Link>
+            <button type="button" className="primary-button" onClick={() => setNewRequestOpen(true)}>New request</button>
           ) : <p className="admin-hint" role="status">Your schedule must be ready for student review before you can submit a new slot-change request.</p>}
       </div>
       {actionError ? (
@@ -212,6 +213,13 @@ export default function MySlotChangeRequestsPage() {
 
       </div>
     </AdvisingDirectoryLayout>
+    {newRequestOpen && <NewSlotChangeRequestModal onClose={() => setNewRequestOpen(false)}
+      onScheduleLoaded={(schedule) => setScheduleState({ status: schedule.status })}
+      onSubmitted={() => {
+        setNewRequestOpen(false);
+        getMySlotChangeRequests().then(({ data }) => { setRequests(data.requests || []); setError(""); })
+          .catch(() => setActionError("Your request was submitted, but the list could not be refreshed. Reload this page to see it."));
+      }} />}
     </div>
   );
 }

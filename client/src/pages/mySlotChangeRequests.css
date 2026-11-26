@@ -31,3 +31,13 @@
   .my-slot-change-directory .request-meta-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
 .my-slot-change-directory .admin-hint { font-family: inherit; }
+.new-slot-change-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.new-slot-change-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.new-slot-change-heading h2 { margin: 0; }
+.new-slot-change-dialog .slot-change-request-panel { margin: 16px 0 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.new-slot-change-dialog .slot-change-request-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.new-slot-change-dialog :is(select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; padding: 10px 12px; }
+.new-slot-change-dialog .slot-change-request-form select { min-height: 42px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); color: var(--ui-text); font: 14px "DM Sans", system-ui, sans-serif; cursor: pointer; }
+.new-slot-change-dialog .modal-footer { display: flex; justify-content: flex-end; margin-top: 20px; }
+.new-slot-change-dialog .slot-change-input-skeleton { height: 42px; }
+.new-slot-change-dialog .slot-change-note-skeleton { height: 90px; }

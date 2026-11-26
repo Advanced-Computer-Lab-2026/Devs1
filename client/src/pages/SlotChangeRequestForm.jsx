@@ -47,7 +47,7 @@ const buildSlotOptions = (schedule) => {
 // Requirement 40: while the completed schedule is Ready for Student Review, an
 // Advising Student asks to change one assigned slot. The student never changes
 // the slot directly; an Advisor or Coordinator decides the request.
-export default function SlotChangeRequestForm({ schedule }) {
+export default function SlotChangeRequestForm({ schedule, embedded = false, onSubmitted, onBusyChange }) {
   const navigate = useNavigate();
   const options = useMemo(() => buildSlotOptions(schedule), [schedule]);
   const [selectedKey, setSelectedKey] = useState("");
@@ -90,6 +90,7 @@ export default function SlotChangeRequestForm({ schedule }) {
     if (!canSubmit || submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
+    onBusyChange?.(true);
     setFeedback({ text: "", type: "" });
     const [meeting] = selected.meetings;
     const trimmedNote = note.trim();
@@ -110,12 +111,13 @@ export default function SlotChangeRequestForm({ schedule }) {
       operationToast.success({
         title: "Slot-change request submitted",
         description: `${response.data?.message || "Request submitted."} ${selected.course.code} ${selected.componentLabel.toLowerCase()} group ${selected.groupNumber} is awaiting a decision.`,
-        button: { title: "View requests", onClick: () => navigate("/my/slot-change-requests") },
+        ...(!embedded && { button: { title: "View requests", onClick: () => navigate("/my/slot-change-requests") } }),
       });
       setPendingKeys((keys) => new Set([...keys, selected.key]));
       setSelectedKey("");
       setNote("");
-      navigate("/my/slot-change-requests", { replace: true });
+      if (onSubmitted) onSubmitted(response.data);
+      else navigate("/my/slot-change-requests", { replace: true });
     } catch (error) {
       setFeedback({ text: getSlotChangeErrorMessage(error, "Unable to submit the slot-change request."), type: "error" });
       // A duplicate may have been created from another tab; refresh the markers.
@@ -123,20 +125,21 @@ export default function SlotChangeRequestForm({ schedule }) {
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
+      onBusyChange?.(false);
     }
   };
 
   return (
-    <section className="admin-panel slot-change-request-panel no-print" aria-labelledby="slot-change-request-title">
+    <section className="admin-panel slot-change-request-panel no-print" aria-labelledby={embedded ? "new-slot-change-title" : "slot-change-request-title"}>
       <div className="panel-header">
         <div>
-          <h2 className="panel-title" id="slot-change-request-title">Request a slot change</h2>
+          {!embedded && <h2 className="panel-title" id="slot-change-request-title">Request a slot change</h2>}
           <p className="admin-hint">
             Ask your Advisor to move one lecture, tutorial or lab to a different group before your schedule is processed.
             Your slot only changes if the request is approved.
           </p>
         </div>
-        <Link className="secondary-button" to="/my/slot-change-requests">My slot-change requests</Link>
+        {!embedded && <Link className="secondary-button" to="/my/slot-change-requests">My slot-change requests</Link>}
       </div>
 
       {feedback.text ? (
@@ -184,7 +187,7 @@ export default function SlotChangeRequestForm({ schedule }) {
               {selectedIsPending ? (
                 <span className="admin-hint" role="status">
                   You already have a pending request for this slot. Withdraw it from{" "}
-                  <Link to="/my/slot-change-requests">your requests</Link> to submit a new one.
+                  {embedded ? "the requests list" : <Link to="/my/slot-change-requests">your requests</Link>} to submit a new one.
                 </span>
               ) : null}
             </div>
