@@ -252,7 +252,7 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, saving, doneDisabled, fe
 // flow, and discard responses for a previous student, term or details snapshot.
 export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, refreshVersion = 0,
   draftSchedule, creatingDraft = false, draftFeedback, onCreateDraft, canCreateDraft = false,
-  onCourseAdded, canRequestExtraHours, schedulingPreferences, showScheduleLink = true, showPickerIntro = true, showDraftHeading = true }) {
+  onCourseAdded, canRequestExtraHours, schedulingPreferences, showScheduleLink = true, showPickerIntro = true, showDraftHeading = true, compactDraftCards = false, showCourseTooltips = true }) {
   const [termsState, setTermsState] = useState(null);
   const [termsRetry, setTermsRetry] = useState(0);
   const [selectedTerm, setSelectedTerm] = useState("");
@@ -556,13 +556,13 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       <article
         className="advising-course-card"
         key={course.courseOfferingId || course.courseId}
-        title={`${course.name} · ${formatHours(course.creditHours)} credit hours${course.courseType ? ` · ${COURSE_TYPE_LABELS[course.courseType] || course.courseType}` : ""}`}
+        title={showCourseTooltips ? `${course.name} · ${formatHours(course.creditHours)} credit hours${course.courseType ? ` · ${COURSE_TYPE_LABELS[course.courseType] || course.courseType}` : ""}` : undefined}
       >
         <div className="advising-course-card-content">
           {isMandatory ? <span className="advising-course-card-tag">{mandatoryTag}</span> : null}
           <h3>{course.code}</h3>
           <span className="advising-course-card-hint">{course.name}</span>
-          <div className="advising-course-card-tooltip" id={`course-card-details-${course.courseId}`} role="tooltip">
+          <div className={showCourseTooltips ? "advising-course-card-tooltip" : "visually-hidden"} id={`course-card-details-${course.courseId}`} role={showCourseTooltips ? "tooltip" : undefined}>
             <span>{formatHours(course.creditHours)} credit hours</span>
             {course.courseType ? <span>{COURSE_TYPE_LABELS[course.courseType] || course.courseType}</span> : null}
             {course.semester ? <span>Semester {course.semester}</span> : null}
@@ -574,7 +574,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               aria-describedby={`course-card-details-${course.courseId}`}
               aria-label={`${slotsOpen ? "Close" : "Choose"} course groups for ${course.name}`}
               disabled={!canChooseGroups}
-              title={!canChooseGroups && !inDraft ? blockedMessage : undefined}
+              title={showCourseTooltips && !canChooseGroups && !inDraft ? blockedMessage : undefined}
               onClick={() => toggleCourseSlots(course)}>
               {slotsOpen ? "Close groups" : inDraft ? "Edit groups" : "Choose groups"}
             </button>
@@ -601,8 +601,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     const slotsOpen = selectedSlotsOfferingId === course.courseOfferingId;
     return (
       <li className="advising-draft-course" key={course.courseId}>
+        {compactDraftCards ? <span className="advising-draft-credit-badge" aria-label={`${formatHours(course.creditHours)} credit hours`} title={`${formatHours(course.creditHours)} credit hours`}>{formatHours(course.creditHours)}</span> : null}
         <div className="advising-draft-course-main">
-          <span><strong>{course.name}</strong><small>{formatHours(course.creditHours)} credit hours{course.isMandatory ? " · Mandatory" : ""}</small></span>
+          <span><strong>{compactDraftCards ? course.code : course.name}</strong>
+            {compactDraftCards ? <span className="advising-draft-course-name">{course.name}</span> : null}
+            {compactDraftCards ? course.isMandatory ? <small>Mandatory</small> : null : <small>{formatHours(course.creditHours)} credit hours{course.isMandatory ? " · Mandatory" : ""}</small>}</span>
           <div className="advising-draft-course-actions">
             {course.courseOfferingId ? (
               <button className="secondary-button" type="button" aria-expanded={slotsOpen}
@@ -612,11 +615,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               </button>
             ) : null}
             {!course.isMandatory && selection?.canAddCourses ? (
-              <button className="secondary-button action-text-button" type="button"
+              <button className="secondary-button action-text-button advising-draft-remove" type="button"
                 aria-label={`Remove ${course.name} from draft`}
                 disabled={courseMutationBusy || !selection?.canAddCourses}
                 onClick={() => handleRemoveCourse(course)}>
-                {removingCourse === course.courseId ? "Removing..." : "Remove"}
+                {removingCourse === course.courseId ? "Removing..." : compactDraftCards ? "Delete" : "Remove"}
               </button>
             ) : null}
           </div>

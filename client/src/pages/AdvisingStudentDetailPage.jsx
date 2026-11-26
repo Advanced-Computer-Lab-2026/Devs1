@@ -445,6 +445,8 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             showScheduleLink={!(isCoordinator && view === "draft")}
             showPickerIntro={!(isCoordinator && view === "draft")}
             showDraftHeading={!(isCoordinator && view === "draft")}
+            compactDraftCards={isCoordinator && view === "draft"}
+            showCourseTooltips={!(isCoordinator && view === "draft")}
             draftSchedule={student.schedule}
             schedulingPreferences={isCoordinator && view === "draft" ? null : <SchedulingPreferencesPanel preferences={details.preferences} term={term} />}
             creatingDraft={creatingDraft}
