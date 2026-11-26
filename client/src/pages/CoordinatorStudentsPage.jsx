@@ -1,7 +1,7 @@
 import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
   addAdvisor,
@@ -13,9 +13,11 @@ import {
   removeAdvisor,
   updateAccountStatus,
 } from "../api/coordinatorApi";
+import { listAdvisingStudents } from "../api/advisingApi";
 import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
 import { operationToast } from "../utils/operationToast";
+import { formatRelative, seasonLabel } from "./advisingFormat";
 import AdvisingSummary from "./AdvisingSummary";
 import NormalBachelorProjectPanel from "./NormalBachelorProjectPanel";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
@@ -23,6 +25,7 @@ import LoadingIndicator from "../components/LoadingIndicator";
 import DirectoryPagination from "../components/DirectoryPagination";
 import useDirectoryPagination from "../components/useDirectoryPagination";
 import "./coordinator.css";
+import "./coordinatorStudentDirectory.css";
 
 
 // Requirement 6: display every GUC student with a workflow status derived from recorded actions.
@@ -37,17 +40,29 @@ export default function CoordinatorStudentsPage() {
   const { user } = useAuth();
   const isAdministrator = user?.role === "ADMINISTRATOR";
   const isCoordinator = user?.role === "COORDINATOR";
-  const [filters, setFilters] = useState({
-    search: "",
-    studentType: "",
-    advisor: "",
-    major: "",
-    currentSemester: "",
-    academicStanding: "",
-    workflowStatus: "",
-    blockingStep: "",
-    accountStatus: "",
-  });
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = useMemo(() => {
+    const values = {
+      search: "",
+      studentType: "",
+      advisor: "",
+      major: "",
+      currentSemester: "",
+      academicStanding: "",
+      workflowStatus: "",
+      blockingStep: "",
+      accountStatus: "",
+    };
+    if (isCoordinator) Object.assign(values, { advisingReason: "", scheduleStatus: "", pendingRequestType: "" });
+    return Object.fromEntries(Object.keys(values).map((key) => [key, searchParams.get(key) || ""]));
+  }, [searchParams, isCoordinator]);
+  const setFilters = (updater) => {
+    const next = typeof updater === "function" ? updater(filters) : updater;
+    setSearchParams(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== "")), { replace: true });
+  };
+  const [advisingData, setAdvisingData] = useState(null);
+  const [summaryOpen, setSummaryOpen] = useState(true);
   const [students, setStudents] = useState([]);
   const tableScrollRef = useRef(null);
   const paging = useDirectoryPagination(students, JSON.stringify(filters), () => tableScrollRef.current?.scrollTo({ top: 0 }));
@@ -80,19 +95,31 @@ export default function CoordinatorStudentsPage() {
       const params = Object.fromEntries(
         Object.entries(filters).filter(([, value]) => value !== "")
       );
-      const response = await listCoordinatorStudents(params);
+      const advisingParams = Object.fromEntries(["advisingReason", "scheduleStatus", "pendingRequestType"].filter((key) => params[key]).map((key) => [key, params[key]]));
+      const directoryParams = Object.fromEntries(Object.entries(params).filter(([key]) => !["advisingReason", "scheduleStatus", "pendingRequestType"].includes(key)));
+      const [directory, advising] = await Promise.allSettled([
+        listCoordinatorStudents(directoryParams),
+        isCoordinator ? listAdvisingStudents(advisingParams) : Promise.resolve(null),
+      ]);
+      if (directory.status === "rejected") throw directory.reason;
+      if (advising.status === "rejected" && Object.keys(advisingParams).length) throw advising.reason;
       if (requestId === studentListRequestId.current) {
-        setStudents(response.data.students);
-        setMessage("");
+        const data = advising.status === "fulfilled" ? advising.value?.data : null;
+        const advisingRows = new Map((data?.students || []).map((row) => [row.studentId, row]));
+        const rows = directory.value.data.students;
+        setStudents(Object.keys(advisingParams).length ? rows.filter((row) => advisingRows.has(row.studentId)) : rows);
+        setAdvisingData(data);
+        setMessage(advising.status === "rejected" ? "Student Directory is available, but advising filters and summary could not be loaded. Please retry." : "");
       }
     } catch (error) {
       if (requestId === studentListRequestId.current) {
+        setStudents([]);
         setMessage(getApiErrorMessage(error, "Unable to load students."));
       }
     } finally {
       if (requestId === studentListRequestId.current) setLoading(false);
     }
-  }, [filters]);
+  }, [filters, isCoordinator]);
 
   useEffect(() => {
     const loadTimer = window.setTimeout(() => {
@@ -364,6 +391,7 @@ export default function CoordinatorStudentsPage() {
     <label>
       Assigned advisor
       <input
+        list={isCoordinator ? "directory-advisors" : undefined}
         name="advisor"
         value={filters.advisor}
         onChange={updateFilter}
@@ -411,6 +439,19 @@ export default function CoordinatorStudentsPage() {
         placeholder="Search blocking action"
       />
     </label>
+    {isCoordinator && <>
+      <datalist id="directory-advisors"><option value="unassigned">Not assigned</option>{(advisingData?.filterOptions?.advisors || []).map((advisor) => <option key={advisor.id} value={advisor.email}>{advisor.fullName}{advisor.removed ? " (removed from advising)" : ""}</option>)}</datalist>
+      {[["advisingReason", "Advising reason", "advisingReasons"], ["scheduleStatus", "Advising schedule status", "scheduleStatuses"], ["pendingRequestType", "Pending advising request", "pendingRequestTypes"]].map(([name, label, optionKey]) => (
+        <label key={name}>{label}
+          <select name={name} aria-label={label} value={filters[name]} onChange={updateFilter} disabled={!advisingData}>
+            <option value="">All</option>
+            {(advisingData?.filterOptions?.[optionKey] || []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {name === "pendingRequestType" && <option value="NONE">No pending requests</option>}
+          </select>
+        </label>
+      ))}
+      <p className="admin-hint">Advising filters limit results to advising students and combine with the other directory filters.</p>
+    </>}
     <label>
       Account status
       <select name="accountStatus" value={filters.accountStatus} onChange={updateFilter}>
@@ -495,7 +536,7 @@ export default function CoordinatorStudentsPage() {
         </div>
         {isCoordinator && selected.studentType === "ADVISING" ? (
           <div className="student-detail-actions">
-            <Link className="secondary-button" to={`/advising/students/${selected.studentId}`}>
+            <Link className="secondary-button" to={`/advising/students/${selected.studentId}`} state={{ from: location.search }}>
               Manage advising draft
             </Link>
           </div>
@@ -726,10 +767,12 @@ export default function CoordinatorStudentsPage() {
             </td>
             {!isAdministrator && (
               <td>
+                {student.workflow.waitingOn && <span className="cell-primary">Waiting on {({ ADVISOR: "Advisor", COORDINATOR: "Coordinator", STUDENT: "Student" })[student.workflow.waitingOn] || student.workflow.waitingOn}</span>}
                 {student.workflow.blockingStep || <span className="cell-muted">Nothing blocking</span>}
               </td>
             )}
             <td className="cell-nowrap">
+              {isCoordinator && student.lastUpdatedAt && <span className="cell-primary">{formatRelative(student.lastUpdatedAt)}</span>}
               {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString(isAdministrator ? undefined : "en-US", isAdministrator ? {
                 year: "numeric",
                 month: "numeric",
@@ -746,7 +789,13 @@ export default function CoordinatorStudentsPage() {
               ) : student.accountStatus}
             </td>
             <td className="cell-action">
-              <button
+              {isCoordinator && student.studentType === "ADVISING" && <>
+                <Link className="advisor-plan-action" to={`/advising/students/${student.studentId}/academic-history`} state={{ from: location.search }}>Academic history</Link>
+              </>}
+              {isCoordinator && student.studentType === "ADVISING" ? (
+                <Link className="advisor-plan-action" aria-label={`View details for ${student.fullName}`}
+                  to={`/advising/students/${student.studentId}`} state={{ from: location.search }}>View details &rarr;</Link>
+              ) : <button
                 className="advisor-plan-action"
                 type="button"
                 aria-label={`View details for ${student.fullName}`}
@@ -754,7 +803,7 @@ export default function CoordinatorStudentsPage() {
                 onClick={() => selectStudent(student.studentId)}
               >
                 {loadingStudentId === student.studentId ? <LoadingIndicator>Loading details...</LoadingIndicator> : isAdministrator ? "Details" : "View details →"}
-              </button>
+              </button>}
               {student.schedule &&
               ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
                 <Link
@@ -819,6 +868,10 @@ export default function CoordinatorStudentsPage() {
         onResetFilters={() => setFilters((current) => Object.fromEntries(Object.keys(current).map((key) => [key, ""])))}
         busy={loading}
         headerStudentCount={studentCount}
+        headerLeading={isCoordinator && advisingData?.summary ? <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={summaryOpen} aria-controls="student-directory-advising-summary" onClick={() => setSummaryOpen((open) => !open)}>Advising summary</button> : null}
+        headerSummary={isCoordinator && advisingData?.summary ? <div id="student-directory-advising-summary" className="coordinator-directory-summary-cards" aria-hidden={!summaryOpen}><div className="coordinator-directory-summary-clip"><div className="coordinator-directory-summary-content"><div className="stat-row" aria-label="Advising summary">
+          {[["Advising students", advisingData.total], ["Assigned to me", advisingData.summary.assignedToMe], ["Waiting on a step", advisingData.summary.waitingOnStep], ["Without an advisor", advisingData.summary.withoutAdvisor], ["Current term", advisingData.academicTerm ? `${seasonLabel(advisingData.academicTerm.season)} ${advisingData.academicTerm.academicYear}` : "None"]].map(([label, value]) => <div className="stat-tile" key={label}><p className="detail-label">{label}</p><p className="detail-value">{value}</p></div>)}
+        </div></div></div></div> : null}
         topContent={membershipPanel}
       >
         {feedback}

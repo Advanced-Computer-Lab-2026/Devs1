@@ -131,14 +131,14 @@ const getNotificationAction = (notification, role) => {
     case "Schedule":
       if (normalizedRole === "STUDENT") return { to: "/my/schedule", label: "View schedule" };
       if (normalizedRole === "COORDINATOR" || normalizedRole === "ADVISOR") {
-        return { to: "/advising/students", label: "View students" };
+        return { to: normalizedRole === "COORDINATOR" ? "/coordinator/students" : "/advising/students", label: "View students" };
       }
       return null;
 
     case "Student":
       if (normalizedRole === "COORDINATOR" || normalizedRole === "ADVISOR") {
         return {
-          to: entityId ? `/advising/students/${entityId}` : "/advising/students",
+          to: entityId ? `/advising/students/${entityId}` : normalizedRole === "COORDINATOR" ? "/coordinator/students" : "/advising/students",
           label: "View student",
         };
       }
