@@ -55,7 +55,7 @@ export default function CoordinatorExtraHoursRequestDetails({ request, onClose }
           <div><dt>Requesting Advisor</dt><dd>{request.requestingAdvisor?.fullName || "Advisor unavailable"}{request.requestingAdvisor?.email ? ` · ${request.requestingAdvisor.email}` : ""}</dd></div>
           <div><dt>Academic term</dt><dd>{request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "Unavailable"}</dd></div>
           <div><dt>Submitted</dt><dd>{formatDate(request.submittedAt)}</dd></div>
-          <div><dt>Coordinator decision</dt><dd>{formatStatus(request.decisionStatus)}</dd></div>
+          <div><dt>Coordinator decision</dt><dd>{request.requestStatus === "WITHDRAWN" ? "Withdrawn before a decision" : formatStatus(request.decisionStatus)}</dd></div>
           <div><dt>Settlement option</dt><dd>{formatStatus(request.settlementOption)}</dd></div>
           <div><dt>Settlement status</dt><dd>{formatStatus(request.settlementStatus)}</dd></div>
           {request.decisionNote ? <div className="extra-hours-request-detail-wide"><dt>Coordinator response</dt><dd>{request.decisionNote}</dd></div> : null}

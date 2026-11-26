@@ -33,7 +33,6 @@ const {
 } = require("./bachelorProjectService");
 const {
   getMandatoryCourseCandidates,
-  courseCodeMatchesSemesterParity,
   mandatoryCourseOffering,
   buildMandatoryCourseSelection,
   getRequiredMandatoryCourseIds,
@@ -736,14 +735,14 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
     const course = offering.course;
     if (!course || course.faculty !== student.faculty || completed.has(String(course._id)) ||
         mandatory.has(String(course._id))) continue;
-    if (!courseCodeMatchesSemesterParity(course.code, student.currentSemester)) continue;
     if (course.majors?.length && !course.majors.includes(student.major)) continue;
     if (course.offeringSeasons?.length && !course.offeringSeasons.includes(term.season)) continue;
     if (!(course.prerequisites || []).every((prerequisite) => prerequisitesPassed.has(String(prerequisite)))) continue;
 
-    // Published cohorts describe the course's curriculum semester. Use the
-    // recorded progression; selecting another term does not assume that the
-    // student's semester has advanced automatically.
+    // Requirements 18-20 and 70: the course catalogue semester for the
+    // student's major decides which semester a course belongs to; published
+    // cohorts must match it. Use the recorded progression; selecting another
+    // term does not assume that the student's semester has advanced.
     const curriculumSemester = semesterForMajor(course, student.major);
     const inProgression = (semester) => (waivedMandatory.has(String(course._id))
       ? semester <= student.currentSemester
