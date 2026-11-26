@@ -77,3 +77,7 @@
 }
 
 :root[data-theme] body .extra-hours-decision-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+
+/* Match the updated administrator slot editor primary-action contrast. */
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) button.primary-button:not(.danger-button):not(.danger-confirm-button) { color: #fff; background-color: #087f8c; border-color: #087f8c; }
+:root[data-theme] body :is(.modal-content:not(.course-catalogue-page *, .academic-terms-page *), .extra-hours-decision-dialog, .extra-hours-pay-window, .extra-hours-payment-result, .advising-course-slots-dialog, .extra-hours-request-dialog, .financial-adjustment-dialog, .graduation-plan-preview-dialog, .graduation-editor-exam-dialog, .slot-comparison-dialog, .template-update-dialog, .preferences-policy-dialog, .swap-dialog) button.primary-button:not(.danger-button):not(.danger-confirm-button):enabled:hover { background-color: #066f7a; border-color: #066f7a; }

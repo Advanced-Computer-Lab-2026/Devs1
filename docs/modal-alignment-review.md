@@ -33,3 +33,13 @@ Implementation files: `client/src/modalAlignment.css` provides shared presentati
 | Frontend checks | `npm run lint`, `npm run build`, `git diff --check` | Pass |
 
 `docs/screenshots/modal-alignment-mobile.png` is a synthetic financial-modal style fixture, not a screenshot of live student data. Visually inspected. Tests do not exercise every modal's real content, keyboard flow or long-data state; all stakeholder journeys were not tested end to end. Existing dimensions, scrolling and responsive layouts were deliberately retained. Build reports the existing large-bundle warning. No claim of exhaustive accessibility or empirical user testing.
+
+## Follow-up using updated local main reference
+
+Continued on `advisingstudentpage`. Read the updated course-offering form and `courseOfferingEditor.css` directly from local `main` at `6ecaeb0` without checking out, merging or replacing files. Its slot dialog confirms the 18px radius, white surface, subtle border/shadow and teal/white primary action. Existing branch work is preserved.
+
+Added `client/testModalComponents.mjs`, which renders actual exported components through a temporary Vite fixture route rather than constructing generic modal HTML or logging into accounts. Captured seven component variants at 1440px and 390px (14 screenshots): shared confirmation, payment-method choice, insufficient-balance result, open/expired swap-request details, course/session details and submitted graduation-plan details. Verified viewport fit, shared heading family, payment close callback and mobile course-session tab switching. Callbacks are isolated; no live account, API or database operations are involved. Preview fixture uses the real details component inside a native modal shell, not the routed account page.
+
+Screenshot review found primary-action text contrast leaking from page styles. Added scoped CSS matching the updated slot editor's white-on-teal primary action, preserving destructive-button styles and the existing darker hover color. No JSX handler, routing, API, schema or displayed-data code changed in this follow-up.
+
+Screenshots are under `docs/screenshots/modal-components/` (fixture data, not live account records). The prior live screenshots remain in the conversation. These component checks supplement the 13 surface-family checks and prior live review; they do not establish that every role-specific record, long-content condition or API failure has been tested. Template-update, request-directory and exit-exam-picker variants retain source/style coverage where no additional actual-component journey was executed. No claim of exhaustive end-to-end verification.

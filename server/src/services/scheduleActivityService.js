@@ -262,7 +262,12 @@ const getStudentScheduleHistory = async (studentId, filters = {}) => {
   const student = await Student.findOne({ studentId, studentType: "ADVISING" })
     .populate("user", "fullName").lean();
   if (!student) throw httpError(404, `No advising student with ID ${studentId} was found.`);
-  const filter = await historyFilter(filters);
+  // Local history is already scoped to one student; search only staff snapshots.
+  const filter = await historyFilter({ ...filters, search: undefined });
+  if (filters.search?.trim()) {
+    const staffSearch = new RegExp(escapeRegex(filters.search.trim()), "i");
+    filter.$or = [{ "staff.fullName": staffSearch }, { "staff.email": staffSearch }];
+  }
   const entries = (await findEntries({ ...filter, student: student._id })).map(toEntry);
   return {
     student: { studentId: student.studentId, fullName: student.user?.fullName || "Unknown student" },
