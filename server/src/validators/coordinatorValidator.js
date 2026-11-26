@@ -1,4 +1,5 @@
 const Joi = require("joi");
+const { emailSchema } = require("./authValidator");
 const { objectId, studentId, runValidation } = require("./commonValidator");
 
 const gucEmail = Joi.string()
@@ -151,7 +152,7 @@ const validateScheduleHistoryQuery = runValidation(Joi.object({
 )).messages({ "dateRange.order": "The end date must be on or after the start date." }).required(), "query");
 
 const validateUserLookupQuery = runValidation(Joi.object({
-  username: Joi.string().trim().max(120).pattern(/^[^\u0000]*$/).required(),
+  email: emailSchema.required(),
 }).required(), "query");
 
 module.exports = {

@@ -6,6 +6,9 @@ const {
 
 const getMyNotificationsController = async (req, res) => {
   try {
+    if (req.user.role === "ADMINISTRATOR") {
+      await require("../services/adminNotificationService").backfillAdminNotifications(req.user.id);
+    }
     const notifications = await getMyNotifications(req.user.id);
     return res.status(200).json({ notifications });
   } catch (error) {

@@ -1,7 +1,6 @@
 import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import api from "../api/axios";
 import { operationToast } from "../utils/operationToast";
@@ -44,7 +43,7 @@ const getNotificationCategory = (notification) => {
   if (type.includes("SLOT_CHANGE") || entityType === "SlotChangeRequest") return "Slot Changes";
   if (type.includes("SWAP") || entityType === "WholeScheduleSwapRequest") return "Schedule Swaps";
   if (type.includes("SCHEDULE") || entityType === "Schedule") return "Schedules";
-  if (type.includes("ADVISOR") || entityType === "Student") return "Advising & Students";
+  if (type.includes("ADVISOR") || ["Student", "User", "AdvisorAssignment"].includes(entityType)) return "Advising & Students";
   if (
     type.includes("COURSE") ||
     type.includes("TERM") ||
@@ -62,125 +61,12 @@ const getNotificationCategory = (notification) => {
     .join(" ");
 };
 
-const getNotificationAction = (notification, role) => {
-  const entityType = notification?.relatedEntity?.entityType;
-  const entityId = notification?.relatedEntity?.entityId
-    ? encodeURIComponent(String(notification.relatedEntity.entityId))
-    : "";
-  const normalizedRole = String(role || "").toUpperCase();
-
-  switch (entityType) {
-    case "GraduationPlan":
-      if (normalizedRole === "COORDINATOR") {
-        return {
-          to: entityId ? `/coordinator/graduation-plans/${entityId}` : "/coordinator/graduation-plans",
-          label: "Review plan",
-        };
-      }
-      if (normalizedRole === "ADVISOR") {
-        return {
-          to: entityId ? `/advising/graduation-plans/${entityId}` : "/advising/graduation-plans",
-          label: "View plan",
-        };
-      }
-      if (normalizedRole === "STUDENT") {
-        return { to: "/my/graduation-plans-and-exit-exams", label: "View graduation plan" };
-      }
-      return null;
-
-    case "ExitExamRequest":
-      if (normalizedRole === "COORDINATOR") return { to: "/coordinator/graduation-plans", label: "Review requests" };
-      if (normalizedRole === "ADVISOR") return { to: "/advising/graduation-plans", label: "View graduation plans" };
-      if (normalizedRole === "STUDENT") return { to: "/my/graduation-plans-and-exit-exams", label: "View exit exams" };
-      return null;
-
-    case "FinancialRecord":
-      if (normalizedRole === "COORDINATOR" || normalizedRole === "ADMINISTRATOR") {
-        return {
-          to: entityId ? `/financial-records/${entityId}` : "/financial-records",
-          label: "View record",
-        };
-      }
-      if (normalizedRole === "STUDENT") return { to: "/my/payment-history", label: "View payment history" };
-      return null;
-
-    case "ExtraHoursRequest":
-      if (normalizedRole === "COORDINATOR") return { to: "/coordinator/extra-hours-requests", label: "Review request" };
-      if (normalizedRole === "ADVISOR") return { to: "/advising/students", label: "View students" };
-      if (normalizedRole === "STUDENT") return { to: "/my/extra-hours-requests", label: "View extra hours" };
-      return null;
-
-    case "MandatoryCourseRemovalRequest":
-      if (normalizedRole === "COORDINATOR") {
-        return { to: "/coordinator/mandatory-course-removal-requests", label: "Review request" };
-      }
-      if (normalizedRole === "ADVISOR") return { to: "/advising/students", label: "View students" };
-      return null;
-
-    case "SlotChangeRequest":
-      if (normalizedRole === "COORDINATOR" || normalizedRole === "ADVISOR") {
-        return { to: "/advising/slot-change-requests", label: "Review request" };
-      }
-      if (normalizedRole === "STUDENT") return { to: "/my/slot-change-requests", label: "View requests" };
-      return null;
-
-    case "WholeScheduleSwapRequest":
-      if (normalizedRole === "STUDENT") return { to: "/schedule/swap-requests", label: "View swap requests" };
-      return null;
-
-    case "Schedule":
-      if (normalizedRole === "STUDENT") return { to: "/my/schedule", label: "View schedule" };
-      if (normalizedRole === "COORDINATOR" || normalizedRole === "ADVISOR") {
-        return { to: normalizedRole === "COORDINATOR" ? "/coordinator/students" : "/advising/students", label: "View students" };
-      }
-      return null;
-
-    case "Student":
-      if (normalizedRole === "COORDINATOR" || normalizedRole === "ADVISOR") {
-        return {
-          to: entityId ? `/advising/students/${entityId}` : normalizedRole === "COORDINATOR" ? "/coordinator/students" : "/advising/students",
-          label: "View student",
-        };
-      }
-      if (normalizedRole === "ADMINISTRATOR") return { to: "/admin/students", label: "View students" };
-      return null;
-
-    case "CourseOffering":
-      if (normalizedRole === "ADMINISTRATOR") {
-        return {
-          to: entityId ? `/admin/course-offerings/${entityId}` : "/admin/course-offerings",
-          label: "View offering",
-        };
-      }
-      return null;
-
-    case "Course":
-      return { to: "/courses", label: "View catalogue" };
-
-    case "AcademicTerm":
-      if (normalizedRole === "ADMINISTRATOR") return { to: "/admin/terms", label: "View terms" };
-      return null;
-
-    case "BachelorProject":
-      if (normalizedRole === "ADMINISTRATOR") return { to: "/admin/bachelor-projects", label: "View projects" };
-      return null;
-
-    case "BachelorOffering":
-      if (normalizedRole === "ADMINISTRATOR") return { to: "/admin/bachelor-offerings", label: "View offerings" };
-      return null;
-
-    default:
-      return null;
-  }
-};
-
 export default function NotificationsPage() {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [markingId, setMarkingId] = useState(null);
-  const [markingAll, setMarkingAll] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [searchText, setSearchText] = useState("");
@@ -248,39 +134,6 @@ export default function NotificationsPage() {
       });
     } finally {
       setMarkingId(null);
-    }
-  };
-
-  const handleMarkAllAsRead = async () => {
-    if (markingAll) return;
-    setMarkingAll(true);
-    setMessage("");
-
-    try {
-      await api.patch("/api/notifications/read-all");
-      setNotifications((current) =>
-        current.map((notification) =>
-          notification.isRead ? notification : { ...notification, isRead: true }
-        )
-      );
-      operationToast.success({
-        key: "notifications-read-all",
-        title: "All notifications marked as read",
-        description: "Your unread count has been cleared.",
-      });
-    } catch (error) {
-      const errorMessage = getApiErrorMessage(
-        error,
-        "Unable to mark all notifications as read."
-      );
-      setMessage(errorMessage);
-      operationToast.error({
-        key: "notifications-read-all",
-        title: "Unable to mark all notifications as read",
-        description: errorMessage,
-      });
-    } finally {
-      setMarkingAll(false);
     }
   };
 
@@ -368,25 +221,6 @@ export default function NotificationsPage() {
     ? "Loading…"
     : `${unreadCount} unread · ${notifications.length} total`;
 
-  const markAllAction = !loading && unreadCount > 0 ? (
-    <button
-      type="button"
-      className="page-back-button notifications-mark-all action-text-button"
-      onClick={handleMarkAllAsRead}
-      disabled={markingAll}
-      aria-label="Mark all notifications as read"
-      title="Mark all read"
-    >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M18 6 7 17l-5-5" />
-        <path d="m22 10-7.5 7.5L13 16" />
-      </svg>
-      <span className="notifications-mark-all-label">
-        {markingAll ? "Marking…" : "Mark all read"}
-      </span>
-    </button>
-  ) : null;
-
   return (
     <div className="directory-body-scroll notifications-directory">
       <AdvisingDirectoryLayout
@@ -401,7 +235,6 @@ export default function NotificationsPage() {
         /></TableSearch>}
         busy={loading}
         headerStudentCount={countLabel}
-        filterAdjacentAction={markAllAction}
       >
         <div className="notifications-page">
           {message ? (
@@ -459,7 +292,6 @@ export default function NotificationsPage() {
             <section className="notifications-list" aria-label="Your notifications">
               {filteredNotifications.map((notification) => {
                 const category = getNotificationCategory(notification);
-                const action = getNotificationAction(notification, user?.role);
                 return (
                   <article
                     className={`notification-card${notification.isRead ? " is-read" : " is-unread"}`}
@@ -481,19 +313,14 @@ export default function NotificationsPage() {
                       </div>
                       <p>{notification.message}</p>
                     </div>
-                    {action || !notification.isRead ? (
+                    {!notification.isRead ? (
                       <div className="notification-actions">
-                        {action ? (
-                          <Link className="notification-action-link" to={action.to}>
-                            {action.label} <span aria-hidden="true">→</span>
-                          </Link>
-                        ) : null}
                         {!notification.isRead ? (
                           <button
                             className="notification-read-action action-text-button"
                             type="button"
                             onClick={() => handleMarkAsRead(notification._id)}
-                            disabled={markingId === notification._id || markingAll}
+                            disabled={markingId === notification._id}
                           >
                             {markingId === notification._id ? "Marking…" : "Mark as read"}
                           </button>

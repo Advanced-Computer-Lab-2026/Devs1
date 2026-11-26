@@ -427,14 +427,14 @@ const updateAdvisorMembership = async (email, action, actorId) => {
   };
 };
 
-const getUserByUsername = async (username) => {
-  const user = await User.findOne({ username }).select("username fullName email role accountStatus").lean();
-  if (!user) throw assignmentError(404, "No user found with that username.");
+const getUserByEmail = async (email) => {
+  const user = await User.findOne({ email }).select("username fullName email role accountStatus").lean();
+  if (!user) throw assignmentError(404, "No user found with that GUC email.");
   return user;
 };
 
 module.exports = {
-  getUserByUsername,
+  getUserByEmail,
   listStudents,
   getStudentDetails,
   updateUserAccountStatus,

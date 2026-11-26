@@ -258,7 +258,7 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
         <AdminActionGroup title="Student Management" actions={studentActions} className="quick-actions panel">
           <button type="button" className="quick-action" onClick={() => setActivatingUser(true)}>
             <span><Icon name="users" /></span>
-            <div><strong>Activate / deactivate user</strong><small>Find an account by username</small></div>
+            <div><strong>Activate / deactivate user</strong><small>Find an account by GUC email</small></div>
             <Icon name="chevron" />
           </button>
         </AdminActionGroup>

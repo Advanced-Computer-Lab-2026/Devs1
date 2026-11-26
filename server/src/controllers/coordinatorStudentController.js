@@ -1,5 +1,5 @@
 const {
-  getUserByUsername,
+  getUserByEmail,
   listStudents,
   getStudentDetails,
   updateUserAccountStatus,
@@ -126,7 +126,7 @@ const changeNormalBachelorProject = (removing) => async (req, res) => {
 
 const lookupUser = async (req, res) => {
   try {
-    res.status(200).json({ user: await getUserByUsername(req.query.username) });
+    res.status(200).json({ user: await getUserByEmail(req.query.email) });
   } catch (error) {
     res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to look up the user." });
   }

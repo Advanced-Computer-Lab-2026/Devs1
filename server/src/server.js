@@ -11,6 +11,7 @@ const mountApiRoutes = require("./routes");
 const { startDeadlineReminderJob } = require("./services/advisingDeadlineReminderService");
 const { startSwapDeadlineJob } = require("./services/swapDeadlineService");
 const { startProbationWarningJob } = require("./services/probationWarningService");
+const { startAdminNotificationJob } = require("./services/adminNotificationService");
 const { receiveStripeWebhook } = require("./controllers/extraHoursStripePaymentController");
 const app = express();
 
@@ -28,6 +29,7 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   await connectDB();
+  startAdminNotificationJob();
   // Requirement 121: hourly advising-deadline reminders for open schedules.
   startDeadlineReminderJob();
   // Requirement 118: send a warning after two completed probation semesters.
