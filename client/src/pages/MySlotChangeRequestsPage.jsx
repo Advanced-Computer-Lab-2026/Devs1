@@ -11,6 +11,7 @@ import {
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { SkeletonLine } from "../components/ContentSkeleton";
 import { getStudentSchedule } from "../api/scheduleApi";
+import { getActiveAcademicTerm } from "../api/academicTermApi";
 import "./coordinator.css";
 import "./mySlotChangeRequests.css";
 
@@ -34,9 +35,33 @@ export default function MySlotChangeRequestsPage() {
   const [withdrawingId, setWithdrawingId] = useState(null);
   const [scheduleState, setScheduleState] = useState(null);
   const [newRequestOpen, setNewRequestOpen] = useState(false);
+  const [advisingDeadline, setAdvisingDeadline] = useState(null);
+  const [advisingDeadlinePassed, setAdvisingDeadlinePassed] = useState(false);
+
+  // Grey out the button as soon as the deadline passes, even with the page open.
+  useEffect(() => {
+    const deadlineTime = advisingDeadline ? new Date(advisingDeadline).getTime() : NaN;
+    if (!Number.isFinite(deadlineTime)) return undefined;
+    const remaining = deadlineTime - Date.now();
+    if (remaining <= 0) return undefined; // already set when the term loaded
+    const timer = window.setTimeout(() => setAdvisingDeadlinePassed(true), Math.min(remaining + 1, 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [advisingDeadline]);
 
   useEffect(() => {
     let cancelled = false;
+
+    // Requirement 40 (E41): requests are only available before the advising
+    // deadline. If the term cannot be read, the server still enforces it.
+    getActiveAcademicTerm()
+      .then(({ data }) => {
+        if (cancelled) return;
+        const deadline = data?.term?.advisingDeadline || null;
+        const deadlineTime = deadline ? new Date(deadline).getTime() : NaN;
+        setAdvisingDeadline(deadline);
+        setAdvisingDeadlinePassed(Number.isFinite(deadlineTime) && Date.now() > deadlineTime);
+      })
+      .catch(() => {});
 
     // Read the same current schedule used by the schedule page. This only
     // controls the navigation affordance; submission rules remain unchanged.
@@ -45,7 +70,11 @@ export default function MySlotChangeRequestsPage() {
         if (!cancelled) setScheduleState({ status: data?.status });
       })
       .catch((err) => {
-        if (!cancelled) setScheduleState({ error: err.response?.status !== 404 });
+        if (cancelled) return;
+        // Requirements 80 and 82: a draft or reopened schedule is hidden from the
+        // student (403); that is not an error, so explain it instead.
+        if (err.response?.status === 403) setScheduleState({ status: "NOT_READY" });
+        else setScheduleState({ error: err.response?.status !== 404 });
       });
 
     getMySlotChangeRequests()
@@ -89,6 +118,8 @@ export default function MySlotChangeRequestsPage() {
     }
   };
 
+  const deadlineLabel = advisingDeadlinePassed ? formatDateTime(advisingDeadline) : "";
+
   return (
     <div className="directory-body-scroll my-slot-change-directory">
     <AdvisingDirectoryLayout title="My slot-change requests" backTo="/home" backLabel="Home"
@@ -101,7 +132,18 @@ export default function MySlotChangeRequestsPage() {
           <SkeletonLine width="330px" />
         </div> : scheduleState.error ? <p className="admin-hint" role="alert">Unable to check your schedule status. Reload this page to try again.</p>
           : scheduleState.status === "READY_FOR_STUDENT_REVIEW" ? (
-            <button type="button" className="primary-button" onClick={() => setNewRequestOpen(true)}>New request</button>
+            advisingDeadlinePassed ? (
+              <div className="my-slot-change-deadline">
+                <button type="button" className="primary-button" disabled aria-describedby="slot-change-deadline-message">New request</button>
+                <span className="my-slot-change-deadline-message" id="slot-change-deadline-message" role="status">
+                  Advising deadline has passed{deadlineLabel ? ` (${deadlineLabel})` : ""}. You can no longer submit a slot-change request.
+                </span>
+              </div>
+            ) : (
+              <button type="button" className="primary-button" onClick={() => setNewRequestOpen(true)}>New request</button>
+            )
+          ) : scheduleState.status === "NOT_READY" ? (
+            <p className="admin-hint" role="status">Your Advisor is still preparing your schedule. You can request a slot change once it is ready for your review.</p>
           ) : <p className="admin-hint" role="status">Your schedule must be ready for student review before you can submit a new slot-change request.</p>}
       </div>
       {actionError ? (

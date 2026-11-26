@@ -14,6 +14,7 @@ import "./directoryScrollbar.css";
 
 const GROUPINGS = [
   { key: "none", label: "No grouping" },
+  { key: "studentType", groupsKey: "byStudentType", label: "Student type" },
   { key: "requestType", groupsKey: "byRequestType", label: "Request type" },
   { key: "advisor", groupsKey: "byAdvisor", label: "Advisor" },
 ];
@@ -193,7 +194,8 @@ function RequestGroupSummary({ group, studentById }) {
 }
 
 // Requirement 122: every student's derived workflow status, blocking step and
-// requests awaiting action, ungrouped or grouped by request type or Advisor.
+// requests awaiting action, ungrouped or grouped by student type, request type
+// or Advisor (D123).
 // Read-only: statuses come from recorded actions and cannot be edited here.
 export default function PendingWorkDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -299,6 +301,17 @@ export default function PendingWorkDashboardPage() {
               <StudentTable students={data.students} showAdvisor paginated />
             </section>
           ) : null}
+
+          {groupBy === "studentType" ? visibleGroups.map((group) => {
+            const students = membersOf(group);
+            return (
+              <section key={group.key} className="pending-work-group" aria-label={group.label}>
+                <h3 className="pending-work-group-title">{group.label}</h3>
+                {students.length > 0 ? <GroupSummary group={group} /> : null}
+                <StudentTable students={students} showAdvisor={group.key === "ADVISING"} />
+              </section>
+            );
+          }) : null}
 
           {groupBy === "advisor" ? (
             <>

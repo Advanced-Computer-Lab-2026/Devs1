@@ -157,7 +157,8 @@ try {
     await page.getByRole("region", { name: "Open group swaps" }).waitFor({ state: "hidden" });
     assert.equal(await page.getByRole("region", { name: "Open group swaps" }).count(), 0);
     await page.getByTitle("Grouping", { exact: true }).click();
-    assert.equal(await page.getByRole("button", { name: "Student type", exact: true }).count(), 0);
+    // D123: grouping by student type is required alongside request type and Advisor.
+    assert.equal(await page.getByRole("button", { name: "Student type", exact: true }).count(), 1);
     await page.getByRole("button", { name: "No grouping", exact: true }).click();
     await page.getByRole("region", { name: "All students" }).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("table"), null);

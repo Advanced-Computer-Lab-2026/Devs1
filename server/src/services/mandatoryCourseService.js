@@ -9,7 +9,6 @@ const { bachelorProjectTakenInTerm, bachelorCompanionCategory } = require("./bac
 const { semesterForMajor } = require("./curriculumService");
 
 const withSession = (query, session) => (session ? query.session(session) : query);
-const SEASON_LABELS = { WINTER: "Winter", SPRING: "Spring", SUMMER: "Summer" };
 
 // Requirement 61: failed and unattended courses that have not been passed since
 // are mandatory-course candidates, listed once per course with every reason that
@@ -114,21 +113,25 @@ const mandatoryCourseOffering = ({ student, term, offerings }, candidate) => {
   return offering;
 };
 
-// Requirement 63: only show failed or unattended courses that have a published
-// offering in the selected term. `selectable` is the single "required in this
-// term" rule shared by the list, draft labels, schedule badges and removal.
+const NOT_OFFERED_THIS_SEMESTER = "This course is not offered in this semester.";
+
+
+// Requirements 61 and 63: every failed or unattended course is listed (D62/E62),
+// including courses with no published offering in the selected term; those are
+// not selectable and say so. `selectable` is the single "required in this term"
+// rule shared by the list, draft labels, schedule badges and removal.
+// `offeredThisTerm` means the course has a published offering in this term's
+// season; only those courses can get a removal request (Requirement 64).
 const buildMandatoryCourseSelection = (context) => {
   const inDraft = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
   const takenWithProject = bachelorProjectTakenInTerm(context.schedule, context.term);
   return getMandatoryCourseCandidates(context.records, context.removals, context.term).candidates.flatMap((candidate) => {
     const publishedOffering = (context.offerings || []).find((item) => item.course && String(item.course._id) === candidate.courseId);
-    if (!publishedOffering?.course) return [];
-    const offering = mandatoryCourseOffering(context, candidate);
+    const offeredThisTerm = Boolean(publishedOffering?.course) && candidate.offeredThisTerm;
+    const offering = publishedOffering?.course ? mandatoryCourseOffering(context, candidate) : null;
     let unavailableReason = "";
     if (candidate.inCurrentRegistration) unavailableReason = "Already being repeated in the current registration.";
-    else if (!candidate.offeredThisTerm) {
-      unavailableReason = `Not offered in the ${SEASON_LABELS[context.term?.season] || "selected"} term.`;
-    }
+    else if (!offeredThisTerm) unavailableReason = NOT_OFFERED_THIS_SEMESTER;
     else if (!offering || buildCurriculumWarnings(offering.course, offering.groups, offering.eligibleGroups).length) {
       unavailableReason = "No published offering for the student's major in this term.";
     } else if (takenWithProject && !bachelorCompanionCategory(offering.course)) {
@@ -144,6 +147,7 @@ const buildMandatoryCourseSelection = (context) => {
       reasons: candidate.reasons,
       removalPending: candidate.removalPending,
       inDraft: inDraft.has(candidate.courseId),
+      offeredThisTerm,
       selectable: !unavailableReason,
       unavailableReason,
     }];

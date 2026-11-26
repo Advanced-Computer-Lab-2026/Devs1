@@ -135,6 +135,12 @@ const listStudents = async (filters = {}) => {
   };
   const assignmentMap = new Map(assignments.map((item) => [String(item.student), item]));
   const scheduleMap = new Map(schedules.map((item) => [String(item.student), item]));
+  // Requirements 6 and 122 (E7/E123): the status follows the latest recorded
+  // swap action (submit, complete, withdraw, expire or invalidate). updatedAt is
+  // not used because background notification jobs also touch old requests.
+  const swapActionTime = (swap) => Math.max(...[swap.completedAt, swap.withdrawnAt, swap.expiredAt,
+    swap.invalidatedAt, swap.submittedAt, swap.createdAt].map((value) => (value ? new Date(value).getTime() : 0)));
+  swaps.sort((left, right) => swapActionTime(right) - swapActionTime(left));
   const swapMap = new Map();
   swaps.forEach((swap) => {
     [swap.requester, swap.completedByStudent].filter(Boolean).forEach((studentId) => {

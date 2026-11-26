@@ -162,6 +162,32 @@ const deriveWorkflow = ({
     };
   }
 
+  // Requirements 6 and 122 (E7/E123): a draft returned by the Requirement 82
+  // reopen action is shown as Reopened until it is marked ready again.
+  if (scheduleStatus === "DRAFT" && schedule?.reopenedAt) {
+    return { status: "REOPENED", ...WORKFLOW.REOPENED };
+  }
+
+  // Requirement 92: approved extra hours settled by deferral to the next
+  // installment; the remaining step is processing the completed schedule.
+  const deferredSettlement = extraHoursRequests.find(
+    (request) =>
+      request.decisionStatus === "APPROVED" &&
+      request.settlementStatus === "DEFERRED_TO_NEXT_INSTALLMENT"
+  );
+  if (deferredSettlement && scheduleStatus !== "DRAFT" && scheduleStatus !== "NOT_STARTED") {
+    return { status: "DEFERRED_TO_NEXT_INSTALLMENT", ...WORKFLOW.DEFERRED_TO_NEXT_INSTALLMENT };
+  }
+
+  // E60 "settlement decision" and E82: once approved extra hours are paid and
+  // nothing is pending, the completed schedule is ready to be processed.
+  const paidSettlement = extraHoursRequests.find(
+    (request) => request.decisionStatus === "APPROVED" && request.settlementStatus === "PAID"
+  );
+  if (paidSettlement && scheduleStatus !== "DRAFT" && scheduleStatus !== "NOT_STARTED") {
+    return { status: "READY_TO_PROCESS", ...WORKFLOW.READY_TO_PROCESS };
+  }
+
   const workflow = WORKFLOW[scheduleStatus] || WORKFLOW.NOT_STARTED;
   return { status: WORKFLOW[scheduleStatus] ? scheduleStatus : "NOT_STARTED", ...workflow };
 };
@@ -498,9 +524,12 @@ const getAdvisingStudentDetails = async (studentId, { currentAdvisorId } = {}) =
     schedule: await Schedule.findOne({ student: student._id, academicTerm: term._id }).lean(),
   }) : [];
   const selectionById = new Map(termSelection.map((course) => [course.courseId, course]));
+  // Requirement 61: every failed or unattended course is shown. Only courses
+  // offered in this semester can get a removal request (Requirement 64).
   mandatoryCourses.candidates = mandatoryCourses.candidates.filter((course) => selectionById.has(course.courseId)).map((course) => ({
     ...course,
     requiredThisTerm: Boolean(selectionById.get(course.courseId)?.selectable),
+    offeredThisTerm: Boolean(selectionById.get(course.courseId)?.offeredThisTerm),
     unavailableReason: selectionById.get(course.courseId)?.unavailableReason ?? "",
   }));
   const [[row], preferences] = await Promise.all([

@@ -6,6 +6,8 @@ const Course = require("../models/Course");
 const Schedule = require("../models/Schedule");
 const AcademicRecord = require("../models/AcademicRecord");
 const MandatoryCourseRemovalRequest = require("../models/MandatoryCourseRemovalRequest");
+const CourseOffering = require("../models/CourseOffering");
+const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const { releaseEntrySeatCounts } = require("./advisingSlotCapacityService");
 const { getMandatoryCourseCandidates } = require("./advisingStudentService");
 const { compareAttempts, isPassingGrade } = require("./gpaService");
@@ -117,6 +119,16 @@ const submitMandatoryCourseRemoval = async (viewer, studentId, input) => {
   if (!candidate) throw httpError(409, "This course is not currently mandatory for the student.");
   if (candidate.removalPending) {
     throw httpError(409, "A removal request for this course is already awaiting a Coordinator decision.");
+  }
+
+  // Requirements 61 and 64: a removal can be requested only for a mandatory
+  // course offered in the current semester (published offering in its season).
+  const term = await getCurrentActiveAcademicTerm();
+  const offeringSeasons = records.find((record) => String(record.course._id) === candidate.courseId)?.course?.offeringSeasons || [];
+  const offeredThisSemester = Boolean(term) && offeringSeasons.includes(term.season) &&
+    Boolean(await CourseOffering.exists({ academicTerm: term._id, course: candidate.courseId, publicationStatus: "PUBLISHED" }));
+  if (!offeredThisSemester) {
+    throw httpError(409, "This course is not offered in this semester, so a removal cannot be requested now.");
   }
 
   let problem = "";
