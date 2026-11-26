@@ -64,6 +64,10 @@ try {
   await page.route("http://localhost:5000/api/**", async (route) => {
     const { pathname } = new URL(route.request().url());
     if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204, body: "" });
+    if (pathname === "/api/advising-students") return route.fulfill({ headers, json: {
+      students: [], total: 0, summary: { assignedToMe: 0, waitingOnStep: 0 },
+    } });
+    if (pathname === "/api/advising-students/graduation-plans") return route.fulfill({ headers, json: { students: [], submitted: [] } });
     if (pathname === "/api/coordinator/pending-work") {
       calls += 1;
       if (mode === "error") return route.fulfill({ headers, status: 500, json: { message: "Unable to load the pending-work dashboard." } });
@@ -318,6 +322,8 @@ try {
     await page.getByRole("region", { name: "Slot-change requests", exact: true }).waitFor();
     assert.equal(await page.getByRole("region", { name: "Open group swaps", exact: true }).count(), 0);
     await enter("COORDINATOR", "/advising/students/61-00001");
+    assert.equal(await page.getByRole("link", { name: "Back", exact: true }).getAttribute("href"), "/coordinator/students");
+    await enter("ADVISOR", "/advising/students/61-00001");
     assert.equal(await page.getByRole("link", { name: "Back", exact: true }).getAttribute("href"), "/advising/students");
     await enter("COORDINATOR", "/coordinator/students/61-00003/schedule");
     assert.equal(await page.getByRole("link", { name: "Student directory", exact: true }).getAttribute("href"), "/coordinator/students");

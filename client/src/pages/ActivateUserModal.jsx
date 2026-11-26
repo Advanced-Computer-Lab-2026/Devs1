@@ -1,0 +1,69 @@
+import { useEffect, useRef, useState } from "react";
+import { lookupUserByUsername, updateAccountStatus } from "../api/coordinatorApi";
+import { operationToast } from "../utils/operationToast";
+
+export default function ActivateUserModal({ onClose }) {
+  const dialogRef = useRef(null);
+  const [username, setUsername] = useState("");
+  const [account, setAccount] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  const deactivating = account?.accountStatus === "ACTIVE";
+  const actionLabel = deactivating ? "Deactivate user" : "Activate user";
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy || !username.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      if (!account) {
+        const response = await lookupUserByUsername(username.trim());
+        setAccount(response.data.user);
+      } else {
+        await updateAccountStatus(account._id, deactivating ? "INACTIVE" : "ACTIVE");
+        operationToast.success({ title: deactivating ? "Account deactivated" : "Account activated", description: `${account.fullName}'s account is now ${deactivating ? "inactive" : "active"}.` });
+        onClose();
+      }
+    } catch (failure) {
+      setError(failure.response?.data?.message || "Unable to complete this action. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <dialog ref={dialogRef} className="modal-content activate-user-dialog" aria-labelledby="activate-user-title"
+      onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+      <div className="activate-user-heading">
+        <h2 id="activate-user-title" className="modal-title">Activate or deactivate user</h2>
+        <button type="button" className="close-icon-btn" aria-label="Close account status modal" disabled={busy} onClick={onClose}>&times;</button>
+      </div>
+      <p className="modal-description">Enter the account's username to activate or deactivate the user.</p>
+      <form onSubmit={submit} aria-busy={busy}>
+        <label htmlFor="activation-username">Username</label>
+        <input id="activation-username" autoFocus required maxLength={120} value={username} disabled={busy}
+          onChange={(event) => { setUsername(event.target.value); setAccount(null); setError(""); }} />
+        {account && <section className="activate-user-preview" aria-label="Matching account" aria-live="polite">
+          <strong>{account.fullName}</strong>
+          <p>{account.username} | {account.email}</p>
+          <p>{account.role.replaceAll("_", " ")} | {account.accountStatus === "ACTIVE" ? "Active" : "Inactive"}</p>
+          {deactivating && <p>Deactivating this account prevents login. Academic, scheduling, and audit history will be retained.</p>}
+        </section>}
+        {error && <p role="alert">{error}</p>}
+        <div className="modal-footer">
+          <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button>
+          <button type="submit" className="primary-button action-text-button" disabled={busy || !username.trim()}>
+            {busy ? (account ? (deactivating ? "Deactivating..." : "Activating...") : "Finding user...") : (account ? actionLabel : "Find user")}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}

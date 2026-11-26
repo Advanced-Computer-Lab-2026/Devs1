@@ -1302,3 +1302,11 @@
   .admin-home-page .row-copy { flex: 1; width: auto; }
   .admin-home-page .row-due { display: none; }
 }
+
+.activate-user-dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; box-sizing: border-box; }
+.activate-user-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.activate-user-heading h2 { margin: 0; }
+.activate-user-dialog label { display: block; margin: 20px 0 8px; }
+.activate-user-dialog input { width: 100%; box-sizing: border-box; }
+.activate-user-preview { margin-top: 20px; overflow-wrap: anywhere; }
+.activate-user-dialog .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }

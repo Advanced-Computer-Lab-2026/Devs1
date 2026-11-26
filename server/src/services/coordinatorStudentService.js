@@ -427,7 +427,14 @@ const updateAdvisorMembership = async (email, action, actorId) => {
   };
 };
 
+const getUserByUsername = async (username) => {
+  const user = await User.findOne({ username }).select("username fullName email role accountStatus").lean();
+  if (!user) throw assignmentError(404, "No user found with that username.");
+  return user;
+};
+
 module.exports = {
+  getUserByUsername,
   listStudents,
   getStudentDetails,
   updateUserAccountStatus,

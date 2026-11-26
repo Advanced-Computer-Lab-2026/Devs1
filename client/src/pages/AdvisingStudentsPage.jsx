@@ -1,7 +1,7 @@
 import TableSearch from "../components/TableSearch";
 import { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { listAdvisingStudents } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
@@ -37,7 +37,7 @@ const readParams = (searchParams) =>
 // Requirement 52: filter by Advisor ("My assigned students"), major, advising
 // reason, schedule status and pending-request type; filters combine and clear.
 // Requirement 53: open a student from the displayed results.
-export default function AdvisingStudentsPage() {
+function AdvisingStudentsDirectory() {
   const { user } = useAuth();
   const isCoordinator = user?.role === "COORDINATOR";
   const location = useLocation();
@@ -371,4 +371,13 @@ export default function AdvisingStudentsPage() {
       <DirectoryPagination pagination={paging} label="Advising student pages" noun="students" loading={loading} />
     </AdvisingDirectoryLayout>
   );
+}
+
+// Preserve existing bookmarks while keeping coordinators in their unified directory.
+export default function AdvisingStudentsPage() {
+  const { user } = useAuth();
+  const location = useLocation();
+  return user?.role === "COORDINATOR"
+    ? <Navigate to={`/coordinator/students${location.search}`} replace />
+    : <AdvisingStudentsDirectory />;
 }

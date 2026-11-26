@@ -1,7 +1,7 @@
 import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { useEffect, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from "../api/advisingApi";
@@ -47,6 +47,7 @@ function SectionHeader({ title, count, hours, suffix = "" }) {
 // page without an ID and always sees their own record.
 export default function AcademicHistoryPage() {
   const { studentId } = useParams();
+  const location = useLocation();
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
   const [searchParams, setSearchParams] = useSearchParams();
@@ -438,7 +439,7 @@ export default function AcademicHistoryPage() {
         <AppPageShell
           eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
           title={student ? `${student.fullName}.` : "Academic history."}
-          backTo="/advising/students"
+          backTo={user?.role === "COORDINATOR" ? `/coordinator/students${location.state?.from || ""}` : "/advising/students"}
           actions={downloadAction}
         >
           {content}

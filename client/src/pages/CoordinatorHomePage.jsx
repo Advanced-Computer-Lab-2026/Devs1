@@ -31,7 +31,6 @@ const groups = [
     title: "Students",
     pages: [
       ["Student Directory", "View Students", "/coordinator/students", "M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4m3-1h7m-5-7a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z"],
-      ["Advising Students", "View Students", "/advising/students", "M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2m3-7a5 5 0 0 1 3 5v2M12 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm4-3a3 3 0 0 1 0 6"],
       ["Graduation Plans", "View Plans", "/coordinator/graduation-plans", "m2 9 10-5 10 5-10 5-10-5Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"],
     ],
   },

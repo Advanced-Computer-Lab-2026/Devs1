@@ -189,7 +189,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   const fromPendingWork = isCoordinator && typeof location.state?.pendingWorkSearch === "string";
   const backTo = fromPendingWork
     ? `/coordinator/pending-work${location.state.pendingWorkSearch}`
-    : `/advising/students${location.state?.from || ""}`;
+    : `${isCoordinator ? "/coordinator/students" : "/advising/students"}${location.state?.from || ""}`;
   const student = details?.student;
   const labels = details?.labels;
   const term = details?.academicTerm;
@@ -311,7 +311,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   return (
     <PageShell
       backTo={backTo}
-      backLabel="Advising students"
+      backLabel={isCoordinator ? "Student Directory" : "Advising students"}
       headerNav={!isCoordinator && student ? (
         <nav id="advising-student-pages" className={`advising-student-detail-nav${studentNavExpanded ? " is-expanded" : ""}`} aria-label="Student pages">
           <button className="advising-student-nav-toggle" type="button"
