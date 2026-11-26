@@ -91,7 +91,7 @@ export default function CoordinatorGraduationPlansPage() {
               <label>Submitted to<input type="date" name="submittedTo" value={filters.submittedTo} onChange={updateFilter} min={filters.submittedFrom || undefined} /></label>
               <div className="coordinator-filter-actions">
                 <small>{data.total} {data.total === 1 ? "plan" : "plans"}</small>
-                <button className="secondary-button" type="button" onClick={() => setSearchParams({}, { replace: true })}>Clear filters</button>
+                <button className="secondary-button action-text-button" type="button" onClick={() => setSearchParams({}, { replace: true })}>Clear filters</button>
               </div>
             </div>
           </aside>

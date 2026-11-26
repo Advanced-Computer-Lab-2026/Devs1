@@ -255,8 +255,8 @@ export default function GraduationPlanBuilderPage() {
               ) : null}
             </div>
             {!loading && workspace && !readOnly ? <footer className="graduation-builder-actions graduation-editor-actions">
-              <button className="secondary-button" type="button" disabled={saving || !placedCount} onClick={() => setConfirmClear(true)}>Clear plan</button>
-              <button className="primary-button" type="button" disabled={saving} onClick={() => handleSave("SUBMIT")}>{pendingAction === "SUBMIT" ? "Submitting…" : "Submit plan"}</button>
+              <button className="secondary-button action-text-button" type="button" disabled={saving || !placedCount} onClick={() => setConfirmClear(true)}>Clear plan</button>
+              <button className="primary-button action-text-button" type="button" disabled={saving} onClick={() => handleSave("SUBMIT")}>{pendingAction === "SUBMIT" ? "Submitting…" : "Submit plan"}</button>
             </footer> : null}
           </div>
         </section>
@@ -269,7 +269,7 @@ export default function GraduationPlanBuilderPage() {
           {!loading && workspace ? <>
             {exitExamCourse ? <div className="graduation-exam-selection">
               <span>Exit exam selected: <strong>{coursesById.get(exitExamCourse)?.code}</strong></span>
-              {!readOnly ? <button type="button" onClick={() => setExitExamCourse("")}>Undo</button> : null}
+              {!readOnly ? <button className="action-text-button" type="button" onClick={() => setExitExamCourse("")}>Undo</button> : null}
             </div> : null}
             <div className="graduation-editor-scroll" role="group" aria-label="Remaining course cards" tabIndex={0}>
               <div className="graduation-builder-course-list">
@@ -319,7 +319,7 @@ export default function GraduationPlanBuilderPage() {
         <p className="modal-description">Use the approved exit exam for this remaining course.</p>
         <div className="modal-footer">
           <button className="secondary-button" type="button" onClick={() => exitExamDialog.current.close()}>Cancel</button>
-          <button className="primary-button" type="button" onClick={useApprovedExam}>Use approved exam</button>
+          <button className="primary-button action-text-button" type="button" onClick={useApprovedExam}>Use approved exam</button>
         </div>
       </dialog>
     </main>

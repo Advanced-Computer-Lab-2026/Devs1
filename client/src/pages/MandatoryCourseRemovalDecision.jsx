@@ -32,7 +32,7 @@ export default function MandatoryCourseRemovalDecision({ request, busy, disabled
         rows={3}
         disabled={busy || disabled}
       />
-      <button className="primary-button" type="submit" disabled={busy || disabled || !status || !responseNote.trim()}>
+      <button className="primary-button action-text-button" type="submit" disabled={busy || disabled || !status || !responseNote.trim()}>
         {busy ? "Saving decision..." : "Save decision"}
       </button>
     </form>

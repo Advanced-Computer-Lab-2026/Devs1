@@ -82,7 +82,7 @@ function FinancialFilters({ params, onApply }) {
 
 function LoadError({ message, retry }) {
   return <div className="financial-inline-error" role="alert"><p>{message}</p>
-    <button className="secondary-button" type="button" onClick={retry}>Try again</button></div>;
+    <button className="secondary-button action-text-button" type="button" onClick={retry}>Try again</button></div>;
 }
 
 function FinancialRecordsList() {
@@ -326,7 +326,7 @@ function FinancialRecordDetails({ recordId }) {
             field.style.maxHeight = `${Math.max(100, Math.min(180, window.innerHeight * .9 - fixedHeight - 4))}px`;
           }} required maxLength={2000} rows={3} disabled={saving} />
         {feedback ? <p className="financial-action-feedback" role="alert">{feedback.text}</p> : null}
-        <button type="submit" className="primary-button" disabled={saving} aria-disabled={saving || !reason.trim()}>
+        <button type="submit" className="primary-button action-text-button" disabled={saving} aria-disabled={saving || !reason.trim()}>
           {saving ? "Processing..." : record.availableActions.includes("REFUND") ? "Refund to wallet" : "Cancel deferred charge"}
         </button>
       </form></dialog> : null}

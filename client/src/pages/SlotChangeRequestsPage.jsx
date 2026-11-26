@@ -195,7 +195,7 @@ export default function SlotChangeRequestsPage() {
                         <td className="advisor-plans-empty-cell" colSpan={columns.length}>
                           No slot-change requests found matching your query or filters.
                           {!loading && hasActiveFilters && (
-                            <button type="button" className="advisor-plan-action slot-requests-reset" onClick={handleResetAllFilters}>
+                            <button type="button" className="advisor-plan-action slot-requests-reset action-text-button" onClick={handleResetAllFilters}>
                               Reset all filters
                             </button>
                           )}
@@ -298,7 +298,7 @@ export default function SlotChangeRequestsPage() {
               </label>
               <div className="coordinator-filter-actions">
                 <small>{requests.length} {requests.length === 1 ? "request" : "requests"}</small>
-                {hasActiveFilters && <button type="button" className="secondary-button" onClick={handleResetAllFilters}>Clear all filters</button>}
+                {hasActiveFilters && <button type="button" className="secondary-button action-text-button" onClick={handleResetAllFilters}>Clear all filters</button>}
               </div>
             </div>
           </aside>

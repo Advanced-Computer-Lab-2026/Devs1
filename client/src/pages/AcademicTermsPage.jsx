@@ -129,19 +129,19 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
   );
 }
 
-function ConfirmModal({ isOpen, title, description, onConfirm, onCancel }) {
+function ConfirmModal({ isOpen, title, description, onConfirm, onCancel, busy = false }) {
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === "Escape" && isOpen) onCancel();
+      if (event.key === "Escape" && isOpen && !busy) onCancel();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onCancel]);
+  }, [isOpen, onCancel, busy]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
+    <div className="modal-overlay" onClick={busy ? undefined : onCancel} role="alertdialog" aria-modal="true">
       <div className="modal-content" onClick={(event) => event.stopPropagation()}>
         <div className="modal-header-row">
           <div className="modal-icon-badge" aria-hidden="true">!</div>
@@ -149,8 +149,8 @@ function ConfirmModal({ isOpen, title, description, onConfirm, onCancel }) {
         </div>
         <p className="modal-description">{description}</p>
         <div className="modal-footer">
-          <button type="button" className="secondary-button" onClick={onCancel} autoFocus>Cancel</button>
-          <button type="button" className="primary-button modal-close-btn" onClick={onConfirm}>Delete</button>
+          <button type="button" className="secondary-button" onClick={onCancel} disabled={busy} autoFocus>Cancel</button>
+          <button type="button" className="primary-button modal-close-btn action-text-button" onClick={onConfirm} disabled={busy}>{busy ? "Deleting..." : "Delete"}</button>
         </div>
       </div>
     </div>
@@ -193,6 +193,7 @@ export default function AcademicTermsPage() {
     errors: [],
   });
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchTerms = async () => {
     setLoading(true);
@@ -309,8 +310,9 @@ export default function AcademicTermsPage() {
   };
 
   const handleDelete = async () => {
+    if (deleting || !deleteConfirmation) return;
     const { termId, termName } = deleteConfirmation;
-    setDeleteConfirmation(null);
+    setDeleting(true);
     try {
       await deleteAcademicTerm(termId);
       operationToast.success({ title: "Academic term deleted", description: `Term ${termName} deleted successfully.` });
@@ -320,6 +322,9 @@ export default function AcademicTermsPage() {
         text: err.response?.data?.message || "Failed to delete term.",
         type: "error",
       });
+    } finally {
+      setDeleting(false);
+      setDeleteConfirmation(null);
     }
   };
 
@@ -381,6 +386,7 @@ export default function AcademicTermsPage() {
         title="Delete academic term?"
         description={`Are you sure you want to delete ${deleteConfirmation?.termName || "this term"}? This action cannot be undone.`}
         onConfirm={handleDelete}
+        busy={deleting}
         onCancel={() => {
           setDeleteConfirmation(null);
           setMessage({ text: "", type: "" });

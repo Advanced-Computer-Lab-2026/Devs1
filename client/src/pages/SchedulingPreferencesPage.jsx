@@ -534,7 +534,7 @@ export default function SchedulingPreferencesPage() {
                 {canEdit && (
                   <button
                     type="button"
-                    className="secondary-button"
+                    className="secondary-button action-text-button"
                     onClick={handleAddPreference}
                   >
                     + Add preference

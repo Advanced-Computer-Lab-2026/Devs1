@@ -356,7 +356,7 @@ export default function NotificationsPage() {
 
       {hasActiveFilters ? (
         <div className="coordinator-filter-actions">
-          <button type="button" onClick={clearFilters}>
+          <button className="action-text-button" type="button" onClick={clearFilters}>
             Clear filters
           </button>
         </div>
@@ -371,7 +371,7 @@ export default function NotificationsPage() {
   const markAllAction = !loading && unreadCount > 0 ? (
     <button
       type="button"
-      className="page-back-button notifications-mark-all"
+      className="page-back-button notifications-mark-all action-text-button"
       onClick={handleMarkAllAsRead}
       disabled={markingAll}
       aria-label="Mark all notifications as read"
@@ -409,7 +409,7 @@ export default function NotificationsPage() {
               <p>{message}</p>
               {loadFailed ? (
                 <button
-                  className="notification-read-action"
+                  className="notification-read-action action-text-button"
                   type="button"
                   onClick={() => {
                     setLoading(true);
@@ -446,7 +446,7 @@ export default function NotificationsPage() {
             <div className="notifications-state">
               <p>No notifications match your current filters.</p>
               <button
-                className="notification-read-action"
+                className="notification-read-action action-text-button"
                 type="button"
                 onClick={clearFilters}
               >
@@ -490,7 +490,7 @@ export default function NotificationsPage() {
                         ) : null}
                         {!notification.isRead ? (
                           <button
-                            className="notification-read-action"
+                            className="notification-read-action action-text-button"
                             type="button"
                             onClick={() => handleMarkAsRead(notification._id)}
                             disabled={markingId === notification._id || markingAll}

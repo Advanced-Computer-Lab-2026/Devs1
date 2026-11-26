@@ -364,7 +364,7 @@ export default function CourseOfferingListPage() {
           role={messageType === "error" ? "alert" : "status"}
         >
           {message}
-          {messageType === "error" && <button type="button" className="advisor-plan-action" disabled={loading} onClick={() => {
+          {messageType === "error" && <button type="button" className="advisor-plan-action action-text-button" disabled={loading} onClick={() => {
             setMessage(""); setLoading(true); setReload((value) => value + 1);
           }}>Retry</button>}
         </p>

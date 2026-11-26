@@ -133,7 +133,7 @@ export default function PaymentHistoryPage() {
 
         {message ? <div className="payment-history-error" role="alert">
           <p>{message}</p>
-          <button className="secondary-button" type="button" onClick={() => {
+          <button className="secondary-button action-text-button" type="button" onClick={() => {
             setMessage(""); setLoading(true); setAttempt((current) => current + 1);
           }}>Try again</button>
         </div> : null}

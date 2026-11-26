@@ -32,6 +32,7 @@ const readFile = (file) =>
 function CourseImportModal({ isOpen, onClose, onImported }) {
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copying, setCopying] = useState(false);
   const [outcome, setOutcome] = useState(null);
   const [failure, setFailure] = useState("");
   const fileInputRef = useRef(null);
@@ -184,13 +185,21 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
             </table>
             <button
               type="button"
-              className="import-sample-btn"
-              onClick={() => {
-                navigator.clipboard?.writeText(SAMPLE_CSV);
-                setFailure("Sample CSV copied to the clipboard.");
+              className="import-sample-btn action-text-button"
+              disabled={copying}
+              onClick={async () => {
+                setCopying(true);
+                try {
+                  await navigator.clipboard.writeText(SAMPLE_CSV);
+                  setFailure("Sample CSV copied to the clipboard.");
+                } catch {
+                  setFailure("Unable to copy the sample CSV. Please try again.");
+                } finally {
+                  setCopying(false);
+                }
               }}
             >
-              Copy a sample header row
+              {copying ? "Copying..." : "Copy a sample header row"}
             </button>
           </div>
         </details>
@@ -201,11 +210,11 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
           </button>
           <button
             type="button"
-            className="primary-button"
+            className="primary-button action-text-button"
             onClick={handleConfirm}
             disabled={busy || blocked || !fileName || outcome?.dryRun === false}
           >
-            {busy ? "Working…" : outcome?.dryRun === false ? "Imported" : "Import now"}
+            {busy ? (outcome?.dryRun ? "Importing..." : "Validating...") : outcome?.dryRun === false ? "Imported" : "Import now"}
           </button>
         </div>
       </div>

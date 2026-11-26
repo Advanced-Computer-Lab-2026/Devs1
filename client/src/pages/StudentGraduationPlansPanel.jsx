@@ -79,7 +79,7 @@ export default function StudentGraduationPlansPanel({ refreshVersion, onLoadingC
       </header>
       <div ref={scrollRef} className="student-academic-column-body directory-scrollbar" role="region" aria-label="Accepted graduation plans" tabIndex={0}>
         {loading && <StudentDataSkeleton kind="graduation-plans" refreshing={Boolean(data)} label="Loading graduation plans..." />}
-        {current?.message && <div className="student-academic-message" role="alert"><p>{current.message}</p><button type="button" className="student-academic-refresh" onClick={refresh}>Try again</button></div>}
+        {current?.message && <div className="student-academic-message" role="alert"><p>{current.message}</p><button type="button" className="student-academic-refresh action-text-button" onClick={refresh}>Try again</button></div>}
         {data?.plans.length === 0 && <p className="student-academic-empty">No accepted graduation plan is available yet. Your plan will appear here after Coordinator acceptance.</p>}
         {data?.plans.map((plan, planIndex) => (
           <article className="student-graduation-plan-card" key={plan.id} aria-labelledby={`graduation-plan-${plan.id}`}>

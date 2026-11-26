@@ -122,7 +122,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                   onChange={updateFilter} />
               </label>
               <div className="coordinator-filter-actions">
-                <button className="secondary-button" type="button" onClick={() => setFilters(initialFilters)}>Clear filters</button>
+                <button className="secondary-button action-text-button" type="button" onClick={() => setFilters(initialFilters)}>Clear filters</button>
               </div>
             </div>
           </aside>

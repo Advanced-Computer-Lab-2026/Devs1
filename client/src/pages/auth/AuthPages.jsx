@@ -165,7 +165,7 @@ export function LoginPage() {
         <input id="email" name="email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={form.email} onChange={update} required />
         <label htmlFor="password">Password <span className="required-marker" aria-hidden="true">*</span></label>
         <PasswordInput id="password" name="password" autoComplete="current-password" placeholder="Enter your password" value={form.password} onChange={update} required />
-        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
+        <button className={(`primary-button${loading ? " loading-button" : ""}`) + " action-text-button"} type="submit" disabled={loading}>{loading ? "Logging in..." : "Log in"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} type={messageType} />
       <Link className="text-link centered-link" to="/forgot-password">Forgot password?</Link>
@@ -198,7 +198,7 @@ export function ForgotPasswordPage() {
       <form className="auth-form" onSubmit={handleSubmit}>
         <label htmlFor="reset-email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="reset-email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} required />
-        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
+        <button className={(`primary-button${loading ? " loading-button" : ""}`) + " action-text-button"} type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
     </AuthLayout>
@@ -250,7 +250,7 @@ export function ResetPasswordPage() {
         <PasswordInput id="new-password" name="newPassword" autoComplete="new-password" placeholder="Choose a new password" value={form.newPassword} onChange={update} required />
         <label htmlFor="confirm-password">Confirm password <span className="required-marker" aria-hidden="true">*</span></label>
         <PasswordInput id="confirm-password" name="confirmPassword" autoComplete="new-password" placeholder="Repeat your new password" value={form.confirmPassword} onChange={update} required />
-        <button className={`primary-button${loading ? " loading-button" : ""}`} type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
+        <button className={(`primary-button${loading ? " loading-button" : ""}`) + " action-text-button"} type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
     </AuthLayout>

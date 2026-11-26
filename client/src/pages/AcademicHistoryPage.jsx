@@ -128,7 +128,7 @@ export default function AcademicHistoryPage() {
 
   const downloadAction = history || loading ? (
     <button
-      className={isStudent ? "page-back-button coordinator-filter-toggle download-button" : "primary-button action-button download-button"}
+      className={isStudent ? "page-back-button coordinator-filter-toggle download-button" : "primary-button action-button download-button action-text-button"}
       aria-label={isStudent ? (downloading ? "Preparing PDF" : "Download as PDF") : undefined}
       title={isStudent ? "Download as PDF" : undefined}
       type="button"

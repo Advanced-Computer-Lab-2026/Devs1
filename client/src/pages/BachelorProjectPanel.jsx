@@ -104,7 +104,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
           )}
           {message ? <p className="admin-hint">{message}</p> : null}
           {canRemove ? (
-            <button className="secondary-button" type="button" disabled={saving} onClick={handleRemove}>
+            <button className="secondary-button action-text-button" type="button" disabled={saving} onClick={handleRemove}>
               {saving ? "Saving..." : selected.takenThisTerm ? "Remove bachelor project" : "Unplan bachelor project"}
             </button>
           ) : null}
@@ -151,7 +151,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
               {seasonOptions.filter((option) => !option.available && option.message).map((option) => (
                 <p className="admin-hint" key={option.season}>{seasonLabel(option.season)}: {option.message}</p>
               ))}
-              <button className="primary-button" type="button" onClick={handleAdd}
+              <button className="primary-button action-text-button" type="button" onClick={handleAdd}
                 disabled={saving || !canAdd || !chosenSeason}>
                 {saving ? "Saving..." : chosenOption?.takenThisTerm
                   ? "Add bachelor project to this term"

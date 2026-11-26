@@ -32,7 +32,7 @@ export default function StudentScheduleHistory({ studentId }) {
       {current && !current.data ? (
         <>
           <p className="eligible-courses-error" role="alert">{current.message}</p>
-          <button className="secondary-button" type="button" onClick={() => setRetry((value) => value + 1)}>
+          <button className="secondary-button action-text-button" type="button" onClick={() => setRetry((value) => value + 1)}>
             Retry schedule history
           </button>
         </>

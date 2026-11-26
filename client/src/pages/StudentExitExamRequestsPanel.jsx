@@ -74,7 +74,7 @@ export default function StudentExitExamRequestsPanel({ refreshVersion, onLoading
       </header>
       <div ref={scrollRef} className="student-academic-column-body directory-scrollbar" role="region" aria-label="Exit-exam requests" tabIndex={0}>
         {loading && <StudentDataSkeleton kind="exit-requests" refreshing={Boolean(data)} label="Loading exit-exam requests..." />}
-        {current?.message && <div className="student-academic-message" role="alert"><p>{current.message}</p><button className="student-academic-refresh" type="button" onClick={refresh}>Try again</button></div>}
+        {current?.message && <div className="student-academic-message" role="alert"><p>{current.message}</p><button className="student-academic-refresh action-text-button" type="button" onClick={refresh}>Try again</button></div>}
         {data?.requests.length === 0 && <p className="student-academic-empty">No exit-exam requests have been submitted for you yet.</p>}
         {data?.requests.map((request) => <article key={request.id} data-request-id={request.id} className="student-exit-exam-card" aria-labelledby={`exit-exam-${request.id}`}>
           <div className="student-exit-exam-card-heading">

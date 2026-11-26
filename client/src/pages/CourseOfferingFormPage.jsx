@@ -1280,7 +1280,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                     const lecture = rows[0];
                     return (
                       <button
-                        className="ghost-button"
+                        className="ghost-button action-text-button"
                         type="button"
                         key={logicalGroupKey(lecture)}
                         onClick={() => handleAddSlot("TUTORIAL", lecture)}
@@ -1291,7 +1291,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                   })
                 : null}
               {selectedCourse && selectedCourse.labHours > 0 && !selectedCourse.tutorialHours ? (
-                <button className="ghost-button" type="button" onClick={() => handleAddSlot("LAB")}>
+                <button className="ghost-button action-text-button" type="button" onClick={() => handleAddSlot("LAB")}>
                   Add lab slot
                 </button>
               ) : null}
@@ -1577,7 +1577,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
                   </p>
                 ) : (
                   <button
-                    className="ghost-button danger-button"
+                    className="ghost-button danger-button action-text-button"
                     type="button"
                     onClick={() => removeGroupSlot(index)}
                   >
@@ -1601,7 +1601,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         ) : null}
 
         <button
-          className={`primary-button${saving ? " loading-button" : ""}`}
+          className={(`primary-button${saving ? " loading-button" : ""}`) + " action-text-button"}
           type="submit"
           disabled={saving || submitErrors.length > 0}
           aria-describedby={submitErrors.length > 0 ? "offering-save-errors" : undefined}
@@ -1623,7 +1623,7 @@ function InstructorsSection({ instructors, onChange, onAdd, onRemove }) {
     <section className="admin-panel">
       <div className="panel-header">
         <h3 className="panel-title">Assigned instructors</h3>
-        <button className="ghost-button" type="button" onClick={onAdd}>Add instructor</button>
+        <button className="ghost-button action-text-button" type="button" onClick={onAdd}>Add instructor</button>
       </div>
 
       {instructors.map((instructor, index) => (
@@ -1660,7 +1660,7 @@ function InstructorsSection({ instructors, onChange, onAdd, onRemove }) {
             </select>
           </div>
           <button
-            className="ghost-button danger-button"
+            className="ghost-button danger-button action-text-button"
             type="button"
             onClick={() => onRemove(index)}
             disabled={instructors.length === 1}
@@ -1678,7 +1678,7 @@ function EligibleGroupsSection({ eligibleGroups, onChange, onAdd, onRemove }) {
     <section className="admin-panel">
       <div className="panel-header">
         <h3 className="panel-title">Eligible major and semester groups</h3>
-        <button className="ghost-button" type="button" onClick={onAdd}>Add group</button>
+        <button className="ghost-button action-text-button" type="button" onClick={onAdd}>Add group</button>
       </div>
 
       {eligibleGroups.map((group, index) => (
@@ -1715,7 +1715,7 @@ function EligibleGroupsSection({ eligibleGroups, onChange, onAdd, onRemove }) {
             />
           </div>
           <button
-            className="ghost-button danger-button"
+            className="ghost-button danger-button action-text-button"
             type="button"
             onClick={() => onRemove(index)}
             disabled={eligibleGroups.length === 1}

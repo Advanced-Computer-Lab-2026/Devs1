@@ -307,7 +307,7 @@ export default function EligibleSwapGroupsPage() {
                     );
                   })}
                 </div>
-                <button className="primary-button" type="button" onClick={submitRequest} disabled={deadlinePassed || submitting}
+                <button className="primary-button action-text-button" type="button" onClick={submitRequest} disabled={deadlinePassed || submitting}
                   aria-disabled={deadlinePassed || submitting || selectedTemplates.length === 0}>
                   {submitting ? "Submitting..." : "Submit swap request"}
                 </button>

@@ -434,11 +434,11 @@ function ScheduleView() {
             ) : null}
             {canExport ? (
               <>
-                <button className="page-back-button schedule-export-button" type="button" onClick={() => window.print()}>
+                <button className="page-back-button schedule-export-button action-text-button" type="button" onClick={() => window.print()}>
                   Print
                 </button>
                 <button
-                  className="page-back-button schedule-export-button is-primary"
+                  className="page-back-button schedule-export-button is-primary action-text-button"
                   type="button"
                   onClick={handleDownload}
                   disabled={downloading}

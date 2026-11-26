@@ -132,19 +132,19 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
 }
 
 // Confirmation Dialog Modal
-function ConfirmModal({ isOpen, title, description, details, confirmLabel, onConfirm, onCancel }) {
+function ConfirmModal({ isOpen, title, description, details, confirmLabel, onConfirm, onCancel, busy = false }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === "Escape" && isOpen) onCancel();
+      if (e.key === "Escape" && isOpen && !busy) onCancel();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onCancel]);
+  }, [isOpen, onCancel, busy]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
+    <div className="modal-overlay" onClick={busy ? undefined : onCancel} role="alertdialog" aria-modal="true">
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <div className="modal-icon-badge" aria-hidden="true">!</div>
@@ -161,11 +161,11 @@ function ConfirmModal({ isOpen, title, description, details, confirmLabel, onCon
           </ul>
         )}
         <div className="modal-footer">
-          <button type="button" className="secondary-button" onClick={onCancel} autoFocus>
+          <button type="button" className="secondary-button" onClick={onCancel} disabled={busy} autoFocus>
             Cancel
           </button>
-          <button type="button" className="primary-button modal-close-btn" onClick={onConfirm}>
-            {confirmLabel}
+          <button type="button" className="primary-button modal-close-btn action-text-button" onClick={onConfirm} disabled={busy}>
+            {busy ? "Deleting..." : confirmLabel}
           </button>
         </div>
       </div>
@@ -704,7 +704,7 @@ function CourseFormModal({
           <button type="button" className="secondary-button" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="submit" className="primary-button save-course-btn" disabled={submitting}
+          <button type="submit" className="primary-button save-course-btn action-text-button" disabled={submitting}
             aria-disabled={submitting || !form.code.trim() || !form.name.trim() || !form.faculty.trim() || !form.majors.length || !form.offeringSeasons.length || !form.recommendedSemester}>
             {submitting ? "Saving Course..." : isEditing ? "Update Course" : "Add to Catalogue"}
           </button>
@@ -744,6 +744,7 @@ export default function CourseCataloguePage() {
     errors: [],
   });
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchCourses = async () => {
     setLoading(true);
@@ -933,8 +934,9 @@ export default function CourseCataloguePage() {
   };
 
   const handleDelete = async () => {
+    if (deleting || !deleteConfirmation) return;
     const { courseId, courseCode } = deleteConfirmation;
-    setDeleteConfirmation(null);
+    setDeleting(true);
     try {
       await deleteCourse(courseId);
       operationToast.success({ title: "Course deleted", description: `Course ${courseCode} deleted successfully.` });
@@ -947,6 +949,9 @@ export default function CourseCataloguePage() {
         title: "Unable to Delete Course",
         errors: [errorMessage],
       });
+    } finally {
+      setDeleting(false);
+      setDeleteConfirmation(null);
     }
   };
 
@@ -991,6 +996,7 @@ export default function CourseCataloguePage() {
         title="Delete course?"
         description={`Are you sure you want to delete course ${deleteConfirmation?.courseCode || "this course"}? This action cannot be undone.`}
         confirmLabel="Delete"
+        busy={deleting}
         details={[]}
         onConfirm={handleDelete}
         onCancel={() => {
@@ -1091,7 +1097,7 @@ export default function CourseCataloguePage() {
           onResetFilters={() => { setTypeFilter("ALL"); setMajorFilter("ALL"); setSemesterFilter("ALL"); }}
           filterAdjacentAction={
             <>
-              <button type="button" className="page-back-button standard-template-create" aria-label="Import CSV"
+              <button type="button" className="page-back-button standard-template-create action-text-button" aria-label="Import CSV"
                 title="Import CSV" onClick={() => setImportModalOpen(true)} disabled={modalOpen || importModalOpen}>
                 <span className="standard-template-create-label">Import CSV</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"

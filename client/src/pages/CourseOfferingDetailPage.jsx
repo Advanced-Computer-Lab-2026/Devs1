@@ -149,7 +149,7 @@ export default function CourseOfferingDetailPage() {
             Edit offering <span aria-hidden="true">→</span>
           </Link>
           <button
-            className="ghost-button action-button danger-button"
+            className="ghost-button action-button danger-button action-text-button"
             type="button"
             onClick={() => setConfirmingDelete(true)}
           >

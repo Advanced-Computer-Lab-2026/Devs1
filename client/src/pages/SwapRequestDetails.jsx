@@ -62,10 +62,10 @@ export default function SwapRequestDetails({ request, kind, activeTermId, pendin
     </section>}
     {!schedules.length && <p className="admin-hint">No schedule is available for this request.</p>}
     <div className="swap-request-detail-actions">
-      {kind === "open" && available && status === "OPEN" && <button className="primary-button" type="button" onClick={() => onComplete(request.requestId)} disabled={busy}>
+      {kind === "open" && available && status === "OPEN" && <button className="primary-button action-text-button" type="button" onClick={() => onComplete(request.requestId)} disabled={busy}>
         {pendingRequestId === request.requestId ? "Completing..." : `Swap into ${requestFrom(request)}`}
       </button>}
-      {kind !== "open" && available && request.submittedByMe && status === "OPEN" && request.academicTerm?.id === activeTermId && <button className="primary-button" type="button" onClick={() => onWithdraw(request.requestId)} disabled={busy}>
+      {kind !== "open" && available && request.submittedByMe && status === "OPEN" && request.academicTerm?.id === activeTermId && <button className="primary-button action-text-button" type="button" onClick={() => onWithdraw(request.requestId)} disabled={busy}>
         {pendingRequestId === request.requestId ? "Withdrawing..." : "Withdraw request"}
       </button>}
     </div>

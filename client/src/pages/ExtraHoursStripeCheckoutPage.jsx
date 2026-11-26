@@ -162,7 +162,7 @@ export default function ExtraHoursStripeCheckoutPage() {
             <span>{request.totalRequestedHours} requested hours</span>
             <strong>{formatCurrency(request.totalCost)}</strong>
           </div>
-          {message ? <button className="primary-button" type="button" disabled={submitting}
+          {message ? <button className="primary-button action-text-button" type="button" disabled={submitting}
             onClick={startCheckout}>{submitting ? "Opening Stripe…" : "Try Stripe checkout again"}</button> : null}
         </section>
       ) : null}
@@ -181,9 +181,9 @@ export default function ExtraHoursStripeCheckoutPage() {
                 ? "Stripe did not complete this test payment. You can retry using Stripe test mode."
                 : "The checkout returned, but Stripe has not confirmed the result yet. A successful payment will be applied only after server verification."}</p>
           {result === "success" ? <Link className="primary-button" to="/my/extra-hours-requests/history">View request history</Link> : null}
-          {result === "pending" && sessionId ? <button className="secondary-button" type="button" disabled={submitting}
+          {result === "pending" && sessionId ? <button className="secondary-button action-text-button" type="button" disabled={submitting}
             onClick={() => checkStatus(sessionId)}>{submitting ? "Checking…" : "Check payment status"}</button> : null}
-          {["cancelled", "failed"].includes(result) ? <button className="primary-button" type="button"
+          {["cancelled", "failed"].includes(result) ? <button className="primary-button action-text-button" type="button"
             disabled={submitting} onClick={startCheckout}>{submitting ? "Opening Stripe…" : "Retry Stripe test payment"}</button> : null}
         </section>
       ) : null}

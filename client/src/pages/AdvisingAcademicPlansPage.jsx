@@ -23,7 +23,7 @@ function AcademicPlans() {
     <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
   </div></div>;
   const refresh = <div className="student-academic-header-slot advisor-plans-home-slot coordinator-filter-slot is-refresh"><div className="student-academic-header-cutout advisor-plans-home-cutout coordinator-filter-cutout">
-    <button className="page-back-button student-academic-shared-refresh" type="button" aria-label="Refresh both" disabled={loading}
+    <button className="page-back-button student-academic-shared-refresh action-text-button" type="button" aria-label="Refresh both" disabled={loading}
       onClick={() => setRefreshVersion((value) => value + 1)}>{loading ? "Refreshing..." : "Refresh"}</button>
   </div></div>;
   return (

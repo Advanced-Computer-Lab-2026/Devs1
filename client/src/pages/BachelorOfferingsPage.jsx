@@ -297,12 +297,12 @@ export default function BachelorOfferingsPage() {
                       <div className="bachelor-project-actions">
                         <button className="advisor-plan-action" type="button" title="Edit meetings"
                           disabled={busyId === offering.id} onClick={() => openEdit(offering)}>Edit meetings</button>
-                        <button className="advisor-plan-action" type="button"
+                        <button className="advisor-plan-action action-text-button" type="button"
                           title={offering.publicationStatus === "PUBLISHED" ? "Unpublish offering" : "Publish offering"}
                           disabled={busyId === offering.id || Boolean(offering.assignedStudent)}
                           onClick={() => runAction(offering, () => setBachelorOfferingPublication(offering.id,
                             offering.publicationStatus === "PUBLISHED" ? "DRAFT" : "PUBLISHED"), "Unable to change publication.")}>
-                          {offering.publicationStatus === "PUBLISHED" ? "Unpublish" : "Publish"}
+                          {busyId === offering.id ? (offering.publicationStatus === "PUBLISHED" ? "Unpublishing..." : "Publishing...") : offering.publicationStatus === "PUBLISHED" ? "Unpublish" : "Publish"}
                         </button>
                         <button className="advisor-plan-action is-delete" type="button" title="Delete offering"
                           aria-label={`Delete offering ${offering.project?.code ?? ""}`}
@@ -450,7 +450,7 @@ export default function BachelorOfferingsPage() {
             </div>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="primary-button bachelor-form-submit" type="submit" disabled={saving || removingMeetings}
+              <button className="primary-button bachelor-form-submit action-text-button" type="submit" disabled={saving || removingMeetings}
                 aria-disabled={saving || removingMeetings || (!form.id && !form.projectId)}
                 onClick={(event) => {
                   if (form.id || form.projectId) return;

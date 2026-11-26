@@ -66,7 +66,7 @@ export default function BachelorOfferingChoices({
                 </td>
                 <td>
                   {offering.inDraft ? (
-                    <button className="secondary-button" type="button" aria-label={`Remove ${offering.code} from draft`}
+                    <button className="secondary-button action-text-button" type="button" aria-label={`Remove ${offering.code} from draft`}
                       disabled={Boolean(busyId) || disabled || !canChange}
                       onClick={() => run(offering.offeringId,
                         () => removeAdvisingBachelorOffering(studentId, academicTermId, draft.version),
@@ -74,7 +74,7 @@ export default function BachelorOfferingChoices({
                       {busyId === offering.offeringId ? "Removing..." : "Remove from draft"}
                     </button>
                   ) : (
-                    <button className="secondary-button" type="button" aria-label={`Add ${offering.code} to draft`}
+                    <button className="secondary-button action-text-button" type="button" aria-label={`Add ${offering.code} to draft`}
                       disabled={Boolean(busyId) || disabled || !canChange || Boolean(inDraft)}
                       onClick={() => run(offering.offeringId,
                         () => addAdvisingBachelorOffering(studentId, academicTermId, offering.offeringId, draft.version),

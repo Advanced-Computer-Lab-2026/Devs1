@@ -81,11 +81,11 @@ export default function ExtraHoursReceiptPage() {
       backLabel="Request history"
       wide
       actions={receipt || loading ? <>
-        <button className="secondary-button" type="button" disabled={loading || downloading} onClick={download}>
+        <button className="secondary-button action-text-button" type="button" disabled={loading || downloading} onClick={download}>
           {downloading ? "Preparing PDF..." : "Download PDF"}
         </button>
         {isDeferredConfirmation ? <button
-          className="secondary-button"
+          className="secondary-button action-text-button"
           type="button"
           onClick={() => window.print()}
           aria-label="Print deferred-payment confirmation"
@@ -95,7 +95,7 @@ export default function ExtraHoursReceiptPage() {
       {loading ? <StudentDataSkeleton kind="receipt" refreshing={Boolean(receipt)} label="Loading document..." /> : null}
       {message ? <div className="extra-hours-receipt-message" role="alert">
         <p>{message}</p>
-        {!receipt ? <button className="secondary-button" type="button" onClick={() => {
+        {!receipt ? <button className="secondary-button action-text-button" type="button" onClick={() => {
           setLoading(true);
           setAttempt((current) => current + 1);
         }}>Try again</button> : null}

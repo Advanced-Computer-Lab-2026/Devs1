@@ -157,7 +157,7 @@ export default function ScheduleActivityHistoryPage() {
       <div className="directory-filter-actions">
 
 
-        {hasActiveFilters ? <button className="secondary-button" type="button" onClick={handleResetAllFilters}>Clear filters</button> : null}
+        {hasActiveFilters ? <button className="secondary-button action-text-button" type="button" onClick={handleResetAllFilters}>Clear filters</button> : null}
       </div>
       <p className="admin-hint">Date filters include both selected days (UTC). Either date may be left empty.</p>
     </form>
@@ -182,7 +182,7 @@ export default function ScheduleActivityHistoryPage() {
       }
     >
       {loadError ? <div className="admin-panel" role="alert"><p className="eligible-courses-error">{loadError}</p>
-        {!rangeError && <button className="secondary-button" type="button" onClick={() => setReload((value) => value + 1)}>Retry history</button>}
+        {!rangeError && <button className="secondary-button action-text-button" type="button" onClick={() => setReload((value) => value + 1)}>Retry history</button>}
       </div> : null}
       {loading ? (
           <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table schedule-history-table" tableWrapClassName="advisor-plans-table-wrap" columns={columns} label="Loading schedule activity history..." />

@@ -42,8 +42,8 @@ export default function ScheduleHistoryFilters({ onApply }) {
       </label>
       <label>From date<AdminFilterDateInput label="From date" name="occurredFrom" value={draft.occurredFrom} onChange={update} /></label>
       <label>To date<AdminFilterDateInput label="To date" name="occurredTo" value={draft.occurredTo} onChange={update} /></label>
-      <button type="submit" className="secondary-button">Apply filters</button>
-      <button type="button" className="secondary-button" onClick={() => {
+      <button type="submit" className="secondary-button action-text-button">Apply filters</button>
+      <button type="button" className="secondary-button action-text-button" onClick={() => {
         setDraft(emptyFilters); setError(""); onApply({});
       }}>Clear filters</button>
       <p className="admin-hint">Dates include both selected days (UTC). Either date may be left empty.</p>
