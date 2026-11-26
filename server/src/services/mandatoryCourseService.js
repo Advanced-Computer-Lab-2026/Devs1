@@ -6,6 +6,7 @@ const Student = require("../models/Student");
 const { compareAttempts, isPassingGrade } = require("./gpaService");
 const { buildCurriculumWarnings } = require("./courseOfferingService");
 const { bachelorProjectTakenInTerm, bachelorCompanionCategory } = require("./bachelorProjectService");
+const { semesterForMajor } = require("./curriculumService");
 
 const withSession = (query, session) => (session ? query.session(session) : query);
 const SEASON_LABELS = { WINTER: "Winter", SPRING: "Spring", SUMMER: "Summer" };
@@ -87,26 +88,27 @@ const getMandatoryCourseCandidates = (records, removals, term) => {
   return { candidates: candidates.sort(byCode), removedByApproval: removed.sort(byCode) };
 };
 
-// A course's first digit must have the same odd/even parity as the student's
-// current semester (for example, semester 7 accepts CSEN 701, not CSEN 702).
-const courseCodeMatchesSemesterParity = (courseCode, semester) => {
-  const firstDigit = String(courseCode || "").match(/\d/)?.[0];
-  return Number.isInteger(semester) && firstDigit !== undefined && Number(firstDigit) % 2 === semester % 2;
+// Requirements 18-20 and 63: a course belongs to the semester recorded for the
+// student's major in the course catalogue (majorSemesters, else the recommended
+// semester). A course from a later catalogue semester is not yet the student's.
+const catalogueSemesterReached = (course, student) => {
+  const catalogueSemester = semesterForMajor(course, student.major);
+  return !Number.isInteger(catalogueSemester) || catalogueSemester <= student.currentSemester;
 };
 
 // Requirements 63 and 83: the published offering through which a mandatory
 // course can be repeated in the selected term. The prerequisites were met when
 // the course was first taken, so the course's offering season, the offering's
-// faculty, major, cohort and course-code semester parity decide mandatory and
-// repeated-course eligibility. A published offering in a season the course is
-// not offered in does not make the course required.
+// faculty, major and cohort, and the course catalogue semester decide mandatory
+// and repeated-course eligibility. A published offering in a season the course
+// is not offered in does not make the course required.
 const mandatoryCourseOffering = ({ student, term, offerings }, candidate) => {
   const offering = (offerings || []).find((item) => item.course && String(item.course._id) === candidate.courseId);
   if (!offering?.instructors?.length || !offering.groups?.length) return null;
   const { course } = offering;
   if (!term || !(course.offeringSeasons || []).includes(term.season)) return null;
   if (course.faculty !== student.faculty || (course.majors?.length && !course.majors.includes(student.major)) ||
-      !courseCodeMatchesSemesterParity(course.code, student.currentSemester) ||
+      !catalogueSemesterReached(course, student) ||
       !(offering.eligibleGroups || []).some((group) =>
         group.major === student.major && group.semester <= student.currentSemester)) return null;
   return offering;
@@ -124,10 +126,6 @@ const buildMandatoryCourseSelection = (context) => {
     const offering = mandatoryCourseOffering(context, candidate);
     let unavailableReason = "";
     if (candidate.inCurrentRegistration) unavailableReason = "Already being repeated in the current registration.";
-    else if (publishedOffering?.course && !courseCodeMatchesSemesterParity(publishedOffering.course.code, context.student.currentSemester)) {
-      const parity = context.student.currentSemester % 2 === 1 ? "odd" : "even";
-      unavailableReason = `Course code does not match semester ${context.student.currentSemester}; its first digit must be ${parity}.`;
-    }
     else if (!candidate.offeredThisTerm) {
       unavailableReason = `Not offered in the ${SEASON_LABELS[context.term?.season] || "selected"} term.`;
     }
@@ -196,7 +194,6 @@ const getScheduleMandatoryCourseIds = async (schedule, session = null) => {
 
 module.exports = {
   getMandatoryCourseCandidates,
-  courseCodeMatchesSemesterParity,
   mandatoryCourseOffering,
   buildMandatoryCourseSelection,
   getRequiredMandatoryCourseIds,

@@ -1,0 +1,380 @@
+import assert from "node:assert/strict";
+import { mkdir, readFile } from "node:fs/promises";
+import { createServer } from "vite";
+import { chromium } from "playwright";
+
+// Routed UI with isolated API fixtures; never reads or writes a live database.
+const term = { id: "term1", _id: "term1", academicYear: "2026/2027", season: "WINTER" };
+const studentId = "61-00001";
+const student = {
+  id: "student1", studentId, fullName: "Mariam Ahmed Hassan", email: "mariam.ahmed@student.guc.edu.eg",
+  major: "Computer Science", faculty: "Media Engineering and Technology", currentSemester: 5, gpa: 1.85,
+  enrollmentStatus: "ACTIVE", studentType: "ADVISING", accountStatus: "ACTIVE", academicStanding: "GOOD_ACADEMIC_STANDING",
+  advisor: { fullName: "Dr. Sara Mahmoud", email: "sara.mahmoud@guc.edu.eg" }, isMyStudent: false,
+  lastUpdatedAt: "2026-11-26T10:00:00Z", schedule: null, advisingReasons: ["TRANSFER_STUDENT"], pendingRequests: [],
+  workflow: { status: "NOT_STARTED", label: "Not started", blockingStep: "Create the draft schedule", waitingOn: "ADVISOR" },
+};
+const bachelorProject = { academicTerm: term, eligible: false, reasons: ["Complete the required semester 1–6 courses first."], failedCourses: [], selected: null, seasonOptions: [], canAdd: false, canRemove: false };
+const details = () => ({ student, academicTerm: term, bachelorProject, preferences: null,
+  labels: { advisingReasons: { TRANSFER_STUDENT: "Transfer student" }, pendingRequestTypes: {} },
+  mandatoryCourses: { candidates: [], removedByApproval: [] },
+});
+const courses = [
+  ["c1", "CSEN 501", "Introduction to Databases", "CORE", 5],
+  ["c2", "CSEN 503", "Introduction to Communication Networks", "CORE", 5],
+  ["c3", "HUMA 301", "Introduction to Management", "HUMANITIES", 3],
+].map(([courseId, code, name, courseType, semester]) => ({ courseId, code, name, courseType, semester, creditHours: 4, courseOfferingId: `offering-${courseId}` }));
+const history = [
+  { id: "history2", action: "REOPENED", scheduleVersion: 2, occurredAt: "2026-11-06T07:15:19Z", academicTerm: "Spring 2026/2027", reopeningReason: "Urgent timetable adjustment due to room reallocation.", staff: { fullName: "System Administrator", email: "administrator@guc.edu.eg", role: "ADMINISTRATOR" } },
+  { id: "history1", action: "PROCESSED", scheduleVersion: 1, occurredAt: "2026-11-05T21:15:19Z", academicTerm: "Spring 2026/2027", staff: { fullName: "System Coordinator", email: "coordinator@guc.edu.eg", role: "COORDINATOR" } },
+];
+const vite = await createServer({ logLevel: "error", server: { host: "127.0.0.1", port: 0 } });
+let browser;
+let failDetails = false;
+let createCalls = 0;
+let assignmentCalls = 0;
+let failAccount = false;
+try {
+  await vite.listen();
+  browser = await chromium.launch({ channel: "chrome", headless: true });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  await context.addInitScript(() => {
+    localStorage.setItem("gucToken", "fixture");
+    if (!localStorage.getItem("gucUser")) localStorage.setItem("gucUser", JSON.stringify({ id: "staff", role: "COORDINATOR", fullName: "Main Coordinator" }));
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) errors.push(message.text()); });
+  await page.route("https://fonts.googleapis.com/**", (route) => route.fulfill({ body: "", contentType: "text/css" }));
+  await page.route("http://localhost:5000/api/**", async (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,OPTIONS" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
+    const requestUrl = new URL(route.request().url());
+    const pathname = requestUrl.pathname;
+    let json = {};
+    if (pathname === `/api/advising-students/${studentId}`) {
+      if (failDetails) return route.fulfill({ headers, status: 503, json: { message: "Student details are unavailable." } });
+      json = details();
+    } else if (pathname === "/api/advising-students") json = { students: [], total: 0, summary: { assignedToMe: 0, waitingOnStep: 0 } };
+    else if (pathname === "/api/advising-students/graduation-plans") json = { students: [], submitted: [] };
+    else if (pathname === `/api/coordinator/students/${studentId}`) {
+      if (failAccount) return route.fulfill({ headers, status: 503, json: { message: "Student account information is unavailable." } });
+      json = student;
+    } else if (pathname.endsWith("/advising-summary")) json = {
+      advisingReasons: [{ value: "TRANSFER_STUDENT", label: "Transfer from another major or university" }],
+      creditHourAllowance: { allowedHours: 28, standardHours: 28, currentSemester: 5, probation: false },
+      workflow: student.workflow, bachelorProject,
+    };
+    else if (pathname.endsWith("/schedule-history")) json = { entries: history.filter((entry) => !requestUrl.searchParams.get("action") || entry.action === requestUrl.searchParams.get("action")).filter((entry) => !requestUrl.searchParams.get("search") || `${entry.staff.fullName} ${entry.staff.email}`.toLowerCase().includes(requestUrl.searchParams.get("search").toLowerCase())) };
+    else if (pathname.endsWith("/advisor-assignment")) {
+      assignmentCalls++;
+      const body = route.request().postDataJSON();
+      if (body.email !== "new.advisor@guc.edu.eg") return route.fulfill({ headers, status: 400, json: { message: "Advisor not found." } });
+      student.advisor = { id: "new-advisor", fullName: "Dr. New Advisor", email: body.email };
+      json = { advisor: student.advisor };
+    } else if (pathname.endsWith("/draft-schedule")) {
+      createCalls++;
+      assert.deepEqual(route.request().postDataJSON(), { academicTerm: term.id });
+      student.schedule = { id: "draft1", status: "DRAFT", version: 1, courseIds: [] };
+      student.workflow = { ...student.workflow, status: "DRAFT", label: "Draft", blockingStep: "Advisor to complete the draft and send it for student review" };
+      json = { ...details(), message: "Draft schedule created." };
+    } else if (pathname === "/api/academic-terms") json = { terms: [term] };
+    else if (pathname.endsWith("/eligible-courses")) json = {
+      academicTerm: term, count: courses.length, currentSemester: 5, courses, selectedCourses: [], mandatoryCourses: [],
+      selection: { canAddCourses: Boolean(student.schedule), draft: student.schedule },
+      creditHourSummary: { available: true, draftVersion: student.schedule?.version ?? null, selected: 0, allowed: 28, standardForCourses: 28, extra: 0, remaining: 28, reservedForBachelor: 0 },
+    };
+    else if (pathname === `/api/schedules/${studentId}/current`) json = { academicTermId: term.id, scheduleId: student.schedule?.id, status: student.schedule?.status, courses: [], weeklyActivities: [], daysOff: [] };
+    else if (pathname.endsWith("/slots")) json = { groups: ["LECTURE", "TUTORIAL", "LAB"].map((type, index) => ({ id: `group-${index}`, type, groupNumber: 1, lectureGroupNumber: 1, day: "MONDAY", startTime: "10:00", endTime: "11:30", room: `C${index + 1}.301`, remainingCapacity: 20, maximumCapacity: 30 })), assignment: {}, course: { ...courses[0], lectureHours: 2, tutorialHours: 2, labHours: 2 } };
+    else if (pathname === "/api/coordinator/pending-work") json = {
+      generatedAt: "2026-11-26T10:00:00Z", students: [{ ...student, requestsAwaitingAction: [] }],
+      summary: { studentCount: 1, withPendingWork: 1, requestsAwaitingAction: 0, waitingOn: { ADVISOR: 1 } },
+      groups: { byAdvisor: [], byRequestType: [] },
+    };
+    return route.fulfill({ headers, json });
+  });
+  const origin = `http://127.0.0.1:${vite.httpServer.address().port}`;
+  await page.goto(`${origin}/coordinator/pending-work?groupBy=none`);
+  await page.getByRole("link", { name: student.fullName, exact: true }).click();
+  await page.getByRole("region", { name: "Student profile" }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Courses to add", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Draft schedule", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("region", { name: /Scheduling preferences/ }).count(), 0);
+  const back = page.getByRole("link", { name: "Back", exact: true });
+  assert.equal(await back.getAttribute("href"), "/coordinator/pending-work?groupBy=none");
+  await mkdir("../../artifacts/coordinator-student-details", { recursive: true });
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/desktop.png", fullPage: true });
+  const manageDraft = page.getByRole("link", { name: "Manage schedule", exact: true });
+  assert.equal(await page.locator(".coordinator-student-header-action-container").count(), 0);
+  assert.equal(await manageDraft.locator("xpath=ancestor::section[1]").getAttribute("aria-labelledby"), "coordinator-student-history-heading");
+  await manageDraft.click();
+  await page.waitForURL(`**/coordinator/students/${studentId}/draft-schedule`);
+  await page.getByRole("heading", { name: "Schedule workspace", exact: true }).waitFor();
+  await page.getByRole("region", { name: "Draft schedule", exact: true }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Draft schedule", exact: true }).count(), 0);
+  assert.equal(await page.getByText(/Add the mandatory courses first:/).count(), 0);
+  await page.getByRole("heading", { name: "Courses to add", exact: true }).waitFor();
+  assert.equal(await page.getByRole("region", { name: /Scheduling preferences/ }).count(), 0);
+  const preferencesButton = page.getByRole("button", { name: "Scheduling preferences", exact: true });
+  await preferencesButton.click();
+  const preferencesDialog = page.getByRole("dialog", { name: /Scheduling preferences/ });
+  await preferencesDialog.waitFor();
+  assert.equal(await preferencesDialog.getByText(/Preferences are satisfied only when feasible/).count(), 0);
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/preferences-modal.png", fullPage: true });
+  await page.keyboard.press("Escape");
+  await preferencesDialog.waitFor({ state: "hidden" });
+  assert.ok(await preferencesButton.evaluate((el) => el === document.activeElement));
+  await page.getByText("Introduction to Databases", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("region", { name: "Student profile", exact: true }).count(), 0);
+  assert.equal(await back.getAttribute("href"), `/advising/students/${studentId}`);
+  await page.reload();
+  await page.getByRole("heading", { name: "Courses to add", exact: true }).waitFor();
+  console.log("PASS Manage schedule shows scheduling preferences in a modal with Escape and focus return");
+  await page.getByRole("button", { name: "Create draft schedule", exact: true }).click();
+  await page.getByRole("link", { name: "Open schedule", exact: true }).waitFor();
+  assert.equal(createCalls, 1);
+  console.log("PASS existing create-draft action updates the workspace");
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/schedule-workspace-desktop.png", fullPage: true });
+  await page.getByRole("button", { name: "Choose course groups for Introduction to Databases", exact: true }).click();
+  const groupsDialog = page.getByRole("dialog", { name: "Introduction to Databases", exact: true });
+  await groupsDialog.getByRole("combobox", { name: "Lecture group", exact: true }).waitFor();
+  assert.ok(await groupsDialog.locator("thead th").evaluateAll((cells) => cells.every((cell) => cell.getBoundingClientRect().width >= 60 && cell.getBoundingClientRect().height < 70)));
+  for (const label of ["Lecture group", "Tutorial group", "Lab group"]) await groupsDialog.getByRole("combobox", { name: label, exact: true }).selectOption("1");
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/choose-groups-desktop.png", fullPage: true });
+  await groupsDialog.getByRole("button", { name: "Done", exact: true }).click();
+  await groupsDialog.waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.getByRole("button", { name: "Choose course groups for Introduction to Databases", exact: true }).click();
+  await groupsDialog.waitFor();
+  assert.equal(await groupsDialog.getByRole("combobox", { name: "Lecture group", exact: true }).inputValue(), "1");
+  const groupsBox = await groupsDialog.boundingBox();
+  assert.ok(groupsBox.x >= 0 && groupsBox.x + groupsBox.width <= 390 && groupsBox.height <= 900);
+  assert.ok(await groupsDialog.locator(".advising-course-slots-table-scroll").evaluate((el) => el.scrollWidth > el.clientWidth));
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/choose-groups-mobile.png", fullPage: true });
+  await page.keyboard.press("Escape");
+  await groupsDialog.waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  console.log("PASS Choose Groups keeps readable table columns, saved selections and mobile horizontal scrolling");
+  await back.click();
+  await page.getByRole("region", { name: "Student profile", exact: true }).waitFor();
+  assert.equal(await back.getAttribute("href"), "/coordinator/pending-work?groupBy=none");
+  console.log("PASS Back returns through Student Details to the original Pending Work selection");
+  const information = page.locator(".coordinator-student-four-grid");
+  await information.getByText("Active", { exact: true }).waitFor();
+  await information.getByText("Advising", { exact: true }).waitFor();
+  await information.getByText("Transfer from another major or university", { exact: true }).waitFor();
+  await information.getByText("28 credit hours", { exact: true }).waitFor();
+  await information.getByText("Standard for semester 5. Extra hours may be requested.", { exact: true }).waitFor();
+  const historyPanel = page.getByRole("region", { name: "Schedule history", exact: true });
+  const historyTable = historyPanel.locator("table");
+  const reopenedRow = historyTable.getByRole("row", { name: "View Reopened schedule version 2 details", exact: true });
+  await reopenedRow.waitFor();
+  assert.equal(await historyTable.getByRole("columnheader", { name: "Reopening reason", exact: true }).count(), 0);
+  assert.equal(await historyTable.getByText("administrator@guc.edu.eg", { exact: true }).count(), 0);
+  assert.ok(!/\d+:\d+:\d+/.test(await historyTable.innerText()));
+  const rowCell = reopenedRow.getByRole("cell").first();
+  await page.mouse.move(0, 0);
+  const normalRowColor = await rowCell.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await rowCell.hover();
+  assert.notEqual(await rowCell.evaluate((el) => getComputedStyle(el).backgroundColor), normalRowColor);
+  await rowCell.click();
+  const historyDialog = page.getByRole("dialog", { name: "Schedule history details", exact: true });
+  await historyDialog.waitFor();
+  await historyDialog.getByText("administrator@guc.edu.eg", { exact: true }).waitFor();
+  await historyDialog.getByText("Administrator", { exact: true }).waitFor();
+  await historyDialog.getByText("Urgent timetable adjustment due to room reallocation.", { exact: true }).waitFor();
+  assert.ok(/\d+:\d+:\d+/.test(await historyDialog.innerText()));
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-modal.png", fullPage: true });
+  await page.keyboard.press("Escape");
+  await historyDialog.waitFor({ state: "hidden" });
+  assert.equal(await reopenedRow.evaluate((el) => document.activeElement === el), true);
+  await reopenedRow.press("Enter");
+  await historyDialog.waitFor();
+  await historyDialog.getByRole("button", { name: "Close schedule history details", exact: true }).click();
+  await historyDialog.waitFor({ state: "hidden" });
+  assert.equal(await historyPanel.getByRole("button", { name: "Export CSV", exact: true }).locator("xpath=ancestor::header").count(), 1);
+  console.log("PASS compact history rows highlight and open full details by mouse/keyboard, with Escape and focus return");
+  assert.equal(await information.locator(":scope > section").count(), 4);
+  const boxes = await information.locator(":scope > section").evaluateAll((els) => els.map((el) => ({x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y})));
+  assert.ok(boxes[0].x < boxes[1].x && Math.abs(boxes[0].y - boxes[1].y) < 2);
+  assert.ok(boxes[2].x < boxes[3].x && boxes[2].y > boxes[0].y && Math.abs(boxes[2].y - boxes[3].y) < 2);
+  const profile = page.getByRole("region", { name: "Student profile" });
+  const assignmentInput = information.getByRole("textbox", { name: "Advisor GUC email", exact: true });
+  assert.equal(await assignmentInput.locator("xpath=ancestor::section[contains(@class,'coordinator-student-grid-panel')]").getAttribute("aria-labelledby"), "coordinator-student-summary-heading");
+  const reassign = information.getByRole("button", { name: "Reassign advisor", exact: true });
+  assert.equal(await reassign.getAttribute("aria-disabled"), "true");
+  assert.equal(await reassign.evaluate((el) => getComputedStyle(el).cursor), "not-allowed");
+  await reassign.scrollIntoViewIfNeeded();
+  const emptyButton = await reassign.boundingBox();
+  await page.mouse.click(emptyButton.x + emptyButton.width / 2, emptyButton.y + emptyButton.height / 2);
+  await page.waitForFunction(() => document.querySelector("#coordinator-student-advisor-email").getAttribute("aria-invalid") === "true");
+  assert.equal(await assignmentInput.evaluate((el) => getComputedStyle(el).borderTopColor), "rgb(201, 54, 69)");
+  assert.ok(await assignmentInput.evaluate((el) => el.getAnimations().length > 0));
+  assert.equal(assignmentCalls, 0);
+  await assignmentInput.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await assignmentInput.press("Enter");
+  assert.equal(await assignmentInput.evaluate((el) => el.getAnimations().length), 0);
+  assert.equal(assignmentCalls, 0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  console.log("PASS empty reassignment uses a forbidden cursor, focuses/shakes the red field, blocks requests and respects reduced motion");
+  await assignmentInput.fill("missing@guc.edu.eg");
+  assert.equal(await assignmentInput.getAttribute("aria-invalid"), null);
+  await information.getByRole("button", { name: "Reassign advisor", exact: true }).click();
+  await information.getByRole("alert").getByText("Advisor not found.", { exact: true }).waitFor();
+  assert.equal(await assignmentInput.inputValue(), "missing@guc.edu.eg");
+  await profile.getByText("Dr. Sara Mahmoud", { exact: true }).waitFor();
+  await assignmentInput.fill("new.advisor@guc.edu.eg");
+  await information.getByRole("button", { name: "Reassign advisor", exact: true }).click();
+  await profile.getByText("Dr. New Advisor", { exact: true }).waitFor();
+  await information.getByRole("status").getByText(/Dr. New Advisor is assigned/).waitFor();
+  assert.equal(assignmentCalls, 2);
+  console.log("PASS four panels match the reference positions and advisor reassignment updates the profile");
+  assert.equal(await information.getByRole("button", { name: "Clear filters", exact: true }).count(), 0);
+  const searchBeforeFilters = await information.getByRole("button", { name: "Search history", exact: true }).boundingBox();
+  await information.getByLabel("Filter schedule history", { exact: true }).click();
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-filters.png", fullPage: true, animations: "disabled" });
+  await information.getByRole("button", { name: "Open From date calendar", exact: true }).click();
+  const filterCalendar = information.getByRole("dialog", { name: "From date calendar", exact: true });
+  await filterCalendar.waitFor();
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-calendar.png", fullPage: true });
+  await filterCalendar.getByRole("button", { name: "Today", exact: true }).click();
+  assert.ok(await information.getByLabel("From date", { exact: true }).inputValue());
+  await information.getByRole("button", { name: "Open From date calendar", exact: true }).click();
+  await filterCalendar.getByRole("button", { name: "Clear", exact: true }).click();
+  assert.equal(await information.getByLabel("From date", { exact: true }).inputValue(), "");
+  await information.getByRole("combobox", { name: "Action type", exact: true }).click();
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-dropdown.png", fullPage: true });
+  await page.keyboard.press("Escape");
+  const filterIcon = information.getByRole("button", { name: "Filter schedule history", exact: true });
+  const searchIcon = information.getByRole("button", { name: "Search history", exact: true });
+  const filterPosition = await filterIcon.boundingBox();
+  const searchPosition = await searchIcon.boundingBox();
+  assert.ok(searchPosition.x < filterPosition.x);
+  assert.ok(searchPosition.x < searchBeforeFilters.x - 35);
+  const resetPosition = await information.getByRole("button", { name: "Clear filters", exact: true }).boundingBox();
+  assert.ok(resetPosition.x > filterPosition.x && Math.abs(resetPosition.width - filterPosition.width) < 1);
+  await searchIcon.click();
+  await information.getByRole("searchbox", { name: "Search history", exact: true }).fill("administrator");
+  await information.getByText("System Coordinator", { exact: true }).waitFor({ state: "hidden" });
+  await information.getByRole("searchbox", { name: "Search history", exact: true }).fill("");
+  await information.getByText("System Coordinator", { exact: true }).waitFor();
+  await information.getByRole("button", { name: "Close search history", exact: true }).click();
+  await information.getByRole("combobox", { name: "Action type", exact: true }).selectOption("REOPENED");
+  assert.equal(await information.getByRole("button", { name: "Apply filters", exact: true }).count(), 0);
+  await information.getByText("System Coordinator", { exact: true }).waitFor({ state: "hidden" });
+  await information.getByText("System Administrator", { exact: true }).waitFor();
+  const downloadPromise = page.waitForEvent("download");
+  await information.getByRole("button", { name: "Export CSV", exact: true }).click();
+  const download = await downloadPromise;
+  const csv = await readFile(await download.path(), "utf8");
+  assert.ok(csv.includes("REOPENED") && csv.includes("room reallocation") && !csv.includes("PROCESSED"));
+  await information.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await information.getByText("System Coordinator", { exact: true }).waitFor();
+  await information.getByLabel("Filter schedule history", { exact: true }).click();
+  console.log("PASS existing history filter, clear and CSV export use the selected student's records");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await information.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/information-desktop.png", fullPage: true });
+  assert.equal(await page.getByRole("navigation", { name: "Student pages", exact: true }).count(), 0);
+  for (const width of [1024, 768, 390, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `page overflow at ${width}`);
+    const profile = page.getByRole("region", { name: "Student profile" });
+    assert.ok(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `profile overflow at ${width}`);
+    await page.screenshot({ path: `../../artifacts/coordinator-student-details/${width}.png`, fullPage: true });
+    await information.scrollIntoViewIfNeeded();
+    assert.ok(await information.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `information overflow at ${width}`);
+    if (width === 390) await page.screenshot({ path: "../../artifacts/coordinator-student-details/information-mobile.png", fullPage: true });
+    if (width === 390) {
+      await reopenedRow.press("Space");
+      await historyDialog.waitFor();
+      const modalBox = await historyDialog.boundingBox();
+      assert.ok(modalBox.x >= 0 && modalBox.x + modalBox.width <= width && modalBox.height <= 900);
+      await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-modal-mobile.png", fullPage: true });
+      await page.keyboard.press("Escape");
+      await historyDialog.waitFor({ state: "hidden" });
+    }
+    const buttonBox = await manageDraft.boundingBox();
+    assert.ok(buttonBox.x >= width / 2 && buttonBox.x + buttonBox.width <= width, `top-right action overflow at ${width}`);
+    await manageDraft.click();
+    await page.getByRole("heading", { name: "Courses to add", exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `workspace overflow at ${width}`);
+    if (width === 390) {
+      await preferencesButton.click();
+      await preferencesDialog.waitFor();
+      const preferencesBox = await preferencesDialog.boundingBox();
+      assert.ok(preferencesBox.x >= 0 && preferencesBox.x + preferencesBox.width <= width && preferencesBox.height <= 900);
+      await page.screenshot({ path: "../../artifacts/coordinator-student-details/preferences-modal-mobile.png", fullPage: true });
+      await preferencesDialog.getByRole("button", { name: "Close scheduling preferences", exact: true }).click();
+      await preferencesDialog.waitFor({ state: "hidden" });
+    }
+    if (width === 390) await page.screenshot({ path: "../../artifacts/coordinator-student-details/schedule-workspace-mobile.png", fullPage: true });
+    await back.click();
+    await page.getByRole("region", { name: "Student profile", exact: true }).waitFor();
+  }
+  console.log("PASS tablet/mobile layout and profile containment at 1024, 768, 390 and 375px");
+  bachelorProject.eligible = true;
+  bachelorProject.selected = { takenThisTerm: false, season: "SPRING", addedAt: "2026-11-20T10:00:00Z" };
+  bachelorProject.canRemove = true;
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.reload();
+  const bachelorPanel = page.getByRole("region", { name: "Bachelor project", exact: true });
+  const planned = bachelorPanel.getByText("Planned · Spring", { exact: true });
+  await planned.waitFor();
+  const titleBox = await bachelorPanel.getByRole("heading", { name: "Bachelor project", exact: true }).boundingBox();
+  const badgeBox = await planned.boundingBox();
+  assert.ok(badgeBox.y < titleBox.y + titleBox.height && badgeBox.y + badgeBox.height > titleBox.y);
+  const unplanBox = await bachelorPanel.getByRole("button", { name: "Unplan bachelor project", exact: true }).boundingBox();
+  const bachelorBodyBox = await bachelorPanel.locator(".coordinator-student-grid-body").boundingBox();
+  assert.ok(Math.abs(bachelorBodyBox.x + bachelorBodyBox.width - unplanBox.x - unplanBox.width - 18) < 2);
+  assert.ok(Math.abs(bachelorBodyBox.y + bachelorBodyBox.height - unplanBox.y - unplanBox.height - 18) < 2);
+  const summaryColumns = await page.locator(".advising-summary-grid > div").evaluateAll((els) => els.map((el) => ({ x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y })));
+  assert.ok(summaryColumns[0].x < summaryColumns[1].x && Math.abs(summaryColumns[0].y - summaryColumns[1].y) < 2);
+  const summaryBody = page.locator(".coordinator-student-summary-panel .coordinator-student-grid-body");
+  assert.ok(await summaryBody.evaluate((el) => el.scrollHeight <= el.clientHeight + 1));
+  for (const height of [900, 768, 720]) {
+    await page.setViewportSize({ width: 1366, height });
+    assert.ok(await summaryBody.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), `summary scrolls at height ${height}`);
+    assert.ok(await summaryBody.evaluate((el) => el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1), `summary extends beyond its panel at height ${height}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/planned-spring.png", fullPage: true });
+  await page.setViewportSize({ width: 375, height: 900 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  console.log("PASS planned Spring badge shares the title row and the compact summary fits without scrolling");
+  failAccount = true;
+  await page.reload();
+  await information.getByText("Student account information is unavailable.", { exact: true }).waitFor();
+  await information.getByText("28 credit hours", { exact: true }).waitFor();
+  failAccount = false;
+  await information.getByRole("button", { name: "Retry student information", exact: true }).click();
+  await information.getByText("Active", { exact: true }).waitFor();
+  console.log("PASS account-information retry recovers without hiding the advising summary");
+  failDetails = true;
+  await page.reload();
+  await page.getByRole("alert").getByText("Student details are unavailable.").waitFor();
+  await back.click();
+  await page.waitForURL("**/coordinator/pending-work?groupBy=none");
+  console.log("PASS failed read keeps Back navigation usable");
+  failDetails = false;
+  await page.evaluate(() => localStorage.setItem("gucUser", JSON.stringify({ id: "advisor", role: "ADVISOR", fullName: "Fixture Advisor" })));
+  await page.goto(`${origin}/advising/students/${studentId}`);
+  await page.getByRole("region", { name: "Student profile" }).waitFor();
+  assert.equal(await page.locator(".coordinator-student-details-page").count(), 0);
+  assert.equal(await page.locator("main.home-shell").count(), 1);
+  assert.equal(await page.getByRole("region", { name: "Student information and management", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("navigation", { name: "Student pages", exact: true }).count(), 1);
+  await page.getByRole("heading", { name: "Courses to add", exact: true }).waitFor();
+  console.log("PASS Advisor retains the existing page frame and navigation");
+  await page.goto(`${origin}/coordinator/students/${studentId}/draft-schedule`);
+  await page.waitForURL("**/home");
+  assert.equal(await page.getByRole("heading", { name: "Schedule workspace", exact: true }).count(), 0);
+  console.log("PASS the new Coordinator scheduling route rejects Advisor access");
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  await vite.close();
+}

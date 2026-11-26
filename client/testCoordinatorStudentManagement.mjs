@@ -11,13 +11,12 @@ try{
  if(path==='/api/advising-students/61-00001')json={student,academicTerm:null,labels:{advisingReasons:{}},bachelorProject:null};
  else if(path==='/api/coordinator/students/61-00001')json=student;
  else if(path.endsWith('/schedule-history'))json={entries:[],count:0};
- else if(path.endsWith('/advisor-assignment')&&r.request().method()==='PUT'){mutations++;assert.equal(JSON.parse(r.request().postData()).email,'advisor@guc.edu.eg');if(fail){status=400;json={message:'Advisor not found.'};}else json={advisor:{id:'a1',fullName:'Fixture Advisor',email:'advisor@guc.edu.eg'}};}
+ else if(path.endsWith('/advisor-assignment')&&r.request().method()==='PUT'){mutations++;assert.equal(JSON.parse(r.request().postData()).email,'advisor@guc.edu.eg');if(fail){status=400;json={message:'Advisor not found.'};}else {student.advisor={id:'a1',fullName:'Fixture Advisor',email:'advisor@guc.edu.eg'};json={advisor:student.advisor};}}
  else {status=503;json={message:'Fixture data unavailable'};}
  return r.fulfill({status,headers,json});});
  const origin=`http://127.0.0.1:${server.httpServer.address().port}`;await page.goto(origin+'/login');await page.evaluate(()=>{localStorage.setItem('gucToken','fixture');localStorage.setItem('gucUser',JSON.stringify({id:'staff',role:'COORDINATOR',fullName:'Fixture Coordinator'}));});await page.goto(origin+'/advising/students/61-00001');
- await page.getByRole('heading',{name:'Student management',exact:true}).waitFor();await page.getByText('Inactive',{exact:true}).waitFor();await page.getByRole('heading',{name:'Schedule history',exact:false}).waitFor();
+ await page.getByRole('heading',{name:'Student info',exact:true}).waitFor();await page.getByText('Inactive',{exact:true}).waitFor();await page.getByRole('heading',{name:'Schedule history',exact:false}).waitFor();
  await page.getByLabel('Advisor GUC email',{exact:true}).fill('advisor@guc.edu.eg');await page.getByRole('button',{name:'Assign advisor',exact:true}).click();await page.getByText('Advisor not found.',{exact:true}).waitFor();assert.equal(await page.getByLabel('Advisor GUC email').inputValue(),'advisor@guc.edu.eg');fail=false;
- await page.getByRole('button',{name:'Assign advisor',exact:true}).click();await page.getByRole('button',{name:'Reassign advisor',exact:true}).waitFor();assert.equal(mutations,2);assert((await page.getByText('Fixture Advisor',{exact:true}).count())>=2);assert.equal(await page.getByRole('dialog').count(),0);assert.deepEqual(errors,[]);
+ await page.getByRole('button',{name:'Assign advisor',exact:true}).click();await page.getByRole('button',{name:'Reassign advisor',exact:true}).waitFor();assert.equal(mutations,2);await page.getByRole('region',{name:'Student profile',exact:true}).getByText('Fixture Advisor',{exact:true}).waitFor();await page.getByText('Current advisor: Fixture Advisor · advisor@guc.edu.eg',{exact:true}).waitFor();assert.equal(await page.getByRole('dialog').count(),0);assert.deepEqual(errors,[]);
  console.log('PASS: direct full page, account status, local history, assignment failure/retry, assignment updates both page sections; no live writes.');
 }finally{await browser?.close();await server.close();}
-

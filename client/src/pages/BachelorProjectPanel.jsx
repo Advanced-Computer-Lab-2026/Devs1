@@ -10,7 +10,15 @@ import { BachelorEligibility } from "./AdvisingSummary";
 // during advising only); the other season plans it for the next term of that
 // season and can be planned or unplanned on any advising schedule. The server
 // rechecks every rule; this section only reflects its answer and reloads.
-export default function BachelorProjectPanel({ studentId, bachelorProject, onChanged }) {
+export function BachelorProjectStatus({ bachelorProject }) {
+  if (!bachelorProject) return null;
+  const { selected, eligible } = bachelorProject;
+  return <span className={`status-badge ${selected ? "bachelor-included" : eligible ? "bachelor-eligible" : "bachelor-ineligible"}`}>
+    {selected ? `${selected.takenThisTerm ? "In draft" : "Planned"} · ${seasonLabel(selected.season)}` : eligible ? "Eligible" : "Not eligible"}
+  </span>;
+}
+
+export default function BachelorProjectPanel({ studentId, bachelorProject, onChanged, showHeader = true }) {
   const [season, setSeason] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -52,16 +60,12 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
     removeAdvisingBachelorProject(studentId, academicTerm.id, draft.version));
 
   return (
-    <section className="admin-panel bachelor-project" aria-labelledby="bachelor-project-heading">
-      <div className="panel-header">
+    <section className="admin-panel bachelor-project" aria-labelledby={showHeader ? "bachelor-project-heading" : undefined} aria-label={showHeader ? undefined : "Bachelor project details"}>
+      {showHeader ? <div className="panel-header">
         <h2 className="panel-title" id="bachelor-project-heading">Bachelor project · {termLabel(academicTerm)}</h2>
-        <span className={`status-badge ${selected ? "bachelor-included" : eligible ? "bachelor-eligible" : "bachelor-ineligible"}`}>
-          {selected
-            ? `${selected.takenThisTerm ? "In draft" : "Planned"} · ${seasonLabel(selected.season)}`
-            : eligible ? "Eligible" : "Not eligible"}
-        </span>
-      </div>
-      {selected ? <div>
+        <BachelorProjectStatus bachelorProject={bachelorProject} />
+      </div> : <p className="section-meta coordinator-student-bachelor-term">{termLabel(academicTerm)}</p>}
+      {selected ? <div className="bachelor-eligibility-summary">
         <p className="detail-label">Eligibility</p>
         <BachelorEligibility bachelorProject={bachelorProject} />
       </div> : null}
@@ -104,7 +108,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
           )}
           {message ? <p className="admin-hint">{message}</p> : null}
           {canRemove ? (
-            <button className="secondary-button action-text-button" type="button" disabled={saving} onClick={handleRemove}>
+            <button className={`secondary-button action-text-button${!selected.takenThisTerm ? " bachelor-unplan-action" : ""}`} type="button" disabled={saving} onClick={handleRemove}>
               {saving ? "Saving..." : selected.takenThisTerm ? "Remove bachelor project" : "Unplan bachelor project"}
             </button>
           ) : null}

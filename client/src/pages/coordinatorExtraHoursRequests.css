@@ -23,6 +23,11 @@
   font-weight: 700;
 }
 
+.extra-hours-request-status[data-status="WITHDRAWN"] {
+  background: rgba(148, 163, 184, .15);
+  color: #5f6b7a;
+}
+
 .extra-hours-request-status[data-status="APPROVED"] {
   background: #e1f4ed;
   color: #176349;

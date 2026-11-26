@@ -1,0 +1,341 @@
+.coordinator-student-details-page.advisor-plans-workspace {
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  background: var(--ui-bg);
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+.coordinator-student-details-page :is(h1, h2, h3, h4, .detail-value, .detail-label, .status-badge, button, select, input, textarea) { font-family: inherit; }
+.coordinator-student-details-page .advisor-plans-board { height: 100%; min-height: 0; box-sizing: border-box; }
+.coordinator-student-details-panel { flex: 1; min-height: 0; }
+.coordinator-student-four-grid { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1.35fr) minmax(min-content, .9fr); gap: 12px; }
+.coordinator-student-info-panel { grid-area: 1 / 1; }
+.coordinator-student-summary-panel { grid-area: 2 / 2; }
+.coordinator-student-bachelor-panel { grid-area: 2 / 1; }
+.coordinator-student-history-panel { grid-area: 1 / 2; }
+.coordinator-student-grid-panel > .coordinator-student-details-heading { min-height: 0; }
+.coordinator-student-grid-panel > .coordinator-student-details-heading > h2 { display: block; min-width: 0; overflow-wrap: anywhere; text-align: start; padding: 12px 18px 12px; font: 700 clamp(1rem, 1.6vw, 1.4rem)/1.3 "DM Sans", system-ui, sans-serif; }
+.coordinator-student-grid-body { display: block; overflow: auto; padding: 18px; }
+.coordinator-student-board-page .coordinator-student-grid-body :is(h3, p, span, label, button, select, input, dt, dd) { font-family: "DM Sans", system-ui, sans-serif; }
+.coordinator-student-board-page .advising-student-profile { overflow: visible; }
+.coordinator-student-board-page .advising-student-profile .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; margin: 0; gap: 16px 22px; }
+.coordinator-student-board-page .advising-student-profile .summary-grid > div { min-width: 0; padding: 0; text-align: start; }
+.coordinator-student-board-page .advising-student-profile .detail-label { margin: 0 0 5px; color: var(--ui-muted); font-size: .7rem; }
+.coordinator-student-board-page .advising-student-profile .detail-value { margin: 0; color: var(--ui-text); font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
+.coordinator-student-board-page .advising-student-profile .detail-sub { margin: 4px 0 0; overflow-wrap: anywhere; }
+.coordinator-student-board-page .coordinator-student-advisor-assignment { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--ui-line); }
+.coordinator-student-board-page .coordinator-student-advisor-assignment > .panel-title { margin: 0 0 12px; }
+.coordinator-student-board-page .coordinator-student-advisor-assignment > .detail-sub { margin: 0; line-height: 1.6; }
+@media (min-width: 981px) {
+  .coordinator-student-summary-panel .coordinator-student-advisor-assignment { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); align-items: center; gap: 12px 20px; }
+  .coordinator-student-summary-panel .coordinator-student-advisor-assignment > .panel-title { grid-area: 1 / 1 / 2 / 3; margin: 0; }
+  .coordinator-student-summary-panel .coordinator-student-advisor-assignment > .detail-sub { grid-area: 2 / 1; margin: 0; overflow-wrap: anywhere; }
+  .coordinator-student-summary-panel .coordinator-student-advisor-form { grid-area: 2 / 2; margin: 0; }
+  .coordinator-student-summary-panel .coordinator-student-advisor-form label { flex-basis: 180px; min-width: 0; }
+  .coordinator-student-summary-panel .coordinator-student-feedback { grid-column: 1 / -1; }
+}
+.coordinator-student-board-page .panel-title { font-size: .95rem; text-transform: none; letter-spacing: -.02em; }
+.coordinator-student-board-page .advising-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin: 0; }
+.coordinator-student-board-page .advising-summary-grid > div:last-child { grid-column: 1 / -1; }
+.coordinator-student-board-page .advising-summary-grid .reason-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.coordinator-student-board-page .advising-summary-grid.advising-summary-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; min-height: 0; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 12px; }
+.coordinator-student-board-page .advising-summary-grid.advising-summary-compact > div:last-child { grid-column: auto; }
+.coordinator-student-board-page .advising-summary-compact { background: linear-gradient(110deg, color-mix(in srgb, var(--ui-accent) 12%, var(--ui-panel)), color-mix(in srgb, var(--ui-accent) 4%, var(--ui-panel))); }
+.advising-summary-compact .detail-label { margin: 0 0 6px; }
+.advising-summary-compact .advising-summary-reason-text { margin: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.advising-summary-compact .advising-summary-status-text { display: block; line-height: 1.4; }
+.advising-summary-compact .detail-value { margin: 0; }
+.advising-summary-compact .detail-sub { margin: 5px 0 0; }
+.coordinator-student-board-page .coordinator-student-summary-panel .advising-summary { margin: 0; padding: 0; border: 0; }
+.coordinator-student-summary-panel .coordinator-student-grid-body { min-height: min-content; overflow: visible; padding-top: 6px; }
+.coordinator-student-board-page .advising-summary-grid .detail-value { font-size: 1.1rem; }
+.coordinator-student-board-page .student-schedule-history { margin: 0; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .admin-panel { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .coordinator-student-grid-body { display: flex; flex-direction: column; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .bachelor-project { display: flex; flex: 1; flex-direction: column; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .bachelor-unplan-action { align-self: flex-end; margin-top: auto; margin-bottom: 0; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .panel-header { flex-wrap: wrap; gap: 12px; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .panel-title { font-size: .85rem; }
+.coordinator-student-heading-status { display: flex; flex: none; align-items: center; padding: 12px 18px 12px 0; border-radius: 0 var(--plan-block-radius) 0 0; background: var(--ui-panel); }
+.coordinator-schedule-heading-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 24px; white-space: nowrap; }
+.coordinator-schedule-status-label { color: var(--ui-muted); font-size: .7rem; font-weight: 400; }
+.coordinator-schedule-heading-status .status-badge { box-sizing: border-box; display: inline-flex; align-items: center; height: 24px; min-height: 0; padding: 3px 8px; font-size: .7rem; line-height: 18px; }
+.coordinator-student-grid-panel > .coordinator-student-details-heading:has(> .coordinator-student-heading-status) > h2 { border-top-right-radius: 0; }
+.coordinator-student-bachelor-panel .coordinator-student-grid-body { padding-top: 6px; }
+.coordinator-student-board-page .coordinator-student-bachelor-term { margin: 0 0 18px; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .bachelor-eligibility-summary { margin-bottom: 16px; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .bachelor-eligibility-summary > .detail-label { margin: 0 0 8px; }
+.coordinator-student-board-page .coordinator-student-bachelor-panel .bachelor-project > .detail-note { margin: 0 0 16px; line-height: 1.7; }
+.coordinator-student-board-page .coordinator-student-history-panel .coordinator-table-scroll { border-radius: 14px; }
+:root .coordinator-student-information .student-schedule-history .schedule-history-table.is-compact { min-width: 520px; table-layout: fixed; }
+:root .coordinator-student-information .schedule-history-table.is-compact :is(th, td) { padding: 6px 12px; }
+.schedule-history-interactive-row { cursor: pointer; }
+.coordinator-student-history-panel .schedule-history-interactive-row:is(:hover, :focus-visible) > td { background: var(--ui-accent-soft); }
+.schedule-history-interactive-row:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.coordinator-student-history-panel .coordinator-student-heading-status > .student-history-header-export { box-sizing: border-box; min-height: 28px; height: 28px; margin: 0; padding: 5px 10px; border: 1px solid var(--ui-accent); border-radius: 18px; background: #fff; color: var(--ui-accent); font: 700 12px/16px "DM Sans", system-ui, sans-serif; white-space: nowrap; }
+.coordinator-student-history-panel > .coordinator-student-details-heading > .coordinator-student-heading-status { align-items: flex-start; padding: 12px 14px 8px 0; }
+:root .coordinator-student-history-panel .student-history-toolbar.is-compact { display: block; margin: 0 0 8px; }
+.student-history-compact-tools { display: flex; justify-content: flex-end; align-items: center; min-width: 0; }
+.student-history-compact-tools .table-header-search { width: 34px; min-width: 34px; height: 34px; margin-right: 8px; }
+.student-history-compact-tools .table-header-search.is-open { width: 340px; max-width: calc(100% - 42px); }
+.student-history-compact-tools.is-filters-open .table-header-search.is-open { max-width: calc(100% - 84px); }
+.student-history-reset-slot { flex: none; width: 0; overflow: hidden; opacity: 0; transition: width 280ms cubic-bezier(.22,1,.36,1), opacity 180ms ease; }
+.student-history-compact-tools.is-filters-open .student-history-reset-slot { width: 42px; opacity: 1; }
+.student-history-reset-slot .student-history-filter-reset { margin-left: 8px; }
+@media (prefers-reduced-motion: reduce) { .student-history-reset-slot { transition: none; } }
+:root .student-history-compact-tools .table-header-search .table-search-toggle { flex-basis: 34px; width: 34px; height: 34px; min-height: 34px; }
+:root .student-history-compact-tools .table-header-search .table-header-search-field input { height: 34px; min-height: 34px; }
+.student-history-compact-tools .student-history-filter-toggle { position: relative; display: grid; place-items: center; flex: none; width: 34px; height: 34px; min-height: 34px; padding: 0; border: 1px solid var(--ui-line); border-radius: 50%; background: var(--ui-panel); color: var(--ui-accent); cursor: pointer; box-shadow: none; }
+.student-history-compact-tools .student-history-filter-toggle::before { content: none; }
+.student-history-compact-tools .student-history-filter-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--ui-accent-soft); border-color: var(--ui-accent); transform: none; }
+:root .coordinator-student-history-panel .is-compact .schedule-history-filters[hidden] { display: none; }
+:root .coordinator-student-history-panel .student-history-toolbar.is-compact .student-history-controls > summary {
+  position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 34px; max-width: none; height: 34px; min-height: 34px; margin: 0 0 0 auto; padding: 0; border: 1px solid var(--ui-line); border-radius: 50%; color: var(--ui-accent); background: var(--ui-panel); box-shadow: none; list-style: none;
+}
+.student-history-toolbar.is-compact summary::-webkit-details-marker { display: none; }
+.student-history-toolbar.is-compact summary::before { content: none; }
+:root .coordinator-student-history-panel .student-history-toolbar.is-compact summary:is(:hover, :focus-visible),
+:root .coordinator-student-history-panel .student-history-toolbar.is-compact details[open] > summary { background: var(--ui-accent-soft); border-color: var(--ui-accent); transform: none; }
+.student-history-filter-active { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--ui-accent); }
+:root .coordinator-student-history-panel .is-compact .schedule-history-filters { display: block; margin: 8px 0 0; padding: 12px; border: 1px solid var(--ui-line); border-radius: 14px; background: color-mix(in srgb, var(--ui-accent) 3%, var(--ui-panel)); }
+.coordinator-student-history-panel .is-compact .table-local-filter-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 12px; margin-bottom: 0; }
+:root .coordinator-student-history-panel .is-compact .coordinator-graduation-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 10px; margin: 0; padding: 0; }
+:root .coordinator-student-history-panel .is-compact .schedule-history-filters label { display: grid; min-width: 0; gap: 6px; margin: 0; color: var(--ui-muted); font-size: .75rem; font-weight: 600; }
+:root .coordinator-student-history-panel .student-history-toolbar.is-compact .schedule-history-filters .coordinator-graduation-filters > label { grid-column: auto; grid-row: auto; }
+:root .coordinator-student-history-panel .is-compact .schedule-history-filters :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; min-height: 44px; padding: 11px 14px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); color: var(--ui-text); font: 14px "DM Sans", system-ui, sans-serif; letter-spacing: normal; }
+:root[data-theme] .coordinator-student-history-panel .is-compact .schedule-history-filters :is(input, select):is(:focus, :focus-visible) { border: 1px solid #087f8c; outline: none; box-shadow: none; }
+.coordinator-student-history-panel .is-compact .schedule-history-filters select { cursor: pointer; }
+.coordinator-student-history-panel .is-compact .rounded-calendar { border-radius: 18px; }
+@supports (appearance: base-select) {
+  .coordinator-student-history-panel .is-compact .schedule-history-filters select,
+  .coordinator-student-history-panel .is-compact .schedule-history-filters select::picker(select) { appearance: base-select; }
+  :root .coordinator-student-history-panel .is-compact .schedule-history-filters select { display: flex; align-items: center; justify-content: space-between; gap: 12px; background-image: none; }
+  .coordinator-student-history-panel .is-compact select::picker-icon { color: var(--ui-accent); }
+  .coordinator-student-history-panel .is-compact select::picker(select) { box-sizing: border-box; width: anchor-size(width); min-width: anchor-size(width); max-width: anchor-size(width); max-height: 300px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ui-accent) 60%, var(--ui-panel)) transparent; clip-path: inset(0 round 14px); margin-top: 6px; padding: 6px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); color: var(--ui-text); box-shadow: 0 8px 24px rgba(16, 44, 47, .14); font: 14px "DM Sans", system-ui, sans-serif; }
+  .coordinator-student-history-panel .is-compact select option { padding: 10px 12px; border-radius: 9px; white-space: normal; overflow-wrap: anywhere; }
+  .coordinator-student-history-panel .is-compact select option:is(:hover, :focus, :checked) { background: var(--ui-accent-soft); color: var(--ui-accent); }
+}
+.coordinator-student-history-panel .is-compact .schedule-history-filters .admin-hint { margin: 0; font-size: .7rem; line-height: 1.4; }
+@media (max-width: 520px) {
+  :root .coordinator-student-history-panel .is-compact .coordinator-graduation-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root .coordinator-student-history-panel .student-history-toolbar.is-compact .schedule-history-filters .coordinator-graduation-filters > label:first-child { grid-column: 1 / -1; }
+}
+.coordinator-history-dialog { box-sizing: border-box; width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px; border: 1px solid var(--ui-line); border-radius: 20px; background: var(--ui-panel); color: var(--ui-text); font-family: "DM Sans", system-ui, sans-serif; overflow: auto; }
+.coordinator-history-dialog::backdrop { background: rgba(16, 44, 47, .45); }
+.coordinator-history-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.coordinator-history-dialog-heading h2 { margin: 0; font: 700 1.35rem/1.3 "DM Sans", system-ui, sans-serif; }
+.coordinator-history-dialog-heading button { flex: none; width: 34px; min-height: 34px; padding: 0; border-radius: 50%; justify-content: center; }
+.coordinator-history-dialog-heading button.page-back-button { border: 0; background: transparent; color: var(--ui-muted); box-shadow: none; cursor: pointer; }
+.coordinator-history-dialog-heading button.page-back-button::before { content: none; }
+.coordinator-history-dialog-heading button.page-back-button:is(:hover, :focus-visible) { color: #c93645; transform: none; }
+.coordinator-history-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 0; }
+.coordinator-history-detail-grid dt { color: var(--ui-muted); font-size: .9rem; font-weight: 600; margin-bottom: 2px; }
+.coordinator-history-detail-grid dd { margin: 0; font-size: .9rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.coordinator-history-detail-reason { grid-column: 1 / -1; }
+@media (max-width: 520px) { .coordinator-history-detail-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  :root .coordinator-student-four-grid > .coordinator-student-history-panel > .coordinator-student-details-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .coordinator-student-history-panel > .coordinator-student-details-heading > .coordinator-student-header-actions { grid-area: 1 / 1 / 2 / 3; align-items: flex-end; background: var(--ui-panel); }
+  .coordinator-student-history-panel > .coordinator-student-details-heading > h2 { grid-area: 2 / 1; }
+  .coordinator-student-history-panel > .coordinator-student-details-heading > .coordinator-student-heading-status { grid-area: 2 / 2; }
+}
+:root .coordinator-student-history-panel .schedule-history-table .status-badge { white-space: nowrap; overflow-wrap: normal; }
+:root .coordinator-student-history-panel .schedule-history-table.is-compact .status-badge { box-sizing: border-box; display: inline-flex; align-items: center; min-height: 0; height: 22px; padding: 2px 8px; line-height: 18px; }
+.coordinator-student-board-page .coordinator-student-grid-body :is(.primary-button, .secondary-button) { min-height: 38px; border-radius: 20px; text-transform: none; letter-spacing: normal; box-shadow: none; }
+.coordinator-student-board-page .primary-button { border: 1px solid var(--ui-accent); background: var(--ui-accent); color: #fff; }
+:root[data-theme] .coordinator-student-board-page :is(input, select):is(:focus, :focus-visible) { border-color: var(--ui-accent); outline: none; box-shadow: none; }
+@media (max-width: 980px) {
+  .coordinator-student-board-page.advisor-plans-workspace { height: auto; min-height: 100dvh; }
+  .coordinator-student-board-page .advisor-plans-board { height: auto; min-height: 100dvh; }
+  .coordinator-student-four-grid { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; }
+  .coordinator-student-four-grid > .coordinator-student-grid-panel { grid-area: auto; }
+  .coordinator-student-grid-body { max-height: none; overflow: visible; }
+  .coordinator-student-four-grid > .coordinator-student-grid-panel .coordinator-student-details-heading { display: flex; }
+}
+@media (max-width: 520px) {
+  .coordinator-student-board-page .advising-student-profile .summary-grid > :nth-child(3) { grid-column: 1 / -1; }
+  .coordinator-student-grid-body { padding: 16px; }
+}
+.coordinator-student-details-heading { align-items: stretch; }
+.coordinator-student-header-actions { flex: none; }
+.coordinator-student-details-heading:has(> .coordinator-workspace-status) > h1 { border-top-right-radius: 0; }
+.coordinator-student-details-heading > .coordinator-workspace-status { justify-content: flex-end; align-items: center; padding: 12px 16px; }
+@media (max-width: 760px) {
+  .coordinator-student-details-panel > .coordinator-student-details-heading:has(> .coordinator-workspace-status) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .coordinator-student-details-heading > .coordinator-workspace-status { padding: 12px 10px; }
+  .coordinator-workspace-status .status-badge { white-space: normal; max-width: 110px; text-align: center; }
+}
+.coordinator-student-header-actions .coordinator-student-draft-link { gap: 10px; padding: 9px 14px; border: 1px solid var(--ui-accent); border-radius: 22px; background: var(--ui-accent); color: #fff; white-space: nowrap; box-shadow: none; }
+.coordinator-student-header-actions .coordinator-student-draft-link:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--ui-accent) 88%, #000); color: #fff; transform: none; }
+.coordinator-student-header-actions .coordinator-student-draft-link::before { content: none; }
+.coordinator-student-header-actions .coordinator-filter-cutout { gap: 8px; align-items: flex-start; }
+.coordinator-student-header-actions .coordinator-preferences-button { padding: 9px 14px; border: 1px solid var(--ui-accent); border-radius: 22px; background: #fff; color: var(--ui-accent); white-space: nowrap; cursor: pointer; box-shadow: none; }
+.coordinator-student-header-actions .coordinator-preferences-button:is(:hover, :focus-visible) { background: var(--ui-accent-soft); color: var(--ui-accent); transform: none; }
+.coordinator-student-header-actions .coordinator-preferences-button::before { content: none; }
+.coordinator-preferences-dialog { width: min(720px, calc(100vw - 32px)); }
+.coordinator-preferences-dialog .coordinator-preferences-close { position: absolute; top: 16px; right: 16px; margin: 0; }
+.coordinator-preferences-dialog .advising-scheduling-preferences { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.coordinator-preferences-dialog .panel-header { display: block; padding-right: 32px; margin-bottom: 18px; }
+.coordinator-preferences-dialog .panel-title { margin: 0 0 10px; font: 700 1.2rem/1.35 "DM Sans", system-ui, sans-serif; text-transform: none; }
+.coordinator-preferences-dialog .section-meta { display: block; line-height: 1.5; }
+.coordinator-preferences-dialog .detail-note { margin: 18px 0 0; line-height: 1.6; }
+@media (max-width: 760px) {
+  .coordinator-student-details-panel > .coordinator-student-details-heading:has(.coordinator-preferences-button) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .coordinator-student-details-panel > .coordinator-student-details-heading:has(.coordinator-preferences-button) > .coordinator-student-header-actions { grid-column: 1 / -1; align-items: flex-end; }
+}
+.coordinator-student-details-heading > h1 {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 18px 16px;
+  border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: 700 clamp(1.1rem, 1.8vw, 1.5rem)/1.3 "DM Sans", system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+.coordinator-student-details-body { display: block; overflow: auto; padding: 12px; }
+.coordinator-student-details-page:has(.advising-draft-workspace) .coordinator-student-details-panel > .coordinator-student-details-heading { min-height: 0; }
+.coordinator-student-details-page:has(.advising-draft-workspace) .coordinator-student-details-heading > h1 { padding-block: 6px; }
+.coordinator-student-details-page:has(.advising-draft-workspace) .coordinator-student-details-heading > .coordinator-workspace-status { padding-block: 6px; }
+.coordinator-student-details-page:has(.advising-draft-workspace) .coordinator-student-details-heading > .advisor-plans-home-slot::after { min-height: var(--plan-block-radius); background: var(--ui-panel); }
+.coordinator-student-details-body:has(.advising-draft-workspace) { padding-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.coordinator-student-details-page .coordinator-student-details-body :is(h1, h2, h3, h4, p, span, label, button, select, input, textarea, dt, dd) { font-family: "DM Sans", system-ui, sans-serif; }
+.coordinator-student-details-body .panel-title { text-transform: none; }
+.coordinator-student-details-body .advising-student-detail-content { gap: 12px; }
+.coordinator-student-draft-context { margin: 0; padding: 4px 6px 8px; color: var(--ui-muted); font-size: .9rem; }
+.coordinator-student-details-body .advising-student-detail-content > .admin-panel,
+.coordinator-student-details-body .advising-draft-workspace > .admin-panel,
+.coordinator-student-details-body .advising-draft-followup > .admin-panel {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(16px, 1.6vw, 24px);
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-panel);
+  box-shadow: none;
+}
+.coordinator-student-details-body .coordinator-student-profile-heading { margin: 0 0 18px; }
+.coordinator-student-profile-heading .panel-title { margin: 0; font-size: 1rem; }
+.coordinator-student-details-body .advising-student-profile { overflow: visible; }
+.coordinator-student-details-body .advising-student-profile .summary-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-width: 0;
+  margin: 0;
+  gap: 20px 24px;
+}
+.coordinator-student-details-body .advising-student-profile .summary-grid > div { text-align: start; padding: 0; }
+.coordinator-student-details-body .advising-student-profile .detail-label { margin: 0 0 6px; color: var(--ui-muted); font-size: .7rem; letter-spacing: .06em; }
+.coordinator-student-details-body .advising-student-profile .detail-value { margin: 0; color: var(--ui-text); font-size: 1rem; line-height: 1.4; overflow-wrap: anywhere; }
+.coordinator-student-details-body .advising-student-profile .detail-sub { margin: 5px 0 0; overflow-wrap: anywhere; }
+.coordinator-student-details-body .advising-student-profile .summary-grid > div:first-child .detail-value { font-weight: 750; color: var(--ui-accent); }
+.coordinator-student-details-body .advising-student-detail-content:has(> .advising-draft-workspace) { min-height: 0; grid-template-rows: auto; }
+.coordinator-student-details-body .advising-draft-workspace { gap: 12px; align-items: start; }
+.coordinator-student-details-body .advising-draft-workspace > .admin-panel { min-height: 0; }
+@media (min-width: 1101px) {
+  .coordinator-student-details-body:has(.advising-draft-workspace) { display: flex; flex-direction: column; overflow: auto; }
+  .coordinator-student-details-body:has(.advising-draft-workspace) > .advising-student-detail-layout { display: flex; flex: 1; flex-direction: column; align-items: stretch; min-height: 0; }
+  .coordinator-student-details-body .advising-student-detail-content:has(> .advising-draft-workspace) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .coordinator-student-details-body .advising-draft-workspace { flex: 1; grid-template-rows: minmax(min-content, 1fr); align-items: stretch; margin-bottom: 0; }
+  .coordinator-student-details-body .advising-draft-workspace > .admin-panel { box-sizing: border-box; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--ui-accent) transparent; }
+  .coordinator-student-details-body .advising-draft-workspace > .advising-draft-schedule-panel { min-height: min-content; overflow: visible; }
+}
+.coordinator-student-details-body .advising-course-picker > .advising-draft-panel-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px); align-items: start; gap: 12px; margin: 0 0 14px; }
+.coordinator-student-details-body .advising-course-picker .advising-course-term { display: grid; grid-template-columns: minmax(0, 1fr); justify-self: end; align-self: start; gap: 6px; width: 190px; max-width: 100%; margin: 0; }
+.coordinator-student-details-body .advising-course-picker .advising-course-term > span { white-space: nowrap; }
+.coordinator-student-details-body .advising-course-picker .advising-course-term select { box-sizing: border-box; height: 36px; min-height: 36px; padding: 7px 12px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel); color: var(--ui-text); font: 13px/1.4 "DM Sans", system-ui, sans-serif; letter-spacing: normal; }
+.coordinator-student-details-body .advising-course-picker .advising-course-term select option { padding: 8px 10px; border-radius: 8px; font: 13px/1.4 "DM Sans", system-ui, sans-serif; }
+@supports (appearance: base-select) {
+  .coordinator-student-details-body .advising-course-picker .advising-course-term select::picker(select) { box-sizing: border-box; width: anchor-size(width); min-width: anchor-size(width); max-width: anchor-size(width); max-height: 260px; overflow-y: auto; padding: 5px; margin-top: 5px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel); color: var(--ui-text); font: 13px/1.4 "DM Sans", system-ui, sans-serif; scrollbar-width: thin; scrollbar-color: var(--ui-accent) transparent; }
+  .coordinator-student-details-body .advising-course-picker .advising-course-term select::picker-icon { color: var(--ui-accent); }
+}
+@media (max-width: 520px) {
+  .coordinator-student-details-body .advising-course-picker > .advising-draft-panel-heading { grid-template-columns: minmax(0, 1fr) minmax(0, 160px); }
+  .coordinator-student-details-body .advising-course-picker .advising-course-term { width: 160px; }
+}
+.coordinator-student-details-body .advising-draft-followup { margin: 0; gap: 12px; }
+.coordinator-student-details-body .panel-title { color: var(--ui-text); font-family: "DM Sans", system-ui, sans-serif; letter-spacing: -.02em; }
+.coordinator-student-details-body :is(.advising-course-card, .advising-draft-course) { border-color: var(--ui-line); border-radius: 14px; background: var(--ui-panel); }
+.coordinator-student-details-body .advising-course-card:is(:hover, :focus-within) { background: var(--ui-accent-soft); box-shadow: none; }
+.coordinator-student-details-body .advising-draft-timetable { border-radius: 14px; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable { height: auto; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable td { height: 56px; padding: 4px; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable thead th { padding-block: 8px; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-cell-cards { min-height: 44px; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-class { min-height: 0; padding: 6px; }
+.coordinator-student-details-body .advising-draft-roster { margin-top: 12px; }
+.coordinator-student-details-body .advising-draft-course-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); align-items: stretch; gap: 10px; }
+.coordinator-student-details-body .advising-draft-course-main { height: 100%; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 12px; }
+.coordinator-student-details-body .advising-draft-course-actions { justify-content: flex-start; gap: 8px; }
+.coordinator-student-details-page .advising-course-slots-dialog .advising-course-slots-table-scroll { width: 100%; overflow-x: auto; border: 1px solid var(--ui-line); border-radius: 12px; scrollbar-width: thin; scrollbar-color: var(--ui-accent) transparent; }
+.coordinator-student-details-page .advising-course-slots-dialog .group-table { display: table; width: 100%; min-width: 760px; margin: 0; table-layout: auto; border-collapse: collapse; }
+.coordinator-student-details-page .advising-course-slots-dialog .group-table :is(th, td) { box-sizing: border-box; width: auto; min-width: 0; max-width: none; padding: 10px 12px; border-right: 1px solid var(--ui-line); border-bottom: 1px solid var(--ui-line); font-family: "DM Sans", system-ui, sans-serif; font-size: 12px; line-height: 1.5; overflow-wrap: normal; word-break: normal; white-space: nowrap; }
+.coordinator-student-details-page .advising-course-slots-dialog .group-table th { background: var(--ui-accent-soft); color: var(--ui-muted); letter-spacing: .03em; white-space: normal; }
+.coordinator-student-details-page .advising-course-slots-dialog .group-table tr > :last-child { border-right: 0; }
+.coordinator-student-details-page .advising-course-slots-dialog .group-table tbody tr:last-child td { border-bottom: 0; }
+.coordinator-student-details-page .advising-course-slots-dialog .advising-course-slots-dialog-body { overflow-x: hidden; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-table-scroll { border: 1px solid var(--ui-line); }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable :is(th, td) { border-bottom: 1px solid var(--ui-line); border-right: 1px solid var(--ui-line); }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable tr > :last-child { border-right: 0; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable tbody tr:last-child > :is(th, td) { border-bottom: 0; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable tr > th:first-child { box-sizing: border-box; width: 120px; min-width: 120px; padding-inline: 6px; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable tbody th small { white-space: nowrap; overflow-wrap: normal; }
+.coordinator-student-details-body .advising-draft-timetable .student-home-timetable tbody th wbr { display: none; }
+.coordinator-student-details-page .student-home-timetable { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; }
+.coordinator-student-details-page .student-home-timetable th { width: auto; text-align: center; font-family: inherit; }
+.coordinator-student-details-page .student-home-timetable thead th:first-child { width: 80px; }
+.coordinator-student-details-page .student-home-timetable thead th:not(:first-child) { width: calc((100% - 80px) / 7); }
+.coordinator-student-details-page .student-home-timetable tbody th { padding: 8px; font-size: .72rem; }
+.coordinator-student-details-page .student-home-timetable tbody th small { display: block; margin-top: 4px; font-size: .65rem; font-weight: 400; }
+.coordinator-student-details-page .student-home-table-scroll { overflow: auto; }
+.coordinator-student-details-body .advising-course-picker-totals { border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-accent-soft); }
+.coordinator-student-details-body :is(.primary-button, .secondary-button) { min-height: 38px; border-radius: 20px; font-family: inherit; text-transform: none; letter-spacing: normal; box-shadow: none; }
+.coordinator-student-details-body .primary-button { border: 1px solid var(--ui-accent); background: var(--ui-accent); color: #fff; }
+:root[data-theme] .coordinator-student-details-body :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea):is(:focus, :focus-visible) { border-color: var(--ui-accent); outline: none; box-shadow: none; }
+.coordinator-student-details-body select { min-height: 40px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel); color: var(--ui-text); }
+.coordinator-student-information .coordinator-table-scroll { max-width: 100%; overflow: auto; border: 1px solid var(--ui-line); border-radius: 14px; }
+:root .coordinator-student-information .student-schedule-history .schedule-history-table { width: 100%; min-width: 900px; margin: 0; table-layout: auto; }
+.coordinator-student-information .schedule-history-table :is(th, td) { width: auto; text-align: start; padding: 12px; }
+.coordinator-student-information .schedule-history-table th { white-space: normal; background: var(--ui-accent-soft); }
+.coordinator-student-advisor-assignment { padding-top: 22px; }
+.coordinator-student-advisor-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 16px; }
+.coordinator-student-advisor-form label { display: grid; flex: 1 1 240px; max-width: 480px; gap: 8px; color: var(--ui-muted); font-size: .8rem; font-weight: 600; }
+.coordinator-student-advisor-form input { box-sizing: border-box; width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel); color: var(--ui-text); font: inherit; }
+.coordinator-student-advisor-form .primary-button { width: auto; margin: 0; padding: 10px 18px; }
+.coordinator-student-advisor-form .primary-button:is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; opacity: .6; transform: none; box-shadow: none; }
+:root[data-theme] .coordinator-student-board-page .coordinator-student-advisor-form input[aria-invalid="true"] { border-color: #c93645; }
+.coordinator-student-feedback { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--ui-line); border-radius: 12px; font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; }
+.coordinator-student-information .schedule-history-filters .coordinator-graduation-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.coordinator-student-information .schedule-history-filters .coordinator-graduation-filters label { min-width: 0; }
+.coordinator-student-information .schedule-history-filters .coordinator-graduation-filters button { width: auto; justify-self: start; margin: 0; }
+.coordinator-student-information .schedule-history-filters .admin-hint { grid-column: 1 / -1; }
+@supports (appearance: base-select) {
+  .coordinator-student-details-body select, .coordinator-student-details-body select::picker(select) { appearance: base-select; }
+  .coordinator-student-details-body select { display: flex; align-items: center; justify-content: space-between; }
+  .coordinator-student-details-body select::picker(select) { padding: 5px; margin-block: 5px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); color: var(--ui-text); box-shadow: 0 8px 24px rgba(16, 44, 47, .14); }
+  .coordinator-student-details-body select option { padding: 8px 10px; border-radius: 9px; }
+  .coordinator-student-details-body select option:is(:hover, :focus, :checked) { background: var(--ui-accent-soft); color: var(--ui-accent); }
+}
+@media (max-width: 1100px) {
+  .coordinator-student-details-body .advising-draft-workspace { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .coordinator-student-information .schedule-history-filters .coordinator-graduation-filters { grid-template-columns: minmax(0, 1fr); }
+  .coordinator-student-details-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .coordinator-student-details-heading > h1 { font-size: 1.2rem; }
+  .coordinator-student-details-heading:has(.coordinator-student-header-actions) > h1 { padding-inline: 8px; font-size: 1rem; }
+  .coordinator-student-header-actions .coordinator-student-draft-link { padding-inline: 10px; gap: 5px; }
+  .coordinator-student-details-body .advising-student-profile .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .coordinator-student-details-body .advising-student-profile .summary-grid > :is(:nth-child(3), :last-child) { grid-column: 1 / -1; }
+  .coordinator-student-details-body { padding: 8px; }
+  .coordinator-student-details-body .panel-header { flex-wrap: wrap; }
+}
+@media (max-width: 400px) {
+  .coordinator-student-details-page .advisor-plans-board { padding: 10px; }
+}
+
+/* Keep this spacing change within the Coordinator student details board. */
+.coordinator-student-board-page .advisor-plan-block-body.coordinator-student-grid-body { padding-top: 0; }

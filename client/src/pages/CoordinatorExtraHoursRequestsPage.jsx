@@ -22,43 +22,12 @@ const initialFilters = {
 };
 
 const requestColumns = ["Student name", "Student ID", "Academic term", "Status", "Courses", "Requested hours", "Cost", "Submitted", "Actions"];
-const decisionLabels = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" };
+const decisionLabels = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected", WITHDRAWN: "Withdrawn" };
 
-const requestDetailsKey = (request) => JSON.stringify({
-  student: request.student ? [request.student.studentId, request.student.fullName] : null,
-  requestingAdvisor: request.requestingAdvisor ? [request.requestingAdvisor.fullName, request.requestingAdvisor.email] : null,
-  academicTerm: request.academicTerm ? [request.academicTerm.season, request.academicTerm.academicYear] : null,
-  requestedItems: [...(request.requestedItems || [])]
-    .map((item) => [item.courseCode, item.courseName, item.requestedHours, item.pricingCategory, item.pricePerHour, item.subtotal])
-    .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right))),
-  totalRequestedHours: request.totalRequestedHours,
-  totalCost: request.totalCost,
-  bachelorProjectCompanion: request.bachelorProjectCompanion,
-  eligibility: request.eligibility ? {
-    academicStanding: request.eligibility.academicStanding,
-    probationStudent: request.eligibility.probationStudent,
-    graduatingWithinOneYear: request.eligibility.graduatingWithinOneYear,
-    currentCreditHours: request.eligibility.currentCreditHours,
-    resultingCreditHours: request.eligibility.resultingCreditHours,
-    maximumCreditHours: request.eligibility.maximumCreditHours,
-    eligible: request.eligibility.eligible,
-    reasons: [...(request.eligibility.reasons || [])].sort(),
-  } : null,
-  decisionStatus: request.decisionStatus,
-  decisionNote: request.decisionNote,
-  settlementOption: request.settlementOption,
-  settlementStatus: request.settlementStatus,
-});
-
-const deduplicateRequests = (requests) => {
-  const seen = new Set();
-  return requests.filter((request) => {
-    const key = requestDetailsKey(request);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-};
+// Requirement 84 (D85 "view all extra-hours requests"): every stored request
+// is shown as its own row. A withdrawn request awaits no decision (Requirement 96).
+const isWithdrawn = (request) => request.requestStatus === "WITHDRAWN";
+const requestStatusKey = (request) => (isWithdrawn(request) ? "WITHDRAWN" : request.decisionStatus);
 
 // Requirement 86: Coordinators filter Requirement 83 extra-hours requests.
 export default function CoordinatorExtraHoursRequestsPage() {
@@ -144,7 +113,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
     }
   };
 
-  const displayedRequests = deduplicateRequests(requests);
+  const displayedRequests = requests;
   const requestFilters = (
     <div className="extra-hours-request-filters" aria-label="Extra-hours request filters">
       <label>
@@ -232,8 +201,8 @@ export default function CoordinatorExtraHoursRequestsPage() {
                     <td className="mono">{request.student?.studentId || "ID unavailable"}</td>
                     <td>{request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "Term unavailable"}</td>
                     <td>
-                      <span className="extra-hours-request-status" data-status={request.decisionStatus}>
-                        {decisionLabels[request.decisionStatus] || request.decisionStatus || "Status unavailable"}
+                      <span className="extra-hours-request-status" data-status={requestStatusKey(request)}>
+                        {decisionLabels[requestStatusKey(request)] || requestStatusKey(request) || "Status unavailable"}
                       </span>
                     </td>
                     <td>{request.requestedItems?.map((item) => item.courseCode).join(", ") || "—"}</td>
@@ -252,7 +221,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                           aria-label={`View request details for ${request.student?.fullName || "student unavailable"}, ${request.student?.studentId || "ID unavailable"}, ${request.academicTerm ? `${request.academicTerm.season} ${request.academicTerm.academicYear}` : "term unavailable"}`}>
                           View details
                         </button>
-                        {request.decisionStatus === "PENDING" && (
+                        {request.decisionStatus === "PENDING" && !isWithdrawn(request) && (
                           <button className="advisor-plan-action" type="button" onClick={() => openDecisionDialog(request)}
                             aria-label={`Review request for ${request.student?.fullName || "student unavailable"}`}>
                             Review

@@ -55,27 +55,28 @@ export function BachelorEligibility({ bachelorProject }) {
 
 // Requirement 59: read-only summary for Coordinators and Administrators in the
 // student directory. The status is derived by the server, never selected here.
-export default function AdvisingSummary({ studentId }) {
+export default function AdvisingSummary({ studentId, refreshKey, showHeading = true, showHistory = true, showBachelor = true, showStatus = true, compact = false }) {
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     getAdvisingSummary(studentId)
-      .then((response) => { if (!cancelled) setState({ studentId, retry, data: response.data, message: "" }); })
+      .then((response) => { if (!cancelled) setState({ studentId, retry, refreshKey, data: response.data, message: "" }); })
       .catch((error) => {
-        if (!cancelled) setState({ studentId, retry, data: null,
+        if (!cancelled) setState({ studentId, retry, refreshKey, data: null,
           message: getApiErrorMessage(error, "Unable to load the advising summary.") });
       });
     return () => { cancelled = true; };
-  }, [studentId, retry]);
+  }, [studentId, retry, refreshKey]);
 
-  const current = state?.studentId === studentId && state.retry === retry ? state : null;
+  const current = state?.studentId === studentId && state.retry === retry && state.refreshKey === refreshKey ? state : null;
   const summary = current?.data;
+  const Container = showHeading ? "section" : "div";
 
   return (
-    <section className="advising-summary" aria-labelledby="advising-summary-heading">
-      <h3 className="panel-title" id="advising-summary-heading">Advising summary</h3>
+    <Container className="advising-summary" aria-labelledby={showHeading ? "advising-summary-heading" : undefined}>
+      {showHeading ? <h3 className="panel-title" id="advising-summary-heading">Advising summary</h3> : null}
       {!current ? <ContentSkeleton variant="details" fields={4} label="Loading advising summary..." /> : null}
       {current?.message ? (
         <>
@@ -86,34 +87,36 @@ export default function AdvisingSummary({ studentId }) {
         </>
       ) : null}
       {summary ? (
-        <div className="advising-summary-grid">
+        <div className={`advising-summary-grid${compact ? " advising-summary-compact" : ""}`}>
           <div>
             <p className="detail-label">Advising reasons</p>
-            {summary.advisingReasons.length ? (
+            {summary.advisingReasons.length ? (compact ? (
+              <p className="advising-summary-reason-text">{summary.advisingReasons.map((reason) => reason.label).join("; ")}</p>
+            ) : (
               <ul className="reason-list">
                 {summary.advisingReasons.map((reason) => (
                   <li key={reason.value} className="reason-chip">{reason.label}</li>
                 ))}
               </ul>
-            ) : <p className="cell-muted">None recorded</p>}
+            )) : <p className="cell-muted">None recorded</p>}
           </div>
           <div>
             <p className="detail-label">Credit-hour allowance</p>
             <CreditHourAllowance allowance={summary.creditHourAllowance} />
           </div>
-          <div>
+          {showStatus ? <div>
             <p className="detail-label">Schedule status</p>
-            <span className={`status-badge workflow-${summary.workflow.status.toLowerCase()}`}>{summary.workflow.label}</span>
+            <span className={compact ? "advising-summary-status-text" : `status-badge workflow-${summary.workflow.status.toLowerCase()}`}>{summary.workflow.label}</span>
             <p className="detail-sub">{summary.workflow.blockingStep || "Nothing blocking"}</p>
-          </div>
-          <div>
+          </div> : null}
+          {showBachelor ? <div>
             <p className="detail-label">Bachelor project</p>
             <BachelorEligibility bachelorProject={summary.bachelorProject} />
-          </div>
+          </div> : null}
         </div>
       ) : null}
       {/* Requirement 123: shown with the selected student's advising details. */}
-      <StudentScheduleHistory studentId={studentId} />
-    </section>
+      {showHistory ? <StudentScheduleHistory studentId={studentId} /> : null}
+    </Container>
   );
 }
