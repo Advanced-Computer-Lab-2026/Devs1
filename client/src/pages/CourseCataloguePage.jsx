@@ -1,3 +1,4 @@
+import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useState, useEffect, useMemo, useRef } from "react";
 import PageNavigationBar from "../components/PageNavigationBar";
@@ -1230,7 +1231,7 @@ export default function CourseCataloguePage() {
         </div>
 
         {loading ? (
-          <ContentSkeleton variant="courses" cards={6} label="Loading course catalogue..." />
+          <StudentDataSkeleton kind="catalogue" label="Loading course catalogue..." />
         ) : filteredCourses.length === 0 ? (
           <div className="empty-state">
             <p>No courses match your filter or search criteria.</p>

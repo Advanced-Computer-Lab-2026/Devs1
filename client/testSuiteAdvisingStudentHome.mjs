@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
 import {chromium} from 'playwright';
+import {mkdir} from 'node:fs/promises';
 
 const server=await createServer({server:{host:'127.0.0.1',port:0},logLevel:'error'});
 await server.listen();
@@ -41,6 +42,8 @@ try {
       assert.equal(metrics.shadow,'none');
       assert(metrics.panels.every(panel=>panel.bottom<=height+1),JSON.stringify(metrics));
       assert(metrics.footer<=height,JSON.stringify(metrics));
+      assert.equal(await page.getByRole('heading',{name:'Payments & Wallet',exact:true}).count(),0);
+      assert.equal(await page.locator('.student-home-payments').count(),0);
       if(width>1050) {
         const topEdges=await page.evaluate(()=>{
           const top=selector=>document.querySelector(selector).getBoundingClientRect().top;
@@ -48,10 +51,16 @@ try {
         });
         assert(Math.abs(topEdges.navbar-topEdges.surround)<1,JSON.stringify(topEdges));
         assert(Math.abs(topEdges.notifications-topEdges.greeting)<1,JSON.stringify(topEdges));
+        const bottomEdges=await page.evaluate(()=>({
+          notifications:document.querySelector('.student-home-notifications').getBoundingClientRect().bottom,
+          schedule:document.querySelector('.student-home-week').getBoundingClientRect().bottom,
+        }));
+        assert(Math.abs(bottomEdges.notifications-bottomEdges.schedule)<1,JSON.stringify(bottomEdges));
         console.log('PASS navbar and notification panel align with their surrounding top edges');
       }
       if(process.argv.includes('--screenshots') && mode==='populated' && width===1440 && height===768) {
-        await page.screenshot({path:'../.tmp-advising-alignment.png'});
+        await mkdir('../docs/screenshots/advising-home',{recursive:true});
+        await page.screenshot({path:'../docs/screenshots/advising-home/loaded.png'});
       }
       if(mode==='error')await page.getByText('Unable to load your schedule.',{exact:true}).waitFor();
       assert.equal(await page.getByRole('table').count(),1);
@@ -86,6 +95,13 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.advising-home-navigation details[open]').count(),0);
   await page.getByText('Payments',{exact:true}).click();
+  const paymentNavigation=page.getByRole('navigation',{name:'Student pages'});
+  for(const [name,path] of [['Extra-Hours Requests','/my/extra-hours-requests'],['Payments & Deferred Charges','/my/payment-history'],['My Wallet','/my/wallet']]) {
+    const link=paymentNavigation.getByRole('link',{name,exact:true});
+    assert.equal(await link.count(),1);
+    assert(await link.isVisible());
+    assert.equal(await link.getAttribute('href'),path);
+  }
   await page.getByRole('link',{name:'My Wallet',exact:true}).waitFor({state:'visible'});
   await page.getByRole('heading',{name:'Welcome back, Test'}).click();
   assert.equal(await page.locator('.advising-home-navigation details[open]').count(),0);

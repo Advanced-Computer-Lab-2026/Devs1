@@ -58,6 +58,14 @@ try {
         await page.locator(".skeleton-block").first().waitFor();
         await page.locator(selector).first().waitFor();
         const before = await bounds(page, selector);
+        const homeNotices = route === "/home" && role === "STUDENT" ? await bounds(page, ".standard-student-notices") : [];
+        if (route === "/home" && role === "STUDENT" && type === "ADVISING") {
+          assert.equal(await page.locator(".content-skeleton-notifications .skeleton-card").count(), 6);
+          if (width === 1440) {
+            await mkdir("../docs/screenshots/advising-home", { recursive: true });
+            await page.screenshot({ path: "../docs/screenshots/advising-home/loading.png" });
+          }
+        }
         const headerSelector = route.includes("swap-requests") ? ".swap-requests-table th" : route.includes("course-offerings") ? ".offering-directory-table th" : null;
         const headersBefore = headerSelector ? await bounds(page, headerSelector) : [];
         assert.equal(await page.locator(".content-skeleton .loading-indicator:visible").count(), 0);
@@ -73,6 +81,10 @@ try {
         release();
         await page.waitForFunction(() => !document.querySelector(".skeleton-block"));
         const after = await bounds(page, selector);
+        if (homeNotices.length) {
+          const loadedNotices = await bounds(page, ".standard-student-notices");
+          for (const key of ["x", "y", "width", "height"]) assert(Math.abs(homeNotices[0][key] - loadedNotices[0][key]) <= 1, `${type} ${width}: notifications keep their ${key} after loading`);
+        }
         if (headerSelector) {
           const headersAfter = await bounds(page, headerSelector);
           headersBefore.forEach((box, index) => {

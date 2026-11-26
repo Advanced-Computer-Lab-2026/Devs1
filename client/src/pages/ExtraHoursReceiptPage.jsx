@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { downloadMyExtraHoursReceipt, getMyExtraHoursReceipt, readBlobErrorMessage } from "../api/advisingApi";
@@ -75,15 +75,13 @@ export default function ExtraHoursReceiptPage() {
   return (
     <AppPageShell
       eyebrow="ADVISING STUDENT"
-      title={receipt?.title || "Extra-hours settlement document."}
-      description={isPaymentReceipt
-        ? "View the confirmed payment details for your extra-hours request."
-        : "View the confirmation for an amount deferred to your next installment."}
+      title="Extra-hours settlement document."
+      description="View the payment receipt or deferred-payment confirmation for your extra-hours request."
       backTo="/my/extra-hours-requests/history"
       backLabel="Request history"
       wide
-      actions={receipt ? <>
-        <button className="secondary-button" type="button" disabled={downloading} onClick={download}>
+      actions={receipt || loading ? <>
+        <button className="secondary-button" type="button" disabled={loading || downloading} onClick={download}>
           {downloading ? "Preparing PDF..." : "Download PDF"}
         </button>
         {isDeferredConfirmation ? <button
@@ -94,7 +92,7 @@ export default function ExtraHoursReceiptPage() {
         >Print</button> : null}
       </> : null}
     >
-      {loading ? <ContentSkeleton variant="receipt" fields={6} refreshing={Boolean(receipt)} label="Loading document..." /> : null}
+      {loading ? <StudentDataSkeleton kind="receipt" refreshing={Boolean(receipt)} label="Loading document..." /> : null}
       {message ? <div className="extra-hours-receipt-message" role="alert">
         <p>{message}</p>
         {!receipt ? <button className="secondary-button" type="button" onClick={() => {

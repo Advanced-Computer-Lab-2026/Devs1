@@ -1,4 +1,5 @@
 import ContentSkeleton from "../components/ContentSkeleton";
+import { SummarySkeleton } from "../components/StudentDataSkeleton";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -87,7 +88,7 @@ export default function WalletPage() {
         </p>
       </div>
     </section>
-  ) : null;
+  ) : loading ? <SummarySkeleton labels={["Current balance", "Total refund credits", "Total payment debits", "Student"]} descriptions={["Available for extra-hours payments", "Credited from refunded requests", "Debited for approved extra hours", "Student ID · Major · Semester"]} /> : null;
 
   return (
     <div className="wallet-page">
@@ -95,9 +96,9 @@ export default function WalletPage() {
         title="My Wallet"
         busy={loading}
         headerStudentCount={student && `${student.fullName} · ${student.studentId}`}
-        headerLeading={wallet && (
+        headerLeading={(wallet || loading) && (
           <button type="button" className="coordinator-directory-summary-toggle"
-            aria-expanded={summaryOpen} aria-controls="wallet-summary"
+            disabled={loading} aria-expanded={summaryOpen} aria-controls="wallet-summary"
             onClick={() => setSummaryOpen((open) => !open)}>
             Summary
             <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -106,7 +107,7 @@ export default function WalletPage() {
             </svg>
           </button>
         )}
-        headerSummary={wallet && (
+        headerSummary={(wallet || loading) && (
           <div className="coordinator-directory-summary-cards" id="wallet-summary" aria-hidden={!summaryOpen} inert={!summaryOpen}>
             <div className="coordinator-directory-summary-clip">
               <div className="coordinator-directory-summary-content">{summary}</div>
@@ -121,7 +122,11 @@ export default function WalletPage() {
       >
         <div className="wallet-content">
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-          {loading ? <ContentSkeleton variant="wallet" refreshing={Boolean(wallet)} label="Loading wallet..." /> : null}
+          {loading ? <ContentSkeleton variant="wallet" refreshing={Boolean(wallet)} label="Loading wallet...">
+            <section className="admin-panel"><div className="panel-header"><h2 className="panel-title">Wallet transaction history</h2><span className="section-meta"><span className="skeleton-block skeleton-text">0 transactions</span></span></div>
+              <ContentSkeleton variant="table" tableClassName="group-table advising-table" tableWrapClassName="wallet-table-scroll" columns={["Date", "Type", "Related request / payment", "Amount", "Resulting balance"]} label="Loading wallet transactions..." />
+            </section>
+          </ContentSkeleton> : null}
 
           {wallet ? (
             <section className="admin-panel">

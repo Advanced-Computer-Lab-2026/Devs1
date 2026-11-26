@@ -166,13 +166,13 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
             </section>
           </section>
           <DashboardNotifications
+            skeletonCards={6}
             className="student-home-notifications"
             initials={names.slice(0, 2).map((name) => name[0]).join("").toUpperCase()}
             onLogout={onLogout}
             loggingOut={loggingOut}
           />
           <ActionPanel id="academic" title="Academic Progress" links={academicLinks} />
-          <ActionPanel id="payments" title="Payments & Wallet" links={paymentLinks} />
         </div>
       </div>
     </main>

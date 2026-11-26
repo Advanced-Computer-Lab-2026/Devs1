@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { formatTime, formatTimestamp } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -124,9 +124,7 @@ export default function MySlotChangeRequestsPage() {
       ) : null}
 
       {loading ? (
-        <div className="admin-panel">
-          <ContentSkeleton variant="cards" cards={2} label="Loading your requests..." />
-        </div>
+        <StudentDataSkeleton kind="slot-requests" label="Loading your requests..." />
       ) : error ? (
         <div className="admin-panel error-panel">
           <p className="error-message">{error}</p>

@@ -98,10 +98,10 @@
 .directory-body-scroll .advisor-plan-block-body.coordinator-plan-list:has(> .offering-pagination) { overflow: hidden; }
 .advisor-plan-block-body.coordinator-plan-list:has(> .offering-pagination) > .advisor-plans-table-wrap,
 .directory-body-scroll .coordinator-plan-list:has(> .offering-pagination) > .advisor-plans-table-wrap { flex: 1 1 0; min-height: 0; overflow: auto; }
-body:has(.course-catalogue-page:not(.admin-course-catalogue) .offering-pagination) { margin: 0; }
-:root .course-catalogue-page:not(.admin-course-catalogue):has(.offering-pagination) { display: flex; flex-direction: column; height: 100dvh; min-height: 0; width: 100%; margin: 0; padding: 15px; overflow: hidden; }
-:root .course-catalogue-page:not(.admin-course-catalogue) .catalogue-results-section:has(> .offering-pagination) { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
-:root .course-catalogue-page:not(.admin-course-catalogue) .catalogue-results-section:has(> .offering-pagination) > .courses-grid { flex: 1; min-height: 0; overflow: auto; }
+body:has(.course-catalogue-page:not(.admin-course-catalogue)) { margin: 0; }
+:root .course-catalogue-page:not(.admin-course-catalogue) { display: flex; flex-direction: column; height: 100dvh; min-height: 0; width: 100%; margin: 0; padding: 15px; overflow: hidden; }
+:root .course-catalogue-page:not(.admin-course-catalogue) .catalogue-results-section { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
+:root .course-catalogue-page:not(.admin-course-catalogue) .catalogue-results-section > .courses-grid { flex: 1; min-height: 0; overflow: auto; }
 @media (max-width: 680px) {
   .offering-pagination { gap: 8px 12px; }
   .offering-pagination .offering-page-controls { justify-content: space-between; width: 100%; margin-inline-start: 0; }
@@ -216,3 +216,5 @@ body:has(.course-catalogue-page:not(.admin-course-catalogue) .offering-paginatio
 }
 .course-offering-directory .offering-directory-feedback.is-error { color: #a12735; background: #fff0f1; }
 .offering-directory-feedback .advisor-plan-action { margin-left: 12px; cursor: pointer; }
+
+.course-catalogue-page:not(.admin-course-catalogue) .catalogue-results-section > .content-skeleton-student-catalogue { flex: 1; min-height: 0; overflow: auto; }

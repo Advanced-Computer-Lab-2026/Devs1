@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -59,10 +59,11 @@ export default function TranscriptByYear({ studentId }) {
     <section className="admin-panel" aria-labelledby="transcript-year-heading">
       <div className="panel-header">
         <h2 className="panel-title" id="transcript-year-heading">Transcript by academic year</h2>
-        {years.length > 0 ? (
+        {loading || years.length > 0 ? (
           <label className="year-select">
             <span>Academic year</span>
             <select value={shownYear} onChange={(event) => selectYear(event.target.value)} disabled={loading}>
+              {loading && !years.length && <option value="">Loading...</option>}
               {years.map((year) => (
                 <option key={year} value={year}>{year}</option>
               ))}
@@ -72,7 +73,7 @@ export default function TranscriptByYear({ studentId }) {
       </div>
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <ContentSkeleton variant="table" columns={["Code", "Course", "Type", "Term", "Hours", "Grade", "Result"]} refreshing={Boolean(transcript)} label={transcript ? "Refreshing transcript..." : "Loading transcript..."} /> : null}
+      {loading ? <StudentDataSkeleton kind="transcript" refreshing={Boolean(transcript)} label={transcript ? "Refreshing transcript..." : "Loading transcript..."} /> : null}
       {transcript && years.length === 0 ? (
         <p className="admin-hint">This student has no attended academic years on record yet.</p>
       ) : null}

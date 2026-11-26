@@ -1,3 +1,4 @@
+import { SummarySkeleton } from "../components/StudentDataSkeleton";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -71,9 +72,9 @@ export default function PaymentHistoryPage() {
       title="Payments & Deferred Charges"
       busy={loading}
       headerStudentCount={history && `${recordCount} record${recordCount === 1 ? "" : "s"}`}
-      headerLeading={history && (
+      headerLeading={(history || loading) && (
         <button type="button" className="coordinator-directory-summary-toggle"
-          aria-expanded={summaryOpen} aria-controls="payment-history-summary"
+          disabled={loading} aria-expanded={summaryOpen} aria-controls="payment-history-summary"
           onClick={() => setSummaryOpen((open) => !open)}>
           Summary
           <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -82,12 +83,12 @@ export default function PaymentHistoryPage() {
           </svg>
         </button>
       )}
-      headerSummary={history && (
+      headerSummary={(history || loading) && (
         <div className="coordinator-directory-summary-cards" id="payment-history-summary"
           aria-hidden={!summaryOpen} inert={!summaryOpen}>
           <div className="coordinator-directory-summary-clip">
             <div className="coordinator-directory-summary-content">
-              <section className="stat-row" aria-label="Payment history summary">
+              {!history ? <SummarySkeleton labels={["Extra-hours payments", "Deferred charges", "Outstanding deferred charges"]} subtext={false} /> : <section className="stat-row" aria-label="Payment history summary">
                 <div className="stat-tile">
                   <p className="detail-label">Extra-hours payments</p>
                   <p className="detail-value">{history.payments.length}</p>
@@ -100,7 +101,7 @@ export default function PaymentHistoryPage() {
                   <p className="detail-label">Outstanding deferred charges</p>
                   <p className="detail-value">{history.deferredCharges.filter(({ status }) => status === "OUTSTANDING").length}</p>
                 </div>
-              </section>
+              </section>}
             </div>
           </div>
         </div>
@@ -129,7 +130,7 @@ export default function PaymentHistoryPage() {
             </button>
           ))}
         </div>
-        {loading ? <ContentSkeleton variant="table" columns={["Date", "Academic term", "Related request", "Reference", ...(paymentsActive ? ["Type"] : []), "Amount", "Settlement option", "Status"]} refreshing={Boolean(history)} label="Loading payments and deferred charges..." /> : null}
+
         {message ? <div className="payment-history-error" role="alert">
           <p>{message}</p>
           <button className="secondary-button" type="button" onClick={() => {
@@ -137,7 +138,9 @@ export default function PaymentHistoryPage() {
           }}>Try again</button>
         </div> : null}
         <div id="history-panel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} tabIndex={0}>
-          {!loading && !message && history ? <>
+          {loading && !history ? <div className="panel-header"><h2 className="panel-title">{title}</h2><span className="section-meta">Newest first</span></div> : null}
+          {loading ? <ContentSkeleton variant="table" tableClassName="group-table" tableWrapClassName="payment-history-table-scroll" columns={["Date", "Academic term", "Related request", "Reference", ...(paymentsActive ? ["Type"] : []), "Amount", "Settlement option", "Status"]} refreshing={Boolean(history)} label="Loading payments and deferred charges..." /> : null}
+          {!message && history ? <>
             <div className="panel-header"><h2 className="panel-title">{title}</h2>
               <span className="section-meta">Newest first</span></div>
             {rows.length === 0 ? <p className="admin-hint">

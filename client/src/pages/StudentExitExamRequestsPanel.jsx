@@ -1,5 +1,5 @@
+import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import DirectoryPagination from "../components/DirectoryPagination";
-import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getMyExitExamRequests } from "../api/exitExamRequestApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -61,7 +61,7 @@ export default function StudentExitExamRequestsPanel({ refreshVersion, onLoading
   const current = view?.page === page && view.pageSize === pageSize && view.attempt === attempt && view.refreshVersion === refreshVersion ? view : null;
   const loading = !current;
   useEffect(() => { onLoadingChange(loading); }, [loading, onLoadingChange]);
-  const data = current?.data;
+  const data = current?.data || (loading ? view?.data : null);
   const pagination = data?.pagination || (loading ? view?.data?.pagination : null);
   const refresh = () => setAttempt((value) => value + 1);
 
@@ -73,7 +73,7 @@ export default function StudentExitExamRequestsPanel({ refreshVersion, onLoading
         {headerTrailing}
       </header>
       <div ref={scrollRef} className="student-academic-column-body directory-scrollbar" role="region" aria-label="Exit-exam requests" tabIndex={0}>
-        {loading && <ContentSkeleton variant="cards" cards={2} label="Loading exit-exam requests..." />}
+        {loading && <StudentDataSkeleton kind="exit-requests" refreshing={Boolean(data)} label="Loading exit-exam requests..." />}
         {current?.message && <div className="student-academic-message" role="alert"><p>{current.message}</p><button className="student-academic-refresh" type="button" onClick={refresh}>Try again</button></div>}
         {data?.requests.length === 0 && <p className="student-academic-empty">No exit-exam requests have been submitted for you yet.</p>}
         {data?.requests.map((request) => <article key={request.id} data-request-id={request.id} className="student-exit-exam-card" aria-labelledby={`exit-exam-${request.id}`}>

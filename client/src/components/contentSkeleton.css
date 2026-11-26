@@ -45,3 +45,30 @@
 .skeleton-chart > div { min-width: 0; min-height: 0; overflow: hidden; }
 
 .skeleton-tag { height: 17px; }
+.content-skeleton[class*="content-skeleton-student-"] {
+  min-width: 0;
+}
+
+.content-skeleton[class*="content-skeleton-student-"] .skeleton-content > .stacked-panels,
+.content-skeleton-student-preferences .preferences-form {
+  width: 100%;
+}
+
+.student-skeleton-input { height: 42px; }
+.student-skeleton-textarea { height: 108px; }
+.content-skeleton-student-preferences > .skeleton-content { display: flex; flex-direction: column; gap: 18px; }
+.content-skeleton-student-preferences .deadline-open-tag { vertical-align: top; }
+@media (max-width: 600px) {
+  .content-skeleton-student-preferences > .skeleton-content { gap: 14px; }
+}
+
+.content-skeleton[class*="content-skeleton-student-"] :is(p, h2, h3, dd, strong) > .skeleton-block,
+.content-skeleton-profile dd > .skeleton-block {
+  height: 1lh;
+}
+
+.content-skeleton-student-graduation-plans .graduation-builder-placed-grid {
+  overflow: hidden;
+}
+.content-skeleton[class*="content-skeleton-student-" ] .skeleton-block.skeleton-text,
+.content-skeleton-wallet .skeleton-block.skeleton-text { height: auto; color: transparent; }
