@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -57,6 +58,7 @@ export default function CoordinatorStudentsPage() {
   const [advisorPreview, setAdvisorPreview] = useState(null);
   const [membershipFeedback, setMembershipFeedback] = useState(null);
   const [membershipLoading, setMembershipLoading] = useState(false);
+  const [pendingMembershipAction, setPendingMembershipAction] = useState(null);
   const [assignmentLoading, setAssignmentLoading] = useState(false);
   const [assignmentFeedback, setAssignmentFeedback] = useState(null);
   const [accountFeedback, setAccountFeedback] = useState(null);
@@ -282,6 +284,7 @@ export default function CoordinatorStudentsPage() {
   // Requirement 11: show the advisor's name after validating their GUC email.
   const previewAdvisor = async (event) => {
     event.preventDefault();
+    setPendingMembershipAction("lookup");
     setMembershipLoading(true);
     setMembershipFeedback(null);
     setMessage("");
@@ -301,6 +304,7 @@ export default function CoordinatorStudentsPage() {
 
   // Requirements 11-12: add or remove membership after confirming the email.
   const changeAdvisor = async (action) => {
+    setPendingMembershipAction(action);
     setMembershipLoading(true);
     setMembershipFeedback(null);
     setMessage("");
@@ -346,15 +350,7 @@ export default function CoordinatorStudentsPage() {
   const directoryFilters = (
     <>
     {/* Requirement 7: search by student ID, full name, or GUC email. */}
-    <label className="coordinator-search">
-      Search students
-      <input
-        name="search"
-        value={filters.search}
-        onChange={updateFilter}
-        placeholder="Student ID, name, or GUC email"
-      />
-    </label>
+
 
     {/* Requirement 8: filter by type, advisor, major, semester, standing, workflow, blocker, or account status. */}
     <label>
@@ -448,8 +444,8 @@ export default function CoordinatorStudentsPage() {
             required
           />
         </label>
-        <button className="secondary-button" type="submit" disabled={membershipLoading}>
-          {membershipLoading ? <LoadingIndicator>Loading advisor information...</LoadingIndicator> : "Look up"}
+        <button className="secondary-button action-text-button" type="submit" disabled={membershipLoading}>
+          {membershipLoading && pendingMembershipAction === "lookup" ? <LoadingIndicator>Looking up advisor...</LoadingIndicator> : "Look up"}
         </button>
       </form>
       {advisorPreview ? (
@@ -458,11 +454,11 @@ export default function CoordinatorStudentsPage() {
             <strong>{advisorPreview.fullName}</strong>
             <span>{advisorPreview.email}</span>
           </span>
-          <button className="secondary-button" type="button" onClick={() => changeAdvisor("add")} disabled={membershipLoading}>
-            Add advisor
+          <button className="secondary-button action-text-button" type="button" onClick={() => changeAdvisor("add")} disabled={membershipLoading}>
+            {membershipLoading && pendingMembershipAction === "add" ? "Adding advisor..." : "Add advisor"}
           </button>
-          <button className="secondary-button" type="button" onClick={() => changeAdvisor("remove")} disabled={membershipLoading}>
-            Remove advisor
+          <button className="secondary-button action-text-button" type="button" onClick={() => changeAdvisor("remove")} disabled={membershipLoading}>
+            {membershipLoading && pendingMembershipAction === "remove" ? "Removing advisor..." : "Remove advisor"}
           </button>
         </div>
       ) : null}
@@ -548,7 +544,7 @@ export default function CoordinatorStudentsPage() {
                 required
               />
             </label>
-            <button className="secondary-button" type="submit" disabled={assignmentLoading}>
+            <button className="secondary-button action-text-button" type="submit" disabled={assignmentLoading}>
               {assignmentLoading
                 ? "Saving..."
                 : selected.advisor ? "Reassign advisor" : "Assign advisor"}
@@ -587,7 +583,7 @@ export default function CoordinatorStudentsPage() {
             </label>
             {templateLoading && <LoadingIndicator>Loading published schedule templates...</LoadingIndicator>}
             <button
-              className="secondary-button"
+              className="secondary-button action-text-button"
               type="submit"
               disabled={templateLoading || templateAssigning || !selectedTemplateId}
             >
@@ -647,7 +643,7 @@ export default function CoordinatorStudentsPage() {
         ) : null}
         {isAdministrator ? (
           <>
-            <button className="secondary-button" type="button" onClick={changeAccountStatus} disabled={accountLoading}>
+            <button className="secondary-button action-text-button" type="button" onClick={changeAccountStatus} disabled={accountLoading}>
               {accountLoading
                 ? "Updating account..."
                 : selected.accountStatus === "ACTIVE" ? "Deactivate account" : "Activate account"}
@@ -813,6 +809,12 @@ export default function CoordinatorStudentsPage() {
     <>
       <AdvisingDirectoryLayout
         title="Student Directory"
+        headerSearch={<TableSearch label="Search students"><input
+        name="search"
+        value={filters.search}
+        onChange={updateFilter}
+        placeholder="Student ID, name, or GUC email"
+      /></TableSearch>}
         filters={directoryFilters}
         onResetFilters={() => setFilters((current) => Object.fromEntries(Object.keys(current).map((key) => [key, ""])))}
         busy={loading}

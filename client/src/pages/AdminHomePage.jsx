@@ -118,13 +118,6 @@ const navigationGroups = [
   { label: "Academic", links: academicActions },
   { label: "Bachelor", links: bachelorActions },
   { label: "Students", links: studentActions },
-  {
-    label: "Scheduling",
-    links: [
-      ...scheduleActions,
-      { label: "Standard Schedule Templates", to: "/coordinator/standard-schedules" },
-    ],
-  },
 ];
 
 function AdminActionGroup({ title, actions, className = "" }) {
@@ -244,6 +237,7 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
                       </ul>
                     </details>
                   ))}
+                  <NavLink className="admin-nav-item" to="/admin/schedule-history">Schedule History</NavLink>
                 </nav>
               </div>
             </div>

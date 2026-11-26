@@ -86,7 +86,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
     return (
       <div>
         <p className="eligible-courses-error" role="alert">{view.error}</p>
-        <button className="secondary-button" type="button" onClick={onRetry}>Retry available slots</button>
+        <button className="secondary-button action-text-button" type="button" onClick={onRetry}>Retry available slots</button>
       </div>
     );
   }
@@ -152,7 +152,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
               })}
             </div>
             {components.filter((component) => assignment[component.field] != null).map((component) => (
-              <button key={`remove-${component.field}`} className="secondary-button" type="button"
+              <button key={`remove-${component.field}`} className="secondary-button action-text-button" type="button"
                 aria-label={`Remove assigned ${component.label.toLowerCase()} group ${assignment[component.field]} from ${course.code}`}
                 disabled={saving || !draftVersion}
                 onClick={() => onRemove?.(course, component.type)}>
@@ -237,7 +237,7 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, saving, doneDisabled, fe
           <p>{isInDraft
             ? "Choose groups, then click Done to update the timetable."
             : "Choose all required groups here, then click Add to draft on the course card."}</p>
-          <button className="primary-button" type="button" disabled={saving || doneDisabled} onClick={onDone}>
+          <button className="primary-button action-text-button" type="button" disabled={saving || doneDisabled} onClick={onDone}>
             {saving ? "Updating schedule..." : "Done"}
           </button>
         </footer>
@@ -578,7 +578,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             </button>
           ) : null}
           {!inDraft && (!isMandatory || course.selectable) && selection?.draft?.status === "DRAFT" ? (
-            <button className="primary-button" type="button"
+            <button className="primary-button action-text-button" type="button"
               aria-label={`Add ${course.name} to draft`}
               aria-describedby={[
                 `course-card-details-${course.courseId}`,
@@ -610,7 +610,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               </button>
             ) : null}
             {!course.isMandatory && selection?.canAddCourses ? (
-              <button className="secondary-button" type="button"
+              <button className="secondary-button action-text-button" type="button"
                 aria-label={`Remove ${course.name} from draft`}
                 disabled={courseMutationBusy || !selection?.canAddCourses}
                 onClick={() => handleRemoveCourse(course)}>
@@ -817,7 +817,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {currentSchedule?.error ? (
             <div className="eligible-courses-error" role="alert">
               <p>{currentSchedule.error}</p>
-              <button className="secondary-button" type="button" onClick={() => setScheduleRetry((retry) => retry + 1)}>Retry timetable</button>
+              <button className="secondary-button action-text-button" type="button" onClick={() => setScheduleRetry((retry) => retry + 1)}>Retry timetable</button>
             </div>
           ) : null}
           {!currentSchedule ? <ContentSkeleton variant="timetable" label="Loading the draft timetable..." /> : null}
@@ -880,7 +880,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {termsMessage ? (
             <div className="eligible-courses-error" role="alert">
               <p>{termsMessage}</p>
-              <button className="secondary-button" type="button" onClick={() => setTermsRetry((retry) => retry + 1)}>Retry academic terms</button>
+              <button className="secondary-button action-text-button" type="button" onClick={() => setTermsRetry((retry) => retry + 1)}>Retry academic terms</button>
             </div>
           ) : null}
           {termsReady && !termsMessage && terms.length === 0 ? <p className="admin-hint">No academic terms are available to check course eligibility.</p> : null}
@@ -888,7 +888,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {currentCourses?.message ? (
             <div className="eligible-courses-error" role="alert">
               <p>{currentCourses.message}</p>
-              <button className="secondary-button" type="button" onClick={retryEligibleCourses}>Retry eligible courses</button>
+              <button className="secondary-button action-text-button" type="button" onClick={retryEligibleCourses}>Retry eligible courses</button>
             </div>
           ) : null}
           {feedback ? <p className="eligible-courses-error" role="alert">{feedback.text}</p> : null}
@@ -1213,7 +1213,7 @@ function ExtraHoursRequestControls({
             <p className="eligible-courses-error" role="alert">This selection exceeds the allowed credit-hour limit.</p>
           ) : null}
           {companionMessage ? <p className="eligible-courses-error" role="alert">{companionMessage}</p> : null}
-          <button className="primary-button" type="button" onClick={handleRequestExtraHours}
+          <button className="primary-button action-text-button" type="button" onClick={handleRequestExtraHours}
             disabled={requestingExtraHours || selectedExtraCourses.length === 0 ||
               requestedItems.some((item) => item.requestedHours < 1) ||
               estimatedAllowedHours > extraHours.maximumCreditHours || Boolean(companionMessage)}>

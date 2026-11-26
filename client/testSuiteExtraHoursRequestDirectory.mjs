@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { checkPaginationLayout } from "./paginationLayoutChecks.mjs";
 import { createServer } from "vite";
 import { chromium } from "playwright";
+import { openStudentPaymentsPage } from "./studentPaymentsNavigation.mjs";
 
 const server = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
 await server.listen();
@@ -41,6 +42,9 @@ try {
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PATCH,OPTIONS" };
     const reply = (json, status = 200) => route.fulfill({ status, headers, json });
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path === "/api/notifications") return reply({ notifications: [] });
+    if (path === "/api/academic-terms/active") return reply({ term: { season: "WINTER", academicYear: "2026/2027" } });
+    if (path === "/api/schedules/me/current") return reply({ status: "NOT_STARTED", courses: [], weeklyActivities: [], registeredCreditHours: 0 });
     if (path.endsWith("/history")) return mode === "error" || mode === "fallback" ? reply({ message: "History unavailable" }, 500) : reply({ requests: mode === "empty" ? [] : records });
     if (path.endsWith("/me/extra-hours-requests")) return reply({ requests: ["empty", "error"].includes(mode) ? [] : records.slice(0, 3).filter((record) => ["AWAITING_PAYMENT_CHOICE", "FAILED"].includes(record.settlement.status)).map(choice) });
     const record = records.find((item) => path.includes(item.requestId));
@@ -64,7 +68,7 @@ try {
   const row = (index) => page.locator(`tr[data-request-id="${id(index)}"]`);
   const open = async (index) => { await row(index).click(); await page.getByRole("dialog", { name: "Extra-hours request details", exact: true }).waitFor(); };
   const close = () => page.getByRole("button", { name: "Close details", exact: true }).click();
-  await page.goto(url);
+  await openStudentPaymentsPage(page, `http://127.0.0.1:${server.httpServer.address().port}`, "Extra-Hours Requests", "/my/extra-hours-requests");
   await row(0).waitFor();
   assert.equal(await page.locator("tr[data-request-id]").count(), 10);
   assert.equal(await page.locator(".extra-hours-history-card").count(), 0);

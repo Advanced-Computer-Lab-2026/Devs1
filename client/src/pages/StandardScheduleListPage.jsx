@@ -290,7 +290,7 @@ export default function StandardScheduleListPage() {
                       </Link>
                       <button
                         type="button"
-                        className="advisor-plan-action is-delete"
+                        className="advisor-plan-action is-delete action-text-button"
                         onClick={() => handleDelete(tmpl)}
                         disabled={deletingTemplateId === tmpl._id}
                         aria-label={`Delete standard schedule template for ${tmpl.major} Semester ${tmpl.semester} Group ${tmpl.groupNumber || tmpl.studyGroup}`}

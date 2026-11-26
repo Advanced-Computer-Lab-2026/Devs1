@@ -101,14 +101,14 @@ export default function NormalBachelorProjectPanel({ studentId, project: summary
           ) : null}
           {projectDetails}
           <p className="admin-hint">The project is assigned to the selected term. That term's course schedule must be empty. Courses in other terms stay unchanged.</p>
-          <button className="primary-button" type="submit" disabled={saving || !project.canAdd || !chosen}>
+          <button className="primary-button action-text-button" type="submit" disabled={saving || !project.canAdd || !chosen}>
             {saving ? "Assigning..." : "Assign bachelor project"}
           </button>
         </form>
       ) : null}
       {!canManage || project.assigned ? projectDetails : null}
       {canManage && project.canRemove ? (
-        <button className="secondary-button" type="button" disabled={saving} onClick={() => void change(true)}>
+        <button className="secondary-button action-text-button" type="button" disabled={saving} onClick={() => void change(true)}>
           {saving ? "Removing..." : "Remove bachelor project"}
         </button>
       ) : null}

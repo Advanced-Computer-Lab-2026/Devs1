@@ -37,10 +37,15 @@
 
 .wallet-table-scroll .group-table {
   display: table;
-  min-width: 44rem;
+  min-width: 62rem;
   margin: 0;
-  table-layout: auto;
+  table-layout: fixed;
 }
+.wallet-table-scroll .group-table th:nth-child(1) { width: 18%; }
+.wallet-table-scroll .group-table th:nth-child(2) { width: 16%; }
+.wallet-table-scroll .group-table th:nth-child(3) { width: 36%; }
+.wallet-table-scroll .group-table th:nth-child(4),
+.wallet-table-scroll .group-table th:nth-child(5) { width: 15%; }
 
 .wallet-table-scroll th {
   white-space: nowrap;

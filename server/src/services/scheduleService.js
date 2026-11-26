@@ -10,6 +10,7 @@ const AdvisorAssignment = require("../models/AdvisorAssignment");
 const AcademicTerm = require("../models/AcademicTerm");
 const BachelorOffering = require("../models/BachelorOffering");
 const { getCurrentActiveAcademicTerm } = require("./academicTermService");
+const { syncSwapRequestDeadlineStatuses, getNormalStudentHolders, deliverPendingSwapEvents } = require("./swapDeadlineService");
 const { getScheduleMandatoryCourseIds } = require("./mandatoryCourseService");
 const {
   notifyStudentOnOpenSwap,
@@ -1165,41 +1166,6 @@ const ensureSwapDeadlineOpen = (term, now = new Date()) => {
   }
 };
 
-const syncSwapRequestDeadlineStatuses = async (term, requester = null) => {
-  const scope = { academicTerm: term._id, ...(requester ? { requester } : {}) };
-  const now = new Date();
-  if (now > new Date(term.wholeScheduleSwapDeadline)) {
-    await WholeScheduleSwapRequest.updateMany(
-      { ...scope, status: "OPEN" },
-      { $set: { status: "EXPIRED", expiredAt: now } },
-      { runValidators: true }
-    );
-    return;
-  }
-
-  const expired = await WholeScheduleSwapRequest.find({ ...scope, status: "EXPIRED", invalidatedAt: { $exists: false } })
-    .sort({ submittedAt: -1, _id: -1 })
-    .select("_id requester")
-    .lean();
-  if (!expired.length) return;
-  const open = await WholeScheduleSwapRequest.find({
-    academicTerm: term._id,
-    status: "OPEN",
-    requester: { $in: expired.map((request) => request.requester) },
-  }).select("requester").lean();
-  const activeRequesters = new Set(open.map((request) => String(request.requester)));
-  for (const request of expired) {
-    const studentId = String(request.requester);
-    if (activeRequesters.has(studentId)) continue;
-    const revived = await WholeScheduleSwapRequest.updateOne(
-      { _id: request._id, status: "EXPIRED", invalidatedAt: { $exists: false } },
-      { $set: { status: "OPEN" }, $unset: { expiredAt: "" } },
-      { runValidators: true }
-    );
-    if (revived.modifiedCount) activeRequesters.add(studentId);
-  }
-};
-
 const getProcessedStandardSwapContext = async (student, term, session) => {
   const schedule = await withSession(
     Schedule.findOne({ student: student._id, academicTerm: term._id }).lean(),
@@ -1292,22 +1258,6 @@ const scheduleEntriesMatchSnapshot = (snapshot, entries) => {
 };
 
 const scheduleOptionLabel = require("./swapOptionLabel");
-
-const getNormalStudentHolders = async (templateIds, academicTerm, excludedStudentIds = []) => {
-  const schedules = await Schedule.find({
-    academicTerm,
-    scheduleType: "STANDARD",
-    status: "PROCESSED",
-    standardScheduleTemplate: { $in: templateIds },
-    student: { $nin: excludedStudentIds },
-  }).select("student").lean();
-  const students = await Student.find({
-    _id: { $in: schedules.map((schedule) => schedule.student) },
-    studentType: "NORMAL",
-    enrollmentStatus: "ACTIVE",
-  }).select("_id").lean();
-  return students.map((candidate) => candidate._id);
-};
 
 const createSwapRequest = async (viewer, data) => {
   const student = await requireNormalStudent(viewer);
@@ -1606,7 +1556,10 @@ const completeSwapRequest = async (viewer, requestId) => {
   } finally {
     await session.endSession();
   }
-  if (deadlineFailure) throw deadlineFailure;
+  if (deadlineFailure) {
+    await syncSwapRequestDeadlineStatuses(currentTerm);
+    throw deadlineFailure;
+  }
 
   // Requirement 117: Student receives notification when a group schedule swap is completed
   if (result) {
@@ -1661,23 +1614,13 @@ const withdrawSwapRequest = async (viewer, requestId) => {
     option.resolutionNote = "Withdrawn when the student withdrew the whole swap request.";
     option.resolvedAt = now;
   });
-  await request.save({ runValidators: true });
-  try {
-    const receiverIds = await getNormalStudentHolders(
-      request.desiredScheduleSnapshots.flatMap((option) => option.compatibleTemplates?.length ? option.compatibleTemplates : [option.template]),
-      term._id,
-      [student._id]
-    );
-    await Promise.all(receiverIds.map((studentObjectId) => notifyStudentOnSwapEvent({
-      studentObjectId,
-      requestId: request._id,
-      type: "SWAP_REQUEST_WITHDRAWN",
-      title: "Schedule Swap Request Withdrawn",
-      message: `A whole-schedule swap request for ${request.desiredScheduleSnapshots.map((option) => scheduleOptionLabel(option.entries, option.groupNumber)).join(" or ")} was withdrawn by its requester.`,
-    })));
-  } catch (notifErr) {
-    console.error("Failed to notify students about withdrawn swap:", notifErr);
-  }
+  const withdrawn = await WholeScheduleSwapRequest.findOneAndUpdate(
+    { _id: request._id, requester: student._id, status: "OPEN" },
+    { $set: { status: "WITHDRAWN", withdrawnAt: now, desiredScheduleSnapshots: request.desiredScheduleSnapshots.toObject() } },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (!withdrawn) throw httpError(409, "This swap request was already completed, withdrawn or expired.");
+  await deliverPendingSwapEvents({ _id: request._id });
   return { requestId: String(request._id), status: request.status, withdrawnAt: request.withdrawnAt };
 };
 
@@ -1837,11 +1780,9 @@ const getMySwapRequests = async (viewer) => {
   if (termIdsToExpire.length) {
     const expiringRequests = requests.filter((request) => request.status === "OPEN" &&
       termIdsToExpire.some((id) => String(id) === String(request.academicTerm)));
-    await WholeScheduleSwapRequest.updateMany(
-      { requester: student._id, academicTerm: { $in: termIdsToExpire }, status: "OPEN" },
-      { $set: { status: "EXPIRED", expiredAt: new Date() } },
-      { runValidators: true }
-    );
+    for (const term of requestedTerms.filter(term => termIdsToExpire.some(id => String(id) === String(term._id)))) {
+      await syncSwapRequestDeadlineStatuses(term, student._id);
+    }
     const savedStates = await WholeScheduleSwapRequest.find({
       _id: { $in: expiringRequests.map((request) => request._id) },
     }).lean();

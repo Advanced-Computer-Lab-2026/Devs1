@@ -1,3 +1,5 @@
+import "./adminFilters.css";
+import TableSearch from "../components/TableSearch";
 import { formatDateDDMMYYYY, formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -138,7 +140,7 @@ export default function SlotChangeRequestsPage() {
   };
 
   return (
-    <main className="advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page slot-requests-page">
+    <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page slot-requests-page">
       <div className="advisor-plans-board">
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="slot-requests-heading">
@@ -148,8 +150,8 @@ export default function SlotChangeRequestsPage() {
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
               </div>
-              <div className="slot-requests-title-row">
-                <h2 id="slot-requests-heading">Slot-Change Requests</h2>
+              <div className="slot-requests-title-row table-search-heading">
+                <h2 id="slot-requests-heading">Slot-Change Requests</h2><TableSearch label="Search slot-change requests" onSubmit={handleSearchSubmit} onClear={handleClearSearch}><input id="slot-requests-search" type="search" aria-label="Search by student ID, name, or course code" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search requests" /></TableSearch>
                 {!loading && !error && (
                   <small className="slot-requests-count">{requests.length} {requests.length === 1 ? "request" : "requests"}</small>
                 )}
@@ -193,7 +195,7 @@ export default function SlotChangeRequestsPage() {
                         <td className="advisor-plans-empty-cell" colSpan={columns.length}>
                           No slot-change requests found matching your query or filters.
                           {!loading && hasActiveFilters && (
-                            <button type="button" className="advisor-plan-action slot-requests-reset" onClick={handleResetAllFilters}>
+                            <button type="button" className="advisor-plan-action slot-requests-reset action-text-button" onClick={handleResetAllFilters}>
                               Reset all filters
                             </button>
                           )}
@@ -258,22 +260,15 @@ export default function SlotChangeRequestsPage() {
 
           <aside id="slot-requests-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="slot-requests-filters-heading" hidden={!filtersOpen}>
             <header className="advisor-plan-block-heading coordinator-filters-heading">
-              <h2 id="slot-requests-filters-heading">Filters</h2>
+              <h2 id="slot-requests-filters-heading">Filters</h2><button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={() => handleResetAllFilters()}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+    </button>
               <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
               </button>
             </header>
             <div className="advisor-plan-block-body coordinator-graduation-filters">
-              <form className="slot-requests-search" onSubmit={handleSearchSubmit}>
-                <label htmlFor="slot-requests-search">
-                  Search by student ID, name, or course code
-                  <input id="slot-requests-search" type="search" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search requests" />
-                </label>
-                <div className="slot-requests-search-actions">
-                  <button type="submit" className="advisor-plan-action">Search</button>
-                  {searchText && <button type="button" className="advisor-plan-action" onClick={handleClearSearch}>Clear search</button>}
-                </div>
-              </form>
+
 
               <fieldset className="slot-requests-status-filters">
                 <legend>Status</legend>
@@ -303,7 +298,7 @@ export default function SlotChangeRequestsPage() {
               </label>
               <div className="coordinator-filter-actions">
                 <small>{requests.length} {requests.length === 1 ? "request" : "requests"}</small>
-                {hasActiveFilters && <button type="button" className="secondary-button" onClick={handleResetAllFilters}>Clear all filters</button>}
+                {hasActiveFilters && <button type="button" className="secondary-button action-text-button" onClick={handleResetAllFilters}>Clear all filters</button>}
               </div>
             </div>
           </aside>

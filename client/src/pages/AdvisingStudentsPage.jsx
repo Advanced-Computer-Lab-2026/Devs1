@@ -1,3 +1,4 @@
+import TableSearch from "../components/TableSearch";
 import { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -139,15 +140,7 @@ export default function AdvisingStudentsPage() {
 
   const filters = (
     <>
-      <label className="coordinator-search">
-        Search students
-        <input
-          type="search"
-          value={searchText}
-          onChange={handleSearchChange}
-          placeholder="Student ID (e.g. 61-10004), full name or GUC email"
-        />
-      </label>
+
 
       <label>
         Advisor
@@ -215,7 +208,7 @@ export default function AdvisingStudentsPage() {
       </label>
 
       <div className="coordinator-filter-actions">
-        <button className="secondary-button" type="button" onClick={clearFilters} disabled={!hasFilters}>
+        <button className="secondary-button action-text-button" type="button" onClick={clearFilters} disabled={!hasFilters}>
           Clear filters
         </button>
       </div>
@@ -356,7 +349,13 @@ export default function AdvisingStudentsPage() {
   ) : null;
 
   return (
-    <AdvisingDirectoryLayout filters={filters} busy={loading} headerLeading={summaryToggle} headerSummary={headerSummary}
+    <AdvisingDirectoryLayout filters={filters} onResetFilters={clearFilters}
+        headerSearch={<TableSearch label="Search students"><input
+          type="search"
+          value={searchText}
+          onChange={handleSearchChange}
+          placeholder="Student ID (e.g. 61-10004), full name or GUC email"
+        /></TableSearch>} busy={loading} headerLeading={summaryToggle} headerSummary={headerSummary}
       headerStudentCount={isCoordinator ? studentCount : null}>
       {!isCoordinator && summaryTiles && (
         <details className="advisor-directory-summary" open>

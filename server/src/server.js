@@ -9,6 +9,7 @@ const cors = require("cors");
 const connectDB = require("./config/database");
 const mountApiRoutes = require("./routes");
 const { startDeadlineReminderJob } = require("./services/advisingDeadlineReminderService");
+const { startSwapDeadlineJob } = require("./services/swapDeadlineService");
 const { startProbationWarningJob } = require("./services/probationWarningService");
 const { receiveStripeWebhook } = require("./controllers/extraHoursStripePaymentController");
 const app = express();
@@ -31,6 +32,7 @@ const startServer = async () => {
   startDeadlineReminderJob();
   // Requirement 118: send a warning after two completed probation semesters.
   startProbationWarningJob();
+  startSwapDeadlineJob();
 
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

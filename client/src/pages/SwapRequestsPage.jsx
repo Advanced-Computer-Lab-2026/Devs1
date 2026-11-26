@@ -121,7 +121,7 @@ export default function SwapRequestsPage() {
         <Link className="primary-button" to="/schedule/swap-groups">New swap request</Link>
       </nav>}
       {message && <div className="admin-panel error-panel"><p className="error-message" role="alert">{message}</p>
-        <button className="secondary-button" type="button" onClick={() => { setLoading(true); setMessage(""); setAttempt((current) => current + 1); }}>Try again</button>
+        <button className="secondary-button action-text-button" type="button" onClick={() => { setLoading(true); setMessage(""); setAttempt((current) => current + 1); }}>Try again</button>
       </div>}
       {!message && <div className="swap-request-columns">
         <SwapRequestTable loading={loading} title="Open requests" headingId="swap-open-requests-heading" requests={openRequests}

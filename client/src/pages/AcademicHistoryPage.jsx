@@ -1,4 +1,5 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
+import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -125,14 +126,14 @@ export default function AcademicHistoryPage() {
     ...completedTerms.map(({ term }) => ({ key: term.id, label: termLabel(term) })),
   ];
 
-  const downloadAction = history ? (
+  const downloadAction = history || loading ? (
     <button
-      className={isStudent ? "page-back-button coordinator-filter-toggle download-button" : "primary-button action-button download-button"}
+      className={isStudent ? "page-back-button coordinator-filter-toggle download-button" : "primary-button action-button download-button action-text-button"}
       aria-label={isStudent ? (downloading ? "Preparing PDF" : "Download as PDF") : undefined}
       title={isStudent ? "Download as PDF" : undefined}
       type="button"
       onClick={handleDownload}
-      disabled={downloading}
+      disabled={loading || downloading}
     >
       {isStudent ? (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
@@ -179,12 +180,20 @@ export default function AcademicHistoryPage() {
       </div>
       {!isStudent && <p className="detail-note">{student.email}</p>}
     </section>
+  ) : loading && isStudent ? (
+    <ContentSkeleton variant="student-academic-summary" label="Loading academic summary...">
+      <section className="admin-panel"><div className="detail-header summary-grid">
+        {["Advisor", "Major", "GPA", "Completed hours", "Current semester"].map(label => <div key={label}>
+          <p className="detail-label">{label}</p><p className="detail-value"><SkeletonLine width="100px" /></p><p className="detail-sub"><SkeletonLine width="120px" /></p>
+        </div>)}
+      </div></section>
+    </ContentSkeleton>
   ) : null;
 
   const content = (
     <>
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <ContentSkeleton variant="table" columns={historyView === "remaining" ? ["Code", "Course", "Hours", "Prerequisites", "Offered in", "Status"] : historyView === "current" ? ["Code", "Course", "Type", "Term", "Hours"] : ["Code", "Course", "Type", "Attempt", "Hours", "Grade"]} refreshing={Boolean(history)} label="Loading academic history..." /> : null}
+      {loading ? <StudentDataSkeleton kind={isStudent && historyView === "previous" && transcriptView === "year" ? "transcript-initial" : "academic-history"} view={historyView} refreshing={Boolean(history)} label="Loading academic history..." /> : null}
 
       {history ? (
         <>
@@ -391,9 +400,9 @@ export default function AcademicHistoryPage() {
           title="Academic History"
           busy={loading}
           headerStudentCount={student && `${student.fullName} · ${student.studentId}`}
-          headerLeading={history && (
+          headerLeading={(history || loading) && (
             <button type="button" className="coordinator-directory-summary-toggle"
-              aria-expanded={summaryOpen} aria-controls="academic-history-summary"
+              disabled={loading} aria-expanded={summaryOpen} aria-controls="academic-history-summary"
               onClick={() => setSummaryOpen((open) => !open)}>
               Summary
               <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -402,14 +411,14 @@ export default function AcademicHistoryPage() {
               </svg>
             </button>
           )}
-          headerSummary={history && (
+          headerSummary={(history || loading) && (
             <div className="coordinator-directory-summary-cards" id="academic-history-summary" aria-hidden={!summaryOpen} inert={!summaryOpen}>
               <div className="coordinator-directory-summary-clip">
                 <div className="coordinator-directory-summary-content">{summary}</div>
               </div>
             </div>
           )}
-          headerAction={history && (
+          headerAction={(history || loading) && (
             <div className="pending-work-header-actions academic-history-header-actions">
               <div className="pending-work-table-controls" role="group" aria-label="Academic history views">
                 <DashboardMenu label="View" options={HISTORY_VIEWS} selected={historyView}

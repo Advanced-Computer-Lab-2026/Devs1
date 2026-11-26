@@ -1,0 +1,20 @@
+/* Opt-in text actions; navigation, tabs and icon-only controls are not selected. */
+:root[data-theme] body button.action-text-button {
+  transition: transform 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+:root[data-theme] body button.action-text-button:not(:disabled):not([aria-disabled="true"]):hover {
+  transform: translateY(-2px);
+  background-color: #066f7a;
+  border-color: #066f7a;
+  color: #fff;
+}
+:root[data-theme] body button.action-text-button:not(:disabled):not([aria-disabled="true"]):hover :where(span, strong, small) {
+  color: inherit;
+}
+:root[data-theme] body button.action-text-button:is(:disabled, [aria-disabled="true"]) {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] body button.action-text-button { transition: none; }
+  :root[data-theme] body button.action-text-button:not(:disabled):not([aria-disabled="true"]):hover { transform: none; }
+}

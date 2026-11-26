@@ -46,6 +46,7 @@ function PlanDetail({ planId }) {
   const [exitExamNote, setExitExamNote] = useState("");
   const [exitExamError, setExitExamError] = useState("");
   const [exitExamSaving, setExitExamSaving] = useState(false);
+  const [pendingExitExamDecision, setPendingExitExamDecision] = useState(null);
   const active = useRef(false);
 
   useEffect(() => {
@@ -75,11 +76,7 @@ function PlanDetail({ planId }) {
       const { data } = await decideCoordinatorGraduationPlan(planId, planStatus, planNote);
       if (!active.current) return;
       operationToast.success({ title: planStatus === "ACCEPTED" ? "Graduation plan accepted" : "Graduation plan rejected", description: data.message });
-      if (data.status === "DRAFT") {
-        navigate(listLocation, { replace: true });
-        return;
-      }
-      setResult({ plan: { ...plan, status: data.status, coordinatorNote: planNote } });
+      navigate(listLocation, { replace: true });
     } catch (error) {
       setDecisionError(getApiErrorMessage(error, "Unable to submit the review."));
     } finally {
@@ -92,6 +89,7 @@ function PlanDetail({ planId }) {
   const submitExitExamDecision = async (status) => {
     const note = exitExamNote.trim();
     if (exitExamSaving || !exitExam || !note) return;
+    setPendingExitExamDecision(status);
     setExitExamSaving(true);
     setExitExamError("");
     try {
@@ -118,8 +116,8 @@ function PlanDetail({ planId }) {
       <textarea id="exit-exam-response-note" value={exitExamNote} onChange={(event) => setExitExamNote(event.target.value)} maxLength={2000} rows={3} placeholder="Explain the exit-exam decision" required />
       {exitExamError ? <p className="feedback feedback-error" role="alert">{exitExamError}</p> : null}
       <div className="coordinator-exit-exam-actions">
-        <button type="button" onClick={() => submitExitExamDecision("REJECTED")} disabled={exitExamSaving || !exitExamNote.trim()}>Reject exit exam</button>
-        <button type="button" onClick={() => submitExitExamDecision("APPROVED")} disabled={exitExamSaving || !exitExamNote.trim()}>Accept exit exam</button>
+        <button className="action-text-button" type="button" onClick={() => submitExitExamDecision("REJECTED")} disabled={exitExamSaving || !exitExamNote.trim()}>{exitExamSaving && pendingExitExamDecision === "REJECTED" ? "Rejecting exit exam..." : "Reject exit exam"}</button>
+        <button className="action-text-button" type="button" onClick={() => submitExitExamDecision("APPROVED")} disabled={exitExamSaving || !exitExamNote.trim()}>{exitExamSaving && pendingExitExamDecision === "APPROVED" ? "Accepting exit exam..." : "Accept exit exam"}</button>
       </div>
     </div>
   ) : null;
@@ -161,7 +159,7 @@ function PlanDetail({ planId }) {
           sidebarFooter={plan?.status === "SUBMITTED" ? (
             <div className="coordinator-review-submit">
               {decisionError ? <p className="feedback feedback-error" role="alert">{decisionError}</p> : null}
-              <button className="coordinator-review-submit-button" data-decision={finalDecision} type="button" onClick={submitReview} disabled={saving || !canSubmit}>{saving ? "Submitting…" : submitLabel}</button>
+              <button className="coordinator-review-submit-button action-text-button" data-decision={finalDecision} type="button" onClick={submitReview} disabled={saving || !canSubmit}>{saving ? "Submitting…" : submitLabel}</button>
             </div>
           ) : null}
         />

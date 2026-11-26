@@ -1,3 +1,5 @@
+import "./adminFilters.css";
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -59,7 +61,7 @@ const scopeKey = (form) =>
 
 function TemplateStateWorkspace({ title, children }) {
   return (
-    <main className="advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page template-workspace">
+    <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page template-workspace">
       <div className="advisor-plans-board">
         <div className="coordinator-plan-list-layout">
           <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="template-editor-heading">
@@ -422,7 +424,7 @@ export default function StandardScheduleFormPage() {
         {loading ? <ContentSkeleton variant="form" fields={4} label="Loading template configuration…" /> : (
           <div className="template-notice is-error" role="alert">
             <p>{pageError}</p>
-            <button type="button" className="template-button" onClick={() => setPageAttempt((value) => value + 1)}>Retry loading template</button>
+            <button type="button" className="template-button action-text-button" onClick={() => setPageAttempt((value) => value + 1)}>Retry loading template</button>
           </div>
         )}
       </TemplateStateWorkspace>
@@ -430,7 +432,7 @@ export default function StandardScheduleFormPage() {
   }
 
   return (
-    <main className="advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page template-workspace">
+    <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page template-workspace">
       <div className="advisor-plans-board">
         <dialog ref={confirmationDialog} className="template-update-dialog template-confirmation" aria-labelledby="template-update-title" aria-describedby="template-update-description"
           onKeyDown={(event) => {
@@ -450,7 +452,7 @@ export default function StandardScheduleFormPage() {
           </p>
           <div className="template-update-actions">
             <button type="button" className="template-button" autoFocus onClick={() => confirmationDialog.current.close()}>Cancel</button>
-            <button type="button" className="template-button is-primary" disabled={submitting} onClick={() => submit(null, true)}>Update schedules</button>
+            <button type="button" className="template-button is-primary action-text-button" disabled={submitting} onClick={() => submit(null, true)}>{submitting ? "Updating schedules..." : "Update schedules"}</button>
           </div>
         </dialog>
 
@@ -580,7 +582,7 @@ export default function StandardScheduleFormPage() {
                             <article key={entry.courseOfferingId} className={`template-course${issue ? " needs-review" : ""}`} aria-label={courseCode} aria-describedby={issue ? issueId : undefined}>
                               <div className="template-course-heading">
                                 <div><strong>{courseCode}</strong><h3>{course.name || entry.courseName}</h3><span>{entry.creditHours} {entry.creditHours === 1 ? "credit hour" : "credit hours"}</span></div>
-                                <button type="button" className="template-button is-remove" aria-label={`Remove ${courseCode}`} onClick={() => setSelectedCourses((current) => current.filter((item) => item.courseOfferingId !== entry.courseOfferingId))}>Remove</button>
+                                <button type="button" className="template-button is-remove action-text-button" aria-label={`Remove ${courseCode}`} onClick={() => setSelectedCourses((current) => current.filter((item) => item.courseOfferingId !== entry.courseOfferingId))}>Remove</button>
                               </div>
                               {issue ? <p id={issueId} className="template-course-issue"><strong>Needs attention.</strong> {issue}</p> : null}
                               {offering ? (
@@ -612,7 +614,7 @@ export default function StandardScheduleFormPage() {
 
                     <section className="template-section template-available" aria-labelledby="template-available-heading" aria-busy={offeringsPending}>
                       <div className="template-section-heading">
-                        <h2 id="template-available-heading">Available courses</h2>
+                        <div className="table-search-heading"><h2 id="template-available-heading">Available courses</h2><TableSearch label="Search available courses"><input type="search" value={courseSearch} onChange={(event) => setCourseSearch(event.target.value)} placeholder="Course code or name" /></TableSearch></div>
                         <span className="template-count">
                           {hasActiveCourseFilters ? `${searchedOfferings.length} / ${visibleOfferings.length}` : visibleOfferings.length}
                         </span>
@@ -623,13 +625,13 @@ export default function StandardScheduleFormPage() {
                           : "Complete the template details above to load eligible offerings."}
                       </p>
                       {offeringsPending ? <p className="template-empty loading-indicator" role="status">Loading eligible offerings…</p> : null}
-                      {offeringError ? <div className="template-notice is-error" role="alert"><p>{offeringError}</p><button type="button" className="template-button" onClick={() => setOfferingAttempt((value) => value + 1)}>Retry offerings</button></div> : null}
+                      {offeringError ? <div className="template-notice is-error" role="alert"><p>{offeringError}</p><button type="button" className="template-button action-text-button" onClick={() => setOfferingAttempt((value) => value + 1)}>Retry offerings</button></div> : null}
                       {!scopeComplete ? <p className="template-empty">Choose a term, major, semester and valid study group to see available courses.</p> : null}
                       {!offeringsPending && scopeComplete && !offeringError && visibleOfferings.length === 0 ? <div className="template-empty"><strong>No eligible offerings</strong><p>No published courses match these template details. Check the cohort or choose another study group.</p></div> : null}
                       {!offeringsPending && visibleOfferings.length > 0 && searchedOfferings.length === 0 ? (
                         <div className="template-empty">
                           <p>{search ? `No courses match “${courseSearch}”.` : "No courses match the active filters."}</p>
-                          <button type="button" className="template-button" onClick={clearCourseFilters}>Clear filters</button>
+                          <button type="button" className="template-button action-text-button" onClick={clearCourseFilters}>Clear filters</button>
                         </div>
                       ) : null}
                       <div className="template-offering-list">
@@ -647,7 +649,7 @@ export default function StandardScheduleFormPage() {
                                 <small>{course.creditHours || 0} {(course.creditHours || 0) === 1 ? "credit hour" : "credit hours"}{selected ? " · Added to schedule" : ""}</small>
                                 {lectureMissing ? <small>No lecture group matches study group {form.groupNumber}.</small> : null}
                               </div>
-                              <button type="button" className="template-button" aria-label={`${selected ? "Remove" : "Add"} ${course.code || "course"} ${selected ? "from" : "to"} schedule`} aria-pressed={selected} disabled={!selected && lectureMissing} onClick={() => toggleOffering(offering)}>{selected ? "Remove" : "Add"}</button>
+                              <button type="button" className="template-button action-text-button" aria-label={`${selected ? "Remove" : "Add"} ${course.code || "course"} ${selected ? "from" : "to"} schedule`} aria-pressed={selected} disabled={!selected && lectureMissing} onClick={() => toggleOffering(offering)}>{selected ? "Remove" : "Add"}</button>
                             </div>
                           );
                         })}
@@ -664,14 +666,16 @@ export default function StandardScheduleFormPage() {
                 </div>
                 <div className="template-save-actions">
                   <button type="button" className="template-button" disabled={submitting} onClick={() => navigate("/coordinator/standard-schedules")}>Cancel</button>
-                  <button type="submit" className="template-button is-primary" aria-describedby="template-save-status" disabled={submitting || loadingOfferings || !offeringsReady || Boolean(saveIssue)}>{submitting ? "Saving template…" : isEditing ? "Save changes" : "Create standard template"}</button>
+                  <button type="submit" className="template-button is-primary action-text-button" aria-describedby="template-save-status" disabled={submitting || loadingOfferings || !offeringsReady || Boolean(saveIssue)}>{submitting ? "Saving template…" : isEditing ? "Save changes" : "Create standard template"}</button>
                 </div>
               </footer>
             </section>
 
             <aside id="template-editor-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="template-editor-filter-heading" hidden={!filtersOpen}>
               <header className="advisor-plan-block-heading coordinator-filters-heading">
-                <h2 id="template-editor-filter-heading">Filters</h2>
+                <h2 id="template-editor-filter-heading">Filters</h2><button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={() => clearCourseFilters()}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+    </button>
                 <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                     <path d="m6 6 12 12M18 6 6 18" />
@@ -679,10 +683,7 @@ export default function StandardScheduleFormPage() {
                 </button>
               </header>
               <div className="advisor-plan-block-body coordinator-graduation-filters">
-                <label>
-                  Search available courses
-                  <input type="search" value={courseSearch} onChange={(event) => setCourseSearch(event.target.value)} placeholder="Course code or name" />
-                </label>
+
                 <label>
                   Selection status
                   <select value={selectionFilter} onChange={(event) => setSelectionFilter(event.target.value)}>
@@ -702,7 +703,7 @@ export default function StandardScheduleFormPage() {
                 </label>
                 {hasActiveCourseFilters ? (
                   <div className="coordinator-filter-actions">
-                    <button type="button" onClick={clearCourseFilters}>Clear filters</button>
+                    <button className="action-text-button" type="button" onClick={clearCourseFilters}>Clear filters</button>
                   </div>
                 ) : null}
               </div>

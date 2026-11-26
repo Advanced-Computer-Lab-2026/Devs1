@@ -556,7 +556,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                             <MandatoryCourseRemovalRequestForm course={course} busy={submittingRemoval} disabled={creatingDraft}
                               onSubmit={handleRemovalRequest} onCancel={() => setRemovalCourseId("")} />
                           ) : (
-                            <button className="secondary-button" type="button"
+                            <button className="secondary-button action-text-button" type="button"
                               aria-label={`Request removal of ${course.code}`}
                               disabled={creatingDraft || submittingRemoval || Boolean(removalCourseId)}
                               onClick={() => { setRemovalFeedback({ text: "", type: "" }); setRemovalCourseId(course.courseId); }}>

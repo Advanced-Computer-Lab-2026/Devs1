@@ -1,3 +1,5 @@
+const mongoose = require("mongoose");
+const { changedDeadlines, notifyTermDeadlineChange, syncSwapRequestDeadlineStatuses } = require("./swapDeadlineService");
 const AcademicTerm = require("../models/AcademicTerm");
 const CourseOffering = require("../models/CourseOffering");
 const StandardScheduleTemplate = require("../models/StandardScheduleTemplate");
@@ -103,9 +105,20 @@ const updateAcademicTerm = async (termId, updateData) => {
     }
   }
 
+  const deadlineChanges = changedDeadlines(current, updateData);
   Object.assign(current, updateData);
   const changed = current.isModified();
-  await current.save();
+  if (deadlineChanges.length) {
+    // The term change and its persistent student notices commit together.
+    await mongoose.connection.transaction(async session => {
+      await current.save({ session });
+      await notifyTermDeadlineChange(current, deadlineChanges, session);
+    });
+    try { await syncSwapRequestDeadlineStatuses(current); }
+    catch (error) { console.error("Swap deadline reconciliation will be retried by the background job:", error.message); }
+  } else {
+    await current.save();
+  }
   if (changed) try {
     const [scheduled, recorded] = await Promise.all([
       Schedule.find({ academicTerm: termId }).distinct("student"),
@@ -114,11 +127,11 @@ const updateAcademicTerm = async (termId, updateData) => {
     const studentIds = [...new Set([...scheduled, ...recorded].map(String))];
     if (studentIds.length) {
       const [students, assignments] = await Promise.all([
-        Student.find({ _id: { $in: studentIds } }).select("user").lean(),
+        Student.find({ _id: { $in: studentIds } }).select("user studentType").lean(),
         AdvisorAssignment.find({ student: { $in: studentIds }, status: "ACTIVE" }).select("advisor").lean(),
       ]);
       const advisors = assignments.length ? await Advisor.find({ _id: { $in: assignments.map((item) => item.advisor) } }).select("user").lean() : [];
-      await notifyAffectedUsers({ recipientUserIds: [...students.map((student) => student.user), ...advisors.map((advisor) => advisor.user)],
+      await notifyAffectedUsers({ recipientUserIds: [...students.filter(student => !deadlineChanges.length || student.studentType !== "NORMAL").map((student) => student.user), ...advisors.map((advisor) => advisor.user)],
         type: "LINKED_ACADEMIC_TERM_UPDATED", title: "Academic term updated",
         message: `Dates or details for ${current.season} ${current.academicYear} were updated.`,
         relatedEntity: { entityType: "AcademicTerm", entityId: current._id } });

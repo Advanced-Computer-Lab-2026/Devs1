@@ -83,7 +83,8 @@ try {
   await page.getByLabel('Category / Type').selectOption('Schedules');
   assert.equal(await cards.count(), 1);
   await page.getByLabel('Category / Type').selectOption('ALL');
-  await page.getByLabel('Search notifications').fill('no such text');
+  await page.getByRole('button', { name: 'Search notifications', exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search notifications', exact: true }).fill('no such text');
   await page.getByText('No notifications match your current filters.').waitFor();
   assert.equal(await cards.count(), 0);
   await page.getByRole('button', { name: 'Clear filters' }).first().click();

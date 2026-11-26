@@ -7,7 +7,7 @@ import { getMyNotifications } from "../api/notificationApi";
 import "./advisingStudentHome.css";
 import "./standardStudentHome.css";
 
-export default function DashboardNotifications({ initials, onLogout, loggingOut, className = "admin-dashboard-notices" }) {
+export default function DashboardNotifications({ initials, onLogout, loggingOut, className = "admin-dashboard-notices", skeletonCards = 3 }) {
   const headingId = useId();
   const [notifications, setNotifications] = useState(null);
   const [notificationsError, setNotificationsError] = useState("");
@@ -50,7 +50,7 @@ export default function DashboardNotifications({ initials, onLogout, loggingOut,
           </details>
         </div>
       </header>
-      {!notifications && (notificationsError ? <p className="student-home-message" role="alert">{notificationsError}</p> : <ContentSkeleton variant="notifications" cards={3} label="Loading notifications..." />)}
+      {!notifications && (notificationsError ? <p className="student-home-message" role="alert">{notificationsError}</p> : <ContentSkeleton variant="notifications" cards={skeletonCards} label="Loading notifications..." />)}
       {notifications?.length === 0 && <p className="student-home-message">You have no notifications.</p>}
       {notifications?.length > 0 && (
         <div className="standard-student-notification-overview">
