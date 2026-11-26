@@ -1,6 +1,6 @@
 import ContentSkeleton, { SkeletonCourseItems, SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
@@ -125,6 +125,7 @@ export default function SchedulePage() {
 
 function ScheduleView() {
   const { studentId } = useParams();
+  const location = useLocation();
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
   const [studentType, setStudentType] = useState(user?.studentType || null);
@@ -197,7 +198,10 @@ function ScheduleView() {
   }, [swapDeadline, swapClock, swapDeadlinePassed]);
 
   // Determine the back-navigation destination based on the viewer's role.
-  const backTo = isStudent
+  const fromPendingWork = isCoordinator && typeof location.state?.pendingWorkSearch === "string";
+  const backTo = fromPendingWork
+    ? `/coordinator/pending-work${location.state.pendingWorkSearch}`
+    : isStudent
     ? "/home"
     : isAdvisor
       ? "/advising/students"
@@ -207,7 +211,9 @@ function ScheduleView() {
           ? "/admin/students"
           : "/home";
 
-  const backLabel = isStudent
+  const backLabel = fromPendingWork
+    ? "Pending Work"
+    : isStudent
     ? "Home"
     : isAdvisor
       ? "Advising students"
