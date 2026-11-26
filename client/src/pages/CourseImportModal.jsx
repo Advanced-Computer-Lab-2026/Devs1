@@ -50,6 +50,7 @@ const importErrorDescription = (data, fallback) => {
 function CourseImportModal({ isOpen, onClose, onImported }) {
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [copying, setCopying] = useState(false);
   const [outcome, setOutcome] = useState(null);
   const [showFileError, setShowFileError] = useState(false);
   const fileInputRef = useRef(null);
@@ -112,8 +113,11 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
       setBusy(true);
       const response = await importCourses(await readFile(file), { dryRun: false });
       setOutcome({ dryRun: false, ...response.data });
-      operationToast.success({ key: "course-csv-import", title: "Courses imported", description: response.data.message });
-      onImported?.();
+      if (!(response.data.result?.errors || []).length) {
+        operationToast.success({ key: "course-csv-import", title: "Courses imported", description: response.data.message });
+        onImported?.();
+        handleClose();
+      }
     } catch (err) {
       if (err.response?.data?.result) setOutcome({ dryRun: true, ...err.response.data });
       operationToast.error({ key: "course-csv-import", title: "Import failed", description: importErrorDescription(err.response?.data, "The import failed. Please try again.") });
@@ -208,27 +212,31 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
         <div className="modal-footer">
             <button
               type="button"
-              className="import-sample-btn"
+              className="import-sample-btn action-text-button"
+              disabled={copying}
               onClick={async () => {
+                setCopying(true);
                 try {
                   if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
                   await navigator.clipboard.writeText(SAMPLE_CSV);
                   operationToast.success({ key: "copy-course-csv", title: "Sample CSV copied", description: "Sample CSV copied to the clipboard." });
                 } catch {
                   operationToast.error({ key: "copy-course-csv", title: "Could not copy sample CSV", description: "Allow clipboard access and try again." });
+                } finally {
+                  setCopying(false);
                 }
               }}
             >
-              Copy a sample header row
+              {copying ? "Copying..." : "Copy a sample header row"}
             </button>
           <button
             type="button"
-            className="primary-button"
+            className="primary-button action-text-button"
             onClick={handleConfirm}
             disabled={busy || outcome?.dryRun === false}
             aria-disabled={busy || blocked || !fileName || !outcome?.dryRun}
           >
-            {busy ? "Working…" : outcome?.dryRun === false ? "Imported" : "Import now"}
+            {busy ? (outcome?.dryRun ? "Importing..." : "Validating...") : outcome?.dryRun === false ? "Imported" : "Import now"}
           </button>
         </div>
       </div>

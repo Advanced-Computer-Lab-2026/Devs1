@@ -1,0 +1,31 @@
+/* Shared × controls only. Search magnifiers and native search clears are excluded. */
+:root[data-theme] body button:not(.table-search-toggle):not(.table-search-action):is(
+  .profile-dialog-close, .coordinator-filter-close, .term-edit-close,
+  .close-icon-btn, .advising-course-slots-dialog-close, .graduation-course-remove,
+  .financial-adjustment-close, .removal-detail-close, .graduation-plan-preview-close,
+  .slot-change-details-close, .schedule-details-clear, .remove-chip-btn, .remove-pref-btn,
+  [aria-label="Close advisory policy"], [aria-label="Close modal"], [aria-label="Close"]:has(svg)
+) {
+  color: #8a949e;
+}
+
+:root[data-theme] body button:not(.table-search-toggle):not(.table-search-action):is(
+  .profile-dialog-close, .coordinator-filter-close, .term-edit-close,
+  .close-icon-btn, .advising-course-slots-dialog-close, .graduation-course-remove,
+  .financial-adjustment-close, .removal-detail-close, .graduation-plan-preview-close,
+  .slot-change-details-close, .schedule-details-clear, .remove-chip-btn, .remove-pref-btn,
+  [aria-label="Close advisory policy"], [aria-label="Close modal"], [aria-label="Close"]:has(svg)
+):not(:disabled):hover {
+  color: #c62828;
+  background-color: transparent;
+}
+
+:root[data-theme] body button:not(.table-search-toggle):not(.table-search-action):is(
+  .profile-dialog-close, .coordinator-filter-close, .term-edit-close,
+  .close-icon-btn, .advising-course-slots-dialog-close, .graduation-course-remove,
+  .financial-adjustment-close, .removal-detail-close, .graduation-plan-preview-close,
+  .slot-change-details-close, .schedule-details-clear, .remove-chip-btn, .remove-pref-btn,
+  [aria-label="Close advisory policy"], [aria-label="Close modal"], [aria-label="Close"]:has(svg)
+):disabled:hover {
+  color: #8a949e;
+}

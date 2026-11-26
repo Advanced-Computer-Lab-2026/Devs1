@@ -72,6 +72,13 @@ const { generateScheduleActivitiesCsv } = require("../../src/services/scheduleAc
     assert.equal((await get("/api/schedule-activities?studentId=61-99999")).body.count, 0);
     const local = (await get("/api/coordinator/students/61-00001/schedule-history?occurredFrom=2026-11-16&occurredTo=2026-11-16")).body;
     assert.equal(local.count, 13);
+    const localPath = "/api/coordinator/students/61-00001/schedule-history";
+    assert.equal((await get(`${localPath}?search=61-00001`)).body.count, 0, "Local search must not match student ID");
+    assert((await get(`${localPath}?search=Sara`)).body.count > 0, "Local staff name search");
+    assert((await get(`${localPath}?search=advisor%40guc.edu.eg`)).body.count > 0, "Local staff email search");
+    assert.equal((await get(`${localPath}?search=.*`)).body.count, 0, "Search is literal, not a regex");
+    assert.equal((await get(`${localPath}?occurredFrom=2026-11-18&occurredTo=2026-11-16`)).status, 400);
+
     assert(local.entries.every(row => row.studentId === "61-00001"));
     console.log("PASS student/staff name/email search, combined filters, inclusive UTC boundaries, empty and local scoped history");
     for (const query of ["action=INVALID", "from=2026-02-31", "from=2026-11-18&to=2026-11-16", "search=%00", "search=" + "x".repeat(161), "unknown=yes", "studentId[$ne]=x"]) {

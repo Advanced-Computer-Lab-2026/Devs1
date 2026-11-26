@@ -68,6 +68,7 @@ function RequestDetails({ requestId, onClose, onDecided }) {
       setDecided(true);
       setReload((value) => value + 1);
       onDecided();
+      onClose();
     } catch (error) {
       setFeedback({ text: getSlotChangeErrorMessage(error, "Unable to save the decision."), type: "error" });
       // Seats, the schedule or the request changed meanwhile; show the saved state.

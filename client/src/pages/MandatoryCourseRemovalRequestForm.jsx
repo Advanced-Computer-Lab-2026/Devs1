@@ -54,7 +54,7 @@ export default function MandatoryCourseRemovalRequestForm({ course, busy, disabl
         disabled={busy || disabled}
       />
       <div className="removal-request-actions">
-        <button className="primary-button" type="submit" disabled={busy || disabled || !reasonType || !reason.trim()}>
+        <button className="primary-button action-text-button" type="submit" disabled={busy || disabled || !reasonType || !reason.trim()}>
           {busy ? "Sending request..." : "Send request"}
         </button>
         <button className="secondary-button" type="button" onClick={onCancel} disabled={busy || disabled}>Cancel</button>

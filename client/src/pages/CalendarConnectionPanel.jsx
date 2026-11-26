@@ -102,13 +102,13 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
               <span className="loading-indicator" role="status">{busy === "open" ? "Opening…" : "Connecting…"}</span>
             ) : <><GoogleLogo />{status.status === "CONNECTED" ? "Open Google Calendar" : status.status === "DISCONNECTED" ? "Connect Google Calendar" : "Reconnect Google Calendar"}</>}
           </button>
-          {status.status === "CONNECTED" && <button type="button" className="secondary-button" disabled={busy || !status.configured || !canSynchronize} aria-describedby={!canSynchronize ? "calendar-schedule-status-hint" : undefined} onClick={() => run("sync")}>{busy === "sync" ? <span className="loading-indicator" role="status">Synchronizing…</span> : "Synchronize processed schedule"}</button>}
-          {status.status !== "DISCONNECTED" && <button type="button" className="secondary-button" disabled={busy} onClick={() => run("disconnect")}>{busy === "disconnect" ? <span className="loading-indicator" role="status">Disconnecting…</span> : "Disconnect Google Calendar"}</button>}
+          {status.status === "CONNECTED" && <button type="button" className="secondary-button action-text-button" disabled={busy || !status.configured || !canSynchronize} aria-describedby={!canSynchronize ? "calendar-schedule-status-hint" : undefined} onClick={() => run("sync")}>{busy === "sync" ? <span className="loading-indicator" role="status">Synchronizing…</span> : "Synchronize processed schedule"}</button>}
+          {status.status !== "DISCONNECTED" && <button type="button" className="secondary-button action-text-button" disabled={busy} onClick={() => run("disconnect")}>{busy === "disconnect" ? <span className="loading-indicator" role="status">Disconnecting…</span> : "Disconnect Google Calendar"}</button>}
         </div>
         {!canSynchronize && <p id="calendar-schedule-status-hint">Your schedule must be processed before you can connect or synchronize it with Google Calendar.</p>}
         {status.status !== "DISCONNECTED" && <p className="calendar-disconnect-description">Disconnecting removes the app-created GUC schedule calendar and revokes this app's Google access.</p>}
       </>}
-      {error && <button type="button" className="secondary-button" disabled={busy || loadingStatus} onClick={() => { setLoadingStatus(true); setReload((value) => value + 1); }}>Refresh calendar connection</button>}
+      {error && <button type="button" className="secondary-button action-text-button" disabled={busy || loadingStatus} onClick={() => { setLoadingStatus(true); setReload((value) => value + 1); }}>Refresh calendar connection</button>}
     </section>
   );
 }

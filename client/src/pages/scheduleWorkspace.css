@@ -49,6 +49,10 @@
 .schedule-workspace .schedule-page-content { flex-direction: column; gap: 20px; padding: 16px; overflow: auto; overscroll-behavior: contain; }
 .schedule-page-content > * { flex: none; }
 .schedule-page-tags { min-width: 0; grid-column: 2; grid-row: 1; justify-content: flex-end; padding: 0; }
+@media (max-width: 360px) {
+  .schedule-page-tags { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .schedule-page-tags > li { justify-self: start; }
+}
 .schedule-page-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .schedule-page-grid.has-controls { grid-template-columns: minmax(0, 2.5fr) minmax(280px, 1fr); align-items: start; }
 .schedule-timetable-panel { min-width: 0; }
@@ -79,7 +83,7 @@ button.schedule-course-card:hover { background: var(--ui-accent-soft); }
 .schedule-course-card > span { font-size: .85rem; }
 .schedule-course-card > small { font-size: .75rem; color: var(--ui-muted); }
 .schedule-controls { display: grid; min-width: 0; gap: 16px; }
-.schedule-page-grid:not(.has-controls) > .schedule-controls { display: none; }
+.schedule-page-grid:not(.has-controls):not(.has-student-controls) > .schedule-controls { display: none; }
 .schedule-workspace .schedule-controls > .admin-panel { margin: 0; padding: 16px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel); box-shadow: none; }
 .schedule-workspace .schedule-controls .panel-title { font-size: 1.15rem; }
 .schedule-workspace .schedule-controls .panel-header { flex-wrap: wrap; }

@@ -75,6 +75,10 @@ export default function DuplicateOfferingsModal({
         title: hasConflicts ? "Offerings copied with conflicts" : "Offerings copied",
         description: response.data.message,
       });
+      if (!hasConflicts) {
+        onDuplicated?.({ targetTermId, result: response.data });
+        onClose();
+      }
     } catch (err) {
       setError(
         getCourseOfferingErrorMessage(

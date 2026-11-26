@@ -373,6 +373,8 @@ function ScheduleView() {
   const canRequestSlotChange = isStudent && !studentId && studentType === "ADVISING" &&
     schedule.type === "ADVISING" && schedule.status === "READY_FOR_STUDENT_REVIEW";
   const typeLabel = SCHEDULE_TYPE_LABELS[schedule.type] || schedule.type;
+  const hasBachelorProject = schedule.courses?.some((course) => course.kind === "BACHELOR_PROJECT");
+  const showSwapCreation = schedule.status === "PROCESSED" && !hasBachelorProject;
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
     : schedule.studentName;
@@ -394,20 +396,20 @@ function ScheduleView() {
           studentId={studentId}
         />
       ) : <p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
-      detailsFooter={isStudent && studentType === "NORMAL" && schedule.status === "PROCESSED" &&
-        !schedule.courses?.some((course) => course.kind === "BACHELOR_PROJECT") ? (
+      detailsFooter={isStudent && studentType === "NORMAL" ? (
         <div className="schedule-swap-footer no-print">
           <nav className="schedule-swap-actions" aria-label="Schedule swap actions">
-            {swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
+            {!hasBachelorProject && (showSwapCreation && swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
               <Link className="primary-button" to="/schedule/swap-groups">New swap request</Link>
             ) : (
               <button className="primary-button" type="button" disabled>New swap request</button>
-            )}
+            ))}
             <Link className="secondary-button" to="/schedule/swap-requests">View swap requests</Link>
           </nav>
-          {swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
+          {!hasBachelorProject && !showSwapCreation && <p className="swap-deadline-message" role="status">Your schedule must be processed before you can submit a swap request.</p>}
+          {showSwapCreation && (swapDeadlinePassed ? <p className="swap-deadline-message" role="status">The academic term’s schedule swap deadline has passed. You can no longer submit a swap request.</p>
             : swapDeadlineError ? <p className="swap-deadline-message" role="alert">{swapDeadlineError} Please try again later.</p>
-              : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null}
+              : !swapDeadline ? <p role="status">Checking the swap deadline...</p> : null)}
         </div>
       ) : null}
       tags={
@@ -432,11 +434,11 @@ function ScheduleView() {
             ) : null}
             {canExport ? (
               <>
-                <button className="page-back-button schedule-export-button" type="button" onClick={() => window.print()}>
+                <button className="page-back-button schedule-export-button action-text-button" type="button" onClick={() => window.print()}>
                   Print
                 </button>
                 <button
-                  className="page-back-button schedule-export-button is-primary"
+                  className="page-back-button schedule-export-button is-primary action-text-button"
                   type="button"
                   onClick={handleDownload}
                   disabled={downloading}
@@ -450,7 +452,7 @@ function ScheduleView() {
       }
     >
 
-      <div className={`schedule-page-grid${canRequestSlotChange || (Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
+      <div className={`schedule-page-grid${canRequestSlotChange ? " has-student-controls" : (Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
         <section className="schedule-timetable-panel" aria-label="Weekly schedule">
           {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
             <p className="student-home-message" role="status">{schedule.message || "No classes scheduled for this academic term."}</p>

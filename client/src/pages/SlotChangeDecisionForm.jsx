@@ -84,7 +84,7 @@ export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDe
           {loaded?.error ? (
             <div role="alert" className="feedback feedback-error">
               {loaded.error}{" "}
-              <button type="button" className="secondary-button" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
+              <button type="button" className="secondary-button action-text-button" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
             </div>
           ) : null}
           {loaded?.result && !alternatives.length ? (
@@ -126,7 +126,7 @@ export default function SlotChangeDecisionForm({ request, busy, refreshKey, onDe
       </span>
 
       <div className="slot-change-request-actions">
-        <button className="primary-button" type="submit" disabled={!canSubmit}>
+        <button className="primary-button action-text-button" type="submit" disabled={!canSubmit}>
           {busy ? "Saving decision..."
             : decision === "APPROVED" ? (chosen ? `Approve · move to group ${chosen.groupNumber}` : "Choose a replacement group")
               : decision === "REJECTED" ? "Reject request" : "Choose a decision"}

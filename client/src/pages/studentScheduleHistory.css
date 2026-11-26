@@ -1,0 +1,52 @@
+.student-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.student-history-heading .panel-title { margin: 0; }
+.student-history-controls { margin-bottom: 16px; }
+.student-history-controls > summary { width: fit-content; cursor: pointer; }
+.student-history-controls[open] > summary { margin-bottom: 12px; }
+.student-history-controls .table-local-filter-toolbar { display: block; }
+.student-history-controls .coordinator-graduation-filters { margin-top: 12px; }
+/* Local history fits the student-details panel; global history retains its layout. */
+:root .student-schedule-history { min-width: 0; }
+:root .student-schedule-history > .coordinator-table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+:root .student-schedule-history .schedule-history-table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+:root .student-schedule-history .schedule-history-table :is(th, td) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root .student-schedule-history .schedule-history-table :is(span, .status-badge) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.student-history-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; margin-bottom: 16px; }
+.student-history-toolbar > .student-history-controls { grid-area: 1 / 1; min-width: 0; margin-bottom: 0; }
+:root .student-history-toolbar > .student-history-export,
+:root .student-history-toolbar .student-history-controls > summary {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  margin: 0;
+  padding: 10px 16px;
+  font: 600 13px/1.2 "DM Sans", system-ui, sans-serif;
+}
+:root .student-history-toolbar > .student-history-export { grid-area: 1 / 1; justify-self: end; align-self: start; z-index: 1; }
+:root .student-history-toolbar .student-history-controls > summary { max-width: calc(100% - 125px); }
+.student-history-toolbar .student-history-controls[open] > form { margin-top: 12px; }

@@ -28,10 +28,12 @@ function FieldGrid({ fields }) {
 
 // Content-only placeholders: keep page navigation, dialog shells and actions real.
 // Refreshes retain the mounted content and use compact inline progress instead.
-export default function ContentSkeleton({ label, variant = "details", columns = [], rows = 5, fields = 6, cards = 3, refreshing = false, student = false, tableClassName, tableWrapClassName }) {
+export default function ContentSkeleton({ label, variant = "details", columns = [], rows = 5, fields = 6, cards = 3, refreshing = false, student = false, tableClassName, tableWrapClassName, children }) {
   if (refreshing) return <span className="skeleton-refresh" role="status" aria-label={label}><SkeletonLine width="96px" /></span>;
   let content;
-  if (variant === "table" || variant === "dashboard") {
+  if (children) {
+    content = children;
+  } else if (variant === "table" || variant === "dashboard") {
     content = <>{variant === "dashboard" && <FieldGrid fields={4} />}<div className={tableWrapClassName || "skeleton-table-scroll"}><table className={tableClassName || "skeleton-table"}>
       {!tableClassName && <colgroup>{columns.map((_, index) => <col key={index} style={{ width: `${100 / columns.length}%` }} />)}</colgroup>}
       <thead><tr>{columns.map((column, index) => <th scope="col" key={index}>{column}</th>)}</tr></thead>
@@ -40,11 +42,11 @@ export default function ContentSkeleton({ label, variant = "details", columns = 
   } else if (variant === "timetable") {
     content = <StudentWeeklyTimetable activities={[]} loading showEndTimes />;
   } else if (variant === "profile") {
-    content = <>{[3, ...(student ? [8] : [])].map((count, index) => <section key={index} className="admin-panel profile-panel">
+    content = <>{[["Full name", "GUC email", "Role"], ...(student ? [["Student ID", "Student type", "Major", "Current semester", "Academic standing", "Assigned advisor", "Advisor email", "Schedule status"]] : [])].map((labels, index) => <section key={index} className="admin-panel profile-panel">
       <h2 className="panel-title">{index ? "Student details" : "Account details"}</h2>
-      <div className="profile-grid">{Array.from({ length: count }, (_, field) => <div className="profile-field" key={field}>
-        <SkeletonLine width="42%" className="skeleton-caption-line" /><SkeletonLine width={field % 2 ? "85%" : "66%"} />
-      </div>)}</div>
+      <dl className="profile-grid">{labels.map((label, field) => <div className="profile-field" key={label}>
+        <dt>{label}</dt><dd><SkeletonLine width={field % 2 ? "85%" : "66%"} /></dd>
+      </div>)}</dl>
     </section>)}</>;
   } else if (variant === "chart") {
     content = <div className="skeleton-chart">{[58, 82, 40].map((height) => <div key={height}><SkeletonLine width="65%" /><span className="skeleton-block" style={{ height: `${height}%` }} /></div>)}</div>;
@@ -52,10 +54,10 @@ export default function ContentSkeleton({ label, variant = "details", columns = 
     content = <section className="notifications-list">{Array.from({ length: cards }, (_, index) => <article className="notification-card" key={index}>
       <span className="notification-marker skeleton-block" />
       <div className="notification-content">
-        <div className="notification-heading"><SkeletonLine width="40%" className="skeleton-heading-line" /><SkeletonLine width="100px" /></div>
+        <div className="notification-heading"><div className="notification-title-group"><SkeletonLine width="200px" className="skeleton-heading-line" /><span className="notification-category"><SkeletonLine width="70px" /></span></div><SkeletonLine width="100px" /></div>
         <SkeletonLine width="85%" /><SkeletonLine width="65%" className="skeleton-caption-line" />
       </div>
-      <SkeletonLine width="96px" />
+      <div className="notification-actions"><SkeletonLine width="120px" /><SkeletonLine width="96px" /></div>
     </article>)}</section>;
   } else if (["cards", "notifications", "timeline", "courses"].includes(variant)) {
     content = <div className={`skeleton-cards skeleton-cards-${variant}`}>{Array.from({ length: cards }, (_, index) => <div className="skeleton-card" key={index}>

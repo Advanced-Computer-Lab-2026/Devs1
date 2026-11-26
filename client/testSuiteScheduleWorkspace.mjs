@@ -194,7 +194,9 @@ try {
   deadlineMode='open';
   await page.goto(url);
   await page.getByRole('heading',{name:'Registered courses',exact:true}).waitFor();
-  assert.equal(await page.locator('.schedule-swap-footer').count(),0,'Bachelor-project schedules must not offer whole-schedule swaps');
+  assert.equal(await page.getByRole('link',{name:'New swap request',exact:true}).count(),0,'Bachelor-project schedules must not offer new whole-schedule swaps');
+  assert.equal(await page.getByRole('button',{name:'New swap request',exact:true}).count(),0);
+  assert.equal(await page.getByRole('link',{name:'View swap requests',exact:true}).getAttribute('href'),'/schedule/swap-requests');
   console.log('PASS bachelor-project swap restriction survives the UI merge');
   assert.deepEqual(errors,[]);
   console.log('PASS PDF download, print controls and no browser runtime errors');

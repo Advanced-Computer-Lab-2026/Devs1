@@ -1,3 +1,5 @@
+import "./adminFilters.css";
+import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -80,28 +82,20 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
   };
 
   return (
-    <main className="advisor-plans-workspace coordinator-plan-list-page coordinator-removal-page">
+    <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-plan-list-page coordinator-removal-page">
       <div className="advisor-plans-board">
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <aside id="coordinator-removal-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="removal-filters-heading" hidden={!filtersOpen}>
             <header className="advisor-plan-block-heading coordinator-filters-heading">
-              <h2 id="removal-filters-heading">Filters</h2>
+              <h2 id="removal-filters-heading">Filters</h2><button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={() => setFilters(initialFilters)}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
+    </button>
               <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
               </button>
             </header>
             <div className="advisor-plan-block-body coordinator-graduation-filters">
-              <label className="coordinator-search">
-                Search
-                <input
-                  name="search"
-                  type="search"
-                  value={filters.search}
-                  onChange={updateFilter}
-                  placeholder="Student ID, course code, Advisor name or GUC email"
-                  maxLength={100}
-                />
-              </label>
+
               <label>
                 Advisor
                 <select name="advisor" value={filters.advisor} onChange={updateFilter}>
@@ -128,7 +122,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                   onChange={updateFilter} />
               </label>
               <div className="coordinator-filter-actions">
-                <button className="secondary-button" type="button" onClick={() => setFilters(initialFilters)}>Clear filters</button>
+                <button className="secondary-button action-text-button" type="button" onClick={() => setFilters(initialFilters)}>Clear filters</button>
               </div>
             </div>
           </aside>
@@ -139,8 +133,15 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
               </div>
-              <div className="coordinator-removal-heading-fill">
-                <h1 id="removal-requests-heading">Mandatory-course removal requests.</h1>
+              <div className="coordinator-removal-heading-fill table-search-heading">
+                <h1 id="removal-requests-heading">Mandatory-course removal requests.</h1><TableSearch label="Search removal requests"><input
+                  name="search"
+                  type="search"
+                  value={filters.search}
+                  onChange={updateFilter}
+                  placeholder="Student ID, course code, Advisor name or GUC email"
+                  maxLength={100}
+                /></TableSearch>
                 <p className="admin-hint coordinator-removal-count">{loading ? "Loading…" : `${requests.length} of ${total} requests`}</p>
               </div>
               {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">

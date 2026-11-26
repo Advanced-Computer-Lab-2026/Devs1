@@ -1,3 +1,5 @@
+import TableSearch from "../components/TableSearch";
+import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useState, useEffect, useMemo, useRef } from "react";
 import PageNavigationBar from "../components/PageNavigationBar";
@@ -130,19 +132,19 @@ function ErrorModal({ isOpen, title, errors, onClose }) {
 }
 
 // Confirmation Dialog Modal
-function ConfirmModal({ isOpen, title, description, details, confirmLabel, onConfirm, onCancel }) {
+function ConfirmModal({ isOpen, title, description, details, confirmLabel, onConfirm, onCancel, busy = false }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === "Escape" && isOpen) onCancel();
+      if (e.key === "Escape" && isOpen && !busy) onCancel();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onCancel]);
+  }, [isOpen, onCancel, busy]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
+    <div className="modal-overlay" onClick={busy ? undefined : onCancel} role="alertdialog" aria-modal="true">
       <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header-row">
           <div className="modal-icon-badge" aria-hidden="true">!</div>
@@ -159,11 +161,11 @@ function ConfirmModal({ isOpen, title, description, details, confirmLabel, onCon
           </ul>
         )}
         <div className="modal-footer">
-          <button type="button" className="secondary-button" onClick={onCancel} autoFocus>
+          <button type="button" className="secondary-button" onClick={onCancel} disabled={busy} autoFocus>
             Cancel
           </button>
-          <button type="button" className="primary-button modal-close-btn" onClick={onConfirm}>
-            {confirmLabel}
+          <button type="button" className="primary-button modal-close-btn action-text-button" onClick={onConfirm} disabled={busy}>
+            {busy ? "Deleting..." : confirmLabel}
           </button>
         </div>
       </div>
@@ -729,7 +731,7 @@ function CourseFormModal({
           <button type="button" className="secondary-button" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
-          <button type="submit" className="primary-button save-course-btn" disabled={submitting}
+          <button type="submit" className="primary-button save-course-btn action-text-button" disabled={submitting}
             aria-disabled={submitting || !form.code.trim() || !form.name.trim() || !form.faculty.trim() || !form.majors.length || !form.offeringSeasons.length || !form.recommendedSemester}>
             {submitting ? "Saving Course..." : isEditing ? "Update Course" : "Add to Catalogue"}
           </button>
@@ -751,9 +753,6 @@ export default function CourseCataloguePage() {
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searchInputRef = useRef(null);
-  const searchToggleRef = useRef(null);
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [majorFilter, setMajorFilter] = useState("ALL");
   const [semesterFilter, setSemesterFilter] = useState("ALL");
@@ -772,6 +771,7 @@ export default function CourseCataloguePage() {
     errors: [],
   });
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchCourses = async () => {
     setLoading(true);
@@ -961,8 +961,9 @@ export default function CourseCataloguePage() {
   };
 
   const handleDelete = async () => {
+    if (deleting || !deleteConfirmation) return;
     const { courseId, courseCode } = deleteConfirmation;
-    setDeleteConfirmation(null);
+    setDeleting(true);
     try {
       await deleteCourse(courseId);
       operationToast.success({ title: "Course deleted", description: `Course ${courseCode} deleted successfully.` });
@@ -975,6 +976,9 @@ export default function CourseCataloguePage() {
         title: "Unable to Delete Course",
         errors: [errorMessage],
       });
+    } finally {
+      setDeleting(false);
+      setDeleteConfirmation(null);
     }
   };
 
@@ -1019,6 +1023,7 @@ export default function CourseCataloguePage() {
         title="Delete course?"
         description={`Are you sure you want to delete course ${deleteConfirmation?.courseCode || "this course"}? This action cannot be undone.`}
         confirmLabel="Delete"
+        busy={deleting}
         details={[]}
         onConfirm={handleDelete}
         onCancel={() => {
@@ -1056,36 +1061,10 @@ export default function CourseCataloguePage() {
   );
 
   const catalogueSearch = (
-    <div className={`catalogue-header-search${searchOpen ? " is-open" : ""}`}>
-      <div className="catalogue-header-search-field" inert={!searchOpen}>
-        <input
-          ref={searchInputRef}
-          id="catalogue-header-search"
-          type="search"
-          aria-label="Search courses by code or title"
-          placeholder="Search course code or title…"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              setSearchOpen(false);
-              searchToggleRef.current?.focus();
-            }
-          }}
-        />
-      </div>
-      <button ref={searchToggleRef} type="button" className="catalogue-search-toggle"
-        aria-label={searchOpen ? "Close course search" : "Search courses"}
-        title={searchOpen ? "Close course search" : "Search courses"}
-        aria-expanded={searchOpen} aria-controls="catalogue-header-search"
-        data-active={Boolean(searchQuery.trim())}
-        onClick={() => {
-          setSearchOpen(!searchOpen);
-          if (!searchOpen) window.requestAnimationFrame(() => searchInputRef.current?.focus());
-        }}>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-      </button>
-    </div>
+    <TableSearch label="Search courses">
+      <input type="search" aria-label="Search courses by code or title" placeholder="Search course code or title…"
+        value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+    </TableSearch>
   );
 
   const filters = (
@@ -1144,7 +1123,7 @@ export default function CourseCataloguePage() {
           onResetFilters={() => { setTypeFilter("ALL"); setMajorFilter("ALL"); setSemesterFilter("ALL"); }}
           filterAdjacentAction={
             <>
-              <button type="button" className="page-back-button standard-template-create" aria-label="Import CSV"
+              <button type="button" className="page-back-button standard-template-create action-text-button" aria-label="Import CSV"
                 title="Import CSV" onClick={() => setImportModalOpen(true)} disabled={modalOpen || importModalOpen}>
                 <span className="standard-template-create-label">Import CSV</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -1256,7 +1235,7 @@ export default function CourseCataloguePage() {
         </div>
 
         {loading ? (
-          <ContentSkeleton variant="courses" cards={6} label="Loading course catalogue..." />
+          <StudentDataSkeleton kind="catalogue" label="Loading course catalogue..." />
         ) : filteredCourses.length === 0 ? (
           <div className="empty-state">
             <p>No courses match your filter or search criteria.</p>

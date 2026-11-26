@@ -64,7 +64,7 @@ export default function AcademicTermForm({ values, onChange, onSubmit, onCancel,
       </div>
       <div className="edit-actions full-width">
         {mode === "edit" && <button type="button" className="secondary-button" onClick={onCancel} disabled={submitting}>Cancel</button>}
-        <button type="submit" className="primary-button save-btn" disabled={submitting}>
+        <button type="submit" className="primary-button save-btn action-text-button" disabled={submitting}>
           {submitting ? "Saving..." : mode === "edit" ? "Save Updates" : "Create Academic Term"}
         </button>
       </div>

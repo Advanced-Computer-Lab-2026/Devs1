@@ -180,7 +180,7 @@
   }
 
   .advising-student-dashboard .student-home-notifications {
-    grid-area: 1 / 3 / 3 / 4;
+    grid-area: 1 / 3 / 4 / 4;
     margin-top: 0;
     border-start-start-radius: 22px;
     border-start-end-radius: 0;
@@ -191,10 +191,6 @@
     margin-top: var(--student-gap);
   }
 
-  .advising-student-dashboard .student-home-payments {
-    grid-area: 3 / 3;
-    margin-top: var(--student-gap);
-  }
 }
 
 @media (min-width: 1280px) {
@@ -224,7 +220,7 @@
   }
 
   /* The same destinations remain available in the grouped navigation. */
-  .advising-student-dashboard :is(.student-home-schedule, .student-home-academic, .student-home-payments) {
+  .advising-student-dashboard :is(.student-home-schedule, .student-home-academic) {
     display: none;
   }
 

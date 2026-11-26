@@ -1,6 +1,6 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
@@ -12,6 +12,7 @@ const isSeasonEligible = (course, term) => !course.offeringSeasons?.length || co
 
 export default function GraduationPlanBuilderPage() {
   const { studentId } = useParams();
+  const navigate = useNavigate();
   const [workspace, setWorkspace] = useState(null);
   const [assignments, setAssignments] = useState({});
   const [exitExamCourse, setExitExamCourse] = useState("");
@@ -132,15 +133,11 @@ export default function GraduationPlanBuilderPage() {
     try {
       const response = await saveGraduationPlan(studentId, action, buildPayload());
       if (action === "SUBMIT") {
-        setWorkspace((current) => ({
-          ...current,
-          plan: { id: response.data.id, status: response.data.status },
-        }));
         operationToast.success({ title: "Graduation plan submitted", description: response.data.message });
       } else {
-        await load();
         operationToast.success({ title: "Draft plan saved", description: response.data.message });
       }
+      navigate("/advising/graduation-plans", { replace: true });
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to save the graduation plan."), type: "error" });
     } finally {
@@ -255,8 +252,8 @@ export default function GraduationPlanBuilderPage() {
               ) : null}
             </div>
             {!loading && workspace && !readOnly ? <footer className="graduation-builder-actions graduation-editor-actions">
-              <button className="secondary-button" type="button" disabled={saving || !placedCount} onClick={() => setConfirmClear(true)}>Clear plan</button>
-              <button className="primary-button" type="button" disabled={saving} onClick={() => handleSave("SUBMIT")}>{pendingAction === "SUBMIT" ? "Submitting…" : "Submit plan"}</button>
+              <button className="secondary-button action-text-button" type="button" disabled={saving || !placedCount} onClick={() => setConfirmClear(true)}>Clear plan</button>
+              <button className="primary-button action-text-button" type="button" disabled={saving} onClick={() => handleSave("SUBMIT")}>{pendingAction === "SUBMIT" ? "Submitting…" : "Submit plan"}</button>
             </footer> : null}
           </div>
         </section>
@@ -269,7 +266,7 @@ export default function GraduationPlanBuilderPage() {
           {!loading && workspace ? <>
             {exitExamCourse ? <div className="graduation-exam-selection">
               <span>Exit exam selected: <strong>{coursesById.get(exitExamCourse)?.code}</strong></span>
-              {!readOnly ? <button type="button" onClick={() => setExitExamCourse("")}>Undo</button> : null}
+              {!readOnly ? <button className="action-text-button" type="button" onClick={() => setExitExamCourse("")}>Undo</button> : null}
             </div> : null}
             <div className="graduation-editor-scroll" role="group" aria-label="Remaining course cards" tabIndex={0}>
               <div className="graduation-builder-course-list">
@@ -319,7 +316,7 @@ export default function GraduationPlanBuilderPage() {
         <p className="modal-description">Use the approved exit exam for this remaining course.</p>
         <div className="modal-footer">
           <button className="secondary-button" type="button" onClick={() => exitExamDialog.current.close()}>Cancel</button>
-          <button className="primary-button" type="button" onClick={useApprovedExam}>Use approved exam</button>
+          <button className="primary-button action-text-button" type="button" onClick={useApprovedExam}>Use approved exam</button>
         </div>
       </dialog>
     </main>

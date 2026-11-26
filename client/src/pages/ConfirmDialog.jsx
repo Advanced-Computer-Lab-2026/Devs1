@@ -40,7 +40,7 @@ export default function ConfirmDialog({
             Cancel
           </button>
           <button
-            className="primary-button modal-close-btn danger-confirm-button"
+            className="primary-button modal-close-btn danger-confirm-button action-text-button"
             type="button"
             onClick={onConfirm}
             disabled={busy}

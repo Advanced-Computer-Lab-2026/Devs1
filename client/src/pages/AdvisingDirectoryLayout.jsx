@@ -18,7 +18,7 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", b
   };
 
   return (
-    <main className={`advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page${user?.role === "ADMINISTRATOR" ? " admin-filter-workspace" : ""}`}>
+    <main className={`advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page catalogue-filter-workspace${user?.role === "ADMINISTRATOR" ? " admin-filter-workspace" : ""}`}>
       <div className="advisor-plans-board">
         {topContent}
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
@@ -33,7 +33,7 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", b
                 <div className="coordinator-directory-title-row">
                   {headerLeading}
                   <h2 id="advisor-directory-heading">{title}</h2>
-                  {headerSearch || <span className="coordinator-directory-student-count">{headerStudentCount}</span>}
+                  {headerSearch ? <div className="table-header-tools"><span className="coordinator-directory-student-count">{headerStudentCount}</span>{headerSearch}</div> : <span className="coordinator-directory-student-count">{headerStudentCount}</span>}
                   {headerSummary}
                 </div>
               ) : <h2 id="advisor-directory-heading">{title}</h2>}
@@ -60,7 +60,7 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", b
             <aside id="advisor-directory-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="advisor-directory-filter-heading" hidden={!filtersOpen}>
               <header className="advisor-plan-block-heading coordinator-filters-heading">
                 <h2 id="advisor-directory-filter-heading">Filters</h2>
-                {filterHeaderAction || (user?.role === "ADMINISTRATOR" && onResetFilters && (
+                {filterHeaderAction || (onResetFilters && (
                   <button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={onResetFilters}>
                     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" />

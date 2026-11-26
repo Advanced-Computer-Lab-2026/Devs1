@@ -82,9 +82,9 @@ export default function ExtraHoursPaymentWindow({
         <section className="extra-hours-payment-choice" aria-labelledby="extra-hours-payment-choice-title">
           <h3 id="extra-hours-payment-choice-title">Choose your payment method:</h3>
           <div className="extra-hours-payment-method-grid">
-            <button className="extra-hours-payment-method-card" type="button" onClick={onPayWithWallet} disabled={busy}>
+            <button className="extra-hours-payment-method-card action-text-button" type="button" onClick={onPayWithWallet} disabled={busy}>
               <WalletIcon />
-              <span><strong>Wallet</strong><small>Pay from your wallet balance</small></span>
+              <span><strong>{busy ? "Paying..." : "Wallet"}</strong><small>Pay from your wallet balance</small></span>
             </button>
             <button className="extra-hours-payment-method-card" type="button" onClick={onPayWithCard} disabled={busy}>
               <CardIcon />

@@ -4,6 +4,8 @@ import { getApiErrorMessage } from "../api/authApi";
 import { getStudentScheduleHistory } from "../api/coordinatorApi";
 import ScheduleHistoryTable from "./ScheduleHistoryTable";
 import ScheduleHistoryFilters from "./ScheduleHistoryFilters";
+import { studentHistoryCsv } from "../utils/studentHistoryCsv";
+import "./studentScheduleHistory.css";
 
 // Requirement 123: the selected advising student's processing and reopening history.
 export default function StudentScheduleHistory({ studentId }) {
@@ -24,15 +26,32 @@ export default function StudentScheduleHistory({ studentId }) {
 
   const current = state?.studentId === studentId && state.retry === retry && state.filters === filters ? state : null;
 
+  const exportHistory = () => {
+    if (!current?.data?.entries?.length) return;
+    const url = URL.createObjectURL(new Blob([studentHistoryCsv(current.data.entries)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `schedule-history-${String(studentId).replace(/[^a-z0-9-]/gi, "_")}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <section className="student-schedule-history" aria-label="Schedule history">
-      <h3 className="panel-title">Schedule history</h3>
-      <ScheduleHistoryFilters onApply={setFilters} />
+      <div className="student-history-heading">
+        <h3 className="panel-title">Schedule history</h3>
+      </div>
+      <ScheduleHistoryFilters onApply={setFilters} exportAction={
+        <button type="button" className="secondary-button action-text-button student-history-export" onClick={exportHistory}
+          disabled={!current?.data?.entries?.length} title="Export the currently filtered student history">Export CSV</button>
+      } />
       {!current ? <ContentSkeleton variant="table" columns={["Date and time", "Action", "Schedule version", "Staff member", "Reopening reason"]} label="Loading schedule history..." /> : null}
       {current && !current.data ? (
         <>
           <p className="eligible-courses-error" role="alert">{current.message}</p>
-          <button className="secondary-button" type="button" onClick={() => setRetry((value) => value + 1)}>
+          <button className="secondary-button action-text-button" type="button" onClick={() => setRetry((value) => value + 1)}>
             Retry schedule history
           </button>
         </>

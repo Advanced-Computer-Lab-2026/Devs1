@@ -19,6 +19,8 @@ try {
     eligibleGroups: [{ major: "CS", semester: 3, studyGroup: "1" }],
     groups: ["LECTURE", "TUTORIAL", "LAB"].map((type, i) => ({ id: `slot${i}`, type, major: "CS", groupNumber: 1, ...(type === "TUTORIAL" ? { lectureGroupNumber: 1 } : {}), frequency: "WEEKLY", day: ["SUNDAY", "MONDAY", "TUESDAY"][i], startTime: "08:15", endTime: "09:45", room: ["H1", "c2.101", "c2.102"][i], maximumCapacity: 20, assignedStudentCount: 5 })) };
   let writes = 0;
+  let failSave = false;
+  let showList = false;
   await page.addInitScript(() => {
     localStorage.setItem("gucToken", "fixture");
     localStorage.setItem("gucUser", JSON.stringify({ role: "ADMINISTRATOR", fullName: "Test Admin" }));
@@ -28,10 +30,12 @@ try {
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,OPTIONS" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     const path = new URL(route.request().url()).pathname;
-    let json = { offerings: [], courses: [course], terms: [term] };
+    let json = { offerings: [], courses: [course], terms: [{ ...term, _id: term.id }] };
     if (path.endsWith(id)) json = { offering };
+    if (showList && path === "/api/course-offerings") json = { offerings: Array.from({ length: 27 }, (_, i) => ({ ...offering, id: i === 10 ? id : i.toString(16).padStart(24, "0") })) };
     if (["POST", "PUT"].includes(route.request().method())) {
       writes++;
+      if (failSave) return route.fulfill({ status: 503, headers, json: { message: "Temporary save failure" } });
       json = { offering };
     }
     return route.fulfill({ headers, json });
@@ -108,12 +112,34 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await save.scrollIntoViewIfNeeded();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  failSave = true;
+  await save.click();
+  await page.getByText("Temporary save failure", { exact: true }).waitFor();
+  assert(page.url().endsWith(`/admin/course-offerings/${id}/edit`));
+  assert.equal(await page.locator("#group-room-2").inputValue(), "c2.102", "Failed save must preserve input");
+  failSave = false;
   const response = page.waitForResponse(r => r.request().method() === "PUT");
   await save.click();
   await response;
-  assert.equal(writes, 2);
+  await page.waitForURL("**/admin/course-offerings");
+  assert.equal(writes, 3);
   assert.deepEqual(errors, []);
-  console.log("PASS Edit: valid loaded form, live disable/reenable, assigned capacity, phone layout and successful update");
+  console.log("PASS Edit: valid loaded form, live disable/reenable, assigned capacity, phone layout, failed-save input preservation and successful redirect");
+  showList = true;
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(origin + "/admin/course-offerings");
+  await page.getByRole("button", { name: "Search course offerings", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search offerings by course code or title" }).fill("Test Course");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByText("Page 2 of 3", { exact: true }).waitFor();
+  await page.getByRole("link", { name: "Edit CSEN 301", exact: true }).first().click();
+  await page.waitForURL(`**/admin/course-offerings/${id}/edit`);
+  await page.getByRole("button", { name: "Save course offering" }).click();
+  await page.waitForURL("**/admin/course-offerings");
+  await page.getByText("Page 2 of 3", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("searchbox", { name: "Search offerings by course code or title" }).inputValue(), "Test Course");
+  assert.deepEqual(errors, []);
+  console.log("PASS List round trip: search and page 2 restored after editing and saving");
 } finally {
   await browser?.close();
   await server.close();

@@ -80,9 +80,10 @@
   background: var(--ui-bg, var(--bg));
 }
 
-.coordinator-home-page .advisor-profile-menu p {
-  color: var(--soft);
-  font-size: 13px;
+.coordinator-home-page .student-home-profile {
+  --student-line: var(--ui-line);
+  --student-panel: var(--ui-panel);
+  --student-accent: var(--ui-accent);
 }
 
 .coordinator-home-page .coordinator-links {

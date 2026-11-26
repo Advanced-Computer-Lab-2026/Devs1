@@ -47,7 +47,6 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
 
   const names = user.fullName.trim().split(/\s+/);
   const initials = names.slice(0, 2).map((name) => name[0]).join("").toUpperCase();
-  const hasProcessedSchedule = schedule?.status === "PROCESSED" && schedule.type === "STANDARD";
 
   return (
     <main className="student-home-page standard-student-dashboard">
@@ -99,7 +98,7 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
           </footer>
         </section>
 
-        <aside className="standard-student-sidebar" aria-label="Notifications and schedule options">
+        <aside className="standard-student-sidebar" aria-label="Notifications">
           <section className="student-home-panel standard-student-notices" aria-labelledby="standard-student-notifications">
             <header className="standard-student-panel-header">
               <h2 id="standard-student-notifications">Notifications</h2>
@@ -113,7 +112,7 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
                 </details>
               </div>
             </header>
-            {!notifications && (notificationsError ? <p className="student-home-message" role="alert">{notificationsError}</p> : <ContentSkeleton variant="notifications" cards={3} label="Loading notifications..." />)}
+            {!notifications && (notificationsError ? <p className="student-home-message" role="alert">{notificationsError}</p> : <ContentSkeleton variant="notifications" cards={6} label="Loading notifications..." />)}
             {notifications?.length === 0 && <p className="student-home-message">You have no notifications.</p>}
             {notifications?.length > 0 && (
               <div className="standard-student-notification-overview">
@@ -122,7 +121,7 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
                   className={`standard-student-notification-preview${previewClipped ? " has-more" : ""}`}
                 >
                   <ul className="student-home-notification-list">
-                    {notifications.slice(0, 3).map(({ _id, title, message, isRead }) => (
+                    {notifications.map(({ _id, title, message, isRead }) => (
                       <li key={_id}>
                         <strong>{title}{!isRead && <span className="student-home-notification-tag">Unread</span>}</strong>
                         <p>{message}</p>
@@ -133,29 +132,11 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
               </div>
             )}
             <div className="student-home-notifications-footer">
-              {notifications?.[3] && (
-                <div className="standard-student-footer-preview">
-                  <strong>{notifications[3].title}</strong>
-                  <p>{notifications[3].message}</p>
-                </div>
-              )}
               <Link className="student-home-all-notifications" to="/notifications">
                 <span>All notifications</span>
                 <span aria-hidden="true">→</span>
               </Link>
             </div>
-          </section>
-
-          <section className="student-home-panel standard-student-options" aria-labelledby="standard-student-options-heading">
-            <h2 id="standard-student-options-heading">Schedule options</h2>
-            <ul className="student-home-actions">
-              <li>{hasProcessedSchedule ? (
-                <Link to="/schedule/swap-groups">Submit swap request <span aria-hidden="true">→</span></Link>
-              ) : <span className="standard-student-unavailable">Submit swap request</span>}</li>
-              <li><Link to="/schedule/swap-requests">View my swap requests <span aria-hidden="true">→</span></Link></li>
-              <li><Link to="/my/academic-history">Academic history <span aria-hidden="true">→</span></Link></li>
-            </ul>
-            {schedule && !hasProcessedSchedule && <p className="student-home-message">Swap requests open once your standard schedule is processed.</p>}
           </section>
         </aside>
       </div>

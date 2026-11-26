@@ -115,6 +115,7 @@ export default function SlotChangeRequestForm({ schedule }) {
       setPendingKeys((keys) => new Set([...keys, selected.key]));
       setSelectedKey("");
       setNote("");
+      navigate("/my/slot-change-requests", { replace: true });
     } catch (error) {
       setFeedback({ text: getSlotChangeErrorMessage(error, "Unable to submit the slot-change request."), type: "error" });
       // A duplicate may have been created from another tab; refresh the markers.
@@ -205,7 +206,7 @@ export default function SlotChangeRequestForm({ schedule }) {
           </span>
 
           <div className="slot-change-request-actions">
-            <button className="primary-button" type="submit" disabled={!canSubmit || !pendingLoaded}>
+            <button className="primary-button action-text-button" type="submit" disabled={!canSubmit || !pendingLoaded}>
               {submitting ? "Submitting request..." : "Submit request"}
             </button>
           </div>
