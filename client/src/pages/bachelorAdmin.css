@@ -509,6 +509,11 @@
   min-width: 760px;
 }
 
+/* Compact content columns need natural sizing, rather than the directory's fixed layout. */
+.bachelor-catalogue-page .advisor-directory-table {
+  table-layout: auto;
+}
+
 .bachelor-catalogue-page .advisor-plans-table-wrap {
   border-radius: 14px;
   background: linear-gradient(to bottom,

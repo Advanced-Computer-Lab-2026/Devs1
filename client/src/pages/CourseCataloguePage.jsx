@@ -186,6 +186,33 @@ function CourseFormModal({
 }) {
   const [prereqSearch, setPrereqSearch] = useState("");
   const [prereqOpen, setPrereqOpen] = useState(false);
+  const prereqControlRef = useRef(null);
+  const prereqPopupRef = useRef(null);
+  const prereqInputRef = useRef(null);
+  useEffect(() => {
+    if (!prereqOpen) return;
+    const closeOnOutsideClick = (event) => {
+      if (!prereqControlRef.current?.contains(event.target) && !prereqPopupRef.current?.contains(event.target)) {
+        prereqPopupRef.current?.hidePopover();
+      }
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        prereqInputRef.current?.focus();
+        prereqPopupRef.current?.hidePopover();
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("focusin", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("focusin", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape, true);
+    };
+  }, [prereqOpen]);
   const [showRequiredErrors, setShowRequiredErrors] = useState(false);
   // Holds a semester change that would drop prerequisites, so the form is only
   // touched once the administrator has confirmed it.
@@ -405,7 +432,6 @@ function CourseFormModal({
         if (!form.recommendedSemester) invalid.push(event.currentTarget.querySelector("#recommendedSemester"));
         if (invalid.length) {
           setShowRequiredErrors(true);
-          (invalid[0].matches("input, select") ? invalid[0] : invalid[0].querySelector("input"))?.focus();
           if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             [...new Set(invalid)].forEach((field) => {
               field.getAnimations().forEach((animation) => animation.cancel());
@@ -627,23 +653,30 @@ function CourseFormModal({
           {/* Prerequisites Picker */}
           <div className="form-group full-width">
             <label htmlFor="course-prerequisite-trigger">Prerequisites</label>
-            <div className="course-prerequisite-control" style={{ anchorName: "--course-prerequisites" }}>
-              <button id="course-prerequisite-trigger" type="button" className="course-prerequisite-trigger"
-                popoverTarget="course-prerequisite-options" aria-haspopup="dialog" aria-expanded={prereqOpen} disabled={submitting}>
-                <span>{form.prerequisites.length ? `${form.prerequisites.length} selected` : "Choose prerequisites"}</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-              </button>
+            <div ref={prereqControlRef} className={`course-prerequisite-control course-prerequisite-trigger${prereqOpen ? " is-searching" : ""}`} style={{ anchorName: "--course-prerequisites" }}>
+              <span className="course-prerequisite-placeholder" aria-hidden="true">{form.prerequisites.length ? `${form.prerequisites.length} selected` : "Choose prerequisites"}</span>
+              <input ref={prereqInputRef} id="course-prerequisite-trigger" type="text" autoComplete="off"
+                aria-label="Search prerequisites" aria-haspopup="dialog" aria-expanded={prereqOpen} aria-controls="course-prerequisite-options"
+                placeholder={prereqOpen ? "Search for prerequisite" : ""} value={prereqSearch} disabled={submitting}
+                onFocus={() => prereqPopupRef.current?.showPopover()}
+                onClick={() => prereqPopupRef.current?.showPopover()}
+                onChange={(event) => setPrereqSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    prereqPopupRef.current?.showPopover();
+                    prereqPopupRef.current?.querySelector("button")?.focus();
+                  }
+                }} className="course-prerequisite-search" />
+              <svg className="course-prerequisite-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              <svg className="course-prerequisite-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg>
             </div>
-            <div id="course-prerequisite-options" className="course-prerequisite-popup" popover="auto" role="dialog" aria-label="Choose prerequisites"
-              onToggle={(event) => setPrereqOpen(event.currentTarget.matches(":popover-open"))}>
-            <input
-              type="text"
-              aria-label="Search prerequisites"
-              placeholder="Search existing courses to add as prerequisite..."
-              value={prereqSearch}
-              onChange={(e) => setPrereqSearch(e.target.value)}
-              className="prereq-search-input"
-            />
+            <div ref={prereqPopupRef} id="course-prerequisite-options" className="course-prerequisite-popup" popover="manual" role="dialog" aria-label="Choose prerequisites"
+              onToggle={(event) => {
+                const open = event.currentTarget.matches(":popover-open");
+                setPrereqOpen(open);
+                if (!open) setPrereqSearch("");
+              }}>
             <div className="prereq-selector-list">
               {selectablePrereqs.length === 0 ? (
                 <div className="no-prereq-msg">{prereqEmptyMessage}</div>
@@ -655,14 +688,12 @@ function CourseFormModal({
                       key={c._id}
                       type="button"
                       className={`prereq-tag-btn ${isSelected ? "selected" : ""}`}
+                      aria-pressed={isSelected}
                       onClick={() => handlePrereqToggle(c._id)}
                     >
-                      <span className="prereq-check">{isSelected ? "✓" : "+"}</span>
-                      <strong>{c.code}</strong> — {c.name}
+                      <strong>{c.code}</strong>
                       {c.recommendedSemester && (
-                        <span className="meta-tag sem-tag prereq-sem-tag">
-                          Sem {c.recommendedSemester}
-                        </span>
+                        <span className="meta-tag sem-tag prereq-sem-tag">Sem {c.recommendedSemester}</span>
                       )}
                     </button>
                   );
@@ -670,10 +701,6 @@ function CourseFormModal({
               )}
             </div>
             </div>
-            <span className="semester-rule-hint">
-              A prerequisite must cover {form.majors.join(" and ")} and sit in a
-              semester before {form.recommendedSemester || "this course"}.
-            </span>
             {form.prerequisites.length > 0 && (
               <div className="selected-prereqs-summary">
                 <span className="summary-label">Selected Prerequisites ({form.prerequisites.length}):</span>
@@ -1004,7 +1031,6 @@ export default function CourseCataloguePage() {
         onClose={() => setImportModalOpen(false)}
         onImported={() => {
           fetchCourses();
-          operationToast.success({ title: "Courses imported", description: "Courses imported successfully." });
         }}
       />
       <CourseFormModal
