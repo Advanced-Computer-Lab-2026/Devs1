@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { operationToast } from "../utils/operationToast";
 import { importCourses } from "../api/courseApi";
 
 const SAMPLE_CSV = `code,name,creditHours,courseType,faculty,majors,recommendedSemester,offeringSeason,prerequisites,lectureHours,tutorialHours,labHours
@@ -77,7 +78,11 @@ function CourseImportModal({ isOpen, onClose, onImported }) {
       setBusy(true);
       const response = await importCourses(await readFile(file), { dryRun: false });
       setOutcome({ dryRun: false, ...response.data });
-      onImported?.();
+      if (!(response.data.result?.errors || []).length) {
+        onImported?.();
+        operationToast.success({ title: "Courses imported", description: response.data.message });
+        handleClose();
+      }
     } catch (err) {
       setFailure(err.response?.data?.message || "The import failed.");
     } finally {

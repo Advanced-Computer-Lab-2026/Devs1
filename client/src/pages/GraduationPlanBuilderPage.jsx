@@ -1,6 +1,6 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
@@ -12,6 +12,7 @@ const isSeasonEligible = (course, term) => !course.offeringSeasons?.length || co
 
 export default function GraduationPlanBuilderPage() {
   const { studentId } = useParams();
+  const navigate = useNavigate();
   const [workspace, setWorkspace] = useState(null);
   const [assignments, setAssignments] = useState({});
   const [exitExamCourse, setExitExamCourse] = useState("");
@@ -132,15 +133,11 @@ export default function GraduationPlanBuilderPage() {
     try {
       const response = await saveGraduationPlan(studentId, action, buildPayload());
       if (action === "SUBMIT") {
-        setWorkspace((current) => ({
-          ...current,
-          plan: { id: response.data.id, status: response.data.status },
-        }));
         operationToast.success({ title: "Graduation plan submitted", description: response.data.message });
       } else {
-        await load();
         operationToast.success({ title: "Draft plan saved", description: response.data.message });
       }
+      navigate("/advising/graduation-plans", { replace: true });
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to save the graduation plan."), type: "error" });
     } finally {

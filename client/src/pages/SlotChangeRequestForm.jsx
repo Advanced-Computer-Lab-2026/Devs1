@@ -115,6 +115,7 @@ export default function SlotChangeRequestForm({ schedule }) {
       setPendingKeys((keys) => new Set([...keys, selected.key]));
       setSelectedKey("");
       setNote("");
+      navigate("/my/slot-change-requests", { replace: true });
     } catch (error) {
       setFeedback({ text: getSlotChangeErrorMessage(error, "Unable to submit the slot-change request."), type: "error" });
       // A duplicate may have been created from another tab; refresh the markers.

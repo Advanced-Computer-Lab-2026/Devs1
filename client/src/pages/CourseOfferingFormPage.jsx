@@ -1,7 +1,7 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
 import { findOfferingFieldErrors } from "./courseOfferingFormValidation";
 import { listAcademicTerms, listCatalogueCourses } from "../api/catalogueApi";
@@ -631,6 +631,7 @@ const fromOffering = (offering) => ({
 export default function CourseOfferingFormPage({ modal = false, onCreated, onCancel }) {
   const { offeringId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isEdit = Boolean(offeringId) && offeringId !== "new";
 
   const [form, setForm] = useState({
@@ -1098,6 +1099,12 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
         delete changes.academicTerm;
         await updateCourseOffering(offeringId, changes);
         operationToast.success({ title: "Course offering updated", description: "The offering changes were saved." });
+        navigate("/admin/course-offerings", {
+          replace: true,
+          state: location.state?.courseOfferingList
+            ? { courseOfferingList: location.state.courseOfferingList }
+            : { academicTerm: form.academicTerm },
+        });
       } else {
         const response = await createCourseOffering(buildPayload());
         operationToast.success({ title: "Course offering created", description: "The new offering is ready to review." });

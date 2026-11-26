@@ -36,11 +36,12 @@ const termLabel = (term) => `${term.academicYear} ${statusLabel(term.season)}`;
 export default function CourseOfferingListPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const savedList = location.state?.courseOfferingList;
+  const [filters, setFilters] = useState(() => savedList?.filters || EMPTY_FILTERS);
   const [offerings, setOfferings] = useState([]);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [pageSize, setPageSize] = useState(10);
-  const [pagination, setPagination] = useState({ filters: null, page: 1 });
+  const [searchQuery, setSearchQuery] = useState(() => savedList?.searchQuery || "");
+  const [pageSize, setPageSize] = useState(() => savedList?.pageSize || 10);
+  const [pagination, setPagination] = useState(() => ({ filters, search: searchQuery, page: savedList?.page || 1 }));
   const tableScrollRef = useRef(null);
   const [courses, setCourses] = useState([]);
   const [terms, setTerms] = useState([]);
@@ -91,10 +92,11 @@ export default function CourseOfferingListPage() {
       setTerms(availableTerms);
 
       // An empty term filter means all academic terms. A term is selected only
-      // when navigation explicitly asks to focus on one after creation.
+      // when navigation restores a filtered list or focuses on one after creation.
       let defaultTerm = null;
-      const createdTerm = location.state?.academicTerm
-        ? availableTerms.find((term) => String(term._id) === String(location.state.academicTerm))
+      const returnTerm = location.state?.courseOfferingList?.filters?.academicTerm || location.state?.academicTerm;
+      const createdTerm = returnTerm
+        ? availableTerms.find((term) => String(term._id) === String(returnTerm))
         : null;
       if (createdTerm) defaultTerm = createdTerm;
 
@@ -102,7 +104,7 @@ export default function CourseOfferingListPage() {
 
       if (defaultTerm) {
         const id = String(defaultTerm._id);
-        setFilters((current) => ({ ...current, academicTerm: id }));
+        setFilters((current) => current.academicTerm === id ? current : ({ ...current, academicTerm: id }));
         setSelectedTermLabel(termLabel(defaultTerm));
       } else if (availableTerms.length === 0 && !termLoadFailed) {
         setMessageType("error");
@@ -120,7 +122,7 @@ export default function CourseOfferingListPage() {
     return () => {
       cancelled = true;
     };
-  }, [location.state?.academicTerm]);
+  }, [location.state?.academicTerm, location.state?.courseOfferingList?.filters?.academicTerm]);
 
   // Serialises the in-flight request so a stale response can be ignored without
   // any synchronous setState in the effect body.
@@ -207,6 +209,8 @@ export default function CourseOfferingListPage() {
   const page = Math.min(pagination.filters === filters && pagination.search === searchQuery ? pagination.page : 1, totalPages);
   const firstIndex = (page - 1) * pageSize;
   const visibleOfferings = filteredOfferings.slice(firstIndex, firstIndex + pageSize);
+  const offeringNavigationState = { courseOfferingList: { filters, searchQuery, pageSize, page } };
+
   const pageTo = (nextPage) => {
     setPagination({ filters, search: searchQuery, page: nextPage });
     tableScrollRef.current?.scrollTo({ top: 0 });
@@ -400,17 +404,17 @@ export default function CourseOfferingListPage() {
                   aria-label={`View ${offering.courseDetails?.code || "course offering"} details`}
                   onClick={(event) => {
                     if (event.target.closest("a, button, details, input, select, textarea")) return;
-                    navigate(`/admin/course-offerings/${offering.id}`);
+                    navigate(`/admin/course-offerings/${offering.id}`, { state: offeringNavigationState });
                   }}
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget) return;
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      navigate(`/admin/course-offerings/${offering.id}`);
+                      navigate(`/admin/course-offerings/${offering.id}`, { state: offeringNavigationState });
                     }
                   }}>
                   <td>
-                    <Link className="cell-primary" to={`/admin/course-offerings/${offering.id}`}>{offering.courseDetails?.code || "Course"}</Link>
+                    <Link className="cell-primary" to={`/admin/course-offerings/${offering.id}`} state={offeringNavigationState}>{offering.courseDetails?.code || "Course"}</Link>
                     <span className="cell-secondary">{offering.courseDetails?.name || "Course name unavailable"}</span>
                   </td>
                   <td>{offering.academicTermDetails ? termLabel(offering.academicTermDetails) : "Term unavailable"}</td>
@@ -439,7 +443,7 @@ export default function CourseOfferingListPage() {
                   </td>
                   <td className="cell-action">
                     <div className="offering-row-actions">
-                    <Link className="offering-icon-action is-edit" to={`/admin/course-offerings/${offering.id}/edit`}
+                    <Link className="offering-icon-action is-edit" to={`/admin/course-offerings/${offering.id}/edit`} state={offeringNavigationState}
                       aria-label={`Edit ${offering.courseDetails?.code || "offering"}`} title="Edit offering">
                       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                         <path d="m16 3 5 5-12 12-6 1 1-6L16 3ZM14 5l5 5" />

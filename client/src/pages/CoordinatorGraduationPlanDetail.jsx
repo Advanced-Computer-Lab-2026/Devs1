@@ -76,11 +76,7 @@ function PlanDetail({ planId }) {
       const { data } = await decideCoordinatorGraduationPlan(planId, planStatus, planNote);
       if (!active.current) return;
       operationToast.success({ title: planStatus === "ACCEPTED" ? "Graduation plan accepted" : "Graduation plan rejected", description: data.message });
-      if (data.status === "DRAFT") {
-        navigate(listLocation, { replace: true });
-        return;
-      }
-      setResult({ plan: { ...plan, status: data.status, coordinatorNote: planNote } });
+      navigate(listLocation, { replace: true });
     } catch (error) {
       setDecisionError(getApiErrorMessage(error, "Unable to submit the review."));
     } finally {

@@ -1,6 +1,6 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import {
@@ -48,6 +48,7 @@ function MaximizeScheduleButton({ label, expanded, onClick, disabled }) {
 
 // Requirement 34: Display eligible destination groups for whole-schedule swap
 export default function EligibleSwapGroupsPage() {
+  const navigate = useNavigate();
   const [swapData, setSwapData] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -157,10 +158,9 @@ export default function EligibleSwapGroupsPage() {
       const selectedLabels = swapData.eligibleGroups
         .filter((group) => selectedTemplates.includes(group.templateId))
         .map(formatGroupSummary);
-      const response = await createSwapRequest(selectedTemplates);
+      await createSwapRequest(selectedTemplates);
       operationToast.success({ title: "Swap request submitted", description: `Requested groups: ${selectedLabels.join("; ")}.` });
-      setSelectedTemplates([]);
-      setActiveRequest(response.data);
+      navigate("/schedule/swap-requests", { replace: true });
     } catch (error) {
       setCurrentTime(Date.now());
       setSubmitMessage({ text: getApiErrorMessage(error, "Unable to submit the swap request."), type: "error" });

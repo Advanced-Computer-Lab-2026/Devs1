@@ -237,6 +237,7 @@ function Field({ name, children }) {
 }
 
 function FinancialRecordDetails({ recordId }) {
+  const navigate = useNavigate();
   const [adjustmentOpen, setAdjustmentOpen] = useState(false);
   const [showReasonError, setShowReasonError] = useState(false);
   const adjustmentDialogRef = useRef(null);
@@ -286,9 +287,7 @@ function FinancialRecordDetails({ recordId }) {
       operationToast.success({ title: record.availableActions.includes("REFUND") ? "Refund completed" : "Deferred charge cancelled",
         description: response.data.message,
       });
-      setReason("");
-      setAdjustmentOpen(false);
-      setAttempt((current) => current + 1);
+      navigate(`/financial-records${suffix}`, { replace: true });
     } catch (error) {
       setFeedback({ text: getApiErrorMessage(error, "Unable to complete this action."), success: false });
       if (error.response?.status === 409) {
