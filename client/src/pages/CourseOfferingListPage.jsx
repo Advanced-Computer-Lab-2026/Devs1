@@ -1,4 +1,5 @@
 import ContentSkeleton from "../components/ContentSkeleton";
+import TableSearch from "../components/TableSearch";
 import DirectoryPagination from "../components/DirectoryPagination";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -37,6 +38,7 @@ export default function CourseOfferingListPage() {
   const navigate = useNavigate();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [offerings, setOfferings] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [pageSize, setPageSize] = useState(10);
   const [pagination, setPagination] = useState({ filters: null, page: 1 });
   const tableScrollRef = useRef(null);
@@ -198,12 +200,15 @@ export default function CourseOfferingListPage() {
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(offerings.length / pageSize));
-  const page = Math.min(pagination.filters === filters ? pagination.page : 1, totalPages);
+  const query = searchQuery.trim().toLowerCase();
+  const filteredOfferings = offerings.filter(({ courseDetails }) => !query ||
+    courseDetails?.code?.toLowerCase().includes(query) || courseDetails?.name?.toLowerCase().includes(query));
+  const totalPages = Math.max(1, Math.ceil(filteredOfferings.length / pageSize));
+  const page = Math.min(pagination.filters === filters && pagination.search === searchQuery ? pagination.page : 1, totalPages);
   const firstIndex = (page - 1) * pageSize;
-  const visibleOfferings = offerings.slice(firstIndex, firstIndex + pageSize);
+  const visibleOfferings = filteredOfferings.slice(firstIndex, firstIndex + pageSize);
   const pageTo = (nextPage) => {
-    setPagination({ filters, page: nextPage });
+    setPagination({ filters, search: searchQuery, page: nextPage });
     tableScrollRef.current?.scrollTo({ top: 0 });
   };
 
@@ -285,6 +290,14 @@ export default function CourseOfferingListPage() {
     <div className="course-offering-directory">
     <AdvisingDirectoryLayout
       title="Course Offerings"
+      headerSearch={<TableSearch label="Search course offerings">
+        <input aria-label="Search offerings by course code or title" placeholder="Search course code or title…"
+          value={searchQuery} onChange={event => {
+            setSearchQuery(event.target.value);
+            setPagination({ filters, search: event.target.value, page: 1 });
+            tableScrollRef.current?.scrollTo({ top: 0 });
+          }} />
+      </TableSearch>}
       filters={offeringFilters}
       filterHeaderAction={(
         <button type="button" className="offering-filter-reset" aria-label="Reset filters" title="Reset filters"
@@ -300,7 +313,7 @@ export default function CourseOfferingListPage() {
         </button>
       )}
       busy={loading}
-      headerStudentCount={loading ? "Loading…" : `${offerings.length} offering${offerings.length === 1 ? "" : "s"}`}
+      headerStudentCount={loading ? "Loading…" : query ? `${filteredOfferings.length} of ${offerings.length} offerings` : `${offerings.length} offering${offerings.length === 1 ? "" : "s"}`}
       filterAdjacentAction={(
         <div className="offering-directory-actions">
           <button type="button" className="page-back-button" onClick={() => setShowDuplicateModal(true)}
@@ -359,6 +372,10 @@ export default function CourseOfferingListPage() {
 
       {loading ? <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table offering-directory-table" tableWrapClassName="advisor-plans-table-wrap directory-scrollbar" refreshing={offerings.length > 0} columns={["Course", "Academic term", "Status", "Instructors", "Eligible groups", "Capacity", "Available slots", "Actions"]} label="Loading course offerings..." /> : null}
 
+      {!loading && !message && offerings.length > 0 && filteredOfferings.length === 0 ? (
+        <p className="admin-hint">No course offerings match your search. Try a different course code or title.</p>
+      ) : null}
+
       {!loading && !message && !filters.academicTerm && offerings.length === 0 ? (
         <p className="admin-hint">
           No course offerings match the current filters. Adjust the filters or create a new offering.
@@ -371,7 +388,7 @@ export default function CourseOfferingListPage() {
         </p>
       ) : null}
 
-      {offerings.length > 0 ? (
+      {filteredOfferings.length > 0 ? (
         <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Course offerings table" tabIndex={0}>
           <table className="advisor-plans-table advisor-directory-table offering-directory-table" aria-labelledby="advisor-directory-heading">
             <thead><tr>
@@ -444,9 +461,9 @@ export default function CourseOfferingListPage() {
           </table>
         </div>
       ) : null}
-      {offerings.length > 0 ? (
+      {filteredOfferings.length > 0 ? (
         <DirectoryPagination arrows label="Course offering pages" noun="offerings" pagination={{
-          page, pageSize, totalPages, firstIndex, total: offerings.length, pageTo,
+          page, pageSize, totalPages, firstIndex, total: filteredOfferings.length, pageTo,
           changePageSize: (size) => { setPageSize(size); pageTo(1); },
         }} />
       ) : null}

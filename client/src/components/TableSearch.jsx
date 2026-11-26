@@ -15,11 +15,14 @@ export default function TableSearch({ children, label = "Search records", onSubm
     <div className="table-header-search-field" inert={!open}>
       {cloneElement(children, {
         id,
+        type: "search",
         "aria-label": children.props["aria-label"] || label,
+        onChange: event => {
+          children.props.onChange?.(event);
+          if (event.target.value === "") onClear?.();
+        },
       })}
     </div>
-    {open && onClear && children.props.value && <button className="table-search-action" type="button" aria-label={`Clear ${label.toLowerCase()}`} title="Clear search" onClick={onClear}>×</button>}
-    {open && onSubmit && <button className="table-search-action" type="submit" aria-label="Apply search" title="Apply search"><span aria-hidden="true">↵</span></button>}
     <button ref={toggle} type="button" className="table-search-toggle" data-active={Boolean(String(children.props.value || "").trim())}
       aria-label={open ? `Close ${label.toLowerCase()}` : label} title={open ? "Close search" : label}
       aria-expanded={open} aria-controls={id} onClick={() => {

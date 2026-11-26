@@ -52,6 +52,8 @@ try {
       await input.waitFor({ state: "visible" });
       assert((await search.boundingBox()).width >= Math.min(250, width - 80), `${path}: search expands to a usable width`);
       await input.fill("Test");
+      assert.equal(await search.locator("button").count(), 1, `${path}: only the magnifier button; no duplicate clear or Enter button`);
+      assert.equal(await input.getAttribute("type"), "search", "Uses the single native search clear control");
       if (submitted) await input.press("Enter");
       await page.waitForTimeout(650);
       if (searchParam) assert(calls.some(url => url.searchParams.get(searchParam) === "Test"), `${path}: existing query parameter retained`);

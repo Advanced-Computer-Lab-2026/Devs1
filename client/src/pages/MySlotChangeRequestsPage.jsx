@@ -9,7 +9,10 @@ import {
   getSlotChangeErrorMessage,
 } from "../api/slotChangeApi";
 import AppPageShell from "./AppPageShell";
+import { getStudentSchedule } from "../api/scheduleApi";
+import LoadingIndicator from "../components/LoadingIndicator";
 import "./coordinator.css";
+import "./mySlotChangeRequests.css";
 
 const STATUS_BADGE_STYLES = {
   PENDING: {
@@ -52,9 +55,20 @@ export default function MySlotChangeRequestsPage() {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [withdrawingId, setWithdrawingId] = useState(null);
+  const [scheduleState, setScheduleState] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
+
+    // Read the same current schedule used by the schedule page. This only
+    // controls the navigation affordance; submission rules remain unchanged.
+    getStudentSchedule()
+      .then(({ data }) => {
+        if (!cancelled) setScheduleState({ status: data?.status });
+      })
+      .catch((err) => {
+        if (!cancelled) setScheduleState({ error: err.response?.status !== 404 });
+      });
 
     getMySlotChangeRequests()
       .then((res) => {
@@ -99,6 +113,7 @@ export default function MySlotChangeRequestsPage() {
 
   return (
     <AppPageShell
+      className="my-slot-change-requests"
       eyebrow="SLOT-CHANGE REQUESTS"
       title="My slot-change requests."
       description="Track each request, its status, and the Advisor or Coordinator response, including any approved replacement slot."
@@ -230,7 +245,11 @@ export default function MySlotChangeRequestsPage() {
 
       <div style={{ marginTop: "18px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
         {/* Requirement 40: new requests are made from the schedule under review. */}
-        <Link className="secondary-button" to="/my/schedule">Request a slot change from my schedule</Link>
+        {!scheduleState ? <LoadingIndicator>Checking your schedule status...</LoadingIndicator>
+          : scheduleState.error ? <p className="admin-hint" role="alert">Unable to check your schedule status. Reload this page to try again.</p>
+            : scheduleState.status === "READY_FOR_STUDENT_REVIEW" ? (
+              <Link className="secondary-button" to="/my/schedule">Request a slot change from my schedule</Link>
+            ) : <p className="admin-hint" role="status">Your schedule must be ready for student review before you can submit a new slot-change request.</p>}
       </div>
     </AppPageShell>
   );

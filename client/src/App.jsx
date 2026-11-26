@@ -44,6 +44,7 @@ import FinancialRecordsPage from "./pages/FinancialRecordsPage";
 import "./pages/courseOffering.css";
 import "./frontendTheme.css";
 import "./roleAlignment.css";
+import "./xControls.css";
 import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
 import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";

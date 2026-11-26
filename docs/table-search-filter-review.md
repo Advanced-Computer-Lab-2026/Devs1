@@ -70,6 +70,12 @@ Commands run from `client` except `git diff --check`. The main UI command is `no
 
 ## Visual verification and limits
 
+### Follow-up: search controls and course offerings
+
+- Removed the additional custom clear and Enter buttons from `TableSearch.jsx`. All callers now use `type="search"` with its single native clear control, including inputs previously rendered as plain text. Existing explicit-submit handlers still run when Enter is pressed; clearing a submitted search reuses its existing clear handler.
+- Added course-code/title search to `CourseOfferingListPage.jsx`. Like the catalogue, it performs trimmed, case-insensitive substring matching in the loaded collection, after existing server filters and before pagination. Search changes/clearing return to page one; filtered counts and a no-results message are shown. Backend filtering fields and API contracts are unchanged.
+- `testTableSearchDesign.mjs` passed its desktop/mobile checks with an added assertion that the magnifier is the only search-bar button. `testDirectoryPagination.mjs --offerings-only` passed title/code search, no results, clearing, pagination and responsive footer checks. Lint/build passed; the existing build-size warning remains. All tests use intercepted APIs and make no database changes.
+
 After-change images are in `docs/screenshots/table-search/`. Desktop catalogue and mobile catalogue/removal-request images were visually inspected, including open filter panels. These are fixture-based screenshots, not live account evidence. No before screenshots were captured for every destination.
 
 The same handlers and filter options are retained, but every production record combination and browser was not tested. No backend business-rule audit or empirical usability study was performed. UI consistency, grouping, visible focus and keyboard control follow the applicable project guidelines; this is not a claim that unrelated screens have been redesigned or audited.
