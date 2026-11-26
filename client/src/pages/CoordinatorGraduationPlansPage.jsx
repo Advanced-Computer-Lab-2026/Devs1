@@ -9,9 +9,16 @@ import { formatDateTime, formatRelative } from "./advisingFormat";
 import LoadingIndicator from "../components/LoadingIndicator";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
+import "./paymentHistory.css";
 
 const FILTER_NAMES = ["search", "advisor", "submittedFrom", "submittedTo"];
-const COLUMNS = ["ID", "Name", "Advisor", "Advisor email", "Submitted", "Action"];
+const COLUMNS = ["ID", "Name", "Advisor", "Advisor email", "Status", "Submitted", "Action"];
+const STATUS_LABELS = {
+  SUBMITTED: "Submitted",
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+  EXIT_EXAM_APPROVED: "Exit exam approved",
+};
 
 export default function CoordinatorGraduationPlansPage() {
   const { search, state } = useLocation();
@@ -22,6 +29,7 @@ export default function CoordinatorGraduationPlansPage() {
   const [data, setData] = useState({ plans: [], advisors: [], total: 0 });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [activeTab, setActiveTab] = useState("submitted");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
   const filterCloseRef = useRef(null);
@@ -47,7 +55,7 @@ export default function CoordinatorGraduationPlansPage() {
       } catch (error) {
         if (!cancelled) {
           setData((current) => ({ ...current, plans: [], total: 0 }));
-          setMessage(getApiErrorMessage(error, "Unable to load submitted graduation plans."));
+          setMessage(getApiErrorMessage(error, "Unable to load graduation plans."));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -63,6 +71,11 @@ export default function CoordinatorGraduationPlansPage() {
     else next.delete(name);
     setSearchParams(next, { replace: true });
   };
+
+  const submittedPlans = data.plans.filter((plan) => plan.status === "SUBMITTED");
+  const decidedPlans = data.plans.filter((plan) => ["ACCEPTED", "REJECTED", "EXIT_EXAM_APPROVED"].includes(plan.status));
+  const visiblePlans = activeTab === "submitted" ? submittedPlans : decidedPlans;
+  const tabLabel = activeTab === "submitted" ? "Submitted plans" : "Accepted / rejected plans";
 
   return (
     <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page">
@@ -95,14 +108,14 @@ export default function CoordinatorGraduationPlansPage() {
               </div>
             </div>
           </aside>
-          <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="coordinator-submitted-heading" aria-busy={loading}>
+          <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="coordinator-plans-heading" aria-busy={loading}>
             <header className="advisor-plan-block-heading">
               <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
               </div>
-              <div className="table-search-heading"><h2 id="coordinator-submitted-heading">Submitted graduation plans</h2><TableSearch label="Search submitted plans"><input name="search" type="search" aria-label="Search student ID, advisor name or GUC email" value={filters.search} onChange={updateFilter} placeholder="Search submitted plans" maxLength={100} /></TableSearch></div>
+              <div className="table-search-heading"><h2 id="coordinator-plans-heading">Graduation plans</h2><TableSearch label="Search graduation plans"><input name="search" type="search" aria-label="Search student ID, advisor name or GUC email" value={filters.search} onChange={updateFilter} placeholder="Search graduation plans" maxLength={100} /></TableSearch></div>
               {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">
                 <div className="advisor-plans-home-cutout coordinator-filter-cutout">
                   <button
@@ -123,30 +136,49 @@ export default function CoordinatorGraduationPlansPage() {
               </div> : null}
             </header>
             <div className="advisor-plan-block-body coordinator-plan-list">
-              {loading && !data.plans.length && <span className="skeleton-status" role="status">Loading submitted graduation plans...</span>}
+              <div className="payment-history-tabs coordinator-graduation-tabs" role="tablist" aria-label="Graduation plan status" onKeyDown={(event) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? "submitted" : event.key === "End" ? "decided"
+                  : activeTab === "submitted" ? "decided" : "submitted";
+                setActiveTab(next);
+                document.getElementById(`graduation-tab-${next}`)?.focus();
+              }}>
+                {[["submitted", "Submitted plans", submittedPlans.length], ["decided", "Accepted / rejected plans", decidedPlans.length]].map(([key, label, count]) => (
+                  <button key={key} type="button" role="tab" id={`graduation-tab-${key}`} aria-selected={activeTab === key}
+                    tabIndex={activeTab === key ? 0 : -1} aria-controls="coordinator-graduation-panel" className="secondary-button"
+                    onClick={() => setActiveTab(key)}>
+                    {label} ({count})
+                  </button>
+                ))}
+              </div>
+              {loading && !data.plans.length && <span className="skeleton-status" role="status">Loading graduation plans...</span>}
               {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-              {loading && data.plans.length > 0 && <LoadingIndicator>Refreshing submitted graduation plans...</LoadingIndicator>}
-              <div className="advisor-plans-table-wrap" role="group" aria-label="Submitted graduation plans table" tabIndex={0}>
-                <table className="advisor-plans-table coordinator-graduation-table" aria-labelledby="coordinator-submitted-heading">
+              {loading && data.plans.length > 0 && <LoadingIndicator>Refreshing graduation plans...</LoadingIndicator>}
+              <div id="coordinator-graduation-panel" role="tabpanel" aria-labelledby={`graduation-tab-${activeTab}`} tabIndex={0} className="coordinator-graduation-panel">
+              <div className="advisor-plans-table-wrap" role="group" aria-label={`${tabLabel} table`} tabIndex={0}>
+                <table className="advisor-plans-table coordinator-graduation-table" aria-labelledby="coordinator-plans-heading">
                   <thead><tr>{COLUMNS.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
                   <tbody>
-                    {data.plans.map((plan) => (
+                    {visiblePlans.map((plan) => (
                       <tr key={plan.id}>
                         <td className="advisor-plans-id">{plan.studentId}</td>
                         <td className="coordinator-plan-student-name" title={plan.studentName}><strong>{plan.studentName}</strong></td>
                         <td><strong className="advisor-plans-name">{plan.advisor.name}</strong></td>
                         <td className="coordinator-plan-advisor-email" title={plan.advisor.email || undefined}>{plan.advisor.email || "—"}</td>
+                        <td>{STATUS_LABELS[plan.status] || plan.status}</td>
                         <td className="advisor-plans-date" title={plan.submittedAt ? formatDateTime(plan.submittedAt) : "Date unavailable"}>{plan.submittedAt ? formatRelative(plan.submittedAt) : "—"}</td>
                         <td><Link className="advisor-plan-view-button" to={{ pathname: encodeURIComponent(plan.id), search }} aria-label={`View plan for ${plan.studentName}`}>View</Link></td>
                       </tr>
                     ))}
                     {loading && !data.plans.length && <SkeletonRows columns={COLUMNS.length} />}
-                    {!loading && !data.plans.length && !message ? (
-                      <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{loading ? <LoadingIndicator>Loading submitted graduation plans...</LoadingIndicator> : "No submitted plans match these filters."}</td></tr>
+                    {!loading && !visiblePlans.length && !message ? (
+                      <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{activeTab === "submitted" ? "No submitted plans match these filters." : "No accepted or rejected plans match these filters."}</td></tr>
                     ) : null}
                     <tr className="advisor-plans-grid-fill" aria-hidden="true">{COLUMNS.map((column) => <td key={column} />)}</tr>
                   </tbody>
                 </table>
+              </div>
               </div>
             </div>
           </section>

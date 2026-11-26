@@ -199,6 +199,13 @@
   min-height: 0;
 }
 
+.coordinator-graduation-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
 .coordinator-plan-list .coordinator-graduation-table {
   min-width: 680px;
   table-layout: fixed;

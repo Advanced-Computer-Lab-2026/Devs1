@@ -361,9 +361,9 @@ const getMyAdvisorSubmittedPlan = async (viewer, planId) => {
 };
 
 const getCoordinatorGraduationPlans = async (filters = {}) => {
-  // This endpoint backs the Coordinator's submitted-plan inbox. Decided plans
-  // must leave that queue immediately after acceptance or rejection.
-  const query = { status: "SUBMITTED" };
+  // Coordinators can review submitted plans and retain visibility of decided
+  // plan history. Private drafts remain available only to their Advisor.
+  const query = { status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED", "EXIT_EXAM_APPROVED"] } };
   if (filters.advisor) query.createdByAdvisor = filters.advisor;
   if (filters.submittedFrom || filters.submittedTo) {
     query.submittedAt = {};
@@ -399,7 +399,7 @@ const getCoordinatorGraduationPlans = async (filters = {}) => {
       .populate({ path: "student", select: "studentId user", populate: { path: "user", select: "fullName" } })
       .populate({ path: "createdByAdvisor", select: "user", populate: { path: "user", select: "fullName email" } })
       .sort({ submittedAt: -1, _id: -1 }).lean(),
-    GraduationPlan.distinct("createdByAdvisor", { status: { $in: ["SUBMITTED", "ACCEPTED", "REJECTED", "EXIT_EXAM_APPROVED"] } }),
+    GraduationPlan.distinct("createdByAdvisor", { status: query.status }),
   ]);
   const advisors = allAdvisorIds.length
     ? await Advisor.find({ _id: { $in: allAdvisorIds } }).select("user")
