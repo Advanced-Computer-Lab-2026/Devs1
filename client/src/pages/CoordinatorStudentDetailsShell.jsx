@@ -1,10 +1,25 @@
 import { Link } from "react-router-dom";
 import "./advisorGraduationPlans.css";
 import "./advisorAdvisingStudents.css";
+import "./coordinatorGraduationPlans.css";
 import "./directoryScrollbar.css";
 import "./coordinatorStudentDetails.css";
 
-export default function CoordinatorStudentDetailsShell({ backTo, children }) {
+export function CoordinatorStudentDetailsPanel({ title, id, leading, trailing, headingAccessory, className = "", children }) {
+  return <section className={`advisor-plan-block coordinator-student-grid-panel ${className}`} aria-labelledby={id}>
+    <header className="advisor-plan-block-heading coordinator-student-details-heading">
+      {leading ? <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">{leading}</div></div> : null}
+      <h2 id={id}>{title}</h2>
+      {headingAccessory ? <div className="coordinator-student-heading-status">{headingAccessory}</div> : null}
+      {trailing ? <div className="advisor-plans-home-slot coordinator-filter-slot coordinator-student-header-actions">
+        <div className="advisor-plans-home-cutout coordinator-filter-cutout">{trailing}</div>
+      </div> : null}
+    </header>
+    <div className="advisor-plan-block-body coordinator-student-grid-body directory-scrollbar">{children}</div>
+  </section>;
+}
+
+export default function CoordinatorStudentDetailsShell({ backTo, backState, title = "Student details", headerAction, headingAccessory, children }) {
   return (
     <main className="advisor-plans-workspace advisor-directory-page coordinator-student-details-page">
       <div className="advisor-plans-board">
@@ -12,10 +27,16 @@ export default function CoordinatorStudentDetailsShell({ backTo, children }) {
           <header className="advisor-plan-block-heading coordinator-student-details-heading">
             <div className="advisor-plans-home-slot">
               <div className="advisor-plans-home-cutout">
-                <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>Back</Link>
+                <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>Back</Link>
               </div>
             </div>
-            <h1 id="coordinator-student-details-heading">Student details</h1>
+            <h1 id="coordinator-student-details-heading">{title}</h1>
+            {headingAccessory ? <div className="coordinator-student-heading-status coordinator-workspace-status">{headingAccessory}</div> : null}
+            {headerAction ? <div className="advisor-plans-home-slot coordinator-filter-slot coordinator-student-header-actions">
+              <div className="advisor-plans-home-cutout coordinator-filter-cutout">
+                {headerAction}
+              </div>
+            </div> : null}
           </header>
           <div className="advisor-plan-block-body coordinator-student-details-body directory-scrollbar">
             {children}

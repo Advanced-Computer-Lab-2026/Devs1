@@ -80,7 +80,7 @@ try {
       }] } : dashboard.groups;
       return route.fulfill({ headers, json: { ...dashboard, groups, students: rows, summary: { ...dashboard.summary, studentCount: rows.length } } });
     }
-    return route.fulfill({ headers, json: {} });
+    return route.fulfill({ headers, status: 503, json: { message: "Fixture data unavailable." } });
   });
   const enter = async (role, target = "/coordinator/pending-work") => {
     await page.goto(url);
