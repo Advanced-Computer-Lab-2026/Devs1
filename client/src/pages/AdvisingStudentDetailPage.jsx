@@ -1,7 +1,7 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, NavLink, useLocation, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { createAdvisingDraft, getAdvisingStudent, requestMandatoryCourseRemoval } from "../api/advisingApi";
@@ -15,6 +15,7 @@ import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import CoordinatorStudentDetailsShell from "./CoordinatorStudentDetailsShell";
 import CoordinatorStudentInformation from "./CoordinatorStudentInformation";
+import AdvisorStudentInformation from "./AdvisorStudentInformation";
 import StudentProfileFields from "./StudentProfileFields";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./advisingStudentDetail.css";
@@ -121,7 +122,7 @@ function SchedulingPreferencesPanel({ preferences, term, showPolicyNote = true }
   );
 }
 
-function SchedulingPreferencesModal({ preferences, term, onClose }) {
+function SchedulingPreferencesModal({ preferences, term, showPolicyNote = false, onClose }) {
   const dialogRef = useRef(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -137,7 +138,7 @@ function SchedulingPreferencesModal({ preferences, term, onClose }) {
     <div className="coordinator-history-dialog-heading coordinator-preferences-close">
       <button type="button" className="page-back-button" aria-label="Close scheduling preferences" onClick={() => dialogRef.current.close()}>✕</button>
     </div>
-    <SchedulingPreferencesPanel preferences={preferences} term={term} showPolicyNote={false} />
+    <SchedulingPreferencesPanel preferences={preferences} term={term} showPolicyNote={showPolicyNote} />
   </dialog>;
 }
 
@@ -166,6 +167,11 @@ export function AdvisingStudentOtherDetailsPage() {
 export function CoordinatorStudentDraftPage() {
   const { studentId } = useParams();
   return <AdvisingStudentDetail key={`${studentId}-draft`} studentId={studentId} view="draft" />;
+}
+
+export function AdvisorStudentDraftPage() {
+  const { studentId } = useParams();
+  return <AdvisingStudentDetail key={`${studentId}-advisor-draft`} studentId={studentId} view="draft" />;
 }
 
 function AdvisingStudentDetail({ studentId, view = "main" }) {
@@ -335,46 +341,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     setDetails((current) => current?.student?.studentId === studentId ? response.data : current);
   };
 
-  const draftAction = isCoordinator && view === "main" && student ? (
-    <Link className="page-back-button coordinator-student-draft-link"
-      to={`/coordinator/students/${encodeURIComponent(studentId)}/draft-schedule`} state={location.state}>
-      Manage schedule <span aria-hidden="true">→</span>
-    </Link>
-  ) : null;
-
-  if (isCoordinator && view === "main" && student) {
-    return <CoordinatorStudentInformation key={`information-${studentId}`} studentId={studentId} refreshKey={details}
-      profileStudent={student} backTo={backTo} backState={location.state} headerAction={draftAction}
-      bachelorStatus={<BachelorProjectStatus bachelorProject={details.bachelorProject} />}
-      bachelorPanel={details.bachelorProject
-        ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} />
-        : <><p className="admin-hint">An academic term is required before adding a bachelor project.</p>
-          {details.advisingSummary ? <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} /> : null}</>}
-      onAdvisorChanged={(advisor) => setDetails((current) => current?.student?.studentId === studentId
-        ? { ...current, student: { ...current.student, advisor } } : current)} />;
-  }
-
-  const PageShell = isCoordinator ? CoordinatorStudentDetailsShell : AppPageShell;
-  const workspaceAction = isCoordinator && view === "draft" && student ? (
-    <>
-      <button type="button" className="page-back-button coordinator-preferences-button" aria-haspopup="dialog" onClick={() => setPreferencesOpen(true)}>Scheduling preferences</button>
-      {student.schedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? <Link className="page-back-button coordinator-student-draft-link" to={`/advising/students/${encodeURIComponent(studentId)}/schedule`} state={location.state}>
-        Open schedule <span aria-hidden="true">→</span>
-      </Link> : null}
-    </>
-  ) : draftAction;
-
-  return (
-    <PageShell
-      backTo={backTo}
-      backState={location.state}
-      title={view === "draft" ? "Schedule workspace" : "Student details"}
-      headerAction={workspaceAction}
-      headingAccessory={isCoordinator && view === "draft" && student?.schedule?.status ? <span className={`status-badge workflow-${student.schedule.status.toLowerCase()}`}>
-        {({ DRAFT: "Draft", READY_FOR_STUDENT_REVIEW: "Ready for student review", PROCESSED: "Processed" })[student.schedule.status] || student.schedule.status}
-      </span> : null}
-      backLabel={isCoordinator ? "Student Directory" : "Advising students"}
-      headerNav={!isCoordinator && student ? (
+  const studentNavigation = student ? (
         <nav id="advising-student-pages" className={`advising-student-detail-nav${studentNavExpanded ? " is-expanded" : ""}`} aria-label="Student pages">
           <button className="advising-student-nav-toggle" type="button"
             aria-label={studentNavExpanded ? "Collapse navigation" : "Expand navigation"}
@@ -399,9 +366,9 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
           <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/extra-hours-requests/history`} aria-label="Extra-hours history" title="Extra-hours history">
             <StudentDetailNavIcon name="history" /><span>Extra-hours history</span>
           </NavLink>
-          {isAdvisor ? <a className="advising-student-nav-link" href={`/advising/students/${studentId}#extra-hours-request-heading`} aria-label="Request extra hours" title="Request extra hours">
+          {isAdvisor ? <Link className="advising-student-nav-link" to={`/advising/students/${studentId}/draft-schedule#extra-hours-request-heading`} state={location.state} aria-label="Request extra hours" title="Request extra hours">
             <StudentDetailNavIcon name="request" /><span>Request extra hours</span>
-          </a> : null}
+          </Link> : null}
           {isAdvisor ? <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/graduation-plan`} aria-label="Graduation plan" title="Graduation plan">
             <StudentDetailNavIcon name="graduation" /><span>Graduation plan</span>
           </NavLink> : null}
@@ -411,7 +378,61 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             </NavLink>
           ) : null}
         </nav>
-      ) : null}
+      ) : null;
+
+  const draftAction = (isCoordinator || isAdvisor) && view === "main" && student ? (
+    <Link className="page-back-button coordinator-student-draft-link"
+      to={`/${isCoordinator ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}/draft-schedule`} state={location.state}>
+      Manage schedule <span aria-hidden="true">→</span>
+    </Link>
+  ) : null;
+
+  if (isCoordinator && view === "main" && student) {
+    return <CoordinatorStudentInformation key={`information-${studentId}`} studentId={studentId} refreshKey={details}
+      profileStudent={student} backTo={backTo} backState={location.state} navigation={studentNavigation} headerAction={draftAction}
+      bachelorStatus={<BachelorProjectStatus bachelorProject={details.bachelorProject} />}
+      bachelorPanel={details.bachelorProject
+        ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} />
+        : <><p className="admin-hint">An academic term is required before adding a bachelor project.</p>
+          {details.advisingSummary ? <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} /> : null}</>}
+      onAdvisorChanged={(advisor) => setDetails((current) => current?.student?.studentId === studentId
+        ? { ...current, student: { ...current.student, advisor } } : current)} />;
+  }
+
+  if (isAdvisor && view === "main" && location.hash === "#extra-hours-request-heading") {
+    return <Navigate replace to={`/advising/students/${encodeURIComponent(studentId)}/draft-schedule${location.hash}`} state={location.state} />;
+  }
+
+  if (isAdvisor && view === "main" && student) {
+    return <AdvisorStudentInformation student={student} backTo={backTo} backState={location.state} navigation={studentNavigation} headerAction={draftAction}
+      bachelorStatus={<BachelorProjectStatus bachelorProject={details.bachelorProject} />}
+      bachelorPanel={details.bachelorProject
+        ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} />
+        : <><p className="admin-hint">An academic term is required before adding a bachelor project.</p>
+          {details.advisingSummary ? <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} /> : null}</>} />;
+  }
+
+  const PageShell = isCoordinator || (isAdvisor && view !== "other") ? CoordinatorStudentDetailsShell : AppPageShell;
+  const workspaceAction = (isCoordinator || isAdvisor) && view === "draft" && student ? (
+    <>
+      <button type="button" className="page-back-button coordinator-preferences-button" aria-haspopup="dialog" onClick={() => setPreferencesOpen(true)}>Scheduling preferences</button>
+      {student.schedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? <Link className="page-back-button coordinator-student-draft-link" to={`/advising/students/${encodeURIComponent(studentId)}/schedule`} state={location.state}>
+        Open schedule <span aria-hidden="true">→</span>
+      </Link> : null}
+    </>
+  ) : draftAction;
+
+  return (
+    <PageShell
+      backTo={backTo}
+      backState={location.state}
+      title={view === "draft" ? "Schedule workspace" : "Student details"}
+      headerAction={workspaceAction}
+      headingAccessory={(isCoordinator || isAdvisor) && view === "draft" && student?.schedule?.status ? <span className={`status-badge workflow-${student.schedule.status.toLowerCase()}`}>
+        {({ DRAFT: "Draft", READY_FOR_STUDENT_REVIEW: "Ready for student review", PROCESSED: "Processed" })[student.schedule.status] || student.schedule.status}
+      </span> : null}
+      backLabel={isCoordinator ? "Student Directory" : "Advising students"}
+      headerNav={studentNavigation}
       wide
       showHeading={false}
     >
@@ -442,13 +463,13 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
 
           {view === "draft" || (view === "main" && !isCoordinator) ? <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
             refreshVersion={courseRefreshVersion}
-            showScheduleLink={!(isCoordinator && view === "draft")}
+            showScheduleLink={view !== "draft"}
             showPickerIntro={!(isCoordinator && view === "draft")}
             showDraftHeading={!(isCoordinator && view === "draft")}
-            compactDraftCards={isCoordinator && view === "draft"}
+            compactDraftCards={view === "draft"}
             showCourseTooltips={!(isCoordinator && view === "draft")}
             draftSchedule={student.schedule}
-            schedulingPreferences={isCoordinator && view === "draft" ? null : <SchedulingPreferencesPanel preferences={details.preferences} term={term} />}
+            schedulingPreferences={view === "draft" ? null : <SchedulingPreferencesPanel preferences={details.preferences} term={term} />}
             creatingDraft={creatingDraft}
             draftFeedback={draftFeedback}
             onCreateDraft={handleCreateDraft}
@@ -681,7 +702,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
           ) : null}
         </div>
       </div>
-      {preferencesOpen && isCoordinator && view === "draft" ? <SchedulingPreferencesModal preferences={details?.preferences} term={term} onClose={() => setPreferencesOpen(false)} /> : null}
+      {preferencesOpen && (isCoordinator || isAdvisor) && view === "draft" ? <SchedulingPreferencesModal preferences={details?.preferences} term={term} showPolicyNote={isAdvisor} onClose={() => setPreferencesOpen(false)} /> : null}
     </PageShell>
   );
 }
