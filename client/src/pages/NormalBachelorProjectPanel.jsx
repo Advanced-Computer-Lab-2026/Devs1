@@ -65,8 +65,8 @@ export default function NormalBachelorProjectPanel({ studentId, project: summary
       <h3 className="panel-title" id="normal-bachelor-heading">Bachelor project</h3>
       <p className="detail-label">Eligibility</p>
       <BachelorEligibility bachelorProject={project} />
-      {project.status !== "DONE" ? <>
-      {canManage ? (
+      {project.status !== "DONE" && (project.eligible || project.assigned) ? <>
+      {canManage && project.eligible ? (
         <fieldset className="bachelor-season" disabled={saving}>
           <legend>Take the bachelor project in</legend>
           {seasonOptions.map((option) => <label key={option.season}>
@@ -85,7 +85,7 @@ export default function NormalBachelorProjectPanel({ studentId, project: summary
       )) : null}
       {project.assigned ? <p className="detail-value" role="status">Project assigned</p> : null}
       {project.message ? <p className="admin-hint">{project.message}</p> : null}
-      {canManage && !project.assigned ? (
+      {canManage && project.eligible && !project.assigned ? (
         <form className="normal-bachelor-form" onSubmit={(event) => { event.preventDefault(); void change(false); }}>
           <label htmlFor="normal-bachelor-offering">Published project</label>
           <select id="normal-bachelor-offering" value={chosen?.id || ""}

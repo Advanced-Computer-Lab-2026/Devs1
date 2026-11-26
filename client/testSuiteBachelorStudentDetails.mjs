@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { chromium } from "playwright";
 
-export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, published, springPublished, spring, seasonal, completed, bearer, check }) {
+export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, earlyAdvising, published, springPublished, spring, seasonal, completed, bearer, check }) {
   const root = fileURLToPath(new URL(".", import.meta.url));
   const output = path.resolve(root, "../.cache/bachelor-student-details");
   await mkdir(output, { recursive: true });
@@ -39,8 +39,8 @@ export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, 
     };
     const openDetails = async (page, candidate) => {
       await page.goto(`${web}/coordinator/students`);
-      await page.getByRole("button", { name: "Open filters", exact: true }).click();
-      await page.getByRole("textbox", { name: "Search students", exact: true }).fill(candidate.student.studentId);
+      await page.getByRole("button", { name: "Search students", exact: true }).click();
+      await page.getByRole("searchbox", { name: "Search students", exact: true }).fill(candidate.student.studentId);
       await page.getByRole("button", { name: `View details for ${candidate.user.fullName}`, exact: true }).click();
       return page.getByRole("dialog");
     };
@@ -152,17 +152,39 @@ export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, 
       assert.equal(await dialog.getByRole("button", { name: /bachelor project/ }).count(), 0);
       assert.deepEqual(errors, []);
     });
-    await check("UI ineligible normal student shows reasons and a disabled assignment action", async () => {
+    await check("UI ineligible normal student shows a concise reason with no project-selection section", async () => {
       const { page, errors } = await open(fixture.viewers.coordinator);
       const dialog = await openDetails(page, blocked);
       await dialog.getByText("Not eligible", { exact: true }).waitFor();
-      assert.equal(await dialog.getByRole("button", { name: "Assign bachelor project", exact: true }).isDisabled(), true);
-      assert.match(await dialog.locator(".bachelor-reasons").innerText(), /semester 7|English courses/i);
+      const panel = dialog.locator(".normal-bachelor-project");
+      assert.equal(await panel.getByRole("button", { name: "Assign bachelor project", exact: true }).count(), 0);
+      assert.equal(await panel.getByRole("radio").count(), 0);
+      assert.equal(await panel.getByLabel("Published project").count(), 0);
+      assert.equal(await panel.locator(".bachelor-reasons li").count(), 1);
+      assert.match(await panel.locator(".bachelor-reasons").innerText(), /available after semester 6/);
+      assert.doesNotMatch(await panel.innerText(), /Selected term:|assigned course schedule must be empty|Courses in other terms/);
+      await settleDialog(dialog);
+      await page.screenshot({ path: path.join(output, "normal-ineligible-concise.png"), fullPage: true, animations: "disabled" });
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.equal(await panel.getByRole("combobox").count(), 0);
+      assert.deepEqual(errors, []);
+    });
+    await check("UI early advising student shows only the availability reason without the removed paragraph", async () => {
+      const { page, errors } = await open(fixture.viewers.advisor);
+      await page.goto(`${web}/advising/students/${earlyAdvising.student.studentId}`);
+      const panel = page.getByRole("region", { name: /^Bachelor project ·/ });
+      await panel.getByText("Not eligible", { exact: true }).waitFor();
+      assert.equal(await panel.locator(".bachelor-reasons li").count(), 1);
+      assert.match(await panel.locator(".bachelor-reasons").innerText(), /available after semester 6/);
+      assert.doesNotMatch(await panel.innerText(), /Requires every semester|One or two failed semester/);
+      assert.equal(await panel.getByRole("radio").count(), 0);
+      await page.screenshot({ path: path.join(output, "advising-ineligible-concise.png"), fullPage: true, animations: "disabled" });
       assert.deepEqual(errors, []);
     });
     await check("UI mobile normal details retain readable controls, labels, keyboard access and an exit", async () => {
-      const { page, errors } = await open(fixture.viewers.coordinator, null, { width: 390, height: 844 });
+      const { page, errors } = await open(fixture.viewers.coordinator);
       const dialog = await openDetails(page, normal);
+      await page.setViewportSize({ width: 390, height: 844 });
       const close = dialog.getByRole("button", { name: "Close", exact: true });
       await close.focus();
       const closeBounds = await close.boundingBox();
@@ -185,9 +207,10 @@ export async function runBachelorDetailsUi({ baseUrl, fixture, normal, blocked, 
     await check("UI advising main details expose Winter/Spring planning and adding a specific current-term project", async () => {
       const { page, errors } = await open(fixture.viewers.advisor);
       await page.goto(`${web}/advising/students/${fixture.students.s1.studentId}`);
-      await page.locator(".advising-draft-followup .advising-scheduling-preferences").waitFor();
+      await page.locator(".advising-scheduling-preferences").waitFor();
       const panel = page.getByRole("region", { name: /^Bachelor project ·/ });
       await panel.getByText("Eligible", { exact: true }).waitFor();
+      assert.doesNotMatch(await panel.innerText(), /Requires every semester|One or two failed semester/);
       await panel.getByRole("radio", { name: /Spring/ }).check();
       await panel.getByRole("button", { name: "Plan bachelor project for Spring", exact: true }).click();
       await panel.getByRole("button", { name: "Unplan bachelor project", exact: true }).waitFor();

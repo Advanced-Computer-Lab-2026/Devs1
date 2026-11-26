@@ -129,7 +129,11 @@ const evaluateBachelorEligibility = ({ student, records, catalogue }) => {
   return {
     status: reasons.length === 0 ? "ELIGIBLE" : "NOT_ELIGIBLE",
     eligible: reasons.length === 0,
-    reasons,
+    // Students who have not reached semester 6 need the availability rule,
+    // rather than a list of courses they have not reached yet.
+    reasons: Number.isInteger(student.currentSemester) && student.currentSemester >= 1 && student.currentSemester <= 5
+      ? ["The bachelor project becomes available after semester 6, subject to the completion requirements for semesters 1-6 and all English courses."]
+      : reasons,
     failedCourses: failedCourses.sort(byCode),
     incompleteCourses: incompleteCourses.sort(byCode),
     missingEnglishCourses,
