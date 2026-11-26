@@ -336,7 +336,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await information.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "../../artifacts/coordinator-student-details/information-desktop.png", fullPage: true });
-  assert.equal(await page.getByRole("navigation", { name: "Student pages", exact: true }).count(), 0);
+  await page.getByRole("navigation", { name: "Student pages", exact: true }).waitFor();
   for (const width of [1024, 768, 390, 375]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `page overflow at ${width}`);
@@ -421,12 +421,34 @@ try {
   await page.evaluate(() => localStorage.setItem("gucUser", JSON.stringify({ id: "advisor", role: "ADVISOR", fullName: "Fixture Advisor" })));
   await page.goto(`${origin}/advising/students/${studentId}`);
   await page.getByRole("region", { name: "Student profile" }).waitFor();
-  assert.equal(await page.locator(".coordinator-student-details-page").count(), 0);
-  assert.equal(await page.locator("main.home-shell").count(), 1);
+  assert.equal(await page.locator(".advisor-student-board-page.coordinator-student-details-page").count(), 1);
+  assert.equal(await page.locator("main.home-shell").count(), 0);
   assert.equal(await page.getByRole("region", { name: "Student information and management", exact: true }).count(), 0);
-  assert.equal(await page.getByRole("navigation", { name: "Student pages", exact: true }).count(), 1);
-  await page.getByRole("heading", { name: "Courses to add", exact: true }).waitFor();
-  console.log("PASS Advisor retains the existing page frame and navigation");
+  const advisorNavigation = page.getByRole("navigation", { name: "Student pages", exact: true });
+  await advisorNavigation.waitFor();
+  await advisorNavigation.getByRole("link", { name: "Other student information", exact: true }).waitFor();
+  await advisorNavigation.getByRole("button", { name: "Expand navigation", exact: true }).click();
+  await advisorNavigation.getByRole("button", { name: "Collapse navigation", exact: true }).waitFor();
+  await advisorNavigation.getByRole("button", { name: "Collapse navigation", exact: true }).click();
+  assert.equal(await page.locator(".advisor-student-pages-menu").count(), 0);
+  assert.equal(await page.getByText("Account status", { exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Reassign advisor", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Courses to add", exact: true }).count(), 0);
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Advisor overview overflows at ${width}`);
+    await page.screenshot({ path: `../../artifacts/coordinator-student-details/restored-advisor-${width}.png`, fullPage: true });
+    await page.getByRole("link", { name: "Manage schedule", exact: true }).click();
+    await page.waitForURL(`**/advising/students/${studentId}/draft-schedule`);
+    await page.getByRole("heading", { name: "Courses to add", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Scheduling preferences", exact: true }).click();
+    await page.getByRole("dialog", { name: /Scheduling preferences/ }).waitFor();
+    await page.keyboard.press("Escape");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Advisor workspace overflows at ${width}`);
+    await back.click();
+    await page.getByRole("region", { name: "Student profile" }).waitFor();
+  }
+  console.log("PASS restored Advisor panel style, removed Student Pages dropdown, Advisor-only workspace, preferences modal and responsive Back navigation");
   await page.goto(`${origin}/coordinator/students/${studentId}/draft-schedule`);
   await page.waitForURL("**/home");
   assert.equal(await page.getByRole("heading", { name: "Schedule workspace", exact: true }).count(), 0);

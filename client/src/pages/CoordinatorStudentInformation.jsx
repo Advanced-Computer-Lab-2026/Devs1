@@ -8,7 +8,7 @@ import StudentProfileFields from "./StudentProfileFields";
 import StudentScheduleHistory from "./StudentScheduleHistory";
 import { CoordinatorStudentDetailsPanel } from "./CoordinatorStudentDetailsShell";
 
-export default function CoordinatorStudentInformation({ studentId, refreshKey, onAdvisorChanged, profileStudent, bachelorPanel, bachelorStatus, backTo, backState, headerAction }) {
+export default function CoordinatorStudentInformation({ studentId, refreshKey, onAdvisorChanged, profileStudent, bachelorPanel, bachelorStatus, backTo, backState, navigation, headerAction }) {
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
   const [email, setEmail] = useState("");
@@ -63,6 +63,7 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
     <main className="advisor-plans-workspace advisor-directory-page coordinator-student-details-page coordinator-student-board-page">
       <h1 className="visually-hidden">Student details</h1>
       <div className="advisor-plans-board">
+        <div className="student-details-navigation">{navigation}</div>
         <div className="coordinator-student-four-grid coordinator-student-information">
           <CoordinatorStudentDetailsPanel title="Student info" id="coordinator-student-info-heading" className="coordinator-student-info-panel"
             leading={<Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>Back</Link>}>

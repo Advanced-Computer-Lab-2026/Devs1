@@ -1,0 +1,16 @@
+.advisor-student-overview-grid { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 12px; }
+.advisor-student-overview-grid > .coordinator-student-grid-panel { grid-area: auto; }
+/* Keep the Advisor's extra-hours tools below the scheduling panels. */
+.coordinator-student-details-body .advising-student-detail-content:has(> .advising-draft-followup:not(.preferences-only)) { display: block; flex: none; }
+.coordinator-student-details-body .advising-student-detail-content:has(> .advising-draft-followup:not(.preferences-only)) > .advising-draft-workspace { flex: none; grid-template-rows: auto; }
+.coordinator-student-details-body .advising-student-detail-content > .advising-draft-followup:not(.preferences-only) { margin-top: 12px; }
+@media (max-width: 980px) {
+  .advisor-student-overview-grid { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; }
+}
+@media (max-width: 520px) {
+  :root .advisor-student-bachelor-panel > .coordinator-student-details-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .advisor-student-bachelor-panel > .coordinator-student-details-heading > .coordinator-student-header-actions { grid-area: 1 / 1 / 2 / 3; align-items: flex-end; background: transparent; }
+  .advisor-student-bachelor-panel > .coordinator-student-details-heading > .coordinator-student-header-actions::after { content: none; }
+  .advisor-student-bachelor-panel > .coordinator-student-details-heading > h2 { grid-area: 2 / 1; }
+  .advisor-student-bachelor-panel > .coordinator-student-details-heading > .coordinator-student-heading-status { grid-area: 2 / 2; }
+}

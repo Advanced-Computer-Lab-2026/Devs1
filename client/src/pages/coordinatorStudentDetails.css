@@ -8,6 +8,8 @@
 }
 .coordinator-student-details-page :is(h1, h2, h3, h4, .detail-value, .detail-label, .status-badge, button, select, input, textarea) { font-family: inherit; }
 .coordinator-student-details-page .advisor-plans-board { height: 100%; min-height: 0; box-sizing: border-box; }
+.coordinator-student-board-page .student-details-navigation { display: flex; flex: none; justify-content: center; width: 100%; min-width: 0; margin-bottom: 12px; }
+.coordinator-student-board-page .student-details-navigation .advising-student-detail-nav { position: relative; top: auto; }
 .coordinator-student-details-panel { flex: 1; min-height: 0; }
 .coordinator-student-four-grid { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1.35fr) minmax(min-content, .9fr); gap: 12px; }
 .coordinator-student-info-panel { grid-area: 1 / 1; }

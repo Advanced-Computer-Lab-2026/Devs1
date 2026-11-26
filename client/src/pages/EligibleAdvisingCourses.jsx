@@ -1008,11 +1008,19 @@ function ExtraHoursRequestSection({
   const [extraHoursFeedback, setExtraHoursFeedback] = useState(null);
   const [requestingExtraHours, setRequestingExtraHours] = useState(false);
   const extraHours = data?.extraHours;
+  const sectionRef = useRef(null);
+  const scrolledToRequest = useRef(false);
+  useEffect(() => {
+    if (extraHours && !scrolledToRequest.current && window.location.hash === "#extra-hours-request-heading") {
+      sectionRef.current?.scrollIntoView({ block: "start" });
+      scrolledToRequest.current = true;
+    }
+  }, [extraHours]);
 
   if (!extraHours) return null;
 
   return (
-    <div className="extra-hours-request" aria-labelledby="extra-hours-request-heading">
+    <div ref={sectionRef} className="extra-hours-request" aria-labelledby="extra-hours-request-heading">
       <div className="panel-header">
         <h3 className="panel-title" id="extra-hours-request-heading">Request extra credit hours</h3>
         {extraHours.canRequest ? (
