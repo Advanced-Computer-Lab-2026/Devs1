@@ -87,7 +87,7 @@ try {
       const tableHeaders = await page.locator(".history-table:visible th, .wallet-table-scroll th, .payment-history-table-scroll th, .extra-hours-request-table th").evaluateAll(es => es.map(e => ({ x: e.getBoundingClientRect().x, y: e.getBoundingClientRect().y, width: e.getBoundingClientRect().width })));
       assert(before, `${url}: destination shell exists during loading`);
       assert.equal(await page.locator(".content-skeleton .loading-indicator:visible").count(), 0);
-      assert(await page.locator(".content-skeleton [role=status]").count() > 0);
+      assert(await page.locator(url === "/my/extra-hours-requests" ? ".skeleton-status[role=status]" : ".content-skeleton [role=status]").count() > 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${url}: loading overflow at ${width}`);
       if (width === 1440 && process.argv.includes("--screenshots")) { await mkdir("../docs/screenshots/advising-skeletons", { recursive: true }); await page.screenshot({ path: `../docs/screenshots/advising-skeletons/${url.replace(/\W/g, "-")}-loading.png` }); }
       release();

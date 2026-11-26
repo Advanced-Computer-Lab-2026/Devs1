@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -169,18 +169,6 @@ export default function EligibleSwapGroupsPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <SwapPageLayout
-        title="New swap request"
-      >
-        <div className="admin-panel">
-          <ContentSkeleton variant="cards" cards={2} label="Loading eligible swap lectures..." />
-        </div>
-      </SwapPageLayout>
-    );
-  }
-
   if (message) {
     return (
       <SwapPageLayout
@@ -193,7 +181,7 @@ export default function EligibleSwapGroupsPage() {
     );
   }
 
-  if (!swapData) {
+  if (!swapData && !loading) {
     return (
       <SwapPageLayout
         title="New swap request"
@@ -205,7 +193,7 @@ export default function EligibleSwapGroupsPage() {
     );
   }
 
-  const hasEligibleGroups = Array.isArray(swapData.eligibleGroups) && swapData.eligibleGroups.length > 0;
+  const hasEligibleGroups = Array.isArray(swapData?.eligibleGroups) && swapData?.eligibleGroups.length > 0;
   const eligibleGroups = hasEligibleGroups
     ? swapData.eligibleGroups.slice().sort((a, b) => Number(a.groupNumber) - Number(b.groupNumber))
     : [];
@@ -229,7 +217,7 @@ export default function EligibleSwapGroupsPage() {
       title="New swap request"
       standalonePanels
     >
-      <div className="swap-create-grid">
+      <div className="swap-create-grid" aria-busy={loading}>
         <section className="admin-panel swap-compare-card swap-notched-card" aria-labelledby="swap-current-heading">
           <header className="advisor-plan-block-heading swap-compare-heading">
             <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
@@ -238,16 +226,16 @@ export default function EligibleSwapGroupsPage() {
             <div className="swap-compare-cap">
             <div className="swap-compare-title-row swap-current-title-row">
               <h2 className="panel-title" id="swap-current-heading">My Current Schedule</h2>
-              <span className="swap-current-group swap-current-group-tag"><span>{swapData.currentGroupNumber ? formatGroupSummary({
+              <span className="swap-current-group swap-current-group-tag"><span>{loading ? <SkeletonLine width="120px" /> : swapData.currentGroupNumber ? formatGroupSummary({
                   groupNumber: swapData.currentGroupNumber,
                   selectedGroups: currentSchedule?.courses || [],
                 }) : "Not assigned"}</span></span>
-              <MaximizeScheduleButton label="Expand current schedule" expanded={expanded === "current"} onClick={() => setExpanded("current")} />
+              <MaximizeScheduleButton label="Expand current schedule" disabled={loading} expanded={expanded === "current"} onClick={() => setExpanded("current")} />
             </div>
             </div>
           </header>
           <div className="swap-compare-body">
-            <AnimatedSwapTimetable activities={currentSchedule?.weeklyActivities} schedules={previewSchedules}
+            <AnimatedSwapTimetable loading={loading} activities={currentSchedule?.weeklyActivities} schedules={previewSchedules}
               onActivityClick={(activity, event) => showCourse(activity, currentSchedule?.weeklyActivities, "Your current schedule", event)} />
           </div>
         </section>
@@ -257,7 +245,7 @@ export default function EligibleSwapGroupsPage() {
             <div className="swap-compare-cap">
             <div className="swap-compare-title-row">
               <h2 className="panel-title" id="swap-destination-heading">Destination schedule</h2>
-              {previewGroup && <SwapGroupPicker value={previewGroup.templateId} onChange={changePreview} options={groupOptions} />}
+              {loading ? <div className="swap-group-picker" aria-hidden="true"><button type="button" className="swap-group-trigger" disabled><SkeletonLine width="120px" /></button></div> : previewGroup && <SwapGroupPicker value={previewGroup.templateId} onChange={changePreview} options={groupOptions} />}
               <MaximizeScheduleButton label="Expand destination schedule" expanded={expanded === "destination"} disabled={!previewGroup} onClick={() => setExpanded("destination")} />
             </div>
             </div>
@@ -266,7 +254,7 @@ export default function EligibleSwapGroupsPage() {
             </div></div>
           </header>
           <div className="swap-compare-body">
-            {previewGroup ? (
+            {loading ? <AnimatedSwapTimetable loading schedules={previewSchedules} /> : previewGroup ? (
               <AnimatedSwapTimetable ref={previewTimetable} activities={previewGroup.weeklyActivities}
                 schedules={previewSchedules} onActivityClick={(activity, event) => showCourse(activity, previewGroup.weeklyActivities, `Destination · ${formatGroupSummary(previewGroup)}`, event)} />
             ) : (
@@ -279,14 +267,17 @@ export default function EligibleSwapGroupsPage() {
           </div>
         </section>
 
-        {hasEligibleGroups && (
+        {(loading || hasEligibleGroups) && (
           <section className="admin-panel swap-submit-panel" aria-labelledby="swap-submit-heading">
             <div className="panel-header">
               <h2 className="panel-title" id="swap-submit-heading">Submit swap request</h2>
               <span className="section-meta">Select one or more destination groups</span>
             </div>
             <p className="admin-hint swap-submit-note">Your current schedule is taken from your processed record and cannot be edited. Requests expire at the academic term’s swap deadline.</p>
-            {activeRequest && !deadlinePassed ? (
+            {loading ? <ContentSkeleton label="Loading eligible swap schedules and request options...">
+              <div className="swap-destination-options">{[0, 1].map((index) => <div className="swap-destination-option" key={index}><SkeletonLine width="70%" /></div>)}</div>
+              <SkeletonLine width="170px" className="swap-submit-button-skeleton" />
+            </ContentSkeleton> : activeRequest && !deadlinePassed ? (
               <p className="admin-hint" role="status">
                 You already have an open request for {(activeRequest.desiredOptionLabels?.length ? activeRequest.desiredOptionLabels : activeRequest.desiredGroupNumbers.map((group) => `Lecture ${group}`)).join("; ")}. <Link to="/schedule/swap-requests">View or withdraw it</Link>.
               </p>

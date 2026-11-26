@@ -1,5 +1,5 @@
 import DirectoryPagination from "../components/DirectoryPagination";
-import ContentSkeleton from "../components/ContentSkeleton";
+import { SkeletonRows, SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyExtraHoursRequestHistory } from "../api/advisingApi";
@@ -12,6 +12,9 @@ import "./directoryScrollbar.css";
 import "./extraHoursRequestDirectory.css";
 
 const termLabel = (term) => term ? `${seasonLabel(term.season)} ${term.academicYear}` : "Term unavailable";
+const columns = ["Academic term", "Submitted", "Courses", "Hours", "Total cost", "Decision", "Settlement", "Receipt"];
+const columnWidths = [14, 14, 20, 6, 10, 12, 14, 10];
+
 const money = (amount) => `EGP ${Number(amount || 0).toLocaleString("en-US")}`;
 
 // The choice endpoint contains only open, approved requests. Keep those
@@ -84,6 +87,8 @@ export default function ExtraHoursRequestDirectory({ actionableRequests, choices
 
   const knownIds = new Set(requests.map((request) => request.requestId));
   const rows = [...actionableRequests.filter((request) => !knownIds.has(request.requestId)).map(choiceSummary), ...requests];
+  const initialLoading = choicesLoading || (loading && rows.length === 0);
+  const refreshing = !initialLoading && loading;
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const firstIndex = (currentPage - 1) * pageSize;
@@ -95,22 +100,22 @@ export default function ExtraHoursRequestDirectory({ actionableRequests, choices
   return (
     <div className="course-offering-directory extra-hours-request-directory">
       <AdvisingDirectoryLayout title="Extra-hours requests" busy={loading || choicesLoading}
-        headerStudentCount={loading ? "Loading…" : `${rows.length} request${rows.length === 1 ? "" : "s"}`}
+        headerStudentCount={initialLoading ? "Loading…" : `${rows.length} request${rows.length === 1 ? "" : "s"}`}
         filterAdjacentAction={<Link className="page-back-button extra-hours-teal-action" to="/my/payment-history">Payment history</Link>}>
         {choiceMessage && <p className="offering-directory-feedback is-error" role="alert">{choiceMessage}</p>}
         {message && <p className="offering-directory-feedback is-error" role="alert">{message}
           <button className="advisor-plan-action action-text-button" type="button" onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Retry</button>
         </p>}
         {!selected && renderFeedback()}
-        {loading && <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table offering-directory-table extra-hours-request-table" tableWrapClassName="advisor-plans-table-wrap directory-scrollbar" columns={["Academic term", "Submitted", "Courses", "Hours", "Total cost", "Decision", "Settlement", "Receipt"]} refreshing={rows.length > 0} label="Loading extra-hours requests…" />}
-        {choicesLoading && !loading && <p className="admin-hint loading-indicator" role="status">Refreshing payment options...</p>}
-        {!loading && !message && rows.length === 0 && <p className="admin-hint">No extra-hours requests have been submitted.</p>}
-        {rows.length > 0 && <>
-          <div ref={scrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Extra-hours requests table" tabIndex={0}>
+        {(initialLoading || refreshing) && <span className="skeleton-status" role="status">Loading extra-hours requests...</span>}
+        {!initialLoading && !message && rows.length === 0 && <p className="admin-hint">No extra-hours requests have been submitted.</p>}
+        {(initialLoading || rows.length > 0) && <>
+          <div ref={scrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Extra-hours requests table" aria-busy={initialLoading || refreshing} tabIndex={0}>
             <table className="advisor-plans-table advisor-directory-table offering-directory-table extra-hours-request-table" aria-labelledby="advisor-directory-heading">
-              <thead><tr>{["Academic term", "Submitted", "Courses", "Hours", "Total cost", "Decision", "Settlement", "Receipt"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+              <colgroup>{columnWidths.map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}</colgroup>
+              <thead><tr>{columns.map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
               <tbody>
-                {visibleRows.map((request) => <tr className="offering-directory-row" key={request.requestId} data-request-id={request.requestId}
+                {initialLoading ? <SkeletonRows columns={columns.length} rows={5} /> : visibleRows.map((request) => <tr className="offering-directory-row" key={request.requestId} data-request-id={request.requestId}
                   tabIndex={0} aria-label={`View extra-hours request for ${termLabel(request.academicTerm)}`}
                   onClick={(event) => { if (!event.target.closest("button, a")) setSelectedId(request.requestId); }}
                   onKeyDown={(event) => {
@@ -137,7 +142,11 @@ export default function ExtraHoursRequestDirectory({ actionableRequests, choices
               </tbody>
             </table>
           </div>
-        <DirectoryPagination pagination={{ page: currentPage, pageSize, totalPages, firstIndex, total: rows.length, pageTo, changePageSize: (size) => { setPageSize(size); pageTo(1); } }} label="Extra-hours request pages" noun="requests" />
+        {initialLoading ? <div className="offering-pagination" aria-hidden="true">
+          <label className="offering-page-size"><span className="offering-page-size-text">Rows per page</span><select className="page-back-button" disabled value={pageSize}><option value={pageSize}>{pageSize}</option></select></label>
+          <span className="offering-page-range"><SkeletonLine width="150px" /></span>
+          <div className="offering-page-controls"><button className="page-back-button" disabled>Previous</button><SkeletonLine width="72px" /><button className="page-back-button" disabled>Next</button></div>
+        </div> : <DirectoryPagination pagination={{ page: currentPage, pageSize, totalPages, firstIndex, total: rows.length, pageTo, changePageSize: (size) => { setPageSize(size); pageTo(1); } }} label="Extra-hours request pages" noun="requests" busy={refreshing} />}
         </>}
         {selected && <RequestDialog request={selected} onClose={() => setSelectedId(null)} busy={busy} overlay={paymentOverlay} onCloseOverlay={onClosePayment}>
           {renderFeedback()}

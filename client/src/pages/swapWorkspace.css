@@ -273,3 +273,8 @@
   .swap-course-session:has(.swap-course-meeting + .swap-course-meeting) dd { margin-top: 0; }
   .swap-course-session:has(.swap-course-meeting + .swap-course-meeting) .swap-course-meeting + .swap-course-meeting { margin-top: 4px; padding-top: 4px; }
 }
+
+/* Match initial placeholders to the same timetable and request panel shells. */
+.swap-workspace .swap-submit-button-skeleton { height: 38px; border-radius: 999px; }
+.swap-workspace .swap-current-group-tag .skeleton-block { max-width: 100%; }
+.swap-workspace .swap-destination-option > .skeleton-block { height: 19px; }
