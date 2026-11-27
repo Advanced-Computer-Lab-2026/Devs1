@@ -38,6 +38,8 @@ let failDetails = false;
 let createCalls = 0;
 let assignmentCalls = 0;
 let failAccount = false;
+let failDecision = false;
+let decisionCalls = 0;
 let slotsGate;
 let selectedDraftCourses = [];
 try {
@@ -59,7 +61,7 @@ try {
   page.on("console", (message) => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) errors.push(message.text()); });
   await page.route("https://fonts.googleapis.com/**", (route) => route.fulfill({ body: "", contentType: "text/css" }));
   await page.route("http://localhost:5000/api/**", async (route) => {
-    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,OPTIONS" };
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,PATCH,OPTIONS" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
     const requestUrl = new URL(route.request().url());
     const pathname = requestUrl.pathname;
@@ -68,6 +70,13 @@ try {
     if (pathname === `/api/advising-students/${studentId}`) {
       if (failDetails) return route.fulfill({ headers, status: 503, json: { message: "Student details are unavailable." } });
       json = details();
+    } else if (pathname === '/api/coordinator/mandatory-course-removal-requests/removal-fixture/decision') {
+      decisionCalls++;
+      assert.equal(route.request().method(), 'PATCH');
+      assert.deepEqual(route.request().postDataJSON(), { status: 'APPROVED', responseNote: 'Fixture decision note' });
+      if (failDecision) return route.fulfill({ headers, status: 503, json: { message: 'Decision service is temporarily unavailable.' } });
+      student.pendingRequests = student.pendingRequests.filter(request => request.requestId !== 'removal-fixture');
+      json = { message: 'Removal approved.' };
     } else if (pathname === "/api/advising-students") json = { students: [], total: 0, summary: { assignedToMe: 0, waitingOnStep: 0 } };
     else if (pathname === "/api/advising-students/graduation-plans") json = { students: [], submitted: [] };
     else if (pathname === `/api/coordinator/students/${studentId}`) {
@@ -107,9 +116,114 @@ try {
     return route.fulfill({ headers, json });
   });
   const origin = `http://127.0.0.1:${vite.httpServer.address().port}`;
-  if (process.argv.includes('--mandatory-only')) {
+  if (process.argv.includes('--requests-only')) {
     await mkdir('../../artifacts/coordinator-student-details', { recursive: true });
-    mandatoryCandidates.push({ courseId: 'mandatory1', code: 'MATH 401', name: 'Mathematics IV Probability and Statistics', creditHours: 4, reasons: ['FAILED'], requiredThisTerm: true, offeredThisTerm: true, lastAttempt: { term, grade: 'F' } });
+    student.pendingRequests.push(
+      { requestId: 'removal-fixture', type: 'MANDATORY_REMOVAL', course: { code: 'MATH 401', name: 'Mathematics IV Probability and Statistics' }, detail: 'Removal requested because of a documented academic exception.', submittedAt: '2026-11-26T10:00:00Z' },
+      { type: 'SLOT_CHANGE', course: { code: 'CSEN 501', name: 'Introduction to Databases' }, detail: 'Tutorial slot change', submittedAt: '2026-11-26T11:00:00Z' },
+      { type: 'EXTRA_HOURS', course: null, detail: '4 extra credit hours requested', submittedAt: null }
+    );
+    await page.goto(`${origin}/advising/students/${studentId}`);
+    const picker = page.getByRole('combobox', { name: 'Student detail view', exact: true });
+    await picker.click();
+    await page.getByRole('option', { name: 'Pending requests', exact: true }).click();
+    const table = page.getByRole('table', { name: 'Pending requests', exact: true });
+    await table.getByText('MATH 401', { exact: true }).waitFor();
+    assert.deepEqual(await table.locator('th').allTextContents(), ['Type', 'Course code', 'Submitted']);
+    assert.equal(await table.getByRole('textbox').count(), 0);
+    assert.equal(await table.getByText(student.pendingRequests[0].detail, { exact: true }).count(), 0);
+    const row = table.getByRole('row', { name: 'View Mandatory-course removal for MATH 401', exact: true });
+    const modal = page.getByRole('dialog', { name: 'Mandatory-course removal', exact: true });
+    for (const width of [1440, 390, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await row.click();
+      await modal.getByText(student.pendingRequests[0].detail, { exact: true }).waitFor();
+      const decision = modal.getByRole('combobox', { name: /^Decision/ });
+      const note = modal.getByRole('textbox', { name: /^Response note/ });
+      const save = modal.getByRole('button', { name: 'Save decision' });
+      assert.equal(await save.getAttribute('aria-disabled'), 'true');
+      if (width === 1440) {
+        await save.click({ force: true });
+        assert.equal(await decision.getAttribute('aria-invalid'), 'true');
+        assert.equal(await note.getAttribute('aria-invalid'), 'true');
+        assert.equal(await note.evaluate(el => getComputedStyle(el).borderTopColor), 'rgb(201, 54, 69)');
+        assert(await note.evaluate(el => el.getAnimations().length > 0), 'Missing field shakes');
+        const errorTitle = page.getByText('Decision cannot be saved', { exact: true });
+        await errorTitle.waitFor();
+        await errorTitle.hover();
+        await page.getByText('Choose a decision and enter a response note before saving.', { exact: true }).waitFor();
+        assert(await errorTitle.evaluate(el => {
+          const host = el.closest('.app-toast-layer');
+          const bounds = el.getBoundingClientRect();
+          return host?.matches(':popover-open') && host.parentElement.matches('dialog:modal') && document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)?.closest('[data-sileo-toast]')?.contains(el);
+        }), 'Validation error is visible above the modal backdrop');
+        assert.equal(decisionCalls, 0, 'Missing fields never call the decision API');
+      }
+      await decision.click();
+      const option = modal.getByRole('option', { name: 'Approve removal', exact: true });
+      await option.waitFor();
+      const decisionBox = await decision.boundingBox();
+      const optionBox = await option.boundingBox();
+      assert(optionBox.y >= decisionBox.y + decisionBox.height, `Decision dropdown opens below the field at ${width}px`);
+      await screenshot({ path: `../../artifacts/coordinator-student-details/decision-dropdown-${width}.png`, fullPage: true });
+      await option.click();
+      assert.equal(await save.getAttribute('aria-disabled'), 'true');
+      if (width === 1440) {
+        await save.focus(); await save.press('Enter');
+        assert.equal(await decision.getAttribute('aria-invalid'), null);
+        assert.equal(await note.getAttribute('aria-invalid'), 'true');
+        assert.equal(decisionCalls, 0);
+      }
+      await note.fill('Fixture decision note');
+      assert.equal(await note.getAttribute('aria-invalid'), null);
+      assert.equal(await save.getAttribute('aria-disabled'), null);
+      assert(await note.evaluate(el => parseFloat(getComputedStyle(el).borderRadius) >= 12));
+      const bounds = await modal.boundingBox();
+      assert(bounds.x >= 0 && bounds.x + bounds.width <= width);
+      await screenshot({ path: `../../artifacts/coordinator-student-details/pending-request-modal-${width}.png`, fullPage: true });
+      await page.keyboard.press('Escape');
+      await modal.waitFor({ state: 'hidden' });
+      assert(await row.evaluate(el => el === document.activeElement));
+      await row.press('Enter');
+      assert.equal(await note.inputValue(), 'Fixture decision note');
+      assert.equal(await decision.inputValue(), 'APPROVED');
+      await modal.getByRole('button', { name: 'Close pending request details' }).click();
+      // Reset only the fixture form before checking initial validation again.
+      await row.press('Space');
+      await decision.selectOption(''); await note.fill('');
+      await page.mouse.click(0, 0);
+      await modal.waitFor({ state: 'hidden' });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await screenshot({ path: `../../artifacts/coordinator-student-details/pending-requests-table-${width}.png`, fullPage: true });
+    }
+    assert.equal(decisionCalls, 0);
+    for (const [name, detail] of [['View Slot change for CSEN 501', 'Tutorial slot change'], ['View Extra hours', '4 extra credit hours requested']]) {
+      await table.getByRole('row', { name, exact: true }).click();
+      const detailsModal = page.getByRole('dialog');
+      await detailsModal.getByText(detail, { exact: true }).waitFor();
+      assert.equal(await detailsModal.getByRole('combobox').count(), 0);
+      await page.keyboard.press('Escape');
+    }
+    await row.click();
+    await modal.getByRole('combobox', { name: /^Decision/ }).selectOption('APPROVED');
+    await modal.getByRole('textbox', { name: /^Response note/ }).fill('Fixture decision note');
+    failDecision = true;
+    await modal.getByRole('button', { name: 'Save decision' }).click();
+    await modal.getByRole('alert').getByText('Decision service is temporarily unavailable.', { exact: true }).waitFor();
+    assert.equal(await modal.getByRole('textbox', { name: /^Response note/ }).inputValue(), 'Fixture decision note');
+    failDecision = false;
+    await modal.getByRole('button', { name: 'Save decision' }).click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.equal(decisionCalls, 2);
+    assert.equal(await table.getByText('MATH 401', { exact: true }).count(), 0);
+    student.pendingRequests.length = 0;
+    await page.reload(); await picker.click(); await page.getByRole('option', { name: 'Pending requests', exact: true }).click();
+    await page.getByText('This student has no pending requests.', { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS pending requests: compact table, three request types, modal keyboard/focus/mobile layout, persistent notes, validation, failed save and successful retry');
+  } else if (process.argv.includes('--mandatory-only')) {
+    await mkdir('../../artifacts/coordinator-student-details', { recursive: true });
+    mandatoryCandidates.push({ courseId: 'mandatory1', code: 'MATH 401', name: 'Mathematics IV Probability and Statistics', creditHours: 4, reasons: ['FAILED'], requiredThisTerm: true, offeredThisTerm: true, removalPending: true, lastAttempt: { term, grade: 'F' } });
     approvedRemovals.push({ courseId: 'removed1', code: 'ELCT 401', name: 'Electric Circuits II', reasons: ['FAILED'], removalDecidedAt: '2026-11-26T10:00:00Z' });
     await page.goto(`${origin}/advising/students/${studentId}`);
     await page.locator('.schedule-history-table tbody td').first().waitFor();
@@ -128,8 +242,11 @@ try {
     await panel.getByText('Electric Circuits II', { exact: true }).waitFor();
     assert.deepEqual(await panel.locator('.mandatory-table').evaluate(tableAppearance), historyAppearance, 'Mandatory table matches the local schedule-history typography, spacing, colors and separators');
     assert.equal(await panel.getByRole('heading').count(), 0, 'Repeated heading is hidden');
-    assert.equal(await panel.locator('.mandatory-course-code').getAttribute('title'), `${mandatoryCandidates[0].name} · Mandatory`);
-    assert.equal(await panel.locator('.mandatory-badge').count(), 0, 'Mandatory label is in the course tooltip');
+    assert.equal(await panel.locator('.mandatory-table [title]').count(), 0, 'Table tooltips have moved into the details modal');
+    assert.equal(await panel.locator('.cell-secondary').getByText('Removal requested, awaiting Coordinator decision', { exact: true }).count(), 0, 'Pending removal message is not inline');
+    assert.equal(await panel.locator('.mandatory-badge').count(), 0, 'Mandatory label is in the details modal');
+    assert.equal(await panel.getByRole('columnheader', { name: 'This term', exact: true }).count(), 0);
+    assert.equal(await panel.getByRole('columnheader').count(), 4);
     const attempt = panel.locator('.mandatory-attempt');
     const grade = attempt.locator('.mandatory-attempt-grade');
     assert.equal(await grade.textContent(), 'F');
@@ -138,7 +255,7 @@ try {
     const gradeBox = await grade.boundingBox();
     assert(dateBox.x - gradeBox.x - gradeBox.width >= 11, 'Grade precedes the date with a clear gap');
     assert(Math.abs(dateBox.y + dateBox.height / 2 - gradeBox.y - gradeBox.height / 2) < 2, 'Grade circle is on the same line as the date');
-    assert.equal(await panel.getByText(mandatoryCandidates[0].name, { exact: true }).count(), 0, 'Full name is in the code tooltip rather than a second row');
+    assert.equal(await panel.getByText(mandatoryCandidates[0].name, { exact: true }).count(), 0, 'Full name is in the modal rather than a second row');
     assert((await panel.locator('tbody tr').first().boundingBox()).height < 65, 'Mandatory course rows stay compact');
     assert.equal(await page.getByRole('link', { name: 'Manage schedule', exact: true }).count(), 0, 'Manage button is removed');
     assert.equal(await panel.getByRole('columnheader', { name: 'Reason', exact: true }).count(), 1);
@@ -166,6 +283,27 @@ try {
       assert(await counts.evaluate(el => getComputedStyle(el).borderTopStyle === 'solid' && getComputedStyle(el).gridTemplateColumns.split(' ').length === 2));
       assert(await tableScroll.evaluate(el => parseFloat(getComputedStyle(el).borderRadius) >= 12 && getComputedStyle(el).overflowX === 'auto'));
       await screenshot({ path: `../../artifacts/coordinator-student-details/mandatory-candidates-${width}.png`, fullPage: true });
+      const row = panel.getByRole('row', { name: 'View details for MATH 401', exact: true });
+      await row.click();
+      const modal = page.getByRole('dialog', { name: 'MATH 401', exact: true });
+      await modal.getByText(mandatoryCandidates[0].name, { exact: true }).waitFor();
+      await modal.getByText('Mandatory this term', { exact: true }).waitFor();
+      await modal.getByText('Offered · mandatory this term', { exact: true }).waitFor();
+      await modal.getByText('Removal requested, awaiting Coordinator decision', { exact: true }).waitFor();
+      assert.equal(await modal.locator('dt').count(), 7);
+      const modalBounds = await modal.boundingBox();
+      assert(modalBounds.x >= 0 && modalBounds.x + modalBounds.width <= width);
+      await screenshot({ path: `../../artifacts/coordinator-student-details/mandatory-course-modal-${width}.png`, fullPage: true });
+      await page.keyboard.press('Escape');
+      await modal.waitFor({ state: 'hidden' });
+      assert(await row.evaluate(el => el === document.activeElement), 'Focus returns to the clicked row');
+      await row.press('Enter');
+      await modal.getByRole('button', { name: 'Close mandatory course details' }).click();
+      await modal.waitFor({ state: 'hidden' });
+      await row.press('Space');
+      await modal.waitFor();
+      await page.mouse.click(0, 0);
+      await modal.waitFor({ state: 'hidden' });
     }
     for (const height of [1000, 900, 800]) {
       await page.setViewportSize({ width: 1440, height });
@@ -176,6 +314,11 @@ try {
         return el.getBoundingClientRect().bottom - assignment.bottom < 22;
       }), 'Student fields use available space above the advisor form');
       await screenshot({ path: `../../artifacts/coordinator-student-details/student-info-spacing-${height}.png`, fullPage: true });
+    }
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const tableFit = await panel.getByRole('region', { name: 'Mandatory courses table' }).evaluate(el => ({ scroll: el.scrollWidth, client: el.clientWidth, cells: [...el.querySelectorAll('tbody tr:first-child td')].map(cell => ({ width: cell.getBoundingClientRect().width, min: getComputedStyle(cell).minWidth })) }));
+      assert(tableFit.scroll <= tableFit.client + 1, `Mandatory table fits without horizontal scrolling at ${width}px: ${JSON.stringify(tableFit)}`);
     }
     for (let index = 2; index < 25; index++) mandatoryCandidates.push({ ...mandatoryCandidates[0], courseId: `mandatory${index}`, code: `MATH ${400 + index}` });
     await page.reload();
@@ -412,17 +555,21 @@ try {
   student.pendingRequests.push({ requestId: "removal1", type: "MANDATORY_REMOVAL", course: { code: "CSEN 201", name: "Mandatory fixture course" }, detail: "Removal requested for fixture course", submittedAt: "2026-11-26T10:00:00Z" });
   await page.reload();
   await chooseView("Mandatory course candidates");
-  await page.getByRole("cell", { name: /Mandatory fixture course/ }).waitFor();
+  await page.getByRole("cell", { name: 'CSEN 201', exact: true }).waitFor();
   assert.equal(await page.locator('.mandatory-candidates-panel').getByRole('heading').count(), 0, 'Only the container heading is visible');
   await page.getByText('Electric Circuits II', { exact: true }).waitFor();
   await screenshot({ path: '../../artifacts/coordinator-student-details/mandatory-candidates-1440.png', fullPage: true });
   await chooseView("Pending requests");
-  const responseNote = page.getByRole("textbox", { name: /^Response note/ });
+  await page.getByRole('row', { name: 'View Mandatory-course removal for CSEN 201', exact: true }).click();
+  const responseNote = page.locator('#removal-removal1-note');
   await screenshot({ path: "../../artifacts/coordinator-student-details/pending-requests.png", fullPage: true });
   await responseNote.fill("Keep this unsaved decision note");
+  await page.keyboard.press('Escape');
   await chooseView("Bachelor project");
   await chooseView("Pending requests");
+  await page.getByRole('row', { name: 'View Mandatory-course removal for CSEN 201', exact: true }).click();
   assert.equal(await responseNote.inputValue(), "Keep this unsaved decision note");
+  await page.keyboard.press('Escape');
   await viewPicker.focus();
   await viewPicker.press("Home"); await viewPicker.press("Enter");
   await historyTable.waitFor();

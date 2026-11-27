@@ -8,6 +8,9 @@ import { createAdvisingDraft, getAdvisingStudent, requestMandatoryCourseRemoval 
 import { decideMandatoryCourseRemoval } from "../api/coordinatorApi";
 import { useAuth } from "../context/useAuth";
 import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
+import MandatoryCourseDetailsModal from "./MandatoryCourseDetailsModal";
+import StudentPendingRequests from "./StudentPendingRequests";
+import { mandatoryTermAvailability } from "./mandatoryCourseFormat";
 import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
 import BachelorProjectPanel, { BachelorProjectStatus } from "./BachelorProjectPanel";
@@ -191,6 +194,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   const [decisionFeedback, setDecisionFeedback] = useState({ text: "", type: "" });
   // Requirement 64: one removal request form open at a time.
   const [removalCourseId, setRemovalCourseId] = useState("");
+  const [mandatoryDetailsId, setMandatoryDetailsId] = useState(null);
   const [submittingRemoval, setSubmittingRemoval] = useState(false);
   const [removalFeedback, setRemovalFeedback] = useState({ text: "", type: "" });
 
@@ -297,6 +301,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
         }
       }
       setDecisionFeedback({ text, type: "error" });
+      operationToast.error({ key: `removal-decision-${requestId}`, title: "Decision could not be saved", description: text });
     } finally {
       detailMutationRef.current = false;
       setSavingDecision(false);
@@ -383,6 +388,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   ) : null;
 
   const compactMandatory = isCoordinator && view === "main";
+  const mandatoryDetails = compactMandatory ? details?.mandatoryCourses?.candidates.find(course => course.courseId === mandatoryDetailsId) : null;
   const mandatoryPanel = details?.mandatoryCourses ? (
           <section className="admin-panel mandatory-candidates-panel" aria-labelledby="mandatory-heading">
             <div className="panel-header">
@@ -409,15 +415,24 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                     <th scope="col">Reason</th>
                     <th scope="col">Last attempt</th>
                     <th scope="col" className="num">Hours</th>
-                    <th scope="col">This term</th>
+                    {!compactMandatory ? <th scope="col">This term</th> : null}
                     {isAdvisor ? <th scope="col">Removal</th> : null}
                   </tr>
                 </thead>
                 <tbody>
                   {details.mandatoryCourses.candidates.map((course) => (
-                    <tr key={course.courseId}>
+                    <tr key={course.courseId} className={compactMandatory ? "mandatory-course-details-row" : undefined}
+                      tabIndex={compactMandatory ? 0 : undefined}
+                      aria-label={compactMandatory ? `View details for ${course.code}` : undefined}
+                      aria-haspopup={compactMandatory ? "dialog" : undefined}
+                      onClick={compactMandatory ? event => { event.currentTarget.focus(); setMandatoryDetailsId(course.courseId); } : undefined}
+                      onKeyDown={compactMandatory ? event => {
+                        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                          event.preventDefault(); setMandatoryDetailsId(course.courseId);
+                        }
+                      } : undefined}>
                       <td>
-                        <div className="mandatory-course-heading"><span className="mono mandatory-course-code" title={`${course.name}${compactMandatory && course.requiredThisTerm ? " · Mandatory" : ""}`} aria-label={`${course.code}: ${course.name}${compactMandatory && course.requiredThisTerm ? " · Mandatory" : ""}`} tabIndex={0}>{course.code}</span>
+                        <div className="mandatory-course-heading"><span className="mono mandatory-course-code" title={!compactMandatory ? course.name : undefined} tabIndex={!compactMandatory ? 0 : undefined}>{course.code}</span>
                         {course.requiredThisTerm && !compactMandatory ? <span className="mandatory-badge">Mandatory</span> : null}</div>
                       </td>
                       <td>
@@ -426,25 +441,19 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                             {REASON_LABELS[reason]}
                           </span>
                         ))}
-                        {course.removalPending ? (
+                        {course.removalPending && !compactMandatory ? (
                           <span className="cell-secondary">Removal requested, awaiting Coordinator decision</span>
                         ) : null}
                       </td>
                       <td className="cell-nowrap">
                         {compactMandatory ? <span className="mandatory-attempt">
-                          <span className="mandatory-attempt-grade" title={`Grade ${course.lastAttempt.grade || "—"}`} aria-label={`Grade ${course.lastAttempt.grade || "—"}`}>{course.lastAttempt.grade || "—"}</span>
+                          <span className="mandatory-attempt-grade" aria-label={`Grade ${course.lastAttempt.grade || "—"}`}>{course.lastAttempt.grade || "—"}</span>
                           <span>{seasonLabel(course.lastAttempt.term.season)} {course.lastAttempt.term.academicYear}</span>
                         </span> : <>{seasonLabel(course.lastAttempt.term.season)} {course.lastAttempt.term.academicYear}
                           <span className="cell-secondary">Grade {course.lastAttempt.grade || "—"}</span></>}
                       </td>
                       <td className="num">{course.creditHours}</td>
-                      <td>
-                        {course.requiredThisTerm
-                          ? "Offered · mandatory this term"
-                          : course.unavailableReason || (course.inCurrentRegistration
-                            ? "Already being retaken"
-                            : `Not offered in ${term ? seasonLabel(term.season) : "this term"}`)}
-                      </td>
+                      {!compactMandatory ? <td>{mandatoryTermAvailability(course, term)}</td> : null}
                       {/* Requirement 64: Advisors ask the Coordinator to remove the course. */}
                       {isAdvisor ? (
                         <td>
@@ -489,6 +498,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                 </ul>
               </div>
             ) : null}
+            {mandatoryDetails ? <MandatoryCourseDetailsModal course={mandatoryDetails} term={term} onClose={() => setMandatoryDetailsId(null)} /> : null}
           </section>
   ) : <p className="admin-hint">Mandatory-course candidates are unavailable.</p>;
 
@@ -500,14 +510,15 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                 {student.pendingRequests.length} pending
               </span>
             </div>
-            {decisionFeedback.text ? (
+            {decisionFeedback.text && !compactMandatory ? (
               <p className={`feedback feedback-${decisionFeedback.type}`} role={decisionFeedback.type === "error" ? "alert" : "status"}>
                 {decisionFeedback.text}
               </p>
             ) : null}
             {student.pendingRequests.length === 0 ? (
               <p className="admin-hint">This student has no pending requests.</p>
-            ) : (
+            ) : compactMandatory ? <StudentPendingRequests requests={student.pendingRequests} labels={labels.pendingRequestTypes}
+              busy={savingDecision} disabled={creatingDraft} feedback={decisionFeedback} onDecision={handleRemovalDecision} /> : (
               <table className="group-table requests-table">
                 <caption className="visually-hidden">Pending requests</caption>
                 <thead>

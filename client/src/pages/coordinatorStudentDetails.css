@@ -192,12 +192,21 @@
 :root .coordinator-student-information .student-schedule-history .schedule-history-table.is-compact { min-width: 520px; table-layout: fixed; }
 :root .coordinator-student-information .schedule-history-table.is-compact :is(th, td),
 :root .coordinator-student-information .mandatory-table :is(th, td) { padding: 6px 12px; }
-:root .coordinator-student-information .mandatory-candidates-table-scroll .mandatory-table { border-collapse: collapse; font: 13px/1.5 "Avenir Next", "Trebuchet MS", sans-serif; }
+:root .coordinator-student-information .mandatory-candidates-table-scroll .mandatory-table { min-width: 0; border-collapse: collapse; font: 13px/1.5 "Avenir Next", "Trebuchet MS", sans-serif; }
 :root .coordinator-student-information .mandatory-table :is(th, td) { border-right: 0; font-family: "Avenir Next", "Trebuchet MS", sans-serif; }
 :root .coordinator-student-information .mandatory-table th { background: var(--ui-accent-soft); color: var(--ui-muted); font-size: 10px; font-weight: 700; line-height: normal; letter-spacing: .8px; text-transform: uppercase; }
 :root .coordinator-student-information .mandatory-table td { background: transparent; color: var(--ui-text); font-size: 13px; line-height: 1.5; vertical-align: top; }
 .coordinator-student-information .mandatory-table tbody tr:is(:hover, :focus-within) > td { background: var(--ui-accent-soft); }
-.coordinator-student-information .mandatory-table td:first-child { min-width: 100px; }
+.coordinator-student-information .mandatory-course-details-row { cursor: pointer; }
+.coordinator-student-information .mandatory-course-details-row:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.coordinator-student-information .mandatory-course-code { cursor: inherit; text-decoration: none; }
+.mandatory-course-details-dialog .coordinator-history-dialog-heading { align-items: flex-start; }
+.mandatory-course-details-dialog .coordinator-history-dialog-heading > button { order: 0; }
+.mandatory-course-details-name { margin: 5px 0 0; color: var(--ui-accent); font-size: 1rem; font-weight: 600; line-height: 1.4; }
+.coordinator-student-information .mandatory-table .status-badge[title] { cursor: help; }
+.coordinator-student-information .mandatory-table .status-badge[title]:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+:root .coordinator-student-information .mandatory-table :is(th, td):first-child { width: 1%; min-width: 0; white-space: nowrap; }
+:root .coordinator-student-information .mandatory-table :is(th, td):nth-child(5) { min-width: 185px; }
 .coordinator-student-information .mandatory-attempt { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
 .coordinator-student-information .mandatory-attempt-grade { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; height: 24px; border: 0; border-radius: 6px; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: .7rem; font-weight: 700; line-height: 1; }
 .schedule-history-interactive-row { cursor: pointer; }
@@ -507,3 +516,31 @@
 
 /* Keep this spacing change within the Coordinator student details board. */
 .coordinator-student-board-page .advisor-plan-block-body.coordinator-student-grid-body { padding-top: 0; }
+.mandatory-course-details-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.mandatory-course-details-title .mandatory-details-tag { padding: 3px 8px; border-radius: 999px; background: var(--ui-accent-soft); color: var(--ui-accent); font-size: .68rem; }
+.mandatory-course-details-dialog .mandatory-details-pending { padding: 8px 10px; border-radius: 10px; background: #fff2e0; color: #9a4d0b; }
+:root[data-theme="dark"] .mandatory-course-details-dialog .mandatory-details-pending { background: #3a2819; color: #ffc48a; }
+:root .coordinator-student-information .student-pending-table :is(th, td):first-child { width: auto; white-space: normal; }
+.coordinator-student-information .student-pending-table .mono { color: var(--ui-accent); font-weight: 700; }
+.student-pending-request-dialog .coordinator-history-dialog-heading { align-items: flex-start; }
+.student-pending-request-dialog .coordinator-history-dialog-heading > button { order: 0; }
+.student-pending-request-subtitle { margin: 5px 0 0; color: var(--ui-accent); font-size: .95rem; font-weight: 600; line-height: 1.5; }
+.student-pending-status { padding: 3px 8px; border-radius: 999px; background: #fff2e0; color: #9a4d0b; }
+.student-pending-request-decision { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--ui-line); }
+.student-pending-request-decision h3 { margin: 0 0 14px; color: var(--ui-text); font-size: .95rem; font-weight: 700; }
+.student-pending-request-dialog .removal-decision-form { min-width: 0; gap: 8px; }
+.student-pending-request-dialog .removal-decision-form label { margin: 0; color: var(--ui-muted); font-size: .8rem; font-weight: 600; }
+.student-pending-request-dialog .removal-decision-form :is(select, textarea) { box-sizing: border-box; width: 100%; border: 1px solid var(--ui-line); border-radius: 12px; padding: 10px 12px; background: var(--ui-panel); color: var(--ui-text); font: .9rem/1.5 "DM Sans", system-ui, sans-serif; box-shadow: none; }
+.student-pending-request-dialog .removal-decision-form select { min-height: 42px; margin-bottom: 8px; }
+.student-pending-request-dialog .removal-decision-form textarea { min-height: 105px; max-height: 240px; resize: vertical; }
+.student-pending-request-dialog .removal-decision-form :is(select, textarea):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; box-shadow: none; }
+.student-pending-request-dialog .removal-decision-form .primary-button { justify-self: end; width: fit-content; min-height: 38px; margin: 8px 0 0; padding: 8px 16px; border: 1px solid var(--ui-accent); border-radius: 999px; background: var(--ui-accent); color: #fff; font: 700 .8rem/1.5 "DM Sans", system-ui, sans-serif; text-transform: none; letter-spacing: normal; box-shadow: none; }
+:root[data-theme] body .student-pending-request-dialog .removal-decision-form .primary-button:not(:disabled):hover { background: var(--ui-accent); box-shadow: 0 4px 10px rgba(0, 0, 0, .14); }
+.student-pending-request-dialog .removal-decision-form .primary-button:is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; opacity: .6; transform: none; box-shadow: none; }
+:root[data-theme] .student-pending-request-dialog .removal-decision-form :is(select, textarea)[aria-invalid="true"] { border-color: #c93645; outline-color: #c93645; }
+@supports (appearance: base-select) {
+  .student-pending-request-dialog select, .student-pending-request-dialog select::picker(select) { appearance: base-select; }
+  .student-pending-request-dialog select::picker(select) { position-try-fallbacks: none; top: calc(anchor(bottom) + 6px); bottom: auto; box-sizing: border-box; width: anchor-size(width); max-height: 240px; margin-top: 0; margin-bottom: 0; padding: 6px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel); color: var(--ui-text); box-shadow: 0 8px 24px rgba(16, 44, 47, .14); font: .9rem "DM Sans", system-ui, sans-serif; }
+  .student-pending-request-dialog option { min-height: 36px; padding: 8px 10px; border-radius: 8px; }
+  .student-pending-request-dialog option:is(:hover, :checked, :focus) { background: var(--ui-accent-soft); color: var(--ui-accent); }
+}
