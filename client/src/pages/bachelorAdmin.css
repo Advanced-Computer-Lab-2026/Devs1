@@ -687,11 +687,15 @@
   justify-content: center;
 }
 
-.bachelor-catalogue-page .bachelor-major-tags {
+.bachelor-catalogue-page .bachelor-major-tags,
+.bachelor-project-details .bachelor-major-tags {
   white-space: nowrap;
+  display: flex;
+  gap: 6px;
 }
 
-.bachelor-catalogue-page .bachelor-major-tag {
+.bachelor-catalogue-page .bachelor-major-tag,
+.bachelor-project-details .bachelor-major-tag {
   padding: 4px 8px;
   border-radius: 999px;
   background: var(--ui-accent-soft);
