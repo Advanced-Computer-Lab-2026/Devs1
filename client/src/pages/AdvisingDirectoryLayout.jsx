@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import HistoryBackLink from "../components/HistoryBackLink";
 import { useAuth } from "../context/useAuth";
 import "./adminFilters.css";
@@ -26,7 +27,9 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", b
             <header className="advisor-plan-block-heading">
               <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
-                  <HistoryBackLink to={backTo} state={backState} preferHistory={preferHistory}><span aria-hidden="true">←</span>{backLabel}</HistoryBackLink>
+                  {preferHistory
+                    ? <HistoryBackLink className="page-back-button" to={backTo} state={backState} preferHistory><span aria-hidden="true">←</span>Back</HistoryBackLink>
+                    : <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>{backLabel}</Link>}
                 </div>
               </div>
               {headerStudentCount || headerSearch || headerLeading || headerSummary ? (

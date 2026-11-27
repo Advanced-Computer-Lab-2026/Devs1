@@ -421,8 +421,8 @@ export default function AcademicHistoryPage() {
           title="Academic History"
           backTo={isStudent ? "/home" : isAdvisor ? advisorReturnTo : coordinatorReturnTo}
           backState={isCoordinator ? location.state : isAdvisor ? location.state?.returnState : undefined}
-          preferHistory={isAdvisor}
-          backLabel={isStudent ? "Home" : "Back"}
+          preferHistory={isAdvisor || (isStudent && user?.studentType === "ADVISING")}
+          backLabel={isStudent && user?.studentType !== "ADVISING" ? "Home" : "Back"}
           busy={loading}
           headerStudentCount={!isCoordinator && !isAdvisor && student ? `${student.fullName} · ${student.studentId}` : undefined}
           headerLeading={(history || loading) && (

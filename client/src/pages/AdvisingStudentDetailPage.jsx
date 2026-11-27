@@ -643,6 +643,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       backTo={backTo}
       backState={location.state}
       onBack={view === "draft" ? handleDraftBack : undefined}
+      preferHistory={isAdvisor && view !== "draft"}
       title={view === "draft" ? "Schedule workspace" : "Student details"}
       headerAction={workspaceAction}
       headingAccessory={(isCoordinator || isAdvisor) && view === "draft" && student?.schedule?.status ? <span className={`status-badge workflow-${student.schedule.status.toLowerCase()}`}>

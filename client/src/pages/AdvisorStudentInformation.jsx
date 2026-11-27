@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
 import { cloneElement, isValidElement, useState } from "react";
 import SwapGroupPicker from "./SwapGroupPicker";
 import { formatDateTime, WAITING_ON_LABELS } from "./advisingFormat";
@@ -36,7 +37,7 @@ export default function AdvisorStudentInformation({ student, advisingSummary, re
       */}
       <div className="coordinator-student-four-grid coordinator-student-information advisor-student-information">
         <CoordinatorStudentDetailsPanel title={<span className="coordinator-student-identity-heading"><span>{student.fullName}</span><small className="coordinator-student-heading-id">{student.studentId}</small></span>} id="advisor-student-info-heading" className="coordinator-student-info-panel"
-          leading={<Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>Back</Link>}
+          leading={<HistoryBackLink className="page-back-button" to={backTo} state={backState} preferHistory><span aria-hidden="true">←</span>Back</HistoryBackLink>}
           headingAccessory={<span className="coordinator-student-last-updated">Last updated <time dateTime={student.lastUpdatedAt || undefined}>{formatDateTime(student.lastUpdatedAt)}</time></span>}>
           <section className="advising-student-profile" aria-label="Student profile">
             <StudentProfileFields student={student} semesterBeforeMajor showIdentity={false}
