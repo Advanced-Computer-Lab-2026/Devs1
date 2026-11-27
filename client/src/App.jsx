@@ -21,7 +21,7 @@ import ExtraHoursRequestHistoryPage from "./pages/ExtraHoursRequestHistoryPage";
 import ExtraHoursReceiptPage from "./pages/ExtraHoursReceiptPage";
 import ExtraHoursStripeCheckoutPage from "./pages/ExtraHoursStripeCheckoutPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
-import AdminStudentDetailsPage from "./pages/AdminStudentDetailsPage";
+import AdminStudentDetailsPage, { CoordinatorNormalStudentDetailsPage } from "./pages/AdminStudentDetailsPage";
 import CoordinatorExtraHoursRequestsPage from "./pages/CoordinatorExtraHoursRequestsPage";
 import CoordinatorMandatoryRemovalRequestsPage from "./pages/CoordinatorMandatoryRemovalRequestsPage";
 import CoordinatorGraduationPlansPage from "./pages/CoordinatorGraduationPlansPage";
@@ -85,6 +85,7 @@ function App() {
         <Route path="/admin/students" element={<AdminRoute><CoordinatorStudentsPage /></AdminRoute>} />
         <Route path="/admin/students/:studentId" element={<AdminRoute><AdminStudentDetailsPage /></AdminRoute>} />
         <Route path="/coordinator/students" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><CoordinatorStudentsPage /></RoleRoute>} />
+        <Route path="/coordinator/students/:studentId/normal-details" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorNormalStudentDetailsPage /></RoleRoute>} />
         <Route path="/schedule-history" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><ScheduleHistoryPage /></RoleRoute>} />
         <Route path="/coordinator/pending-work" element={<RoleRoute roles={["COORDINATOR"]}><PendingWorkDashboardPage /></RoleRoute>} />
         <Route path="/coordinator/extra-hours-requests" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorExtraHoursRequestsPage /></RoleRoute>} />

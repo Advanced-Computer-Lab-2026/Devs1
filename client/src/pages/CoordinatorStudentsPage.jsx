@@ -31,6 +31,7 @@ import "./coordinator.css";
 import "./coordinatorStudentDirectory.css";
 
 const advisingStudentDetailsPath = (studentId) => `/advising/students/${encodeURIComponent(studentId)}`;
+const coordinatorNormalStudentDetailsPath = (studentId) => `/coordinator/students/${encodeURIComponent(studentId)}/normal-details`;
 
 // Requirement 6: display every GUC student with a workflow status derived from recorded actions.
 // Requirement 7: search by student ID, full name, or GUC email.
@@ -47,6 +48,11 @@ export default function CoordinatorStudentsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const detailsReturnState = { from: location.search };
+  const coordinatorNormalStudentState = (student) => ({
+    returnTo: `${location.pathname}${location.search}`,
+    studentType: "NORMAL",
+    studentName: student.fullName,
+  });
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => {
     const values = {
@@ -174,7 +180,7 @@ export default function CoordinatorStudentsPage() {
       navigate(advisingStudentDetailsPath(student.studentId), { state: detailsReturnState });
       return;
     }
-    selectStudent(student.studentId, event.currentTarget.querySelector(".coordinator-student-name"));
+    navigate(coordinatorNormalStudentDetailsPath(student.studentId), { state: coordinatorNormalStudentState(student) });
   };
 
   const openAdminStudentDetailsFromRow = (event, student) => {
@@ -791,10 +797,10 @@ export default function CoordinatorStudentsPage() {
                   <Link className="cell-primary coordinator-student-name" aria-label={`View details for ${student.fullName}`}
                     to={advisingStudentDetailsPath(student.studentId)} state={detailsReturnState}>{student.fullName}</Link>
                 ) : (
-                  <button className="cell-primary coordinator-student-name" type="button" aria-label={`View details for ${student.fullName}`}
-                    disabled={Boolean(loadingStudentId)} onClick={(event) => selectStudent(student.studentId, event.currentTarget)}>
+                  <Link className="cell-primary coordinator-student-name" aria-label={`View details for ${student.fullName}`}
+                    to={coordinatorNormalStudentDetailsPath(student.studentId)} state={coordinatorNormalStudentState(student)}>
                     {student.fullName}
-                  </button>
+                  </Link>
                 )}
               {isCoordinator && loadingStudentId === student.studentId && <LoadingIndicator>Loading details...</LoadingIndicator>}
               <span className="cell-secondary mono">{student.studentId}</span>
@@ -827,7 +833,7 @@ export default function CoordinatorStudentsPage() {
               <td>
                 {student.workflow.waitingOn && <span className="cell-primary">Waiting on {({ ADVISOR: "Advisor", COORDINATOR: "Coordinator", STUDENT: "Student" })[student.workflow.waitingOn] || student.workflow.waitingOn}</span>}
                 {student.workflow.blockingStep
-                  ? <span className="coordinator-directory-blocking-step">{student.workflow.blockingStep}</span>
+                  ? !isCoordinator && <span className="coordinator-directory-blocking-step">{student.workflow.blockingStep}</span>
                   : <span className="cell-muted">Nothing blocking</span>}
               </td>
             )}
@@ -897,7 +903,13 @@ export default function CoordinatorStudentsPage() {
         onResetFilters={() => setFilters((current) => Object.fromEntries(Object.keys(current).map((key) => [key, ""])))}
         busy={loading}
         headerStudentCount={studentCount}
-        headerLeading={showSummary ? <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={summaryOpen} aria-controls="student-directory-advising-summary" onClick={() => setSummaryOpen((open) => !open)}>Advising summary</button> : null}
+        headerLeading={showSummary ? <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={summaryOpen} aria-controls="student-directory-advising-summary" onClick={() => setSummaryOpen((open) => !open)}>
+          Advising summary
+          <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m5 5 14 14M9 19h10V9" />
+          </svg>
+        </button> : null}
         headerSummary={showSummary ? <div id="student-directory-advising-summary" className="coordinator-directory-summary-cards" aria-hidden={!summaryOpen}><div className="coordinator-directory-summary-clip"><div className="coordinator-directory-summary-content"><div className="stat-row" aria-label="Advising summary">
           {summaryCards.map(([label, value]) => <div className="stat-tile" key={label}><p className="detail-label">{label}</p><p className="detail-value">{initialSummaryLoading ? <SkeletonLine className="directory-summary-value-skeleton" width={label === "Current term" ? "135px" : "27px"} /> : value}</p></div>)}
         </div></div></div></div> : null}

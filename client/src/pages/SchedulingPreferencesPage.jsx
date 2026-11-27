@@ -1,12 +1,12 @@
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { SkeletonLine } from "../components/ContentSkeleton";
-import TimeInput from "../components/TimeInput";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import HistoryBackLink from "../components/HistoryBackLink";
 import { useAuth } from "../context/useAuth";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
+import { formatTime } from "../utils/timeFormat";
 import {
   getSchedulingPreferences,
   submitSchedulingPreferences,
@@ -49,6 +49,23 @@ const TIME_SLOT_PRESETS = [
   { label: "Morning (8:30 AM – 12:00 PM)", start: "08:30", end: "12:00" },
   { label: "Afternoon (12:00 PM – 5:00 PM)", start: "12:00", end: "17:00" },
 ];
+
+const WHOLE_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const WHOLE_TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
+  const totalMinutes = index * 15;
+  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const minutes = String(totalMinutes % 60).padStart(2, "0");
+  const value = `${hours}:${minutes}`;
+  return { value, label: formatTime(value) };
+});
+
+const getWholeTimeOptions = (currentValue) => {
+  if (!WHOLE_TIME_PATTERN.test(currentValue || "")) return WHOLE_TIME_OPTIONS;
+  if (WHOLE_TIME_OPTIONS.some((option) => option.value === currentValue)) return WHOLE_TIME_OPTIONS;
+  return [...WHOLE_TIME_OPTIONS, { value: currentValue, label: formatTime(currentValue) }]
+    .sort((left, right) => left.value.localeCompare(right.value));
+};
 
 const getInitialValueForType = (type) => {
   if (type === "PREFERRED_DAY" || type === "AVOIDED_DAY" || type === "DESIRED_DAY_OFF") {
@@ -282,13 +299,20 @@ export default function SchedulingPreferencesPage() {
     if (isTimeRangeType) {
       const start = typeof pref.value === "object" ? pref.value.start || "08:30" : "08:30";
       const end = typeof pref.value === "object" ? pref.value.end || "13:30" : "13:30";
+      const timeKind = pref.type === "PREFERRED_TIME_RANGE" ? "preferred" : "avoided";
+      const startOptions = getWholeTimeOptions(start);
+      const endOptions = getWholeTimeOptions(end);
+      const matchedPreset =
+        TIME_SLOT_PRESETS.find((preset) => preset.start === start && preset.end === end)?.label || "";
 
       return (
         <div className="time-range-fields">
           <div className="time-input-wrap">
-            <span className="time-sub-label">From</span>
-            <TimeInput
-              label={`Preference ${index + 1} ${pref.type === "PREFERRED_TIME_RANGE" ? "preferred" : "avoided"} start time`}
+            <label htmlFor={`pref-val-start-${index}`} className="time-sub-label">From</label>
+            <select
+              id={`pref-val-start-${index}`}
+              className="pref-input time-whole-select"
+              aria-label={`Preference ${index + 1} ${timeKind} start time`}
               value={start}
               onChange={(e) =>
                 handleValueChange(index, {
@@ -298,12 +322,20 @@ export default function SchedulingPreferencesPage() {
                 })
               }
               disabled={!canEdit}
-            />
+            >
+              {startOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="time-input-wrap">
-            <span className="time-sub-label">To</span>
-            <TimeInput
-              label={`Preference ${index + 1} ${pref.type === "PREFERRED_TIME_RANGE" ? "preferred" : "avoided"} end time`}
+            <label htmlFor={`pref-val-end-${index}`} className="time-sub-label">To</label>
+            <select
+              id={`pref-val-end-${index}`}
+              className="pref-input time-whole-select"
+              aria-label={`Preference ${index + 1} ${timeKind} end time`}
               value={end}
               onChange={(e) =>
                 handleValueChange(index, {
@@ -313,19 +345,29 @@ export default function SchedulingPreferencesPage() {
                 })
               }
               disabled={!canEdit}
-            />
+            >
+              {endOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           </div>
           <select
             className="pref-input time-presets-select"
-            defaultValue=""
+            value={matchedPreset}
             onChange={(e) => {
               const preset = TIME_SLOT_PRESETS.find((p) => p.label === e.target.value);
               if (preset) {
-                handleValueChange(index, { start: preset.start, end: preset.end });
+                handleValueChange(index, {
+                  ...(typeof pref.value === "object" && pref.value.day ? { day: pref.value.day } : {}),
+                  start: preset.start,
+                  end: preset.end,
+                });
               }
             }}
             disabled={!canEdit}
-            aria-label="Preset time slots"
+            aria-label={`Preference ${index + 1} preset time slots`}
           >
             <option value="" disabled>
               Select preset slot...
@@ -583,9 +625,13 @@ export default function SchedulingPreferencesPage() {
                         </div>
 
                         <div className="pref-field-group pref-value-field-group">
-                          <label htmlFor={`pref-val-${index}`} className="pref-field-label">
-                            Preference Details
-                          </label>
+                          {["PREFERRED_TIME_RANGE", "AVOIDED_TIME_RANGE", "PREFERRED_GROUP"].includes(pref.type) ? (
+                            <span className="pref-field-label">Preference Details</span>
+                          ) : (
+                            <label htmlFor={`pref-val-${index}`} className="pref-field-label">
+                              Preference Details
+                            </label>
+                          )}
                           {renderValueInput(pref, index)}
                         </div>
                       </div>

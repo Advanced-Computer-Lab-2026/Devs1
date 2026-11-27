@@ -37,7 +37,7 @@
 .coordinator-home-page .coordinator-home-utilities .advisor-utilities::before { box-shadow: 0 2px 5px -2px var(--advisor-shadow-color); clip-path: none; }
 @media (min-width: 761px) {
   .coordinator-home-page .coordinator-panel:nth-of-type(-n + 2) { clip-path: inset(0 -14px -18px); }
-  .coordinator-home-page .coordinator-panel:first-of-type .advisor-utilities-fill { border-top-left-radius: 0; }
+  .coordinator-home-page .coordinator-panel:first-of-type { border-top-left-radius: 0; }
 }
 @supports (clip-path: shape(from 0 0, line to 100% 0, close)) {
   .coordinator-home-page .coordinator-home-navigation::after {
@@ -173,7 +173,7 @@
 .coordinator-home-page .coordinator-pending-track {
   position: relative;
   display: block;
-  width: min(60%, 38px);
+  width: min(80%, 64px);
 }
 
 .coordinator-home-page .coordinator-pending-track span {

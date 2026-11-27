@@ -93,7 +93,7 @@ try {
       localStorage.setItem("gucUser", JSON.stringify({ id: "staff", role: userRole, fullName: "Test Staff", studentType: "ADVISING" }));
     }, role);
     await page.goto(`${url}${target}`);
-    if (role === "ADVISOR") await page.getByRole("button", { name: "Schedule processing", exact: true }).click();
+    if (["ADVISOR", "COORDINATOR"].includes(role)) await page.getByRole("button", { name: "Schedule processing", exact: true }).click();
   };
   const panel = page.getByRole("region", { name: "Schedule processing" });
   const processButton = panel.getByRole("button", { name: "Process schedule" });
