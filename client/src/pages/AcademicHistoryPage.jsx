@@ -416,8 +416,9 @@ export default function AcademicHistoryPage() {
         <AdvisingDirectoryLayout
           title="Academic History"
           backTo={isStudent ? "/home" : coordinatorReturnTo}
+          preferHistory={isStudent && user?.studentType === "ADVISING"}
           backState={isCoordinator ? location.state : undefined}
-          backLabel={isStudent ? "Home" : "Back"}
+          backLabel={isStudent && user?.studentType !== "ADVISING" ? "Home" : "Back"}
           busy={loading}
           headerStudentCount={!isCoordinator && student ? `${student.fullName} · ${student.studentId}` : undefined}
           headerLeading={(history || loading) && (
@@ -459,6 +460,7 @@ export default function AcademicHistoryPage() {
           eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
           title={student ? `${student.fullName}.` : "Academic history."}
           backTo={user?.role === "COORDINATOR" ? coordinatorReturnTo : "/advising/students"}
+          preferHistory={user?.role === "ADVISOR" && Boolean(studentId)}
           actions={downloadAction}
         >
           {content}

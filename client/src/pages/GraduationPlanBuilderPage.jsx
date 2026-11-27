@@ -1,6 +1,7 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { createExitExamRequest, getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
@@ -213,7 +214,7 @@ export default function GraduationPlanBuilderPage() {
           <GraduationPlanHeader
             titleId="graduation-plan-heading"
             title={workspace?.student ? `${workspace.student.fullName}'s graduation plan` : "Graduation plan"}
-            back={<Link className="page-back-button" to="/advising/graduation-plans"><span aria-hidden="true">←</span> Graduation plans</Link>}
+            back={<HistoryBackLink className="page-back-button" to="/advising/graduation-plans" preferHistory><span aria-hidden="true">←</span>Back</HistoryBackLink>}
             action={readOnly ? <span className="graduation-builder-status">Submitted · read only</span> : (
               <button
                 className="secondary-button graduation-editor-save"

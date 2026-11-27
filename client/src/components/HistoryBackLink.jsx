@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 
-export default function HistoryBackLink({ to = "/home", className = "page-back-button", children, preferHistory = false, state }) {
+export default function HistoryBackLink({ to = "/home", className = "page-back-button", children, preferHistory = false }) {
   const navigate = useNavigate();
   const handleClick = (event) => {
     if (!preferHistory || event.defaultPrevented || event.button !== 0 ||
@@ -10,9 +10,9 @@ export default function HistoryBackLink({ to = "/home", className = "page-back-b
     if (Number.isInteger(historyIndex) && historyIndex > 0) {
       navigate(-1);
     } else {
-      navigate(to, { replace: true, state });
+      navigate(to, { replace: true });
     }
   };
 
-  return <Link className={className} to={to} state={state} onClick={handleClick}>{children}</Link>;
+  return <Link className={className} to={to} onClick={handleClick}>{children}</Link>;
 }
