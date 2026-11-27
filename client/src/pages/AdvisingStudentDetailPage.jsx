@@ -224,12 +224,15 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     ? location.state.returnTo.split(/[?#]/, 1)[0]
     : "";
   const validDraftReturnPaths = new Set([
+    `/advising/students/${encodeURIComponent(studentId)}`,
+    `/coordinator/students/${encodeURIComponent(studentId)}`,
     `/advising/students/${encodeURIComponent(studentId)}/schedule`,
     `/coordinator/students/${encodeURIComponent(studentId)}/schedule`,
   ]);
   const draftReturnTo = validDraftReturnPaths.has(draftReturnPath) ? location.state.returnTo : "";
+  const studentDetailsPath = `/${isCoordinator ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}`;
   const backTo = view === "draft"
-    ? draftReturnTo || `/${isCoordinator ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}`
+    ? draftReturnTo || studentDetailsPath
     : fromPendingWork
     ? `/coordinator/pending-work${location.state.pendingWorkSearch}`
     : `${isCoordinator ? "/coordinator/students" : "/advising/students"}${location.state?.from || ""}`;
@@ -239,7 +242,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       navigate(-1);
       return;
     }
-    navigate(backTo, { replace: true });
+    navigate(backTo, { replace: true, state: location.state });
   };
   const student = details?.student;
   const labels = details?.labels;

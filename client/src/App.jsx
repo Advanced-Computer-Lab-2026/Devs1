@@ -93,6 +93,7 @@ function App() {
         <Route path="/coordinator/standard-schedules/new" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/coordinator/standard-schedules/:templateId/edit" element={<RoleRoute roles={["COORDINATOR"]}><StandardScheduleFormPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentDetailPage /></RoleRoute>} />
+        <Route path="/coordinator/students/:studentId" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><AdvisingStudentDetailPage /></RoleRoute>} />
         <Route path="/coordinator/students/:studentId/draft-schedule" element={<RoleRoute roles={["COORDINATOR"]}><CoordinatorStudentDraftPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/draft-schedule" element={<RoleRoute roles={["ADVISOR"]}><AdvisorStudentDraftPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/other-details" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><AdvisingStudentOtherDetailsPage /></RoleRoute>} />

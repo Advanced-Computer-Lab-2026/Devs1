@@ -27,7 +27,7 @@ const CREDIT_HOURS_UNAVAILABLE_MESSAGE = "Credit hours are unavailable. Refresh 
 
 // Preserve precise stored course hours here without changing other pages'
 // formatting or the catalogue's input rules.
-const formatHours = (hours) => Number.isFinite(hours) ? String(hours) : "â€”";
+const formatHours = (hours) => Number.isFinite(hours) ? String(hours) : "—";
 
 const timeToMinutes = (value) => {
   if (typeof value !== "string") return null;
@@ -185,7 +185,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
   const hasAssignment = components.some((component) => assignment[component.field] != null);
   return (
     <div aria-busy={loading}>
-      {loading && <span className="skeleton-status" role="status">Loading available slots for {course.code}â€¦</span>}
+      {loading && <span className="skeleton-status" role="status">Loading available slots for {course.code}…</span>}
       <p className="detail-note">Remaining capacity is shown for each published slot. Full slots cannot be assigned; changing groups releases the student's previous seat.</p>
       {canEdit && components.length > 0 ? (
         <div className="advising-slot-assignment">
@@ -251,7 +251,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
                 <td>{group.groupNumber}{selected ? <span className="cell-secondary">Assigned</span> : null}</td>
                 <td>{group.type === "TUTORIAL" ? group.lectureGroupNumber : "-"}</td>
                 <td>{group.day.charAt(0) + group.day.slice(1).toLowerCase()}</td>
-                <td>{formatTime(group.startTime)} â€“ {formatTime(group.endTime)}</td>
+                <td>{formatTime(group.startTime)} – {formatTime(group.endTime)}</td>
                 <td>{group.room}</td>
                 <td className="num">
                   {group.remainingCapacity} remaining of {group.maximumCapacity}
@@ -291,9 +291,9 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, canEdit, saving, doneDis
           <div>
             <p className="kicker">Course groups</p>
             <h2 id="advising-course-slots-dialog-title">{course.name}</h2>
-            <p>{course.code} Â· {formatHours(course.creditHours)} credit hours</p>
+            <p>{course.code} · {formatHours(course.creditHours)} credit hours</p>
           </div>
-          <button className="advising-course-slots-dialog-close" type="button" onClick={dismiss} aria-label="Close course groups">Ã—</button>
+          <button className="advising-course-slots-dialog-close" type="button" onClick={dismiss} aria-label="Close course groups">×</button>
         </header>
         <div className="advising-course-slots-dialog-body">
           {feedback?.type === "error" ? <p className="eligible-courses-error" role="alert">{feedback.text}</p> : null}
@@ -691,18 +691,18 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     const canAdd = !inDraft && !courseMutationBusy && !blockedMessage;
     const canResolveClash = feedback?.courseOfferingId === course.courseOfferingId && feedback.canResolve;
     const mandatoryTag = mandatoryReasons.includes("FAILED") && mandatoryReasons.includes("UNATTENDED")
-      ? "Mandatory Â· Failed and unattended"
+      ? "Mandatory · Failed and unattended"
       : mandatoryReasons.includes("FAILED")
-        ? "Mandatory Â· Failed"
+        ? "Mandatory · Failed"
         : mandatoryReasons.includes("UNATTENDED")
-          ? "Mandatory Â· Unattended"
+          ? "Mandatory · Unattended"
           : "Mandatory";
 
     return (
       <article
         className="advising-course-card"
         key={course.courseOfferingId || course.courseId}
-        title={showCourseTooltips ? `${course.name} Â· ${formatHours(course.creditHours)} credit hours${course.courseType ? ` Â· ${COURSE_TYPE_LABELS[course.courseType] || course.courseType}` : ""}` : undefined}
+        title={showCourseTooltips ? `${course.name} · ${formatHours(course.creditHours)} credit hours${course.courseType ? ` · ${COURSE_TYPE_LABELS[course.courseType] || course.courseType}` : ""}` : undefined}
       >
         <div className="advising-course-card-content">
           {isMandatory ? <span className="advising-course-card-tag">{mandatoryTag}</span> : null}
@@ -754,7 +754,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         <div className="advising-draft-course-main">
           <span><strong>{compactDraftCards ? course.code : course.name}</strong>
             {compactDraftCards ? <span className="advising-draft-course-name">{course.name}</span> : null}
-            {compactDraftCards ? course.isMandatory ? <small>Mandatory</small> : null : <small>{formatHours(course.creditHours)} credit hours{course.isMandatory ? " Â· Mandatory" : ""}</small>}</span>
+            {compactDraftCards ? course.isMandatory ? <small>Mandatory</small> : null : <small>{formatHours(course.creditHours)} credit hours{course.isMandatory ? " · Mandatory" : ""}</small>}</span>
           <div className="advising-draft-course-actions">
             {course.courseOfferingId ? (
               <button className="secondary-button" type="button" aria-expanded={slotsOpen}
@@ -1075,7 +1075,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               </nav>
             </> : <div>
               <h2 className="panel-title" id="eligible-courses-heading">Courses to add</h2>
-              {data?.academicTerm ? <p className="section-meta">{termLabel(data.academicTerm)} Â· {data.count} eligible course{data.count === 1 ? "" : "s"}</p> : null}
+              {data?.academicTerm ? <p className="section-meta">{termLabel(data.academicTerm)} · {data.count} eligible course{data.count === 1 ? "" : "s"}</p> : null}
             </div>}
             {!hasBachelorProject ? academicTermControl : null}
           </div>
@@ -1409,10 +1409,10 @@ function ExtraHoursRequestControls({
                 <input type="checkbox" checked={selectedExtraCourseIds.includes(course.courseId)}
                   disabled={requestingExtraHours}
                   onChange={(event) => handleExtraCourseSelection(course.courseId, event.target.checked)} />
-                <span><strong>{course.code}</strong> Â· {course.name}</span>
+                <span><strong>{course.code}</strong> · {course.name}</span>
                 <span>
                   {course.pricingCategory === "REPEATED_COURSE" ? "Repeated" : "New"}
-                  {limits && course.bachelorCategory ? ` Â· ${course.bachelorCategory === "CORE" ? "Core" : "Humanities"}` : ""}
+                  {limits && course.bachelorCategory ? ` · ${course.bachelorCategory === "CORE" ? "Core" : "Humanities"}` : ""}
                 </span>
                 <span>{course.creditHours} course hours</span>
               </label>
@@ -1420,7 +1420,7 @@ function ExtraHoursRequestControls({
           </div>
           {requestedItems.length > 0 ? (
             <div className="extra-hours-estimate">
-              <p>{estimatedRequestedHours} extra hours Â· estimated cost EGP {estimatedCost.toLocaleString()}</p>
+              <p>{estimatedRequestedHours} extra hours · estimated cost EGP {estimatedCost.toLocaleString()}</p>
               <p>Resulting load: {projectedExtraHours} / {estimatedAllowedHours} allowed hours</p>
               <p>Add the requested courses in the order listed below so each course keeps its approved extra-hour allocation.</p>
               <ul>
