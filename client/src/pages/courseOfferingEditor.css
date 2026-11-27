@@ -185,7 +185,7 @@
 .offering-editor-page .offering-slots-table thead th:nth-child(8) { width: 12%; }
 .offering-editor-page .offering-slots-table tbody th { background: transparent; color: var(--ui-text); }
 .offering-editor-page .offering-slots-table :is(th, td):is(:nth-child(5), :nth-child(6)) { text-align: center; font-variant-numeric: tabular-nums; }
-.offering-slots-table thead th { position: sticky; top: 0; z-index: 1; background: var(--ui-accent-soft); color: var(--ui-muted); font-size: 12px; }
+.offering-editor-page .offering-slots-table thead th { position: sticky; top: 0; z-index: 1; background: color-mix(in srgb, var(--ui-accent) 14%, var(--ui-panel)); color: var(--ui-muted); font-size: 12px; }
 .offering-slots-table tbody tr { cursor: pointer; }
 .offering-slots-table tbody tr:hover, .offering-slots-table tbody tr:focus-within { background: var(--ui-accent-soft); }
 .offering-slots-table tbody tr[data-invalid="true"] { box-shadow: inset 3px 0 #c93645; }

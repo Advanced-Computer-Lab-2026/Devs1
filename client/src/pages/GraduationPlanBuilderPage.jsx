@@ -60,6 +60,10 @@ export default function GraduationPlanBuilderPage() {
 
   const coursesById = useMemo(() => new Map((workspace?.remainingCourses || []).map((course) => [course.courseId, course])), [workspace]);
   const termById = useMemo(() => new Map((workspace?.terms || []).map((term) => [term.id, term])), [workspace]);
+  const publishedTermLabel = (course) => (workspace?.terms || [])
+    .filter((term) => isSeasonEligible(course, term) && term.availableCourseIds?.includes(course.courseId))
+    .map((term) => `${term.season} ${term.academicYear}`)
+    .join(" · ");
   const totalsByTerm = useMemo(() => {
     const totals = Object.fromEntries((workspace?.terms || []).map((term) => [term.id, 0]));
     for (const [courseId, termId] of Object.entries(assignments)) {
@@ -70,7 +74,8 @@ export default function GraduationPlanBuilderPage() {
   }, [assignments, coursesById, workspace]);
 
   const validTermIds = (course) => (workspace?.terms || []).filter((term) =>
-    isSeasonEligible(course, term) && (totalsByTerm[term.id] || 0) + course.creditHours <= term.creditHourLimit
+    isSeasonEligible(course, term) && term.availableCourseIds?.includes(course.courseId) &&
+    (totalsByTerm[term.id] || 0) + course.creditHours <= term.creditHourLimit
   ).map((term) => term.id);
 
   const unmetPrerequisites = (course, termId = assignments[course.courseId]) => {
@@ -262,6 +267,7 @@ export default function GraduationPlanBuilderPage() {
                               key={course.courseId}
                               course={course}
                               className="is-placed"
+                              offeringLabel={term.availableCourseIds?.includes(course.courseId) ? undefined : "No longer published for this term"}
                               onRemove={readOnly ? undefined : () => removeCourse(course.courseId)}
                               prerequisiteWarning={missing ? `Required earlier: ${missing}` : ""}
                             />
@@ -293,8 +299,8 @@ export default function GraduationPlanBuilderPage() {
             <div className="graduation-editor-scroll" role="group" aria-label="Remaining course cards" tabIndex={0}>
               <div className="graduation-builder-course-list">
                 {remainingCourses.map((course) => (
-                  <GraduationPlanCourseCard className={readOnly ? "is-read-only" : "is-remaining"} key={course.courseId} course={course} draggable={!readOnly}
-                    offeringLabel={course.offeringSeasons.length ? course.offeringSeasons.join(" · ") : "All seasons"}
+                  <GraduationPlanCourseCard className={`${readOnly ? "is-read-only" : "is-remaining"}${!readOnly && !validTermIds(course).length ? " is-unavailable" : ""}`} key={course.courseId} course={course} draggable={!readOnly && validTermIds(course).length > 0}
+                    offeringLabel={publishedTermLabel(course) || "No published offering in available terms"}
                     onDragStart={(event) => {
                       setDraggingId(course.courseId);
                       event.dataTransfer.setData("text/plain", course.courseId);
