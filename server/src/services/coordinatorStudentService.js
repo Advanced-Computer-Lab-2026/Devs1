@@ -59,9 +59,12 @@ const filterStudentRows = (rows, filters = {}) => {
     );
   }
   if (filters.advisor) {
-    const advisorQuery = String(filters.advisor).trim().toLowerCase();
+    const advisorQuery = String(filters.advisor).trim().toLowerCase().replace(/\s+/g, " ");
+    // Requirement 8: accept the "Not assigned" label shown in the table and
+    // suggestion list, as well as the "unassigned" value the list submits.
+    const unassigned = advisorQuery === "unassigned" || advisorQuery === "not assigned";
     filteredRows = filteredRows.filter((row) => {
-      if (advisorQuery === "unassigned") return !row.advisor;
+      if (unassigned) return !row.advisor;
       return row.advisor && [row.advisor.id, row.advisor.email, row.advisor.fullName]
         .some((value) => matches(value, advisorQuery));
     });
@@ -386,6 +389,9 @@ const updateAdvisorMembership = async (email, action, actorId) => {
   let advisor = await Advisor.findOne({ user: user._id });
   let membershipChanged = false;
   if (action === "add") {
+    if (advisor?.advisingSystemStatus === "ACTIVE") {
+      throw assignmentError(409, "The advisor is already in the advising system.");
+    }
     if (advisor) {
       membershipChanged = advisor.advisingSystemStatus !== "ACTIVE";
       advisor.advisingSystemStatus = "ACTIVE";
