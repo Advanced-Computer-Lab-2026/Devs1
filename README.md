@@ -2,7 +2,7 @@
 
 A website that helps a university build and manage student timetables. Staff set up courses and terms, Advisors build schedules for students who need extra help, and students view their timetable, ask for changes and pay for extra credit hours, all in one place.
 
-It was built by **Team Devs1** for the Advanced Computer Lab 2026 course at the GUC. [READMES1.md](READMES1.md) keeps the original Sprint 1 guide.
+It was built by **Team Devs1** for the Advanced Computer Lab 2026 course at the GUC.
 
 **Who uses it:**
 
@@ -22,29 +22,53 @@ This system keeps everything in one website. Everyone sees the same up-to-date s
 
 ## Build Status
 
-The project works and is still being improved. These results are from 15 November 2026:
+The project works and is still being improved. Results from **26 November 2026**:
 
 | Check | Result |
 |---|---|
-| Website code check (`npm run lint`) | Passed |
-| Website build (`npm run build`) | Passed, with a warning that the main file is large (about 1 MB) |
-| Server tests for requirements 1–10 | Passed 16 of 16 |
-| Earlier test runs | Week 1 tests passed 32 of 32 and the notification tests passed. These were not rerun for this check. |
-| All 128 requirements, browser tests, Postman | Not all retested on the latest version. Older records are in [docs/testing](docs/testing/). |
+| Website code check (`npm run lint` in `client`) | Passed |
+| Website build (`npm run build` in `client`) | Passed, with a warning that the main file is large |
+| Server test scripts (7 scripts, 60 checks, see [Tests](#tests)) | All passed |
+| Postman collection (7 requests, see [Tests](#tests)) | All 7 passed |
+| Full review of all 128 requirements (API and browser) | Done; the problems found are listed below |
 
-**Known issues:**
+**Known issues.** These were found by testing every requirement and are not fixed yet. "R" numbers refer to [docs/functional-requirements.md](docs/functional-requirements.md).
 
-1. **No real online payment.** Paying by card is only simulated. Students can pay from their in-app wallet or add the cost to their next installment.
-2. **Page does not refresh after a wallet payment.** On the extra-hours page, the history section keeps showing the old status until you reload the page. The payment itself is saved correctly.
-3. **One test account showed an error.** In one check, the schedule page showed a permission error for `ahmed.hassan@student.guc.edu.eg`, while it worked for `mostafa.adel@student.guc.edu.eg`. This still needs to be looked into.
-4. **Some sample data does not fit together.** A few seed scripts create data that blocks some actions (for example, every course is marked mandatory, so none can be removed). The local test environment (see [Installation](#installation)) fixes this for testing.
-5. **Test scripts can write to your real database.** Always point them at a local database (see [Tests](#tests)).
-6. **No single test command.** Tests are separate scripts, not one `npm test`.
-7. **The server address is fixed.** The website always calls `http://localhost:5000`.
-8. **Some features need setup.** Email and Google Calendar only work after you add their settings.
-9. **Browser tests need an extra install.** The Playwright test tool must be installed separately (see [Tests](#tests)).
-10. **Some evidence cannot be fully proven.** The screenshots don't record exactly when or with which account they were taken, and the Postman run has no saved report in the repository.
-11. **"Failed to resolve import sileo" error.** One teammate saw this when starting the website. The fix is in [Installation](#installation).
+*Serious*
+1. **R25:** moving a course-offering slot to a new time can create a clash in students' timetables; it is saved without a warning.
+2. **R26:** a slot that has students can be removed by saving the offering edit form (deleting the slot alone is blocked correctly).
+3. **R27:** a course offering that students' schedules use can still be unpublished.
+4. **R108:** Advisors have no button or route to create an exit-exam request. Coordinators can decide existing requests, and students can see their status.
+
+*Medium*
+5. **R6/R8:** the statuses "Reopened", "Ready to Process" and "Deferred to Next Installment" are never shown. The Administrator's student list also lacks the email and blocking-step columns.
+6. **R128 (CSV import):** a file with only the required columns is rejected unless it also has lecture, tutorial and lab hours. Re-importing a course without the majors or prerequisites column erases them.
+7. **R35:** if a student submits the swap form several times at the same moment, several open swap requests can be created.
+8. **R61:** a failed course that is not offered in the current season is not shown as a mandatory candidate.
+9. **R98:** the financial-records table does not show the request ID or the payment reference (they are on the details page).
+10. **R102:** a refund or a cancelled deferred charge removes the extra courses but does not free their seats.
+11. **R104–R113 (graduation plans):** a second plan can be submitted while one is waiting for a decision; a plan can be accepted while its exit exam is rejected or still pending; the Coordinator's list shows only submitted plans and has no status filter; an Advisor stops seeing their plan after the student is reassigned; and the plan builder works only by drag and drop.
+12. **R122:** the pending-work dashboard can be grouped by request type and Advisor, but not by student type.
+13. **Phone layout:** on a narrow screen the Coordinator's student list shows no rows while the summary panel is open.
+
+*Minor*
+14. **R2:** one password-reset code can be used by several requests sent at the same moment; opening `/reset-password` directly shows no email field.
+15. Some forms show only "Invalid request." instead of saying which field is wrong, and wrong term dates show a raw database message.
+16. **R45:** the slot-change date filter uses UTC days while dates are shown in Cairo time.
+17. **R40:** after the advising deadline the slot-change form is still shown; it is refused only on submit.
+18. **R56:** "Download PDF" always contains the whole academic history, not only the year on screen.
+19. **R57:** a student cannot clear all their preferences or save only a note.
+20. **Notifications:** payment and refund notifications say "EUR" instead of "EGP"; "Mark all as read" and the notification links were removed; changing the advising deadline also notifies normal students; the first server start sends notifications for old swap events.
+21. **R123:** the per-student schedule history and its CSV export do not show the student ID.
+
+**Fixed on 26 November 2026:** the Coordinator's extra-hours list now shows every request, and withdrawn requests are shown as "Withdrawn" (R84–R87). Course eligibility and mandatory courses now follow the semester in the course catalogue instead of the course-code digit (R63, R70). The CSV import now shows row-level errors (R128).
+
+**Other limits**
+- **Card payment works in Stripe test mode only.** Live Stripe keys are refused. Students can also pay from their wallet or add the cost to their next installment.
+- **The server address is fixed.** The website always calls `http://localhost:5000`.
+- **Email, Google Calendar and Stripe need settings** in `server/.env` (see [Installation](#installation)).
+- **No single test command.** Tests are separate scripts, not one `npm test`.
+- **No sample-data scripts in the repository.** The scripts were removed; the app expects a database that already holds data (see [Installation](#installation)).
 
 ## Code Style
 
@@ -56,11 +80,25 @@ The project works and is still being improved. These results are from 15 Novembe
   - Web addresses: lowercase with dashes (for example `/api/slot-change-requests`).
 - **How a request travels on the server:** route → login and role check → input check (Joi) → controller → business rules (service) → database (Mongoose).
 - **Comments** say which requirement the code is for, for example `// Requirement 60: ...`.
-- **Formatting:** two spaces, semicolons, and ESLint before every change.
+- **Formatting:** two spaces and semicolons. The website is checked with ESLint (`client/eslint.config.js`, run `npm run lint` in `client`). The server has no linter, so new server code follows the existing two-space CommonJS style.
 
 ## Screenshots
 
-Screens from the website for each role. They show what the pages look like; they are not proof that every feature passed a test.
+**Sprint 2 screens**
+
+| Screen | Image |
+|---|---|
+| Coordinator reviewing extra-hours requests | ![Coordinator extra-hours requests](docs/testing/week1-screenshots/86-filter.png) |
+| Student choosing how to pay for approved extra hours | ![Student payment choice](docs/testing/week1-screenshots/90-pay-now.png) |
+| Student wallet | ![Student wallet](docs/screenshots/advising-skeletons/-my-wallet-loaded.png) |
+| Student payment history | ![Student payment history](docs/screenshots/advising-skeletons/-my-payment-history-loaded.png) |
+| Coordinator's pending-work dashboard | ![Pending work dashboard](docs/screenshots/current-coordinator-pending-work.png) |
+| Schedule activity history | ![Schedule activity history](docs/screenshots/unified-history/desktop.png) |
+| Google Calendar connection on the timetable | ![Calendar connection](docs/screenshots/calendar-connection-below-schedule.png) |
+
+See the [advising test guide](docs/testing/advising-local-test-guide.md) for draft schedules, the [functional requirements](docs/functional-requirements.md) for graduation plans, and the [financial records guide](docs/financial-records-99-101.md) for the Coordinator’s financial records view.
+
+**Sprint 1 screens**
 
 | Screen | Image |
 |---|---|
@@ -70,9 +108,7 @@ Screens from the website for each role. They show what the pages look like; they
 | Course offerings | ![Course offerings](docs/screenshots/current-course-offerings.png) |
 | Creating a course offering | ![Course offering form](docs/screenshots/current-course-offering-form.png) |
 | Student list | ![Student directory](docs/screenshots/current-student-directory.png) |
-| Coordinator's pending work | ![Coordinator pending work](docs/screenshots/current-coordinator-pending-work.png) |
 | Advisor home | ![Advisor home](docs/screenshots/current-advisor-home.png) |
-| Advisor viewing a student | ![Advisor student detail](docs/screenshots/current-advisor-student-detail.png) |
 | Student home | ![Student home](docs/screenshots/current-student-home.png) |
 | Student weekly timetable (top part) | ![Student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
 
@@ -85,48 +121,54 @@ Built with the **MERN** stack: **M**ongoDB, **E**xpress, **R**eact and **N**ode.
 | Part | Tools |
 |---|---|
 | Website (frontend) | [React](https://react.dev/) for the pages, [React Router](https://reactrouter.com/) for navigation, [Axios](https://axios-http.com/) to talk to the server, [Sileo](https://www.npmjs.com/package/sileo) for pop-up messages, [Vite](https://vite.dev/) to run and build it, [ESLint](https://eslint.org/) for code checks |
-| Server (backend) | [Node.js](https://nodejs.org/) and [Express](https://expressjs.com/), [Joi](https://joi.dev/) to check input, JWT for login, [bcryptjs](https://github.com/dcodeIO/bcrypt.js) for passwords, [PDFKit](https://pdfkit.org/) for PDFs, [Nodemailer](https://nodemailer.com/) for email, Google Calendar |
+| Server (backend) | [Node.js](https://nodejs.org/) and [Express](https://expressjs.com/), [Joi](https://joi.dev/) to check input, JWT for login, [bcryptjs](https://github.com/dcodeIO/bcrypt.js) for passwords, [PDFKit](https://pdfkit.org/) for PDFs, [Nodemailer](https://nodemailer.com/) for email, [nodemon](https://nodemon.io/) while developing |
+| Payments | [Stripe Checkout](https://docs.stripe.com/payments/checkout) in **test mode**, called through Stripe's REST API, with signed webhooks to confirm payments |
+| Calendar | [Google Calendar API](https://developers.google.com/calendar/api) with OAuth 2.0 |
 | Database | [MongoDB](https://www.mongodb.com/) with [Mongoose](https://mongoosejs.com/) |
-| Testing | Node test scripts, [Supertest](https://github.com/ladjs/supertest), [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server), [Playwright](https://playwright.dev/), Postman/Newman |
+| Testing | Node test scripts, [Supertest](https://github.com/ladjs/supertest), [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server), [Postman](https://www.postman.com/), [Playwright](https://playwright.dev/) for website checks |
 
 **Where things are:**
 
 ```text
 client/   The website (React)
 server/   The API and database code (Node + Express)
-tests/    Browser tests (Playwright)
-docs/     Requirements, guides and screenshots
+docs/     Requirements, guides, screenshots and the Postman collection
 ```
 
 ## Features
 
 **Accounts and setup**
-- Sign in with a GUC email, reset a forgotten password, and see notifications.
-- Administrators manage terms, courses (including CSV import), course offerings and student accounts.
-- Coordinators add Advisors and assign them to students.
+- Sign in with a GUC email, reset a forgotten password with a one-time code, and see in-app notifications.
+- Administrators manage terms and their deadlines, the course catalogue (including CSV import with a dry run), course offerings and their lecture, tutorial and lab slots, bachelor projects and user accounts.
+- Administrators can copy a previous term's course offerings into a new term and publish or unpublish them.
+- Coordinators add and remove Advisors and assign them to advising students.
 
 **Timetables**
-- Coordinators create standard timetables and put normal students into groups.
+- Coordinators create standard timetables by major, semester and study group, and put normal students into groups.
 - Students see their weekly timetable and can download or print it.
-- Normal students can swap their whole group with another student.
+- Normal students can swap their whole group with another student before the swap deadline.
+- Students can connect Google Calendar and copy their timetable into it.
 
 **Advising**
-- Advisors see each student's grades, remaining courses and how many hours they may take.
-- Advisors build a draft schedule, choose groups for each course, and send it to the student for review.
-- Students can ask to change one lecture, tutorial or lab slot, and the Advisor or Coordinator approves or rejects it.
-- Students can share their scheduling preferences before the deadline.
-- Eligible students can take the **bachelor project** in Winter or Spring, with up to four extra courses (at most two core and two humanities).
+- Advisors see each student's academic history, transcript per year (with PDF download), remaining courses and how many hours they may take.
+- Students can share their scheduling preferences before the advising deadline.
+- Advisors build a draft schedule: they add the mandatory (failed or unattended) courses first, then other eligible courses, and choose a lecture, tutorial and lab group for each.
+- Before sending a schedule, the Advisor sees every validation problem (missing courses, clashes, full groups, prerequisites, credit hours). The schedule can then be marked "Ready for Student Review", processed, or reopened with a reason.
+- Students can ask to change one lecture, tutorial or lab slot; the Advisor or Coordinator compares alternatives (seats and clashes) and approves or rejects.
 - Advisors can ask to remove a mandatory course; the Coordinator decides.
+- Eligible students can take the **bachelor project** in Winter or Spring, with up to four extra courses (at most two core and two humanities).
 
 **Extra hours and payments**
-- Advisors ask for extra credit hours; the Coordinator approves or rejects.
-- Students see the cost and pay from their wallet, or add it to their next installment.
-- Staff can search payment records and export them.
+- Advisors ask for extra credit hours (EGP 1,000 per repeated hour, EGP 800 per new hour); the Coordinator approves or rejects. The Advisor can withdraw a request before the decision.
+- Students see the price breakdown and pay from their wallet, by card through Stripe test mode (with retry after a failed or cancelled payment), or add the cost to their next installment.
+- Students download a payment receipt or a deferred-payment confirmation, and see their request and payment history.
+- Coordinators and Administrators search, filter and export financial records, and can refund a paid charge or cancel a deferred one.
 
 **Planning and tracking**
-- Advisors write graduation plans and can request an exit exam; the Coordinator decides.
-- Students can connect Google Calendar.
-- The Coordinator has a dashboard of all pending work, and every schedule change is recorded.
+- Advisors build graduation plans that place every remaining course in the next Winter, Spring or Summer term, keep them as private drafts, and submit them. The Coordinator accepts or rejects them, and the student sees the accepted plan.
+- Coordinators approve or reject exit-exam requests, and students see their status. (Creating an exit-exam request is not built yet; see [Build Status](#build-status).)
+- Notifications for students, Advisors and Coordinators, a probation warning email, and reminders before the advising deadline.
+- The Coordinator has a dashboard of all pending work, and every schedule change is recorded in a searchable, exportable history.
 
 The full list of all 128 requirements is in [docs/functional-requirements.md](docs/functional-requirements.md).
 
@@ -152,16 +194,30 @@ const requireRole = (...allowedRoles) => {
 };
 ```
 
-**2. Each route checks login, role and input before doing anything** (`server/src/routes/courseOfferingRoutes.js`):
+**2. Card payments only accept Stripe test keys** (`server/src/services/stripeGateway.js`). A live key is refused, so no real money can be charged.
 
 ```js
-router.post("/", authMiddleware, administratorOnly, validateCreateOffering, create);
+const getStripeSecretKey = () => {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key || !key.startsWith("sk_test_")) {
+    throw httpError(503, "Stripe test mode is not configured. Set a Stripe test secret key.");
+  }
+  return key;
+};
 ```
 
-**3. Bachelor project course limits** (`server/src/services/bachelorProjectService.js`):
+**3. Each course belongs to the semester written in the course catalogue** (`server/src/services/curriculumService.js` and `mandatoryCourseService.js`). A major can have its own semester for a course; otherwise the recommended semester is used.
 
 ```js
-const COMPANION_LIMITS = { maxCourses: 4, maxCore: 2, maxHumanities: 2 };
+const semesterForMajor = (course, major) =>
+  course.majorSemesters?.find((entry) => entry.major === major)?.semester ??
+  course.recommendedSemester ??
+  null;
+
+const catalogueSemesterReached = (course, student) => {
+  const catalogueSemester = semesterForMajor(course, student.major);
+  return !Number.isInteger(catalogueSemester) || catalogueSemester <= student.currentSemester;
+};
 ```
 
 **4. Turning a class time like "08:15" into minutes, to find clashes** (`server/src/utils/timetable.js`):
@@ -191,9 +247,9 @@ api.interceptors.request.use((config) => {
 
 ## Installation
 
-**You need:** [Node.js](https://nodejs.org/) 20.19 or newer, and MongoDB (on your computer or on Atlas).
+**You need:** [Node.js](https://nodejs.org/) 20.19 or newer, and a MongoDB database (on your computer or on [MongoDB Atlas](https://www.mongodb.com/atlas)). Transactions are used, so the database must be a replica set (Atlas always is).
 
-**1. Download the project and start the server**
+**1. Download the project and set up the server**
 
 ```powershell
 git clone https://github.com/Advanced-Computer-Lab-2026/Devs1.git
@@ -202,17 +258,30 @@ npm install
 Copy-Item .env.example .env
 ```
 
-Open `server/.env` and fill in at least `MONGODB_URI` (your database), `JWT_SECRET` (any long secret text) and `PORT` (5000). Set `EMAIL_MODE=console` to print emails instead of sending them. Never upload your `.env` file.
+Open `server/.env` and fill in the settings below. Never upload your `.env` file.
 
-To try extra-hours card payments, use a Stripe **test-mode** secret key (`sk_test_...`) in `STRIPE_SECRET_KEY`. The server rejects live secret keys. Install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and start a local webhook forwarder in another terminal:
+| Setting | Needed? | What it is for |
+|---|---|---|
+| `MONGODB_URI` | Yes | Address of your MongoDB database |
+| `PORT` | Yes | Server port; use `5000` (the website expects it) |
+| `JWT_SECRET` | Yes | Any long secret text, used to sign login tokens |
+| `CLIENT_ORIGIN` | Yes | Website address, `http://localhost:5173` (used for CORS and payment return links) |
+| `EMAIL_MODE` | Yes | `console` prints emails in the server window; `gmail` sends real emails |
+| `EMAIL_USER`, `EMAIL_APP_PASSWORD` | Only for `gmail` | Gmail address and app password used to send emails |
+| `STRIPE_SECRET_KEY` | For card payment | Stripe **test** secret key (`sk_test_...`); live keys are refused |
+| `STRIPE_WEBHOOK_SECRET` | For card payment | Webhook secret (`whsec_...`) printed by the Stripe CLI (see below) |
+| `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI` | For calendar sync | OAuth settings from Google Cloud (Calendar API enabled) |
+| `CALENDAR_TOKEN_ENCRYPTION_KEY` | For calendar sync | Secret key that encrypts saved calendar tokens; `server/.env.example` shows how to make one |
+
+**Card payments (optional).** Install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and, in another terminal, forward Stripe's events to the server:
 
 ```powershell
 stripe listen --forward-to localhost:5000/api/webhooks/stripe
 ```
 
-Copy the `whsec_...` value printed by the active Stripe CLI listener into `STRIPE_WEBHOOK_SECRET` in `server/.env`, then restart the server. The CLI secret can change when you restart `stripe listen`, so use the value printed by the current listener. Use Stripe test card numbers from [Stripe's testing guide](https://docs.stripe.com/testing); this flow uses Stripe's hosted Checkout page, test mode only, and does not store card details in this application or charge real money. Successful payments are applied only after the server receives and verifies Stripe's webhook.
+Copy the `whsec_...` value it prints into `STRIPE_WEBHOOK_SECRET`, then restart the server. Pay with the test cards from [Stripe's testing guide](https://docs.stripe.com/testing). Card details are entered on Stripe's own page and are never stored by this app.
 
-Then run:
+**2. Start the server**
 
 ```powershell
 npm start
@@ -220,7 +289,7 @@ npm start
 
 The server only starts once it can reach the database.
 
-**2. Start the website** (in a second terminal, from the `Devs1` folder)
+**3. Start the website** (in a second terminal, from the `Devs1` folder)
 
 ```powershell
 cd client
@@ -232,31 +301,9 @@ Open http://localhost:5173.
 
 If you see `Failed to resolve import "sileo"`, stop the website, make sure you are in the `client` folder, run `npm ci` again, then `npm run dev`.
 
-**3. Add sample data (optional)**
+**4. Data.** The repository has no sample-data scripts. Point `MONGODB_URI` at a database that already holds the university's data (users, courses, terms and students). The team's evaluation database already contains it; ask the team for its address. There is no sign-up page: accounts must already exist in the database.
 
-These scripts fill the database in `MONGODB_URI` with sample data. Run them in this order, and only on your own database:
-
-```powershell
-cd server
-node scripts/seeds/seedAcademicTerms.js
-node scripts/seeds/seedCourses.js
-node scripts/seeds/seedDatabase.js
-node scripts/seeds/seedTranscripts.js
-node scripts/seeds/seedBachelorProjects.js
-node scripts/seeds/seedAdvisingData.js
-node scripts/seeds/seedScheduleCalendarData.js
-```
-
-**Easiest way to try it: the local test environment.** One command starts a temporary database on your computer, fills it with test data and starts the server. Nothing touches a shared database, and stopping it throws the data away. The first run downloads MongoDB, so it needs internet once:
-
-```powershell
-cd server
-node scripts/tests/serveAdvisingLocal.js
-```
-
-Then start the website as in step 2. Every test account's password is `Test1234!`. Accounts and step-by-step walkthroughs are in the [local test guide](docs/testing/advising-local-test-guide.md).
-
-## API Reference
+## API References
 
 The website talks to the server through these addresses. Most need you to be signed in: send the token from login as `Authorization: Bearer <token>`. Errors come back as JSON with a `message`. All routes are listed in [server/src/routes/index.js](server/src/routes/index.js). The main ones:
 
@@ -271,17 +318,22 @@ The website talks to the server through these addresses. Most need you to be sig
 | GET | `/api/schedules/me/current` | Your timetable |
 | GET | `/api/advising-students/me/wallet` | Your wallet and payments |
 | POST | `/api/advising-students/:studentId/draft-schedule/bachelor-project` | Add the bachelor project (Advisor/Coordinator) |
-| POST | `/api/advising-students/:studentId/schedule/process` | Finalise a schedule (Advisor/Coordinator) |
-| POST | `/api/advising-students/me/extra-hours-requests/:requestId/payment` | Pay for approved extra hours (Student) |
+| POST | `/api/advising-students/:studentId/schedule/process` | Finalize a schedule (Advisor/Coordinator) |
+| POST | `/api/advising-students/me/extra-hours-requests/:requestId/payment` | Pay for approved extra hours from the wallet (Student) |
+| POST | `/api/advising-students/me/extra-hours-requests/:requestId/stripe-checkout-session` | Start a Stripe test card payment (Student) |
+| POST | `/api/webhooks/stripe` | Stripe tells the server a payment finished (signed) |
 | GET | `/api/coordinator/extra-hours-requests` | Extra-hours requests (Coordinator) |
 | GET | `/api/coordinator/pending-work` | Coordinator dashboard |
 | PATCH | `/api/slot-change-requests/:requestId/decide` | Approve or reject a slot change (Advisor/Coordinator) |
+| PUT | `/api/advising-students/:studentId/graduation-plan` | Save or submit a graduation plan (Advisor) |
 | GET | `/api/financial-records` | Payment records (staff) |
+| GET | `/api/schedule-activities` | Schedule change history (staff) |
+| POST | `/api/calendar/synchronize` | Copy your timetable into Google Calendar |
 | GET | `/api/notifications` | Your notifications |
 
 ## Tests
 
-There are four kinds of tests.
+There are three kinds of tests.
 
 **1. Code checks for the website**
 
@@ -291,72 +343,55 @@ npm run lint
 npm run build
 ```
 
-**2. Server tests.** Each script checks one group of requirements, including wrong inputs and users without permission. Run them from `server/`:
+**2. Server test scripts.** Each script starts its own temporary MongoDB in memory, so it never touches your real database. Run them from `server/`:
 
 ```powershell
-node scripts/tests/testRequirements1To10.js
-node scripts/tests/testRequirements11To20.js
-node scripts/tests/testRequirements21To30.js
-node scripts/tests/testWeek1.js
-node scripts/tests/testNotificationApiIntegration.js
+node scripts/tests/testActivateUser.js
+node scripts/tests/testAdminNotifications.js
+node scripts/tests/testBachelorStudentDetails.js
+node scripts/tests/testLoginProbationWarning.js
+node scripts/tests/testStandardTemplateUpdates.js
+node scripts/tests/testSwapDeadlineNotifications.js
+node scripts/tests/testUnifiedScheduleHistory.js
 ```
 
-Some examples of what they check:
+Results on 26 November 2026, all passed (60 checks):
 
-| What is tested | Expected result | Result |
+| Script | What it checks | Result |
 |---|---|---|
-| A deactivated account cannot use the system | Request refused | Passed |
-| A course cannot list the same prerequisite twice | Request refused | Passed |
-| A course offering in use cannot be deleted | Request refused, nothing deleted | Passed |
-| If a swap fails halfway, neither student's schedule changes | Both schedules unchanged | Passed (32/32 run) |
-| An old graduation-plan approval cannot go through after the plan was withdrawn | Request refused | Passed (32/32 run) |
+| `testActivateUser.js` | Account lookup by GUC email, input checks, roles, activation and deactivation keep the account's history | Passed |
+| `testAdminNotifications.js` | Administrator notifications: no duplicates, all active admins notified, secrets never included | Passed |
+| `testBachelorStudentDetails.js` | Bachelor eligibility, input checks, roles, no double booking when two requests arrive at once (26 checks) | Passed |
+| `testLoginProbationWarning.js` | Probation warning email on login: sent once per login, not on failed logins, retried if email fails (6 checks) | Passed |
+| `testStandardTemplateUpdates.js` | Standard timetable edits update every assigned student, and everything is undone if one step fails (13 checks) | Passed |
+| `testSwapDeadlineNotifications.js` | Swap withdrawal and expiry notifications, deadline changes, no duplicates (8 checks) | Passed |
+| `testUnifiedScheduleHistory.js` | Schedule history: roles, search, filters, CSV export safety (5 checks) | Passed |
 
-The `testSuiteReq*.js` scripts (for example `testSuiteReq60.js`) must use a **local** database, never the shared one. With the local test environment running:
+**3. Postman.** Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.json), set `testEmail` and `testPassword` to a test account, and run it with the server running. Results on 26 November 2026:
 
-```powershell
-cd server
-$env:TEST_MONGODB_URI = "mongodb://127.0.0.1:27999/?replicaSet=testset"
-$env:MONGODB_URI = $env:TEST_MONGODB_URI
-node scripts/tests/testSuiteReq60.js
-```
-
-More details: [test matrix](docs/testing/week1-test-matrix.md) and [manual test guide](docs/testing/week1-manual-test-guide.md).
-
-**3. Browser tests (Playwright).** These open a real browser window and click through the website, using the sample accounts. Start the server and website, then from the `Devs1` folder:
-
-```powershell
-npm install --no-save --package-lock=false @playwright/test@1.62.1
-npx playwright install chromium
-npx playwright test --config=playwright.config.js
-```
-
-The 12 tests are in `tests/ui-smoke.spec.js` (login and navigation), `tests/sprint1-ui.spec.js` (eight journeys across all roles) and `tests/whole-schedule-swap.spec.js` (the group swap).
-
-**4. Postman checks.** Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.json) and set `testEmail` and `testPassword` for a test account. A run on 15 November 2026 was reported with these results (no saved report is in the repository, so rerun it and keep the report before submitting):
-
-| Request | Expected | Reported |
+| Request | Expected | Result |
 |---|---|---|
-| Sign in | 200 and a token | 200, passed |
-| Get profile | 200 | 200, passed |
-| List courses | 200 | 200, passed |
-| Get notifications | 200 | 200, passed |
-| Get profile without signing in | 401 | 401, passed |
-| Bad notification ID | 400 | 400, passed |
-| Sign in with bad data | 400 | 400, passed |
+| 01 Sign in with an active account | 200 and a token | 200, passed |
+| 02 Get your profile | 200 | 200, passed |
+| 03 List courses | 200 | 200, passed |
+| 04 Get your notifications | 200 | 200, passed |
+| 05 Get a profile without signing in | 401 | 401, passed |
+| 06 Mark a notification with a bad ID as read | 400 | 400, passed |
+| 07 Sign in with bad data | 400 | 400, passed |
+
+More test records: [test matrix](docs/testing/week1-test-matrix.md) and [manual test guide](docs/testing/week1-manual-test-guide.md).
 
 ## How to Use?
 
 1. Start the server and website (see [Installation](#installation)) and open http://localhost:5173.
-2. Sign in. In the local test environment every password is `Test1234!`.
+2. Sign in with an account from your database.
 3. You will see the home page for your role:
-   - **Administrator** (`administrator@guc.edu.eg`): set up terms, courses, course offerings and students.
-   - **Coordinator** (`coordinator@guc.edu.eg`): create standard timetables, assign Advisors, and approve or reject requests.
-   - **Advisor** (`ahmed.advisor@guc.edu.eg`): open a student under **Advising students**, build their draft schedule, then send it to the student for review.
-   - **Advising Student** (`mostafa.adel@student.guc.edu.eg`): review your schedule, ask for a slot change, and pay for approved extra hours.
-   - **Normal Student**: view your timetable and request a group swap.
+   - **Administrator:** set up terms, courses, course offerings and students.
+   - **Coordinator:** create standard timetables, assign Advisors, and approve or reject requests.
+   - **Advisor:** open a student under **Advising students**, build their draft schedule, then send it to the student for review.
+   - **Advising Student:** review your schedule, ask for a slot change, and pay for approved extra hours.
+   - **Normal Student:** view your timetable and request a group swap.
 4. Sign out from the profile menu.
-
-Step-by-step walkthroughs: [local test guide](docs/testing/advising-local-test-guide.md).
 
 ## Contribute
 
@@ -365,32 +400,33 @@ Help is welcome. The [known issues](#build-status) are a good place to start.
 1. Make a new branch from `main`.
 2. Keep each change small and about one requirement or fix.
 3. Add tests for both the working case and the error cases.
-4. Run the code checks and tests on a local database.
+4. Run the code checks and tests on a local or in-memory database.
 5. Open a pull request into `main` with your test results (and screenshots for screen changes).
 
 Never upload `.env` files, passwords or real student data.
 
 ## Credits
 
-- **Team Devs1**, Advanced Computer Lab 2026, GUC.
-- The project code was written with the help of AI tools.
+- **Team Devs1**, Advanced Computer Lab 2026, GUC. Contributors on GitHub: ziadtarekk1, KareemWahby17, OmarElTahawy7, omarfathalla23, nadeenelshehaby17-bot, iyadkhattab, Ziad-Abdou1, absoluteabs, Youssef-Walidd and the rest of the team.
+- Parts of the code, tests and this README were written with the help of AI tools, including Claude Code (Anthropic).
 - The [MET/DMET curriculum](docs/met-and-dmet-curriculum.md) and the university requirements define the rules.
 - Learning resource: [YouTube playlist](https://youtube.com/playlist?list=PL4cUxeGkcC9iJ_KkrkBZWZRHVwnzLIoUE).
-- Official guides we used: [React](https://react.dev/learn), [React Router](https://reactrouter.com/home), [Vite](https://vite.dev/guide/), [Axios](https://axios-http.com/docs/intro), [Express](https://expressjs.com/en/guide/routing.html), [Mongoose](https://mongoosejs.com/docs/guide.html), [MongoDB](https://www.mongodb.com/docs/), [Joi](https://joi.dev/api/), [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken#readme), [PDFKit](https://pdfkit.org/docs/getting_started.html), [Google Calendar API](https://developers.google.com/calendar/api/guides/overview), [Playwright](https://playwright.dev/docs/intro), [mongodb-memory-server](https://typegoose.github.io/mongodb-memory-server/) and [Newman](https://learning.postman.com/docs/collections/using-newman-cli/command-line-integration-with-newman/).
-
-**Before submitting:** add each team member's name and the AI tools used.
+- Official guides we used: [React](https://react.dev/learn), [React Router](https://reactrouter.com/home), [Vite](https://vite.dev/guide/), [Axios](https://axios-http.com/docs/intro), [Express](https://expressjs.com/en/guide/routing.html), [Mongoose](https://mongoosejs.com/docs/guide.html), [MongoDB](https://www.mongodb.com/docs/), [Joi](https://joi.dev/api/), [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken#readme), [PDFKit](https://pdfkit.org/docs/getting_started.html), [Stripe Checkout](https://docs.stripe.com/payments/checkout) and [Stripe webhooks](https://docs.stripe.com/webhooks), [Google Calendar API](https://developers.google.com/calendar/api/guides/overview), [Playwright](https://playwright.dev/docs/intro), [mongodb-memory-server](https://typegoose.github.io/mongodb-memory-server/) and [Postman](https://learning.postman.com/docs/introduction/overview/).
 
 ## License
 
-Our own code is under the [ISC License](LICENSE). The libraries we use keep their own licenses:
+Our own code is under the [ISC License](LICENSE).
+
+**Stripe:** card payments use Stripe in test mode. Stripe's libraries and the Stripe CLI are released under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), and use of the Stripe service follows [Stripe's terms](https://stripe.com/legal).
+
+The other libraries we use keep their own licenses:
 
 | Library | License |
 |---|---|
-| React, React Router, Axios, Vite, Express, Mongoose | MIT |
-| jsonwebtoken, PDFKit, cors, Supertest, mongodb-memory-server | MIT |
+| Stripe (libraries and CLI) | Apache-2.0 |
+| React, React Router, Axios, Vite, Express, Mongoose, Sileo | MIT |
+| jsonwebtoken, PDFKit, cors, nodemon, Supertest, mongodb-memory-server | MIT |
 | Nodemailer | MIT-0 |
 | Joi, bcryptjs | BSD-3-Clause |
 | dotenv | BSD-2-Clause |
 | Playwright | Apache-2.0 |
-
-The project does not use Stripe or any paid payment service.

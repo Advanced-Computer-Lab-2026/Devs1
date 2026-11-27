@@ -1,6 +1,6 @@
 import { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
-import { useParams, Link, useLocation } from "react-router-dom";
+import { useParams, Link, useLocation, useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { downloadSchedulePdf, getStudentSchedule } from "../api/scheduleApi";
@@ -41,14 +41,14 @@ const SCHEDULE_TYPE_LABELS = {
   ADVISING: "Advising Schedule",
 };
 
-function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, backState, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
+function ScheduleWorkspace({ title, eyebrow, backLabel, onBack, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
   return (
     <main className="student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace">
       <div className="advisor-plans-board">
         <section className="advisor-plan-block schedule-workspace-panel" aria-labelledby="schedule-page-heading">
           <header className="advisor-plan-block-heading">
             <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
-              <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>{backLabel}</Link>
+              <button className="page-back-button" type="button" onClick={onBack}><span aria-hidden="true">←</span>{backLabel}</button>
             </div></div>
             <div className="schedule-page-heading">
               <h1 id="schedule-page-heading">{title}</h1>
@@ -129,6 +129,7 @@ export default function SchedulePage() {
 function ScheduleView() {
   const { studentId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
   const [studentType, setStudentType] = useState(user?.studentType || null);
@@ -205,6 +206,8 @@ function ScheduleView() {
   const fromStudentDetails = typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/students/");
   const directorySearch = typeof location.state?.from === "string" && location.state.from.startsWith("?") ? location.state.from : "";
   const backState = fromStudentDetails ? location.state : undefined;
+  const historyIndex = window.history.state?.idx;
+  const hasPreviousRoute = Number.isInteger(historyIndex) && historyIndex > 0;
   const backTo = fromStudentDetails
     ? location.state.returnTo
     : fromPendingWork
@@ -219,7 +222,9 @@ function ScheduleView() {
           ? "/admin/students"
           : "/home";
 
-  const backLabel = fromStudentDetails
+  const backLabel = hasPreviousRoute
+    ? "Back"
+    : fromStudentDetails
     ? "Student details"
     : fromPendingWork
     ? "Pending Work"
@@ -232,6 +237,14 @@ function ScheduleView() {
         : isAdministrator
           ? "Student directory"
           : "Home";
+
+  const handleBack = () => {
+    if (hasPreviousRoute) {
+      navigate(-1);
+      return;
+    }
+    navigate(backTo, { state: backState });
+  };
 
   // Requirement 49: a student downloads their own processed schedule as a PDF.
   const handleDownload = async () => {
@@ -331,9 +344,8 @@ function ScheduleView() {
           {[70, 112, 140].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
         </ul>}
         details={<p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
-        backTo={backTo}
         backLabel={backLabel}
-        backState={backState}
+        onBack={handleBack}
       >
         <div className={`schedule-page-grid${showProcessing ? " has-controls" : ""}`}>
           <section className="schedule-timetable-panel" aria-label="Weekly schedule" aria-busy="true">
@@ -354,9 +366,8 @@ function ScheduleView() {
       <ScheduleWorkspace
         eyebrow="SCHEDULE"
         title="Unable to load your schedule"
-        backTo={backTo}
         backLabel={backLabel}
-        backState={backState}
+        onBack={handleBack}
       >
         <div className="admin-panel error-panel">
           <p className="error-message" role="alert">{message}</p>
@@ -370,9 +381,8 @@ function ScheduleView() {
       <ScheduleWorkspace
         eyebrow="SCHEDULE"
         title="Schedule not available"
-        backTo={backTo}
         backLabel={backLabel}
-        backState={backState}
+        onBack={handleBack}
       >
         <div className="admin-panel">
           <p className="admin-hint">{schedule?.message || "No schedule information available."}</p>
@@ -443,16 +453,18 @@ function ScheduleView() {
           <li title={`${schedule.registeredCreditHours ?? 0} credit hours registered`}>{schedule.registeredCreditHours ?? 0} credit hours registered</li>
         </ul>
       }
-      backTo={backTo}
       backLabel={backLabel}
-      backState={backState}
+      onBack={handleBack}
       actions={
         canResumeDraft || canExport ? (
           <div className="schedule-export-actions">
             {canResumeDraft ? (
               <Link
                 className="page-back-button schedule-export-button"
-                to={`/advising/students/${encodeURIComponent(studentId)}`}
+                to={isAdvisor
+                  ? `/advising/students/${encodeURIComponent(studentId)}/draft-schedule`
+                  : `/coordinator/students/${encodeURIComponent(studentId)}/draft-schedule`}
+                state={{ returnTo: `${location.pathname}${location.search}${location.hash}` }}
               >
                 Continue editing draft
               </Link>

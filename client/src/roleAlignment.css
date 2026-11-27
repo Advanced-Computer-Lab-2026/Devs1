@@ -101,8 +101,8 @@
   max-width: none;
   height: 100vh;
   grid-template-columns: minmax(240px, 1fr) minmax(360px, 1.5fr) minmax(240px, 1fr);
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "greeting center calendar" "actions center calendar";
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "greeting center calendar";
   gap: 10px;
   padding: 12px;
   overflow: visible;
@@ -368,8 +368,8 @@
 
   .admin-home-page:not(.advisor-home-page) .dashboard-shell {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto repeat(2, 1fr);
-    grid-template-areas: "center center" "greeting calendar" "actions calendar";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "center center" "greeting calendar";
     overflow: auto;
   }
 }
@@ -377,8 +377,8 @@
 @media (max-width: 700px) {
   .admin-home-page:not(.advisor-home-page) .dashboard-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(4, auto);
-    grid-template-areas: "center" "greeting" "actions" "calendar";
+    grid-template-rows: repeat(3, auto);
+    grid-template-areas: "center" "greeting" "calendar";
     gap: 6px;
     padding: 8px;
     border-radius: 26px;

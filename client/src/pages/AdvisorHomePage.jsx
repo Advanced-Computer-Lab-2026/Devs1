@@ -10,6 +10,7 @@ import { listSlotChangeRequests } from "../api/slotChangeApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { termLabel } from "./advisingFormat";
 import "./adminHome.css";
+import "./advisingStudentHome.css";
 import "./advisorHome.css";
 
 const destinations = [
@@ -18,12 +19,8 @@ const destinations = [
   ["Slot-change requests", "/advising/slot-change-requests"],
 ];
 
-function Arrow() {
-  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>;
-}
-
 function Metric({ label, value, loading = false }) {
-  return <div className="advisor-metric"><dt>{label}</dt><dd>{value ?? (loading ? <SkeletonLine width="50px" className="skeleton-total-line" /> : "—")}</dd></div>;
+  return <div className="advisor-metric"><dt>{label}</dt><dd className="advisor-value">{value ?? (loading ? <SkeletonLine width="2ch" /> : "—")}</dd></div>;
 }
 
 const waitingRoles = [
@@ -32,7 +29,7 @@ const waitingRoles = [
   ["STUDENT", "Student"],
 ];
 
-function AdvisingWorkload({ students }) {
+function AdvisingWorkload({ students = [], loading }) {
   const counts = { ADVISOR: 0, COORDINATOR: 0, STUDENT: 0 };
   for (const student of students) {
     const role = student.workflow?.waitingOn;
@@ -48,9 +45,12 @@ function AdvisingWorkload({ students }) {
         {waitingRoles.map(([role, label]) => (
           <li className="advisor-workload-row" key={role}>
             <span className="advisor-workload-label">{label}</span>
-            <strong className="advisor-workload-count">{counts[role]}</strong>
+            <strong className="advisor-workload-count advisor-value">
+              {loading ? <SkeletonLine width="1ch" /> : counts[role]}
+            </strong>
             <div className="advisor-workload-track" aria-hidden="true">
-              <span style={{ height: `${(counts[role] / maxCount) * 100}%` }} />
+              {loading ? <SkeletonLine className="advisor-workload-bar-placeholder" />
+                : <span style={{ height: `${(counts[role] / maxCount) * 100}%` }} />}
             </div>
           </li>
         ))}
@@ -65,7 +65,7 @@ function LoadState({ state }) {
   return null;
 }
 
-export default function AdvisorHomePage({ newNotificationCount = 0 }) {
+export default function AdvisorHomePage({ unreadNotificationCount = 0 }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [students, setStudents] = useState({ data: null, error: "" });
@@ -112,14 +112,19 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
         </div>
         <div className="advisor-card-body advisor-students-body">
           <h1 id="advisor-students-title">Advising Students</h1>
-          <div className="advisor-term"><span className="advisor-status-dot" /><span>Current term</span><strong>{students.data ? termLabel(students.data.academicTerm) || "No current term" : "—"}</strong></div>
+          <div className="advisor-term"><span className="advisor-status-dot" /><span>Current term</span>
+            <strong className="advisor-value">
+              {students.data ? termLabel(students.data.academicTerm) || "No current term"
+                : students.error ? "—" : <SkeletonLine width="15ch" />}
+            </strong>
+          </div>
           <LoadState state={students} />
           <dl className="advisor-student-metrics">
             <Metric loading={!students.data && !students.error} label="Advising students" value={students.data?.total} />
             <Metric loading={!students.data && !students.error} label="Assigned to me" value={students.data?.summary.assignedToMe} />
             <Metric loading={!students.data && !students.error} label="Waiting on a step" value={students.data?.summary.waitingOnStep} />
           </dl>
-          {students.data && <AdvisingWorkload students={students.data.students} />}
+          {!students.error && <AdvisingWorkload students={students.data?.students} loading={!students.data} />}
         </div>
       </section>
 
@@ -129,8 +134,14 @@ export default function AdvisorHomePage({ newNotificationCount = 0 }) {
             <h2 id="advisor-plans-title">Graduation Plans</h2>
           </div>
           <div className="advisor-utilities-notch"><div className="advisor-utilities-cutout"><div className="advisor-utilities">
-            <Link className="advisor-bell" to="/notifications" aria-label="My notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>{newNotificationCount > 0 && <span className="notification-count">{Math.min(newNotificationCount, 99)}{newNotificationCount > 99 ? "+" : ""}</span>}</Link>
-            <details className="advisor-profile"><summary aria-label="Open profile menu">{initials}</summary><div className="advisor-profile-menu"><strong>{user?.fullName}</strong><span>{user?.email}</span><small>ADVISOR</small><Link to="/my/profile"><ProfileLabel /> <Arrow /></Link><button type="button" onClick={handleLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button></div></details>
+            <Link className="advisor-bell" to="/notifications" aria-label={`My notifications, ${unreadNotificationCount} unread`}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>{unreadNotificationCount > 0 && <span className="notification-count" aria-hidden="true">{unreadNotificationCount}</span>}</Link>
+            <details className="advisor-profile">
+              <summary aria-label="Open profile menu">{initials}</summary>
+              <div className="student-home-profile-menu advisor-profile-menu">
+                <Link to="/my/profile"><ProfileLabel /></Link>
+                <button type="button" onClick={handleLogout} disabled={loggingOut}><LogoutLabel loading={loggingOut} /></button>
+              </div>
+            </details>
           </div></div></div>
         </div>
         <div className="advisor-card-body advisor-plans-body">

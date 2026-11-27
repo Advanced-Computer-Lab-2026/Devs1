@@ -88,7 +88,7 @@ function PendingWorkChart() {
   );
 }
 
-export default function CoordinatorHomePage({ newNotificationCount = 0 }) {
+export default function CoordinatorHomePage({ unreadNotificationCount = 0 }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -146,7 +146,7 @@ export default function CoordinatorHomePage({ newNotificationCount = 0 }) {
           <div className="coordinator-home-utilities advisor-utilities-notch">
             <div className="advisor-utilities-cutout">
               <div className="advisor-utilities">
-                <Link className="advisor-bell" to="/notifications" aria-label="My Notifications" title="View your in-app notifications and mark them as read."><Icon path={bell} />{newNotificationCount > 0 && <span className="notification-count">{Math.min(newNotificationCount, 99)}{newNotificationCount > 99 ? "+" : ""}</span>}</Link>
+                <Link className="advisor-bell" to="/notifications" aria-label={`My notifications, ${unreadNotificationCount} unread`} title="View your in-app notifications and mark them as read."><Icon path={bell} />{unreadNotificationCount > 0 && <span className="notification-count" aria-hidden="true">{unreadNotificationCount}</span>}</Link>
                 <details className="advisor-profile student-home-profile">
                   <summary aria-label="Open profile menu">{initials}</summary>
                   <div className="student-home-profile-menu">

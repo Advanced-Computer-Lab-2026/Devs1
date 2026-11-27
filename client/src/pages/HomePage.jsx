@@ -14,7 +14,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [studentType, setStudentType] = useState(user?.studentType || null);
-  const [newNotificationCount, setNewNotificationCount] = useState(0);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const isAdvisingStudent = user.role === "STUDENT" && (user.studentType || studentType) === "ADVISING";
 
   useEffect(() => {
@@ -30,13 +30,13 @@ export default function HomePage() {
 
   useEffect(() => {
     if (user.role !== "ADVISOR" && user.role !== "COORDINATOR") return;
-    const key = `notifications:last-opened:${user?.id || user?._id || user?.email}`;
-    const lastOpened = Number(localStorage.getItem(key) || 0);
+    let cancelled = false;
     api.get("/api/notifications").then(({ data }) => {
-      setNewNotificationCount((data.notifications || []).filter((notification) =>
-        new Date(notification.createdAt).getTime() > lastOpened
-      ).length);
+      if (!cancelled) {
+        setUnreadNotificationCount((data.notifications || []).filter((notification) => !notification.isRead).length);
+      }
     }).catch(() => {});
+    return () => { cancelled = true; };
   }, [user]);
 
   const isAdministrator = user.role === "ADMINISTRATOR";
@@ -51,8 +51,8 @@ export default function HomePage() {
 
   if (isAdvisingStudent) return <AdvisingStudentHomePage user={user} onLogout={handleLogout} loggingOut={loading} />;
   if (isAdministrator) return <AdminHomePage user={user} onLogout={handleLogout} loggingOut={loading} />;
-  if (isAdvisor) return <AdvisorHomePage newNotificationCount={newNotificationCount} />;
-  if (isCoordinator) return <CoordinatorHomePage newNotificationCount={newNotificationCount} />;
+  if (isAdvisor) return <AdvisorHomePage unreadNotificationCount={unreadNotificationCount} />;
+  if (isCoordinator) return <CoordinatorHomePage unreadNotificationCount={unreadNotificationCount} />;
 
   return <StandardStudentHomePage user={user} onLogout={handleLogout} loggingOut={loading} />;
 }
