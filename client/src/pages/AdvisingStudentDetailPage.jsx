@@ -354,7 +354,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
           <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/other-details`} state={location.state} aria-label="Other student information" title="Other student information">
             <StudentDetailNavIcon name="academic" /><span>Other student information</span>
           </NavLink>
-          <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/academic-history`} aria-label="Academic history" title="Academic history">
+          <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/academic-history`} state={location.state} aria-label="Academic history" title="Academic history">
             <StudentDetailNavIcon name="academic" /><span>Academic history</span>
           </NavLink>
           <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/extra-hours-requests/history`} aria-label="Extra-hours history" title="Extra-hours history">
@@ -367,7 +367,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             <StudentDetailNavIcon name="graduation" /><span>Graduation plan</span>
           </NavLink> : null}
           {student?.schedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
-            <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/schedule`} aria-label="Schedule" title="Schedule">
+            <NavLink className="advising-student-nav-link" to={`/advising/students/${studentId}/schedule`} state={location.state} aria-label="Schedule" title="Schedule">
               <StudentDetailNavIcon name="schedule" /><span>Schedule</span>
             </NavLink>
           ) : null}

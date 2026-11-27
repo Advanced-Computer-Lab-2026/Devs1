@@ -2,6 +2,7 @@ const FinancialRecord = require("../models/FinancialRecord");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const Student = require("../models/Student");
 const User = require("../models/User");
+const Installment = require("../models/Installment");
 require("../models/AcademicTerm");
 require("../models/Course");
 const { availableFinancialActions } = require("./financialAdjustmentRules");
@@ -97,6 +98,7 @@ const requireActiveFinancialStaff = async (viewer, session) => {
   if (!user || !roles.includes(user.role) || user.accountStatus !== "ACTIVE") {
     throw httpError(403, "An active Coordinator or Administrator account is required.");
   }
+  return user;
 };
 
 const enrichRecords = async (records, includeDetails = false) => {
@@ -158,6 +160,42 @@ const listFinancialRecords = async (viewer, filters) => {
   return { records: await enrichRecords(records), total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
 };
 
+const getFinancialAdjustmentCounts = async (viewer) => {
+  const user = await requireActiveFinancialStaff(viewer);
+  if (user.role !== "ADMINISTRATOR") throw httpError(403, "This overview requires an active Administrator.");
+  const candidates = await FinancialRecord.find({ $or: [
+    { recordType: "CHARGE", status: "PAID", settlementOption: { $in: ["WALLET", "GATEWAY"] } },
+    { recordType: "DEFERRED_CHARGE", status: "OUTSTANDING", settlementOption: "DEFERRED" },
+  ] }).select("recordType status settlementOption amount student extraHoursRequest deferredChargeReference").lean();
+  const linkedDeferredCharges = candidates.filter((record) => record.recordType === "DEFERRED_CHARGE" && record.deferredChargeReference);
+  const [requests, students, adjustments, installments] = await Promise.all([
+    ExtraHoursRequest.find({ _id: { $in: candidates.map(({ extraHoursRequest }) => extraHoursRequest) } })
+      .select("student totalCost settlementStatus settlementOption deferredCharge").lean(),
+    Student.find({ _id: { $in: candidates.map(({ student }) => student) }, studentType: "ADVISING" }).distinct("_id"),
+    FinancialRecord.find({ reversedFrom: { $in: candidates.map(({ _id }) => _id) }, recordType: { $in: ["REFUND", "REVERSAL"] } })
+      .distinct("reversedFrom"),
+    linkedDeferredCharges.length ? Installment.find({
+      "deferredCharges.financialRecord": { $in: linkedDeferredCharges.map(({ _id }) => _id) },
+    }).select("student reference deferredCharges.financialRecord").lean() : [],
+  ]);
+  const requestsById = new Map(requests.map((request) => [String(request._id), request]));
+  const advisingStudents = new Set(students.map(String));
+  const adjustedRecords = new Set(adjustments.map(String));
+  const linkedInstallments = new Set(installments.flatMap(({ student, reference, deferredCharges }) =>
+    deferredCharges.map(({ financialRecord }) => `${student}|${reference}|${financialRecord}`)));
+  const counts = { refunds: 0, deferredCancellations: 0 };
+  for (const record of candidates) {
+    if (!advisingStudents.has(String(record.student)) || adjustedRecords.has(String(record._id))) continue;
+    const [action] = availableFinancialActions(record, requestsById.get(String(record.extraHoursRequest)));
+    if (action === "REFUND") counts.refunds += 1;
+    if (action === "CANCEL_DEFERRED" && (!record.deferredChargeReference ||
+        linkedInstallments.has(`${record.student}|${record.deferredChargeReference}|${record._id}`))) {
+      counts.deferredCancellations += 1;
+    }
+  }
+  return counts;
+};
+
 const exportFinancialRecords = async (viewer, filters) => {
   await requireActiveFinancialStaff(viewer);
   const queryFilters = Object.fromEntries(FILTER_FIELDS.filter((field) => filters[field] !== undefined)
@@ -191,6 +229,7 @@ const getFinancialRecord = async (viewer, recordId) => {
 
 module.exports = {
   listFinancialRecords,
+  getFinancialAdjustmentCounts,
   exportFinancialRecords,
   getFinancialRecord,
   startOfCairoDay,

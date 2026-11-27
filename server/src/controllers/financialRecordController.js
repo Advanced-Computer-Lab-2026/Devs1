@@ -1,4 +1,4 @@
-const { listFinancialRecords, exportFinancialRecords: exportCsv, getFinancialRecord } = require("../services/financialRecordService");
+const { listFinancialRecords, exportFinancialRecords: exportCsv, getFinancialRecord, getFinancialAdjustmentCounts } = require("../services/financialRecordService");
 const { adjustFinancialRecord } = require("../services/financialAdjustmentService");
 
 const handle = (action, message) => async (req, res) => {
@@ -13,6 +13,7 @@ module.exports = {
   refundFinancialRecord: handle((req) => adjustFinancialRecord(req.user, req.params.recordId, "REFUND", req.body.reason), "Unable to refund this charge."),
   cancelDeferredCharge: handle((req) => adjustFinancialRecord(req.user, req.params.recordId, "CANCEL_DEFERRED", req.body.reason), "Unable to cancel this deferred charge."),
   listFinancialRecords: handle((req) => listFinancialRecords(req.user, req.validated.query), "Unable to load financial records."),
+  getFinancialAdjustmentCounts: handle((req) => getFinancialAdjustmentCounts(req.user), "Unable to load financial adjustment counts."),
   getFinancialRecord: handle((req) => getFinancialRecord(req.user, req.params.recordId), "Unable to load this financial record."),
   exportFinancialRecords: async (req, res) => {
     try {

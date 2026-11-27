@@ -1310,3 +1310,97 @@
 .activate-user-dialog input { width: 100%; box-sizing: border-box; }
 .activate-user-preview { margin-top: 20px; overflow-wrap: anywhere; }
 .activate-user-dialog .modal-footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.admin-home-page .admin-term-overview dl {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.admin-home-page .admin-term-overview > dl > div {
+  display: grid;
+  gap: 4px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-home-page .admin-term-overview dt { color: var(--muted); }
+.admin-home-page .admin-term-overview dd { margin: 0; min-block-size: 1lh; font-weight: 600; }
+
+.admin-home-page .admin-account-control {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.admin-home-page .admin-account-control svg { flex: none; color: var(--accent); }
+.admin-home-page .admin-account-control:hover { background: var(--accent-soft); }
+
+.admin-home-page .admin-attention-summary dl { display: grid; gap: 0; margin: 0; }
+.admin-home-page :is(.admin-term-readiness, .admin-schedule-activity) {
+  min-inline-size: 0;
+  margin-block-start: 6px;
+}
+.admin-home-page :is(.admin-term-readiness, .admin-schedule-activity) h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.admin-home-page .admin-term-readiness > p {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
+.admin-home-page .admin-term-readiness dl { gap: 0; }
+.admin-home-page .admin-term-readiness .admin-overview-metric { padding-block: 8px; }
+.admin-home-page .admin-overview-metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 16px;
+  align-items: baseline;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.admin-home-page .admin-overview-metric dt { color: var(--muted); }
+.admin-home-page .admin-overview-metric dd {
+  min-block-size: 1lh;
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.admin-home-page .admin-overview-metric dd > span:not(.skeleton-block, .skeleton-status) {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: .875em;
+  font-weight: 400;
+}
+
+.admin-home-page .admin-overview-comparison {
+  display: grid;
+  grid-template-columns: minmax(4ch, 26%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+}
+.admin-home-page .admin-overview-comparison > .skeleton-block { max-inline-size: 2ch; height: .7em; }
+.admin-home-page .admin-overview-bar {
+  grid-column: 2;
+  block-size: 9px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--line);
+}
+.admin-home-page .admin-overview-bar > div {
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.admin-home-page .admin-overview-bar > .skeleton-block { block-size: 100%; }

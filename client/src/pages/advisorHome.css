@@ -73,7 +73,7 @@
 .advisor-home-page .advisor-nav::before {
   clip-path: inset(-20px -8px -8px -20px);
 }
-.advisor-home-page .advisor-nav a { display: flex; align-items: center; padding: 8px clamp(6px, 1vw, 14px); border-radius: 22px; color: var(--soft); text-decoration: none; font-size: 12px; font-weight: 600; text-align: center; justify-content: center; }
+.advisor-home-page .advisor-nav a { display: flex; align-items: center; padding: 8px clamp(6px, 1vw, 14px); border-radius: 22px; color: var(--soft); text-decoration: none; font-size: 15px; font-weight: 600; text-align: center; justify-content: center; }
 .advisor-home-page .advisor-nav a:hover { background: var(--accent-soft); color: var(--accent); }
 .advisor-home-page .advisor-nav-fill, .advisor-home-page .advisor-utilities-fill { flex: 1; background: var(--panel); border-radius: 20px 20px 0 0; min-width: 16px; }
 .advisor-home-page .advisor-utilities-fill { display: flex; align-items: flex-start; padding: 12px var(--advisor-card-inline) 0; color: var(--text); }
@@ -93,19 +93,16 @@
 .advisor-home-page .advisor-profile summary { list-style: none; background: var(--accent); color: #072f34; font-size: 13px; font-weight: 700; }
 .advisor-home-page .advisor-profile summary::-webkit-details-marker { display: none; }
 .advisor-home-page .advisor-profile { position: relative; }
-.advisor-home-page .advisor-profile-menu { position: absolute; top: 48px; right: 0; width: min(280px, calc(100vw - 64px)); z-index: 10; padding: 20px; display: grid; gap: 12px; background: var(--panel-raised); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 40px #0008; overflow-wrap: anywhere; }
-.advisor-home-page .advisor-profile-menu span { color: var(--muted); font-size: 12px; }
-.advisor-home-page .advisor-profile-menu small { color: var(--accent); }
-.advisor-home-page .advisor-profile-menu a { display: flex; justify-content: space-between; color: var(--text); text-decoration: none; }
-.advisor-home-page .advisor-profile-menu button { background: transparent; border: 0; border-top: 1px solid var(--line); color: #ff8991; text-align: left; padding: 12px 0 0; }
+.advisor-home-page .advisor-profile-menu { --student-line: var(--line); --student-panel: var(--panel-raised); z-index: 10; }
+.advisor-home-page .advisor-profile-menu span { color: var(--muted); font-size: 15px; }
 .advisor-home-page h1 { margin-top: 6px; font-size: clamp(26px, 3vw, 42px); letter-spacing: -.045em; line-height: 1.15; }
 .advisor-home-page h2 { margin-top: 5px; font-size: clamp(22px, 2.3vw, 32px); letter-spacing: -.035em; line-height: 1.15; }
-.advisor-home-page .advisor-term { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: clamp(10px, 2dvh, 22px); color: var(--muted); font-size: 12px; }
+.advisor-home-page .advisor-term { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: clamp(10px, 2dvh, 22px); color: var(--muted); font-size: 15px; }
 .advisor-home-page .advisor-term strong { color: var(--soft); font-weight: 500; }
 .advisor-home-page .advisor-status-dot { height: 7px; width: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 .advisor-home-page dl { margin: clamp(8px, 1.6dvh, 18px) 0 8px; }
 .advisor-home-page .advisor-metric { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.advisor-home-page dt { color: var(--soft); font-size: 14px; }
+.advisor-home-page dt { color: var(--soft); font-size: 17px; }
 .advisor-home-page dd { margin: 0; color: var(--text); font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .advisor-home-page .advisor-plan-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: clamp(16px, 3dvh, 32px); }
 .advisor-home-page .advisor-plan-metrics .advisor-metric { align-items: flex-start; flex-direction: column; gap: 4px; }
@@ -116,10 +113,11 @@
 .advisor-home-page .advisor-panel-link { display: flex; align-self: flex-end; align-items: center; gap: 8px; margin-top: auto; padding-top: 7px; color: var(--accent); text-decoration: none; font-size: 13px; font-weight: 600; }
 .advisor-home-page .advisor-panel-link:hover { color: var(--text); }
 .advisor-home-page .advisor-load-note, .advisor-home-page .advisor-load-error { margin-top: 5px; font-size: 12px; color: var(--muted); }
+.advisor-home-page .advisor-load-note { font-size: 15px; }
 .advisor-home-page .advisor-load-error { color: #ff8991; }
 .advisor-home-page .advisor-workload { margin-block: clamp(32px, 7dvh, 80px) 6px; }
 .advisor-home-page .advisor-workload h2 { margin: 0; font-size: 18px; }
-.advisor-home-page .advisor-workload p { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.advisor-home-page .advisor-workload p { margin-top: 3px; color: var(--muted); font-size: 15px; }
 .advisor-home-page .advisor-workload ul {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -134,7 +132,7 @@
   gap: 4px;
   text-align: center;
 }
-.advisor-home-page .advisor-workload-label { grid-area: label; color: var(--soft); font-size: 14px; }
+.advisor-home-page .advisor-workload-label { grid-area: label; color: var(--soft); font-size: 17px; }
 .advisor-home-page .advisor-workload-count { grid-area: count; font-size: 14px; font-variant-numeric: tabular-nums; }
 .advisor-home-page .advisor-workload-track {
   grid-area: bar;
@@ -145,6 +143,14 @@
   border-bottom: 1px solid var(--line);
 }
 .advisor-home-page .advisor-workload-track span { width: min(50%, 56px); border-radius: 5px 5px 0 0; background: var(--accent); }
+.advisor-home-page .advisor-value { display: grid; align-items: center; min-block-size: 1lh; }
+.advisor-home-page .advisor-value > .skeleton-block { height: .7em; }
+.advisor-home-page .advisor-workload-count > .skeleton-block { justify-self: center; }
+.advisor-home-page .advisor-workload-track .advisor-workload-bar-placeholder { height: 65%; background: var(--line); }
+
+@media (min-width: 761px) and (min-height: 701px) {
+  .advisor-home-page .advisor-workload { margin-block-start: clamp(48px, 9dvh, 104px); }
+}
 .advisor-home-page a:focus-visible, .advisor-home-page summary:focus-visible, .advisor-home-page button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 @media (max-height: 700px), (max-width: 760px) {
   .advisor-home-page h1,
@@ -175,7 +181,7 @@
   }
 
   .advisor-home-page .advisor-students { grid-row: auto; }
-  .advisor-home-page .advisor-nav a { font-size: 11px; }
+  .advisor-home-page .advisor-nav a { font-size: 14px; }
   .advisor-home-page .advisor-card-body { padding-block: 10px; }
   .advisor-home-page .advisor-plans-body { padding-top: 4px; }
   .advisor-home-page .advisor-plan-metrics { margin-top: 14px; }
@@ -195,7 +201,7 @@
     margin: 0;
   }
 
-  .advisor-home-page dt { font-size: 12px; }
+  .advisor-home-page dt { font-size: 15px; }
   .advisor-home-page dd,
   .advisor-home-page .advisor-plan-metrics dd { font-size: 23px; line-height: 1.2; }
   .advisor-home-page .advisor-plan-metrics .advisor-metric { padding: 4px 0; }
@@ -233,7 +239,7 @@
     margin-block: 14px 0;
   }
   .advisor-home-page .advisor-workload h2 { font-size: 14px; }
-  .advisor-home-page .advisor-workload p { margin-top: 0; font-size: 11px; text-align: right; }
+  .advisor-home-page .advisor-workload p { margin-top: 0; font-size: 14px; text-align: right; }
   .advisor-home-page .advisor-workload ul { grid-column: 1 / -1; margin-top: 4px; gap: 6px; }
   .advisor-home-page .advisor-workload-row {
     grid-template-columns: 1fr auto;
@@ -241,7 +247,7 @@
     gap: 2px 4px;
     text-align: left;
   }
-  .advisor-home-page .advisor-workload-label { font-size: 11px; }
+  .advisor-home-page .advisor-workload-label { font-size: 14px; }
   .advisor-home-page .advisor-workload-count { font-size: 12px; }
   .advisor-home-page .advisor-workload-track { height: 14px; }
   .advisor-home-page dl { margin-block: 4px; }
@@ -258,6 +264,7 @@
     gap: 2px;
     padding-block: 3px;
   }
-  .advisor-home-page .advisor-slot-metrics dt { font-size: 11px; }
+  .advisor-home-page .advisor-slot-metrics dt { font-size: 14px; }
   .advisor-home-page .advisor-slot-metrics dd { font-size: 16px; }
 }
+.advisor-home-page .advisor-bell { position: relative; }
