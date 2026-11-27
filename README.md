@@ -88,17 +88,15 @@ The project works and is still being improved. Results from **26 November 2026**
 
 | Screen | Image |
 |---|---|
-| Advisor building a student's draft schedule | ![Advisor draft schedule builder](docs/screenshots/sprint2/advisor-draft-schedule-builder.png) |
-| Coordinator reviewing extra-hours requests | ![Coordinator extra-hours requests](docs/screenshots/sprint2/coordinator-extra-hours-requests.png) |
-| Student choosing how to pay for approved extra hours | ![Student payment choice](docs/screenshots/sprint2/student-extra-hours-payment-choice.png) |
-| Student wallet | ![Student wallet](docs/screenshots/sprint2/student-wallet.png) |
-| Student payment history | ![Student payment history](docs/screenshots/sprint2/student-payment-history.png) |
-| Financial records (Coordinator) | ![Financial records](docs/screenshots/sprint2/financial-records.png) |
-| Advisor building a graduation plan | ![Graduation plan builder](docs/screenshots/sprint2/advisor-graduation-plan-builder.png) |
-| Coordinator's submitted graduation plans | ![Submitted graduation plans](docs/screenshots/sprint2/coordinator-graduation-plans.png) |
-| Coordinator's pending-work dashboard | ![Pending work dashboard](docs/screenshots/sprint2/coordinator-pending-work.png) |
-| Schedule activity history | ![Schedule activity history](docs/screenshots/sprint2/schedule-activity-history.png) |
+| Coordinator reviewing extra-hours requests | ![Coordinator extra-hours requests](docs/testing/week1-screenshots/86-filter.png) |
+| Student choosing how to pay for approved extra hours | ![Student payment choice](docs/testing/week1-screenshots/90-pay-now.png) |
+| Student wallet | ![Student wallet](docs/screenshots/advising-skeletons/-my-wallet-loaded.png) |
+| Student payment history | ![Student payment history](docs/screenshots/advising-skeletons/-my-payment-history-loaded.png) |
+| Coordinator's pending-work dashboard | ![Pending work dashboard](docs/screenshots/current-coordinator-pending-work.png) |
+| Schedule activity history | ![Schedule activity history](docs/screenshots/unified-history/desktop.png) |
 | Google Calendar connection on the timetable | ![Calendar connection](docs/screenshots/calendar-connection-below-schedule.png) |
+
+See the [advising test guide](docs/testing/advising-local-test-guide.md) for draft schedules, the [functional requirements](docs/functional-requirements.md) for graduation plans, and the [financial records guide](docs/financial-records-99-101.md) for the Coordinator’s financial records view.
 
 **Sprint 1 screens**
 
