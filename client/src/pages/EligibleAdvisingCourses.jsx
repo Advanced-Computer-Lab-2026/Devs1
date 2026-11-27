@@ -476,8 +476,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const extraHours = data?.extraHours;
   // Requirement 63: mandatory courses have their own list, selected first.
   const mandatoryCourses = data?.mandatoryCourses || [];
-  const mandatoryPending = mandatoryCourses.some((course) => course.selectable && !course.inDraft);
   const availableMandatoryCourses = mandatoryCourses.filter((course) => course.selectable && !course.inDraft);
+  const mandatoryPending = mandatoryCourses.some((course) => course.selectable && !course.inDraft);
   const selectedCourseIds = new Set(selection?.draft?.courseIds || []);
   const availableCourses = (data?.courses || []).filter((course) => !selectedCourseIds.has(course.courseId));
   const coreCoursesThisSemester = availableCourses.filter((course) =>
