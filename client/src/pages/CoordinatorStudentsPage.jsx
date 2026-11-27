@@ -31,6 +31,7 @@ import "./coordinator.css";
 import "./coordinatorStudentDirectory.css";
 
 const advisingStudentDetailsPath = (studentId) => `/advising/students/${encodeURIComponent(studentId)}`;
+const coordinatorNormalStudentDetailsPath = (studentId) => `/coordinator/students/${encodeURIComponent(studentId)}/normal-details`;
 
 // Requirement 6: display every GUC student with a workflow status derived from recorded actions.
 // Requirement 7: search by student ID, full name, or GUC email.
@@ -47,6 +48,11 @@ export default function CoordinatorStudentsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const detailsReturnState = { from: location.search };
+  const coordinatorNormalStudentState = (student) => ({
+    returnTo: `${location.pathname}${location.search}`,
+    studentType: "NORMAL",
+    studentName: student.fullName,
+  });
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => {
     const values = {
@@ -174,7 +180,7 @@ export default function CoordinatorStudentsPage() {
       navigate(advisingStudentDetailsPath(student.studentId), { state: detailsReturnState });
       return;
     }
-    selectStudent(student.studentId, event.currentTarget.querySelector(".coordinator-student-name"));
+    navigate(coordinatorNormalStudentDetailsPath(student.studentId), { state: coordinatorNormalStudentState(student) });
   };
 
   const openAdminStudentDetailsFromRow = (event, student) => {
@@ -791,10 +797,10 @@ export default function CoordinatorStudentsPage() {
                   <Link className="cell-primary coordinator-student-name" aria-label={`View details for ${student.fullName}`}
                     to={advisingStudentDetailsPath(student.studentId)} state={detailsReturnState}>{student.fullName}</Link>
                 ) : (
-                  <button className="cell-primary coordinator-student-name" type="button" aria-label={`View details for ${student.fullName}`}
-                    disabled={Boolean(loadingStudentId)} onClick={(event) => selectStudent(student.studentId, event.currentTarget)}>
+                  <Link className="cell-primary coordinator-student-name" aria-label={`View details for ${student.fullName}`}
+                    to={coordinatorNormalStudentDetailsPath(student.studentId)} state={coordinatorNormalStudentState(student)}>
                     {student.fullName}
-                  </button>
+                  </Link>
                 )}
               {isCoordinator && loadingStudentId === student.studentId && <LoadingIndicator>Loading details...</LoadingIndicator>}
               <span className="cell-secondary mono">{student.studentId}</span>
