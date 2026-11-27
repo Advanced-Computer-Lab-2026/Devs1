@@ -2,31 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import DashboardNotifications from "./DashboardNotifications";
 import ActivateUserModal from "./ActivateUserModal";
+import { SkeletonLine } from "../components/ContentSkeleton";
+import { getAcademicTerms } from "../api/academicTermApi";
+import { listCourseOfferings } from "../api/courseOfferingApi";
+import { getFinancialAdjustmentCounts } from "../api/financialRecordApi";
+import { listScheduleActivities } from "../api/scheduleActivityApi";
+import { formatTimestamp } from "../utils/dateFormat";
+import { termLabel } from "./advisingFormat";
 import "./adminHome.css";
 
 /* ── SVG icon helper (matching the mockup's icon set) ────────────────────── */
 
 const iconPaths = {
-  calendar: (
-    <>
-      <rect x="3" y="5" width="18" height="16" rx="3" />
-      <path d="M16 3v4M8 3v4M3 11h18" />
-    </>
-  ),
   chevron: <path d="m9 18 6-6-6-6" />,
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </>
-  ),
-  document: (
-    <>
-      <path d="M6 2h8l4 4v16H6z" />
-      <path d="M14 2v5h5M9 12h6M9 16h6" />
-    </>
-  ),
-  plus: <path d="M12 5v14M5 12h14" />,
   users: (
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -54,95 +42,125 @@ function Icon({ name, size = 18 }) {
   );
 }
 
-const academicActions = [
-  {
-    label: "Academic Terms",
-    desc: "Manage terms & deadlines",
-    to: "/admin/terms",
-    icon: "calendar",
-  },
-  {
-    label: "Course Catalogue",
-    desc: "Browse the full catalogue",
-    to: "/courses",
-    icon: "document",
-  },
-  {
-    label: "Course Offerings",
-    desc: "Create and manage offerings",
-    to: "/admin/course-offerings",
-    icon: "plus",
-    primary: true,
-  },
-];
-
-const bachelorActions = [
-  {
-    label: "Bachelor Catalogue",
-    desc: "Projects, supervisors & majors",
-    to: "/admin/bachelor-projects",
-    icon: "document",
-  },
-  {
-    label: "Bachelor Offerings",
-    desc: "Offer projects & set meetings",
-    to: "/admin/bachelor-offerings",
-    icon: "calendar",
-  },
-];
-
-const studentActions = [
-  {
-    label: "Student Directory",
-    desc: "Search & manage students",
-    to: "/admin/students",
-    icon: "users",
-  },
-  {
-    label: "Financial Records",
-    desc: "Search extra-hours financial records",
-    to: "/financial-records",
-    icon: "document",
-  },
-];
-
 const navigationGroups = [
-  { label: "Academic", links: academicActions },
-  { label: "Bachelor", links: bachelorActions },
-  { label: "Students", links: studentActions },
+  { label: "Academic", links: [
+    { label: "Academic Terms", to: "/admin/terms" },
+    { label: "Course Catalogue", to: "/courses" },
+    { label: "Course Offerings", to: "/admin/course-offerings" },
+  ] },
+  { label: "Bachelor", links: [
+    { label: "Bachelor Catalogue", to: "/admin/bachelor-projects" },
+    { label: "Bachelor Offerings", to: "/admin/bachelor-offerings" },
+  ] },
+  { label: "Students", links: [
+    { label: "Student Directory", to: "/admin/students" },
+    { label: "Financial Records", to: "/financial-records" },
+  ] },
 ];
+const CAIRO_TIME = { timeZone: "Africa/Cairo" };
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
-function AdminActionGroup({ title, actions, className = "", children }) {
+function OverviewMetric({ label, loading, comparisonMax, children }) {
+  const hasComparison = comparisonMax !== undefined;
   return (
-    <section className={`admin-action-group ${className}`} aria-label={title}>
-      <h2>{title}</h2>
-      {children}
-      {actions.map((action) => (
-        <Link
-          className={`quick-action${action.primary ? " primary-action" : ""}`}
-          to={action.to}
-          key={action.to}
-        >
-          <span>
-            <Icon name={action.icon} />
-          </span>
-          <div>
-            <strong>{action.label}</strong>
-            <small>{action.desc}</small>
+    <div className="admin-overview-metric" aria-busy={loading || undefined}>
+      <dt>{label}</dt>
+      <dd className={hasComparison ? "admin-overview-comparison" : undefined}>
+        {loading ? <><SkeletonLine width="14ch" /><span className="skeleton-status" role="status">Loading {label.toLowerCase()}</span></>
+          : children}
+        {hasComparison && (loading || Number.isFinite(children)) ? (
+          <div className="admin-overview-bar" aria-hidden="true">
+            {loading ? <SkeletonLine width="100%" />
+              : <div style={{ inlineSize: `${children / comparisonMax * 100}%` }} />}
           </div>
-          <Icon name="chevron" />
-        </Link>
-      ))}
-    </section>
+        ) : null}
+      </dd>
+    </div>
   );
+}
+
+function summarizeTerms(terms, now) {
+  const current = terms.find((term) => Date.parse(term.termStartDate) <= now && Date.parse(term.termEndDate) >= now);
+  const upcoming = terms.filter((term) => Date.parse(term.termStartDate) > now)
+    .sort((first, second) => Date.parse(first.termStartDate) - Date.parse(second.termStartDate))[0];
+  const nextDeadline = [current, upcoming].filter(Boolean).flatMap((term) => [
+    { label: "Registration deadline", date: term.registrationEndDate, term },
+    { label: "Advising deadline", date: term.advisingDeadline, term },
+  ]).filter(({ date }) => Date.parse(date) >= now)
+    .sort((first, second) => Date.parse(first.date) - Date.parse(second.date))[0];
+  const term = upcoming || current;
+  return {
+    current, upcoming, nextDeadline,
+    readiness: term ? {
+      term,
+      registration: term.registrationStartDate
+        ? summarizeWindow(term.registrationStartDate, term.registrationEndDate, now)
+        : "Dates need review",
+      advising: summarizeWindow(term.advisingStartDate, term.advisingDeadline, now),
+    } : null,
+  };
+}
+
+function summarizeWindow(start, end, now) {
+  if (!Number.isFinite(Date.parse(end))) return "Dates need review";
+  if (Date.parse(end) < now) return "Closed";
+  if (Date.parse(start) > now) return `Opens ${formatTimestamp(start, CAIRO_TIME)}`;
+  return `Open until ${formatTimestamp(end, CAIRO_TIME)}`;
+}
+
+function countRecentActivity(activities, start, end) {
+  const counts = { processed: 0, reopened: 0 };
+  for (const activity of activities) {
+    const occurredAt = Date.parse(activity.occurredAt);
+    if (!(occurredAt >= start && occurredAt <= end)) continue;
+    if (activity.action === "PROCESSED") counts.processed += 1;
+    if (activity.action === "REOPENED") counts.reopened += 1;
+  }
+  return counts;
 }
 
 /* ── Main admin dashboard ────────────────────────────────────────────────── */
 
 export default function AdminHomePage({ user, onLogout, loggingOut }) {
   const [activatingUser, setActivatingUser] = useState(false);
+  const [terms, setTerms] = useState(null);
+  const [offeringCounts, setOfferingCounts] = useState(null);
+  const [financialCounts, setFinancialCounts] = useState(null);
+  const [scheduleActivity, setScheduleActivity] = useState(null);
   const dashboardRef = useRef(null);
   const navigationRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const now = Date.now();
+    const activityStart = now - SEVEN_DAYS_MS;
+    getAcademicTerms().then(async ({ data }) => {
+      if (cancelled) return;
+      const overview = summarizeTerms(data.terms || [], now);
+      setTerms(overview);
+      const term = overview.upcoming || overview.current;
+      if (!term) return;
+      try {
+        const { data: result } = await listCourseOfferings({ academicTerm: term._id });
+        if (!cancelled) setOfferingCounts({
+          unpublished: result.offerings.filter((offering) => offering.publicationStatus !== "PUBLISHED").length,
+          needsReview: result.offerings.filter((offering) => offering.curriculumWarnings?.length > 0).length,
+        });
+      } catch {
+        if (!cancelled) setOfferingCounts(false);
+      }
+    }).catch(() => { if (!cancelled) setTerms(false); });
+    getFinancialAdjustmentCounts().then(({ data }) => {
+      if (!cancelled) setFinancialCounts(data);
+    }).catch(() => { if (!cancelled) setFinancialCounts(false); });
+    listScheduleActivities({
+      from: new Date(activityStart).toISOString().slice(0, 10),
+      to: new Date(now).toISOString().slice(0, 10),
+    }).then(({ data }) => {
+      if (!cancelled) setScheduleActivity(countRecentActivity(data.activities, activityStart, now));
+    }).catch(() => { if (!cancelled) setScheduleActivity(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     const navigation = navigationRef.current;
@@ -183,6 +201,12 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
   }, []);
 
   const firstName = user?.fullName?.split(" ")[0] || "Admin";
+  const offeringTerm = terms?.upcoming || terms?.current;
+  const deadline = terms?.nextDeadline;
+  const readiness = terms?.readiness;
+  const loadingOfferings = terms === null || Boolean(offeringTerm && offeringCounts === null);
+  const financialMax = Math.max(1, financialCounts?.refunds ?? 0, financialCounts?.deferredCancellations ?? 0);
+  const activityMax = Math.max(1, scheduleActivity?.processed ?? 0, scheduleActivity?.reopened ?? 0);
   const initials =
     user?.fullName
       ?.split(" ")
@@ -207,7 +231,31 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
               </div>
               <div className="greeting-empty" aria-hidden="true" />
             </div>
-            <AdminActionGroup title="Bachelor Management" actions={bachelorActions} className="greeting-body" />
+            <section className="admin-action-group greeting-body admin-term-overview" aria-labelledby="admin-term-overview">
+              <h2 id="admin-term-overview">Term overview</h2>
+              <dl>
+                <div><dt>Current term</dt><dd>{terms === null ? <SkeletonLine width="15ch" />
+                  : terms === false ? "Unavailable" : termLabel(terms.current) || "No term in progress"}</dd></div>
+                <div><dt>Next term</dt><dd>{terms === null ? <SkeletonLine width="15ch" />
+                  : terms === false ? "Unavailable" : termLabel(terms.upcoming) || "No upcoming term configured"}</dd></div>
+              </dl>
+              <section className="admin-term-readiness" aria-labelledby="admin-term-readiness">
+                <h3 id="admin-term-readiness">Term readiness</h3>
+                {readiness ? <p>{termLabel(readiness.term)}</p> : null}
+                <dl>
+                  <OverviewMetric label="Registration" loading={terms === null}>
+                    {terms === false ? "Unavailable" : readiness?.registration || "No term configured"}
+                  </OverviewMetric>
+                  <OverviewMetric label="Advising" loading={terms === null}>
+                    {terms === false ? "Unavailable" : readiness?.advising || "No term configured"}
+                  </OverviewMetric>
+                </dl>
+              </section>
+              <button type="button" className="admin-account-control" onClick={() => setActivatingUser(true)}>
+                <Icon name="users" size={16} />
+                Activate / deactivate user
+              </button>
+            </section>
           </div>
         </section>
 
@@ -225,8 +273,8 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
                         <Icon name="chevron" size={12} />
                       </summary>
                       <ul className="admin-nav-dropdown">
-                        {links.map(({ label: linkLabel, navigationLabel = linkLabel, to }) => (
-                          <li key={to}><Link to={to}>{navigationLabel}</Link></li>
+                        {links.map(({ label: linkLabel, to }) => (
+                          <li key={to}><Link to={to}>{linkLabel}</Link></li>
                         ))}
                       </ul>
                     </details>
@@ -237,7 +285,43 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
             </div>
             <div className="empty-space-assessment-right" aria-hidden="true" />
           </div>
-          <AdminActionGroup title="Academic Management" actions={academicActions} />
+          <section className="admin-action-group admin-attention-summary" aria-labelledby="admin-needs-attention">
+            <h2 id="admin-needs-attention">Needs attention</h2>
+            <dl>
+              <OverviewMetric label="Next registration or advising deadline" loading={terms === null}>
+                {terms === false ? "Unavailable"
+                  : deadline ? <>
+                    <time dateTime={deadline.date}>{formatTimestamp(deadline.date, CAIRO_TIME)}</time>
+                    <span>{deadline.label} · {termLabel(deadline.term)}</span>
+                  </> : terms?.upcoming ? "No upcoming deadlines" : "No upcoming term configured"}
+              </OverviewMetric>
+              <OverviewMetric label="Unpublished course offerings" loading={loadingOfferings}>
+                {terms === false || offeringCounts === false ? "Unavailable"
+                  : offeringTerm ? <>{offeringCounts?.unpublished}<span>{termLabel(offeringTerm)}</span></> : "No current or upcoming term configured"}
+              </OverviewMetric>
+              <OverviewMetric label="Course offerings with validation warnings" loading={loadingOfferings}>
+                {terms === false || offeringCounts === false ? "Unavailable"
+                  : offeringTerm ? <>{offeringCounts?.needsReview}<span>{termLabel(offeringTerm)}</span></> : "No term configured"}
+              </OverviewMetric>
+              <OverviewMetric label="Paid extra-hours charges with a refund action" loading={financialCounts === null} comparisonMax={financialMax}>
+                {financialCounts === false ? "Unavailable" : financialCounts?.refunds}
+              </OverviewMetric>
+              <OverviewMetric label="Outstanding deferred charges with a cancellation action" loading={financialCounts === null} comparisonMax={financialMax}>
+                {financialCounts === false ? "Unavailable" : financialCounts?.deferredCancellations}
+              </OverviewMetric>
+            </dl>
+            <section className="admin-schedule-activity" aria-labelledby="admin-schedule-activity">
+              <h3 id="admin-schedule-activity">Schedule activity · Last 7 days</h3>
+              <dl>
+                <OverviewMetric label="Processed" loading={scheduleActivity === null} comparisonMax={activityMax}>
+                  {scheduleActivity === false ? "Unavailable" : scheduleActivity?.processed}
+                </OverviewMetric>
+                <OverviewMetric label="Reopened" loading={scheduleActivity === null} comparisonMax={activityMax}>
+                  {scheduleActivity === false ? "Unavailable" : scheduleActivity?.reopened}
+                </OverviewMetric>
+              </dl>
+            </section>
+          </section>
         </section>
 
         <DashboardNotifications
@@ -247,13 +331,6 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
           loggingOut={loggingOut}
         />
 
-        <AdminActionGroup title="Student Management" actions={studentActions} className="quick-actions panel">
-          <button type="button" className="quick-action" onClick={() => setActivatingUser(true)}>
-            <span><Icon name="users" /></span>
-            <div><strong>Activate / deactivate user</strong><small>Find an account by GUC email</small></div>
-            <Icon name="chevron" />
-          </button>
-        </AdminActionGroup>
       </main>
       {activatingUser && <ActivateUserModal onClose={() => setActivatingUser(false)} />}
 
