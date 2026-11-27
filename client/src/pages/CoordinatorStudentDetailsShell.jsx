@@ -19,9 +19,9 @@ export function CoordinatorStudentDetailsPanel({ title, id, leading, trailing, h
   </section>;
 }
 
-export default function CoordinatorStudentDetailsShell({ backTo, backState, onBack, title = "Student details", headerAction, headingAccessory, children }) {
+export default function CoordinatorStudentDetailsShell({ backTo, backState, onBack, title = "Student details", headerAction, headingAccessory, className = "", children }) {
   return (
-    <main className="advisor-plans-workspace advisor-directory-page coordinator-student-details-page">
+    <main className={`advisor-plans-workspace advisor-directory-page coordinator-student-details-page ${className}`.trim()}>
       <div className="advisor-plans-board">
         <section className="advisor-plan-block coordinator-student-details-panel" aria-labelledby="coordinator-student-details-heading">
           <header className="advisor-plan-block-heading coordinator-student-details-heading">
