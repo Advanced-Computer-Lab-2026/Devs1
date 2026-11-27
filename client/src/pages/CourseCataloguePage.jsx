@@ -17,6 +17,7 @@ import { NumberWheel } from "../components/EditableTimeInput";
 import useDirectoryPagination from "../components/useDirectoryPagination";
 import CourseImportModal from "./CourseImportModal";
 import "./courseCatalogue.css";
+import "./courseOfferingDirectory.css";
 import "./courseEntryForm.css";
 import "./directoryScrollbar.css";
 
@@ -1184,7 +1185,12 @@ export default function CourseCataloguePage() {
                       </td>
                       <td>
                         <div className="catalogue-row-actions">
-                          <button type="button" className="edit-course-btn" onClick={() => openEditModal(course)}>Edit Details</button>
+                          <button type="button" className="offering-icon-action is-edit" aria-label={`Edit details for ${course.code}`} title="Edit details"
+                            onClick={() => openEditModal(course)}>
+                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="m16 3 5 5-12 12-6 1 1-6L16 3ZM14 5l5 5" />
+                            </svg>
+                          </button>
                           <button type="button" className="delete-course-btn" aria-label={`Delete ${course.code}`}
                             onClick={() => setDeleteConfirmation({ courseId: course._id, courseCode: course.code })}>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
