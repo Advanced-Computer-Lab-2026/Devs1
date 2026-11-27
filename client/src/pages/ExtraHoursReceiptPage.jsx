@@ -77,7 +77,7 @@ export default function ExtraHoursReceiptPage() {
       title="Extra-hours settlement document."
       description="View the payment receipt or deferred-payment confirmation for your extra-hours request."
       backTo="/my/extra-hours-requests/history"
-      backToPrevious
+      preferHistory
       backLabel="Request history"
       wide
       actions={receipt || loading ? <>
