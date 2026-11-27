@@ -1,0 +1,221 @@
+.admin-normal-student-details-page .coordinator-student-details-body {
+  display: block;
+  padding: clamp(18px, 2.4vw, 30px);
+  background: var(--ui-panel);
+}
+
+.admin-student-details-page .admin-student-details-content {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  color: var(--ui-text);
+}
+
+.admin-student-details-page .admin-student-info-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.admin-student-details-page .admin-student-info-heading h2 {
+  margin: 0;
+  color: var(--ui-text);
+  font: 650 18px/1.35 "DM Sans", system-ui, sans-serif;
+}
+
+.admin-student-details-page .admin-student-info-heading p {
+  margin: 0;
+  color: var(--ui-muted);
+  font: 13px/1.5 "DM Sans", system-ui, sans-serif;
+}
+
+.admin-student-details-page .admin-student-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0 24px;
+  margin: 0 0 22px;
+}
+
+.admin-student-details-page .admin-student-details-grid > div {
+  min-width: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--ui-line);
+}
+
+.admin-student-details-page .admin-student-details-grid dt {
+  margin: 0 0 5px;
+  color: var(--ui-muted);
+  font: 700 10px/1.4 "DM Sans", system-ui, sans-serif;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.admin-student-details-page .admin-student-details-grid dd {
+  margin: 0;
+  color: var(--ui-text);
+  font: 500 14px/1.5 "DM Sans", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.admin-student-details-page .normal-bachelor-project,
+.admin-advising-student-profile-panel .advising-summary {
+  margin: 24px 0 0;
+  padding: 20px 0 0;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-text);
+}
+
+.admin-student-details-page .normal-bachelor-project .panel-title,
+.admin-advising-student-profile-panel .advising-summary .panel-title {
+  margin: 0 0 14px;
+  color: var(--ui-text);
+  font: 650 17px/1.35 "DM Sans", system-ui, sans-serif;
+}
+
+.admin-student-details-page .advising-summary-grid > div {
+  min-width: 0;
+  padding: 8px 0;
+  background: transparent;
+}
+
+.admin-student-details-page .detail-label {
+  color: var(--ui-muted);
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
+.admin-student-details-page .detail-value,
+.admin-student-details-page .detail-sub,
+.admin-student-details-page .cell-muted,
+.admin-student-details-page .normal-bachelor-selection {
+  color: var(--ui-soft);
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
+.admin-student-details-page .reason-chip {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 24%, var(--ui-line));
+  border-radius: 999px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.admin-student-details-page .admin-hint {
+  color: var(--ui-muted);
+}
+
+.admin-student-details-page .admin-student-account-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 22px;
+}
+
+.admin-student-details-page .skeleton-detail {
+  border: 0;
+  background: transparent;
+}
+
+.admin-normal-student-details-page .admin-student-details-error {
+  color: var(--ui-text);
+}
+
+.admin-advising-student-details-page .admin-advising-student-layout {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .9fr);
+  gap: 12px;
+}
+
+.admin-advising-student-details-page .admin-advising-student-layout > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.admin-advising-student-details-page .admin-advising-history-with-action {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.admin-advising-student-details-page .admin-advising-history-with-action > .coordinator-student-history-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.admin-advising-student-details-page .admin-advising-schedule-history-panel > .coordinator-student-details-heading > .coordinator-student-heading-status {
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-advising-student-details-page .admin-advising-profile-content {
+  display: flex;
+  flex: 1;
+  min-height: 100%;
+  flex-direction: column;
+}
+
+.admin-advising-student-details-page .admin-advising-profile-panel .admin-student-details-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 18px;
+}
+
+.admin-advising-student-details-page .admin-advising-profile-panel .advising-summary-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+
+.admin-advising-student-details-page .admin-advising-profile-panel .skeleton-detail {
+  padding: 12px 0;
+}
+
+.admin-advising-student-details-page .admin-advising-schedule-history-panel .student-schedule-history {
+  min-height: 100%;
+}
+
+.admin-student-details-page .feedback-error {
+  color: #a62635;
+}
+
+@media (max-width: 1100px) {
+  .admin-advising-student-details-page.coordinator-student-details-page {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .admin-advising-student-details-page .advisor-plans-board {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .admin-advising-student-details-page .admin-advising-student-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-advising-student-details-page .admin-advising-student-layout > * {
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 560px) {
+  .admin-student-details-page .admin-student-details-grid,
+  .admin-advising-student-details-page .admin-advising-profile-panel .admin-student-details-grid,
+  .admin-advising-student-details-page .admin-advising-profile-panel .advising-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-normal-student-details-page .coordinator-student-details-body {
+    padding: 16px;
+  }
+}

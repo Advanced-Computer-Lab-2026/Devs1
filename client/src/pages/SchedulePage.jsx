@@ -336,7 +336,7 @@ function ScheduleView() {
   };
 
   if (loading) {
-    const loadingStudentName = isCoordinator ? location.state?.studentName : null;
+    const loadingStudentName = location.state?.studentName;
     return (
       <ScheduleWorkspace
         title={isStudent ? "My schedule" : loadingStudentName ? `${loadingStudentName} (${studentId})'s schedule` : "Student schedule"}
@@ -344,6 +344,7 @@ function ScheduleView() {
           {[70, 112, 140].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
         </ul>}
         details={<p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
+        detailsFooter={(isAdvisor || isCoordinator) && studentId && location.state?.studentType !== "NORMAL" && <button type="button" className="primary-button advisor-schedule-processing-trigger no-print" disabled>Schedule processing</button>}
         backLabel={backLabel}
         onBack={handleBack}
       >

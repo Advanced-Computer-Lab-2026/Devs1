@@ -17,14 +17,14 @@ function Fields({ labels, className }) {
   return <dl className={className}>{labels.map(label => <div key={label}><dt>{label}</dt><dd>{line()}</dd></div>)}</dl>;
 }
 
-function Heading({ title, subtitle = false }) {
+function Heading({ title, subtitle = false, action = true }) {
   return <div className="panel-header"><div><h2 className="panel-title">{title}</h2>
-    {subtitle && <p className="section-meta">{line("240px")}</p>}</div>{line("80px")}</div>;
+    {subtitle && <p className="section-meta">{line("240px")}</p>}</div>{action && line("80px")}</div>;
 }
 
 // Use the destination's own layout classes, so its breakpoints and spacing also
 // apply while loading. Only unknown values are replaced with inert placeholders.
-export default function StudentDataSkeleton({ kind, label, refreshing = false, view = "previous" }) {
+export default function StudentDataSkeleton({ kind, label, refreshing = false, view = "previous", staffView = false }) {
   let content;
   if (kind === "slot-requests") {
     content = <div className="stacked-panels">{repeat(2, index => <div className="admin-panel request-card" key={index}>
@@ -52,16 +52,16 @@ export default function StudentDataSkeleton({ kind, label, refreshing = false, v
     </article>;
   } else if (kind === "preferences") {
     content = <>
-      <div className="coordinator-directory-summary-cards"><div className="coordinator-directory-summary-clip"><div className="coordinator-directory-summary-content">
-        <section className="admin-panel"><div className="detail-header summary-grid">{["Academic Term", "Advising Deadline", "Preferences Count", "Submission Status"].map((title, index) => <div key={title}>
-          <p className="detail-label">{title}</p><p className="detail-value">{index === 0 ? text("Winter 2026/2027") : line()}</p><p className="detail-sub">{title === "Advising Deadline" ? <span className="deadline-open-tag">{text("Open for submissions")}</span> : text(["Term being scheduled", "", "Priority 1 = Highest", "Awaiting your input"][index])}</p>
+      <div className="coordinator-directory-summary-cards" id="preferences-summary"><div className="coordinator-directory-summary-clip"><div className="coordinator-directory-summary-content">
+        <section className="admin-panel"><div className="detail-header summary-grid">{["Academic Term", "Advising Deadline", "Preferences Count", "Submission Status"].map(title => <div key={title}>
+          <p className="detail-label">{title}</p><p className="detail-value">{line("130px")}</p><p className="detail-sub">{line("105px")}</p>
         </div>)}</div></section>
       </div></div></div>
-      <div className="preferences-form"><section className="admin-panel"><Heading title="Ranked Preferences" subtitle />
+      <div className="preferences-form"><section className="admin-panel"><Heading title="Ranked Preferences" subtitle action={!staffView} />
         <div className="prefs-items-list"><div className="pref-card-row"><div className="pref-rank-badge">{line("32px")}</div><div className="pref-card-body">
           {["Preference Type", "Preference Details"].map(title => <div className="pref-field-group" key={title}><span className="pref-field-label">{title}</span><SkeletonLine className="student-skeleton-input" /></div>)}
         </div></div></div>
-      </section><section className="admin-panel"><Heading title="Optional Note to Advisor" subtitle /><SkeletonLine className="student-skeleton-textarea" /></section></div>
+      </section><section className="admin-panel"><Heading title="Optional Note to Advisor" subtitle action={false} /><SkeletonLine className="student-skeleton-textarea" /><span className="char-count-meta"><SkeletonLine width="100px" /></span></section></div>
     </>;
   } else if (kind === "receipt") {
     content = <section className="admin-panel extra-hours-receipt-card"><div className="extra-hours-receipt-heading"><div><p className="kicker">{line("150px")}</p><h2>{line("280px")}</h2></div>{line("90px")}</div>
@@ -70,7 +70,7 @@ export default function StudentDataSkeleton({ kind, label, refreshing = false, v
     </section>;
   } else if (kind === "request-history") {
     content = <div className="extra-hours-history-list">{repeat(2, index => <article className="extra-hours-history-card" key={index}>
-      <div className="extra-hours-history-card-heading"><div><h3>Extra-hours request</h3><p className="section-meta">{line("240px")}</p></div>{line("100px")}</div>
+      <div className="extra-hours-history-card-heading"><div><h3>Extra-hours request</h3><p className="section-meta">{line("240px")}</p></div><SkeletonLine className="status-badge extra-hours-history-status" width="100px" /></div>
       <Fields className="extra-hours-history-summary" labels={["Request status", "Coordinator decision", "Settlement status", "Requested hours", "Request total"]} />
       <ul className="extra-hours-history-courses"><li><span>{line("160px")}<small>{line("115px")}</small></span>{line("70px")}</li></ul>
       <h4 className="extra-hours-history-subheading">Decision and status history</h4><ol className="extra-hours-history-timeline">{repeat(2, row => <li key={row}><span className="extra-hours-history-event">{line("150px")}</span><span>{line("100px")}</span></li>)}</ol>

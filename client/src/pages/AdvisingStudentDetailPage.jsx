@@ -363,7 +363,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     setDetails((current) => current?.student?.studentId === studentId ? response.data : current);
   };
 
-  const studentNavigation = student || (isCoordinator && view === "main" && loading) ? (
+  const studentNavigation = student || (view === "other" && loading) ? (
         <nav id="advising-student-pages" className={`advising-student-detail-nav${studentNavExpanded ? " is-expanded" : ""}`} aria-label="Student pages">
           <button className="advising-student-nav-toggle" type="button"
             aria-label={studentNavExpanded ? "Collapse navigation" : "Expand navigation"}
@@ -402,7 +402,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
         </nav>
       ) : null;
 
-  const draftAction = (isCoordinator || isAdvisor) && view === "main" && (student || (isCoordinator && loading)) ? (
+  const draftAction = (isCoordinator || isAdvisor) && view === "main" && (student || loading) ? (
     <Link className="page-back-button coordinator-student-draft-link"
       to={`/${isCoordinator ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}/draft-schedule`} state={location.state}>
       Manage schedule <span aria-hidden="true">→</span>
@@ -592,18 +592,43 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
           </section>
   ) : <p className="admin-hint">Pending requests are unavailable.</p>;
 
-  const mandatoryLoading = <ContentSkeleton variant="table" tableClassName="group-table mandatory-table"
-    columns={["Course", "Reason", "Last attempt", "Hours", "This term"]} label="Loading mandatory-course candidates…" />;
-  const requestsLoading = <ContentSkeleton variant="table" tableClassName="group-table"
-    columns={["Type", "Course", "Details", "Submitted", "Decision"]} label="Loading pending requests…" />;
+  const mandatoryLoading = <section className="admin-panel mandatory-candidates-panel">
+    <div className="panel-header">
+      <h2 className="panel-title">Mandatory-course candidates</h2>
+      <div className="section-meta mandatory-candidate-counts">
+        <span><span>Mandatory this term</span><SkeletonLine width="24px" /></span>
+        <span><span>To repeat</span><SkeletonLine width="24px" /></span>
+      </div>
+    </div>
+    <ContentSkeleton variant="table" tableClassName="group-table mandatory-table"
+      tableWrapClassName="mandatory-candidates-table-scroll directory-scrollbar"
+      columns={["Course", "Reason", "Last attempt", "Hours", ...(!compactMandatory ? ["This term", ...(isAdvisor ? ["Removal"] : [])] : [])]}
+      label="Loading mandatory-course candidates…" />
+  </section>;
+  const requestsLoading = <section className="admin-panel">
+    <div className="panel-header"><h2 className="panel-title">Pending requests</h2><SkeletonLine width="65px" /></div>
+    <ContentSkeleton variant="table"
+      tableClassName={compactMandatory ? "group-table mandatory-table student-pending-table" : "group-table requests-table"}
+      tableWrapClassName={compactMandatory ? "mandatory-candidates-table-scroll student-pending-table-scroll directory-scrollbar" : undefined}
+      columns={compactMandatory ? ["Type", "Course code", "Submitted"] : ["Type", "Course", "Details", "Submitted", ...(isCoordinator ? ["Decision"] : [])]}
+      label="Loading pending requests…" />
+  </section>;
+  const bachelorLoading = <ContentSkeleton variant="bachelor-project" label="Loading bachelor project…">
+    <section className="admin-panel bachelor-project">
+      <dl className="coordinator-bachelor-detail-grid">
+        <div><dt className="detail-label">Planning status</dt><dd className="detail-value"><SkeletonLine width="95px" /></dd></div>
+        <div><dt className="detail-label">Schedule impact</dt><dd><SkeletonLine width="78%" /></dd></div>
+      </dl>
+    </section>
+  </ContentSkeleton>;
 
   if (isCoordinator && view === "main" && (student || loading)) {
     return <CoordinatorStudentInformation key={`information-${studentId}`} studentId={studentId} refreshKey={details}
       mandatoryPanel={loading && !student ? mandatoryLoading : mandatoryPanel}
       pendingPanel={loading && !student ? requestsLoading : pendingPanel}
       profileStudent={student} backTo={backTo} backState={location.state} navigation={studentNavigation}
-      bachelorStatus={details?.bachelorProject && <BachelorEligibility bachelorProject={details.bachelorProject} showDetails={false} title="Eligibility" />}
-      bachelorPanel={!details ? <ContentSkeleton label="Loading bachelor project…" /> : details.bachelorProject
+      bachelorStatus={!details ? <SkeletonLine width="90px" className="status-badge" /> : details.bachelorProject && <BachelorEligibility bachelorProject={details.bachelorProject} showDetails={false} title="Eligibility" />}
+      bachelorPanel={!details ? bachelorLoading : details.bachelorProject
         ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} showTerm={false} planningStatusInBody />
         : <><p className="admin-hint">An academic term is required before adding a bachelor project.</p>
           {details.advisingSummary ? <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} /> : null}</>}
@@ -615,12 +640,12 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     return <Navigate replace to={`/advising/students/${encodeURIComponent(studentId)}/draft-schedule${location.hash}`} state={location.state} />;
   }
 
-  if (isAdvisor && view === "main" && student) {
-    return <AdvisorStudentInformation student={student} backTo={backTo} backState={location.state} navigation={studentNavigation} headerAction={draftAction}
-      advisingSummary={details.advisingSummary} reasonLabels={labels.advisingReasons}
-      mandatoryPanel={mandatoryPanel} pendingPanel={pendingPanel}
-      bachelorStatus={details.bachelorProject ? <BachelorEligibility bachelorProject={details.bachelorProject} showDetails={false} title="Eligibility" /> : null}
-      bachelorPanel={details.bachelorProject
+  if (isAdvisor && view === "main" && (student || loading)) {
+    return <AdvisorStudentInformation studentId={student?.studentId || studentId} student={student} backTo={backTo} backState={location.state} navigation={studentNavigation} headerAction={draftAction}
+      advisingSummary={details?.advisingSummary} reasonLabels={labels?.advisingReasons}
+      mandatoryPanel={!details ? mandatoryLoading : mandatoryPanel} pendingPanel={!details ? requestsLoading : pendingPanel}
+      bachelorStatus={!details ? <SkeletonLine width="90px" className="status-badge" /> : details.bachelorProject ? <BachelorEligibility bachelorProject={details.bachelorProject} showDetails={false} title="Eligibility" /> : null}
+      bachelorPanel={!details ? bachelorLoading : details.bachelorProject
         ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} showTerm={false} planningStatusInBody
           draftScheduleTo={`/advising/students/${encodeURIComponent(studentId)}/draft-schedule`}
           renderIneligibilityReasons={reasons => <AdvisorBachelorReasons reasons={reasons} />} />
@@ -657,19 +682,19 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       <div className="advising-student-detail-layout">
         <div className="advising-student-detail-content">
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-          {loading && isCoordinator && view === "other" ? <>
+          {loading && view === "other" ? <>
             <section className="admin-panel">
               <h2 className="panel-title">Advising</h2>
               <ContentSkeleton variant="advising-overview" label="Loading advising details…">
                 <div className="advising-overview">
                   {["Advising reasons", "Schedule status", "Blocking step", "Credit-hour allowance", "Bachelor project"].map(label => (
-                    <div key={label}><p className="detail-label">{label}</p><SkeletonLine width="60%" /></div>
+                    <div key={label} className={label === "Bachelor project" ? "advising-overview-wide" : undefined}><p className="detail-label">{label}</p><SkeletonLine width="60%" /></div>
                   ))}
                 </div>
               </ContentSkeleton>
             </section>
-            <section className="admin-panel"><h2 className="panel-title">Mandatory-course candidates</h2>{mandatoryLoading}</section>
-            <section className="admin-panel"><h2 className="panel-title">Pending requests</h2>{requestsLoading}</section>
+            {mandatoryLoading}
+            {requestsLoading}
           </> : loading && view !== "draft" ? <ContentSkeleton variant="details" fields={8} label="Loading advising details..." /> : null}
 
           {(view === "draft" && (loading || student)) || (view === "main" && !isCoordinator && student) ? <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}

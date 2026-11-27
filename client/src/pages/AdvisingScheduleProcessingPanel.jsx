@@ -1,4 +1,5 @@
 import { formatTimestamp as formatDate } from "../utils/dateFormat";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
@@ -11,6 +12,17 @@ import {
 } from "../api/advisingApi";
 
 const REASON_LIMIT = 1000;
+
+export function ScheduleProcessingSkeleton({ children }) {
+  return <section className="admin-panel schedule-processing-panel no-print" aria-label="Schedule processing" aria-busy="true">
+    <span className="skeleton-status" role="status">Loading processing status…</span>
+    <div className="panel-header">
+      <div><h2 className="panel-title">Schedule processing</h2><p className="admin-hint"><SkeletonLine width="22rem" /></p></div>
+    </div>
+    {children}
+    <div className="slot-change-request-actions"><SkeletonLine width="9rem" /></div>
+  </section>;
+}
 const messageText = (value, fallback) => typeof value === "string" && value.trim() ? value : fallback;
 const errorMessage = (error, fallback) => messageText(getApiErrorMessage(error, fallback), fallback);
 const validSummary = (schedule) => schedule && typeof schedule.id === "string" && /^[a-f\d]{24}$/i.test(schedule.id) &&
@@ -168,12 +180,7 @@ export default function AdvisingScheduleProcessingPanel({ studentId, onChanged }
   ) : null;
 
   if (!loaded) {
-    return (
-      <section className="admin-panel schedule-processing-panel no-print" aria-label="Schedule processing" aria-busy="true">
-        <p className="admin-hint loading-indicator" role="status">Loading processing status...</p>
-        {feedbackContent}
-      </section>
-    );
+    return <ScheduleProcessingSkeleton>{feedbackContent}</ScheduleProcessingSkeleton>;
   }
   if (!data) {
     return (

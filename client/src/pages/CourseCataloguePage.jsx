@@ -21,19 +21,24 @@ import "./courseOfferingDirectory.css";
 import "./courseEntryForm.css";
 import "./directoryScrollbar.css";
 
-// Winter runs the odd semesters and Spring the even ones, so the recommended
-// semester picker only offers semesters that can actually run in the selected
-// season(s). Summer is deliberately absent from the catalogue form: it is not a
-// semester-bearing season here, and it stays in the API enums so summer course
-// offerings can still be created later.
-const OFFERING_SEASONS = ["WINTER", "SPRING"];
+// Every season a course can be offered in (E19 "offering season"). Winter runs
+// the odd semesters and Spring the even ones, so only those two drive the
+// recommended semester picker. Summer is an additional offering season with no
+// semester of its own: ticking it never adds or removes semester options.
+const OFFERING_SEASONS = ["WINTER", "SPRING", "SUMMER"];
+// New courses keep the long-standing Winter + Spring default, which matches the
+// server's Joi default for a course created without offeringSeasons.
+const DEFAULT_OFFERING_SEASONS = ["WINTER", "SPRING"];
 const ALL_SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-// Selecting both seasons offers the union of the two, i.e. every semester.
+// Selecting Winter and Spring offers the union of the two, i.e. every semester.
+// Summer is ignored here because it does not bear a semester.
 const semestersForSeasons = (seasons) =>
   ALL_SEMESTERS.filter((semester) => {
     const isOdd = semester % 2 === 1;
-    return seasons.some((season) => (season === "WINTER" ? isOdd : !isOdd));
+    return seasons.some((season) =>
+      season === "WINTER" ? isOdd : season === "SPRING" ? !isOdd : false,
+    );
   });
 
 // The semester a major takes a course in, mirroring curriculumService.js on the
@@ -81,7 +86,7 @@ const initialFormState = {
   faculty: "MET",
   majors: ["CS", "DMET"],
   recommendedSemester: 1,
-  offeringSeasons: [...OFFERING_SEASONS],
+  offeringSeasons: [...DEFAULT_OFFERING_SEASONS],
   lectureHours: 2,
   tutorialHours: 2,
   labHours: 0,
@@ -358,7 +363,9 @@ function CourseFormModal({
   const handleSeasonToggle = (season) => {
     const seasons = form.offeringSeasons.includes(season)
       ? form.offeringSeasons.filter((s) => s !== season)
-      : [...form.offeringSeasons, season];
+      : OFFERING_SEASONS.filter(
+          (candidate) => candidate === season || form.offeringSeasons.includes(candidate),
+        );
     // A semester the new season selection can no longer offer is cleared. That
     // can invalidate prerequisites, so the whole change is confirmed first.
     const nextSemester = semestersForSeasons(seasons).includes(
@@ -639,7 +646,7 @@ function CourseFormModal({
             >
               <option value="">
                 {semesterOptions.length === 0
-                  ? "Select an offering season first"
+                  ? "Select Winter or Spring first"
                   : "Select a semester..."}
               </option>
               {semesterOptions.map((semester) => (
@@ -808,11 +815,12 @@ export default function CourseCataloguePage() {
     const lab = course.labHours ?? 0;
     const calculatedCredits = lec + tut + lab;
 
-    // Courses stored before Summer left the form may still list it, and a stored
-    // semester may not match the stored seasons, so normalise both here rather
-    // than opening the form in a state the picker cannot represent.
-    const offeringSeasons = (course.offeringSeasons || OFFERING_SEASONS).filter(
-      (season) => OFFERING_SEASONS.includes(season),
+    // Every stored season, Summer included, is kept so saving the form never
+    // silently drops one. A stored semester may not match the stored seasons,
+    // so that is normalised here rather than opening the form in a state the
+    // picker cannot represent.
+    const offeringSeasons = OFFERING_SEASONS.filter((season) =>
+      (course.offeringSeasons || DEFAULT_OFFERING_SEASONS).includes(season),
     );
     const storedSemester = course.recommendedSemester || "";
     const recommendedSemester = semestersForSeasons(offeringSeasons).includes(

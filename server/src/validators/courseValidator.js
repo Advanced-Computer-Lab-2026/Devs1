@@ -4,6 +4,9 @@ const { objectId, runValidation } = require("./commonValidator");
 // A course's credit hours are its lecture + tutorial + lab hours, capped at 8.
 const MAX_CREDIT_HOURS = 8;
 
+const OFFERING_SEASONS = ["WINTER", "SPRING", "SUMMER"];
+const offeringSeason = Joi.string().trim().uppercase().valid(...OFFERING_SEASONS);
+
 const courseSchema = Joi.object({
   code: Joi.string().trim().uppercase().required().messages({
     "string.empty": "Course code is required.",
@@ -35,8 +38,10 @@ const courseSchema = Joi.object({
     .max(10)
     .allow(null)
     .optional(),
+  // Season names are matched case-insensitively (e.g. "Summer" -> "SUMMER") so
+  // a CSV row or form payload stores the canonical enum value.
   offeringSeasons: Joi.array()
-    .items(Joi.string().valid("WINTER", "SPRING", "SUMMER"))
+    .items(offeringSeason)
     .default(["WINTER", "SPRING"]),
   lectureHours: Joi.number().min(0).max(MAX_CREDIT_HOURS).default(0),
   tutorialHours: Joi.number().min(0).max(MAX_CREDIT_HOURS).default(0),
@@ -85,9 +90,7 @@ const updateCourseSchema = Joi.object({
   faculty: Joi.string().trim(),
   majors: Joi.array().items(Joi.string().valid("CS", "DMET")),
   recommendedSemester: Joi.number().integer().min(1).max(10).allow(null),
-  offeringSeasons: Joi.array().items(
-    Joi.string().valid("WINTER", "SPRING", "SUMMER"),
-  ),
+  offeringSeasons: Joi.array().items(offeringSeason),
   lectureHours: Joi.number().min(0).max(MAX_CREDIT_HOURS),
   tutorialHours: Joi.number().min(0).max(MAX_CREDIT_HOURS),
   labHours: Joi.number().min(0).max(MAX_CREDIT_HOURS),

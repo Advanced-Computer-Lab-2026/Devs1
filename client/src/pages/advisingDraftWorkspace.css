@@ -18,6 +18,8 @@
 .advising-draft-instruction,
 .advising-course-picker-intro { margin: 0 0 12px; color: var(--muted); font-size: .87rem; line-height: 1.45; }
 .advising-draft-timetable { min-width: 0; border-radius: 12px; }
+.advising-draft-instruction .skeleton-block + .skeleton-block { margin-top: 4px; }
+.advising-course-card-actions .draft-action-skeleton { min-height: 34px; border-radius: 8px; }
 .advising-draft-timetable .student-home-table-scroll { max-width: 100%; margin-top: 0; border-color: #d6dfe0; border-radius: 12px; }
 .advising-draft-timetable .student-home-timetable { min-width: 700px; font-size: .76rem; }
 .advising-draft-timetable .student-home-timetable :is(th, td) { border-color: #d5dddf; }

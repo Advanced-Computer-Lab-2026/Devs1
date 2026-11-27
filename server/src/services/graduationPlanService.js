@@ -46,10 +46,13 @@ const resolveAdvisorAndStudent = async (viewer, studentId) => {
   ]);
   if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
   if (!student) throw httpError(404, `No advising student with ID ${studentId} was found.`);
+  const assignedAdvisor = await AdvisorAssignment.exists({
+    student: student._id, advisor: advisor._id, status: "ACTIVE",
+  });
   if (!Number.isFinite(Number(student.currentSemester)) || Number(student.currentSemester) < 8) {
     throw httpError(409, "Graduation plans can only be created for advising students in semester 8 or later.");
   }
-  return { advisor, student };
+  return { advisor, student, isAssigned: Boolean(assignedAdvisor) };
 };
 
 const futureTermsFor = async (date = new Date()) =>
@@ -65,6 +68,27 @@ const creditLimitFor = (semester, probation, approvals) => {
   return { standardCreditHourLimit, creditHourLimit: Math.max(standardCreditHourLimit, approved), approvedCreditHourLimit: approved };
 };
 
+// The semester number each planned term's credit-hour limit is based on. The
+// first Winter/Spring term is the student's current semester and every later
+// Winter/Spring term advances it by one. A Summer term never advances the
+// semester number: it is not a semester of the study plan.
+// ASSUMPTION (E104 "standard or separately approved credit-hour limit"): the
+// specification gives Summer no allowance of its own, so a Summer term uses
+// the student's standard allowance for the semester progression reached so far
+// (the latest preceding Winter/Spring term, or the current semester when the
+// plan starts with Summer). Approved extra hours still raise it as for any term.
+const semestersForTerms = (terms, currentSemester) => {
+  let regularTermsSeen = 0;
+  return terms.map((term) => {
+    if (term.season === "SUMMER") {
+      return currentSemester + Math.max(regularTermsSeen - 1, 0);
+    }
+    const semester = currentSemester + regularTermsSeen;
+    regularTermsSeen += 1;
+    return semester;
+  });
+};
+
 const completesWithinOneYear = (submittedAt, terms) => {
   if (!submittedAt || !terms.length || terms.some((term) => !(term.termEndDate instanceof Date) || !Number.isFinite(term.termEndDate.getTime()))) return false;
   const deadline = new Date(submittedAt);
@@ -73,7 +97,7 @@ const completesWithinOneYear = (submittedAt, terms) => {
 };
 
 const getGraduationPlanBuilder = async (viewer, studentId) => {
-  const { advisor, student } = await resolveAdvisorAndStudent(viewer, studentId);
+  const { advisor, student, isAssigned } = await resolveAdvisorAndStudent(viewer, studentId);
   const [history, terms] = await Promise.all([
     getAcademicHistory(viewer, studentId),
     futureTermsFor(),
@@ -83,7 +107,9 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
     // For graduation planning, current-semester courses are assumed passed so
     // their dependents can be placed in the next available terms.
     AcademicRecord.find({ student: student._id, status: { $in: ["COMPLETED", "CURRENT"] } }).select("course").lean(),
-    GraduationPlan.findOne({ student: student._id, createdByAdvisor: advisor._id, status: "DRAFT" })
+    GraduationPlan.findOne(isAssigned
+      ? { student: student._id, createdByAdvisor: advisor._id, status: "DRAFT" }
+      : { student: student._id, status: { $in: ["SUBMITTED", "ACCEPTED", "EXIT_EXAM_APPROVED"] } })
       .sort({ updatedAt: -1 }).lean(),
     ExitExamRequest.find({ student: student._id, status: { $in: ["PENDING", "APPROVED"] } }).select("_id failedCourse status").lean(),
     remainingIds.length ? Course.find({ _id: { $in: remainingIds } }).populate("prerequisites", "code name")
@@ -125,10 +151,11 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
       isRemaining: courseIds.has(String(prerequisite._id)),
     })),
   ]));
+  const termSemesters = semestersForTerms(terms, student.currentSemester);
   const termRows = terms.map((term, index) => ({
     id: String(term._id), academicYear: term.academicYear, season: term.season,
     availableCourseIds: [...(publishedCourseIdsByTerm.get(String(term._id)) || [])],
-    ...creditLimitFor(student.currentSemester + index, probation, approvedLimitsByTerm.get(String(term._id)) || []),
+    ...creditLimitFor(termSemesters[index], probation, approvedLimitsByTerm.get(String(term._id)) || []),
   }));
   const plans = (draft?.terms || []).map((term) => ({
     academicTerm: String(term.academicTerm),
@@ -136,6 +163,7 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
   }));
   return {
     student: history.student,
+    canEdit: isAssigned,
     terms: termRows,
     remainingCourses: history.remainingCourses.map((course) => ({
       ...course,
@@ -149,7 +177,8 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
 };
 
 const createAdvisorExitExamRequest = async (viewer, studentId, body) => {
-  const { advisor, student } = await resolveAdvisorAndStudent(viewer, studentId);
+  const { advisor, student, isAssigned } = await resolveAdvisorAndStudent(viewer, studentId);
+  if (!isAssigned) throw httpError(403, "You can only update plans for students assigned to you.");
   const history = await getAcademicHistory(viewer, studentId);
   const failed = history.remainingCourses.filter((course) => course.status === "FAILED");
   const candidate = failed.find((course) => course.courseId === body.courseId.toLowerCase());
@@ -168,7 +197,8 @@ const createAdvisorExitExamRequest = async (viewer, studentId, body) => {
 };
 
 const saveGraduationPlan = async (viewer, studentId, body) => {
-  const { advisor, student } = await resolveAdvisorAndStudent(viewer, studentId);
+  const { advisor, student, isAssigned } = await resolveAdvisorAndStudent(viewer, studentId);
+  if (!isAssigned) throw httpError(403, "You can only update plans for students assigned to you.");
   const workspace = await getGraduationPlanBuilder(viewer, studentId);
   const termsById = new Map(workspace.terms.map((term) => [term.id, term]));
   const coursesById = new Map(workspace.remainingCourses.map((course) => [course.courseId, course]));
@@ -577,6 +607,8 @@ const deleteMyDraftGraduationPlan = async (viewer, planId) => {
   const plan = await GraduationPlan.findOne({ _id: planId, createdByAdvisor: advisor._id });
   if (!plan) throw httpError(404, "Graduation plan not found.");
   if (plan.status !== "DRAFT") throw httpError(409, "Only an unsubmitted draft can be deleted.");
+  const assignment = await AdvisorAssignment.exists({ student: plan.student, advisor: advisor._id, status: "ACTIVE" });
+  if (!assignment) throw httpError(403, "You can only update plans for students assigned to you.");
   await plan.deleteOne();
   return { message: "Graduation draft deleted." };
 };
@@ -765,4 +797,6 @@ module.exports = {
   getCoordinatorGraduationPlan,
   decideCoordinatorGraduationPlan,
   deleteMyDraftGraduationPlan,
+  // Exported for unit tests of the Summer credit-limit progression.
+  semestersForTerms,
 };

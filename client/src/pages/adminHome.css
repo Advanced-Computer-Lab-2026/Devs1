@@ -1336,7 +1336,8 @@
 }
 .admin-home-page:not(.advisor-home-page) .greeting-body { border-radius: 20px 0 0 0; }
 @media (max-width: 700px) {
-  .admin-home-page:not(.advisor-home-page) .greeting-card { min-height: max-content; }
+  :root .admin-home-page:not(.advisor-home-page) .dashboard-shell { grid-template-rows: repeat(3, max-content); }
+  :root .admin-home-page:not(.advisor-home-page) .greeting-card { min-block-size: max-content; }
   .admin-home-page:not(.advisor-home-page) .greeting-container { height: auto; }
   .admin-home-page:not(.advisor-home-page) .greeting-body { flex: none; }
 }

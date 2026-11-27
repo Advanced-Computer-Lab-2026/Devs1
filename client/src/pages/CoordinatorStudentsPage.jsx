@@ -177,6 +177,21 @@ export default function CoordinatorStudentsPage() {
     selectStudent(student.studentId, event.currentTarget.querySelector(".coordinator-student-name"));
   };
 
+  const openAdminStudentDetailsFromRow = (event, student) => {
+    if (event.defaultPrevented || event.target.closest("a, button")) return;
+    if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+    if (event.type === "keydown") event.preventDefault();
+    const selection = window.getSelection();
+    if (selection?.type === "Range" && event.currentTarget.contains(selection.anchorNode)) return;
+    navigate(`/admin/students/${encodeURIComponent(student.studentId)}`, {
+      state: {
+        returnTo: `${location.pathname}${location.search}`,
+        studentType: student.studentType,
+        studentName: student.fullName,
+      },
+    });
+  };
+
   const closeStudentModal = useCallback(() => setSelected(null), []);
 
   // Close the details modal with Escape and keep the page behind it from scrolling.
@@ -739,6 +754,10 @@ export default function CoordinatorStudentsPage() {
               View schedule →
             </Link>
           </div>
+        ) : isAdministrator ? (
+          <p className="admin-hint" role="status" style={{ marginTop: 18 }}>
+            {selected.schedule ? "This schedule is unavailable to view." : "This student has no schedule."}
+          </p>
         ) : null}
       </section>
     </div>
@@ -756,14 +775,16 @@ export default function CoordinatorStudentsPage() {
           {!isAdministrator && <th scope="col">Blocking step</th>}
           <th scope="col">Last update</th>
           <th scope="col">Account</th>
-          {!isCoordinator && <th scope="col" className={isAdministrator ? "cell-action" : undefined}>{isAdministrator ? "Actions" : "Details"}</th>}
         </tr>
       </thead>
       <tbody>
         {paging.visibleRows.map((student) => (
           <tr key={student.id}
-            className={isCoordinator ? "coordinator-student-directory-row" : undefined}
-            onClick={isCoordinator ? (event) => openStudentDetailsFromRow(event, student) : undefined}>
+            className={isCoordinator || isAdministrator ? "coordinator-student-directory-row" : undefined}
+            tabIndex={isAdministrator ? 0 : undefined}
+            aria-label={isAdministrator ? `View details for ${student.fullName}` : undefined}
+            onClick={isCoordinator ? (event) => openStudentDetailsFromRow(event, student) : isAdministrator ? (event) => openAdminStudentDetailsFromRow(event, student) : undefined}
+            onKeyDown={isAdministrator ? (event) => openAdminStudentDetailsFromRow(event, student) : undefined}>
             <td>
               {!isCoordinator ? <span className="cell-primary">{student.fullName}</span>
                 : student.studentType === "ADVISING" ? (
@@ -821,56 +842,12 @@ export default function CoordinatorStudentsPage() {
                 </span>
               ) : student.accountStatus}
             </td>
-            {!isCoordinator && <td className="cell-action">
-              <button
-                className="advisor-plan-action"
-                type="button"
-                aria-label={`View details for ${student.fullName}`}
-                disabled={Boolean(loadingStudentId)}
-                onClick={(event) => selectStudent(student.studentId, event.currentTarget)}
-              >
-                {loadingStudentId === student.studentId ? <LoadingIndicator>Loading details...</LoadingIndicator> : isAdministrator ? "Details" : "View details →"}
-              </button>
-              {student.schedule &&
-              ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
-                <Link
-                  className="advisor-plan-action"
-                  to={
-                    isAdministrator
-                      ? `/admin/students/${student.studentId}/schedule`
-                      : `/coordinator/students/${student.studentId}/schedule`
-                  }
-                  aria-label={`View schedule for ${student.fullName}`}
-                >
-                  {isAdministrator ? "Schedule" : "View schedule →"}
-                </Link>
-              ) : isAdministrator ? (
-                <>
-                  <button
-                    className="advisor-plan-action"
-                    type="button"
-                    aria-disabled="true"
-                    aria-label={`View schedule for ${student.fullName}`}
-                    aria-describedby={`student-schedule-unavailable-${student.id}`}
-                  >
-                    Schedule
-                  </button>
-                  <span
-                    className="student-schedule-tooltip"
-                    id={`student-schedule-unavailable-${student.id}`}
-                    role="tooltip"
-                  >
-                    {student.schedule ? "This schedule is unavailable to view." : "This student has no schedule."}
-                  </span>
-                </>
-              ) : null}
-            </td>}
           </tr>
         ))}
         <tr className="advisor-plans-grid-fill" aria-hidden="true">
           <td /><td /><td /><td /><td />
           {!isAdministrator && <td />}
-          <td /><td />{!isCoordinator && <td />}
+          <td /><td />
         </tr>
       </tbody>
     </table>
@@ -890,7 +867,7 @@ export default function CoordinatorStudentsPage() {
     ? <ContentSkeleton variant="table" tableClassName={`advisor-plans-table advisor-directory-table advising-table${isCoordinator ? " coordinator-student-directory-table" : ""}${isAdministrator ? " admin-student-directory-table" : ""}`} tableWrapClassName="advisor-plans-table-wrap" label="Loading students…">
       <div className="advisor-plans-table-wrap">
       <table className={`advisor-plans-table advisor-directory-table advising-table${isCoordinator ? " coordinator-student-directory-table" : ""}${isAdministrator ? " admin-student-directory-table" : ""}`}>
-        <thead><tr>{["Student", isAdministrator ? "Semester / major" : "Type / major", isAdministrator ? "Type / standing" : "Semester / standing", "Advisor", "Workflow status", ...(!isAdministrator ? ["Blocking step"] : []), "Last update", "Account", ...(!isCoordinator ? [isAdministrator ? "Actions" : "Details"] : [])].map((title) => <th key={title}>{title}</th>)}</tr></thead>
+        <thead><tr>{["Student", isAdministrator ? "Semester / major" : "Type / major", isAdministrator ? "Type / standing" : "Semester / standing", "Advisor", "Workflow status", ...(!isAdministrator ? ["Blocking step"] : []), "Last update", "Account"].map((title) => <th key={title}>{title}</th>)}</tr></thead>
         <tbody>{Array.from({ length: 6 }, (_, row) => <tr key={row}>
           <td><SkeletonLine width="65%"/><SkeletonLine width="42%" className="skeleton-caption-line"/><SkeletonLine width="92%" className="skeleton-caption-line"/></td>
           <td><SkeletonLine width="68%"/><SkeletonLine width="50%" className="skeleton-caption-line"/></td>
@@ -900,7 +877,6 @@ export default function CoordinatorStudentsPage() {
           {!isAdministrator && <td><SkeletonLine width="85%"/><SkeletonLine width="68%" className="skeleton-caption-line"/></td>}
           <td><SkeletonLine width="70%"/><SkeletonLine width="82%" className="skeleton-caption-line"/></td>
           <td><SkeletonLine width="65%"/></td>
-          {!isCoordinator && <td className="directory-actions-skeleton"><SkeletonLine width="140px"/><SkeletonLine width="140px"/>{row % 2 === 0 && <SkeletonLine width="140px"/>}</td>}
         </tr>)}</tbody>
       </table>
       </div>
