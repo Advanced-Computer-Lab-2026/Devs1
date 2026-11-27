@@ -239,7 +239,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       navigate(-1);
       return;
     }
-    navigate(draftReturnTo, { replace: true });
+    navigate(backTo, { replace: true });
   };
   const student = details?.student;
   const labels = details?.labels;
@@ -626,7 +626,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     <PageShell
       backTo={backTo}
       backState={location.state}
-      onBack={draftReturnTo ? handleDraftBack : undefined}
+      onBack={view === "draft" ? handleDraftBack : undefined}
       title={view === "draft" ? "Schedule workspace" : "Student details"}
       headerAction={workspaceAction}
       headingAccessory={(isCoordinator || isAdvisor) && view === "draft" && student?.schedule?.status ? <span className={`status-badge workflow-${student.schedule.status.toLowerCase()}`}>

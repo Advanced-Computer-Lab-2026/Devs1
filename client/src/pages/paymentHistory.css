@@ -52,12 +52,12 @@
 }
 
 .payment-history-table-scroll td { vertical-align: top; }
+.payment-history-clickable-row { cursor: pointer; }
 
 .payment-history-table-scroll .group-table th { width: auto; }
 .payment-history-table-scroll .group-table th:nth-child(1) { width: 150px; }
 .payment-history-table-scroll .group-table th:nth-child(2) { width: 160px; }
-.payment-history-table-scroll .group-table th:nth-child(3),
-.payment-history-table-scroll .group-table th:nth-child(4) { width: 200px; }
+.payment-history-table-scroll .group-table th:nth-child(3) { width: 200px; }
 
 .payment-history-reference {
   min-width: 14rem;
