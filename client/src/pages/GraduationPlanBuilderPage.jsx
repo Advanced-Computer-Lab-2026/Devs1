@@ -9,7 +9,9 @@ import ConfirmDialog from "./ConfirmDialog";
 import { formatHours } from "./advisingFormat";
 import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanHeader, GraduationPlanSeason } from "./GraduationPlanLayout";
 
-const isSeasonEligible = (course, term) => !course.offeringSeasons?.length || course.offeringSeasons.includes(term.season);
+// A published offering in a summer term is sufficient for plan placement;
+// the published-offering check below still prevents placing unavailable courses.
+const isSeasonEligible = (course, term) => term.season === "SUMMER" || !course.offeringSeasons?.length || course.offeringSeasons.includes(term.season);
 
 export default function GraduationPlanBuilderPage() {
   const { studentId } = useParams();

@@ -199,7 +199,7 @@ const saveGraduationPlan = async (viewer, studentId, body) => {
       if (!entry.viaExitExam && !term.availableCourseIds.includes(courseId)) {
         throw httpError(409, `${course.code} has no published offering for ${term.season.toLowerCase()} ${term.academicYear} that is available to ${student.major}.`);
       }
-      if (!entry.viaExitExam && course.offeringSeasons.length && !course.offeringSeasons.includes(term.season)) {
+      if (!entry.viaExitExam && term.season !== "SUMMER" && course.offeringSeasons.length && !course.offeringSeasons.includes(term.season)) {
         throw httpError(409, `${course.code} is not offered in ${term.season.toLowerCase()}.`);
       }
       assignments.set(courseId, { termIndex: workspace.terms.findIndex((candidate) => candidate.id === termId), viaExitExam: entry.viaExitExam });

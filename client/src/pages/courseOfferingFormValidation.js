@@ -10,7 +10,7 @@ export function findOfferingFieldErrors(form, course, terms) {
   if (!course) errors.push("Select a catalogue course.");
   const term = terms.find((item) => item.id === form.academicTerm);
   if (!term) errors.push("Select an academic term.");
-  else if (course?.offeringSeasons?.length && !course.offeringSeasons.includes(term.season)) errors.push("Select a term in which this course is offered.");
+  else if (term.season !== "SUMMER" && course?.offeringSeasons?.length && !course.offeringSeasons.includes(term.season)) errors.push("Select a term in which this course is offered.");
   if (!PUBLICATION_STATUSES.includes(form.publicationStatus)) errors.push("Select a valid publication status.");
   if (!form.instructors.length || form.instructors.length > 10) errors.push("Assign between 1 and 10 instructors.");
   const emails = new Set();
@@ -35,7 +35,7 @@ export function findOfferingFieldErrors(form, course, terms) {
     if (course?.majors?.length) {
       if (!course.majors.includes(group.major)) errors.push(`${label}: this course is not offered to ${group.major}.`);
       const semester = course.majorSemesters?.find((item) => item.major === group.major)?.semester || course.recommendedSemester;
-      if (semester && Number(group.semester) !== Number(semester)) errors.push(`${label}: use semester ${semester} for ${group.major}.`);
+      if (term?.season !== "SUMMER" && semester && Number(group.semester) !== Number(semester)) errors.push(`${label}: use semester ${semester} for ${group.major}.`);
     }
   });
   if (form.groups.length > 200) errors.push("An offering may contain at most 200 slots.");
