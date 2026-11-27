@@ -1,7 +1,7 @@
 import { SummarySkeleton } from "../components/StudentDataSkeleton";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getMyPaymentHistory } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
@@ -43,6 +43,7 @@ const currency = (amount) => amount == null ? "Unavailable" : `EGP ${Number(amou
 })}`;
 
 export default function PaymentHistoryPage() {
+  const navigate = useNavigate();
   const [history, setHistory] = useState(null);
   const [activeTab, setActiveTab] = useState("payments");
   const [loading, setLoading] = useState(true);
@@ -139,7 +140,7 @@ export default function PaymentHistoryPage() {
         </div> : null}
         <div id="history-panel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} tabIndex={0}>
           {loading && !history ? <div className="panel-header"><h2 className="panel-title">{title}</h2><span className="section-meta">Newest first</span></div> : null}
-          {loading ? <ContentSkeleton variant="table" tableClassName="group-table" tableWrapClassName="payment-history-table-scroll" columns={["Date", "Academic term", "Related request", "Reference", ...(paymentsActive ? ["Type"] : []), "Amount", "Settlement option", "Status"]} refreshing={Boolean(history)} label="Loading payments and deferred charges..." /> : null}
+          {loading ? <ContentSkeleton variant="table" tableClassName="group-table" tableWrapClassName="payment-history-table-scroll" columns={["Date", "Academic term", "Reference", ...(paymentsActive ? ["Type"] : []), "Amount", "Settlement option", "Status"]} refreshing={Boolean(history)} label="Loading payments and deferred charges..." /> : null}
           {!message && history ? <>
             <div className="panel-header"><h2 className="panel-title">{title}</h2>
               <span className="section-meta">Newest first</span></div>
@@ -150,15 +151,24 @@ export default function PaymentHistoryPage() {
                 <caption className="visually-hidden">{title} — all academic terms</caption>
                 <thead><tr>
                   <th scope="col">Date</th><th scope="col">Academic term</th>
-                  <th scope="col" className="payment-history-reference">Related request</th>
                   <th scope="col" className="payment-history-reference">Reference</th>
                   {paymentsActive ? <th scope="col">Type</th> : null}
                   <th scope="col">Amount</th><th scope="col">Settlement option</th><th scope="col">Status</th>
                 </tr></thead>
-                <tbody>{rows.map((record) => <tr key={record.id}>
-                  <td>{record.date ? formatDateTime(record.date) : "Unavailable"}</td>
+                <tbody>{rows.map((record) => {
+                  const requestId = record.relatedRequest?.id;
+                  const receiptPath = requestId
+                    ? `/my/extra-hours-requests/${encodeURIComponent(requestId)}/receipt`
+                    : null;
+                  return <tr key={record.id}
+                    className={receiptPath ? "payment-history-clickable-row" : undefined}
+                    onClick={receiptPath ? () => navigate(receiptPath) : undefined}>
+                  <td>{record.date ? receiptPath
+                    ? <Link to={receiptPath} aria-label="Open receipt or confirmation"
+                      onClick={(event) => event.stopPropagation()}>{formatDateTime(record.date)}</Link>
+                    : formatDateTime(record.date)
+                    : "Unavailable"}</td>
                   <td>{termLabel(record.relatedRequest?.academicTerm) || "Unavailable"}</td>
-                  <td className="payment-history-reference">{record.relatedRequest?.id || "Unavailable"}</td>
                   <td className="payment-history-reference">{record.reference ||
                     (record.status === "OUTSTANDING" && record.settlementOption === "DEFERRED"
                       ? "Pending installment creation"
@@ -167,7 +177,8 @@ export default function PaymentHistoryPage() {
                   <td className="payment-history-amount">{currency(record.amount)}</td>
                   <td><PaymentTag value={record.settlementOption} /></td>
                   <td><PaymentTag value={record.status} /></td>
-                </tr>)}</tbody>
+                </tr>;
+                })}</tbody>
               </table>
             </div>}
           </> : null}

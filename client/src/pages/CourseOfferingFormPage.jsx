@@ -1315,7 +1315,7 @@ export default function CourseOfferingFormPage({ modal = false, onCreated, onCan
             <div className="advisor-plans-home-slot">
               <div className="advisor-plans-home-cutout">
                 {modal ? <button type="button" className="ghost-button" onClick={onCancel}>Close</button>
-                  : <HistoryBackLink to="/home" className="page-back-button"><span aria-hidden="true">←</span>Back</HistoryBackLink>}
+                  : <HistoryBackLink to="/home" preferHistory className="page-back-button"><span aria-hidden="true">←</span>Back</HistoryBackLink>}
               </div>
             </div>
             <div className="offering-details-heading">

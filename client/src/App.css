@@ -475,6 +475,31 @@ input {
   }
 }
 
+/* Stagger the main cards when a role dashboard first appears. */
+@keyframes dashboard-card-rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+:is(.dashboard-shell, .advisor-board, .coordinator-board, .standard-student-board, .advising-student-dashboard .student-home-grid) > :is(.greeting-card, .panel, .advisor-students, .advisor-plans, .advisor-slots, .coordinator-panel, .student-home-panel, .admin-dashboard-notices, .student-home-notifications) {
+  animation: dashboard-card-rise 560ms cubic-bezier(.2, .75, .25, 1) both;
+}
+
+:is(.dashboard-shell, .advisor-board, .coordinator-board, .standard-student-board, .advising-student-dashboard .student-home-grid) > :is(.greeting-card, .panel, .advisor-students, .advisor-plans, .advisor-slots, .coordinator-panel, .student-home-panel, .admin-dashboard-notices, .student-home-notifications):nth-child(2) { animation-delay: 90ms; }
+:is(.dashboard-shell, .advisor-board, .coordinator-board, .standard-student-board, .advising-student-dashboard .student-home-grid) > :is(.greeting-card, .panel, .advisor-students, .advisor-plans, .advisor-slots, .coordinator-panel, .student-home-panel, .admin-dashboard-notices, .student-home-notifications):nth-child(3) { animation-delay: 180ms; }
+:is(.dashboard-shell, .advisor-board, .coordinator-board) > .coordinator-panel:nth-of-type(3),
+.coordinator-board > .coordinator-panel:nth-of-type(4) { animation-delay: 270ms; }
+.coordinator-board > .coordinator-panel:nth-of-type(2) { animation-delay: 90ms; }
+.coordinator-board > .coordinator-panel:nth-of-type(3) { animation-delay: 180ms; }
+.standard-student-board > .standard-student-sidebar > .student-home-panel { animation: dashboard-card-rise 560ms cubic-bezier(.2, .75, .25, 1) 90ms both; }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.dashboard-shell, .advisor-board, .coordinator-board, .standard-student-board, .advising-student-dashboard .student-home-grid) > :is(.greeting-card, .panel, .advisor-students, .advisor-plans, .advisor-slots, .coordinator-panel, .student-home-panel, .admin-dashboard-notices, .student-home-notifications) {
+    animation: none;
+  }
+  .standard-student-board > .standard-student-sidebar > .student-home-panel { animation: none; }
+}
+
 @media (max-width: 820px) {
   .auth-shell {
     display: block;
