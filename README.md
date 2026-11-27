@@ -38,30 +38,38 @@ The project works and is still being improved. Results from **26 November 2026**
 1. **R25:** moving a course-offering slot to a new time can create a clash in students' timetables; it is saved without a warning.
 2. **R26:** a slot that has students can be removed by saving the offering edit form (deleting the slot alone is blocked correctly).
 3. **R27:** a course offering that students' schedules use can still be unpublished.
-4. **R108:** Advisors have no button or route to create an exit-exam request. Coordinators can decide existing requests, and students can see their status.
 
 *Medium*
-5. **R6/R8:** the statuses "Reopened", "Ready to Process" and "Deferred to Next Installment" are never shown. The Administrator's student list also lacks the email and blocking-step columns.
-6. **R128 (CSV import):** a file with only the required columns is rejected unless it also has lecture, tutorial and lab hours. Re-importing a course without the majors or prerequisites column erases them.
-7. **R35:** if a student submits the swap form several times at the same moment, several open swap requests can be created.
-8. **R61:** a failed course that is not offered in the current season is not shown as a mandatory candidate.
-9. **R98:** the financial-records table does not show the request ID or the payment reference (they are on the details page).
-10. **R102:** a refund or a cancelled deferred charge removes the extra courses but does not free their seats.
-11. **R104–R113 (graduation plans):** a second plan can be submitted while one is waiting for a decision; a plan can be accepted while its exit exam is rejected or still pending; the Coordinator's list shows only submitted plans and has no status filter; an Advisor stops seeing their plan after the student is reassigned; and the plan builder works only by drag and drop.
-12. **R122:** the pending-work dashboard can be grouped by request type and Advisor, but not by student type.
-13. **Phone layout:** on a narrow screen the Coordinator's student list shows no rows while the summary panel is open.
+4. **R6:** the Administrator's student list shows each student's GUC email and blocking step only in the **Details** pop-up, not as columns (the Coordinator's list has both columns).
+5. **R128 (CSV import):** a file with only the required columns is rejected unless it also has lecture, tutorial and lab hours. Re-importing a course without the majors or prerequisites column erases them.
+6. **R35:** if a student submits the swap form several times at the same moment, several open swap requests can be created.
+7. **R61:** a failed course that is not offered in the current season is not shown as a mandatory candidate.
+8. **R98:** the financial-records table does not show the request ID or the payment reference (they are on the details page).
+9. **R102:** a refund or a cancelled deferred charge removes the extra courses but does not free their seats.
+10. **R104–R113 (graduation plans):** a second plan can be submitted while one is waiting for a decision; an Advisor stops seeing their plan after the student is reassigned; the plan builder works only by drag and drop; and the rule that a plan must finish within one year is checked only on the Coordinator's screen, not by the server.
+11. **Phone layout:** on a narrow screen the Coordinator's student list shows no rows while the summary panel is open.
 
 *Minor*
-14. **R2:** one password-reset code can be used by several requests sent at the same moment; opening `/reset-password` directly shows no email field.
-15. Some forms show only "Invalid request." instead of saying which field is wrong, and wrong term dates show a raw database message.
-16. **R45:** the slot-change date filter uses UTC days while dates are shown in Cairo time.
-17. **R40:** after the advising deadline the slot-change form is still shown; it is refused only on submit.
-18. **R56:** "Download PDF" always contains the whole academic history, not only the year on screen.
-19. **R57:** a student cannot clear all their preferences or save only a note.
-20. **Notifications:** payment and refund notifications say "EUR" instead of "EGP"; "Mark all as read" and the notification links were removed; changing the advising deadline also notifies normal students; the first server start sends notifications for old swap events.
-21. **R123:** the per-student schedule history and its CSV export do not show the student ID.
+12. **R2:** one password-reset code can be used by several requests sent at the same moment; opening `/reset-password` directly shows no email field.
+13. Some forms show only "Invalid request." instead of saying which field is wrong, and wrong term dates show a raw database message.
+14. **R45:** the slot-change date filter uses UTC days while dates are shown in Cairo time.
+15. **R40:** before the advising period starts, the "New request" button is still shown; the request is refused only on submit (with a clear message). After the deadline the page already blocks it.
+16. **R56:** "Download PDF" always contains the whole academic history, not only the year on screen.
+17. **R57:** a student cannot clear all their preferences or save only a note.
+18. **Notifications:** payment and refund notifications say "EUR" instead of "EGP"; slot-change decision notifications say "your course" instead of the course code (R117); "Mark all as read" and the notification links were removed; changing the advising deadline also notifies normal students; the first server start sends notifications for old swap events.
+19. **R123:** the per-student schedule history and its CSV export do not show the student ID.
 
 **Fixed on 26 November 2026:** the Coordinator's extra-hours list now shows every request, and withdrawn requests are shown as "Withdrawn" (R84–R87). Course eligibility and mandatory courses now follow the semester in the course catalogue instead of the course-code digit (R63, R70). The CSV import now shows row-level errors (R128).
+
+**Fixed after the review (checked again on 27 November 2026):**
+- The student list shows the "Reopened", "Ready to Process" and "Deferred to Next Installment" statuses (R6/R8).
+- Typing "Not assigned" in the Assigned advisor filter now finds students without an Advisor, and a search of only spaces no longer shows "Invalid request." (R7/R8).
+- The pending-work dashboard can be grouped by student type as well as by request type and Advisor (R122).
+- Advisors can create an exit-exam request from the graduation-plan builder (R108).
+- A plan can no longer be accepted while its exit exam is pending, and rejecting the exit exam returns the plan to the Advisor as a draft.
+- The Coordinator's graduation-plan list has an "Accepted / rejected plans" tab (R104–R113).
+- After rejecting an exit exam, the Coordinator returns to the plan list with a confirmation instead of a false "not found" error.
+- After the advising deadline, the slot-change page explains that requests are closed and blocks new ones (R40).
 
 **Other limits**
 - **Card payment works in Stripe test mode only.** Live Stripe keys are refused. Students can also pay from their wallet or add the cost to their next installment.
@@ -90,15 +98,17 @@ Screenshots use demonstration data and anonymized account details.
 
 | Screen | Image |
 |---|---|
+| Advisor building a student's draft schedule | ![Advisor draft schedule builder](docs/screenshots/sprint2/advisor-draft-schedule-builder.png) |
 | Coordinator reviewing extra-hours requests | ![Coordinator extra-hours requests](docs/screenshots/readme/coordinator-extra-hours-requests.png) |
 | Student choosing how to pay for approved extra hours | ![Student payment choice](docs/screenshots/readme/student-payment-choice.png) |
 | Student wallet | ![Student wallet](docs/screenshots/readme/student-wallet.png) |
 | Student payment history | ![Student payment history](docs/screenshots/readme/student-payment-history.png) |
+| Financial records (Coordinator) | ![Financial records](docs/screenshots/sprint2/financial-records.png) |
+| Advisor building a graduation plan | ![Graduation plan builder](docs/screenshots/sprint2/advisor-graduation-plan-builder.png) |
+| Coordinator's submitted graduation plans | ![Submitted graduation plans](docs/screenshots/sprint2/coordinator-graduation-plans.png) |
 | Coordinator's pending-work dashboard | ![Pending work dashboard](docs/screenshots/current-coordinator-pending-work.png) |
 | Schedule activity history | ![Schedule activity history](docs/screenshots/readme/schedule-activity-history.png) |
 | Google Calendar connection on the timetable | ![Calendar connection](docs/screenshots/readme/calendar-connection.png) |
-
-See the [advising test guide](docs/testing/advising-local-test-guide.md) for draft schedules, the [functional requirements](docs/functional-requirements.md) for graduation plans, and the [financial records guide](docs/financial-records-99-101.md) for the Coordinator’s financial records view.
 
 **Sprint 1 screens**
 
@@ -114,7 +124,9 @@ See the [advising test guide](docs/testing/advising-local-test-guide.md) for dra
 | Student home | ![Student home](docs/screenshots/current-student-home.png) |
 | Student weekly timetable (top part) | ![Student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
 
-More: [completed swap](docs/screenshots/readme/completed-swap.png), [extra-hours request](docs/screenshots/readme/advisor-extra-hours-request.png), [Advisor on mobile](docs/screenshots/readme/advisor-home-mobile.png), and [older screenshots](docs/testing/week1-screenshots/).
+More: [completed swap](docs/screenshots/readme/completed-swap.png), [Advisor requesting extra hours](docs/screenshots/readme/advisor-extra-hours-request.png), [Advisor on mobile](docs/screenshots/readme/advisor-home-mobile.png), and [older screenshots from Week 1 testing](docs/testing/week1-screenshots/).
+
+All screenshots above were taken on 27 November 2026 from the current version of the app.
 
 ## Tech/Framework Used
 
@@ -168,9 +180,9 @@ docs/     Requirements, guides, screenshots and the Postman collection
 
 **Planning and tracking**
 - Advisors build graduation plans that place every remaining course in the next Winter, Spring or Summer term, keep them as private drafts, and submit them. The Coordinator accepts or rejects them, and the student sees the accepted plan.
-- Coordinators approve or reject exit-exam requests, and students see their status. (Creating an exit-exam request is not built yet; see [Build Status](#build-status).)
+- Advisors can request an exit exam for a student's only remaining failed course from the graduation-plan builder. The Coordinator approves or rejects it on the submitted plan, and students see its status.
 - Notifications for students, Advisors and Coordinators, a probation warning email, and reminders before the advising deadline.
-- The Coordinator has a dashboard of all pending work, and every schedule change is recorded in a searchable, exportable history.
+- The Coordinator has a dashboard of all pending work (grouped by student type, request type or Advisor), and every schedule change is recorded in a searchable, exportable history.
 
 The full list of all 128 requirements is in [docs/functional-requirements.md](docs/functional-requirements.md).
 
@@ -380,6 +392,16 @@ Results on 26 November 2026, all passed (60 checks):
 | 05 Get a profile without signing in | 401 | 401, passed |
 | 06 Mark a notification with a bad ID as read | 400 | 400, passed |
 | 07 Sign in with bad data | 400 | 400, passed |
+
+The same collection was run again on **27 November 2026** with [Newman](https://www.npmjs.com/package/newman) (Postman's command-line runner) and the [htmlextra](https://www.npmjs.com/package/newman-reporter-htmlextra) report: 7 requests, 7 assertions, 0 failed.
+
+```powershell
+npx newman run docs/testing/sprint2-readme.postman_collection.json --env-var "testEmail=<email>" --env-var "testPassword=<password>" --reporters cli,htmlextra
+```
+
+| Summary | All 7 requests passed |
+|---|---|
+| ![Newman run summary: 7 assertions, 0 failed](docs/screenshots/postman/newman-summary.png) | ![Newman request list: all 7 requests passed](docs/screenshots/postman/newman-requests.png) |
 
 More test records: [test matrix](docs/testing/week1-test-matrix.md) and [manual test guide](docs/testing/week1-manual-test-guide.md).
 
