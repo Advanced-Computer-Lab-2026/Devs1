@@ -7,10 +7,11 @@ import {
   addAdvisingDraftMandatoryCourse,
   getAdvisingCourseSlots,
   saveAdvisingCourseSlots,
-  removeAdvisingCourseSlot,
   getEligibleAdvisingCourses,
   removeAdvisingDraftCourse,
   requestAdvisingExtraHours,
+  addAdvisingBachelorOffering,
+  removeAdvisingBachelorOffering,
 } from "../api/advisingApi";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getStudentSchedule } from "../api/scheduleApi";
@@ -68,11 +69,11 @@ const draftAdditionStatus = (course, creditHourSummary, extraHours) => {
 
   return {
     allowed: false,
-    message: "Request extra hours for this course below. It can be added after Coordinator approval and student settlement.",
+    message: "Request extra hours for this course. It can be added after Coordinator approval and student settlement.",
   };
 };
 
-function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isInDraft, draftVersion, saving, onRemove,
+function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isInDraft, saving,
   selectedGroups, onSelectionChange }) {
   const [selection, setSelection] = useState(() => ({
     lectureGroupNumber: selectedGroups?.lectureGroupNumber ?? view?.data?.assignment?.lectureGroupNumber ?? "",
@@ -149,15 +150,6 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
                 );
               })}
             </div>
-            {components.filter((component) => assignment[component.field] != null).map((component) => (
-              <button key={`remove-${component.field}`} className="secondary-button action-text-button" type="button"
-                aria-label={`Remove assigned ${component.label.toLowerCase()} group ${assignment[component.field]} from ${course.code}`}
-                disabled={saving || !draftVersion}
-                onClick={() => onRemove?.(course, component.type)}>
-                {saving ? `Removing ${component.label.toLowerCase()} slot...` :
-                  `Remove ${component.label.toLowerCase()} slot (group ${assignment[component.field]})`}
-              </button>
-            ))}
           </fieldset>
         </div>
       ) : null}
@@ -202,7 +194,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
   );
 }
 
-function AdvisingCourseSlotsDialog({ course, isInDraft, saving, doneDisabled, feedback, onDone, onClose, children }) {
+function AdvisingCourseSlotsDialog({ course, isInDraft, canEdit, saving, doneDisabled, feedback, onDone, onClose, children }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -235,11 +227,11 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, saving, doneDisabled, fe
           {children}
         </div>
         <footer className="advising-course-slots-dialog-footer">
-          <p>{isInDraft
+          <p>{!canEdit ? "View published groups. Changes require an open advising draft." : isInDraft
             ? "Choose groups, then click Done to update the timetable."
             : "Choose all required groups here, then click Add to draft on the course card."}</p>
-          <button className="primary-button action-text-button" type="button" disabled={saving || doneDisabled} onClick={onDone}>
-            {saving ? "Updating schedule..." : "Done"}
+          <button className="primary-button action-text-button" type="button" aria-disabled={saving || doneDisabled || undefined} onClick={onDone}>
+            {saving ? "Updating schedule..." : canEdit ? "Done" : "Close"}
           </button>
         </footer>
       </div>
@@ -255,6 +247,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const [termsState, setTermsState] = useState(null);
   const [termsRetry, setTermsRetry] = useState(0);
   const [selectedTerm, setSelectedTerm] = useState("");
+  const [pickerStep, setPickerStep] = useState("bachelor");
   const [coursesState, setCoursesState] = useState(null);
   const [coursesRetry, setCoursesRetry] = useState(0);
   // Requirement 71: preserve the committed selection even if refreshing the
@@ -265,6 +258,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const courseMutationRef = useRef(false);
   const [additionFeedback, setAdditionFeedback] = useState(null);
   const [selectedSlotsCourse, setSelectedSlotsCourse] = useState(null);
+  const [selectedBachelorOfferingId, setSelectedBachelorOfferingId] = useState(null);
+  const [busyBachelorOfferingId, setBusyBachelorOfferingId] = useState("");
   // Keep each offering's slot data when its dialog closes so the Add button
   // can still validate the choices made before clicking Done.
   const [slotsViews, setSlotsViews] = useState({});
@@ -370,8 +365,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     ? coursesState : null;
   const loadingCourses = detailsLoading || !termsReady || Boolean(selectedTermId && !currentCourses);
   const data = detailsLoading ? null : currentCourses?.data;
+  const hasBachelorProject = Boolean(data?.bachelorProject?.selected?.takenThisTerm);
   const termsMessage = termsReady ? termsState.message : "";
   const selection = data?.selection;
+  const canEditCourseGroups = Boolean(selection?.draft?.status === "DRAFT" && selection.canAddCourses);
+  const isFinalizedSchedule = Boolean(selection?.draft?.status && selection.draft.status !== "DRAFT");
   // Requirement 73: only display a summary for the matching persisted draft.
   // A mutation invalidates the summary until a fresh server read arrives.
   const creditHours = data?.creditHourSummary;
@@ -397,8 +395,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const scheduleData = currentSchedule?.data;
   const scheduleCourseDetails = Object.fromEntries((scheduleData?.courses || []).map((course) => [course.courseId, course]));
   const scheduleMatchesSelectedTerm = Boolean(scheduleData?.academicTermId && scheduleData.academicTermId === selectedTermId);
-  const courseMutationBusy = Boolean(addingCourse || removingCourse || savingSlotsCourseId);
+  const courseMutationBusy = Boolean(addingCourse || removingCourse || savingSlotsCourseId || busyBachelorOfferingId);
   const selectedCourses = data?.selectedCourses || [];
+  const bachelorOfferings = data?.bachelorOfferings || [];
+  const selectedBachelorOffering = hasBachelorProject ? bachelorOfferings.find(offering => offering.inDraft) || data?.bachelorProject?.selected?.offering : null;
+  const draftItemCount = selectedCourses.length + (selectedBachelorOffering ? 1 : 0);
   const extraHours = data?.extraHours;
   // Requirement 63: mandatory courses have their own list, selected first.
   const mandatoryCourses = data?.mandatoryCourses || [];
@@ -452,10 +453,27 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         (Number(group.remainingCapacity) > 0 || Number(slotData.assignment?.[field]) === groupNumber));
     });
   };
+  const courseAdditionBlockReason = (course, { mandatory = false } = {}) => {
+    if (!selection?.canAddCourses || selection.draft?.status !== "DRAFT") {
+      return displayMessage(selection?.message, "This draft is not currently available for course additions.");
+    }
+    if (!course.courseOfferingId) return "No published offering is available for this course.";
+    if (mandatory && !course.selectable) return displayMessage(course.unavailableReason, "This mandatory course is not currently available.");
+    if (!mandatory && mandatoryPending) return "Add the mandatory courses first.";
+    const status = draftAdditionStatus(course, currentCreditHourSummary, extraHours);
+    if (!status.allowed) return status.message;
+    if (!courseGroupSelectionIsComplete(course)) return "Choose all required course groups before adding this course to the draft.";
+    return "";
+  };
   // Requirement 63: the Advisor or Coordinator selects each mandatory course
   // (with its groups) before other courses; nothing is added automatically.
   const handleAddCourse = async (course, { mandatory = false } = {}) => {
-    if (courseMutationRef.current || !selection?.canAddCourses || !courseGroupSelectionIsComplete(course)) return;
+    if (courseMutationRef.current || courseMutationBusy) return;
+    const blockedReason = courseAdditionBlockReason(course, { mandatory });
+    if (blockedReason) {
+      operationToast.error({ key: `draft-course-blocked-${studentId}-${course.courseOfferingId || course.courseId}`, title: "Course cannot be added", description: blockedReason });
+      return;
+    }
     // React state updates render after the current event. Hold an immediate
     // guard through the details refresh so repeated activations cannot race.
     courseMutationRef.current = true;
@@ -527,22 +545,10 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     const isMandatory = mandatory || course.isMandatory === true || mandatoryReasons.some((reason) =>
       reason === "FAILED" || reason === "UNATTENDED");
     const inDraft = selectedCourseIds.has(course.courseId);
-    const addStatus = isMandatory && !course.selectable
-      ? { allowed: false, message: course.unavailableReason || "" }
-      : draftAdditionStatus(course, currentCreditHourSummary, extraHours);
     const slotsOpen = selectedSlotsOfferingId === course.courseOfferingId;
-    const slotSelectionComplete = courseGroupSelectionIsComplete(course);
-    const blockedMessage = isMandatory
-      ? !course.selectable ? course.unavailableReason
-        : !addStatus.allowed ? addStatus.message
-          : ""
-      : mandatoryPending ? "Add the mandatory courses first."
-        : !addStatus.allowed ? addStatus.message
-          : "";
-    const canChooseGroups = Boolean(course.courseOfferingId && !courseMutationBusy && selection?.canAddCourses &&
-      (inDraft || (addStatus.allowed && (isMandatory ? course.selectable : !mandatoryPending))));
-    const canAdd = !inDraft && selection?.canAddCourses && !courseMutationBusy &&
-      slotSelectionComplete && (isMandatory ? course.selectable && addStatus.allowed : !mandatoryPending && addStatus.allowed);
+    const blockedMessage = courseAdditionBlockReason(course, { mandatory: isMandatory });
+    const canChooseGroups = Boolean(course.courseOfferingId && !courseMutationBusy);
+    const canAdd = !inDraft && !courseMutationBusy && !blockedMessage;
     const mandatoryTag = mandatoryReasons.includes("FAILED") && mandatoryReasons.includes("UNATTENDED")
       ? "Mandatory · Failed and unattended"
       : mandatoryReasons.includes("FAILED")
@@ -571,27 +577,24 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {course.courseOfferingId ? (
             <button className="secondary-button" type="button" aria-expanded={slotsOpen}
               aria-describedby={`course-card-details-${course.courseId}`}
-              aria-label={`${slotsOpen ? "Close" : "Choose"} course groups for ${course.name}`}
+              aria-label={`${!canEditCourseGroups ? "View" : slotsOpen ? "Close" : "Choose"} course groups for ${course.name}`}
               disabled={!canChooseGroups}
               title={showCourseTooltips && !canChooseGroups && !inDraft ? blockedMessage : undefined}
               onClick={() => toggleCourseSlots(course)}>
-              {slotsOpen ? "Close groups" : inDraft ? "Edit groups" : "Choose groups"}
+              {!canEditCourseGroups ? "View groups" : slotsOpen ? "Close groups" : inDraft ? "Edit groups" : "Choose groups"}
             </button>
           ) : null}
           {!inDraft && (!isMandatory || course.selectable) && selection?.draft?.status === "DRAFT" ? (
             <button className="primary-button action-text-button" type="button"
               aria-label={`Add ${course.name} to draft`}
-              aria-describedby={[
-                `course-card-details-${course.courseId}`,
-                !canAdd && blockedMessage ? `course-card-guidance-${course.courseId}` : null,
-              ].filter(Boolean).join(" ")}
-              disabled={!canAdd}
+              aria-describedby={`course-card-details-${course.courseId}`}
+              disabled={courseMutationBusy}
+              aria-disabled={!canAdd || undefined}
               onClick={() => handleAddCourse(course, { mandatory: isMandatory })}>
               {addingCourse === course.courseOfferingId ? "Adding..." : "Add to draft"}
             </button>
           ) : null}
         </div>
-        {!inDraft && blockedMessage ? <p className="advising-course-card-guidance" id={`course-card-guidance-${course.courseId}`}>{blockedMessage}</p> : null}
       </article>
     );
   };
@@ -608,9 +611,9 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           <div className="advising-draft-course-actions">
             {course.courseOfferingId ? (
               <button className="secondary-button" type="button" aria-expanded={slotsOpen}
-                aria-label={`${slotsOpen ? "Close" : "Change"} timetable groups for ${course.name}`}
+                aria-label={`${!canEditCourseGroups ? "View" : slotsOpen ? "Close" : "Change"} timetable groups for ${course.name}`}
                 onClick={() => toggleCourseSlots(course)}>
-                {slotsOpen ? "Edit groups" : "Change groups"}
+                {!canEditCourseGroups ? "View groups" : slotsOpen ? "Edit groups" : "Change groups"}
               </button>
             ) : null}
             {!course.isMandatory && selection?.canAddCourses ? (
@@ -673,6 +676,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const handleCourseSlotsDone = async () => {
     const course = selectedSlotsCourse;
     if (!course) return;
+    const explainBlocked = description => operationToast.error({ key: `course-groups-blocked-${studentId}-${course.courseId}`, title: "Course groups cannot be saved", description });
+    if (courseMutationRef.current || savingSlotsCourseId) {
+      explainBlocked("A schedule update is in progress. Wait for it to finish before saving groups.");
+      return;
+    }
     const isInDraft = selectedCourseIds.has(course.courseId);
     const canEdit = selection?.draft?.status === "DRAFT" && selection.canAddCourses;
     if (!isInDraft || !canEdit) {
@@ -682,7 +690,17 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
 
     const slotData = currentSlotsView?.data;
     const chosen = courseGroupSelections[course.courseOfferingId] || slotData?.assignment || {};
-    if (!slotData || !courseGroupSelectionIsComplete(course, chosen)) return;
+    if (!slotData) {
+      explainBlocked(currentSlotsView?.error ? "Available groups could not be loaded. Click Retry available slots, then try again." : "Available groups are still loading. Wait for them to load, then choose your groups.");
+      return;
+    }
+    if (!courseGroupSelectionIsComplete(course, chosen)) {
+      const missing = [["lecture", "lectureGroupNumber", "lectureHours"], ["tutorial", "tutorialGroupNumber", "tutorialHours"], ["lab", "labGroupNumber", "labHours"]]
+        .filter(([, field, hours]) => Number(slotData.course?.[hours] || 0) > 0 && !chosen[field])
+        .map(([label]) => label);
+      explainBlocked(missing.length ? `Choose a ${missing.join(" and ")} group before saving your changes.` : "One or more selected groups are unavailable. Choose groups with remaining seats, then try again.");
+      return;
+    }
     const courseInfo = slotData.course || {};
     const groups = {
       lectureGroupNumber: Number(courseInfo.lectureHours) > 0 ? Number(chosen.lectureGroupNumber) : null,
@@ -698,42 +716,6 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     }
 
     if (await handleSaveCourseSlots(course, groups)) setSelectedSlotsCourse(null);
-  };
-
-  const handleRemoveCourseSlot = async (course, componentType) => {
-    if (courseMutationRef.current || !selection?.canAddCourses || !selection.draft?.version) return;
-    courseMutationRef.current = true;
-    setSavingSlotsCourseId(course.courseId);
-    setAdditionFeedback(null);
-    try {
-      const response = await removeAdvisingCourseSlot(
-        studentId,
-        selectedTermId,
-        course.courseId,
-        componentType,
-        selection.draft.version
-      );
-      setCoursesRetry((retry) => retry + 1);
-      setSlotsRetry((retry) => retry + 1);
-      setScheduleRetry((retry) => retry + 1);
-      let message = response.data.message;
-      try {
-        if (onCourseAdded) await onCourseAdded();
-      } catch {
-        message += " Reload the student's details to see the latest state.";
-      }
-      operationToast.success({ title: `${course.code} slot removed`, description: message });
-    } catch (error) {
-      setAdditionFeedback({ academicTermId: selectedTermId,
-        text: getApiErrorMessage(error, "Unable to remove the assigned course slot."), type: "error" });
-      if (error.response?.status === 409) {
-        setCoursesRetry((retry) => retry + 1);
-        setSlotsRetry((retry) => retry + 1);
-      }
-    } finally {
-      courseMutationRef.current = false;
-      setSavingSlotsCourseId("");
-    }
   };
 
   const handleRemoveCourse = async (course) => {
@@ -790,6 +772,74 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     }
   };
 
+  const handleBachelorOfferingChange = async (offering, remove = false) => {
+    if (courseMutationRef.current || courseMutationBusy || !selection?.canAddCourses || selection.draft?.status !== "DRAFT" || !selection.draft.version) return false;
+    if (!remove && selectedBachelorOffering) return false;
+    courseMutationRef.current = true;
+    setBusyBachelorOfferingId(offering.offeringId);
+    setAdditionFeedback(null);
+    try {
+      const response = remove
+        ? await removeAdvisingBachelorOffering(studentId, selectedTermId, selection.draft.version)
+        : await addAdvisingBachelorOffering(studentId, selectedTermId, offering.offeringId, selection.draft.version);
+      setSelectedBachelorOfferingId(null);
+      setCoursesRetry(retry => retry + 1);
+      setScheduleRetry(retry => retry + 1);
+      try {
+        if (onCourseAdded) await onCourseAdded();
+        operationToast.success({ title: remove ? "Bachelor offering removed" : "Bachelor offering added", description: response.data.message });
+      } catch {
+        operationToast.warning({ title: "Project saved; refresh needed", description: "Reload the draft to see its latest state." });
+      }
+      return true;
+    } catch (error) {
+      const text = getApiErrorMessage(error, remove ? "Unable to remove the bachelor project from the draft schedule." : "Unable to add the bachelor project to the draft schedule.");
+      setAdditionFeedback({ academicTermId: selectedTermId, type: "error", text });
+      operationToast.error({ title: "Bachelor project could not be updated", description: text });
+      if (error.response?.status === 409) {
+        setCoursesRetry(retry => retry + 1);
+        setScheduleRetry(retry => retry + 1);
+      }
+      return false;
+    } finally {
+      courseMutationRef.current = false;
+      setBusyBachelorOfferingId("");
+    }
+  };
+  const openBachelorOffering = offeringId => {
+    setAdditionFeedback(null);
+    setSelectedBachelorOfferingId(offeringId);
+  };
+  const bachelorDraftCard = selectedBachelorOffering ? <li className="advising-draft-course bachelor-draft-course" key={selectedBachelorOffering.offeringId}>
+    {compactDraftCards && Number.isFinite(creditHours?.reservedForBachelor) ? <span className="advising-draft-credit-badge" aria-label={`${creditHours.reservedForBachelor} credit hours reserved for bachelor project`}>{formatHours(creditHours.reservedForBachelor)}</span> : null}
+    <div className="advising-draft-course-main">
+      <span><strong>{selectedBachelorOffering.code}</strong><span className="advising-draft-course-name">{selectedBachelorOffering.title}</span></span>
+      <div className="advising-draft-course-actions">
+        <button type="button" className="secondary-button" aria-label={`View details for ${selectedBachelorOffering.code} in draft`} onClick={() => openBachelorOffering(selectedBachelorOffering.offeringId)}>Details</button>
+        {selection?.canAddCourses ? <button type="button" className="secondary-button action-text-button advising-draft-remove" aria-label={`Remove ${selectedBachelorOffering.code} from draft`} disabled={courseMutationBusy}
+          onClick={() => handleBachelorOfferingChange(selectedBachelorOffering, true)}>{busyBachelorOfferingId === selectedBachelorOffering.offeringId ? "Removing..." : "Delete"}</button> : null}
+      </div>
+    </div>
+  </li> : null;
+
+  const academicTermControl = !termsReady ? <SkeletonLine className="advising-course-term student-skeleton-input" width="190px" /> : terms.length > 0 ? (
+    <label className="year-select advising-course-term">
+      {showDraftHeading ? <span>Academic term</span> : null}
+      <select aria-label="Academic term" title={showDraftHeading ? undefined : "Academic term"} value={selectedTermId} onChange={(event) => {
+        setSelectedTerm(event.target.value);
+        setPickerStep("bachelor");
+        setSelectedSlotsCourse(null);
+        setSelectedBachelorOfferingId(null);
+        setSlotsViews({});
+        setSlotsRetry(0);
+        setCourseGroupSelections({});
+        setCoursesRetry((retry) => retry + 1);
+      }} disabled={courseMutationBusy}>
+        {terms.map((term) => <option key={term._id} value={term._id}>{termLabel(term)}</option>)}
+      </select>
+    </label>
+  ) : null;
+
   return (
     <>
       <section className="advising-draft-workspace" aria-label="Draft schedule and eligible courses">
@@ -843,45 +893,46 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {currentSchedule && termsReady && !scheduleMatchesSelectedTerm && !currentSchedule.error ? (
             <p className="admin-hint">The timetable preview is for the active term. Select that term in the course panel to add courses from this schedule.</p>
           ) : null}
-          {selection?.message ? <p className="admin-hint">{selection.message}</p> : null}
           <div className="advising-draft-roster">
             <div className="panel-header">
-              <h3 className="panel-title">Courses in draft</h3>
-              <span className="section-meta">{loadingCourses ? <SkeletonLine width="65px" /> : <>{selectedCourses.length} course{selectedCourses.length === 1 ? "" : "s"}</>}</span>
+              <h3 className="panel-title">{isFinalizedSchedule ? "Courses in schedule" : "Courses in draft"}</h3>
+              <span className="section-meta">{loadingCourses ? <SkeletonLine width="65px" /> : <>{draftItemCount} course{draftItemCount === 1 ? "" : "s"}</>}</span>
             </div>
             {loadingCourses ? <ul className="advising-draft-course-list" aria-hidden="true">
               {[0, 1].map(index => <li className="advising-draft-course" key={index}><SkeletonLine width="48%" /><SkeletonLine width="30%" className="skeleton-caption-line" /></li>)}
-            </ul> : selectedCourses.length ? (
-              <ul className="advising-draft-course-list">{selectedCourses.map(renderDraftCourse)}</ul>
+            </ul> : draftItemCount ? (
+              <ul className="advising-draft-course-list">{bachelorDraftCard}{selectedCourses.map(renderDraftCourse)}</ul>
             ) : (
-              <p className="admin-hint">No courses have been added to this draft yet.</p>
+              <p className="admin-hint">{isFinalizedSchedule ? "No courses are in this schedule." : "No courses have been added to this draft yet."}</p>
             )}
           </div>
         </section>
 
         <section className="admin-panel advising-course-picker" aria-labelledby="eligible-courses-heading">
+          {selection?.message ? <p className="advising-course-picker-notice" role="status">{selection.message}</p> : null}
           <div className="panel-header advising-draft-panel-heading">
-            <div>
+            {hasBachelorProject ? <>
+              {academicTermControl}
+              <h2 className="visually-hidden" id="eligible-courses-heading">Bachelor project and courses</h2>
+              <nav className="draft-picker-step-navigation" aria-label="Draft selection steps">
+                <ol className="draft-picker-step-list" data-active-step={pickerStep}>
+                  {[["bachelor", "Bachelor"], ["courses", "Courses"]].map(([step, label], index) => <li key={step} className={index === 0 || pickerStep === "courses" ? "is-reached" : undefined}>
+                    <button type="button" className="draft-picker-step-button" aria-label={label}
+                      aria-current={pickerStep === step ? "step" : undefined} aria-controls={`draft-picker-${step}-${studentId}`}
+                      disabled={courseMutationBusy} onClick={() => setPickerStep(step)}>
+                      <span className="draft-picker-step-circle" aria-hidden="true">{index + 1}</span>
+                      <span>{label}</span>
+                    </button>
+                  </li>)}
+                </ol>
+              </nav>
+            </> : <div>
               <h2 className="panel-title" id="eligible-courses-heading">Courses to add</h2>
               {data?.academicTerm ? <p className="section-meta">{termLabel(data.academicTerm)} · {data.count} eligible course{data.count === 1 ? "" : "s"}</p> : null}
-            </div>
-            {!termsReady ? <SkeletonLine className="advising-course-term student-skeleton-input" width="190px" /> : terms.length > 0 ? (
-              <label className="year-select advising-course-term">
-                {showDraftHeading ? <span>Academic term</span> : null}
-                <select aria-label="Academic term" title={showDraftHeading ? undefined : "Academic term"} value={selectedTermId} onChange={(event) => {
-                  setSelectedTerm(event.target.value);
-                  setSelectedSlotsCourse(null);
-                  setSlotsViews({});
-                  setSlotsRetry(0);
-                  setCourseGroupSelections({});
-                  setCoursesRetry((retry) => retry + 1);
-                }} disabled={courseMutationBusy}>
-                  {terms.map((term) => <option key={term._id} value={term._id}>{termLabel(term)}</option>)}
-                </select>
-              </label>
-            ) : null}
+            </div>}
+            {!hasBachelorProject ? academicTermControl : null}
           </div>
-          {showPickerIntro ? <p className="advising-course-picker-intro">Choose available lecture, tutorial and lab groups in a course card first, then add the course to the draft.</p> : null}
+          {showPickerIntro && canEditCourseGroups && (!hasBachelorProject || pickerStep === "courses") ? <p className="advising-course-picker-intro">Choose available lecture, tutorial and lab groups in a course card first, then add the course to the draft.</p> : null}
           {termsMessage ? (
             <div className="eligible-courses-error" role="alert">
               <p>{termsMessage}</p>
@@ -912,19 +963,15 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           {feedback ? <p className="eligible-courses-error" role="alert">{feedback.text}</p> : null}
           {data ? (
             <>
-              {data.bachelorProject?.selected?.takenThisTerm ? (
-                <div className="bachelor-offering-picker" role="group" aria-label="Bachelor project offerings" tabIndex={0}>
-                  <BachelorOfferingChoices studentId={studentId} academicTermId={selectedTermId}
-                    offerings={data.bachelorOfferings || []} draft={selection?.draft}
-                    canChange={selection?.canAddCourses} disabled={courseMutationBusy || creatingDraft || loadingCourses}
-                    onFeedback={(value) => setAdditionFeedback(value ? { ...value, academicTermId: selectedTermId } : null)}
-                    onChanged={async () => {
-                      setCoursesRetry((retry) => retry + 1);
-                      setScheduleRetry((retry) => retry + 1);
-                      if (onCourseAdded) await onCourseAdded();
-                    }} />
+              {hasBachelorProject ? (
+                <div className="bachelor-offering-picker draft-picker-step-panel" id={`draft-picker-bachelor-${studentId}`} hidden={pickerStep !== "bachelor"} role="group" aria-label="Bachelor project offerings">
+                  <BachelorOfferingChoices offerings={bachelorOfferings} selectedDraftOffering={selectedBachelorOffering} selectedOfferingId={selectedBachelorOfferingId}
+                    onSelectOffering={openBachelorOffering} onCloseDetails={() => setSelectedBachelorOfferingId(null)} busyId={busyBachelorOfferingId}
+                    canChange={selection?.canAddCourses} disabled={courseMutationBusy || creatingDraft || loadingCourses} feedback={feedback}
+                    onAdd={offering => handleBachelorOfferingChange(offering)} onRemove={offering => handleBachelorOfferingChange(offering, true)} />
                 </div>
               ) : null}
+              <div className="draft-picker-step-panel" id={`draft-picker-courses-${studentId}`} hidden={hasBachelorProject && pickerStep !== "courses"}>
               {creditHoursAvailable ? (
                 <dl className="advising-course-picker-totals" aria-label="Credit hour totals">
                   <div><dt>Selected</dt><dd>{formatHours(creditHours.selected)}</dd></div>
@@ -958,6 +1005,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                   </div>
                 ) : <p className="admin-hint">No other eligible courses are available for this student in the selected term.</p>}
               </div>
+              </div>
             </>
           ) : null}
         </section>
@@ -986,10 +1034,11 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       {selectedSlotsCourse ? (
         <AdvisingCourseSlotsDialog
           course={selectedSlotsCourse}
+          canEdit={canEditCourseGroups}
           isInDraft={selectedCourseIds.has(selectedSlotsCourse.courseId)}
           saving={savingSlotsCourseId === selectedSlotsCourse.courseId}
           doneDisabled={Boolean(selectedCourseIds.has(selectedSlotsCourse.courseId) && selection?.draft?.status === "DRAFT" &&
-            selection.canAddCourses && (!currentSlotsView || !courseGroupSelectionIsComplete(selectedSlotsCourse)))}
+            selection.canAddCourses && (!currentSlotsView?.data || !courseGroupSelectionIsComplete(selectedSlotsCourse)))}
           feedback={feedback}
           onDone={handleCourseSlotsDone}
           onClose={() => setSelectedSlotsCourse(null)}>
@@ -997,10 +1046,9 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             key={`${selectedSlotsCourse.courseOfferingId}:${coursesRetry}:${slotsRetry}:${currentSlotsView?.data?.draftVersion ?? "loading"}`}
             course={selectedSlotsCourse} view={currentSlotsView} loading={loadingSlots} onRetry={retryCourseSlots}
             canEdit={Boolean(selection?.draft?.status === "DRAFT" && selection.canAddCourses)}
-            isInDraft={selectedCourseIds.has(selectedSlotsCourse.courseId)} draftVersion={selection?.draft?.version}
+            isInDraft={selectedCourseIds.has(selectedSlotsCourse.courseId)}
             saving={savingSlotsCourseId === selectedSlotsCourse.courseId}
             selectedGroups={courseGroupSelections[selectedSlotsCourse.courseOfferingId]}
-            onRemove={handleRemoveCourseSlot}
             onSelectionChange={updateCourseGroupSelection} />
         </AdvisingCourseSlotsDialog>
       ) : null}
