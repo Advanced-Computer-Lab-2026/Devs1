@@ -1326,31 +1326,37 @@
 .admin-home-page .admin-term-overview dt { color: var(--muted); }
 .admin-home-page .admin-term-overview dd { margin: 0; min-block-size: 1lh; font-weight: 600; }
 
+.admin-home-page .admin-greeting-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 4px 10px;
+}
 .admin-home-page .admin-account-control {
   display: inline-flex;
-  justify-self: start;
   align-items: center;
   gap: 7px;
   min-height: 36px;
-  margin-top: 6px;
+  min-inline-size: 0;
   padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel-raised);
   color: var(--text);
   font: inherit;
-  font-size: .875rem;
+  font-size: .8125rem;
   cursor: pointer;
 }
 .admin-home-page .admin-account-control svg { flex: none; color: var(--accent); }
+.admin-home-page .admin-account-control span { min-inline-size: 0; overflow-wrap: anywhere; }
 .admin-home-page .admin-account-control:hover { background: var(--accent-soft); }
 
 .admin-home-page .admin-attention-summary dl { display: grid; gap: 0; margin: 0; }
-.admin-home-page :is(.admin-term-readiness, .admin-schedule-activity) {
+.admin-home-page :is(.admin-term-readiness, .admin-schedule-activity, .admin-dashboard-comparison) {
   min-inline-size: 0;
   margin-block-start: 6px;
 }
-.admin-home-page :is(.admin-term-readiness, .admin-schedule-activity) h3 {
+.admin-home-page :is(.admin-term-readiness, .admin-schedule-activity, .admin-dashboard-comparison) h3 {
   margin: 0;
   font-size: 1rem;
 }
@@ -1404,3 +1410,28 @@
   background: var(--accent);
 }
 .admin-home-page .admin-overview-bar > .skeleton-block { block-size: 100%; }
+
+.admin-home-page .admin-work-list ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-home-page .admin-work-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 14px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.admin-home-page .admin-work-item strong { font-size: .875rem; }
+.admin-home-page .admin-work-item small { display: block; margin-block-start: 3px; color: var(--muted); }
+.admin-home-page .admin-work-item a,
+.admin-home-page .admin-work-more summary { color: var(--accent); font-size: .875rem; font-weight: 600; }
+.admin-home-page .admin-work-more summary { padding-block: 8px; cursor: pointer; }
+.admin-home-page .admin-work-list > p { margin: 0; color: var(--muted); }
+.admin-home-page .admin-work-loading > .skeleton-block { height: 36px; }
+.admin-home-page .admin-overview-heading { margin: 12px 0 0; font-size: 1rem; }

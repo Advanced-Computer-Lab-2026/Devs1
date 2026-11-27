@@ -42,7 +42,7 @@ const resolveAdvisorAndStudent = async (viewer, studentId) => {
   }
   const [advisor, student] = await Promise.all([
     Advisor.findOne({ user: viewer.id, advisingSystemStatus: "ACTIVE" }).select("_id").lean(),
-    Student.findOne({ studentId, studentType: "ADVISING" }).select("_id studentId currentSemester").lean(),
+    Student.findOne({ studentId, studentType: "ADVISING" }).select("_id studentId currentSemester major").lean(),
   ]);
   if (!advisor) throw httpError(403, "You are not currently part of the advising system.");
   if (!student) throw httpError(404, `No advising student with ID ${studentId} was found.`);

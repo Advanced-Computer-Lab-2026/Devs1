@@ -36,13 +36,26 @@ try {
       { _id: "current", season: "WINTER", academicYear: "2026/2027", termStartDate: dateOffset(-10), termEndDate: dateOffset(10), advisingDeadline: dateOffset(3) },
       { _id: "upcoming", season: "SPRING", academicYear: "2026/2027", termStartDate: dateOffset(15), termEndDate: dateOffset(90), registrationStartDate: dateOffset(4), registrationEndDate: dateOffset(6), advisingStartDate: dateOffset(7), advisingDeadline: dateOffset(14) },
     ] } });
-    if (pathname === "/api/catalogue/courses") return route.fulfill({ headers, json: { courses: [] } });
+    if (pathname === "/api/catalogue/courses") return route.fulfill({ headers, json: { courses: [
+      { id: "demo-course", code: "CSEN 500", name: "Sample course", offeringSeasons: ["SPRING"] },
+    ] } });
+    if (pathname === "/api/catalogue/terms") return route.fulfill({ headers, json: { terms: [
+      { id: "upcoming", season: "SPRING", academicYear: "2026/2027" },
+    ] } });
     if (pathname === "/api/course-offerings") return route.fulfill({ headers, json: {
-      offerings: ["DRAFT", "UNPUBLISHED", "PUBLISHED"].map((publicationStatus, id) => ({
+      offerings: new URL(route.request().url()).searchParams.get("academicTerm") === "current" ? [{
+        id: 3, courseDetails: { code: "CSEN 503", name: "Current term course" }, publicationStatus: "PUBLISHED",
+        curriculumWarnings: ["Review current timetable slots"],
+      }] : ["DRAFT", "UNPUBLISHED", "PUBLISHED"].map((publicationStatus, id) => ({
         id, publicationStatus, instructors: [], eligibleGroups: [], groups: [],
+        courseDetails: { code: `CSEN 50${id}`, name: "Sample course" },
         curriculumWarnings: id === 0 ? ["Missing required lecture slots"] : [],
       })),
     } });
+    if (pathname === "/api/course-offerings/0") return route.fulfill({ headers, json: { offering: {
+      id: "0", course: "demo-course", academicTerm: "upcoming", publicationStatus: "DRAFT",
+      courseDetails: { code: "CSEN 500", name: "Sample course" }, instructors: [], eligibleGroups: [], groups: [],
+    } } });
     if (pathname === "/api/financial-records/adjustment-counts") return route.fulfill({ headers, json: {
       refunds: overviewMode === "empty" ? 0 : 3, deferredCancellations: overviewMode === "empty" ? 0 : 2,
     } });
@@ -90,16 +103,21 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     await page.getByRole("region", { name: "Term overview" }).getByText("Winter 2026/2027", { exact: true }).waitFor();
     const termOverview = page.getByRole("region", { name: "Term overview" });
-    const accountButton = await termOverview.getByRole("button", { name: /Activate \/ deactivate user/i }).boundingBox();
+    const accountButton = await page.locator(".admin-greeting-actions").getByRole("button", { name: /Activate \/ deactivate user/i }).boundingBox();
     const termBounds = await termOverview.boundingBox();
-    assert(accountButton.height <= 42 && accountButton.width < termBounds.width);
+    assert(accountButton.y + accountButton.height <= termBounds.y + 1);
+    const accountHeader = await page.locator(".admin-greeting-actions").boundingBox();
+    assert(Math.abs(accountButton.x + accountButton.width - accountHeader.x - accountHeader.width + 10) <= 1);
     const summary = page.getByRole("region", { name: "Needs attention" });
-    await summary.getByText("Advising deadline · Winter 2026/2027").waitFor();
+    await summary.getByText("Advising deadline · Winter 2026/2027", { exact: true }).first().waitFor();
     assert.match(await summary.locator("time").textContent(), /^\d{2}\/\d{2}\/\d{4}/);
     await offerings;
     const values = await summary.locator(":scope > dl dd").allTextContents();
-    assert.deepEqual(values.slice(1), ["2Spring 2026/2027", "1Spring 2026/2027", "3", "2"]);
-    const financialBars = await summary.locator(":scope > dl .admin-overview-bar").evaluateAll((tracks) =>
+    assert.deepEqual(values.slice(1), ["2Spring 2026/2027", "1Spring 2026/2027"]);
+    const payments = page.getByRole("region", { name: "Payment records that need review" });
+    await payments.getByText("3", { exact: true }).waitFor();
+    assert.deepEqual(await payments.locator("dt").allTextContents(), ["Refunds", "Deferred-charge cancellations"]);
+    const financialBars = await payments.locator(".admin-overview-bar").evaluateAll((tracks) =>
       tracks.map((track) => ({ track: track.clientWidth, fill: track.firstElementChild.getBoundingClientRect().width })));
     assert.equal(financialBars.length, 2);
     assert.equal(financialBars[0].track, financialBars[1].track);
@@ -109,14 +127,30 @@ try {
     assert.equal(await readiness.getByText(/^Opens \d{2}\/\d{2}\/\d{4}/).count(), 2);
     const activity = page.getByRole("region", { name: /Schedule activity · Last 7 days/i });
     assert.deepEqual(await activity.locator("dd").allTextContents(), ["1", "1"]);
+    const activityBounds = await activity.boundingBox();
+    const paymentsBounds = await payments.boundingBox();
+    assert(paymentsBounds.y >= activityBounds.y + activityBounds.height);
     const activityBars = await activity.locator(".admin-overview-bar > div").evaluateAll((bars) =>
       bars.map((bar) => bar.getBoundingClientRect().width));
     assert(activityBars[0] > 0 && activityBars[0] === activityBars[1]);
-    assert.equal(await summary.getByRole("link").count(), 0);
+    assert.equal(await summary.getByRole("link", { name: "Review slots for CSEN 500" }).getAttribute("href"), "/admin/course-offerings/0/edit");
+    assert.equal(await summary.getByRole("link", { name: "Review publication for CSEN 501" }).getAttribute("href"), "/admin/course-offerings/1/edit");
+    assert.equal(await summary.locator(".admin-work-list").getByText(/payment records need review/i).count(), 0);
+    assert.equal(await summary.locator('a[href^="/financial-records/"]').count(), 0);
     assert.equal(await summary.getByRole("button").count(), 0);
     assert.equal(await page.getByRole("heading", { name: /^(Academic|Bachelor|Student) Management$/ }).count(), 0);
     if (width === 1440) await page.screenshot({ path: path.join(os.tmpdir(), "admin-notifications-loaded.png") });
   }
+  const actions = page.getByRole("region", { name: "Needs attention" });
+  await actions.getByRole("link", { name: "Review dates" }).click();
+  await page.getByRole("dialog", { name: /Edit WINTER 2026\/2027/i }).waitFor();
+  await page.goBack();
+  const editOffering = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/course-offerings/0");
+  await actions.getByRole("link", { name: "Review slots for CSEN 500" }).click();
+  await page.waitForURL("**/admin/course-offerings/0/edit");
+  assert.equal((await editOffering).status(), 200);
+  await page.getByRole("heading", { name: "Edit course offering", exact: true }).waitFor();
+  await page.goBack();
   const navigation = page.getByRole("navigation", { name: "Admin pages" });
   for (const [group, links] of [
     ["Academic", { "Academic Terms": "/admin/terms", "Course Catalogue": "/courses", "Course Offerings": "/admin/course-offerings" }],
@@ -133,18 +167,22 @@ try {
   await page.goto(origin + "/home");
   const summary = page.getByRole("region", { name: "Needs attention" });
   await summary.getByText("No current or upcoming term configured").waitFor();
-  await summary.getByText("0", { exact: true }).last().waitFor();
-  assert.equal(await summary.getByText("0", { exact: true }).count(), 2);
-  assert.deepEqual(await summary.locator(":scope > dl .admin-overview-bar > div").evaluateAll((bars) =>
+  const payments = page.getByRole("region", { name: "Payment records that need review" });
+  await payments.getByText("0", { exact: true }).last().waitFor();
+  assert.equal(await payments.getByText("0", { exact: true }).count(), 2);
+  assert.deepEqual(await payments.locator(".admin-overview-bar > div").evaluateAll((bars) =>
     bars.map((bar) => bar.getBoundingClientRect().width)), [0, 0]);
+  await summary.getByRole("link", { name: "Create term" }).click();
+  await page.getByRole("dialog", { name: "Create academic term" }).waitFor();
   overviewMode = "error";
   await page.goto(origin + "/home");
-  await page.waitForFunction(() => document.querySelectorAll(".admin-attention-summary > dl dd").length === 5 &&
+  await page.waitForFunction(() => document.querySelectorAll(".admin-attention-summary > dl dd").length === 3 &&
     [...document.querySelectorAll(".admin-attention-summary > dl dd")].every((item) => item.textContent === "Unavailable"));
+  assert.equal(await payments.getByText("Unavailable", { exact: true }).count(), 2);
   await page.getByRole("navigation", { name: "Admin pages" }).getByRole("link", { name: "Schedule History", exact: true }).click();
   await page.waitForURL("**/admin/schedule-history");
   assert.deepEqual(errors, []);
   console.log("PASS: no Scheduling card, navbar history route reachable, full-height notifications, six skeleton rows, stable panel/footer during loading, desktop/tablet/mobile containment; API fixtures only.");
-  console.log("PASS: read-only Admin summary, deadlines, term-scoped offerings, financial counts, empty/error states, all navbar destinations and account activation dialog.");
+  console.log("PASS: Admin action list, direct term forms, offering editor, aggregate payment summary, empty/error states, navbar and account activation.");
   console.log(`Screenshots: ${path.join(os.tmpdir(), "admin-notifications-{loading,loaded}.png")}`);
 } finally { await browser?.close(); await server.close(); }

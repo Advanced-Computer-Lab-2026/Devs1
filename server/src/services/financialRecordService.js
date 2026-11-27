@@ -187,11 +187,10 @@ const getFinancialAdjustmentCounts = async (viewer) => {
   for (const record of candidates) {
     if (!advisingStudents.has(String(record.student)) || adjustedRecords.has(String(record._id))) continue;
     const [action] = availableFinancialActions(record, requestsById.get(String(record.extraHoursRequest)));
+    const canCancel = action === "CANCEL_DEFERRED" && (!record.deferredChargeReference ||
+      linkedInstallments.has(`${record.student}|${record.deferredChargeReference}|${record._id}`));
     if (action === "REFUND") counts.refunds += 1;
-    if (action === "CANCEL_DEFERRED" && (!record.deferredChargeReference ||
-        linkedInstallments.has(`${record.student}|${record.deferredChargeReference}|${record._id}`))) {
-      counts.deferredCancellations += 1;
-    }
+    if (canCancel) counts.deferredCancellations += 1;
   }
   return counts;
 };

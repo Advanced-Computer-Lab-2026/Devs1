@@ -1,7 +1,8 @@
 import { formatDate } from "../utils/dateFormat";
 import ContentSkeleton from "../components/ContentSkeleton";
 import AcademicTermForm from "./AcademicTermForm";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useLocation } from "react-router-dom";
 import DirectoryPagination from "../components/DirectoryPagination";
 import useDirectoryPagination from "../components/useDirectoryPagination";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
@@ -167,7 +168,23 @@ const initialFormState = {
   wholeScheduleSwapDeadline: "",
 };
 
+const termFormValues = (term) => ({
+  academicYear: term.academicYear,
+  season: term.season,
+  termStartDate: formatDateOnlyForInput(term.termStartDate),
+  termEndDate: formatDateOnlyForInput(term.termEndDate),
+  teachingStartDate: formatDateOnlyForInput(term.teachingStartDate),
+  teachingEndDate: formatDateOnlyForInput(term.teachingEndDate),
+  registrationStartDate: formatDateTimeForInput(term.registrationStartDate),
+  registrationEndDate: formatDateTimeForInput(term.registrationEndDate),
+  advisingStartDate: formatDateTimeForInput(term.advisingStartDate),
+  advisingDeadline: formatDateTimeForInput(term.advisingDeadline),
+  wholeScheduleSwapDeadline: formatDateTimeForInput(term.wholeScheduleSwapDeadline),
+});
+
 export default function AcademicTermsPage() {
+  const { state } = useLocation();
+  const termAction = state?.termAction;
   const [terms, setTerms] = useState([]);
   const tableScrollRef = useRef(null);
   const paging = useDirectoryPagination(terms, "academic-terms", () => tableScrollRef.current?.scrollTo({ top: 0 }));
@@ -187,11 +204,22 @@ export default function AcademicTermsPage() {
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchTerms = async () => {
+  const fetchTerms = useCallback(async (action) => {
     setLoading(true);
     try {
       const response = await getAcademicTerms();
-      setTerms(response.data.terms || []);
+      const list = response.data.terms || [];
+      setTerms(list);
+      if (action?.type === "create") setShowCreateForm(true);
+      if (action?.type === "edit") {
+        const selected = list.find((term) => term._id === action.termId);
+        if (selected) {
+          setEditingId(selected._id);
+          setEditForm(termFormValues(selected));
+        } else {
+          setMessage({ text: "That academic term is no longer available.", type: "error" });
+        }
+      }
     } catch (err) {
       setMessage({
         text: err.response?.data?.message || "Failed to load academic terms.",
@@ -200,13 +228,13 @@ export default function AcademicTermsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     // fetchTerms sets loading itself; calling it synchronously from the effect
     // body is what React flags, so the call is wrapped in a microtask.
-    Promise.resolve().then(fetchTerms);
-  }, []);
+    Promise.resolve().then(() => fetchTerms(termAction));
+  }, [fetchTerms, termAction]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -218,19 +246,7 @@ export default function AcademicTermsPage() {
 
   const startEdit = (term) => {
     setEditingId(term._id);
-    setEditForm({
-      academicYear: term.academicYear,
-      season: term.season,
-      termStartDate: formatDateOnlyForInput(term.termStartDate),
-      termEndDate: formatDateOnlyForInput(term.termEndDate),
-      teachingStartDate: formatDateOnlyForInput(term.teachingStartDate),
-      teachingEndDate: formatDateOnlyForInput(term.teachingEndDate),
-      registrationStartDate: formatDateTimeForInput(term.registrationStartDate),
-      registrationEndDate: formatDateTimeForInput(term.registrationEndDate),
-      advisingStartDate: formatDateTimeForInput(term.advisingStartDate),
-      advisingDeadline: formatDateTimeForInput(term.advisingDeadline),
-      wholeScheduleSwapDeadline: formatDateTimeForInput(term.wholeScheduleSwapDeadline),
-    });
+    setEditForm(termFormValues(term));
   };
 
   const cancelEdit = () => {

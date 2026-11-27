@@ -26,6 +26,7 @@ export default function GraduationPlanBuilderPage() {
   const [requestingExam, setRequestingExam] = useState(false);
   const exitExamDialog = useRef(null);
   const requestExamDialog = useRef(null);
+  const unavailableDragAttempt = useRef(null);
   const saving = pendingAction !== null;
   const saveDraftLabel = pendingAction === "DRAFT" ? "Saving draft…" : "Save draft";
 
@@ -60,10 +61,9 @@ export default function GraduationPlanBuilderPage() {
 
   const coursesById = useMemo(() => new Map((workspace?.remainingCourses || []).map((course) => [course.courseId, course])), [workspace]);
   const termById = useMemo(() => new Map((workspace?.terms || []).map((term) => [term.id, term])), [workspace]);
-  const publishedTermLabel = (course) => (workspace?.terms || [])
-    .filter((term) => isSeasonEligible(course, term) && term.availableCourseIds?.includes(course.courseId))
-    .map((term) => `${term.season} ${term.academicYear}`)
-    .join(" · ");
+  const publishedTermsFor = (course) => (workspace?.terms || []).filter((term) =>
+    term.availableCourseIds?.includes(course.courseId)
+  );
   const totalsByTerm = useMemo(() => {
     const totals = Object.fromEntries((workspace?.terms || []).map((term) => [term.id, 0]));
     for (const [courseId, termId] of Object.entries(assignments)) {
@@ -91,7 +91,16 @@ export default function GraduationPlanBuilderPage() {
   const placeCourse = (courseId, termId) => {
     const course = coursesById.get(courseId);
     const term = termById.get(termId);
-    if (!course || !term || !validTermIds(course).includes(termId)) return;
+    if (!course || !term) return;
+    if (!term.availableCourseIds?.includes(courseId)) {
+      operationToast.error({
+        key: `graduation-course-unavailable-${courseId}`,
+        title: "Course unavailable",
+        description: `${course.code} has no published offering for this student's major in the next three academic terms.`,
+      });
+      return;
+    }
+    if (!validTermIds(course).includes(termId)) return;
     setAssignments((current) => ({ ...current, [courseId]: termId }));
     setExitExamCourse((current) => current === courseId ? "" : current);
     setFeedback({ text: "", type: "" });
@@ -299,8 +308,27 @@ export default function GraduationPlanBuilderPage() {
             <div className="graduation-editor-scroll" role="group" aria-label="Remaining course cards" tabIndex={0}>
               <div className="graduation-builder-course-list">
                 {remainingCourses.map((course) => (
-                  <GraduationPlanCourseCard className={`${readOnly ? "is-read-only" : "is-remaining"}${!readOnly && !validTermIds(course).length ? " is-unavailable" : ""}`} key={course.courseId} course={course} draggable={!readOnly && validTermIds(course).length > 0}
-                    offeringLabel={publishedTermLabel(course) || "No published offering in available terms"}
+                  <GraduationPlanCourseCard className={`${readOnly ? "is-read-only" : "is-remaining"}${!readOnly && !publishedTermsFor(course).length ? " is-unavailable" : ""}`} key={course.courseId} course={course} draggable={!readOnly && publishedTermsFor(course).length > 0} aria-disabled={!readOnly && !publishedTermsFor(course).length}
+                    offeringLabel={course.offeringSeasons.length ? course.offeringSeasons.join(" · ") : "All seasons"}
+                    onPointerDown={(event) => {
+                      if (readOnly || publishedTermsFor(course).length || event.pointerType === "touch" || event.button !== 0) return;
+                      unavailableDragAttempt.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, course };
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                    }}
+                    onPointerMove={(event) => {
+                      const attempt = unavailableDragAttempt.current;
+                      if (!attempt || attempt.pointerId !== event.pointerId || Math.hypot(event.clientX - attempt.x, event.clientY - attempt.y) < 6) return;
+                      unavailableDragAttempt.current = null;
+                      operationToast.error({
+                        key: `graduation-course-unavailable-${attempt.course.courseId}`,
+                        title: "Course unavailable",
+                        description: `${attempt.course.code} has no published offering for this student's major in the next three academic terms.`,
+                      });
+                    }}
+                    onPointerUp={(event) => {
+                      if (unavailableDragAttempt.current?.pointerId === event.pointerId) unavailableDragAttempt.current = null;
+                    }}
+                    onPointerCancel={() => { unavailableDragAttempt.current = null; }}
                     onDragStart={(event) => {
                       setDraggingId(course.courseId);
                       event.dataTransfer.setData("text/plain", course.courseId);

@@ -1,11 +1,20 @@
-.advisor-student-overview-grid { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 12px; }
-.advisor-student-overview-grid > .coordinator-student-grid-panel { grid-area: auto; }
+.advisor-student-information > .coordinator-student-info-panel { grid-area: 1 / 1 / 3 / 2; }
+.advisor-student-information > .advisor-student-bachelor-panel { grid-area: 1 / 2; }
+.advisor-student-information > .advisor-student-pages-panel { grid-area: 2 / 2; }
+.advisor-student-pages-panel { --student-line: var(--ui-line); --student-text: var(--ui-text); --student-accent: var(--ui-accent); }
+.advisor-student-pages-panel .coordinator-student-page-links { display: grid; gap: 10px; }
+.advisor-student-pages-panel .coordinator-student-page-links a { min-height: 46px; padding: 8px; gap: 12px; border-radius: 10px; }
+.advisor-student-pages-panel .coordinator-student-page-links a:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.advisor-student-pages-panel .coordinator-student-page-icon { color: var(--ui-accent); font-size: 1.1rem; font-weight: 700; }
+.advisor-student-pages-panel .student-home-action-arrow { margin-left: auto; color: var(--ui-muted); }
 /* Keep the Advisor's extra-hours tools below the scheduling panels. */
 .coordinator-student-details-body .advising-student-detail-content:has(> .advising-draft-followup:not(.preferences-only)) { display: block; flex: none; }
 .coordinator-student-details-body .advising-student-detail-content:has(> .advising-draft-followup:not(.preferences-only)) > .advising-draft-workspace { flex: none; grid-template-rows: auto; }
 .coordinator-student-details-body .advising-student-detail-content > .advising-draft-followup:not(.preferences-only) { margin-top: 12px; }
 @media (max-width: 980px) {
-  .advisor-student-overview-grid { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; }
+  .advisor-student-information > .coordinator-student-info-panel,
+  .advisor-student-information > .advisor-student-bachelor-panel,
+  .advisor-student-information > .advisor-student-pages-panel { grid-area: auto; }
 }
 @media (max-width: 520px) {
   :root .advisor-student-bachelor-panel > .coordinator-student-details-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }

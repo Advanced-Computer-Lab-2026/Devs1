@@ -368,7 +368,7 @@
 
   .admin-home-page:not(.advisor-home-page) .dashboard-shell {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(420px, 1fr);
     grid-template-areas: "center center" "greeting calendar";
     overflow: auto;
   }
