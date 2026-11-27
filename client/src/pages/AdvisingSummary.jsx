@@ -123,7 +123,7 @@ export default function AdvisingSummary({ studentId, refreshKey, showHeading = t
             <p className="detail-label">Blocking step</p>
             {summary.workflow.blockingStep ? <>
               <span className="waiting-on">Waiting on {WAITING_ON_LABELS[summary.workflow.waitingOn] || "—"}</span>
-              <p className="detail-sub">{summary.workflow.blockingStep}</p>
+              <p className="detail-sub advising-summary-blocking-step">{summary.workflow.blockingStep}</p>
             </> : <p className="cell-muted">Nothing blocking</p>}
           </div> : null}
           {showBachelor ? <div>

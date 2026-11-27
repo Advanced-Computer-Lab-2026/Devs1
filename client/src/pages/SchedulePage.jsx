@@ -41,14 +41,14 @@ const SCHEDULE_TYPE_LABELS = {
   ADVISING: "Advising Schedule",
 };
 
-function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
+function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, backState, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
   return (
     <main className="student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace">
       <div className="advisor-plans-board">
         <section className="advisor-plan-block schedule-workspace-panel" aria-labelledby="schedule-page-heading">
           <header className="advisor-plan-block-heading">
             <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
-              <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>{backLabel}</Link>
+              <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>{backLabel}</Link>
             </div></div>
             <div className="schedule-page-heading">
               <h1 id="schedule-page-heading">{title}</h1>
@@ -203,6 +203,8 @@ function ScheduleView() {
   // Determine the back-navigation destination based on the viewer's role.
   const fromPendingWork = isCoordinator && typeof location.state?.pendingWorkSearch === "string";
   const fromStudentDetails = typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/students/");
+  const directorySearch = typeof location.state?.from === "string" && location.state.from.startsWith("?") ? location.state.from : "";
+  const backState = fromStudentDetails ? location.state : undefined;
   const backTo = fromStudentDetails
     ? location.state.returnTo
     : fromPendingWork
@@ -212,7 +214,7 @@ function ScheduleView() {
     : isAdvisor
       ? "/advising/students"
       : isCoordinator
-        ? "/coordinator/students"
+        ? `/coordinator/students${directorySearch}`
         : isAdministrator
           ? "/admin/students"
           : "/home";
@@ -331,6 +333,7 @@ function ScheduleView() {
         details={<p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
         backTo={backTo}
         backLabel={backLabel}
+        backState={backState}
       >
         <div className={`schedule-page-grid${showProcessing ? " has-controls" : ""}`}>
           <section className="schedule-timetable-panel" aria-label="Weekly schedule" aria-busy="true">
@@ -353,6 +356,7 @@ function ScheduleView() {
         title="Unable to load your schedule"
         backTo={backTo}
         backLabel={backLabel}
+        backState={backState}
       >
         <div className="admin-panel error-panel">
           <p className="error-message" role="alert">{message}</p>
@@ -368,6 +372,7 @@ function ScheduleView() {
         title="Schedule not available"
         backTo={backTo}
         backLabel={backLabel}
+        backState={backState}
       >
         <div className="admin-panel">
           <p className="admin-hint">{schedule?.message || "No schedule information available."}</p>
@@ -440,6 +445,7 @@ function ScheduleView() {
       }
       backTo={backTo}
       backLabel={backLabel}
+      backState={backState}
       actions={
         canResumeDraft || canExport ? (
           <div className="schedule-export-actions">

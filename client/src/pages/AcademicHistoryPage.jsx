@@ -416,6 +416,7 @@ export default function AcademicHistoryPage() {
         <AdvisingDirectoryLayout
           title="Academic History"
           backTo={isStudent ? "/home" : coordinatorReturnTo}
+          backState={isCoordinator ? location.state : undefined}
           backLabel={isStudent ? "Home" : "Back"}
           busy={loading}
           headerStudentCount={!isCoordinator && student ? `${student.fullName} · ${student.studentId}` : undefined}
