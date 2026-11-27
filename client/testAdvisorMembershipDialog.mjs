@@ -11,7 +11,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.setDefaultTimeout(8000);
   const errors = [], mutations = [];
-  let lookupCount = 0, rejectRemove = true;
+  let lookupCount = 0, rejectRemove = true, isMember = false;
   page.on('pageerror', error => errors.push(error.message));
   const advisor = { id: 'advisor1', fullName: 'Dr. Noha Hamid', email: 'noha.hamid@guc.edu.eg' };
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
@@ -29,8 +29,9 @@ try {
     }
     if (url.pathname === '/api/coordinator/advisors') {
       mutations.push({ method: request.method(), body: request.postDataJSON() });
-      if (request.method() === 'DELETE' && rejectRemove) { status = 409; json = { message: 'Advisor still has assigned students.' }; }
-      else json = { advisor };
+      if (request.method() === 'POST' && isMember) { status = 409; json = { message: 'The advisor is already in the advising system.' }; }
+      else if (request.method() === 'DELETE' && rejectRemove) { status = 409; json = { message: 'Advisor still has assigned students.' }; }
+      else { isMember = request.method() === 'POST'; json = { advisor }; }
     }
     return route.fulfill({ status, headers, json });
   });
@@ -66,6 +67,10 @@ try {
   await dialog.getByText(advisor.fullName, { exact: true }).waitFor();
   await dialog.getByRole('button', { name: 'Add advisor', exact: true }).click();
   await dialog.getByRole('status').filter({ hasText: 'was added to' }).waitFor();
+  await dialog.getByRole('button', { name: 'Add advisor', exact: true }).click();
+  await dialog.getByRole('alert').filter({ hasText: 'The advisor is already in the advising system.' }).waitFor();
+  assert.equal(await dialog.getByRole('status').filter({ hasText: 'was added to' }).count(), 0);
+  assert(await dialog.getByText(advisor.fullName, { exact: true }).isVisible());
   await dialog.getByRole('button', { name: 'Remove advisor', exact: true }).click();
   await dialog.getByRole('alert').filter({ hasText: 'Advisor still has assigned students.' }).waitFor();
   assert(await dialog.getByText(advisor.fullName, { exact: true }).isVisible());
@@ -73,7 +78,7 @@ try {
   await dialog.getByRole('button', { name: 'Remove advisor', exact: true }).click();
   await dialog.getByRole('status').filter({ hasText: 'was removed from' }).waitFor();
   assert.equal(await dialog.getByRole('button', { name: 'Add advisor', exact: true }).count(), 0);
-  assert.deepEqual(mutations.map(item => item.method), ['POST', 'DELETE', 'DELETE']);
+  assert.deepEqual(mutations.map(item => item.method), ['POST', 'POST', 'DELETE', 'DELETE']);
   assert(mutations.every(item => item.body.email === advisor.email));
   await dialog.getByRole('button', { name: 'Look up', exact: true }).click();
   await dialog.getByText(advisor.fullName, { exact: true }).waitFor();
@@ -83,7 +88,16 @@ try {
     const bounds = await dialog.boundingBox();
     assert(bounds.x >= 0 && bounds.x + bounds.width <= width);
     assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await dialog.getByRole('button', { name: 'Add advisor', exact: true }).click();
+    await dialog.getByRole('status').filter({ hasText: 'was added to' }).waitFor();
+    await dialog.getByRole('button', { name: 'Add advisor', exact: true }).click();
+    await dialog.getByRole('alert').filter({ hasText: 'The advisor is already in the advising system.' }).waitFor();
+    assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
     await page.screenshot({ path: `../docs/screenshots/advisor-membership/${width}.png`, animations: 'disabled' });
+    await dialog.getByRole('button', { name: 'Remove advisor', exact: true }).click();
+    await dialog.getByRole('status').filter({ hasText: 'was removed from' }).waitFor();
+    await dialog.getByRole('button', { name: 'Look up', exact: true }).click();
+    await dialog.getByText(advisor.fullName, { exact: true }).waitFor();
   }
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
@@ -96,7 +110,7 @@ try {
   await page.getByRole('button', { name: 'Open filters', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Advisors', exact: true }).count(), 0);
   assert.deepEqual(errors, []);
-  console.log('PASS: Coordinator-only Advisors button, email validation, lookup, add/remove and error recovery, keyboard/backdrop dismissal, focus restoration, desktop/mobile layout; mocked APIs only.');
+  console.log('PASS: Coordinator-only Advisors button, email validation, lookup, add/remove, duplicate-add message and error recovery, keyboard/backdrop dismissal, focus restoration, desktop/mobile layout; mocked APIs only.');
 } finally {
   await browser?.close();
   await server.close();

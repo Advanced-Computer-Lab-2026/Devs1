@@ -389,6 +389,9 @@ const updateAdvisorMembership = async (email, action, actorId) => {
   let advisor = await Advisor.findOne({ user: user._id });
   let membershipChanged = false;
   if (action === "add") {
+    if (advisor?.advisingSystemStatus === "ACTIVE") {
+      throw assignmentError(409, "The advisor is already in the advising system.");
+    }
     if (advisor) {
       membershipChanged = advisor.advisingSystemStatus !== "ACTIVE";
       advisor.advisingSystemStatus = "ACTIVE";
