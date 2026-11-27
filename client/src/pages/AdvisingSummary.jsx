@@ -26,18 +26,18 @@ export function CreditHourAllowance({ allowance, showProbationExplanation = true
 
 // Requirement 59: all semester 1-6 and English courses, with up to two failed
 // semester 1-6 courses tolerated.
-export function BachelorEligibility({ bachelorProject, showDetails = true }) {
+export function BachelorEligibility({ bachelorProject, showDetails = true, title }) {
   if (bachelorProject.status === "DONE") {
     return (
       <>
-        <span className="status-badge bachelor-eligible">Done</span>
+        <span className="status-badge bachelor-eligible" title={title}>Done</span>
         {showDetails ? <p className="detail-sub">Completed in semester 8.</p> : null}
       </>
     );
   }
   return (
     <>
-      <span className={`status-badge ${bachelorProject.eligible ? "bachelor-eligible" : "bachelor-ineligible"}`}>
+      <span className={`status-badge ${bachelorProject.eligible ? "bachelor-eligible" : "bachelor-ineligible"}`} title={title}>
         {bachelorProject.eligible ? "Eligible" : "Not eligible"}
       </span>
       {showDetails && bachelorProject.eligible && bachelorProject.failedCourses.length ? (
@@ -56,7 +56,7 @@ export function BachelorEligibility({ bachelorProject, showDetails = true }) {
 
 // Requirement 59: read-only summary for Coordinators and Administrators in the
 // student directory. The status is derived by the server, never selected here.
-export default function AdvisingSummary({ studentId, refreshKey, showHeading = true, showHistory = true, showBachelor = true, showStatus = true, showBlockingStep = false, showProbationExplanation = true, compact = false }) {
+export default function AdvisingSummary({ studentId, refreshKey, showHeading = true, showHistory = true, showBachelor = true, showStatus = true, showBlockingStep = false, showProbationExplanation = true, compact = false, renderContent }) {
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
 
@@ -75,14 +75,29 @@ export default function AdvisingSummary({ studentId, refreshKey, showHeading = t
   const summary = current?.data;
   const Container = showHeading ? "section" : "div";
 
-  return (
+  const bachelorField = <div>
+    <p className="detail-label">Bachelor project</p>
+    {!current ? <p className="detail-value"><SkeletonLine width="60%" /></p>
+      : summary ? <BachelorEligibility bachelorProject={summary.bachelorProject} showDetails={!compact} />
+        : <p className="cell-muted">Unavailable</p>}
+  </div>;
+  const blockingStepField = <div>
+    <p className="detail-label">Blocking step</p>
+    {!current ? <p className="detail-value"><SkeletonLine width="60%" /></p>
+      : !summary ? <p className="cell-muted">Unavailable</p>
+        : summary.workflow.blockingStep ? <>
+          <span className="waiting-on">Waiting on {WAITING_ON_LABELS[summary.workflow.waitingOn] || "—"}</span>
+          <p className="detail-sub advising-summary-blocking-step">{summary.workflow.blockingStep}</p>
+        </> : <p className="cell-muted">Nothing blocking</p>}
+  </div>;
+  const fields = (blockingStepReplacement) => (
     <Container className="advising-summary" aria-labelledby={showHeading ? "advising-summary-heading" : undefined}>
       {showHeading ? <h3 className="panel-title" id="advising-summary-heading">Advising summary</h3> : null}
       {!current ? <ContentSkeleton variant="advising-summary" label="Loading advising summary...">
         <div className={`advising-summary-grid${compact ? " advising-summary-compact" : ""}`}>
           {["Advising reasons", "Credit-hour allowance", ...(showStatus ? ["Schedule status"] : []),
-            ...(showBlockingStep ? ["Blocking step"] : []), ...(showBachelor ? ["Bachelor project"] : [])].map(label => (
-            <div key={label}><p className="detail-label">{label}</p><p className="detail-value"><SkeletonLine width="60%" /></p>
+            ...(showBlockingStep ? ["Blocking step"] : []), ...(showBachelor && !renderContent ? ["Bachelor project"] : [])].map(label => (
+            label === "Blocking step" && blockingStepReplacement !== undefined ? <div key={label} style={{ display: "contents" }}>{blockingStepReplacement}</div> : <div key={label}><p className="detail-label">{label}</p><p className="detail-value"><SkeletonLine width="60%" /></p>
               {label === "Credit-hour allowance" && <p className="detail-sub"><SkeletonLine width="75%" /></p>}
             </div>
           ))}
@@ -119,21 +134,13 @@ export default function AdvisingSummary({ studentId, refreshKey, showHeading = t
             <span className={compact ? "advising-summary-status-text" : `status-badge workflow-${summary.workflow.status.toLowerCase()}`}>{summary.workflow.label}</span>
             <p className="detail-sub">{summary.workflow.blockingStep || "Nothing blocking"}</p>
           </div> : null}
-          {showBlockingStep ? <div>
-            <p className="detail-label">Blocking step</p>
-            {summary.workflow.blockingStep ? <>
-              <span className="waiting-on">Waiting on {WAITING_ON_LABELS[summary.workflow.waitingOn] || "—"}</span>
-              <p className="detail-sub advising-summary-blocking-step">{summary.workflow.blockingStep}</p>
-            </> : <p className="cell-muted">Nothing blocking</p>}
-          </div> : null}
-          {showBachelor ? <div>
-            <p className="detail-label">Bachelor project</p>
-            <BachelorEligibility bachelorProject={summary.bachelorProject} showDetails={!compact} />
-          </div> : null}
+          {showBlockingStep ? blockingStepReplacement === undefined ? blockingStepField : blockingStepReplacement : null}
+          {showBachelor && !renderContent ? bachelorField : null}
         </div>
       ) : null}
       {/* Requirement 123: shown with the selected student's advising details. */}
       {showHistory ? <StudentScheduleHistory studentId={studentId} /> : null}
     </Container>
   );
+  return renderContent ? renderContent({ fields, bachelorField, blockingStepField }) : fields();
 }

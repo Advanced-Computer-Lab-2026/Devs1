@@ -266,13 +266,13 @@ input {
   font: 700 13px "Avenir Next", "Trebuchet MS", sans-serif;
   letter-spacing: 0.7px;
   text-transform: uppercase;
-  box-shadow: 0 8px 20px rgba(82, 110, 212, 0.22);
+  box-shadow: none;
   transition: transform 180ms ease, background 180ms ease;
 }
 
 .primary-button:hover {
   transform: translateY(-2px);
-  background: #405dbd;
+  background: color-mix(in srgb, var(--ui-accent) 88%, #000);
 }
 
 .primary-button:disabled {
@@ -948,7 +948,7 @@ input {
 }
 
 .admin-nav-button:hover {
-  background: #405dbd;
+  background: color-mix(in srgb, var(--ui-accent) 88%, #000);
   transform: translateY(-1px);
 }
 
@@ -988,7 +988,7 @@ input {
 }
 
 .secondary-button:hover {
-  background: #e2e8f5;
+  background: var(--ui-panel-raised);
 }
 
 .loading-state,

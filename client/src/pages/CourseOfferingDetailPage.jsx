@@ -371,7 +371,7 @@ function OfferingDetailLayout({ title, description, actions, sidebar, children, 
             <header className="advisor-plan-block-heading offering-detail-heading">
               <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
-                  <HistoryBackLink to="/admin/course-offerings" className="page-back-button"><span aria-hidden="true">←</span>Back</HistoryBackLink>
+                  <HistoryBackLink to="/admin/course-offerings" preferHistory className="page-back-button"><span aria-hidden="true">←</span>Back</HistoryBackLink>
                 </div>
               </div>
               <div className="offering-detail-heading-title">

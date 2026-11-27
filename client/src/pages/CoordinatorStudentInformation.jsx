@@ -5,6 +5,7 @@ import { assignAdvisorToStudent, getCoordinatorStudent } from "../api/coordinato
 import AdvisingSummary from "./AdvisingSummary";
 import { Link } from "react-router-dom";
 import StudentProfileFields from "./StudentProfileFields";
+import { formatDateTime } from "./advisingFormat";
 import StudentScheduleHistory from "./StudentScheduleHistory";
 import SwapGroupPicker from "./SwapGroupPicker";
 import "./swapWorkspace.css";
@@ -29,7 +30,7 @@ function StudentPageIcon({ path, className }) {
   return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
 }
 
-export default function CoordinatorStudentInformation({ studentId, refreshKey, onAdvisorChanged, profileStudent, bachelorPanel, bachelorStatus, mandatoryPanel, pendingPanel, backTo, backState, navigation, headerAction }) {
+export default function CoordinatorStudentInformation({ studentId, refreshKey, onAdvisorChanged, profileStudent, bachelorPanel, bachelorStatus, mandatoryPanel, pendingPanel, backTo, backState, /* navigation */ }) {
   const [detailView, setDetailView] = useState("history");
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
@@ -86,30 +87,39 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
     <main className="advisor-plans-workspace advisor-directory-page coordinator-student-details-page coordinator-student-board-page">
       <h1 className="visually-hidden">Student details</h1>
       <div className="advisor-plans-board">
+        {/* Temporarily hidden; restore this navbar and the navigation prop above when needed.
         <div className="student-details-navigation">{navigation}</div>
+        */}
         <div className="coordinator-student-four-grid coordinator-student-information">
-          <CoordinatorStudentDetailsPanel title="Student info" id="coordinator-student-info-heading" className="coordinator-student-info-panel"
-            leading={<Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>Back</Link>}>
+          <CoordinatorStudentDetailsPanel title={<span className="coordinator-student-identity-heading">
+            <span>{profileStudent?.fullName || student?.fullName || <SkeletonLine width="180px" />}</span>
+            <small className="coordinator-student-heading-id">{profileStudent?.studentId || student?.studentId || studentId}</small>
+          </span>} id="coordinator-student-info-heading" className="coordinator-student-info-panel"
+            leading={<Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>Back</Link>}
+            headingAccessory={<span className="coordinator-student-last-updated">
+              Last updated {profileStudent ? <time dateTime={profileStudent.lastUpdatedAt || undefined}>{formatDateTime(profileStudent.lastUpdatedAt)}</time> : <SkeletonLine width="120px" />}
+            </span>}>
             <section className="advising-student-profile" aria-label="Student profile" aria-busy={!profileStudent || !current}>
               {(!profileStudent || !current) && <span className="skeleton-status" role="status">Loading student information…</span>}
-              <StudentProfileFields student={profileStudent} accountInformation={student} loadingAccount={!current} />
+              <AdvisingSummary studentId={studentId} refreshKey={refreshKey} showHeading={false} showHistory={false} showStatus={false} showBlockingStep showProbationExplanation={false} compact
+                renderContent={({ fields, bachelorField, blockingStepField }) => <StudentProfileFields student={profileStudent} accountInformation={student} loadingAccount={!current} semesterBeforeMajor showIdentity={false} studentTypeField={blockingStepField}
+                  lastUpdateField={bachelorField} advisorField={<div>
+                  <p className="detail-label">Schedule status</p>
+                  {profileStudent ? <span className={`status-badge workflow-${profileStudent.workflow.status.toLowerCase()}`}>{profileStudent.workflow.label}</span>
+                    : <SkeletonLine width="90px" className="status-badge" />}
+                  </div>}>
+                  {({ advisor, studentType }) => <>
+                    {studentType}
+                    <div className="coordinator-student-advising-fields">{fields(advisor)}</div>
+                  </>}
+                </StudentProfileFields>} />
             </section>
             {current?.error ? <div role="alert">
               <p className="coordinator-student-feedback feedback-error">{current.error}</p>
               <button className="secondary-button" type="button" onClick={() => setRetry((value) => value + 1)}>Retry student information</button>
             </div> : null}
-          <section className="coordinator-student-advising-summary" aria-labelledby="coordinator-student-summary-heading">
-            <header className="coordinator-student-summary-heading">
-              <h3 id="coordinator-student-summary-heading">Advising summary</h3>
-              <div className="coordinator-schedule-heading-status">
-                <span className="coordinator-schedule-status-label">Schedule status</span>
-                {profileStudent ? <span className={`status-badge workflow-${profileStudent.workflow.status.toLowerCase()}`}>{profileStudent.workflow.label}</span>
-                  : <SkeletonLine width="90px" className="status-badge" />}
-              </div>
-            </header>
-            <AdvisingSummary studentId={studentId} refreshKey={refreshKey} showHeading={false} showHistory={false} showStatus={false} showBlockingStep showProbationExplanation={false} compact />
             <section className="coordinator-student-advisor-assignment" aria-labelledby="coordinator-student-advisor-heading">
-              <h4 className="panel-title" id="coordinator-student-advisor-heading">Advisor assignment</h4>
+              <h3 className="panel-title" id="coordinator-student-advisor-heading">Advisor assignment</h3>
               {student ? <p className="detail-sub">Current advisor: {student.advisor ? <><strong>{student.advisor.fullName}</strong> · {student.advisor.email}</> : "Not assigned"}</p>
                 : !current ? <p className="detail-sub"><SkeletonLine width="220px" /></p> : null}
               <form onSubmit={saveAdvisor} className="coordinator-student-advisor-form" noValidate>
@@ -126,20 +136,18 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
               </form>
               {feedback ? <p className={`coordinator-student-feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.message}</p> : null}
             </section>
-          </section>
           </CoordinatorStudentDetailsPanel>
           <StudentScheduleHistory studentId={studentId} showHeading={false} compact renderPanel={(content, exportAction) => (
             <CoordinatorStudentDetailsPanel title={DETAIL_VIEWS.find(option => option.value === detailView).label} id="coordinator-student-history-heading"
               className={`coordinator-student-history-panel coordinator-student-switchable-panel${detailView === "bachelor" ? " coordinator-student-bachelor-panel" : ""}`}
-              trailing={headerAction} headingAccessory={<div className="coordinator-detail-selector">
+              headingAccessory={detailView === "history" ? exportAction : detailView === "bachelor" ? bachelorStatus : null}
+              trailing={<div className="coordinator-detail-selector">
                 <SwapGroupPicker options={DETAIL_VIEWS} value={detailView} onChange={setDetailView} label="Student detail view" listLabel="Student detail views" />
               </div>}>
               <div className="coordinator-detail-view" hidden={detailView !== "history"}>
-                <div className="coordinator-detail-history-export">{exportAction}</div>
                 {content}
               </div>
               <div className="coordinator-detail-view coordinator-detail-bachelor" hidden={detailView !== "bachelor"}>
-                <div className="coordinator-detail-bachelor-status">{bachelorStatus}</div>
                 {bachelorPanel}
               </div>
               <div className="coordinator-detail-view coordinator-detail-records" role="region" aria-label="Mandatory course candidate records" tabIndex={0} hidden={detailView !== "mandatory"}>{mandatoryPanel}</div>
