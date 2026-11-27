@@ -19,6 +19,21 @@
   grid-template-rows: auto;
 }
 
+/* Keep the advisor's controls visible while the history scrolls inside the card. */
+.academic-history-advisor .advisor-plans-workspace {
+  height: 100dvh;
+  min-height: 0;
+}
+
+.academic-history-advisor .advisor-plans-board {
+  height: 100%;
+  min-height: 0;
+}
+
+.academic-history-advisor .coordinator-plan-list-layout {
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .academic-history-student .academic-history-content {
   padding: 2px 4px 10px;
   overflow: visible;

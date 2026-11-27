@@ -9,6 +9,7 @@ import {
   getSlotChangeErrorMessage,
 } from "../api/slotChangeApi";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
+import { useAuth } from "../context/useAuth";
 import { SkeletonLine } from "../components/ContentSkeleton";
 import { getStudentSchedule } from "../api/scheduleApi";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
@@ -28,6 +29,7 @@ const formatSlot = (slot) => {
 };
 
 export default function MySlotChangeRequestsPage() {
+  const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -123,6 +125,7 @@ export default function MySlotChangeRequestsPage() {
   return (
     <div className="directory-body-scroll my-slot-change-directory">
     <AdvisingDirectoryLayout title="My slot-change requests" backTo="/home" backLabel="Home"
+      preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}
       busy={loading || !scheduleState} headerStudentCount={loading ? "Loading..." : `${requests.length} request${requests.length === 1 ? "" : "s"}`}>
       <div className="my-slot-change-content">
       <p className="admin-hint my-slot-change-description">Track each request, its status, and the Advisor or Coordinator response, including any approved replacement slot.</p>

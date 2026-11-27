@@ -217,6 +217,10 @@ const validateCourseCsv = (csvText) => {
       lineNumber: row.lineNumber,
       course: value,
       prerequisiteCodes,
+      // courseSchema fills a blank season cell with the new-course default, so
+      // remember whether the row actually supplied seasons. An existing course
+      // keeps its stored seasons when the cell is blank (see importCoursesFromCsv).
+      seasonsProvided: draft.offeringSeasons !== undefined,
     });
   });
 
@@ -391,12 +395,17 @@ const importCoursesFromCsv = async (csvText, options = {}) => {
   const planned = report.validRows.map((row) => {
     const code = normalizeCode(row.course.code);
     const codeKey = courseCodeKey(code);
+    const isNew = !existingCodes.has(codeKey);
+    const fields = toFields(row.course, row.prerequisiteIds || []);
+    // A blank or absent season cell must not silently reset an existing
+    // course's stored seasons (e.g. drop SUMMER) to the new-course default.
+    if (!isNew && row.seasonsProvided === false) delete fields.offeringSeasons;
     return {
       lineNumber: row.lineNumber,
       code,
       codeKey,
-      isNew: !existingCodes.has(codeKey),
-      fields: toFields(row.course, row.prerequisiteIds || []),
+      isNew,
+      fields,
       preAssignedId: idsByCode.get(codeKey),
     };
   });

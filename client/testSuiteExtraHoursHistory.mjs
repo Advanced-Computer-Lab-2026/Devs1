@@ -126,6 +126,7 @@ try {
   browser = await chromium.launch({ channel: process.env.EXTRA_HOURS_HISTORY_BROWSER_CHANNEL || "msedge", headless: true });
 
   const studentContext = await browser.newContext({ acceptDownloads: true });
+  await studentContext.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
   await studentContext.addInitScript(() => {
     localStorage.setItem("gucToken", "student-test-token");
     localStorage.setItem("gucUser", JSON.stringify({ id: "student-user", role: "STUDENT", fullName: "History Owner", email: "owner@student.guc.edu.eg", studentType: "ADVISING" }));
@@ -206,22 +207,22 @@ try {
     await studentPage.getByText("This confirms that an amount was added to the related installment. It is not a paid receipt.", { exact: true }).waitFor();
     assert.equal(await studentPage.getByText("Paid", { exact: true }).count(), 0);
     await studentPage.setViewportSize({ width: 390, height: 844 });
-    const header = studentPage.getByRole("heading", { name: "Extra-hours settlement document", exact: true });
+    const header = studentPage.getByRole("heading", { name: "Extra-hours settlement document.", exact: true });
     await header.waitFor();
-    assert.equal(await studentPage.locator(".home-shell").count(), 0);
+    assert.equal(await studentPage.locator(".home-shell").count(), 1);
     assert(await studentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await studentPage.emulateMedia({ media: "print" });
-    assert.equal(await header.isVisible(), false);
+    assert.equal(await header.isVisible(), true, "Preserve the latest main receipt frame in print");
     assert.equal(await studentPage.getByRole("heading", { name: "Deferred-Payment Confirmation" }).isVisible(), true);
     await studentPage.emulateMedia({ media: "screen" });
   });
 
-  await check("Stripe checkout uses the student workspace and preserves retry and Back", async () => {
+  await check("Stripe checkout preserves the latest page frame, retry and Back", async () => {
     await studentPage.goto(`${webUrl}/my/extra-hours-payment/${ids.pending}`);
-    await studentPage.getByRole("heading", { name: "Extra-hours payment", exact: true }).waitFor();
+    await studentPage.getByRole("heading", { name: "Extra-hours payment.", exact: true }).waitFor();
     await studentPage.getByText("Fixture checkout unavailable").waitFor();
     await studentPage.getByText("CSEN 501", { exact: true }).waitFor();
-    assert.equal(await studentPage.locator(".home-shell").count(), 0);
+    assert.equal(await studentPage.locator(".home-shell").count(), 1);
     await studentPage.getByRole("button", { name: "Try Stripe checkout again" }).click();
     await studentPage.getByText("Fixture checkout unavailable").waitFor();
     await studentPage.getByRole("link", { name: "Back", exact: true }).click();
@@ -229,6 +230,7 @@ try {
   });
 
   const advisorContext = await browser.newContext();
+  await advisorContext.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
   await advisorContext.addInitScript(() => {
     localStorage.setItem("gucToken", "advisor-test-token");
     localStorage.setItem("gucUser", JSON.stringify({ id: "advisor-user", role: "ADVISOR", fullName: "Test Advisor", email: "advisor@guc.edu.eg" }));
@@ -259,6 +261,29 @@ try {
   const advisorErrors = [];
   advisorPage.on("pageerror", (error) => advisorErrors.push(error.message));
 
+  const historySkin = el => {
+    const styles = getComputedStyle(el);
+    return { padding: styles.padding, radius: styles.borderRadius, background: styles.backgroundColor, font: styles.font };
+  };
+  const advisorSkins = new Map();
+  await check("Advisor history matches the directory layout with internal scrolling on desktop and mobile", async () => {
+    for (const width of [1440, 390, 320]) {
+      await advisorPage.setViewportSize({ width, height: 800 });
+      await advisorPage.goto(`${webUrl}/advising/students/${studentId}/extra-hours-requests/history`);
+      await advisorPage.getByRole("button", { name: "Withdraw request" }).waitFor();
+      assert.equal(await advisorPage.locator(".directory-body-scroll .advisor-plans-workspace").count(), 1);
+      assert.equal(await advisorPage.getByRole("link", { name: "Back", exact: true }).getAttribute("href"), `/advising/students/${studentId}`);
+      const heading = advisorPage.getByRole("heading", { name: "Extra-hours request history", exact: true });
+      const before = await heading.boundingBox();
+      const body = advisorPage.locator(".advisor-plan-block-body.coordinator-plan-list");
+      await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      assert(await body.evaluate(el => el.scrollTop > 0));
+      assert.deepEqual(await heading.boundingBox(), before);
+      assert(await advisorPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1));
+      advisorSkins.set(width, await advisorPage.locator(".extra-hours-history-card").first().evaluate(historySkin));
+    }
+  });
+
   await check("requesting Advisor can withdraw pending request and sees the saved withdrawn state", async () => {
     await advisorPage.goto(`${webUrl}/advising/students/${studentId}/extra-hours-requests/history`);
     await advisorPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
@@ -279,6 +304,7 @@ try {
   });
 
   const coordinatorContext = await browser.newContext();
+  await coordinatorContext.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
   let historyGate;
   await coordinatorContext.addInitScript(() => {
     localStorage.setItem("gucToken", "coordinator-test-token");
@@ -325,6 +351,7 @@ try {
         assert.equal(await coordinatorPage.locator(".advisor-plans-workspace").count(), 1);
         assert.equal(await coordinatorPage.getByRole("link", { name: "Back", exact: true }).getAttribute("href"), `/advising/students/${studentId}`);
         assert.equal(await coordinatorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);
+        assert.deepEqual(await card.evaluate(historySkin), advisorSkins.get(width), "Advisor and Coordinator history cards share the same styling");
       } finally { release(); }
     }
   });

@@ -37,6 +37,10 @@
 .advisor-directory-page .coordinator-student-directory-row:is(:hover, :focus-within) > td {
   background-color: var(--ui-accent-soft);
 }
+.advisor-directory-page .coordinator-student-directory-row:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
 .advisor-directory-page .coordinator-student-directory-table .coordinator-student-name {
   display: inline-block;
   max-width: 100%;

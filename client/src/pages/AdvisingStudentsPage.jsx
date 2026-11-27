@@ -217,11 +217,6 @@ function AdvisingStudentsDirectory() {
         </select>
       </label>
 
-      <div className="coordinator-filter-actions">
-        <button className="secondary-button action-text-button" type="button" onClick={clearFilters} disabled={!hasFilters}>
-          Clear filters
-        </button>
-      </div>
     </>
   );
 
@@ -321,8 +316,8 @@ function AdvisingStudentsDirectory() {
     </table>
   );
 
-  const summaryToggle = isCoordinator && summaryTiles ? (
-    <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={summaryOpen}
+  const summaryToggle = (isCoordinator || user?.role === "ADVISOR") && summaryTiles ? (
+    <button className={`coordinator-directory-summary-toggle${user?.role === "ADVISOR" ? " advisor-students-summary-toggle" : ""}`} type="button" aria-expanded={summaryOpen}
       aria-controls="coordinator-directory-summary" onClick={() => setSummaryOpen((open) => !open)}>
       Summary
       <svg className="coordinator-summary-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -333,7 +328,7 @@ function AdvisingStudentsDirectory() {
   ) : null;
 
   const headerSummary = summaryToggle ? (
-    <div className="coordinator-directory-summary-cards" id="coordinator-directory-summary" aria-hidden={!summaryOpen}>
+    <div className="coordinator-directory-summary-cards" id="coordinator-directory-summary" aria-hidden={!summaryOpen} inert={!summaryOpen}>
       <div className="coordinator-directory-summary-clip">
         <div className="coordinator-directory-summary-content">{summaryTiles}</div>
       </div>
@@ -349,7 +344,7 @@ function AdvisingStudentsDirectory() {
           placeholder="Student ID (e.g. 61-10004), full name or GUC email"
         /></TableSearch>} busy={loading} headerLeading={summaryToggle} headerSummary={headerSummary}
       headerStudentCount={isCoordinator ? studentCount : null}>
-      {!isCoordinator && summaryTiles && (
+      {!summaryToggle && summaryTiles && (
         <details className="advisor-directory-summary" open>
           <summary>Summary</summary>
           {summaryTiles}

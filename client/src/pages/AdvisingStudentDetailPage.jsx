@@ -13,12 +13,13 @@ import StudentPendingRequests from "./StudentPendingRequests";
 import { mandatoryTermAvailability } from "./mandatoryCourseFormat";
 import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
-import BachelorProjectPanel, { BachelorProjectStatus } from "./BachelorProjectPanel";
+import BachelorProjectPanel from "./BachelorProjectPanel";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import CoordinatorStudentDetailsShell from "./CoordinatorStudentDetailsShell";
 import CoordinatorStudentInformation from "./CoordinatorStudentInformation";
 import AdvisorStudentInformation from "./AdvisorStudentInformation";
+import AdvisorBachelorReasons from "./AdvisorBachelorReasons";
 import StudentProfileFields from "./StudentProfileFields";
 import { formatDateTime, seasonLabel, WAITING_ON_LABELS } from "./advisingFormat";
 import "./advisingStudentDetail.css";
@@ -180,6 +181,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   const isAdvisor = user?.role === "ADVISOR";
   const [studentNavExpanded, setStudentNavExpanded] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [extraHoursOpen, setExtraHoursOpen] = useState(location.hash === "#extra-hours-request-heading");
   const [details, setDetails] = useState(null);
   // Requirement 73: sibling mutations refresh course totals even when the
   // separate student-details read fails after a committed change.
@@ -361,7 +363,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     setDetails((current) => current?.student?.studentId === studentId ? response.data : current);
   };
 
-  const studentNavigation = student || (isCoordinator && view === "main" && loading) ? (
+  const studentNavigation = student || (view === "other" && loading) ? (
         <nav id="advising-student-pages" className={`advising-student-detail-nav${studentNavExpanded ? " is-expanded" : ""}`} aria-label="Student pages">
           <button className="advising-student-nav-toggle" type="button"
             aria-label={studentNavExpanded ? "Collapse navigation" : "Expand navigation"}
@@ -400,14 +402,14 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
         </nav>
       ) : null;
 
-  const draftAction = (isCoordinator || isAdvisor) && view === "main" && (student || (isCoordinator && loading)) ? (
+  const draftAction = (isCoordinator || isAdvisor) && view === "main" && (student || loading) ? (
     <Link className="page-back-button coordinator-student-draft-link"
       to={`/${isCoordinator ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}/draft-schedule`} state={location.state}>
       Manage schedule <span aria-hidden="true">→</span>
     </Link>
   ) : null;
 
-  const compactMandatory = isCoordinator && view === "main";
+  const compactMandatory = (isCoordinator || isAdvisor) && view === "main";
   const mandatoryDetails = compactMandatory ? details?.mandatoryCourses?.candidates.find(course => course.courseId === mandatoryDetailsId) : null;
   const mandatoryPanel = details?.mandatoryCourses ? (
           <section className="admin-panel mandatory-candidates-panel" aria-labelledby="mandatory-heading">
@@ -418,7 +420,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                 <span><span>To repeat</span><strong>{details.mandatoryCourses.candidates.length}</strong></span>
               </div>
             </div>
-            {removalFeedback.text ? (
+            {removalFeedback.text && !compactMandatory ? (
               <p className={`feedback feedback-${removalFeedback.type}`} role={removalFeedback.type === "error" ? "alert" : "status"}>
                 {removalFeedback.text}
               </p>
@@ -436,7 +438,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                     <th scope="col">Last attempt</th>
                     <th scope="col" className="num">Hours</th>
                     {!compactMandatory ? <th scope="col">This term</th> : null}
-                    {isAdvisor ? <th scope="col">Removal</th> : null}
+                    {isAdvisor && !compactMandatory ? <th scope="col">Removal</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -475,7 +477,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                       <td className="num">{course.creditHours}</td>
                       {!compactMandatory ? <td>{mandatoryTermAvailability(course, term)}</td> : null}
                       {/* Requirement 64: Advisors ask the Coordinator to remove the course. */}
-                      {isAdvisor ? (
+                      {isAdvisor && !compactMandatory ? (
                         <td>
                           {course.removalPending ? (
                             <span className="cell-secondary">Awaiting Coordinator decision</span>
@@ -518,7 +520,14 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                 </ul>
               </div>
             ) : null}
-            {mandatoryDetails ? <MandatoryCourseDetailsModal course={mandatoryDetails} term={term} onClose={() => setMandatoryDetailsId(null)} /> : null}
+            {mandatoryDetails ? <MandatoryCourseDetailsModal course={mandatoryDetails} term={term} onClose={() => { setMandatoryDetailsId(null); if (isAdvisor) { setRemovalCourseId(""); setRemovalFeedback({ text: "", type: "" }); } }}>
+              {isAdvisor && !mandatoryDetails.removalPending ? <section className="student-pending-request-decision" aria-label="Course removal request">
+                {removalFeedback.text ? <p className={`coordinator-student-feedback feedback-${removalFeedback.type}`} role={removalFeedback.type === "error" ? "alert" : "status"}>{removalFeedback.text}</p> : null}
+                {mandatoryDetails.removalPending ? null : !mandatoryDetails.offeredThisTerm ? <p className="detail-sub">This course isn't offered in this semester, so a removal can't be requested now.</p>
+                  : removalCourseId === mandatoryDetails.courseId ? <MandatoryCourseRemovalRequestForm course={mandatoryDetails} busy={submittingRemoval} disabled={creatingDraft} onSubmit={handleRemovalRequest} onCancel={() => setRemovalCourseId("")} />
+                    : <button className="secondary-button action-text-button" type="button" aria-label={`Request removal of ${mandatoryDetails.code}`} disabled={creatingDraft || submittingRemoval || Boolean(removalCourseId)} onClick={() => { setRemovalFeedback({ text: "", type: "" }); setRemovalCourseId(mandatoryDetails.courseId); }}>Request removal</button>}
+              </section> : null}
+            </MandatoryCourseDetailsModal> : null}
           </section>
   ) : <p className="admin-hint">Mandatory-course candidates are unavailable.</p>;
 
@@ -538,7 +547,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             {student.pendingRequests.length === 0 ? (
               <p className="admin-hint">This student has no pending requests.</p>
             ) : compactMandatory ? <StudentPendingRequests requests={student.pendingRequests} labels={labels.pendingRequestTypes}
-              busy={savingDecision} disabled={creatingDraft} feedback={decisionFeedback} onDecision={handleRemovalDecision} /> : (
+              busy={savingDecision} disabled={creatingDraft} feedback={decisionFeedback} onDecision={handleRemovalDecision} canDecide={isCoordinator} /> : (
               <table className="group-table requests-table">
                 <caption className="visually-hidden">Pending requests</caption>
                 <thead>
@@ -583,18 +592,43 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
           </section>
   ) : <p className="admin-hint">Pending requests are unavailable.</p>;
 
-  const mandatoryLoading = <ContentSkeleton variant="table" tableClassName="group-table mandatory-table"
-    columns={["Course", "Reason", "Last attempt", "Hours", "This term"]} label="Loading mandatory-course candidates…" />;
-  const requestsLoading = <ContentSkeleton variant="table" tableClassName="group-table"
-    columns={["Type", "Course", "Details", "Submitted", "Decision"]} label="Loading pending requests…" />;
+  const mandatoryLoading = <section className="admin-panel mandatory-candidates-panel">
+    <div className="panel-header">
+      <h2 className="panel-title">Mandatory-course candidates</h2>
+      <div className="section-meta mandatory-candidate-counts">
+        <span><span>Mandatory this term</span><SkeletonLine width="24px" /></span>
+        <span><span>To repeat</span><SkeletonLine width="24px" /></span>
+      </div>
+    </div>
+    <ContentSkeleton variant="table" tableClassName="group-table mandatory-table"
+      tableWrapClassName="mandatory-candidates-table-scroll directory-scrollbar"
+      columns={["Course", "Reason", "Last attempt", "Hours", ...(!compactMandatory ? ["This term", ...(isAdvisor ? ["Removal"] : [])] : [])]}
+      label="Loading mandatory-course candidates…" />
+  </section>;
+  const requestsLoading = <section className="admin-panel">
+    <div className="panel-header"><h2 className="panel-title">Pending requests</h2><SkeletonLine width="65px" /></div>
+    <ContentSkeleton variant="table"
+      tableClassName={compactMandatory ? "group-table mandatory-table student-pending-table" : "group-table requests-table"}
+      tableWrapClassName={compactMandatory ? "mandatory-candidates-table-scroll student-pending-table-scroll directory-scrollbar" : undefined}
+      columns={compactMandatory ? ["Type", "Course code", "Submitted"] : ["Type", "Course", "Details", "Submitted", ...(isCoordinator ? ["Decision"] : [])]}
+      label="Loading pending requests…" />
+  </section>;
+  const bachelorLoading = <ContentSkeleton variant="bachelor-project" label="Loading bachelor project…">
+    <section className="admin-panel bachelor-project">
+      <dl className="coordinator-bachelor-detail-grid">
+        <div><dt className="detail-label">Planning status</dt><dd className="detail-value"><SkeletonLine width="95px" /></dd></div>
+        <div><dt className="detail-label">Schedule impact</dt><dd><SkeletonLine width="78%" /></dd></div>
+      </dl>
+    </section>
+  </ContentSkeleton>;
 
   if (isCoordinator && view === "main" && (student || loading)) {
     return <CoordinatorStudentInformation key={`information-${studentId}`} studentId={studentId} refreshKey={details}
       mandatoryPanel={loading && !student ? mandatoryLoading : mandatoryPanel}
       pendingPanel={loading && !student ? requestsLoading : pendingPanel}
       profileStudent={student} backTo={backTo} backState={location.state} navigation={studentNavigation}
-      bachelorStatus={details?.bachelorProject && <BachelorEligibility bachelorProject={details.bachelorProject} showDetails={false} title="Eligibility" />}
-      bachelorPanel={!details ? <ContentSkeleton label="Loading bachelor project…" /> : details.bachelorProject
+      bachelorStatus={!details ? <SkeletonLine width="90px" className="status-badge" /> : details.bachelorProject && <BachelorEligibility bachelorProject={details.bachelorProject} showDetails={false} title="Eligibility" />}
+      bachelorPanel={!details ? bachelorLoading : details.bachelorProject
         ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} showTerm={false} planningStatusInBody />
         : <><p className="admin-hint">An academic term is required before adding a bachelor project.</p>
           {details.advisingSummary ? <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} /> : null}</>}
@@ -606,11 +640,15 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     return <Navigate replace to={`/advising/students/${encodeURIComponent(studentId)}/draft-schedule${location.hash}`} state={location.state} />;
   }
 
-  if (isAdvisor && view === "main" && student) {
-    return <AdvisorStudentInformation student={student} backTo={backTo} backState={location.state} navigation={studentNavigation} headerAction={draftAction}
-      bachelorStatus={<BachelorProjectStatus bachelorProject={details.bachelorProject} />}
-      bachelorPanel={details.bachelorProject
-        ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} />
+  if (isAdvisor && view === "main" && (student || loading)) {
+    return <AdvisorStudentInformation studentId={student?.studentId || studentId} student={student} backTo={backTo} backState={location.state} navigation={studentNavigation} headerAction={draftAction}
+      advisingSummary={details?.advisingSummary} reasonLabels={labels?.advisingReasons}
+      mandatoryPanel={!details ? mandatoryLoading : mandatoryPanel} pendingPanel={!details ? requestsLoading : pendingPanel}
+      bachelorStatus={!details ? <SkeletonLine width="90px" className="status-badge" /> : details.bachelorProject ? <BachelorEligibility bachelorProject={details.bachelorProject} showDetails={false} title="Eligibility" /> : null}
+      bachelorPanel={!details ? bachelorLoading : details.bachelorProject
+        ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} showTerm={false} planningStatusInBody
+          draftScheduleTo={`/advising/students/${encodeURIComponent(studentId)}/draft-schedule`}
+          renderIneligibilityReasons={reasons => <AdvisorBachelorReasons reasons={reasons} />} />
         : <><p className="admin-hint">An academic term is required before adding a bachelor project.</p>
           {details.advisingSummary ? <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} /> : null}</>} />;
   }
@@ -619,7 +657,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   const workspaceAction = (isCoordinator || isAdvisor) && view === "draft" && (student || loading) ? (
     <>
       <button type="button" className="page-back-button coordinator-preferences-button" disabled={!student} aria-haspopup="dialog" onClick={() => setPreferencesOpen(true)}>Scheduling preferences</button>
-      {student?.schedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? <Link className="page-back-button coordinator-student-draft-link" to={`/advising/students/${encodeURIComponent(studentId)}/schedule`} state={location.state}>
+      {isAdvisor ? <button type="button" className="page-back-button coordinator-student-draft-link" disabled={!student} aria-haspopup="dialog" onClick={() => setExtraHoursOpen(true)}>Extra hours</button> : student?.schedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? <Link className="page-back-button coordinator-student-draft-link" to={`/advising/students/${encodeURIComponent(studentId)}/schedule`} state={location.state}>
         Open schedule <span aria-hidden="true">→</span>
       </Link> : null}
     </>
@@ -630,6 +668,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       backTo={backTo}
       backState={location.state}
       onBack={view === "draft" ? handleDraftBack : undefined}
+      preferHistory={isAdvisor && view !== "draft"}
       title={view === "draft" ? "Schedule workspace" : "Student details"}
       headerAction={workspaceAction}
       headingAccessory={(isCoordinator || isAdvisor) && view === "draft" && student?.schedule?.status ? <span className={`status-badge workflow-${student.schedule.status.toLowerCase()}`}>
@@ -643,26 +682,29 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       <div className="advising-student-detail-layout">
         <div className="advising-student-detail-content">
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-          {loading && isCoordinator && view === "other" ? <>
+          {loading && view === "other" ? <>
             <section className="admin-panel">
               <h2 className="panel-title">Advising</h2>
               <ContentSkeleton variant="advising-overview" label="Loading advising details…">
                 <div className="advising-overview">
                   {["Advising reasons", "Schedule status", "Blocking step", "Credit-hour allowance", "Bachelor project"].map(label => (
-                    <div key={label}><p className="detail-label">{label}</p><SkeletonLine width="60%" /></div>
+                    <div key={label} className={label === "Bachelor project" ? "advising-overview-wide" : undefined}><p className="detail-label">{label}</p><SkeletonLine width="60%" /></div>
                   ))}
                 </div>
               </ContentSkeleton>
             </section>
-            <section className="admin-panel"><h2 className="panel-title">Mandatory-course candidates</h2>{mandatoryLoading}</section>
-            <section className="admin-panel"><h2 className="panel-title">Pending requests</h2>{requestsLoading}</section>
+            {mandatoryLoading}
+            {requestsLoading}
           </> : loading && view !== "draft" ? <ContentSkeleton variant="details" fields={8} label="Loading advising details..." /> : null}
 
           {(view === "draft" && (loading || student)) || (view === "main" && !isCoordinator && student) ? <EligibleAdvisingCourses key={studentId} studentId={studentId} academicTerm={term} refreshKey={details}
             refreshVersion={courseRefreshVersion}
             showScheduleLink={view !== "draft"}
             showPickerIntro={!(isCoordinator && view === "draft")}
-            showDraftHeading={!(isCoordinator && view === "draft")}
+            showDraftHeading={!((isCoordinator || isAdvisor) && view === "draft")}
+            extraHoursInModal={isAdvisor && view === "draft"}
+            extraHoursModalOpen={extraHoursOpen}
+            onCloseExtraHoursModal={() => setExtraHoursOpen(false)}
             compactDraftCards={view === "draft"}
             showCourseTooltips={!(isCoordinator && view === "draft")}
             draftSchedule={student?.schedule}

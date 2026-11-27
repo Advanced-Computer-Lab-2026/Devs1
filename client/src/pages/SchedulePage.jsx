@@ -10,7 +10,8 @@ import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import CourseDetailsPanel from "./CourseDetailsPanel";
-import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
+import AdvisingScheduleProcessingPanel, { ScheduleProcessingSkeleton } from "./AdvisingScheduleProcessingPanel";
+import AdvisorScheduleProcessingModal from "./AdvisorScheduleProcessingModal";
 import CalendarConnectionPanel from "./CalendarConnectionPanel";
 import "./schedule.css";
 import "./coordinator.css";
@@ -42,8 +43,9 @@ const SCHEDULE_TYPE_LABELS = {
 };
 
 function ScheduleWorkspace({ title, eyebrow, backLabel, onBack, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
+  const { user } = useAuth();
   return (
-    <main className="student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace">
+    <main className={`student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace${user?.role === "ADVISOR" ? " advisor-view-schedule" : ""}`}>
       <div className="advisor-plans-board">
         <section className="advisor-plan-block schedule-workspace-panel" aria-labelledby="schedule-page-heading">
           <header className="advisor-plan-block-heading">
@@ -335,8 +337,8 @@ function ScheduleView() {
   };
 
   if (loading) {
-    const loadingStudentName = isCoordinator ? location.state?.studentName : null;
-    const showProcessing = Boolean(studentId) && (isAdvisor || isCoordinator) && location.state?.studentType !== "NORMAL";
+    const loadingStudentName = location.state?.studentName;
+    const showProcessing = Boolean(studentId) && isCoordinator && location.state?.studentType !== "NORMAL";
     return (
       <ScheduleWorkspace
         title={isStudent ? "My schedule" : loadingStudentName ? `${loadingStudentName} (${studentId})'s schedule` : "Student schedule"}
@@ -344,6 +346,7 @@ function ScheduleView() {
           {[70, 112, 140].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
         </ul>}
         details={<p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
+        detailsFooter={isAdvisor && studentId && <button type="button" className="primary-button advisor-schedule-processing-trigger no-print" disabled>Schedule processing</button>}
         backLabel={backLabel}
         onBack={handleBack}
       >
@@ -354,7 +357,7 @@ function ScheduleView() {
             <CourseSummary loading />
           </section>
           {showProcessing ? <aside className="schedule-controls no-print" aria-label="Schedule actions">
-            <section className="admin-panel schedule-processing-panel no-print" aria-busy="true"><div className="panel-header"><h2 className="panel-title">Schedule processing</h2><SkeletonLine width="90px" /></div><SkeletonLine width="78%" /></section>
+            <ScheduleProcessingSkeleton />
           </aside> : null}
         </div>
       </ScheduleWorkspace>
@@ -424,7 +427,9 @@ function ScheduleView() {
           studentId={studentId}
         />
       ) : <p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
-      detailsFooter={isStudent && studentType === "NORMAL" ? (
+      detailsFooter={isAdvisor && studentId && schedule.type === "ADVISING" ? (
+        <AdvisorScheduleProcessingModal studentId={studentId} onChanged={handleScheduleChanged} />
+      ) : isStudent && studentType === "NORMAL" ? (
         <div className="schedule-swap-footer no-print">
           <nav className="schedule-swap-actions" aria-label="Schedule swap actions">
             {!hasBachelorProject && (showSwapCreation && swapDeadline && !swapDeadlinePassed && !swapDeadlineError ? (
@@ -489,7 +494,7 @@ function ScheduleView() {
       }
     >
 
-      <div className={`schedule-page-grid${(Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
+      <div className={`schedule-page-grid${(Boolean(studentId) && isCoordinator && schedule.type === "ADVISING") ? " has-controls" : ""}`}>
         <section className="schedule-timetable-panel" aria-label="Weekly schedule">
           {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
             <p className="student-home-message" role="status">{schedule.message || "No classes scheduled for this academic term."}</p>
@@ -499,7 +504,7 @@ function ScheduleView() {
           <CourseSummary courses={schedule.courses || []} registeredCreditHours={schedule.registeredCreditHours} onCourseClick={handleCourseClick} />
         </section>
         <aside className="schedule-controls no-print" aria-label="Schedule actions">
-          {Boolean(studentId) && (isAdvisor || isCoordinator) && schedule.type === "ADVISING" && (
+          {Boolean(studentId) && isCoordinator && schedule.type === "ADVISING" && (
             <AdvisingScheduleProcessingPanel key={studentId} studentId={studentId} onChanged={handleScheduleChanged} />
           )}
 

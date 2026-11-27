@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getMyWallet } from "../api/advisingApi";
+import { useAuth } from "../context/useAuth";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./advising.css";
 import "./coordinator.css";
@@ -33,6 +34,7 @@ const TYPE_META = {
 // transaction history (refund credits and payment debits with amount, date,
 // related request or payment, and resulting balance).
 export default function WalletPage() {
+  const { user } = useAuth();
   const [wallet, setWallet] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -94,6 +96,7 @@ export default function WalletPage() {
     <div className="wallet-page">
       <AdvisingDirectoryLayout
         title="My Wallet"
+        preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}
         busy={loading}
         headerStudentCount={student && `${student.fullName} · ${student.studentId}`}
         headerLeading={(wallet || loading) && (

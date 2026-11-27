@@ -1,6 +1,7 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { createExitExamRequest, getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
@@ -15,6 +16,7 @@ const isSeasonEligible = (course, term) => term.season === "SUMMER" || !course.o
 export default function GraduationPlanBuilderPage() {
   const { studentId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [workspace, setWorkspace] = useState(null);
   const [assignments, setAssignments] = useState({});
   const [exitExamCourse, setExitExamCourse] = useState("");
@@ -213,8 +215,13 @@ export default function GraduationPlanBuilderPage() {
           <GraduationPlanHeader
             titleId="graduation-plan-heading"
             title={workspace?.student ? `${workspace.student.fullName}'s graduation plan` : "Graduation plan"}
+<<<<<<< HEAD
             back={<button className="page-back-button" type="button" onClick={() => navigate(-1)}><span aria-hidden="true">←</span> Back</button>}
             action={readOnly ? <span className="graduation-builder-status">{workspace?.plan?.status === "SUBMITTED" ? "Submitted · read only" : "View only · assigned to another Advisor"}</span> : (
+=======
+            back={<HistoryBackLink to={(typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")) ? location.state.returnTo : "/advising/graduation-plans"} state={location.state?.returnState} preferHistory><span aria-hidden="true">←</span>Back</HistoryBackLink>}
+            action={readOnly ? <span className="graduation-builder-status">Submitted · read only</span> : (
+>>>>>>> 8b973aef0166ab714927e8227b1bfc3cfd0b6c20
               <button
                 className="secondary-button graduation-editor-save"
                 type="button"
@@ -234,7 +241,14 @@ export default function GraduationPlanBuilderPage() {
             <div className="graduation-editor-scroll graduation-editor-plan-content" role="group" aria-label="Plan contents" tabIndex={0}>
               {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
               {workspace?.plan?.responseNote ? <p className="graduation-builder-response-note"><strong>Coordinator response</strong><span>{workspace.plan.responseNote}</span></p> : null}
-              {loading ? <ContentSkeleton variant="cards" cards={2} label="Loading courses and future terms…" /> : null}
+              {loading ? <ContentSkeleton variant="graduation-plan-editor" label="Loading courses and future terms…">
+                <GraduationPlanGrid summary={<SkeletonLine width="85px" />}>
+                  {[0, 1, 2].map(index => <section className="graduation-builder-term" key={index}>
+                    <div className="graduation-builder-season"><strong><SkeletonLine width="110px" /></strong><div className="graduation-builder-hours"><SkeletonLine width="80px" /></div></div>
+                    <div className="graduation-builder-course-area"><p className="graduation-builder-drop-hint"><SkeletonLine width="135px" /></p></div>
+                  </section>)}
+                </GraduationPlanGrid>
+              </ContentSkeleton> : null}
               {!loading && workspace ? (
                 <GraduationPlanGrid
                   summary={`${placedCount} / ${workspace.remainingCourses.length} placed`}
@@ -300,8 +314,19 @@ export default function GraduationPlanBuilderPage() {
         <aside className="graduation-editor-remaining" aria-labelledby="graduation-remaining-heading" aria-busy={loading}>
           <div className="graduation-builder-panel-heading">
             <h2 id="graduation-remaining-heading">Remaining courses</h2>
-            {!loading && workspace ? <span>{remainingCourses.length} left</span> : null}
+            {loading ? <SkeletonLine width="45px" /> : workspace ? <span>{remainingCourses.length} left</span> : null}
           </div>
+          {loading ? <div className="graduation-editor-scroll">
+            <ContentSkeleton variant="graduation-remaining" label="Loading remaining courses…">
+              <div className="graduation-builder-course-list">
+                {[0, 1, 2].map(index => <article className="graduation-course-card is-remaining" key={index}>
+                  <div className="graduation-course-card-meta"><SkeletonLine width="65px" /><SkeletonLine width="34px" /></div>
+                  <div className="graduation-course-card-heading"><SkeletonLine width="82%" /></div>
+                  <div className="graduation-course-card-details"><SkeletonLine width="60%" /></div>
+                </article>)}
+              </div>
+            </ContentSkeleton>
+          </div> : null}
           {!loading && workspace ? <>
             {exitExamCourse ? <div className="graduation-exam-selection">
               <span>Exit exam selected: <strong>{coursesById.get(exitExamCourse)?.code}</strong></span>

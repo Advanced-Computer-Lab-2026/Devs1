@@ -6,7 +6,7 @@ import MandatoryCourseRemovalDecision from "./MandatoryCourseRemovalDecision";
 const TYPE_LABELS = { MANDATORY_REMOVAL: "Mandatory-course removal", SLOT_CHANGE: "Slot change", EXTRA_HOURS: "Extra hours" };
 const requestKey = (request, index) => request.requestId || `${request.type}-${index}`;
 
-function PendingRequestModal({ request, label, open, onClose, busy, disabled, feedback, onDecision }) {
+function PendingRequestModal({ request, label, open, onClose, busy, disabled, feedback, onDecision, canDecide }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   useEffect(() => {
@@ -38,14 +38,14 @@ function PendingRequestModal({ request, label, open, onClose, busy, disabled, fe
       <div className="coordinator-history-detail-reason"><dt>Details</dt><dd>{request.detail || "No additional details provided."}</dd></div>
     </dl>
     {feedback?.text && open ? <p className={`coordinator-student-feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
-    {request.type === "MANDATORY_REMOVAL" && request.requestId ? <section className="student-pending-request-decision" aria-label="Request decision">
+    {canDecide && request.type === "MANDATORY_REMOVAL" && request.requestId ? <section className="student-pending-request-decision" aria-label="Request decision">
       <h3>Respond to request</h3>
       <MandatoryCourseRemovalDecision request={request} busy={busy} disabled={disabled} onDecision={onDecision} validateOnSubmit />
     </section> : null}
   </dialog>, document.body);
 }
 
-export default function StudentPendingRequests({ requests, labels, busy, disabled, feedback, onDecision }) {
+export default function StudentPendingRequests({ requests, labels, busy, disabled, feedback, onDecision, canDecide = true }) {
   const [selectedKey, setSelectedKey] = useState(null);
   const labelFor = request => labels?.[request.type] || TYPE_LABELS[request.type] || request.type;
   return <>
@@ -63,6 +63,6 @@ export default function StudentPendingRequests({ requests, labels, busy, disable
     </div>
     {/* Keep each form mounted so closing a modal preserves unsaved decisions. */}
     {requests.map((request, index) => <PendingRequestModal key={requestKey(request, index)} request={request} label={labelFor(request)} open={selectedKey === requestKey(request, index)}
-      onClose={() => setSelectedKey(null)} busy={busy} disabled={disabled} feedback={feedback} onDecision={onDecision} />)}
+      onClose={() => setSelectedKey(null)} busy={busy} disabled={disabled} feedback={feedback} onDecision={onDecision} canDecide={canDecide} />)}
   </>;
 }
