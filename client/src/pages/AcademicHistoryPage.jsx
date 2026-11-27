@@ -50,6 +50,8 @@ export default function AcademicHistoryPage() {
   const location = useLocation();
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
+  const isCoordinator = user?.role === "COORDINATOR";
+  const usesStudentLayout = isStudent || isCoordinator;
   const [searchParams, setSearchParams] = useSearchParams();
   const historyView = HISTORY_VIEWS.find(({ key }) => key === searchParams.get("view"))?.key ?? "previous";
 
@@ -119,7 +121,7 @@ export default function AcademicHistoryPage() {
   const totals = history?.totals;
   const completedTerms = history?.completedTerms ?? [];
   const requestedTranscript = searchParams.get("transcript") ?? (searchParams.has("year") ? "year" : "full");
-  const selectedTerm = isStudent ? completedTerms.find(({ term }) => term.id === requestedTranscript) : null;
+  const selectedTerm = usesStudentLayout ? completedTerms.find(({ term }) => term.id === requestedTranscript) : null;
   const transcriptView = selectedTerm ? requestedTranscript : requestedTranscript === "year" ? "year" : "full";
   const transcriptOptions = [
     { key: "full", label: "Full transcript" },
@@ -129,14 +131,14 @@ export default function AcademicHistoryPage() {
 
   const downloadAction = history || loading ? (
     <button
-      className={isStudent ? "page-back-button coordinator-filter-toggle download-button" : "primary-button action-button download-button action-text-button"}
-      aria-label={isStudent ? (downloading ? "Preparing PDF" : "Download as PDF") : undefined}
-      title={isStudent ? "Download as PDF" : undefined}
+      className={usesStudentLayout ? "page-back-button coordinator-filter-toggle download-button" : "primary-button action-button download-button action-text-button"}
+      aria-label={usesStudentLayout ? (downloading ? "Preparing PDF" : "Download as PDF") : undefined}
+      title={usesStudentLayout ? "Download as PDF" : undefined}
       type="button"
       onClick={handleDownload}
       disabled={loading || downloading}
     >
-      {isStudent ? (
+      {usesStudentLayout ? (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
           strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" />
@@ -150,6 +152,13 @@ export default function AcademicHistoryPage() {
   const summary = history ? (
     <section className="admin-panel" aria-label="Academic summary">
       <div className="detail-header summary-grid">
+        {isCoordinator && (
+          <div>
+            <p className="detail-label">Student</p>
+            <p className="detail-value">{student.fullName}</p>
+            <p className="detail-sub">{student.studentId}</p>
+          </div>
+        )}
         <div>
           {/* Requirement 15: an advising student can view their assigned Advisor's full name and GUC email. */}
           <p className="detail-label">Advisor</p>
@@ -179,12 +188,12 @@ export default function AcademicHistoryPage() {
           <p className="detail-sub">{formatHours(totals.currentHours)} hours in progress</p>
         </div>
       </div>
-      {!isStudent && <p className="detail-note">{student.email}</p>}
+      {!isStudent && !isCoordinator && <p className="detail-note">{student.email}</p>}
     </section>
-  ) : loading && isStudent ? (
+  ) : loading && usesStudentLayout ? (
     <ContentSkeleton variant="student-academic-summary" label="Loading academic summary...">
       <section className="admin-panel"><div className="detail-header summary-grid">
-        {["Advisor", "Major", "GPA", "Completed hours", "Current semester"].map(label => <div key={label}>
+        {[...(isCoordinator ? ["Student"] : []), "Advisor", "Major", "GPA", "Completed hours", "Current semester"].map(label => <div key={label}>
           <p className="detail-label">{label}</p><p className="detail-value"><SkeletonLine width="100px" /></p><p className="detail-sub"><SkeletonLine width="120px" /></p>
         </div>)}
       </div></section>
@@ -194,18 +203,18 @@ export default function AcademicHistoryPage() {
   const content = (
     <>
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <StudentDataSkeleton kind={isStudent && historyView === "previous" && transcriptView === "year" ? "transcript-initial" : "academic-history"} view={historyView} refreshing={Boolean(history)} label="Loading academic history..." /> : null}
+      {loading ? <StudentDataSkeleton kind={usesStudentLayout && historyView === "previous" && transcriptView === "year" ? "transcript-initial" : "academic-history"} view={historyView} refreshing={Boolean(history)} label="Loading academic history..." /> : null}
 
       {history ? (
         <>
-          {!isStudent && summary}
+          {!usesStudentLayout && summary}
 
-          {(!isStudent || (historyView === "previous" && transcriptView === "year")) && (
+          {(!usesStudentLayout || (historyView === "previous" && transcriptView === "year")) && (
             <TranscriptByYear studentId={isStudent ? undefined : studentId} />
           )}
 
           <section className="admin-panel" aria-labelledby="completed-heading"
-            hidden={isStudent && (historyView !== "previous" || transcriptView === "year")}>
+            hidden={usesStudentLayout && (historyView !== "previous" || transcriptView === "year")}>
             <SectionHeader
               title={<span id="completed-heading">Completed semesters</span>}
               count={selectedTerm ? selectedTerm.courses.filter(({ status }) => status === "COMPLETED").length : totals.completedCourses}
@@ -271,7 +280,7 @@ export default function AcademicHistoryPage() {
             ))}
           </section>
 
-          <section className="admin-panel" aria-labelledby="current-heading" hidden={isStudent && historyView !== "current"}>
+          <section className="admin-panel" aria-labelledby="current-heading" hidden={usesStudentLayout && historyView !== "current"}>
             <SectionHeader
               title={<span id="current-heading">Current courses</span>}
               count={totals.currentCourses}
@@ -311,7 +320,7 @@ export default function AcademicHistoryPage() {
             )}
           </section>
 
-          <section className="admin-panel" aria-labelledby="remaining-heading" hidden={isStudent && historyView !== "remaining"}>
+          <section className="admin-panel" aria-labelledby="remaining-heading" hidden={usesStudentLayout && historyView !== "remaining"}>
             <SectionHeader
               title={<span id="remaining-heading">Remaining courses</span>}
               count={totals.remainingCourses}
@@ -395,12 +404,14 @@ export default function AcademicHistoryPage() {
   );
 
   return (
-    <div className={`academic-history-page${isStudent ? " academic-history-student" : ""}`}>
-      {isStudent ? (
+    <div className={`academic-history-page${usesStudentLayout ? " academic-history-student" : ""}`}>
+      {usesStudentLayout ? (
         <AdvisingDirectoryLayout
           title="Academic History"
+          backTo={isStudent ? "/home" : `/coordinator/students${location.state?.from || ""}`}
+          backLabel={isStudent ? "Home" : "Back"}
           busy={loading}
-          headerStudentCount={student && `${student.fullName} · ${student.studentId}`}
+          headerStudentCount={!isCoordinator && student ? `${student.fullName} · ${student.studentId}` : undefined}
           headerLeading={(history || loading) && (
             <button type="button" className="coordinator-directory-summary-toggle"
               disabled={loading} aria-expanded={summaryOpen} aria-controls="academic-history-summary"

@@ -1,6 +1,8 @@
 export const seasonLabel = (season) =>
   season ? season.charAt(0) + season.slice(1).toLowerCase() : "";
 
+export const WAITING_ON_LABELS = { ADVISOR: "Advisor", COORDINATOR: "Coordinator", STUDENT: "Student" };
+
 export const termLabel = (term) =>
   term ? `${seasonLabel(term.season)} ${term.academicYear}` : "";
 

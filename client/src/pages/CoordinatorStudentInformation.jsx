@@ -6,9 +6,31 @@ import AdvisingSummary from "./AdvisingSummary";
 import { Link } from "react-router-dom";
 import StudentProfileFields from "./StudentProfileFields";
 import StudentScheduleHistory from "./StudentScheduleHistory";
+import SwapGroupPicker from "./SwapGroupPicker";
+import "./swapWorkspace.css";
+import "./advisingStudentHome.css";
 import { CoordinatorStudentDetailsPanel } from "./CoordinatorStudentDetailsShell";
 
-export default function CoordinatorStudentInformation({ studentId, refreshKey, onAdvisorChanged, profileStudent, bachelorPanel, bachelorStatus, backTo, backState, navigation, headerAction }) {
+const DETAIL_VIEWS = [
+  { value: "history", label: "Schedule history" },
+  { value: "bachelor", label: "Bachelor project" },
+  { value: "mandatory", label: "Mandatory course candidates" },
+  { value: "requests", label: "Pending requests" },
+];
+
+const STUDENT_PAGES = [
+  ["Academic history", "academic-history", "M5 3h10l4 4v14H5V3Zm10 0v5h4M8 12h8m-8 4h8"],
+  ["Extra hours history", "extra-hours-requests/history", "M4 7V3m0 4h4m-3-1a9 9 0 1 1-2 7m9-6v5l3 2"],
+  ["Edit schedule draft", "draft-schedule", "M14 5H5v16h16v-9M13 13l-1 4 4-1 7-7-3-3-7 7Z"],
+  ["View current schedule", "schedule", "M4 5h16v16H4V5Zm4-2v4m8-4v4M4 10h16m-12 4h2m4 0h2m-8 4h2m4 0h2"],
+];
+
+function StudentPageIcon({ path, className }) {
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
+}
+
+export default function CoordinatorStudentInformation({ studentId, refreshKey, onAdvisorChanged, profileStudent, bachelorPanel, bachelorStatus, mandatoryPanel, pendingPanel, backTo, backState, navigation, headerAction }) {
+  const [detailView, setDetailView] = useState("history");
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
   const [email, setEmail] = useState("");
@@ -75,23 +97,17 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
               <p className="coordinator-student-feedback feedback-error">{current.error}</p>
               <button className="secondary-button" type="button" onClick={() => setRetry((value) => value + 1)}>Retry student information</button>
             </div> : null}
-          </CoordinatorStudentDetailsPanel>
-          <StudentScheduleHistory studentId={studentId} showHeading={false} compact renderPanel={(content, exportAction) => (
-            <CoordinatorStudentDetailsPanel title="Schedule history" id="coordinator-student-history-heading" className="coordinator-student-history-panel" trailing={headerAction} headingAccessory={exportAction}>
-              {content}
-            </CoordinatorStudentDetailsPanel>
-          )} />
-          <CoordinatorStudentDetailsPanel title="Bachelor project" id="coordinator-student-bachelor-heading" className="coordinator-student-bachelor-panel" headingAccessory={bachelorStatus}>
-            {bachelorPanel}
-          </CoordinatorStudentDetailsPanel>
-          <CoordinatorStudentDetailsPanel title="Advising summary" id="coordinator-student-summary-heading" className="coordinator-student-summary-panel"
-            headingAccessory={<div className="coordinator-schedule-heading-status">
-              <span className="coordinator-schedule-status-label">Schedule status</span>
-              <span className={`status-badge workflow-${profileStudent.workflow.status.toLowerCase()}`}>{profileStudent.workflow.label}</span>
-            </div>}>
-            <AdvisingSummary studentId={studentId} refreshKey={refreshKey} showHeading={false} showHistory={false} showBachelor={false} showStatus={false} compact />
+          <section className="coordinator-student-advising-summary" aria-labelledby="coordinator-student-summary-heading">
+            <header className="coordinator-student-summary-heading">
+              <h3 id="coordinator-student-summary-heading">Advising summary</h3>
+              <div className="coordinator-schedule-heading-status">
+                <span className="coordinator-schedule-status-label">Schedule status</span>
+                <span className={`status-badge workflow-${profileStudent.workflow.status.toLowerCase()}`}>{profileStudent.workflow.label}</span>
+              </div>
+            </header>
+            <AdvisingSummary studentId={studentId} refreshKey={refreshKey} showHeading={false} showHistory={false} showStatus={false} showBlockingStep showProbationExplanation={false} compact />
             <section className="coordinator-student-advisor-assignment" aria-labelledby="coordinator-student-advisor-heading">
-              <h3 className="panel-title" id="coordinator-student-advisor-heading">Advisor assignment</h3>
+              <h4 className="panel-title" id="coordinator-student-advisor-heading">Advisor assignment</h4>
               {student ? <p className="detail-sub">Current advisor: {student.advisor ? <><strong>{student.advisor.fullName}</strong> · {student.advisor.email}</> : "Not assigned"}</p> : null}
               <form onSubmit={saveAdvisor} className="coordinator-student-advisor-form" noValidate>
                 <label htmlFor="coordinator-student-advisor-email">Advisor GUC email
@@ -107,6 +123,38 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
               </form>
               {feedback ? <p className={`coordinator-student-feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.message}</p> : null}
             </section>
+          </section>
+          </CoordinatorStudentDetailsPanel>
+          <StudentScheduleHistory studentId={studentId} showHeading={false} compact renderPanel={(content, exportAction) => (
+            <CoordinatorStudentDetailsPanel title={DETAIL_VIEWS.find(option => option.value === detailView).label} id="coordinator-student-history-heading"
+              className={`coordinator-student-history-panel coordinator-student-switchable-panel${detailView === "bachelor" ? " coordinator-student-bachelor-panel" : ""}`}
+              trailing={headerAction} headingAccessory={<div className="coordinator-detail-selector">
+                <SwapGroupPicker options={DETAIL_VIEWS} value={detailView} onChange={setDetailView} label="Student detail view" listLabel="Student detail views" />
+              </div>}>
+              <div className="coordinator-detail-view" hidden={detailView !== "history"}>
+                <div className="coordinator-detail-history-export">{exportAction}</div>
+                {content}
+              </div>
+              <div className="coordinator-detail-view coordinator-detail-bachelor" hidden={detailView !== "bachelor"}>
+                <div className="coordinator-detail-bachelor-status">{bachelorStatus}</div>
+                {bachelorPanel}
+              </div>
+              <div className="coordinator-detail-view coordinator-detail-records" role="region" aria-label="Mandatory course candidate records" tabIndex={0} hidden={detailView !== "mandatory"}>{mandatoryPanel}</div>
+              <div className="coordinator-detail-view coordinator-detail-records" role="region" aria-label="Pending request records" tabIndex={0} hidden={detailView !== "requests"}>{pendingPanel}</div>
+            </CoordinatorStudentDetailsPanel>
+          )} />
+          <CoordinatorStudentDetailsPanel title="Other student pages" id="coordinator-student-pages-heading" className="coordinator-student-pages-panel">
+            <ul className="student-home-actions coordinator-student-page-links">
+              {STUDENT_PAGES.map(([label, page, icon]) => (
+                <li key={page}>
+                  <Link to={`/${page === "draft-schedule" || page === "schedule" ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}/${page}`} state={backState}>
+                    <span className="coordinator-student-page-icon"><StudentPageIcon path={icon} /></span>
+                    <span>{label}</span>
+                    <StudentPageIcon className="student-home-action-arrow" path="M4 12h16m-6-6 6 6-6 6" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </CoordinatorStudentDetailsPanel>
         </div>
       </div>
