@@ -252,8 +252,10 @@ try{
          await page.getByRole('button', { name: 'Clear selected course' }).click();
          await page.getByText('QA Room', { exact: true }).waitFor({ state: 'hidden' });
        }
-       const back = page.locator('a.page-back-button[href="/advising/students/61-00001"]');
+       const back = page.getByRole('button', { name: 'Back', exact: true })
+         .or(page.getByRole('link', { name: 'Back', exact: true }));
        await back.first().click();
+       await page.waitForURL(origin + directoryDetails);
        await page.getByText('Inactive', { exact: true }).waitFor();
        const returnPath = await page.locator('.coordinator-student-info-panel a.page-back-button').getAttribute('href');
        assert.equal(returnPath, '/coordinator/students?search=Fixture', `${label} preserves the original directory search`);
@@ -328,7 +330,7 @@ try{
  await page.locator('.coordinator-student-directory-row td').first().click();
  await modalSchedule.click();
  await page.waitForURL(origin + normalSchedule);
- await page.getByRole('link', { name: 'Student directory', exact: true }).click();
+ await page.getByRole('button', { name: /^(Back|Student directory)$/ }).click();
  await page.waitForURL(origin + '/coordinator/students?search=Fixture');
  selectingBachelor = true;
  for (const width of [1440, 390]) {
@@ -397,7 +399,7 @@ try{
    await choose.click();
    await page.waitForURL(origin + '/coordinator/students/61-00001/draft-schedule');
    await page.getByRole('heading', { name: 'Schedule workspace', exact: true }).waitFor();
-   await page.getByRole('link', { name: 'Back', exact: true }).click();
+   await page.getByRole('button', { name: 'Back', exact: true }).click();
    await page.waitForURL(origin + '/advising/students/61-00001');
  }
  bachelorHasOffering = true;
@@ -445,7 +447,7 @@ try{
    await draftLink.click();
    await page.waitForURL(origin + '/coordinator/students/61-00001/draft-schedule');
    await page.getByRole('heading', { name: 'Schedule workspace', exact: true }).waitFor();
-   await page.getByRole('link', { name: 'Back', exact: true }).click();
+   await page.getByRole('button', { name: 'Back', exact: true }).click();
    await page.waitForURL(origin + '/advising/students/61-00001');
  }
  assert.deepEqual(errors, []);
