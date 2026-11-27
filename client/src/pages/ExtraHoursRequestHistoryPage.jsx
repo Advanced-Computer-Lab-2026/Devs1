@@ -8,6 +8,7 @@ export default function ExtraHoursRequestHistoryPage() {
   const location = useLocation();
   const { user } = useAuth();
   const studentView = user?.role === "STUDENT";
+  const advisorView = user?.role === "ADVISOR";
   const backTo = studentView
     ? "/my/extra-hours-requests"
     : typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/students/")
@@ -20,7 +21,8 @@ export default function ExtraHoursRequestHistoryPage() {
 
   return (
     <div className="directory-body-scroll coordinator-student-extra-hours-history">
-      <AdvisingDirectoryLayout title="Extra-hours request history" backTo={backTo} backLabel="Back" backState={location.state} preferHistory={studentView}>
+      <AdvisingDirectoryLayout title="Extra-hours request history" backTo={backTo} backLabel="Back"
+        backState={advisorView ? location.state?.returnState : location.state} preferHistory={studentView || advisorView}>
         {history}
       </AdvisingDirectoryLayout>
     </div>

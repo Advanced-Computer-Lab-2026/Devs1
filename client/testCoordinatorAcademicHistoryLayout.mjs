@@ -14,6 +14,7 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.setDefaultTimeout(8000);
+  page.setDefaultNavigationTimeout(30000);
   const errors = [], calls = [];
   let mode = 'loaded';
   page.on('pageerror', error => errors.push(error.message));
@@ -27,7 +28,7 @@ try {
     if (path.endsWith('/academic-history')) {
       if (mode === 'error') return route.fulfill({ status: 503, headers, json: { message: 'History temporarily unavailable.' } });
       if (mode === 'loading') await new Promise(resolve => setTimeout(resolve, 1200));
-      return route.fulfill({ headers, json: mode === 'empty' ? { ...history, completedTerms: [], currentCourses: [], remainingCourses: [] } : history });
+      return route.fulfill({ headers, json: mode === 'empty' ? { ...history, completedTerms: [], currentCourses: [], remainingCourses: [] } : mode === 'long' ? { ...history, completedTerms: [{ ...history.completedTerms[0], courses: Array.from({ length: 60 }, (_, index) => ({ ...course, recordId: `record-${index}`, courseId: `course-${index}` })) }] } : history });
     }
     const json = path.endsWith('/transcript') ? { attendedYears: ['2026/2027'], academicYear: '2026/2027', totals: { results: 1, creditHoursPassed: 6 }, sections: [{ key: 'winter', label: 'Winter', creditHoursPassed: 6, courses: [{ ...course, season: 'WINTER' }] }] } : {};
     return route.fulfill({ headers, json });
@@ -92,8 +93,62 @@ try {
   await page.getByRole('alert').filter({ hasText: 'History temporarily unavailable.' }).waitFor();
   mode = 'loaded'; await enter('ADVISOR', staffPath);
   await page.getByRole('heading', { name: 'Completed semesters', exact: true }).waitFor();
-  assert(await page.getByRole('heading', { name: 'Current courses', exact: true }).isVisible());
-  assert.equal(await page.locator('.academic-history-student').count(), 0);
+  assert.equal(await page.locator('.academic-history-advisor.academic-history-student').count(), 1);
+  assert.equal(await page.locator('main.home-shell').count(), 0, 'Advisor uses the same directory layout as Coordinator');
+  assert.equal(await page.getByRole('heading', { name: 'Current courses', exact: true }).count(), 0);
+  assert.deepEqual(await page.getByRole('button', { name: 'Download as PDF', exact: true }).evaluate(skin), studentSkin);
+  const academicSummary = page.getByRole('region', { name: 'Academic summary', exact: true });
+  await academicSummary.getByText(student.fullName, { exact: true }).waitFor();
+  await academicSummary.getByText(student.email, { exact: true }).waitFor();
+  const advisorSummaryToggle = page.getByRole('button', { name: 'Summary', exact: true });
+  await advisorSummaryToggle.click(); assert.equal(await advisorSummaryToggle.getAttribute('aria-expanded'), 'false');
+  await advisorSummaryToggle.click();
+  await select('View', 'Current courses');
+  await page.getByRole('heading', { name: 'Current courses', exact: true }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Completed semesters', exact: true }).count(), 0);
+  await select('View', 'Remaining courses');
+  await page.getByRole('heading', { name: 'Remaining courses', exact: true }).waitFor();
+  await select('View', 'Previous semesters');
+  await select('Transcript', 'Academic year');
+  await page.getByRole('heading', { name: 'Transcript by academic year', exact: true }).waitFor();
+  await select('Transcript', 'Winter 2026/2027');
+  assert.equal(await page.locator('.term-block:visible').count(), 1);
+  await select('Transcript', 'Full transcript');
+  const advisorDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download as PDF', exact: true }).click();
+  assert.equal((await advisorDownload).suggestedFilename(), 'transcript-61-00001.pdf');
+  await mkdir('../docs/screenshots/advisor-academic-history', { recursive: true });
+  for (const width of [1440, 1024, 768, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: `../docs/screenshots/advisor-academic-history/${width}.png`, animations: 'disabled' });
+  }
+  mode = 'long';
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(origin + staffPath);
+    await page.getByRole('heading', { name: 'Completed semesters', exact: true }).waitFor();
+    const scrollArea = page.locator('.advisor-plan-block-body.coordinator-plan-list');
+    const header = page.getByRole('heading', { name: 'Academic History', exact: true });
+    const headerBefore = await header.boundingBox();
+    assert(await scrollArea.evaluate(el => el.scrollHeight > el.clientHeight), 'Long history scrolls inside the card');
+    await scrollArea.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    assert(await scrollArea.evaluate(el => el.scrollTop > 0));
+    assert.deepEqual(await header.boundingBox(), headerBefore, 'Page header stays in place while history scrolls');
+    assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'No outer vertical scrollbar');
+    const tableArea = page.locator('.history-table-scroll').first();
+    if (width === 390) {
+      await tableArea.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+      assert(await tableArea.evaluate(el => el.scrollLeft > 0), 'Wide table scrolls horizontally inside its frame');
+    }
+  }
+  mode = 'loading'; await page.goto(origin + staffPath);
+  assert(await page.getByRole('button', { name: 'Summary', exact: true }).isDisabled());
+  await page.getByRole('heading', { name: 'Completed semesters', exact: true }).waitFor();
+  mode = 'empty'; await page.goto(origin + staffPath);
+  await page.getByText('No completed semesters on record yet.', { exact: true }).waitFor();
+  mode = 'error'; await page.goto(origin + staffPath);
+  await page.getByRole('alert').filter({ hasText: 'History temporarily unavailable.' }).waitFor();
   assert.deepEqual(errors, []);
-  console.log('PASS: Coordinator matches student layout, all history/transcript views, summary, PDF, back destination, loading/empty/error states, desktop/mobile, preserved Advisor layout and staff API paths. Mocked APIs only.');
+  console.log('PASS: Advisor matches Coordinator layout, summary, all history/transcript views, PDF download, responsive and loading/empty/error states; Coordinator and Student regression checks pass. Mocked APIs only.');
 } finally { await browser?.close(); await server.close(); }

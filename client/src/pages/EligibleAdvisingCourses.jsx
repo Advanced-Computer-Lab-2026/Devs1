@@ -21,6 +21,7 @@ import { operationToast } from "../utils/operationToast";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import BachelorOfferingChoices from "./BachelorOfferingChoices";
 import ConfirmDialog from "./ConfirmDialog";
+import AdvisorExtraHoursModal from "./AdvisorExtraHoursModal";
 import { COURSE_TYPE_LABELS, termLabel } from "./advisingFormat";
 import "./advisingDraftWorkspace.css";
 
@@ -318,7 +319,8 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, canEdit, saving, doneDis
 // flow, and discard responses for a previous student, term or details snapshot.
 export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, refreshVersion = 0, detailsLoading = false,
   draftSchedule, creatingDraft = false, draftFeedback, onCreateDraft, canCreateDraft = false,
-  onCourseAdded, canRequestExtraHours, schedulingPreferences, showScheduleLink = true, showPickerIntro = true, showDraftHeading = true, compactDraftCards = false, showCourseTooltips = true }) {
+  onCourseAdded, canRequestExtraHours, schedulingPreferences, showScheduleLink = true, showPickerIntro = true, showDraftHeading = true, compactDraftCards = false, showCourseTooltips = true,
+  extraHoursInModal = false, extraHoursModalOpen = false, onCloseExtraHoursModal }) {
   const [termsState, setTermsState] = useState(null);
   const [termsRetry, setTermsRetry] = useState(0);
   const [selectedTerm, setSelectedTerm] = useState("");
@@ -1220,9 +1222,15 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         </section>
       </section>
 
-      {canRequestExtraHours || schedulingPreferences ? (
-        <div className={`advising-draft-followup${canRequestExtraHours ? "" : " preferences-only"}`}>
-          {canRequestExtraHours ? (
+      {canRequestExtraHours && extraHoursInModal ? <AdvisorExtraHoursModal open={extraHoursModalOpen} onClose={onCloseExtraHoursModal}>
+        {loadingCourses ? <p className="admin-hint" role="status">Loading extra-hours request data…</p> : !data?.extraHours ? <p className="admin-hint">Extra-hours request data is unavailable. Refresh the course list to try again.</p> :
+          <ExtraHoursRequestSection key={`${studentId}:${selectedTermId}:${coursesRetry}`} studentId={studentId} selectedTermId={selectedTermId}
+            refreshKey={refreshKey} coursesRetry={coursesRetry} setCoursesRetry={setCoursesRetry} data={data} selection={selection}
+            onCourseAdded={onCourseAdded} autoScroll={false} organized />}
+      </AdvisorExtraHoursModal> : null}
+      {(canRequestExtraHours && !extraHoursInModal) || schedulingPreferences ? (
+        <div className={`advising-draft-followup${canRequestExtraHours && !extraHoursInModal ? "" : " preferences-only"}`}>
+          {canRequestExtraHours && !extraHoursInModal ? (
             <section className="admin-panel advising-extra-hours-panel">
               <ExtraHoursRequestSection
                 key={`${studentId}:${selectedTermId}:${coursesRetry}`}
@@ -1274,6 +1282,8 @@ function ExtraHoursRequestSection({
   data,
   selection,
   onCourseAdded,
+  autoScroll = true,
+  organized = false,
 }) {
   const [extraHoursFeedback, setExtraHoursFeedback] = useState(null);
   const [requestingExtraHours, setRequestingExtraHours] = useState(false);
@@ -1281,11 +1291,11 @@ function ExtraHoursRequestSection({
   const sectionRef = useRef(null);
   const scrolledToRequest = useRef(false);
   useEffect(() => {
-    if (extraHours && !scrolledToRequest.current && window.location.hash === "#extra-hours-request-heading") {
+    if (autoScroll && extraHours && !scrolledToRequest.current && window.location.hash === "#extra-hours-request-heading") {
       sectionRef.current?.scrollIntoView({ block: "start" });
       scrolledToRequest.current = true;
     }
-  }, [extraHours]);
+  }, [autoScroll, extraHours]);
 
   if (!extraHours) return null;
 
@@ -1293,7 +1303,7 @@ function ExtraHoursRequestSection({
     <div ref={sectionRef} className="extra-hours-request" aria-labelledby="extra-hours-request-heading">
       <div className="panel-header">
         <h3 className="panel-title" id="extra-hours-request-heading">Request extra credit hours</h3>
-        {extraHours.canRequest ? (
+        {extraHours.canRequest && !organized ? (
           <span className="section-meta">
             {extraHours.bachelorProject ? "Up to four courses with the bachelor project" : `Maximum ${extraHours.maximumCreditHours} hours`}
           </span>
@@ -1305,7 +1315,18 @@ function ExtraHoursRequestSection({
       ) : null}
       {!extraHours.canRequest ? <p className="admin-hint">{extraHours.message}</p> : (
         <>
-          {extraHours.bachelorProject ? (
+          {organized ? <>
+            <p className="advisor-extra-intro">Select the courses that need additional credit hours.</p>
+            <dl className="advisor-extra-allowance">
+              <div><dt>Current load</dt><dd>{extraHours.currentCreditHours ?? 0}<span> hours</span></dd></div>
+              <div><dt>Standard allowance</dt><dd>{extraHours.standardCreditHourAllowance ?? 0}<span> hours</span></dd></div>
+              <div><dt>Maximum load</dt><dd>{extraHours.maximumCreditHours ?? 0}<span> hours</span></dd></div>
+            </dl>
+            <div className="advisor-extra-policy">
+              <p>{extraHours.bachelorProject ? "The bachelor project uses the standard allowance. You may request up to two core and two humanities courses." : extraHours.graduatingWithinOneYear ? "Your accepted graduation plan ends within the next 12 months." : "You may request up to three hours above the standard allowance."}</p>
+              <div><span>Per extra hour</span><span>New course <strong>EGP 800</strong></span><span>Repeated course <strong>EGP 1,000</strong></span></div>
+            </div>
+          </> : extraHours.bachelorProject ? (
             <p className="detail-note">
               The bachelor project uses the whole standard allowance, so every hour of a course taken with it is an
               extra hour: at most two core and two humanities courses. Repeated-course hours cost EGP 1,000 each;
@@ -1324,6 +1345,7 @@ function ExtraHoursRequestSection({
             </p>
           ) : (
             <ExtraHoursRequestControls
+              organized={organized}
               key={`${refreshKey}:${coursesRetry}`}
               studentId={studentId}
               selectedTermId={selectedTermId}
@@ -1344,6 +1366,7 @@ function ExtraHoursRequestSection({
 }
 
 function ExtraHoursRequestControls({
+  organized = false,
   studentId,
   selectedTermId,
   setCoursesRetry,
@@ -1465,13 +1488,14 @@ function ExtraHoursRequestControls({
     <>
       {extraOptions.length === 0 ? <p className="admin-hint">No other eligible courses are available for an extra-hours request right now.</p> : (
         <>
+          {organized ? <div className="advisor-extra-section-heading"><h4>Courses to request</h4><span>{selectedExtraCourses.length} selected</span></div> : null}
           <div className="extra-hours-course-list">
             {extraOptions.map((course) => (
               <label className="extra-hours-course" key={course.courseId}>
                 <input type="checkbox" checked={selectedExtraCourseIds.includes(course.courseId)}
                   disabled={requestingExtraHours}
                   onChange={(event) => handleExtraCourseSelection(course.courseId, event.target.checked)} />
-                <span><strong>{course.code}</strong> · {course.name}</span>
+                {organized ? <span className="advisor-extra-course-name"><strong>{course.code}</strong><span>{course.name}</span></span> : <span><strong>{course.code}</strong> · {course.name}</span>}
                 <span>
                   {course.pricingCategory === "REPEATED_COURSE" ? "Repeated" : "New"}
                   {limits && course.bachelorCategory ? ` · ${course.bachelorCategory === "CORE" ? "Core" : "Humanities"}` : ""}
@@ -1482,6 +1506,16 @@ function ExtraHoursRequestControls({
           </div>
           {requestedItems.length > 0 ? (
             <div className="extra-hours-estimate">
+              {organized ? <>
+                <h4>Request summary</h4>
+                <dl className="advisor-extra-request-totals">
+                  <div><dt>Extra hours</dt><dd>{estimatedRequestedHours}</dd></div>
+                  <div><dt>Resulting load</dt><dd>{projectedExtraHours}<span> / {estimatedAllowedHours} hours</span></dd></div>
+                  <div><dt>Estimated cost</dt><dd><span>EGP </span>{estimatedCost.toLocaleString()}</dd></div>
+                </dl>
+                <ol className="advisor-extra-allocations">{requestedItems.map(({ course, requestedHours }) => <li key={course.courseId}><strong>{course.code}</strong><span>{requestedHours} extra hour{requestedHours === 1 ? "" : "s"}</span></li>)}</ol>
+                <p className="advisor-extra-allocation-note">After approval and settlement, add these courses in the order shown to keep their approved extra-hour allocations.</p>
+              </> : <>
               <p>{estimatedRequestedHours} extra hours · estimated cost EGP {estimatedCost.toLocaleString()}</p>
               <p>Resulting load: {projectedExtraHours} / {estimatedAllowedHours} allowed hours</p>
               <p>Add the requested courses in the order listed below so each course keeps its approved extra-hour allocation.</p>
@@ -1490,6 +1524,7 @@ function ExtraHoursRequestControls({
                   <li key={course.courseId}>{course.code}: request {requestedHours} extra hour{requestedHours === 1 ? "" : "s"}</li>
                 ))}
               </ul>
+              </>}
             </div>
           ) : null}
           {estimatedAllowedHours > (extraHours.maximumCreditHours || 0) ? (

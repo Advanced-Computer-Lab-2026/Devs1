@@ -1,0 +1,20 @@
+.schedule-workspace .advisor-schedule-processing-trigger { display: flex; align-items: center; justify-content: center; text-align: center; flex: none; width: 100%; min-height: 46px; margin: 0; border: 1px solid #087f8c; border-radius: 999px; background: #087f8c; color: #fff; font: 700 .9rem/1.4 "DM Sans", system-ui, sans-serif; cursor: pointer; transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease; }
+.schedule-workspace .advisor-schedule-processing-trigger:hover { background: #066773; color: #fff; transform: translateY(-2px); box-shadow: 0 8px 18px rgba(16, 43, 46, .18); }
+.advisor-schedule-processing-dialog { box-sizing: border-box; position: fixed; width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 30px; border: 1px solid var(--ui-line); border-radius: 24px; background: var(--ui-panel); color: var(--ui-text); box-shadow: 0 24px 80px rgba(16, 43, 46, .25); overflow-y: auto; }
+.advisor-schedule-processing-dialog::backdrop { background: rgba(16, 43, 46, .38); backdrop-filter: blur(5px); }
+.advisor-processing-close { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ui-muted); cursor: pointer; }
+.advisor-processing-close:hover { color: #c62828; background: var(--ui-panel-raised); }
+.advisor-schedule-processing-dialog .schedule-processing-panel { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.advisor-schedule-processing-dialog .panel-header { padding-inline-end: 20px; }
+.advisor-schedule-processing-dialog .panel-title { font: 700 1.5rem/1.3 "DM Sans", system-ui, sans-serif; letter-spacing: normal; text-transform: none; }
+.advisor-schedule-processing-dialog .admin-hint { color: var(--ui-muted); font-size: .9rem; line-height: 1.65; }
+.advisor-schedule-processing-dialog .slot-change-request-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+:root .advisor-schedule-processing-dialog .schedule-processing-panel :is(.primary-button, .secondary-button) { border: 1px solid #087f8c; border-radius: 999px; padding: 10px 16px; font: 700 .875rem/1.4 "DM Sans", system-ui, sans-serif; letter-spacing: normal; text-transform: none; }
+:root .advisor-schedule-processing-dialog .schedule-processing-panel .primary-button { background: #087f8c; color: #fff; }
+:root .advisor-schedule-processing-dialog .schedule-processing-panel .secondary-button { background: #fff; color: #087f8c; }
+.advisor-schedule-processing-dialog .primary-button:not(:disabled):hover { background: #066773; box-shadow: 0 5px 14px rgba(16, 43, 46, .16); }
+.advisor-schedule-processing-dialog .secondary-button:not(:disabled):hover { background: var(--ui-accent-soft); box-shadow: 0 5px 14px rgba(16, 43, 46, .12); }
+.advisor-schedule-processing-dialog button:disabled { cursor: not-allowed; }
+.advisor-schedule-processing-dialog button:focus-visible, .advisor-schedule-processing-trigger:focus-visible { outline: 2px solid #087f8c; outline-offset: 3px; }
+@media (max-width: 480px) { .advisor-schedule-processing-dialog { padding: 24px 18px; } }
+@media (prefers-reduced-motion: reduce) { .schedule-workspace .advisor-schedule-processing-trigger { transition: none; transform: none; } }
