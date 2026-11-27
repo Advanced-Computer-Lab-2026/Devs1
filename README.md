@@ -56,7 +56,7 @@ The project works and is still being improved. Results from **26 November 2026**
 15. **R40:** before the advising period starts, the "New request" button is still shown; the request is refused only on submit (with a clear message). After the deadline the page already blocks it.
 16. **R56:** "Download PDF" always contains the whole academic history, not only the year on screen.
 17. **R57:** a student cannot clear all their preferences or save only a note.
-18. **Notifications:** payment and refund notifications say "EUR" instead of "EGP"; slot-change decision notifications say "your course" instead of the course code (R117); "Mark all as read" and the notification links were removed; changing the advising deadline also notifies normal students; the first server start sends notifications for old swap events.
+18. **Notifications:** slot-change decision notifications say "your course" instead of the course code (R117); "Mark all as read" and the notification links were removed; changing the advising deadline also notifies normal students; the first server start sends notifications for old swap events.
 19. **R123:** the per-student schedule history and its CSV export do not show the student ID.
 
 **Fixed on 26 November 2026:** the Coordinator's extra-hours list now shows every request, and withdrawn requests are shown as "Withdrawn" (R84–R87). Course eligibility and mandatory courses now follow the semester in the course catalogue instead of the course-code digit (R63, R70). The CSV import now shows row-level errors (R128).
