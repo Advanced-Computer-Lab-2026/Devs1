@@ -84,17 +84,19 @@ The project works and is still being improved. Results from **26 November 2026**
 
 ## Screenshots
 
+Screenshots use demonstration data and anonymized account details.
+
 **Sprint 2 screens**
 
 | Screen | Image |
 |---|---|
-| Coordinator reviewing extra-hours requests | ![Coordinator extra-hours requests](docs/testing/week1-screenshots/86-filter.png) |
-| Student choosing how to pay for approved extra hours | ![Student payment choice](docs/testing/week1-screenshots/90-pay-now.png) |
-| Student wallet | ![Student wallet](docs/screenshots/advising-skeletons/-my-wallet-loaded.png) |
-| Student payment history | ![Student payment history](docs/screenshots/advising-skeletons/-my-payment-history-loaded.png) |
+| Coordinator reviewing extra-hours requests | ![Coordinator extra-hours requests](docs/screenshots/readme/coordinator-extra-hours-requests.png) |
+| Student choosing how to pay for approved extra hours | ![Student payment choice](docs/screenshots/readme/student-payment-choice.png) |
+| Student wallet | ![Student wallet](docs/screenshots/readme/student-wallet.png) |
+| Student payment history | ![Student payment history](docs/screenshots/readme/student-payment-history.png) |
 | Coordinator's pending-work dashboard | ![Pending work dashboard](docs/screenshots/current-coordinator-pending-work.png) |
-| Schedule activity history | ![Schedule activity history](docs/screenshots/unified-history/desktop.png) |
-| Google Calendar connection on the timetable | ![Calendar connection](docs/screenshots/calendar-connection-below-schedule.png) |
+| Schedule activity history | ![Schedule activity history](docs/screenshots/readme/schedule-activity-history.png) |
+| Google Calendar connection on the timetable | ![Calendar connection](docs/screenshots/readme/calendar-connection.png) |
 
 See the [advising test guide](docs/testing/advising-local-test-guide.md) for draft schedules, the [functional requirements](docs/functional-requirements.md) for graduation plans, and the [financial records guide](docs/financial-records-99-101.md) for the Coordinator’s financial records view.
 
@@ -112,7 +114,7 @@ See the [advising test guide](docs/testing/advising-local-test-guide.md) for dra
 | Student home | ![Student home](docs/screenshots/current-student-home.png) |
 | Student weekly timetable (top part) | ![Student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
 
-More: [completed swap](docs/testing/week1-screenshots/37-completed.png), [extra-hours request](docs/testing/week1-screenshots/83-request.png), [Advisor on mobile](docs/screenshots/advisor-home-mobile.png), and [older screenshots](docs/testing/week1-screenshots/).
+More: [completed swap](docs/screenshots/readme/completed-swap.png), [extra-hours request](docs/screenshots/readme/advisor-extra-hours-request.png), [Advisor on mobile](docs/screenshots/readme/advisor-home-mobile.png), and [older screenshots](docs/testing/week1-screenshots/).
 
 ## Tech/Framework Used
 
