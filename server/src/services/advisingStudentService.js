@@ -1238,6 +1238,10 @@ const extraHoursRequestSequenceBlocker = (requests, schedule) => {
   return "";
 };
 
+// Selectable mandatory courses for the term that are not in the draft yet.
+const missingMandatoryCourseIds = (context) => new Set(buildMandatoryCourseSelection(context)
+  .filter((course) => course.selectable && !course.inDraft).map((course) => course.courseId));
+
 const extraHoursChoices = (context, reservedCourseIds = new Set(), maximumCreditHours = 34) => {
   const selectedIds = new Set((context.schedule?.entries || []).map((entry) => String(entry.course)));
   const allowanceHours = draftCourseAllowance(context).hours;
@@ -1260,7 +1264,12 @@ const extraHoursChoices = (context, reservedCourseIds = new Set(), maximumCredit
     ...mandatoryCourses.removedByApproval,
   ].map((course) => course.courseId));
   const choices = new Map();
-  for (const course of buildEligibleAdvisingCourses(context).courses) {
+  // E64: mandatory courses are selected before other courses. While a
+  // selectable mandatory course is missing from the draft, only missing
+  // mandatory courses may be requested (this also keeps the bachelor
+  // companion places for the mandatory course first).
+  const mandatoryPending = missingMandatoryCourseIds(context).size > 0;
+  for (const course of mandatoryPending ? [] : buildEligibleAdvisingCourses(context).courses) {
     if (selectedIds.has(course.courseId) || currentRecordIds.has(course.courseId) || reservedCourseIds.has(course.courseId) ||
         !Number.isInteger(course.creditHours) || !needsExtraHours(course) ||
         course.creditHours < 1 || course.creditHours > 8) continue;
@@ -1366,6 +1375,7 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
   const approvedCourseIds = await getApprovedExtraHoursCourseIds(student._id, term._id);
   const allowedCourses = new Map(extraHoursChoices(context, approvedCourseIds, maximumCreditHours)
     .map((course) => [course.courseId, course]));
+  const missingMandatory = missingMandatoryCourseIds(context);
   const seen = new Set();
   const requestItems = [];
   let projectedHours = schedule.registeredCreditHours;
@@ -1399,6 +1409,9 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
     }
     const key = item.course.toLowerCase();
     const course = allowedCourses.get(key);
+    if (missingMandatory.size && !missingMandatory.has(key)) {
+      throw httpError(409, "Select all mandatory courses before requesting extra hours for other courses.");
+    }
     if (approvedCourseIds.has(key)) {
       throw httpError(409, "A course with an approved extra-hours request cannot be requested again for this term.");
     }
