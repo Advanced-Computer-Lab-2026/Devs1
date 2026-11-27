@@ -1,8 +1,15 @@
 import { formatDateTime, formatRelative } from "./advisingFormat";
+import { SkeletonLine } from "../components/ContentSkeleton";
 
-export default function StudentProfileFields({ student, accountInformation }) {
+export default function StudentProfileFields({ student, accountInformation, loadingAccount = false }) {
   return (
     <div className="detail-header summary-grid">
+      {!student ? ["Student name", "Student ID", "Email", "Major", "Current semester", "GPA", "Advisor", "Last update"].map((label, index) => (
+        <div key={label}><p className="detail-label">{label}</p>
+          <p className="detail-value"><SkeletonLine width={index === 2 ? "75%" : "45%"} /></p>
+          {[3, 5, 6, 7].includes(index) && <p className="detail-sub"><SkeletonLine width="40%" /></p>}
+        </div>
+      )) : <>
       <div>
         <p className="detail-label">Student name</p>
         <p className="detail-value">{student.fullName}</p>
@@ -48,10 +55,13 @@ export default function StudentProfileFields({ student, accountInformation }) {
           <p className="detail-sub">{formatDateTime(student.lastUpdatedAt)}</p>
         ) : null}
       </div>
+      </>}
       {accountInformation ? <>
         <div><p className="detail-label">Student type</p><p className="detail-value">{accountInformation.studentType === "ADVISING" ? "Advising" : accountInformation.studentType === "NORMAL" ? "Normal" : accountInformation.studentType}</p></div>
         <div><p className="detail-label">Account status</p><p className="detail-value">{accountInformation.accountStatus === "ACTIVE" ? "Active" : accountInformation.accountStatus === "INACTIVE" ? "Inactive" : "Unavailable"}</p></div>
-      </> : null}
+      </> : loadingAccount ? ["Student type", "Account status"].map(label => (
+        <div key={label}><p className="detail-label">{label}</p><p className="detail-value"><SkeletonLine width="40%" /></p></div>
+      )) : null}
     </div>
   );
 }

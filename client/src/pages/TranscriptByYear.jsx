@@ -1,6 +1,6 @@
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { getTranscript } from "../api/advisingApi";
 import { COURSE_TYPE_LABELS, formatHours, seasonLabel } from "./advisingFormat";
@@ -18,6 +18,7 @@ const STATUS_LABELS = {
 // makeup results. The selected year is kept in the page address (?year=).
 // `studentId` is omitted for an advising student viewing their own transcript.
 export default function TranscriptByYear({ studentId }) {
+  const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedYear = searchParams.get("year") || "";
   const [transcript, setTranscript] = useState(null);
@@ -49,7 +50,7 @@ export default function TranscriptByYear({ studentId }) {
     setLoading(true);
     const next = new URLSearchParams(window.location.search);
     next.set("year", year);
-    setSearchParams(next, { replace: true });
+    setSearchParams(next, { replace: true, state });
   };
 
   const years = transcript?.attendedYears || [];

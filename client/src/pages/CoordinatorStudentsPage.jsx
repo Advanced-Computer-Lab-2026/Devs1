@@ -1,7 +1,8 @@
+import { formatTimestamp } from "../utils/dateFormat";
 import TableSearch from "../components/TableSearch";
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import {
   addAdvisor,
@@ -18,6 +19,7 @@ import { listStandardScheduleTemplates } from "../api/standardScheduleApi";
 import { useAuth } from "../context/useAuth";
 import { operationToast } from "../utils/operationToast";
 import { formatRelative, seasonLabel } from "./advisingFormat";
+import "./coordinatorStudentDirectoryTable.css";
 import AdvisingSummary from "./AdvisingSummary";
 import NormalBachelorProjectPanel from "./NormalBachelorProjectPanel";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
@@ -28,6 +30,7 @@ import AdvisorMembershipDialog from "./AdvisorMembershipDialog";
 import "./coordinator.css";
 import "./coordinatorStudentDirectory.css";
 
+const advisingStudentDetailsPath = (studentId) => `/advising/students/${encodeURIComponent(studentId)}`;
 
 // Requirement 6: display every GUC student with a workflow status derived from recorded actions.
 // Requirement 7: search by student ID, full name, or GUC email.
@@ -42,6 +45,8 @@ export default function CoordinatorStudentsPage() {
   const isAdministrator = user?.role === "ADMINISTRATOR";
   const isCoordinator = user?.role === "COORDINATOR";
   const location = useLocation();
+  const navigate = useNavigate();
+  const detailsReturnState = { from: location.search };
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => {
     const values = {
@@ -89,6 +94,7 @@ export default function CoordinatorStudentsPage() {
   const [loading, setLoading] = useState(true);
   const studentListRequestId = useRef(0);
   const studentModalRef = useRef(null);
+  const studentDetailsTriggerRef = useRef(null);
 
   const loadStudents = useCallback(async (showLoading = false) => {
     const requestId = ++studentListRequestId.current;
@@ -137,8 +143,9 @@ export default function CoordinatorStudentsPage() {
   };
 
   // Requirement 9: load the selected row's student summary.
-  const selectStudent = async (studentId) => {
+  const selectStudent = async (studentId, trigger) => {
     if (loadingStudentId) return;
+    studentDetailsTriggerRef.current = trigger;
     setLoadingStudentId(studentId);
     try {
       const response = await getCoordinatorStudent(studentId);
@@ -157,13 +164,25 @@ export default function CoordinatorStudentsPage() {
     }
   };
 
+  const openStudentDetailsFromRow = (event, student) => {
+    if (event.defaultPrevented || event.target.closest("a, button")) return;
+    const selection = window.getSelection();
+    if (selection?.type === "Range" && event.currentTarget.contains(selection.anchorNode)) return;
+
+    if (student.studentType === "ADVISING") {
+      navigate(advisingStudentDetailsPath(student.studentId), { state: detailsReturnState });
+      return;
+    }
+    selectStudent(student.studentId, event.currentTarget.querySelector(".coordinator-student-name"));
+  };
+
   const closeStudentModal = useCallback(() => setSelected(null), []);
 
   // Close the details modal with Escape and keep the page behind it from scrolling.
   const modalOpen = Boolean(selected);
   useEffect(() => {
     if (!modalOpen) return undefined;
-    const previousFocus = document.activeElement;
+    const previousFocus = studentDetailsTriggerRef.current || document.activeElement;
     const dialog = studentModalRef.current;
     dialog?.querySelector("button")?.focus();
     const handleKeyDown = (event) => {
@@ -182,12 +201,12 @@ export default function CoordinatorStudentsPage() {
       }
     };
     const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    document.body.style.setProperty("overflow", "hidden");
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.body.style.setProperty("overflow", previousOverflow);
       window.removeEventListener("keydown", handleKeyDown);
-      if (previousFocus?.isConnected) previousFocus.focus();
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [modalOpen, closeStudentModal]);
 
@@ -559,7 +578,7 @@ export default function CoordinatorStudentsPage() {
           <div><dt>Account status</dt><dd>{selected.accountStatus}</dd></div>
           <div>
             <dt>Last update</dt>
-            <dd>{selected.lastUpdatedAt ? new Date(selected.lastUpdatedAt).toLocaleString("en-US", { hour12: true }) : "—"}</dd>
+            <dd>{formatTimestamp(selected.lastUpdatedAt)}</dd>
           </div>
         </dl>
         {/* Requirement 59: advising summary for Coordinators and Administrators. */}
@@ -714,6 +733,7 @@ export default function CoordinatorStudentsPage() {
                   : `/coordinator/students/${selected.studentId}/schedule`
               }
               style={{ display: "inline-block", marginBottom: 10 }}
+              state={isCoordinator ? { ...detailsReturnState, studentType: selected.studentType, studentName: selected.fullName } : undefined}
             >
               View schedule →
             </Link>
@@ -724,7 +744,7 @@ export default function CoordinatorStudentsPage() {
   ) : null;
 
   const table = (
-    <table className={`advisor-plans-table advisor-directory-table advising-table${isAdministrator ? " admin-student-directory-table" : ""}`}>
+    <table className={`advisor-plans-table advisor-directory-table advising-table${isCoordinator ? " coordinator-student-directory-table" : ""}${isAdministrator ? " admin-student-directory-table" : ""}`}>
       <thead>
         <tr>
           <th scope="col">Student</th>
@@ -735,14 +755,26 @@ export default function CoordinatorStudentsPage() {
           {!isAdministrator && <th scope="col">Blocking step</th>}
           <th scope="col">Last update</th>
           <th scope="col">Account</th>
-          <th scope="col" className={isAdministrator ? "cell-action" : undefined}>{isAdministrator ? "Actions" : "Details"}</th>
+          {!isCoordinator && <th scope="col" className={isAdministrator ? "cell-action" : undefined}>{isAdministrator ? "Actions" : "Details"}</th>}
         </tr>
       </thead>
       <tbody>
         {paging.visibleRows.map((student) => (
-          <tr key={student.id}>
+          <tr key={student.id}
+            className={isCoordinator ? "coordinator-student-directory-row" : undefined}
+            onClick={isCoordinator ? (event) => openStudentDetailsFromRow(event, student) : undefined}>
             <td>
-              <span className="cell-primary">{student.fullName}</span>
+              {!isCoordinator ? <span className="cell-primary">{student.fullName}</span>
+                : student.studentType === "ADVISING" ? (
+                  <Link className="cell-primary coordinator-student-name" aria-label={`View details for ${student.fullName}`}
+                    to={advisingStudentDetailsPath(student.studentId)} state={detailsReturnState}>{student.fullName}</Link>
+                ) : (
+                  <button className="cell-primary coordinator-student-name" type="button" aria-label={`View details for ${student.fullName}`}
+                    disabled={Boolean(loadingStudentId)} onClick={(event) => selectStudent(student.studentId, event.currentTarget)}>
+                    {student.fullName}
+                  </button>
+                )}
+              {isCoordinator && loadingStudentId === student.studentId && <LoadingIndicator>Loading details...</LoadingIndicator>}
               <span className="cell-secondary mono">{student.studentId}</span>
               {!isAdministrator && <span className="cell-secondary">{student.email}</span>}
             </td>
@@ -772,18 +804,14 @@ export default function CoordinatorStudentsPage() {
             {!isAdministrator && (
               <td>
                 {student.workflow.waitingOn && <span className="cell-primary">Waiting on {({ ADVISOR: "Advisor", COORDINATOR: "Coordinator", STUDENT: "Student" })[student.workflow.waitingOn] || student.workflow.waitingOn}</span>}
-                {student.workflow.blockingStep || <span className="cell-muted">Nothing blocking</span>}
+                {student.workflow.blockingStep
+                  ? <span className="coordinator-directory-blocking-step">{student.workflow.blockingStep}</span>
+                  : <span className="cell-muted">Nothing blocking</span>}
               </td>
             )}
             <td className="cell-nowrap">
               {isCoordinator && student.lastUpdatedAt && <span className="cell-primary">{formatRelative(student.lastUpdatedAt)}</span>}
-              {student.lastUpdatedAt ? new Date(student.lastUpdatedAt).toLocaleString(isAdministrator ? undefined : "en-US", isAdministrator ? {
-                year: "numeric",
-                month: "numeric",
-                day: "numeric",
-                hour: "numeric",
-                minute: "2-digit",
-              } : { hour12: true }) : "—"}
+              {formatTimestamp(student.lastUpdatedAt)}
             </td>
             <td>
               {isAdministrator ? (
@@ -792,22 +820,16 @@ export default function CoordinatorStudentsPage() {
                 </span>
               ) : student.accountStatus}
             </td>
-            <td className="cell-action">
-              {isCoordinator && student.studentType === "ADVISING" && <>
-                <Link className="advisor-plan-action" to={`/advising/students/${student.studentId}/academic-history`} state={{ from: location.search }}>Academic history</Link>
-              </>}
-              {isCoordinator && student.studentType === "ADVISING" ? (
-                <Link className="advisor-plan-action" aria-label={`View details for ${student.fullName}`}
-                  to={`/advising/students/${student.studentId}`} state={{ from: location.search }}>View details &rarr;</Link>
-              ) : <button
+            {!isCoordinator && <td className="cell-action">
+              <button
                 className="advisor-plan-action"
                 type="button"
                 aria-label={`View details for ${student.fullName}`}
                 disabled={Boolean(loadingStudentId)}
-                onClick={() => selectStudent(student.studentId)}
+                onClick={(event) => selectStudent(student.studentId, event.currentTarget)}
               >
                 {loadingStudentId === student.studentId ? <LoadingIndicator>Loading details...</LoadingIndicator> : isAdministrator ? "Details" : "View details →"}
-              </button>}
+              </button>
               {student.schedule &&
               ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
                 <Link
@@ -841,21 +863,47 @@ export default function CoordinatorStudentsPage() {
                   </span>
                 </>
               ) : null}
-            </td>
+            </td>}
           </tr>
         ))}
         <tr className="advisor-plans-grid-fill" aria-hidden="true">
           <td /><td /><td /><td /><td />
           {!isAdministrator && <td />}
-          <td /><td /><td />
+          <td /><td />{!isCoordinator && <td />}
         </tr>
       </tbody>
     </table>
   );
-  const studentCount = loading ? "Loading…" : `${students.length} students`;
+  const initialSummaryLoading = isCoordinator && loading && !advisingData;
+  const showSummary = isCoordinator && (initialSummaryLoading || advisingData?.summary);
+  const summaryCards = [
+    ["Advising students", advisingData?.total],
+    ["Assigned to me", advisingData?.summary?.assignedToMe],
+    ["Waiting on a step", advisingData?.summary?.waitingOnStep],
+    ["Without an advisor", advisingData?.summary?.withoutAdvisor],
+    ["Current term", advisingData?.academicTerm ? `${seasonLabel(advisingData.academicTerm.season)} ${advisingData.academicTerm.academicYear}` : "None"],
+  ];
+  const studentCount = loading && students.length === 0 ? <SkeletonLine width="68px" /> : `${students.length} students`;
   const feedback = message ? <p className="feedback feedback-error" role="alert">{message}</p> : null;
   const emptyState = loading
-    ? <ContentSkeleton variant="table" tableClassName={`advisor-plans-table advisor-directory-table advising-table${isAdministrator ? " admin-student-directory-table" : ""}`} tableWrapClassName="advisor-plans-table-wrap" columns={["Student", isAdministrator ? "Semester / major" : "Type / major", isAdministrator ? "Type / standing" : "Semester / standing", "Advisor", "Workflow status", ...(!isAdministrator ? ["Blocking step"] : []), "Last update", "Account", isAdministrator ? "Actions" : "Details"]} label="Loading students…" />
+    ? <ContentSkeleton variant="table" tableClassName={`advisor-plans-table advisor-directory-table advising-table${isCoordinator ? " coordinator-student-directory-table" : ""}${isAdministrator ? " admin-student-directory-table" : ""}`} tableWrapClassName="advisor-plans-table-wrap" label="Loading students…">
+      <div className="advisor-plans-table-wrap">
+      <table className={`advisor-plans-table advisor-directory-table advising-table${isCoordinator ? " coordinator-student-directory-table" : ""}${isAdministrator ? " admin-student-directory-table" : ""}`}>
+        <thead><tr>{["Student", isAdministrator ? "Semester / major" : "Type / major", isAdministrator ? "Type / standing" : "Semester / standing", "Advisor", "Workflow status", ...(!isAdministrator ? ["Blocking step"] : []), "Last update", "Account", ...(!isCoordinator ? [isAdministrator ? "Actions" : "Details"] : [])].map((title) => <th key={title}>{title}</th>)}</tr></thead>
+        <tbody>{Array.from({ length: 6 }, (_, row) => <tr key={row}>
+          <td><SkeletonLine width="65%"/><SkeletonLine width="42%" className="skeleton-caption-line"/><SkeletonLine width="92%" className="skeleton-caption-line"/></td>
+          <td><SkeletonLine width="68%"/><SkeletonLine width="50%" className="skeleton-caption-line"/></td>
+          <td><SkeletonLine width="38%"/><SkeletonLine width="72%" className="skeleton-caption-line"/></td>
+          <td><SkeletonLine width="75%"/><SkeletonLine width="86%" className="skeleton-caption-line"/></td>
+          <td><SkeletonLine width="82%" className="directory-status-skeleton"/></td>
+          {!isAdministrator && <td><SkeletonLine width="85%"/><SkeletonLine width="68%" className="skeleton-caption-line"/></td>}
+          <td><SkeletonLine width="70%"/><SkeletonLine width="82%" className="skeleton-caption-line"/></td>
+          <td><SkeletonLine width="65%"/></td>
+          {!isCoordinator && <td className="directory-actions-skeleton"><SkeletonLine width="140px"/><SkeletonLine width="140px"/>{row % 2 === 0 && <SkeletonLine width="140px"/>}</td>}
+        </tr>)}</tbody>
+      </table>
+      </div>
+    </ContentSkeleton>
     : <p className="admin-hint">No students match these search and filter values.</p>;
 
   return (
@@ -872,9 +920,9 @@ export default function CoordinatorStudentsPage() {
         onResetFilters={() => setFilters((current) => Object.fromEntries(Object.keys(current).map((key) => [key, ""])))}
         busy={loading}
         headerStudentCount={studentCount}
-        headerLeading={isCoordinator && advisingData?.summary ? <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={summaryOpen} aria-controls="student-directory-advising-summary" onClick={() => setSummaryOpen((open) => !open)}>Advising summary</button> : null}
-        headerSummary={isCoordinator && advisingData?.summary ? <div id="student-directory-advising-summary" className="coordinator-directory-summary-cards" aria-hidden={!summaryOpen}><div className="coordinator-directory-summary-clip"><div className="coordinator-directory-summary-content"><div className="stat-row" aria-label="Advising summary">
-          {[["Advising students", advisingData.total], ["Assigned to me", advisingData.summary.assignedToMe], ["Waiting on a step", advisingData.summary.waitingOnStep], ["Without an advisor", advisingData.summary.withoutAdvisor], ["Current term", advisingData.academicTerm ? `${seasonLabel(advisingData.academicTerm.season)} ${advisingData.academicTerm.academicYear}` : "None"]].map(([label, value]) => <div className="stat-tile" key={label}><p className="detail-label">{label}</p><p className="detail-value">{value}</p></div>)}
+        headerLeading={showSummary ? <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={summaryOpen} aria-controls="student-directory-advising-summary" onClick={() => setSummaryOpen((open) => !open)}>Advising summary</button> : null}
+        headerSummary={showSummary ? <div id="student-directory-advising-summary" className="coordinator-directory-summary-cards" aria-hidden={!summaryOpen}><div className="coordinator-directory-summary-clip"><div className="coordinator-directory-summary-content"><div className="stat-row" aria-label="Advising summary">
+          {summaryCards.map(([label, value]) => <div className="stat-tile" key={label}><p className="detail-label">{label}</p><p className="detail-value">{initialSummaryLoading ? <SkeletonLine className="directory-summary-value-skeleton" width={label === "Current term" ? "135px" : "27px"} /> : value}</p></div>)}
         </div></div></div></div> : null}
         filterAdjacentAction={isCoordinator ? <button type="button" className="page-back-button coordinator-advisors-toggle" aria-haspopup="dialog" onClick={() => setMembershipOpen(true)}>Advisors</button> : null}
       >

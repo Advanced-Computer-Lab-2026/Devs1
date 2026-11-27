@@ -78,6 +78,20 @@ const { syncSwapRequestDeadlineStatuses, runSwapDeadlineCheck, deliverPendingSwa
     assert.equal((await api("delete", `${base}/${first}`)).status, 404);
     console.log("PASS withdrawal: requester + five holders, persistent private inbox, authentication/Joi/ownership, idempotency");
 
+    const legacyNotice = await Notification.create({
+      recipient: actor.user, type: "ACADEMIC_TERM_DEADLINE_CHANGED", title: "Legacy deadline update",
+      message: "Advising deadline: 2 Sept 2026, 5:08 pm → 7 Oct 2026, 9:12 am (Cairo time).",
+      channels: ["IN_APP"],
+    });
+    const formattedMessage = "Advising deadline: 02/09/2026, 5:08 PM → 07/10/2026, 9:12 AM (Cairo time).";
+    const legacyInbox = await api("get", "/api/notifications");
+    assert.equal(legacyInbox.body.notifications.find((notice) => notice._id === String(legacyNotice._id)).message, formattedMessage);
+    const marked = await api("patch", `/api/notifications/${legacyNotice._id}/read`);
+    assert.equal(marked.body.notification.message, formattedMessage);
+    assert.equal((await Notification.findById(legacyNotice._id)).message, legacyNotice.message);
+    await legacyNotice.deleteOne();
+    console.log("PASS existing deadline notices use day-first dates in inbox and mark-as-read responses");
+
     const second = await create();
     // A previously notified student stays involved even after changing template.
     await Schedule.updateOne({ student: holders[0]._id }, { $set: { standardScheduleTemplate: templates[0]._id, entries: entries(1) } }, { runValidators: true });

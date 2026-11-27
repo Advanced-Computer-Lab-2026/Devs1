@@ -1,10 +1,7 @@
+const { formatTimestamp } = require("../utils/dateFormat");
 const PDFDocument = require("pdfkit");
 
-const cairoDateTime = (value) => value ? new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short", hour12: true,
-  timeZone: "Africa/Cairo",
-}).format(new Date(value)) : "Unavailable";
+const cairoDateTime = (value) => formatTimestamp(value, "Unavailable");
 
 const termName = (term) => term ? `${term.season.charAt(0)}${term.season.slice(1).toLowerCase()} ${term.academicYear}` : "Unavailable";
 

@@ -1,3 +1,4 @@
+const { formatDate } = require("../utils/dateFormat");
 const Student = require("../models/Student");
 const SchedulingPreference = require("../models/SchedulingPreference");
 const AcademicTerm = require("../models/AcademicTerm");
@@ -102,7 +103,7 @@ const submitSchedulingPreferences = async (viewer, preferences, note, studentId)
   // Requirement 57: Before the advising deadline
   const now = new Date();
   if (currentTerm.advisingDeadline && now > new Date(currentTerm.advisingDeadline)) {
-    const formattedDeadline = new Date(currentTerm.advisingDeadline).toLocaleDateString();
+    const formattedDeadline = formatDate(currentTerm.advisingDeadline);
     throw httpError(
       400,
       `The advising deadline (${formattedDeadline}) has passed. You cannot submit or update scheduling preferences now.`

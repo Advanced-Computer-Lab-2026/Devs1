@@ -1,3 +1,4 @@
+const { formatTimestamp } = require("../utils/dateFormat");
 const { formatTime } = require("../utils/timeFormat");
 const PDFDocument = require("pdfkit");
 
@@ -147,7 +148,7 @@ const renderSchedulePdf = (schedule) =>
     }
 
     const range = doc.bufferedPageRange();
-    const stamp = `Generated ${new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Africa/Cairo" })} (Cairo time)`;
+    const stamp = `Generated ${formatTimestamp(new Date())} (Cairo time)`;
     for (let i = range.start; i < range.start + range.count; i += 1) {
       doc.switchToPage(i);
       const y = doc.page.height - MARGIN + 10;

@@ -1,3 +1,4 @@
+import { formatTimestamp as formatDate } from "../utils/dateFormat";
 import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
@@ -10,7 +11,6 @@ import {
 } from "../api/advisingApi";
 
 const REASON_LIMIT = 1000;
-const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—");
 const messageText = (value, fallback) => typeof value === "string" && value.trim() ? value : fallback;
 const errorMessage = (error, fallback) => messageText(getApiErrorMessage(error, fallback), fallback);
 const validSummary = (schedule) => schedule && typeof schedule.id === "string" && /^[a-f\d]{24}$/i.test(schedule.id) &&

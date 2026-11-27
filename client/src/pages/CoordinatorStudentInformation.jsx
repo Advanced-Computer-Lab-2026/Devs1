@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import ContentSkeleton from "../components/ContentSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import { getApiErrorMessage } from "../api/authApi";
 import { assignAdvisorToStudent, getCoordinatorStudent } from "../api/coordinatorApi";
 import AdvisingSummary from "./AdvisingSummary";
@@ -42,6 +42,7 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
 
   useEffect(() => {
     let cancelled = false;
+    if (!refreshKey) return;
     getCoordinatorStudent(studentId)
       .then(({ data }) => { if (!cancelled) setState({ retry, refreshKey, student: data }); })
       .catch((error) => { if (!cancelled) setState({ retry, refreshKey, error: getApiErrorMessage(error, "Unable to load student account information.") }); });
@@ -89,10 +90,10 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
         <div className="coordinator-student-four-grid coordinator-student-information">
           <CoordinatorStudentDetailsPanel title="Student info" id="coordinator-student-info-heading" className="coordinator-student-info-panel"
             leading={<Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>Back</Link>}>
-            <section className="advising-student-profile" aria-label="Student profile">
-              <StudentProfileFields student={profileStudent} accountInformation={student} />
+            <section className="advising-student-profile" aria-label="Student profile" aria-busy={!profileStudent || !current}>
+              {(!profileStudent || !current) && <span className="skeleton-status" role="status">Loading student information…</span>}
+              <StudentProfileFields student={profileStudent} accountInformation={student} loadingAccount={!current} />
             </section>
-            {!current ? <ContentSkeleton variant="details" fields={2} label="Loading student account information..." /> : null}
             {current?.error ? <div role="alert">
               <p className="coordinator-student-feedback feedback-error">{current.error}</p>
               <button className="secondary-button" type="button" onClick={() => setRetry((value) => value + 1)}>Retry student information</button>
@@ -102,13 +103,15 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
               <h3 id="coordinator-student-summary-heading">Advising summary</h3>
               <div className="coordinator-schedule-heading-status">
                 <span className="coordinator-schedule-status-label">Schedule status</span>
-                <span className={`status-badge workflow-${profileStudent.workflow.status.toLowerCase()}`}>{profileStudent.workflow.label}</span>
+                {profileStudent ? <span className={`status-badge workflow-${profileStudent.workflow.status.toLowerCase()}`}>{profileStudent.workflow.label}</span>
+                  : <SkeletonLine width="90px" className="status-badge" />}
               </div>
             </header>
             <AdvisingSummary studentId={studentId} refreshKey={refreshKey} showHeading={false} showHistory={false} showStatus={false} showBlockingStep showProbationExplanation={false} compact />
             <section className="coordinator-student-advisor-assignment" aria-labelledby="coordinator-student-advisor-heading">
               <h4 className="panel-title" id="coordinator-student-advisor-heading">Advisor assignment</h4>
-              {student ? <p className="detail-sub">Current advisor: {student.advisor ? <><strong>{student.advisor.fullName}</strong> · {student.advisor.email}</> : "Not assigned"}</p> : null}
+              {student ? <p className="detail-sub">Current advisor: {student.advisor ? <><strong>{student.advisor.fullName}</strong> · {student.advisor.email}</> : "Not assigned"}</p>
+                : !current ? <p className="detail-sub"><SkeletonLine width="220px" /></p> : null}
               <form onSubmit={saveAdvisor} className="coordinator-student-advisor-form" noValidate>
                 <label htmlFor="coordinator-student-advisor-email">Advisor GUC email
                   <input id="coordinator-student-advisor-email" ref={emailRef} type="email" required maxLength={254}
@@ -147,7 +150,8 @@ export default function CoordinatorStudentInformation({ studentId, refreshKey, o
             <ul className="student-home-actions coordinator-student-page-links">
               {STUDENT_PAGES.map(([label, page, icon]) => (
                 <li key={page}>
-                  <Link to={`/${page === "draft-schedule" || page === "schedule" ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}/${page}`} state={backState}>
+                  <Link to={`/${page === "draft-schedule" || page === "schedule" ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}/${page}`}
+                    state={{ ...backState, returnTo: `/advising/students/${encodeURIComponent(studentId)}`, studentType: "ADVISING", studentName: profileStudent?.fullName }}>
                     <span className="coordinator-student-page-icon"><StudentPageIcon path={icon} /></span>
                     <span>{label}</span>
                     <StudentPageIcon className="student-home-action-arrow" path="M4 12h16m-6-6 6 6-6 6" />

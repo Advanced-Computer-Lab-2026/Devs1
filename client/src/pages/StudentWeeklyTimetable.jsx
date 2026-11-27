@@ -75,7 +75,9 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
                     ].filter(Boolean).join(" ") || undefined}
                   >
                     <div className="student-home-cell-cards">
-                    {loading && <span className="skeleton-block skeleton-timetable-cell" aria-hidden="true" />}
+                    {loading && <div className="student-home-class timetable-loading-card" aria-hidden="true">
+                      <span className="skeleton-block" /><span className="skeleton-block" />
+                    </div>}
                     {cells.get(`${day}-${slot}`)?.map((activity, index) => (
                       <TimetableActivity key={index} activity={activity} onActivityClick={onActivityClick} showDetails={showDetails} courseDetails={courseDetails} />
                     ))}

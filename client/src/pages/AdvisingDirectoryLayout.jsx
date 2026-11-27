@@ -6,7 +6,7 @@ import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
 import "./advisorAdvisingStudents.css";
 
-export default function AdvisingDirectoryLayout({ title = "Advising Students", backTo = "/home", backLabel = "Home", filters, onResetFilters, busy, headerLeading, headerSummary, headerStudentCount, headerSearch, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
+export default function AdvisingDirectoryLayout({ title = "Advising Students", backTo = "/home", backLabel = "Home", backState, filters, onResetFilters, busy, headerLeading, headerSummary, headerStudentCount, headerSearch, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
   const { user } = useAuth();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
@@ -26,7 +26,7 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", b
             <header className="advisor-plan-block-heading">
               <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
-                  <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>{backLabel}</Link>
+                  <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>{backLabel}</Link>
                 </div>
               </div>
               {headerStudentCount || headerSearch || headerLeading || headerSummary ? (

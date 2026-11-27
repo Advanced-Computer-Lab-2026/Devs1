@@ -1,4 +1,4 @@
-import ContentSkeleton, { SkeletonCourseItems, SkeletonLine } from "../components/ContentSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -41,14 +41,14 @@ const SCHEDULE_TYPE_LABELS = {
   ADVISING: "Advising Schedule",
 };
 
-function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
+function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, backState, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
   return (
     <main className="student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace">
       <div className="advisor-plans-board">
         <section className="advisor-plan-block schedule-workspace-panel" aria-labelledby="schedule-page-heading">
           <header className="advisor-plan-block-heading">
             <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
-              <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>{backLabel}</Link>
+              <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>{backLabel}</Link>
             </div></div>
             <div className="schedule-page-heading">
               <h1 id="schedule-page-heading">{title}</h1>
@@ -83,16 +83,20 @@ function ScheduleWorkspace({ title, eyebrow, backTo, backLabel, actions, tags, d
   );
 }
 
-function CourseSummary({ courses, registeredCreditHours, onCourseClick }) {
-  if (!courses?.length) return null;
+function CourseSummary({ courses, registeredCreditHours, onCourseClick, loading }) {
+  if (!loading && !courses?.length) return null;
   return (
     <section className="standard-student-courses schedule-registered-courses" aria-labelledby="schedule-courses-heading">
       <div className="panel-header">
         <h2 id="schedule-courses-heading">Registered courses</h2>
-        <span className="section-meta">{courses.length} course{courses.length === 1 ? "" : "s"} · {registeredCreditHours} credit hours</span>
+        <span className="section-meta">{loading ? <SkeletonLine width="130px" /> : <>{courses.length} course{courses.length === 1 ? "" : "s"} · {registeredCreditHours} credit hours</>}</span>
       </div>
       <ul className="standard-student-course-list">
-        {courses.map((course) => {
+        {loading ? Array.from({ length: 6 }, (_, index) => (
+          <li key={index} aria-hidden="true"><div className="schedule-course-card">
+            <SkeletonLine width="52%" /><SkeletonLine width="84%" /><SkeletonLine width="42%" />
+          </div></li>
+        )) : courses.map((course) => {
           const bachelor = course.kind === "BACHELOR_PROJECT";
           const Card = bachelor ? "article" : "button";
           return (
@@ -198,19 +202,26 @@ function ScheduleView() {
 
   // Determine the back-navigation destination based on the viewer's role.
   const fromPendingWork = isCoordinator && typeof location.state?.pendingWorkSearch === "string";
-  const backTo = fromPendingWork
+  const fromStudentDetails = typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/students/");
+  const directorySearch = typeof location.state?.from === "string" && location.state.from.startsWith("?") ? location.state.from : "";
+  const backState = fromStudentDetails ? location.state : undefined;
+  const backTo = fromStudentDetails
+    ? location.state.returnTo
+    : fromPendingWork
     ? `/coordinator/pending-work${location.state.pendingWorkSearch}`
     : isStudent
     ? "/home"
     : isAdvisor
       ? "/advising/students"
       : isCoordinator
-        ? "/coordinator/students"
+        ? `/coordinator/students${directorySearch}`
         : isAdministrator
           ? "/admin/students"
           : "/home";
 
-  const backLabel = fromPendingWork
+  const backLabel = fromStudentDetails
+    ? "Student details"
+    : fromPendingWork
     ? "Pending Work"
     : isStudent
     ? "Home"
@@ -311,23 +322,28 @@ function ScheduleView() {
   };
 
   if (loading) {
+    const loadingStudentName = isCoordinator ? location.state?.studentName : null;
+    const showProcessing = Boolean(studentId) && (isAdvisor || isCoordinator) && location.state?.studentType !== "NORMAL";
     return (
       <ScheduleWorkspace
-        title={isStudent ? "My schedule" : "Student schedule"}
+        title={isStudent ? "My schedule" : loadingStudentName ? `${loadingStudentName} (${studentId})'s schedule` : "Student schedule"}
         tags={<ul className="standard-student-schedule-tags schedule-page-tags" aria-label="Loading schedule details">
-          {[70, 120, 180].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
+          {[70, 112, 140].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
         </ul>}
         details={<p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
         backTo={backTo}
         backLabel={backLabel}
+        backState={backState}
       >
-        <div className="schedule-page-grid">
-          <section className="schedule-timetable-panel" aria-label="Weekly schedule">
-            <ContentSkeleton variant="timetable" label="Loading your schedule..." />
-            <section className="standard-student-courses schedule-registered-courses">
-              <h2>Registered courses</h2><SkeletonCourseItems />
-            </section>
+        <div className={`schedule-page-grid${showProcessing ? " has-controls" : ""}`}>
+          <section className="schedule-timetable-panel" aria-label="Weekly schedule" aria-busy="true">
+            <span className="skeleton-status" role="status">Loading schedule…</span>
+            <StudentWeeklyTimetable activities={[]} showEndTimes loading scrollClassName="directory-scrollbar" />
+            <CourseSummary loading />
           </section>
+          {showProcessing ? <aside className="schedule-controls no-print" aria-label="Schedule actions">
+            <section className="admin-panel schedule-processing-panel no-print" aria-busy="true"><div className="panel-header"><h2 className="panel-title">Schedule processing</h2><SkeletonLine width="90px" /></div><SkeletonLine width="78%" /></section>
+          </aside> : null}
         </div>
       </ScheduleWorkspace>
     );
@@ -340,6 +356,7 @@ function ScheduleView() {
         title="Unable to load your schedule"
         backTo={backTo}
         backLabel={backLabel}
+        backState={backState}
       >
         <div className="admin-panel error-panel">
           <p className="error-message" role="alert">{message}</p>
@@ -355,6 +372,7 @@ function ScheduleView() {
         title="Schedule not available"
         backTo={backTo}
         backLabel={backLabel}
+        backState={backState}
       >
         <div className="admin-panel">
           <p className="admin-hint">{schedule?.message || "No schedule information available."}</p>
@@ -420,13 +438,14 @@ function ScheduleView() {
       ) : null}
       tags={
         <ul className="standard-student-schedule-tags schedule-page-tags" aria-label="Schedule details">
-          <li><strong>{statusLabel}</strong></li>
-          {typeLabel && <li>{typeLabel}</li>}
-          <li>{schedule.registeredCreditHours ?? 0} credit hours registered</li>
+          <li title={statusLabel}><strong>{statusLabel}</strong></li>
+          {typeLabel && <li title={typeLabel}>{typeLabel}</li>}
+          <li title={`${schedule.registeredCreditHours ?? 0} credit hours registered`}>{schedule.registeredCreditHours ?? 0} credit hours registered</li>
         </ul>
       }
       backTo={backTo}
       backLabel={backLabel}
+      backState={backState}
       actions={
         canResumeDraft || canExport ? (
           <div className="schedule-export-actions">

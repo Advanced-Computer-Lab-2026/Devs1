@@ -79,6 +79,11 @@
 .advising-summary-compact .advising-summary-status-text { display: block; line-height: 1.4; }
 .advising-summary-compact .detail-value { margin: 0; }
 .advising-summary-compact .detail-sub { margin: 5px 0 0; }
+.coordinator-student-advising-summary .advising-summary-blocking-step {
+  font-size: .9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .coordinator-student-board-page .coordinator-student-advising-summary .advising-summary-grid.advising-summary-compact { padding: 0; gap: 18px 22px; border: 0; border-radius: 0; background: transparent; }
 .coordinator-student-board-page .advising-summary-grid .detail-value { font-size: 1.1rem; }
 .coordinator-student-board-page .student-schedule-history { margin: 0; }

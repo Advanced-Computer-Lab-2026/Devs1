@@ -1,3 +1,4 @@
+import { formatDate } from "../utils/dateFormat";
 import ContentSkeleton from "../components/ContentSkeleton";
 import AcademicTermForm from "./AcademicTermForm";
 import { useState, useEffect, useRef } from "react";
@@ -17,18 +18,9 @@ import "./directoryScrollbar.css";
 
 
 // Formatter for Date-Only values (term start/end, teaching start/end)
-function formatDateOnly(dateString) {
-  if (!dateString) return "N/A";
-  const date = new Date(dateString);
-  return date.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
+const formatDateOnly = (value) => formatDate(value, { timeZone: "UTC", fallback: "N/A" });
 
-// Format date-only for <input type="date" /> (YYYY-MM-DD)
+// Provide the date picker with an ISO calendar date (YYYY-MM-DD)
 function formatDateOnlyForInput(dateString) {
   if (!dateString) return "";
   const d = new Date(dateString);

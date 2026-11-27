@@ -1,3 +1,4 @@
+import DatePicker from "../components/DatePicker";
 import "./adminFilters.css";
 import TableSearch from "../components/TableSearch";
 import { formatDateDDMMYYYY, formatTime } from "../utils/timeFormat";
@@ -33,6 +34,7 @@ export default function SlotChangeRequestsPage() {
   const submissionDateParam = searchParams.get("submissionDate") || "";
   // Requirement 46: the request opened from the results, kept with the filters.
   const selectedRequestId = searchParams.get("request") || "";
+  const [dateResetKey, setDateResetKey] = useState(0);
   const [listReload, setListReload] = useState(0);
 
   const [searchText, setSearchText] = useState(searchParam);
@@ -113,6 +115,7 @@ export default function SlotChangeRequestsPage() {
   };
 
   const handleResetAllFilters = () => {
+    setDateResetKey((key) => key + 1);
     setSearchText("");
     setSearchParams(new URLSearchParams());
   };
@@ -294,7 +297,7 @@ export default function SlotChangeRequestsPage() {
                 </select>
               </label>
               <label htmlFor="filter-date">Submitted on
-                <input id="filter-date" type="date" value={submissionDateParam} onChange={(event) => updateParam("submissionDate", event.target.value)} />
+                <DatePicker key={dateResetKey} label="Submitted on" id="filter-date" value={submissionDateParam} onChange={(event) => updateParam("submissionDate", event.target.value)} />
               </label>
               <div className="coordinator-filter-actions">
                 <small>{requests.length} {requests.length === 1 ? "request" : "requests"}</small>

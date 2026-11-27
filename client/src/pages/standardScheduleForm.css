@@ -464,3 +464,13 @@
     flex: 1;
   }
 }
+.template-fields.is-loading .template-details-grid :is(input, select) {
+  color: transparent;
+  appearance: none;
+  background-image: linear-gradient(var(--ui-line), var(--ui-line));
+  background-repeat: no-repeat;
+  background-position: 12px center;
+  background-size: 54% .8em;
+}
+
+.template-fields.is-loading .template-details-grid input::placeholder { color: transparent; }

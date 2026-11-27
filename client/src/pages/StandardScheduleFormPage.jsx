@@ -1,6 +1,6 @@
 import "./adminFilters.css";
 import TableSearch from "../components/TableSearch";
-import ContentSkeleton from "../components/ContentSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -418,15 +418,13 @@ export default function StandardScheduleFormPage() {
   const courseWord = resolvedSelectedCourses.length === 1 ? "course" : "courses";
   const creditWord = totalCreditHours === 1 ? "credit hour" : "credit hours";
 
-  if (loading || pageError) {
+  if (pageError) {
     return (
       <TemplateStateWorkspace title={title}>
-        {loading ? <ContentSkeleton variant="form" fields={4} label="Loading template configuration…" /> : (
-          <div className="template-notice is-error" role="alert">
+        <div className="template-notice is-error" role="alert">
             <p>{pageError}</p>
             <button type="button" className="template-button action-text-button" onClick={() => setPageAttempt((value) => value + 1)}>Retry loading template</button>
-          </div>
-        )}
+        </div>
       </TemplateStateWorkspace>
     );
   }
@@ -456,7 +454,8 @@ export default function StandardScheduleFormPage() {
           </div>
         </dialog>
 
-        <form className="template-editor" onSubmit={submit} aria-busy={submitting}>
+        <form className="template-editor" onSubmit={submit} aria-busy={loading || submitting}>
+          {loading && <span className="skeleton-status" role="status">Loading template configuration…</span>}
           <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
             <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="template-editor-heading">
               <header className="advisor-plan-block-heading">
@@ -470,7 +469,7 @@ export default function StandardScheduleFormPage() {
                 <div className="coordinator-directory-title-row">
                   <h1 id="template-editor-heading" className="template-page-title">{title}</h1>
                   <span className="coordinator-directory-student-count">
-                    {resolvedSelectedCourses.length} {courseWord} · {totalCreditHours} hrs
+                    {loading ? <SkeletonLine width="110px" /> : <>{resolvedSelectedCourses.length} {courseWord} · {totalCreditHours} hrs</>}
                   </span>
                 </div>
                 {!filtersOpen && (
@@ -504,7 +503,7 @@ export default function StandardScheduleFormPage() {
                   </div>
                 ) : null}
 
-                <fieldset className="template-fields" disabled={submitting}>
+                <fieldset className={`template-fields${loading ? " is-loading" : ""}`} disabled={loading || submitting}>
                   <legend className="template-sr-only">Schedule template configuration</legend>
 
                   <section className="template-section" aria-labelledby="template-details-heading">
@@ -558,8 +557,11 @@ export default function StandardScheduleFormPage() {
                       <div className="template-section-heading"><h2 id="template-selected-heading">Selected courses <span className="template-count">{resolvedSelectedCourses.length}</span></h2><span>{totalCreditHours} {creditWord}</span></div>
                       <p className="template-section-description">Review the groups for each course. All required components must be assigned.</p>
                       {clashes.length > 0 ? <div className="template-notice is-error" role="alert"><strong>Timetable clash</strong><ul>{clashes.map((clash) => <li key={clash}>{clash}</li>)}</ul></div> : null}
-                      {resolvedSelectedCourses.length === 0 ? <div className="template-empty"><strong>No courses selected</strong><p>Add courses from the available offerings to build this schedule.</p></div> : null}
+                      {!loading && resolvedSelectedCourses.length === 0 ? <div className="template-empty"><strong>No courses selected</strong><p>Add courses from the available offerings to build this schedule.</p></div> : null}
                       <div className="template-course-list">
+                        {loading && isEditing && [0, 1].map(index => <article key={index} className="template-course" aria-hidden="true">
+                          <SkeletonLine width="105px" /><SkeletonLine width="68%" className="skeleton-caption-line" />
+                        </article>)}
                         {resolvedSelectedCourses.map((entry) => {
                           const offering = visibleOfferings.find((item) => String(getOfferingId(item)) === entry.courseOfferingId) || entry.offering;
                           const course = getOfferingCourse(offering);
@@ -624,9 +626,9 @@ export default function StandardScheduleFormPage() {
                           ? `Published offerings for ${form.major} · Semester ${form.semester} · Group ${form.groupNumber}`
                           : "Complete the template details above to load eligible offerings."}
                       </p>
-                      {offeringsPending ? <p className="template-empty loading-indicator" role="status">Loading eligible offerings…</p> : null}
+                      {offeringsPending ? <span className="skeleton-status" role="status">Loading eligible offerings…</span> : null}
                       {offeringError ? <div className="template-notice is-error" role="alert"><p>{offeringError}</p><button type="button" className="template-button action-text-button" onClick={() => setOfferingAttempt((value) => value + 1)}>Retry offerings</button></div> : null}
-                      {!scopeComplete ? <p className="template-empty">Choose a term, major, semester and valid study group to see available courses.</p> : null}
+                      {!loading && !scopeComplete ? <p className="template-empty">Choose a term, major, semester and valid study group to see available courses.</p> : null}
                       {!offeringsPending && scopeComplete && !offeringError && visibleOfferings.length === 0 ? <div className="template-empty"><strong>No eligible offerings</strong><p>No published courses match these template details. Check the cohort or choose another study group.</p></div> : null}
                       {!offeringsPending && visibleOfferings.length > 0 && searchedOfferings.length === 0 ? (
                         <div className="template-empty">
@@ -635,6 +637,10 @@ export default function StandardScheduleFormPage() {
                         </div>
                       ) : null}
                       <div className="template-offering-list">
+                        {(loading || offeringsPending) && searchedOfferings.length === 0 && [0, 1, 2].map(index => <div key={index} className="template-offering" aria-hidden="true">
+                          <div><SkeletonLine width="105px" /><SkeletonLine width="160px" className="skeleton-caption-line" /></div>
+                          <SkeletonLine width="70px" />
+                        </div>)}
                         {searchedOfferings.map((offering) => {
                           const id = String(getOfferingId(offering));
                           const course = getOfferingCourse(offering);
@@ -661,12 +667,12 @@ export default function StandardScheduleFormPage() {
 
               <footer className="template-save-bar">
                 <div id="template-save-status" className={(saveIssue && !offeringsPending) || feedback?.type === "error" ? "is-blocked" : undefined} aria-live="polite">
-                  <strong>{resolvedSelectedCourses.length} {courseWord} · {totalCreditHours} {creditWord}</strong>
-                  <p>{saveIssue || (feedback?.type === "error" ? feedback.text : "Ready to save this template.")}</p>
+                  <strong>{loading ? <SkeletonLine width="125px" /> : <>{resolvedSelectedCourses.length} {courseWord} · {totalCreditHours} {creditWord}</>}</strong>
+                  <p>{loading ? <SkeletonLine width="180px" /> : saveIssue || (feedback?.type === "error" ? feedback.text : "Ready to save this template.")}</p>
                 </div>
                 <div className="template-save-actions">
                   <button type="button" className="template-button" disabled={submitting} onClick={() => navigate("/coordinator/standard-schedules")}>Cancel</button>
-                  <button type="submit" className="template-button is-primary action-text-button" aria-describedby="template-save-status" disabled={submitting || loadingOfferings || !offeringsReady || Boolean(saveIssue)}>{submitting ? "Saving template…" : isEditing ? "Save changes" : "Create standard template"}</button>
+                  <button type="submit" className="template-button is-primary action-text-button" aria-describedby="template-save-status" disabled={loading || submitting || loadingOfferings || !offeringsReady || Boolean(saveIssue)}>{submitting ? "Saving template…" : isEditing ? "Save changes" : "Create standard template"}</button>
                 </div>
               </footer>
             </section>

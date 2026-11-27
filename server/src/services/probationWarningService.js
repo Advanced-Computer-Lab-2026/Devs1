@@ -169,6 +169,11 @@ const sendPendingEmails = async ({ now, emailSender, logger, notificationId }) =
     try {
       const recipient = await User.findOne({ _id: notification.recipient, role: "STUDENT", accountStatus: "ACTIVE" })
         .select("email").lean();
+      logger.log("Academic probation warning (server copy)", {
+        warningId: String(notification._id),
+        recipient: recipient?.email || String(notification.recipient),
+        message: notification.message,
+      });
       if (!recipient?.email?.endsWith("@student.guc.edu.eg")) {
         throw new Error("The active student's GUC email address is unavailable.");
       }

@@ -85,14 +85,14 @@ export async function runFinancialRecordsUi({ baseUrl, coordinator, administrato
       await page.getByLabel("Search financial records", { exact: true }).fill("unsubmitted draft");
       await page.getByRole("button", { name: "Reset", exact: true }).click(); await waitRows(12);
       assert.equal(await page.getByLabel("Search financial records", { exact: true }).inputValue(), "");
-      await page.getByLabel("From date (Cairo)", { exact: true }).fill("2026-10-01");
-      await page.getByLabel("To date (Cairo)", { exact: true }).fill("2026-10-01"); await apply(2);
+      await page.getByLabel("From date (Cairo)", { exact: true }).fill("01/10/2026");
+      await page.getByLabel("To date (Cairo)", { exact: true }).fill("01/10/2026"); await apply(2);
       await page.getByRole("cell", { name: "BOUNDARY-1", exact: true }).waitFor();
       await page.getByRole("cell", { name: "BOUNDARY-2", exact: true }).waitFor();
-      await page.getByLabel("From date (Cairo)", { exact: true }).fill("2026-10-02");
+      await page.getByLabel("From date (Cairo)", { exact: true }).fill("02/10/2026");
       await page.getByRole("button", { name: "Search & filter", exact: true }).click();
       await page.getByRole("alert").filter({ hasText: "The start date must not be after the end date." }).waitFor();
-      await page.getByLabel("From date (Cairo)", { exact: true }).fill("2026-10-01"); await apply(2);
+      await page.getByLabel("From date (Cairo)", { exact: true }).fill("01/10/2026"); await apply(2);
       assert.equal(await page.getByRole("alert").count(), 0);
       await page.getByRole("button", { name: "Reset", exact: true }).click(); await waitRows(12);
       await page.getByLabel("Search financial records", { exact: true }).fill("DOES-NOT-EXIST"); await apply(0);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { chromium } from "playwright";
@@ -39,13 +40,13 @@ export async function runUnifiedHistoryUi({ baseUrl, viewers, bearer }) {
       return route.fulfill({ response, headers: { ...response.headers(), ...headers } });
     });
     const table = page.getByRole("table", { name: "Schedule activity history", exact: true });
-    const rows = table.locator("tbody tr:not(.advisor-plans-grid-fill)");
+    const rows = table.locator("tbody tr:not([aria-hidden])");
     const settle = async count => {
       await page.waitForFunction(() => !document.querySelector(".content-skeleton"));
       await table.waitFor();
       // Filter changes update the URL before the new request settles; wait for it.
       await page.waitForFunction((expected) => document.querySelectorAll(
-        'table[aria-label="Schedule activity history"] tbody tr:not(.advisor-plans-grid-fill)').length === expected,
+        'table[aria-label="Schedule activity history"] tbody tr:not([aria-hidden])').length === expected,
       count, { timeout: 10000 }).catch(() => {});
       assert.equal(await rows.count(), count);
     };
@@ -61,8 +62,15 @@ export async function runUnifiedHistoryUi({ baseUrl, viewers, bearer }) {
     assert.equal(params.get("to"), "2026-11-16");
     assert.equal(params.has("occurredFrom"), false);
     await page.getByRole("button", { name: "Open filters" }).click();
+    const from = page.getByRole("textbox", { name: "From date", exact: true });
+    assert.equal(await from.inputValue(), "16/11/2026");
+    await from.fill("15/11/2026");
+    await page.waitForURL((url) => url.searchParams.get("from") === "2026-11-15");
+    await from.fill("16/11/2026");
+    await page.waitForURL((url) => url.searchParams.get("from") === "2026-11-16");
     await page.getByLabel("Action type", { exact: true }).selectOption("REOPENED");
     await settle(5);
+    assert.match(await rows.first().locator("td").nth(5).textContent(), /^16\/11\/2026, /);
     for (const text of ["Winter 2026/2027", "Dr. Sara Advisor", "history-advisor@guc.edu.eg", "Advisor"]) assert((await table.innerText()).includes(text));
     assert.equal(await table.getByRole("columnheader").count(), 7);
     const filteredCsv = await downloadCsv();
@@ -90,13 +98,13 @@ export async function runUnifiedHistoryUi({ baseUrl, viewers, bearer }) {
     mode = "loading"; held = new Promise(resolve => { release = resolve; });
     assert.equal(await page.getByRole("button", { name: /refresh/i }).count(), 0, "the page has no Refresh button");
     await page.reload();
-    await page.locator(".content-skeleton").waitFor();
-    assert(await page.locator(".skeleton-block:visible").count() > 0);
-    assert.equal(await page.locator(".content-skeleton .loading-indicator").count(), 0);
+    await table.locator(".skeleton-block").first().waitFor();
+    assert(await table.locator(".skeleton-block:visible").count() > 0);
+    assert.equal(await table.locator(".loading-indicator").count(), 0);
     assert.match(await page.locator(".skeleton-status").innerText(), /Loading schedule activity history/);
     mode = "normal"; release(); await settle(10);
     console.log("PASS empty/invalid-date/error/retry/reload and skeleton-only feedback");
-    const output = path.resolve(root, "../docs/screenshots/unified-history");
+    const output = path.join(os.tmpdir(), "devs1-unified-history-date-verification");
     await mkdir(output, { recursive: true });
     await page.screenshot({ path: path.join(output, "desktop.png"), fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });

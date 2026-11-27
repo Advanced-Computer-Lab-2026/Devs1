@@ -1,5 +1,6 @@
+import { formatDate, formatTimestamp } from "../utils/dateFormat";
 import TableSearch from "../components/TableSearch";
-import ContentSkeleton from "../components/ContentSkeleton";
+import { SkeletonLine, SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { listFinancialRecords, downloadFinancialRecords, getFinancialRecord, refundFinancialRecord, cancelDeferredCharge } from "../api/financialRecordApi";
@@ -16,9 +17,7 @@ const OPTIONS = ["WALLET", "GATEWAY", "DEFERRED"];
 const STATUSES = ["PENDING", "PAID", "OUTSTANDING", "FAILED", "CANCELLED", "REFUNDED"];
 const label = (value) => value ? value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Unavailable";
 const money = (value) => value == null ? "Unavailable" : `EGP ${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const dateTime = (value) => value ? new Date(value).toLocaleString("en-GB", {
-  timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short", hour12: true,
-}) : "Unavailable";
+const dateTime = (value) => formatTimestamp(value, { timeZone: "Africa/Cairo", fallback: "Unavailable" });
 const inputNames = ["search", "dateFrom", "dateTo", "settlementOption", "status"];
 const filterNames = inputNames.filter((name) => name !== "search");
 
@@ -173,15 +172,15 @@ function FinancialRecordsList() {
         </button>
       )}
     >
-      {loading ? <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Student", "Type", "Amount", "Settlement option", "Date", "Status"]} refreshing={Boolean(data)} label="Loading financial records..." /> : null}
       {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
-      {data ? <>
-        {data.records.length ? <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Financial records table" tabIndex={0}>
+      {(loading || data) ? <>
+        {loading || data.records.length ? <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Financial records table" tabIndex={0}>
+          {loading && <span className="skeleton-status" role="status">Loading financial records…</span>}
           <table className="advisor-plans-table advisor-directory-table advising-table">
             <caption className="visually-hidden">Search and filter results</caption>
             <thead><tr>{["Student", "Type", "Amount", "Settlement option", "Date", "Status"].map((name) =>
               <th scope="col" key={name}>{name}</th>)}</tr></thead>
-            <tbody>{data.records.map((record) => <tr key={record.id} className="financial-record-row"
+            <tbody>{loading ? <SkeletonRows columns={6} matchTable secondaryColumns={[0, 4]} /> : data.records.map((record) => <tr key={record.id} className="financial-record-row"
               onClick={(event) => {
                 if (!event.target.closest("a")) navigate(`/financial-records/${record.id}${suffix}`);
               }}>
@@ -199,7 +198,7 @@ function FinancialRecordsList() {
             </tbody>
           </table>
         </div> : <p className="admin-hint">{data.total ? "No financial records on this page." : "No financial records match your search and filters."}</p>}
-        <DirectoryPagination arrows firstPage label="Results pagination" noun="records" pagination={{
+        {data && <DirectoryPagination arrows firstPage label="Results pagination" noun="records" pagination={{
           page: data.page, pageSize: data.pageSize, totalPages: Math.max(1, data.totalPages),
           firstIndex: (data.page - 1) * data.pageSize, total: data.total, pageTo,
           changePageSize: (size) => {
@@ -208,7 +207,7 @@ function FinancialRecordsList() {
             setParams(next);
             tableScrollRef.current?.scrollTo({ top: 0 });
           },
-        }} />
+        }} />}
       </> : null}
     </AdvisingDirectoryLayout>
   );
@@ -218,7 +217,7 @@ function FinancialTableDate({ value }) {
   if (!value) return "Unavailable";
   const date = new Date(value);
   return <time className="financial-table-date" dateTime={date.toISOString()}>
-    <span>{date.toLocaleDateString("en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" })}</span>
+    <span>{formatDate(date, { timeZone: "Africa/Cairo" })}</span>
     <span className="financial-table-time">{date.toLocaleTimeString("en-GB", {
       timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: true,
     }).toLowerCase()}</span>
@@ -297,10 +296,45 @@ function FinancialRecordDetails({ recordId }) {
     } finally { savingRef.current = false; setSaving(false); }
   };
   return <main className="financial-details-workspace advisor-directory-page" aria-label="Financial record details">
-    {!record && <nav className="financial-details-navigation" aria-label="Financial record navigation">
+    {!record && !loading && <nav className="financial-details-navigation" aria-label="Financial record navigation">
       <Link className="page-back-button" to={`/financial-records${suffix}`}><span aria-hidden="true">←</span>Back to results</Link>
     </nav>}
-    {loading ? <ContentSkeleton variant="details" fields={8} refreshing={Boolean(record)} label="Loading financial record..." /> : null}
+    {loading ? <div className="financial-record-sections" aria-busy="true">
+      <span className="skeleton-status" role="status">Loading financial record…</span>
+      <section className="admin-panel financial-main-panel advisor-plan-block">
+        <header className="advisor-plan-block-heading">
+          <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
+            <Link className="page-back-button" to={`/financial-records${suffix}`}><span aria-hidden="true">←</span>Back to results</Link>
+          </div></div>
+          <h2 className="panel-title">Financial record</h2>
+        </header>
+        <div className="financial-panel-body"><dl className="financial-details-grid">
+          {["Amount", "Record type", "Settlement option", "Record ID", "Status", "Relevant date", "Transaction reference",
+            "Deferred-charge reference", "Created", "Last updated", "Recorded by", "Reversal reason"].map(name => (
+            <Field key={name} name={name}><SkeletonLine width="65%" /></Field>
+          ))}
+        </dl></div>
+      </section>
+      <section className="admin-panel financial-main-panel financial-student-panel advisor-plan-block">
+        <header className="advisor-plan-block-heading"><h2 className="panel-title">Student and extra-hours request</h2></header>
+        <div className="financial-panel-body">
+          <dl className="financial-student-strip">{["Student", "Student ID", "Student email", "Major"].map(name => (
+            <Field key={name} name={name}><SkeletonLine width="70%" /></Field>
+          ))}</dl>
+          <dl className="financial-details-grid">{["Request ID", "Academic term", "Request status", "Coordinator decision",
+            "Request settlement status", "Requested hours", "Request total"].map(name => (
+            <Field key={name} name={name}><SkeletonLine width="65%" /></Field>
+          ))}</dl>
+          <div className="financial-table-scroll">
+            <table className="advisor-plans-table advising-table"><caption>Requested courses and itemized cost</caption>
+              <colgroup><col className="financial-course-column" /><col className="financial-hours-column" /><col className="financial-price-column" /><col className="financial-subtotal-column" /></colgroup>
+              <thead><tr>{["Course", "Hours", "Price per hour", "Subtotal"].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
+              <tbody><SkeletonRows columns={4} rows={2} matchTable secondaryColumns={[]} /></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div> : null}
     {!loading && result?.error ? <LoadError message={result.error} retry={() => setAttempt((current) => current + 1)} /> : null}
     {feedback && !adjustmentOpen ? <p className="financial-action-feedback" role={feedback.success ? "status" : "alert"}>{feedback.text}</p> : null}
     {record ? <>

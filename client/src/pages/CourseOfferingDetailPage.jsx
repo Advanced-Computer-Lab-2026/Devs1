@@ -1,3 +1,4 @@
+import { formatDate } from "../utils/dateFormat";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
@@ -14,15 +15,6 @@ import "./coordinatorGraduationPlans.css";
 import "./directoryScrollbar.css";
 import "./courseOfferingDetail.css";
 import { COMPONENT_TYPES, statusLabel } from "./courseOfferingConstants";
-
-const formatDate = (value) => {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-};
 
 const formatWindow = (value) => (value ? formatDate(value) : "—");
 

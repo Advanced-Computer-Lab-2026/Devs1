@@ -1,3 +1,4 @@
+import DatePicker from "../components/DatePicker";
 import "./adminFilters.css";
 import TableSearch from "../components/TableSearch";
 import { SkeletonRows } from "../components/ContentSkeleton";
@@ -30,6 +31,7 @@ export default function CoordinatorGraduationPlansPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [activeTab, setActiveTab] = useState("submitted");
+  const [dateResetKey, setDateResetKey] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
   const filterCloseRef = useRef(null);
@@ -71,6 +73,10 @@ export default function CoordinatorGraduationPlansPage() {
     else next.delete(name);
     setSearchParams(next, { replace: true });
   };
+  const clearFilters = () => {
+    setSearchParams({}, { replace: true });
+    setDateResetKey((key) => key + 1);
+  };
 
   const submittedPlans = data.plans.filter((plan) => plan.status === "SUBMITTED");
   const decidedPlans = data.plans.filter((plan) => ["ACCEPTED", "REJECTED", "EXIT_EXAM_APPROVED"].includes(plan.status));
@@ -85,7 +91,7 @@ export default function CoordinatorGraduationPlansPage() {
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <aside id="coordinator-plan-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="coordinator-filters-heading" hidden={!filtersOpen}>
             <header className="advisor-plan-block-heading coordinator-filters-heading">
-              <h2 id="coordinator-filters-heading">Filters</h2><button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={() => setSearchParams({}, { replace: true })}>
+              <h2 id="coordinator-filters-heading">Filters</h2><button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={clearFilters}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
     </button>
               <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
@@ -100,11 +106,11 @@ export default function CoordinatorGraduationPlansPage() {
                   {data.advisors.map((advisor) => <option value={advisor.id} key={advisor.id}>{advisor.name}</option>)}
                 </select>
               </label>
-              <label>Submitted from<input type="date" name="submittedFrom" value={filters.submittedFrom} onChange={updateFilter} max={filters.submittedTo || undefined} /></label>
-              <label>Submitted to<input type="date" name="submittedTo" value={filters.submittedTo} onChange={updateFilter} min={filters.submittedFrom || undefined} /></label>
+              <label>Submitted from<DatePicker key={dateResetKey} label="Submitted from" name="submittedFrom" value={filters.submittedFrom} onChange={updateFilter} max={filters.submittedTo || undefined} /></label>
+              <label>Submitted to<DatePicker key={dateResetKey} label="Submitted to" name="submittedTo" value={filters.submittedTo} onChange={updateFilter} min={filters.submittedFrom || undefined} /></label>
               <div className="coordinator-filter-actions">
                 <small>{data.total} {data.total === 1 ? "plan" : "plans"}</small>
-                <button className="secondary-button action-text-button" type="button" onClick={() => setSearchParams({}, { replace: true })}>Clear filters</button>
+                <button className="secondary-button action-text-button" type="button" onClick={clearFilters}>Clear filters</button>
               </div>
             </div>
           </aside>

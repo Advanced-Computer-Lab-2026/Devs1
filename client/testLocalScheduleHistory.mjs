@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {createServer} from 'vite';
 import {chromium} from 'playwright';
@@ -8,15 +8,33 @@ assert(studentHistoryCsv([entry]).includes('"\'=1+1, ""review""\nNext line"'));a
 const fixture=`import React from 'react';import{createRoot}from'react-dom/client';import App from '/src/App.jsx';import{AuthProvider}from'/src/context/AuthContext.jsx';import StudentScheduleHistory from '/src/pages/StudentScheduleHistory.jsx';document.documentElement.dataset.theme='light';localStorage.setItem('gucUser',JSON.stringify({role:new URLSearchParams(location.search).get('role')||'ADMINISTRATOR'}));createRoot(document.getElementById('root')).render(<AuthProvider><div className="modal-overlay"><section className="admin-panel student-detail-panel student-detail-modal"><StudentScheduleHistory studentId="61-00001"/></section></div></AuthProvider>);`;
 const server=await createServer({logLevel:'error',plugins:[{name:'local-history-review',configureServer(s){s.middlewares.use('/__local-review',async(q,r)=>{r.setHeader('Content-Type','text/html');r.end(await s.transformIndexHtml('/__local-review','<div id="root"></div><script type="module" src="/__local-history.jsx"></script>'))})},resolveId(id){if(id==='/__local-history.jsx')return id},load(id){if(id==='/__local-history.jsx')return fixture}}],server:{host:'127.0.0.1',port:0}});await server.listen();let browser;
 try{
- browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();page.setDefaultTimeout(5000);let query;let empty=false;const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({locale:'en-US',timezoneId:'Africa/Cairo'});page.setDefaultTimeout(5000);let query;let calls=0;let empty=false;const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://fonts.googleapis.com/**',r=>r.fulfill({contentType:'text/css',body:''}));
- await page.route('http://localhost:5000/api/**',r=>{const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'};if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});query=new URL(r.request().url()).searchParams;return r.fulfill({headers,json:{entries:empty?[]:[entry],count:empty?0:1}})});
+ await page.route('http://localhost:5000/api/**',r=>{const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*'};if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});calls++;query=new URL(r.request().url()).searchParams;return r.fulfill({headers,json:{entries:empty?[]:[entry],count:empty?0:1}})});
  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/__local-review`);
  await page.getByRole('button',{name:'Export CSV',exact:true}).waitFor();await page.getByText('Dr. Sara Advisor',{exact:true}).waitFor();
  assert(await page.locator('.coordinator-table-scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'No local horizontal scroll');
  assert(!await page.getByRole('button',{name:'Apply filters',exact:true}).isVisible());
  await page.getByText('Search and filters',{exact:true}).click();await page.getByRole('button',{name:'Search history',exact:true}).click();
  const search=page.getByPlaceholder('Staff name or GUC email');await search.fill('Sara');await page.getByRole('button',{name:'Apply filters',exact:true}).click();await page.getByText('Dr. Sara Advisor',{exact:true}).waitFor();assert.equal(query.get('search'),'Sara');
+ await page.getByRole('cell',{name:/^16\/11\/2026, 12:00 PM/}).waitFor();
+ const from=page.getByRole('textbox',{name:'From date',exact:true});
+ assert.equal(await from.getAttribute('placeholder'),'dd/mm/yyyy');
+ await from.fill('31/11/2026');
+ const beforeInvalid=calls;
+ await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+ await page.getByRole('alert').getByText('Enter a valid date in dd/mm/yyyy format.').waitFor();
+ assert.equal(calls,beforeInvalid);
+ await from.fill('08/11/2026');
+ await from.press('Alt+ArrowDown');
+ const calendar=page.getByRole('dialog',{name:'From date calendar',exact:true});
+ await calendar.getByRole('button',{name:'08/11/2026',exact:true}).press('ArrowRight');
+ await calendar.getByRole('button',{name:'09/11/2026',exact:true}).press('Enter');
+ assert.equal(await from.inputValue(),'09/11/2026');
+ const filtered=page.waitForResponse((response)=>new URL(response.url()).searchParams.get('occurredFrom')==='2026-11-09');
+ await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+ await filtered;
+ assert.equal(query.get('occurredFrom'),'2026-11-09');
  await page.getByText('Search and filters',{exact:true}).click();assert(!await search.isVisible());await page.getByText('Search and filters',{exact:true}).click();assert.equal(await search.inputValue(),'Sara');
  const downloadEvent=page.waitForEvent('download');await page.getByRole('button',{name:'Export CSV',exact:true}).click();const download=await downloadEvent;assert.equal(download.suggestedFilename(),'schedule-history-61-00001.csv');const csv=await fs.readFile(await download.path(),'utf8');assert(csv.includes('sara.advisor@guc.edu.eg'));assert(csv.includes('Winter 2026/2027'));assert(csv.includes("'=1+1"));
  await page.setViewportSize({width:390,height:844});assert(await page.locator('.coordinator-table-scroll').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'No mobile local horizontal scroll');assert(await page.getByRole('button',{name:'Export CSV',exact:true}).isVisible());
@@ -33,4 +51,5 @@ try{
  }
  console.log('PASS: administrator/coordinator student-details modal controls aligned, equal height, collapsed/expanded at desktop/mobile widths.');
  console.log('PASS: collapsed controls, staff query, collapse/reopen preservation, real CSV download/escaping, mobile controls, empty export disabled; no runtime errors.');
+ console.log('PASS: day-first timestamp and date input, invalid dates blocked, keyboard date selection, and ISO API date.');
 }finally{await browser?.close();await server.close();}

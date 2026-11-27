@@ -1,4 +1,4 @@
-import StudentDataSkeleton from "../components/StudentDataSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
@@ -60,34 +60,34 @@ export default function CourseDetailsPanel({ courseId, courseCode, courseName, i
         <div className="group-info-grid">
           <div className="group-info-item">
             <span className="group-label">{componentType} group</span>
-            <span className="group-value">{group.groupNumber}</span>
+            <span className="group-value">{loading ? <SkeletonLine width="30px" /> : group.groupNumber}</span>
           </div>
           <div className="group-info-item">
             <span className="group-label">Day</span>
-            <span className="group-value">{group.day}</span>
+            <span className="group-value">{loading ? <SkeletonLine width="65px" /> : group.day}</span>
           </div>
           {componentType === "Lecture" ? (
             <div className="group-info-item">
               <span className="group-label">Frequency</span>
               <span className="group-value">
-                {group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}
+                {loading ? <SkeletonLine width="50px" /> : group.frequency === "BIWEEKLY" ? "Biweekly" : "Weekly"}
               </span>
             </div>
           ) : null}
           <div className="group-info-item">
             <span className="group-label">Time</span>
             <span className="group-value">
-              {formatTime(group.startTime)} – {formatTime(group.endTime)}
+              {loading ? <SkeletonLine width="85px" /> : <>{formatTime(group.startTime)} – {formatTime(group.endTime)}</>}
             </span>
           </div>
           <div className="group-info-item">
             <span className="group-label">Room</span>
-            <span className="group-value">{group.room || "TBD"}</span>
+            <span className="group-value">{loading ? <SkeletonLine width="45px" /> : group.room || "TBD"}</span>
           </div>
           <div className="group-info-item">
             <span className="group-label">Enrolled / Capacity</span>
             <span className="group-value">
-              {group.assignedStudentCount ?? 0} / {group.maximumCapacity ?? "—"}
+              {loading ? <SkeletonLine width="45px" /> : <>{group.assignedStudentCount ?? 0} / {group.maximumCapacity ?? "—"}</>}
             </span>
           </div>
         </div>
@@ -107,40 +107,39 @@ export default function CourseDetailsPanel({ courseId, courseCode, courseName, i
           </div>
         </div>
 
-        <div className="modal-content">
-          {loading ? (
-            <StudentDataSkeleton kind="course-details" label="Loading course details..." />
-          ) : message ? (
+        <div className="modal-content" aria-busy={loading}>
+          {loading && <span className="skeleton-status" role="status">Loading course details…</span>}
+          {message ? (
             <div className="admin-panel error-panel">
               <p className="feedback feedback-error" role="alert">
                 {message}
               </p>
             </div>
-          ) : courseDetails ? (
+          ) : (loading || courseDetails) ? (
             <>
               {/* Course Summary */}
               <div className="course-details-summary">
                 <div className="summary-item">
                   <span className="summary-label">Credit Hours</span>
-                  <span className="summary-value">{courseDetails.creditHours}</span>
+                  <span className="summary-value">{loading ? <SkeletonLine width="28px" /> : courseDetails.creditHours}</span>
                 </div>
                 <div className="summary-item">
                   <span className="summary-label">Lecture Hours</span>
-                  <span className="summary-value">{courseDetails.lectureHours}</span>
+                  <span className="summary-value">{loading ? <SkeletonLine width="28px" /> : courseDetails.lectureHours}</span>
                 </div>
                 <div className="summary-item">
                   <span className="summary-label">Tutorial Hours</span>
-                  <span className="summary-value">{courseDetails.tutorialHours}</span>
+                  <span className="summary-value">{loading ? <SkeletonLine width="28px" /> : courseDetails.tutorialHours}</span>
                 </div>
                 <div className="summary-item">
                   <span className="summary-label">Lab Hours</span>
-                  <span className="summary-value">{courseDetails.labHours}</span>
+                  <span className="summary-value">{loading ? <SkeletonLine width="28px" /> : courseDetails.labHours}</span>
                 </div>
               </div>
 
-              {formatGroupDetails(courseDetails.lectures, "Lecture")}
-              {formatGroupDetails(courseDetails.tutorials, "Tutorial")}
-              {formatGroupDetails(courseDetails.labs, "Lab")}
+              {formatGroupDetails(loading ? [{}] : courseDetails.lectures, "Lecture")}
+              {formatGroupDetails(loading ? [] : courseDetails.tutorials, "Tutorial")}
+              {formatGroupDetails(loading ? [] : courseDetails.labs, "Lab")}
             </>
           ) : null}
         </div>

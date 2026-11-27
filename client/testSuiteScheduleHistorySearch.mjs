@@ -75,8 +75,8 @@ export async function runScheduleHistorySearchUi({ baseUrl, viewers, bearer, tes
     });
     await test("UI: search intersects action/date filters, refresh retains search, clear resets everything", async () => {
       await form().getByLabel("Action type").selectOption("REOPENED");
-      await form().getByLabel("From date").fill("2026-11-08");
-      await form().getByLabel("To date").fill("2026-11-08");
+      await form().getByLabel("From date").fill("08/11/2026");
+      await form().getByLabel("To date").fill("08/11/2026");
       await search("61-00001");
       await count(1);
       await history().getByText("Dr. A+B (History)", { exact: true }).waitFor();

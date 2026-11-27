@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../utils/dateFormat";
 import { useEffect, useRef } from "react";
 
 const actions = { PROCESSED: "Processed", REOPENED: "Reopened" };
@@ -24,7 +25,7 @@ export default function ScheduleHistoryDetailsModal({ entry, studentId, onClose 
     <dl className="coordinator-history-detail-grid">
       <div><dt>Student ID</dt><dd>{entry.studentId || studentId}</dd></div>
       {entry.studentName ? <div><dt>Student name</dt><dd>{entry.studentName}</dd></div> : null}
-      <div><dt>Date and time</dt><dd>{entry.occurredAt ? new Date(entry.occurredAt).toLocaleString("en-US", { hour12: true }) : "—"}</dd></div>
+      <div><dt>Date and time</dt><dd>{formatTimestamp(entry.occurredAt)}</dd></div>
       <div><dt>Academic term</dt><dd>{entry.academicTerm || "—"}</dd></div>
       <div><dt>Action</dt><dd>{actions[entry.action] || entry.action}</dd></div>
       <div><dt>Schedule version</dt><dd>Version {entry.scheduleVersion}</dd></div>

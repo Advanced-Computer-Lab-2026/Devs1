@@ -1,6 +1,7 @@
+import { formatTimestamp } from "../utils/dateFormat";
 import TableSearch from "../components/TableSearch";
-import ContentSkeleton from "../components/ContentSkeleton";
-import AdminFilterDateInput from "../components/AdminFilterDateInput";
+import { SkeletonRows } from "../components/ContentSkeleton";
+import DatePicker from "../components/DatePicker";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -31,6 +32,7 @@ export default function ScheduleActivityHistoryPage() {
   const [searchText, setSearchText] = useState(searchParam);
   const [previousSearch, setPreviousSearch] = useState(searchParam);
   const [result, setResult] = useState(null);
+  const [dateResetKey, setDateResetKey] = useState(0);
   const [reload, setReload] = useState(0);
   const [exporting, setExporting] = useState(false);
   const exportRef = useRef(false);
@@ -92,6 +94,7 @@ export default function ScheduleActivityHistoryPage() {
   };
 
   const handleResetAllFilters = () => {
+    setDateResetKey((key) => key + 1);
     setSearchText("");
     setSearchParams(new URLSearchParams());
   };
@@ -148,11 +151,11 @@ export default function ScheduleActivityHistoryPage() {
       </div>
       <div>
         <label htmlFor="filter-from">From date</label>
-        <AdminFilterDateInput id="filter-from" label="From date" value={fromParam} onChange={(event) => updateParam("from", event.target.value)} />
+        <DatePicker key={dateResetKey} id="filter-from" label="From date" value={fromParam} onChange={(event) => updateParam("from", event.target.value)} />
       </div>
       <div>
         <label htmlFor="filter-to">To date</label>
-        <AdminFilterDateInput id="filter-to" label="To date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
+        <DatePicker key={dateResetKey} id="filter-to" label="To date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
       </div>
       <div className="directory-filter-actions">
 
@@ -184,17 +187,17 @@ export default function ScheduleActivityHistoryPage() {
       {loadError ? <div className="admin-panel" role="alert"><p className="eligible-courses-error">{loadError}</p>
         {!rangeError && <button className="secondary-button action-text-button" type="button" onClick={() => setReload((value) => value + 1)}>Retry history</button>}
       </div> : null}
-      {loading ? (
-          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table schedule-history-table" tableWrapClassName="advisor-plans-table-wrap" columns={columns} label="Loading schedule activity history..." />
-      ) : loadError ? null : activities.length === 0 ? (
+      {loadError ? null : !loading && activities.length === 0 ? (
         <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (
         <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Schedule activity history table" tabIndex={0}>
-          <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table" aria-label="Schedule activity history">
+          {loading && <span className="skeleton-status" role="status">Loading schedule activity history?</span>}
+            <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table" aria-label="Schedule activity history">
             <thead>
               <tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr>
             </thead>
             <tbody>
+              {loading && <SkeletonRows columns={columns.length} matchTable secondaryColumns={[0, 4]} />}
               {paging.visibleRows.map((activity) => (
                 <tr key={activity.id}>
                   <td>
@@ -212,7 +215,7 @@ export default function ScheduleActivityHistoryPage() {
                     <span className="cell-secondary">{activity.staff.email}</span>
                     <span className="cell-secondary">{roleLabels[activity.staff.role] || activity.staff.role}</span>
                   </td>
-                  <td className="cell-nowrap">{activity.occurredAt ? new Date(activity.occurredAt).toLocaleString("en-US", { hour12: true }) : "—"}</td>
+                  <td className="cell-nowrap">{formatTimestamp(activity.occurredAt)}</td>
                   <td className="schedule-history-reason">
                     {activity.action === "REOPENED" ? activity.reopeningReason || "No reason recorded" : (
                       <span className="cell-muted">Not applicable</span>

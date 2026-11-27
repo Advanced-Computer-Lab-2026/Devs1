@@ -7,6 +7,7 @@ const { MongoMemoryServer } = require("mongodb-memory-server");
 
 // All persistence is confined to disposable MongoDB; email transport is simulated.
 const emailService = require("../../src/services/emailService");
+const configuredEmailSender = emailService.sendProbationWarningEmail;
 let failEmail = false;
 const deliveries = [];
 emailService.sendProbationWarningEmail = async (email, message) => {
@@ -121,14 +122,35 @@ app.use("/api/notifications", require("../../src/routes/notificationRoutes"));
 
     failEmail = true;
     const confirmationsBefore = await Notification.countDocuments({ type: "PROBATION_WARNING_EMAIL_SENT" });
-    const failedLogin = await login(eligible.user);
+    const terminalCopies = [];
+    const originalLog = console.log;
+    let failedLogin;
+    try {
+      console.log = (label, copy) => terminalCopies.push({ label, copy });
+      failedLogin = await login(eligible.user);
+    } finally {
+      console.log = originalLog;
+    }
     assert.equal(failedLogin.status, 200);
     assert.equal(failedLogin.body.probationWarning, undefined);
     assert.equal(await Notification.countDocuments({ type: "PROBATION_WARNING_EMAIL_SENT" }), confirmationsBefore);
     const failed = (await warnings(eligible.user)).find(item => item.emailDeliveryStatus === "FAILED");
     assert(failed);
+    const expectedCopy = {
+      label: "Academic probation warning (server copy)",
+      copy: { warningId: String(failed._id), recipient: eligible.user.email, message: failed.message },
+    };
+    assert.deepEqual(terminalCopies, [expectedCopy]);
     failEmail = false;
-    await sendDueProbationWarnings({ now: new Date(Date.now() + 2 * 3600000), emailSender: emailService.sendProbationWarningEmail });
+    terminalCopies.length = 0;
+    await sendDueProbationWarnings({
+      now: new Date(Date.now() + 2 * 3600000),
+      emailSender: emailService.sendProbationWarningEmail,
+      logger: { log: (label, copy) => terminalCopies.push({ label, copy }), error: console.error },
+    });
+    assert(terminalCopies.some(({ copy }) => copy.warningId === expectedCopy.copy.warningId));
+    assert.deepEqual(terminalCopies.find(({ copy }) => copy.warningId === expectedCopy.copy.warningId), expectedCopy);
+    assert(deliveries.some(({ email, message }) => email === expectedCopy.copy.recipient && message === expectedCopy.copy.message));
     const retried = await Notification.findById(failed._id).select("+emailDeliveryAttempts").lean();
     assert.equal(retried.emailDeliveryStatus, "SENT");
     assert.equal(retried.emailDeliveryAttempts, 2);
@@ -137,6 +159,10 @@ app.use("/api/notifications", require("../../src/routes/notificationRoutes"));
     await sendDueProbationWarnings({ now: new Date(Date.now() + 3 * 3600000), emailSender: emailService.sendProbationWarningEmail });
     assert.equal(deliveries.length, count);
     console.log("PASS mail failure preserves login, durable retry succeeds, scheduled warnings remain deduplicated");
+
+    process.env.EMAIL_MODE = "console";
+    await assert.rejects(configuredEmailSender(eligible.user.email, failed.message), /disabled in console mode/);
+    console.log("PASS terminal copies match the email on failure and retry, and console mode cannot confirm delivery");
 
     const summer = await term("SUMMER", "2021-07-01", "2021-09-01");
     await AcademicRecord.create({ student: eligible.profile._id, course: courses[1]._id, academicTerm: summer._id, status: "FAILED", grade: "F", creditHours: 2 });

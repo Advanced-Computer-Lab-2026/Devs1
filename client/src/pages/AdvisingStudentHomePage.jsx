@@ -1,4 +1,4 @@
-import ContentSkeleton, { SkeletonCourseItems } from "../components/ContentSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
@@ -12,51 +12,30 @@ import "./advisingStudentDashboard.css";
 import "./directoryScrollbar.css";
 
 const scheduleLinks = [
-  ["My Schedule", "/my/schedule", "M6 6h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM8 4v4m8-4v4M4 11h16m-12 4h2m4 0h2"],
-  ["Scheduling Preferences", "/my/scheduling-preferences", "M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4"],
-  ["My Slot-Change Requests", "/my/slot-change-requests", "M4 8h16m-3-3 3 3-3 3M20 16H4m3-3-3 3 3 3"],
+  ["My Schedule", "/my/schedule"],
+  ["Scheduling Preferences", "/my/scheduling-preferences"],
+  ["My Slot-Change Requests", "/my/slot-change-requests"],
 ];
 const academicLinks = [
-  ["My Academic History", "/my/academic-history", "M7 4h7l5 5v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm7 0v5h5M9 12h6m-6 4h6"],
+  ["My Academic History", "/my/academic-history"],
   ["Graduation Plans & Exit Exams", "/my/graduation-plans-and-exit-exams", "m4 9 8-4 8 4-8 4-8-4Zm3 2v5c3 2 7 2 10 0v-5m3-2v6"],
 ];
 const paymentLinks = [
-  ["Extra-Hours Requests", "/my/extra-hours-requests", "M13 4a8 8 0 1 0 7 9M11 8v4l3 2m3-10v6m-3-3h6"],
-  ["Payments & Deferred Charges", "/my/payment-history", "M6 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm-2 4h16m-12 4h3"],
-  ["My Wallet", "/my/wallet", "M4 8l12-4v4M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8h2Zm14 4h-4a2 2 0 0 0 0 4h4"],
+  ["Extra-Hours Requests", "/my/extra-hours-requests"],
+  ["Payments & Deferred Charges", "/my/payment-history"],
+  ["My Wallet", "/my/wallet"],
 ];
-const forwardArrow = "M5 12h14m-5-5 5 5-5 5";
 const navigationGroups = [
   ["Schedule", scheduleLinks],
   ["Academic", academicLinks],
   ["Payments", paymentLinks],
 ];
 
-function NavigationIcon({ path, className }) {
+function NavigationIcon({ path }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={path} />
     </svg>
-  );
-}
-
-function ActionPanel({ id, title, links, children }) {
-  return (
-    <section className={`student-home-panel student-home-${id}`} aria-labelledby={`student-home-${id}-heading`}>
-      <h2 id={`student-home-${id}-heading`}>{title}</h2>
-      <ul className="student-home-actions">
-        {links.map(([label, path, icon]) => (
-          <li key={path}>
-            <Link to={path}>
-              <NavigationIcon path={icon} />
-              <span>{label}</span>
-              <NavigationIcon path={forwardArrow} className="student-home-action-arrow" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {children}
-    </section>
   );
 }
 
@@ -141,20 +120,26 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
         </header>
 
         <div className="student-home-grid">
-          <ActionPanel id="schedule" title="Schedule" links={scheduleLinks} />
           <section className="student-home-panel student-home-week" aria-label="Schedule">
             {scheduleError && <p className="student-home-message" role="status">Unable to load your schedule.</p>}
-            {scheduleLoading && <ContentSkeleton variant="timetable" label="Loading your schedule..." />}
-            {!scheduleLoading && <StudentWeeklyTimetable
+            {scheduleLoading && <span className="skeleton-status" role="status">Loading your schedule...</span>}
+            <StudentWeeklyTimetable
               activities={schedule?.weeklyActivities ?? []}
               daysOff={schedule?.scheduleId ? schedule.daysOff : undefined}
               showEndTimes
-            />}
-            <section className="standard-student-courses directory-scrollbar" aria-labelledby="advising-student-courses-heading">
+              loading={scheduleLoading}
+            />
+            <section className="standard-student-courses directory-scrollbar" aria-labelledby="advising-student-courses-heading" aria-busy={scheduleLoading}>
               <h2 id="advising-student-courses-heading">Registered courses</h2>
-              {scheduleLoading ? <SkeletonCourseItems /> : schedule?.courses?.length > 0 ? (
-                <ul className="standard-student-course-list">
-                  {schedule.courses.map((course) => (
+              {scheduleLoading || schedule?.courses?.length > 0 ? (
+                <ul className={`standard-student-course-list${scheduleLoading ? " is-loading" : ""}`}>
+                  {scheduleLoading ? Array.from({ length: 6 }, (_, index) => (
+                    <li key={index} aria-hidden="true">
+                      <strong><SkeletonLine width="56%" /></strong>
+                      <span><SkeletonLine width="84%" /></span>
+                      <small><SkeletonLine width="42%" /></small>
+                    </li>
+                  )) : schedule.courses.map((course) => (
                     <li key={course.courseId}>
                       <strong>{course.code}</strong>
                       <span>{course.name}</span>
@@ -172,7 +157,6 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
             onLogout={onLogout}
             loggingOut={loggingOut}
           />
-          <ActionPanel id="academic" title="Academic Progress" links={academicLinks} />
         </div>
       </div>
     </main>

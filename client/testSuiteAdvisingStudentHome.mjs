@@ -44,7 +44,32 @@ try {
       assert(metrics.footer<=height,JSON.stringify(metrics));
       assert.equal(await page.getByRole('heading',{name:'Payments & Wallet',exact:true}).count(),0);
       assert.equal(await page.locator('.student-home-payments').count(),0);
+      assert.equal(await page.locator('.student-home-schedule, .student-home-academic').count(), 0);
       if(width>1050) {
+        const schedule = await page.locator('.student-home-week').boundingBox();
+        const greeting = await page.locator('.student-home-greeting-notch').boundingBox();
+        const notifications = await page.locator('.student-home-notifications').boundingBox();
+        const gap = await page.locator('.student-home-shell').evaluate(shell => parseFloat(getComputedStyle(shell).columnGap));
+        assert(Math.abs(schedule.x - greeting.x) < 1, 'The schedule starts at the former shortcut column');
+        assert(Math.abs(schedule.x + schedule.width + gap - notifications.x) < 1, 'The schedule fills the width up to Notifications');
+        const headerJoin = await page.evaluate(() => {
+          const term = document.querySelector('.student-home-term');
+          const nav = document.querySelector('.student-home-nav-notch');
+          const bridge = getComputedStyle(term, '::after');
+          const navEdge = getComputedStyle(nav, '::before');
+          return {
+            gap: nav.getBoundingClientRect().left - term.getBoundingClientRect().right,
+            bridgeWidth: parseFloat(bridge.width),
+            sameSurface: bridge.backgroundColor === navEdge.backgroundColor,
+            termRadius: getComputedStyle(term).borderTopRightRadius,
+            navRadius: navEdge.borderTopLeftRadius,
+          };
+        });
+        assert(headerJoin.bridgeWidth >= headerJoin.gap && headerJoin.sameSurface, 'The header surface fills the gap beside the term');
+        assert.deepEqual([headerJoin.termRadius, headerJoin.navRadius], ['0px', '0px']);
+        if (mode === 'populated' && process.argv.includes('--measure-panels')) {
+          console.log('PANELS', width, height, JSON.stringify({ notifications, schedule }));
+        }
         const topEdges=await page.evaluate(()=>{
           const top=selector=>document.querySelector(selector).getBoundingClientRect().top;
           return {navbar:top('.advising-home-navigation'),surround:top('.student-home-nav-notch'),notifications:top('.student-home-notifications'),greeting:top('.student-home-greeting-notch')};
@@ -88,12 +113,29 @@ try {
       console.log(`PASS ${mode} ${width}x${height}: one-screen layout, shadow-free timetable and notification footer`);
     }
   }
-  await page.getByText('Academic',{exact:true}).click();
-  await page.getByRole('link',{name:'Graduation Plans & Exit Exams',exact:true}).waitFor({state:'visible'});
-  assert.equal(await page.locator('.advising-home-navigation').getByRole('link',{name:'Graduation Plans & Exit Exams',exact:true}).getAttribute('href'),'/my/graduation-plans-and-exit-exams');
+  const navigation = page.getByRole('navigation', { name: 'Student pages' });
+  for (const [menu, links] of [
+    ['Schedule', [
+      ['My Schedule', '/my/schedule'],
+      ['Scheduling Preferences', '/my/scheduling-preferences'],
+      ['My Slot-Change Requests', '/my/slot-change-requests'],
+    ]],
+    ['Academic', [
+      ['My Academic History', '/my/academic-history'],
+      ['Graduation Plans & Exit Exams', '/my/graduation-plans-and-exit-exams'],
+    ]],
+  ]) {
+    await navigation.locator('summary').filter({ hasText: menu }).press('Enter');
+    for (const [name, path] of links) {
+      const link = navigation.getByRole('link', { name, exact: true });
+      await link.waitFor();
+      assert.equal(await link.getAttribute('href'), path);
+    }
+    await page.keyboard.press('Escape');
+    assert.equal(await navigation.locator('details[open]').count(), 0);
+  }
+  console.log('PASS all five Schedule and Academic destinations are available through the navbar');
   assert.equal(await page.getByRole('link',{name:'Exit-Exam Requests',exact:true}).count(),0);
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('.advising-home-navigation details[open]').count(),0);
   await page.getByText('Payments',{exact:true}).click();
   const paymentNavigation=page.getByRole('navigation',{name:'Student pages'});
   for(const [name,path] of [['Extra-Hours Requests','/my/extra-hours-requests'],['Payments & Deferred Charges','/my/payment-history'],['My Wallet','/my/wallet']]) {

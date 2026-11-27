@@ -130,6 +130,24 @@
 
 .login-shell .form-description {
   margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+
+.login-shell .auth-field-error { margin: 0; }
+
+.login-shell .auth-resend-button {
+  width: fit-content;
+  margin-inline: auto;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.login-shell .auth-resend-button:disabled {
+  color: var(--ui-muted);
+  cursor: wait;
+  text-decoration: none;
 }
 
 .login-shell .auth-form input {

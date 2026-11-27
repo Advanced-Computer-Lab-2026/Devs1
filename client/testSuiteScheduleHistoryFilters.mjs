@@ -57,8 +57,8 @@ export async function runScheduleHistoryFiltersUi({ baseUrl, viewers, bearer, te
       await filters().getByRole("button", { name: "Apply filters" }).click();
       await count(2);
       assert.ok((await historyRows().allTextContents()).every((text) => text.includes("Reopened")));
-      await filters().getByLabel("From date").fill("2026-11-08");
-      await filters().getByLabel("To date").fill("2026-11-08");
+      await filters().getByLabel("From date").fill("08/11/2026");
+      await filters().getByLabel("To date").fill("08/11/2026");
       await filters().getByLabel("Action type").selectOption("PROCESSED");
       await filters().getByRole("button", { name: "Apply filters" }).click();
       await count(1);
@@ -66,11 +66,11 @@ export async function runScheduleHistoryFiltersUi({ baseUrl, viewers, bearer, te
     });
     await test("UI: invalid ranges stay local, unmatched filters explain empty results, clear restores history", async () => {
       const before = calls;
-      await filters().getByLabel("From date").fill("2026-11-10");
+      await filters().getByLabel("From date").fill("10/11/2026");
       await filters().getByRole("button", { name: "Apply filters" }).click();
       await filters().getByRole("alert").getByText("The end date must be on or after the start date.").waitFor();
       assert.equal(calls, before);
-      await filters().getByLabel("To date").fill("2026-11-10");
+      await filters().getByLabel("To date").fill("10/11/2026");
       await filters().getByLabel("Action type").selectOption("REOPENED");
       await filters().getByRole("button", { name: "Apply filters" }).click();
       await history().getByText("No schedule activity matches these filters.").waitFor();

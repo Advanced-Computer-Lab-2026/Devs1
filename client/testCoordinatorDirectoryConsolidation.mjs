@@ -26,18 +26,22 @@ try{
  const origin=`http://127.0.0.1:${server.httpServer.address().port}`;
  async function enter(role,path){await page.goto(origin+'/login');await page.evaluate(role=>{localStorage.setItem('gucToken','fixture');localStorage.setItem('gucUser',JSON.stringify({id:'staff',role,fullName:'Fixture Staff'}));},role);await page.goto(origin+path);}
  await enter('COORDINATOR','/coordinator/students');await page.getByRole('button',{name:'View details for Normal One',exact:true}).waitFor();
- await fs.mkdir('../docs/screenshots/coordinator-directory',{recursive:true});
- for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await page.screenshot({path:`../docs/screenshots/coordinator-directory/${width}.png`,animations:'disabled'});}
+ if (process.argv.includes('--screenshots')) {
+   await fs.mkdir('../docs/screenshots/coordinator-directory',{recursive:true});
+   for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await page.screenshot({path:`../docs/screenshots/coordinator-directory/${width}.png`,animations:'disabled'});}
+ }
  await page.setViewportSize({width:1440,height:1000});
  await page.getByRole('button',{name:'View details for Normal One',exact:true}).click();
  await page.getByRole('dialog',{name:'Normal One',exact:true}).waitFor();assert(await page.getByRole('button',{name:'Assign schedule',exact:false}).count()||await page.getByText('Standard schedule group',{exact:true}).isVisible());await page.getByRole('button',{name:'Close',exact:true}).click();
- assert.equal(await page.getByRole('link',{name:'Advising details',exact:true}).count(),0);assert.equal(await page.getByRole('link',{name:'Academic history',exact:true}).count(),2);assert(await page.getByRole('button',{name:'Advising summary',exact:true}).isVisible());
+ assert.equal(await page.getByRole('link',{name:'Advising details',exact:true}).count(),0);assert.equal(await page.getByRole('link',{name:'Academic history',exact:true}).count(),0);assert(await page.getByRole('button',{name:'Advising summary',exact:true}).isVisible());
  await page.getByRole('button',{name:'Open filters',exact:true}).click();await page.getByLabel('Advising reason',{exact:true}).selectOption('PROBATION');await page.getByRole('link',{name:'View details for Advisee One',exact:true}).waitFor();await page.waitForFunction(()=>!document.querySelector('[aria-label="View details for Advisee Two"]'));
  await page.getByLabel('Pending advising request',{exact:true}).selectOption('SLOT_CHANGE');await page.getByRole('link',{name:'View details for Advisee One',exact:true}).waitFor();assert(page.url().includes('pendingRequestType=SLOT_CHANGE'));await page.getByLabel('Advising schedule status',{exact:true}).selectOption('DRAFT');await page.waitForFunction(()=>location.search.includes('scheduleStatus=DRAFT'));
  await page.getByRole('link',{name:'View details for Advisee One',exact:true}).click();await page.waitForURL('**/advising/students/61-00001');const back=page.getByRole('link',{name:/Back/});await back.waitFor();assert((await back.getAttribute('href')).includes('advisingReason=PROBATION'));await back.click();await page.getByLabel('Advising reason',{exact:true}).waitFor({state:'attached'});assert(page.url().includes('advisingReason=PROBATION'));
  await page.goto(origin+'/advising/students?advisingReason=PROBATION');await page.waitForURL('**/coordinator/students?advisingReason=PROBATION');
  failAdvising=true;await page.goto(origin+'/coordinator/students?advisingReason=PROBATION');await page.getByText('Advising API unavailable',{exact:true}).waitFor();assert.equal(await page.getByRole('link',{name:'Advising details',exact:true}).count(),0,'Failed advanced filter must not expose unfiltered results');
  failAdvising=false;await enter('ADMINISTRATOR','/admin/students');await page.getByRole('button',{name:'View details for Normal One',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Advising summary',exact:true}).count(),0);
+ assert.equal(await page.getByRole('columnheader',{name:'Actions',exact:true}).count(),1);
+ assert.equal(await page.getByRole('link',{name:'View schedule for Normal One',exact:true}).getAttribute('href'),'/admin/students/62-00001/schedule');
  await enter('ADVISOR','/advising/students');await page.getByRole('link',{name:'Open details',exact:true}).first().waitFor();assert(page.url().endsWith('/advising/students'));assert.deepEqual(errors,[]);
  console.log('PASS: merged directory and original controls, advising filter intersection, summaries/shortcuts, query-preserving coordinator back navigation, legacy-list redirect, failure safety, admin/advisor separation; no runtime errors or database writes.');
 }finally{await browser?.close();await server.close();}

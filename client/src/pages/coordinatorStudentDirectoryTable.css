@@ -1,0 +1,67 @@
+.advisor-directory-page .coordinator-student-directory-table { min-width: 1280px; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(1),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(1) { width: 19%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(2),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(2) { width: 9%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(3),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(3) { width: 10%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(4),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(4) { width: 13%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(5),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(5) {
+  width: 18%;
+  text-align: center;
+}
+.coordinator-student-directory-table td:nth-child(5) .status-badge {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(6),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(6) { width: 14%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(7),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(7) { width: 10%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(8),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(8) { width: 7%; }
+.advisor-directory-page .coordinator-student-directory-table td:first-child .cell-secondary:not(.mono) { overflow-wrap: anywhere; word-break: normal; }
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(4) .cell-secondary { overflow-wrap: anywhere; }
+.coordinator-student-directory-table .coordinator-directory-blocking-step {
+  display: block;
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.advisor-directory-page .coordinator-student-directory-row { cursor: pointer; }
+.advisor-directory-page .coordinator-student-directory-row:is(:hover, :focus-within) > td {
+  background-color: var(--ui-accent-soft);
+}
+.advisor-directory-page .coordinator-student-directory-table .coordinator-student-name {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-accent);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.advisor-directory-page .coordinator-student-directory-table .coordinator-student-name:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.advisor-directory-page .coordinator-student-directory-table .coordinator-student-name:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+.advisor-directory-page .directory-summary-value-skeleton { height: 1.3em; }
+.advisor-directory-page .coordinator-student-directory-table .directory-status-skeleton {
+  height: 28px;
+  margin-inline: auto;
+  border-radius: 8px;
+}

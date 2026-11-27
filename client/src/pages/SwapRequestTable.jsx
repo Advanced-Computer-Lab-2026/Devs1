@@ -1,3 +1,4 @@
+import { formatDate } from "../utils/dateFormat";
 import { SkeletonRows, SkeletonLine } from "../components/ContentSkeleton";
 import { requestDestinations, requestFrom, requestStatus, requestStatusLabel, requestTerm } from "./swapRequestFormat";
 
@@ -5,7 +6,7 @@ function SubmissionTime({ value }) {
   const date = value ? new Date(value) : null;
   if (!date || Number.isNaN(date.getTime())) return "Not available";
   return <time dateTime={date.toISOString()}>
-    {date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+    {formatDate(value)}
     <small>{date.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true })}</small>
   </time>;
 }

@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { getAdvisingSummary } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -78,7 +78,16 @@ export default function AdvisingSummary({ studentId, refreshKey, showHeading = t
   return (
     <Container className="advising-summary" aria-labelledby={showHeading ? "advising-summary-heading" : undefined}>
       {showHeading ? <h3 className="panel-title" id="advising-summary-heading">Advising summary</h3> : null}
-      {!current ? <ContentSkeleton variant="details" fields={4} label="Loading advising summary..." /> : null}
+      {!current ? <ContentSkeleton variant="advising-summary" label="Loading advising summary...">
+        <div className={`advising-summary-grid${compact ? " advising-summary-compact" : ""}`}>
+          {["Advising reasons", "Credit-hour allowance", ...(showStatus ? ["Schedule status"] : []),
+            ...(showBlockingStep ? ["Blocking step"] : []), ...(showBachelor ? ["Bachelor project"] : [])].map(label => (
+            <div key={label}><p className="detail-label">{label}</p><p className="detail-value"><SkeletonLine width="60%" /></p>
+              {label === "Credit-hour allowance" && <p className="detail-sub"><SkeletonLine width="75%" /></p>}
+            </div>
+          ))}
+        </div>
+      </ContentSkeleton> : null}
       {current?.message ? (
         <>
           <p className="eligible-courses-error" role="alert">{current.message}</p>
@@ -114,7 +123,7 @@ export default function AdvisingSummary({ studentId, refreshKey, showHeading = t
             <p className="detail-label">Blocking step</p>
             {summary.workflow.blockingStep ? <>
               <span className="waiting-on">Waiting on {WAITING_ON_LABELS[summary.workflow.waitingOn] || "—"}</span>
-              <p className="detail-sub">{summary.workflow.blockingStep}</p>
+              <p className="detail-sub advising-summary-blocking-step">{summary.workflow.blockingStep}</p>
             </> : <p className="cell-muted">Nothing blocking</p>}
           </div> : null}
           {showBachelor ? <div>

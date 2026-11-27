@@ -18,7 +18,7 @@ const sendPasswordResetOTP = async (email, otp) => {
     await transporter.sendMail({
       from: process.env.EMAIL_USER,
       to: email,
-      subject: "GUC Password Reset OTP",
+      subject: "Password Reset OTP",
       text: `Your password reset OTP is: ${otp}. It expires in 10 minutes.`,
     });
   } catch (error) {
@@ -74,8 +74,7 @@ const sendAdvisorMembershipNotification = async (email, action) => {
 const sendProbationWarningEmail = async (email, text) => {
   const subject = "GUC Academic Probation Warning";
   if ((process.env.EMAIL_MODE || "console").toLowerCase() === "console") {
-    console.log(`Probation warning email for ${email}: ${text}`);
-    return;
+    throw new Error("Probation warning email delivery is disabled in console mode.");
   }
 
   const transporter = nodemailer.createTransport({

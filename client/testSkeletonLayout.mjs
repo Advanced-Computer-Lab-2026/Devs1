@@ -8,6 +8,7 @@ const server = await createServer({ logLevel: "error", server: { host: "127.0.0.
 await server.listen();
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+const [routeFilter, studentTypeFilter] = process.argv.slice(2).filter(argument => !argument.startsWith("--"));
 const schedule = { scheduleId: "s1", status: "PROCESSED", type: "STANDARD", registeredCreditHours: 18,
   courses: Array.from({ length: 6 }, (_, i) => ({ courseId: `c${i}`, code: `CSEN ${101 + i}`, name: `Computing ${i}`, creditHours: 3 })),
   weeklyActivities: [{ dayName: "SUNDAY", startTime: "08:15", endTime: "09:45", courseCode: "CSEN 101", type: "LECTURE", room: "H1" }], daysOff: [] };
@@ -21,12 +22,18 @@ try {
     ["STUDENT", "NORMAL", "/home", ".student-home-table-scroll"],
     ["STUDENT", "ADVISING", "/home", ".student-home-table-scroll"],
     ["STUDENT", "NORMAL", "/my/schedule", ".student-home-table-scroll"],
+    ["COORDINATOR", "NORMAL", "/coordinator/students/61-00001/schedule", ".student-home-table-scroll"],
     ["COORDINATOR", "NORMAL", "/home", ".coordinator-pending-chart"],
     ["ADMINISTRATOR", "NORMAL", "/admin/course-offerings", ".offering-directory-table thead"],
     ["STUDENT", "NORMAL", "/notifications", ".notifications-list"],
   ]) {
-    if (process.argv[2] && route !== process.argv[2]) continue;
-    for (const [width, height] of [[1440, 768], [1280, 600], [768, 600], [390, 844], [320, 568]]) {
+    if (routeFilter && route !== routeFilter) continue;
+    if (studentTypeFilter && type !== studentTypeFilter) continue;
+    const advisingHome = route === "/home" && role === "STUDENT" && type === "ADVISING";
+    const coordinatorSchedule = route.startsWith("/coordinator/students");
+    const viewports = [[1440, 768], [1280, 600], [768, 600], [390, 844], [320, 568]];
+    if (advisingHome) viewports.unshift([1898, 861]);
+    for (const [width, height] of viewports) {
       const context = await browser.newContext({ viewport: { width, height } });
       const page = await context.newPage();
       const errors = [];
@@ -37,16 +44,25 @@ try {
       }, { role, type });
       let release;
       const gate = new Promise(resolve => { release = resolve; });
+      let releaseCourse;
+      const courseGate = new Promise(resolve => { releaseCourse = resolve; });
       await page.route("https://fonts.googleapis.com/**", r => r.fulfill({ contentType: "text/css", body: "" }));
       await page.route("http://localhost:5000/api/**", async r => {
         const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
         if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers });
         await gate;
         const path = new URL(r.request().url()).pathname;
+        if (route.startsWith("/coordinator/students") && path.endsWith("/courses/c0")) {
+          await courseGate;
+          return r.fulfill({ headers, json: { creditHours: 3, lectureHours: 2, tutorialHours: 0, labHours: 0,
+            lectures: [{ groupNumber: 1, day: "SUNDAY", startTime: "08:15", endTime: "09:45", room: "H1" }],
+          } });
+        }
         const json = path.includes("swap-requests") ? { requests: path.endsWith("/open") ? [request, { ...request, requestId: "r2" }] : [{ ...request, requestId: "r3", submittedByMe: true, status: "EXPIRED" }] }
           : path.includes("course-offerings") ? { offerings: [{ id: "o1", publicationStatus: "PUBLISHED", instructors: [], eligibleGroups: [], groups: [], courseDetails: { code: "CSEN 101", name: "Computing" }, totalAssignedStudents: 0, totalCapacity: 30, totalRemainingCapacity: 30 }] }
             : path.includes("/courses") ? { courses: [] }
-          : path.includes("/schedules/") ? schedule
+          : path.includes("/schedules/") ? (role === "COORDINATOR" ? { ...schedule, type: "ADVISING", studentName: "Test Student", studentGucId: "61-00001" }
+            : advisingHome ? { ...schedule, daysOff: ["FRIDAY"] } : schedule)
             : path.includes("pending-work") ? { summary: { studentCount: 4, withPendingWork: 2, requestsAwaitingAction: 1, waitingOn: { ADVISOR: 1 } } }
               : path.includes("academic-terms") ? { terms: [{ _id: "t1", season: "WINTER", academicYear: "2026/2027" }], term: { season: "WINTER", academicYear: "2026/2027" } }
                 : { notifications: [{ _id: "n1", title: "Schedule updated", message: "Your academic schedule is available.", isRead: false }] };
@@ -54,14 +70,23 @@ try {
       });
       try {
         await page.goto(origin + route);
-        if (role === "COORDINATOR") await page.locator(selector).scrollIntoViewIfNeeded();
+        if (role === "COORDINATOR" && route === "/home") await page.locator(selector).scrollIntoViewIfNeeded();
         await page.locator(".skeleton-block").first().waitFor();
         await page.locator(selector).first().waitFor();
         const before = await bounds(page, selector);
-        const homeNotices = route === "/home" && role === "STUDENT" ? await bounds(page, ".standard-student-notices") : [];
-        if (route === "/home" && role === "STUDENT" && type === "ADVISING") {
+        const scheduleGeometry = coordinatorSchedule ? [
+          ".student-home-timetable thead", ".student-home-timetable tbody tr",
+          ".schedule-registered-courses .panel-header", ".schedule-course-card",
+        ] : advisingHome ? [
+          ".student-home-week", ".student-home-timetable thead", ".student-home-timetable tbody tr",
+          ".standard-student-courses", ".standard-student-course-list li",
+        ] : [];
+        const scheduleBefore = await Promise.all(scheduleGeometry.map(sel => bounds(page, sel)));
+        const noticesSelector = advisingHome ? ".student-home-notifications" : ".standard-student-notices";
+        const homeNotices = route === "/home" && role === "STUDENT" ? await bounds(page, noticesSelector) : [];
+        if (advisingHome) {
           assert.equal(await page.locator(".content-skeleton-notifications .skeleton-card").count(), 6);
-          if (width === 1440) {
+          if (width === 1440 && process.argv.includes("--screenshots")) {
             await mkdir("../docs/screenshots/advising-home", { recursive: true });
             await page.screenshot({ path: "../docs/screenshots/advising-home/loading.png" });
           }
@@ -81,8 +106,18 @@ try {
         release();
         await page.waitForFunction(() => !document.querySelector(".skeleton-block"));
         const after = await bounds(page, selector);
+        for (const [index, selector] of scheduleGeometry.entries()) {
+          const boxes = await bounds(page, selector);
+          assert.equal(boxes.length, scheduleBefore[index].length, selector);
+          boxes.forEach((box, item) => {
+            for (const key of ["x", "y", "width", "height"]) {
+              assert(Math.abs(box[key] - scheduleBefore[index][item][key]) <= 1,
+                `${width}px ${selector}: ${key} changed from ${scheduleBefore[index][item][key]} to ${box[key]}`);
+            }
+          });
+        }
         if (homeNotices.length) {
-          const loadedNotices = await bounds(page, ".standard-student-notices");
+          const loadedNotices = await bounds(page, noticesSelector);
           for (const key of ["x", "y", "width", "height"]) assert(Math.abs(homeNotices[0][key] - loadedNotices[0][key]) <= 1, `${type} ${width}: notifications keep their ${key} after loading`);
         }
         if (headerSelector) {
@@ -100,8 +135,17 @@ try {
           assert.equal(await page.locator(".swap-request-row").count(), 3);
           if (width === 1440) await page.screenshot({ path: "../docs/screenshots/skeleton-review/swap-loaded.png" });
         }
+        if (coordinatorSchedule) {
+          await page.locator("button.schedule-course-card").first().click();
+          const details = page.locator(".schedule-course-details");
+          await details.getByRole("heading", { name: "Assigned Lecture" }).waitFor();
+          assert.equal(await details.locator(".group-detail .skeleton-block").count(), 6);
+          releaseCourse();
+          await details.getByText("H1", { exact: true }).waitFor();
+          assert.equal(await details.locator(".skeleton-block").count(), 0);
+        }
         console.log(`PASS stable loading → data: ${role}/${type} ${route} ${width}×${height}`);
-      } finally { release(); await context.close(); }
+      } finally { release(); releaseCourse(); await context.close(); }
     }
   }
 } finally { await browser.close(); await server.close(); }
