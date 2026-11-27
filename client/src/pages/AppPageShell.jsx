@@ -8,14 +8,14 @@ function BrandMark() {
   return <span className="brand-mark" aria-hidden="true"><span>U</span></span>;
 }
 
-// Page frame for any signed-in role. Every page gets an explicit back link so
-// navigation never depends on the browser's back button.
-export default function AppPageShell({ eyebrow, title, description, backTo, actions, headerNav, wide = false, showHeading = true, className = "", children }) {
+// Page frame for any signed-in role. Pages can opt to return to the previous
+// in-app route while retaining an explicit fallback destination.
+export default function AppPageShell({ eyebrow, title, description, backTo, backToPrevious = false, actions, headerNav, wide = false, showHeading = true, className = "", children }) {
   const { user } = useAuth();
   return (
     <main className={`home-shell ${className}`.trim()} data-role={user?.role?.toLowerCase()}>
       <header className="home-header">
-        <HistoryBackLink className="page-back-button" to={backTo || "/home"}>
+        <HistoryBackLink className="page-back-button" to={backTo || "/home"} backToPrevious={backToPrevious}>
           <span aria-hidden="true">←</span>Back
         </HistoryBackLink>
         {headerNav}
