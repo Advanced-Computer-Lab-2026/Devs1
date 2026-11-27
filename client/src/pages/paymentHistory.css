@@ -53,6 +53,9 @@
 
 .payment-history-table-scroll td { vertical-align: top; }
 .payment-history-clickable-row { cursor: pointer; }
+.payment-history-clickable-row:is(:hover, :focus-within) > td {
+  background-color: var(--ui-accent-soft);
+}
 
 .payment-history-table-scroll .group-table th { width: auto; }
 .payment-history-table-scroll .group-table th:nth-child(1) { width: 150px; }
