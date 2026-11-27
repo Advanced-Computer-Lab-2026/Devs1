@@ -47,6 +47,7 @@ export default function BachelorOfferingsPage() {
   const paging = useDirectoryPagination(state.offerings, termId, () => tableScrollRef.current?.scrollTo({ top: 0 }));
   const [reload, setReload] = useState(0);
   const [form, setForm] = useState(null);
+  const [formOfferings, setFormOfferings] = useState(null);
   const [saving, setSaving] = useState(false);
   const [removingMeetings, setRemovingMeetings] = useState(false);
   const [formError, setFormError] = useState("");
@@ -119,8 +120,27 @@ export default function BachelorOfferingsPage() {
     return () => { cancelled = true; };
   }, [termId, reload]);
 
+  const createTermId = form && !form.id ? form.academicTerm : "";
+  useEffect(() => {
+    if (!createTermId) return undefined;
+    let cancelled = false;
+    listBachelorOfferings(createTermId)
+      .then((response) => {
+        if (!cancelled) setFormOfferings({ termId: createTermId, offerings: response.data.offerings, message: "" });
+      })
+      .catch((error) => {
+        if (!cancelled) setFormOfferings({ termId: createTermId, offerings: [],
+          message: getApiErrorMessage(error, "Unable to load projects for this academic term.") });
+      });
+    return () => { cancelled = true; };
+  }, [createTermId, reload]);
+
   const term = terms.find((item) => String(item._id) === termId);
-  const offeredProjectIds = new Set(state.offerings.map((offering) => offering.project?.id));
+  const formTerm = terms.find((item) => String(item._id) === createTermId);
+  const formOfferingsLoaded = formOfferings?.termId === createTermId;
+  const formProjectsReady = formOfferingsLoaded && !formOfferings.message;
+  const offeredProjectIds = new Set((formOfferingsLoaded ? formOfferings.offerings : []).map((offering) => offering.project?.id));
+  const availableProjects = projects.filter((project) => !offeredProjectIds.has(project.id));
 
   const setMeetingCount = async (count) => {
     if (removingMeetings) return;
@@ -154,7 +174,8 @@ export default function BachelorOfferingsPage() {
 
   const openCreate = () => {
     setShowRequiredErrors(false);
-    setForm({ id: null, projectId: "", meetings: [newMeeting()] });
+    setFormOfferings(null);
+    setForm({ id: null, academicTerm: termId, projectId: "", meetings: [newMeeting()] });
     setFormError("");
     setFeedback("");
   };
@@ -173,14 +194,19 @@ export default function BachelorOfferingsPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (saving || removingMeetings) return;
+    if (!form.id && (!formProjectsReady || !formTerm || !availableProjects.some((project) => project.id === form.projectId))) return;
     setSaving(true);
     setFormError("");
     const meetings = form.meetings.map(({ day, startTime, endTime, location }) => ({ day, startTime, endTime, location: location.trim() }));
     try {
       const response = form.id
         ? await updateBachelorOffering(form.id, meetings)
-        : await createBachelorOffering({ bachelorProject: form.projectId, academicTerm: termId, meetings });
+        : await createBachelorOffering({ bachelorProject: form.projectId, academicTerm: form.academicTerm, meetings });
       operationToast.success({ title: form.id ? "Project offering updated" : "Project offering created", description: response.data.message });
+      if (!form.id && form.academicTerm !== termId) {
+        setState({ loading: true, offerings: [], message: "" });
+        setTermId(form.academicTerm);
+      }
       setForm(null);
       setReload((value) => value + 1);
     } catch (error) {
@@ -344,7 +370,7 @@ export default function BachelorOfferingsPage() {
                 <p className="bachelor-edit-meetings-subtitle">{offeringDetails.project?.title}</p>
               </div>
             ) : <h2 className="panel-title" id="bachelor-offering-dialog-heading">
-              {`New offering · ${termLabel(term)}`}
+              {`New offering · ${termLabel(formTerm)}`}
             </h2>}
             <button className="advisor-plan-action" type="button" aria-label="Close" onClick={closeDialog} disabled={saving}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -400,19 +426,45 @@ export default function BachelorOfferingsPage() {
           <form className={`bachelor-form${showRequiredErrors ? " show-required-errors" : ""}`} onSubmit={handleSubmit}
             onPointerDownCapture={sizeProjectPicker} onKeyDownCapture={sizeProjectPicker}>
             {form.id ? null : (
-              <label className="bachelor-form-full">
-                Bachelor project <span className="required-marker">*</span>
-                <select value={form.projectId}
-                  aria-invalid={showRequiredErrors && !form.projectId ? true : undefined}
-                  onChange={(event) => setForm((current) => ({ ...current, projectId: event.target.value }))} required>
-                  <option value="">Choose a project</option>
-                  {projects.filter((project) => !offeredProjectIds.has(project.id)).map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.code} · {project.title} · {project.supervisor.fullName} ({project.majors.map((m) => MAJOR_LABELS[m]).join(", ")})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <>
+                <label className="bachelor-form-full">
+                  Academic term <span className="required-marker">*</span>
+                  <select value={form.academicTerm} disabled={saving} required onChange={(event) => {
+                    setFormOfferings(null);
+                    setForm((current) => ({ ...current, academicTerm: event.target.value, projectId: "" }));
+                    setFormError("");
+                    setShowRequiredErrors(false);
+                  }}>
+                    {terms.map((item) => <option key={item._id} value={item._id}>{termLabel(item)}</option>)}
+                  </select>
+                </label>
+                <label className="bachelor-form-full">
+                  Bachelor project <span className="required-marker">*</span>
+                  <select value={form.projectId} disabled={saving || !formProjectsReady}
+                    aria-invalid={showRequiredErrors && !form.projectId ? true : undefined}
+                    onChange={(event) => setForm((current) => ({ ...current, projectId: event.target.value }))} required>
+                    <option value="">Choose a project</option>
+                    {availableProjects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.code} · {project.title} · {project.supervisor.fullName} ({project.majors.map((m) => MAJOR_LABELS[m]).join(", ")})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {!formOfferingsLoaded && <p className="admin-hint bachelor-form-full" role="status">Loading projects for this academic term…</p>}
+                {formOfferingsLoaded && formOfferings.message && (
+                  <div className="bachelor-form-full">
+                    <p className="eligible-courses-error" role="alert">{formOfferings.message}</p>
+                    <button type="button" className="advisor-plan-action" onClick={() => {
+                      setFormOfferings(null);
+                      setReload((value) => value + 1);
+                    }}>Retry loading projects</button>
+                  </div>
+                )}
+                {formProjectsReady && availableProjects.length === 0 && (
+                  <p className="admin-hint bachelor-form-full" role="status">No projects are available for this academic term. Choose another term or add a project to the catalogue.</p>
+                )}
+              </>
             )}
             <label className="bachelor-form-full">
               Meetings per week <span className="required-marker">*</span>
@@ -450,7 +502,7 @@ export default function BachelorOfferingsPage() {
             </div>
             {formError ? <p className="eligible-courses-error bachelor-form-full" role="alert">{formError}</p> : null}
             <div className="bachelor-form-actions bachelor-form-full">
-              <button className="primary-button bachelor-form-submit action-text-button" type="submit" disabled={saving || removingMeetings}
+              <button className="primary-button bachelor-form-submit action-text-button" type="submit" disabled={saving || removingMeetings || (!form.id && !formProjectsReady)}
                 aria-disabled={saving || removingMeetings || (!form.id && !form.projectId)}
                 onClick={(event) => {
                   if (form.id || form.projectId) return;
