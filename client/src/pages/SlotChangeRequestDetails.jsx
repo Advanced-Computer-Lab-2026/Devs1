@@ -1,3 +1,4 @@
+import { formatTimestamp as formatDate } from "../utils/dateFormat";
 import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
@@ -8,7 +9,6 @@ import SlotComparison from "./SlotComparison";
 
 const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected", WITHDRAWN: "Withdrawn" };
 const DAY_LABEL = (day) => (day ? day.charAt(0) + day.slice(1).toLowerCase() : "");
-const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—");
 const slotText = (slot) => (slot?.day
   ? `Group ${slot.groupNumber} · ${DAY_LABEL(slot.day)} ${formatTime(slot.startTime)}–${formatTime(slot.endTime)} · Room ${slot.room}`
   : "—");

@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../utils/dateFormat";
 import TableSearch from "../components/TableSearch";
 import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -30,8 +31,6 @@ import "./coordinator.css";
 import "./coordinatorStudentDirectory.css";
 
 const advisingStudentDetailsPath = (studentId) => `/advising/students/${encodeURIComponent(studentId)}`;
-const directoryUpdateOptions = { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" };
-const formatCoordinatorUpdate = (value) => new Date(value).toLocaleString("en-US", { ...directoryUpdateOptions, hour12: true });
 
 // Requirement 6: display every GUC student with a workflow status derived from recorded actions.
 // Requirement 7: search by student ID, full name, or GUC email.
@@ -579,9 +578,7 @@ export default function CoordinatorStudentsPage() {
           <div><dt>Account status</dt><dd>{selected.accountStatus}</dd></div>
           <div>
             <dt>Last update</dt>
-            <dd>{selected.lastUpdatedAt
-              ? isCoordinator ? formatCoordinatorUpdate(selected.lastUpdatedAt) : new Date(selected.lastUpdatedAt).toLocaleString("en-US", { hour12: true })
-              : "—"}</dd>
+            <dd>{formatTimestamp(selected.lastUpdatedAt)}</dd>
           </div>
         </dl>
         {/* Requirement 59: advising summary for Coordinators and Administrators. */}
@@ -814,9 +811,7 @@ export default function CoordinatorStudentsPage() {
             )}
             <td className="cell-nowrap">
               {isCoordinator && student.lastUpdatedAt && <span className="cell-primary">{formatRelative(student.lastUpdatedAt)}</span>}
-              {student.lastUpdatedAt
-                ? isCoordinator ? formatCoordinatorUpdate(student.lastUpdatedAt) : new Date(student.lastUpdatedAt).toLocaleString(undefined, directoryUpdateOptions)
-                : "—"}
+              {formatTimestamp(student.lastUpdatedAt)}
             </td>
             <td>
               {isAdministrator ? (

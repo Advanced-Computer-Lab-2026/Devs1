@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../utils/dateFormat";
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -7,9 +8,7 @@ import AppPageShell from "./AppPageShell";
 import "./extraHoursReceipt.css";
 
 const currency = (amount) => `EGP ${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const dateTime = (value) => value ? new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium", timeStyle: "short", hour12: true, timeZone: "Africa/Cairo",
-}).format(new Date(value)) : "Unavailable";
+const dateTime = (value) => formatTimestamp(value, { timeZone: "Africa/Cairo", fallback: "Unavailable" });
 const termLabel = (term) => term ? `${term.season.charAt(0)}${term.season.slice(1).toLowerCase()} ${term.academicYear}` : "Unavailable";
 
 export default function ExtraHoursReceiptPage() {

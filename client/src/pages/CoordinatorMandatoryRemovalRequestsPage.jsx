@@ -1,3 +1,5 @@
+import DatePicker from "../components/DatePicker";
+import { formatTimestamp as formatDate } from "../utils/dateFormat";
 import "./adminFilters.css";
 import TableSearch from "../components/TableSearch";
 import ContentSkeleton, { SkeletonRows } from "../components/ContentSkeleton";
@@ -12,7 +14,6 @@ import "./coordinatorGraduationPlans.css";
 
 const initialFilters = { search: "", advisor: "", status: "", submittedFrom: "", submittedTo: "" };
 const STATUS_LABELS = { PENDING: "Pending", APPROVED: "Approved", REJECTED: "Rejected" };
-const formatDate = (value) => value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—";
 
 // Date inputs give local calendar days; send their full local-time range.
 const startOfDay = (value) => new Date(`${value}T00:00:00`).toISOString();
@@ -23,6 +24,7 @@ const endOfDay = (value) => new Date(`${value}T23:59:59.999`).toISOString();
 // them by Advisor, status and submission date. Requirement 68: selecting a
 // result opens its details without losing the search or filters.
 export default function CoordinatorMandatoryRemovalRequestsPage() {
+  const [dateResetKey, setDateResetKey] = useState(0);
   const [filters, setFilters] = useState(initialFilters);
   const [requests, setRequests] = useState([]);
   const [total, setTotal] = useState(0);
@@ -77,6 +79,10 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
     return () => window.clearTimeout(timer);
   }, [filters, invalidRange, reloadKey]);
 
+  const clearFilters = () => {
+    setFilters(initialFilters);
+    setDateResetKey((key) => key + 1);
+  };
   const updateFilter = (event) => {
     setFilters((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
@@ -87,7 +93,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <aside id="coordinator-removal-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="removal-filters-heading" hidden={!filtersOpen}>
             <header className="advisor-plan-block-heading coordinator-filters-heading">
-              <h2 id="removal-filters-heading">Filters</h2><button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={() => setFilters(initialFilters)}>
+              <h2 id="removal-filters-heading">Filters</h2><button type="button" className="admin-filter-reset" aria-label="Reset filters" title="Reset filters" onClick={clearFilters}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6" /></svg>
     </button>
               <button ref={filterCloseRef} className="coordinator-filter-close" type="button" aria-label="Close filters" title="Close filters" onClick={() => toggleFilters(false)}>
@@ -114,15 +120,15 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
               </label>
               <label>
                 Submitted from
-                <input name="submittedFrom" type="date" value={filters.submittedFrom} onChange={updateFilter} />
+                <DatePicker key={dateResetKey} label="Submitted from" name="submittedFrom" value={filters.submittedFrom} onChange={updateFilter} />
               </label>
               <label>
                 Submitted to
-                <input name="submittedTo" type="date" value={filters.submittedTo} min={filters.submittedFrom || undefined}
+                <DatePicker key={dateResetKey} label="Submitted to" name="submittedTo" value={filters.submittedTo} min={filters.submittedFrom || undefined}
                   onChange={updateFilter} />
               </label>
               <div className="coordinator-filter-actions">
-                <button className="secondary-button action-text-button" type="button" onClick={() => setFilters(initialFilters)}>Clear filters</button>
+                <button className="secondary-button action-text-button" type="button" onClick={clearFilters}>Clear filters</button>
               </div>
             </div>
           </aside>

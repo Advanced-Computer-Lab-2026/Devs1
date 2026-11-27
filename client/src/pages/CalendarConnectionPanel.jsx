@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../utils/dateFormat";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getCalendarStatus, authorizeGoogleCalendar, synchronizeCalendar, disconnectCalendar } from "../api/calendarApi";
@@ -94,7 +95,7 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
       {error && <p className="eligible-courses-error" role="alert">{error}</p>}
       {status && <>
         {!loadingStatus && <p>Connection: <strong className={`calendar-connection-status ${status.status === "CONNECTED" ? "is-connected" : "is-disconnected"}`}>{status.status === "CONNECTED" ? "Connected" : status.status === "ERROR" ? "Reconnect required" : "Not connected"}</strong></p>}
-        {status.lastSynchronizedAt && <p>Last synchronized: {new Date(status.lastSynchronizedAt).toLocaleString("en-US", { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Cairo" })} (Cairo)</p>}
+        {status.lastSynchronizedAt && <p>Last synchronized: {formatTimestamp(status.lastSynchronizedAt, { timeZone: "Africa/Cairo" })} (Cairo)</p>}
         {!status.configured && <p role="status">Google Calendar is not configured. Please contact administration.</p>}
         <div className="calendar-connection-actions">
           <button type="button" className="secondary-button" disabled={busy || (status.status !== "CONNECTED" && (!status.configured || !canSynchronize))} aria-describedby={status.status !== "CONNECTED" && !canSynchronize ? "calendar-schedule-status-hint" : undefined} onClick={() => run(status.status === "CONNECTED" ? "open" : "authorize")}>

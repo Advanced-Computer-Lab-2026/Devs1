@@ -1,3 +1,4 @@
+import { formatDate } from "../utils/dateFormat";
 import ContentSkeleton, { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
@@ -211,7 +212,7 @@ export default function CoordinatorExtraHoursRequestsPage() {
                     <td>
                       {request.submittedAt ? (
                         <time dateTime={request.submittedAt}>
-                          {new Date(request.submittedAt).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "Africa/Cairo" })}
+                          {formatDate(request.submittedAt, { timeZone: "Africa/Cairo" })}
                         </time>
                       ) : "—"}
                     </td>

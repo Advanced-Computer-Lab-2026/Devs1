@@ -1,3 +1,4 @@
+const { formatTimestamp } = require("../utils/dateFormat");
 const PDFDocument = require("pdfkit");
 
 // Requirement 56. Renders the academic history shown on screen (requirement 54)
@@ -141,11 +142,7 @@ const drawSummary = (doc, history) => {
 
 const addPageNumbers = (doc, generatedAt) => {
   const range = doc.bufferedPageRange();
-  const stamp = `Generated ${new Date(generatedAt).toLocaleString("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short", hour12: true,
-    timeZone: "Africa/Cairo",
-  })} (Cairo time)`;
+  const stamp = `Generated ${formatTimestamp(generatedAt)} (Cairo time)`;
 
   for (let index = range.start; index < range.start + range.count; index += 1) {
     doc.switchToPage(index);

@@ -1,6 +1,7 @@
+import { formatTimestamp } from "../utils/dateFormat";
 import TableSearch from "../components/TableSearch";
 import { SkeletonRows } from "../components/ContentSkeleton";
-import AdminFilterDateInput from "../components/AdminFilterDateInput";
+import DatePicker from "../components/DatePicker";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -31,6 +32,7 @@ export default function ScheduleActivityHistoryPage() {
   const [searchText, setSearchText] = useState(searchParam);
   const [previousSearch, setPreviousSearch] = useState(searchParam);
   const [result, setResult] = useState(null);
+  const [dateResetKey, setDateResetKey] = useState(0);
   const [reload, setReload] = useState(0);
   const [exporting, setExporting] = useState(false);
   const exportRef = useRef(false);
@@ -92,6 +94,7 @@ export default function ScheduleActivityHistoryPage() {
   };
 
   const handleResetAllFilters = () => {
+    setDateResetKey((key) => key + 1);
     setSearchText("");
     setSearchParams(new URLSearchParams());
   };
@@ -148,11 +151,11 @@ export default function ScheduleActivityHistoryPage() {
       </div>
       <div>
         <label htmlFor="filter-from">From date</label>
-        <AdminFilterDateInput id="filter-from" label="From date" value={fromParam} onChange={(event) => updateParam("from", event.target.value)} />
+        <DatePicker key={dateResetKey} id="filter-from" label="From date" value={fromParam} onChange={(event) => updateParam("from", event.target.value)} />
       </div>
       <div>
         <label htmlFor="filter-to">To date</label>
-        <AdminFilterDateInput id="filter-to" label="To date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
+        <DatePicker key={dateResetKey} id="filter-to" label="To date" value={toParam} onChange={(event) => updateParam("to", event.target.value)} />
       </div>
       <div className="directory-filter-actions">
 
@@ -212,7 +215,7 @@ export default function ScheduleActivityHistoryPage() {
                     <span className="cell-secondary">{activity.staff.email}</span>
                     <span className="cell-secondary">{roleLabels[activity.staff.role] || activity.staff.role}</span>
                   </td>
-                  <td className="cell-nowrap">{activity.occurredAt ? new Date(activity.occurredAt).toLocaleString("en-US", { hour12: true }) : "—"}</td>
+                  <td className="cell-nowrap">{formatTimestamp(activity.occurredAt)}</td>
                   <td className="schedule-history-reason">
                     {activity.action === "REOPENED" ? activity.reopeningReason || "No reason recorded" : (
                       <span className="cell-muted">Not applicable</span>

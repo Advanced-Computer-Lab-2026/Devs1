@@ -1,3 +1,4 @@
+import { formatTimestamp as formatDate } from "../utils/dateFormat";
 import ContentSkeleton, { SkeletonLine, SkeletonRows } from "../components/ContentSkeleton";
 import DirectoryPagination from "../components/DirectoryPagination";
 import useDirectoryPagination from "../components/useDirectoryPagination";
@@ -18,7 +19,6 @@ const GROUPINGS = [
   { key: "requestType", groupsKey: "byRequestType", label: "Request type" },
   { key: "advisor", groupsKey: "byAdvisor", label: "Advisor" },
 ];
-const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—");
 
 const studentLink = (student) => (student.studentType === "ADVISING"
   ? `/advising/students/${encodeURIComponent(student.studentId)}`

@@ -1,33 +1,74 @@
-// Browser and API verification for Requirements 16 and 17. startWeek1 uses a
-// disposable MongoDB replica set and never connects to the configured DB.
+// Browser and API verification using a disposable MongoDB replica set.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
 import { chromium } from "playwright";
 
 const require = createRequire(import.meta.url);
-const { startWeek1 } = require("../server/scripts/tests/helpers/week1Environment.js");
+const { startDb, stopDb, seed, buildApp, bearer } = require("../server/scripts/tests/helpers/bachelorStudentDetailsFixtures.js");
 const AcademicTerm = require("../server/src/models/AcademicTerm.js");
-const environment = await startWeek1({ ui: true });
-let browser;
+let browser, api, vite;
+let closing = false;
 let passed = 0;
 const check = async (description, action) => {
   await action();
   passed += 1;
   console.log(`PASS ${description}`);
 };
+const displayDate = (iso) => iso.split("-").reverse().join("/");
+const fillDates = async (dialog, values) => {
+  for (const [name, value] of Object.entries(values)) {
+    const [date, time] = value.split("T");
+    const field = dialog.locator(`[name="${time ? `${name}-date` : name}"]`);
+    await field.fill(displayDate(date));
+    if (!time) continue;
+    const [hour, minute] = time.split(":").map(Number);
+    const controls = field.locator("xpath=../../..").locator(".editable-time-input");
+    for (const [unit, number] of [["hour", hour % 12 || 12], ["minute", minute]]) {
+      const wheel = controls.getByRole("spinbutton", { name: new RegExp(` ${unit}$`) });
+      await wheel.press("Enter");
+      const editor = controls.getByRole("textbox", { name: new RegExp(`^Type .* ${unit}$`) });
+      await editor.fill(String(number));
+      await editor.press("Enter");
+    }
+    const period = controls.getByRole("button", { name: /switch to/ });
+    if (await period.textContent() !== (hour >= 12 ? "PM" : "AM")) await period.click();
+  }
+};
 
 try {
+  await startDb();
+  const { term, viewers, courses } = await seed();
+  courses.cA.offeringSeasons = ["WINTER"];
+  await courses.cA.save();
+  api = buildApp().listen(0, "127.0.0.1");
+  await new Promise((resolve) => api.once("listening", resolve));
+  vite = await createServer({ root: fileURLToPath(new URL(".", import.meta.url)), logLevel: "error",
+    server: { host: "127.0.0.1", port: 0 } });
+  await vite.listen();
   browser = await chromium.launch({ headless: true });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 850 } })).newPage();
   page.setDefaultTimeout(12000);
-  await page.goto(`${environment.ui}/login`);
-  await page.getByLabel("GUC email").fill(environment.fixtures.accounts.admin.email);
-  await page.getByLabel("Password").fill("Test1234!");
-  await page.getByRole("button", { name: /Log in/ }).click();
-  await page.waitForURL("**/home");
-  await page.goto(`${environment.ui}/admin/terms`);
+  await page.addInitScript(({ user, token }) => {
+    localStorage.setItem("gucUser", JSON.stringify(user));
+    localStorage.setItem("gucToken", token);
+  }, { user: viewers.admin, token: bearer(viewers.admin).slice(7) });
+  await page.route("http://localhost:5000/api/**", async (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*",
+      "access-control-allow-methods": "GET, POST, PUT, OPTIONS" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
+    const { pathname, search } = new URL(route.request().url());
+    try {
+      const response = await route.fetch({ url: `http://127.0.0.1:${api.address().port}${pathname}${search}` });
+      return await route.fulfill({ response, headers: { ...response.headers(), ...headers } });
+    } catch (error) {
+      if (!closing) throw error;
+    }
+  });
+  await page.goto(`http://127.0.0.1:${vite.httpServer.address().port}/admin/terms`);
   await page.getByRole("heading", { name: "Academic Terms" }).waitFor();
 
   await check("create form exposes all 11 required term fields", async () => {
@@ -46,20 +87,7 @@ try {
       advisingStartDate: "2034-08-15T09:00", advisingDeadline: "2034-09-30T17:00",
       wholeScheduleSwapDeadline: "2034-10-01T17:00",
     };
-    for (const [name, value] of Object.entries(values)) {
-      if (!value.includes("T")) {
-        await dialog.locator(`[name="${name}"]`).fill(value);
-        continue;
-      }
-      const [date, time] = value.split("T");
-      const [hour, minute] = time.split(":").map(Number);
-      const field = dialog.locator(`[name="${name}-date"]`);
-      await field.fill(date);
-      const controls = field.locator("..").locator("select");
-      await controls.nth(0).selectOption(String(hour % 12 || 12));
-      await controls.nth(1).selectOption(String(minute));
-      await controls.nth(2).selectOption(hour >= 12 ? "PM" : "AM");
-    }
+    await fillDates(dialog, values);
   });
 
   let createdId;
@@ -72,6 +100,7 @@ try {
     createdId = (await result.json()).term._id;
     await page.getByRole("dialog", { name: "Create academic term" }).waitFor({ state: "hidden" });
     await page.getByRole("row").filter({ hasText: "2034/2035" }).getByText("WINTER").waitFor();
+    await page.getByRole("row").filter({ hasText: "2034/2035" }).getByText("01/09/2034", { exact: false }).waitFor();
     assert.equal((await AcademicTerm.findById(createdId).lean()).season, "WINTER");
   });
 
@@ -83,6 +112,7 @@ try {
     assert.equal(await dialog.locator("form input").count(), 10);
     assert.equal(await dialog.getByLabel("Academic Year").inputValue(), "2034/2035");
     assert.equal(await dialog.getByLabel("Season").inputValue(), "WINTER");
+    assert.equal(await dialog.locator('[name="termStartDate"]').inputValue(), "01/09/2034");
     await dialog.evaluate(async (element) => {
       await Promise.all(element.getAnimations().map((animation) => animation.finished));
     });
@@ -96,20 +126,7 @@ try {
       advisingStartDate: "2036-01-15T09:00", advisingDeadline: "2036-03-01T17:00",
       wholeScheduleSwapDeadline: "2036-03-02T17:00",
     };
-    for (const [name, value] of Object.entries(values)) {
-      if (!value.includes("T")) {
-        await dialog.locator(`[name="${name}"]`).fill(value);
-        continue;
-      }
-      const [date, time] = value.split("T");
-      const [hour, minute] = time.split(":").map(Number);
-      const field = dialog.locator(`[name="${name}-date"]`);
-      await field.fill(date);
-      const controls = field.locator("..").locator("select");
-      await controls.nth(0).selectOption(String(hour % 12 || 12));
-      await controls.nth(1).selectOption(String(minute));
-      await controls.nth(2).selectOption(hour >= 12 ? "PM" : "AM");
-    }
+    await fillDates(dialog, values);
     const response = page.waitForResponse((candidate) => candidate.url().endsWith(`/api/academic-terms/${createdId}`) &&
       candidate.request().method() === "PUT");
     await dialog.getByRole("button", { name: "Save Updates" }).click();
@@ -144,7 +161,7 @@ try {
   });
 
   await check("linked offerings block an incompatible season change in the UI", async () => {
-    const original = environment.fixtures.term;
+    const original = term;
     await page.getByRole("row").filter({ hasText: original.academicYear })
       .filter({ hasText: original.season }).getByRole("button", { name: `Edit ${original.season} ${original.academicYear}` }).click();
     const dialog = page.getByRole("dialog", { name: /^Edit / });
@@ -178,6 +195,9 @@ try {
 
   console.log(`Academic terms UI: ${passed} checks passed (isolated MongoDB).`);
 } finally {
+  closing = true;
   if (browser) await browser.close();
-  await environment.close();
+  if (vite) await vite.close();
+  if (api) await new Promise((resolve) => api.close(resolve));
+  await stopDb();
 }

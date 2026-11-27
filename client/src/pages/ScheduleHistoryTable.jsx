@@ -1,9 +1,9 @@
+import { formatDate, formatTimestamp } from "../utils/dateFormat";
 import "./directoryScrollbar.css";
 import { SkeletonLine } from "../components/ContentSkeleton";
 
 const ACTION_LABELS = { PROCESSED: "Processed", REOPENED: "Reopened" };
 const ROLE_LABELS = { ADVISOR: "Advisor", COORDINATOR: "Coordinator", ADMINISTRATOR: "Administrator" };
-const formatDate = (value) => (value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—");
 
 // Requirement 123: each recorded entry shows the student ID, action, schedule
 // version, staff member's full name, GUC email and role, date and time, and the
@@ -87,7 +87,7 @@ export default function ScheduleHistoryTable({ entries = [], loading = false, sh
 function HistoryDateCell({ entry, compact = false }) {
   return (
     <td className="cell-nowrap">
-      {compact ? (entry.occurredAt ? new Date(entry.occurredAt).toLocaleDateString("en-US") : "—") : formatDate(entry.occurredAt)}
+      {compact ? formatDate(entry.occurredAt) : formatTimestamp(entry.occurredAt)}
       {!compact && entry.academicTerm ? <span className="cell-secondary">{entry.academicTerm}</span> : null}
     </td>
   );

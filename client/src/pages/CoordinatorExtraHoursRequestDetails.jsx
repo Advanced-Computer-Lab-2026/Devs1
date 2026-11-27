@@ -1,3 +1,4 @@
+import { formatTimestamp as formatDate } from "../utils/dateFormat";
 import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { getAdvisingStudentExtraHoursRequestHistory } from "../api/advisingApi";
@@ -7,7 +8,6 @@ const formatStatus = (value) => value
   ? value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())
   : "Not selected";
 
-const formatDate = (value) => value ? new Date(value).toLocaleString("en-US", { hour12: true }) : "—";
 
 export default function CoordinatorExtraHoursRequestDetails({ request, onClose }) {
   const [historyState, setHistoryState] = useState({ requestId: null, events: [], message: "" });

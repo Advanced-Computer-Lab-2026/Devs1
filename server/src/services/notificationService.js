@@ -10,6 +10,21 @@ const WholeScheduleSwapRequest = require("../models/WholeScheduleSwapRequest");
 const scheduleOptionLabel = require("./swapOptionLabel");
 
 const swapNotificationTypes = new Set(["SWAP_REQUEST_OPEN", "SWAP_REQUEST_RECEIVED", "SWAP_REQUEST_COMPLETED"]);
+const deadlineNotificationTypes = new Set([
+  "ACADEMIC_TERM_DEADLINE_CHANGED", "ADVISING_DEADLINE_REMINDER_1_DAY",
+  "ADVISING_DEADLINE_REMINDER_3_DAYS", "SWAP_REQUEST_EXPIRED",
+]);
+const legacyMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+const legacyDeadline = /\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec) (\d{4}), (\d{1,2}:\d{2})\s?(am|pm)\b/gi;
+
+const formatDeadlineNotification = (notification) => {
+  if (!deadlineNotificationTypes.has(notification.type)) return notification;
+  const message = notification.message.replace(legacyDeadline, (_, day, month, year, time, period) => {
+    const monthIndex = legacyMonths.findIndex((name) => name.slice(0, 3).toLowerCase() === month.slice(0, 3).toLowerCase());
+    return `${day.padStart(2, "0")}/${String(monthIndex + 1).padStart(2, "0")}/${year}, ${time} ${period.toUpperCase()}`;
+  });
+  return message === notification.message ? notification : { ...notification.toObject(), message };
+};
 
 const describeSwapNotification = (notification, request, studentId) => {
   if (!request) return notification;
@@ -53,7 +68,7 @@ const getMyNotifications = async (userId) => {
     recipient: userId,
     channels: "IN_APP",
   }).sort({ createdAt: -1 });
-  return enrichSwapNotifications(notifications, userId);
+  return enrichSwapNotifications(notifications.map(formatDeadlineNotification), userId);
 };
 
 const markNotificationAsRead = async (userId, notificationId) => {
@@ -85,7 +100,7 @@ const markNotificationAsRead = async (userId, notificationId) => {
     throw error;
   }
 
-  return (await enrichSwapNotifications([notification], userId))[0];
+  return (await enrichSwapNotifications([formatDeadlineNotification(notification)], userId))[0];
 };
 
 const markAllNotificationsAsRead = async (userId) => {

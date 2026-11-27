@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 import { hideCoordinatorNavbar } from './coordinatorStudentNavbarQa.mjs';
 const server=await createServer({logLevel:'error',server:{host:'127.0.0.1',port:0}});await server.listen();let browser;
 try{
- browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();page.setDefaultTimeout(7000);const errors=[];page.on('pageerror',e=>errors.push(e.message));let fail=true,mutations=0;
+ browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({locale:'en-US',timezoneId:'Africa/Cairo'});page.setDefaultTimeout(7000);const errors=[];page.on('pageerror',e=>errors.push(e.message));let fail=true,mutations=0;
  const withoutNavbar = process.argv.includes('--without-coordinator-navbar');
  if (withoutNavbar) await hideCoordinatorNavbar(page.context());
  const student={studentId:'61-00001',fullName:'Fixture Student',email:'fixture@student.guc.edu.eg',studentType:'ADVISING',accountStatus:'INACTIVE',major:'CS',faculty:'MET',currentSemester:5,gpa:2.5,academicStanding:'GOOD_ACADEMIC_STANDING',enrollmentStatus:'ACTIVE',advisor:null,lastUpdatedAt:null,schedule:null,advisingReasons:[],pendingRequests:[],workflow:{status:'DRAFT',label:'Draft',blockingStep:'Complete draft'}};
@@ -86,6 +86,7 @@ try{
    assert(statusBounds.fits, 'The longest workflow badge stays inside the padded cell');
    assert(Math.abs(statusBounds.center - (workflowHeader.x + workflowHeader.width / 2)) <= 1, 'The badge aligns with the column heading');
    const directoryMessage = row.getByText(student.workflow.blockingStep, { exact: true });
+   assert.match(await row.textContent(), /27\/11\/2026, 2:13 PM/);
    assert.equal(await directoryMessage.evaluate(el => getComputedStyle(el).fontSize), '14px');
    assert.equal(await directoryMessage.evaluate(el => getComputedStyle(el).lineHeight), '21px');
    const cell = row.locator('td').nth(width > 760 ? 5 : 0);

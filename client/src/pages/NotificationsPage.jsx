@@ -1,3 +1,4 @@
+import { formatTimestamp } from "../utils/dateFormat";
 import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useMemo, useState } from "react";
@@ -8,18 +9,7 @@ import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { useAuth } from "../context/useAuth";
 import "./notifications.css";
 
-const formatDate = (value) => {
-  if (!value) return "Date unavailable";
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Date unavailable";
-
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-    hour12: true,
-  }).format(date);
-};
+const formatDate = (value) => formatTimestamp(value, { fallback: "Date unavailable" });
 
 const getNotificationCategory = (notification) => {
   const type = String(notification?.type || "").toUpperCase();

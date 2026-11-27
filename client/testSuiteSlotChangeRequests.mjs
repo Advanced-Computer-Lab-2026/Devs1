@@ -189,7 +189,7 @@ try {
   });
 
   // ---------------- Requirement 46 ----------------
-  await check("staff table shows Advisor column and dd-mm-yyyy Submitted date", async () => {
+  await check("staff table shows Advisor column and dd/mm/yyyy Submitted date", async () => {
     reset();
     await enter(coordinator, "/advising/slot-change-requests");
     const table = page.getByRole("table", { name: "Slot-Change Requests" });
@@ -197,7 +197,7 @@ try {
     await table.getByRole("columnheader", { name: "Submitted" }).waitFor();
     await table.getByText("Assigned Advisor").waitFor();
     await table.getByText("advisor@guc.edu.eg").waitFor();
-    await table.getByText("01-11-2026").waitFor();
+    await table.getByText("01/11/2026").waitFor();
     state.assignedAdvisor = null;
     await page.reload();
     await table.getByText("Unassigned").waitFor();
@@ -213,7 +213,7 @@ try {
     await filters.getByRole("button", { name: "PENDING" }).click();
     await filters.getByLabel("Advisor").selectOption("advisor-1");
     await filters.getByRole("combobox", { name: /Course/ }).selectOption("CSEN 501");
-    await filters.getByLabel("Submitted on").fill("2026-11-01");
+    await filters.getByLabel("Submitted on").fill("01/11/2026");
     assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), {
       search: "61-00001", status: "PENDING", advisor: "advisor-1", course: "CSEN 501", submissionDate: "2026-11-01",
     });

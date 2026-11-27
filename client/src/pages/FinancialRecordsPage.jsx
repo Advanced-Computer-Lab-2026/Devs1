@@ -1,3 +1,4 @@
+import { formatDate, formatTimestamp } from "../utils/dateFormat";
 import TableSearch from "../components/TableSearch";
 import { SkeletonLine, SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -16,9 +17,7 @@ const OPTIONS = ["WALLET", "GATEWAY", "DEFERRED"];
 const STATUSES = ["PENDING", "PAID", "OUTSTANDING", "FAILED", "CANCELLED", "REFUNDED"];
 const label = (value) => value ? value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : "Unavailable";
 const money = (value) => value == null ? "Unavailable" : `EGP ${Number(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const dateTime = (value) => value ? new Date(value).toLocaleString("en-GB", {
-  timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short", hour12: true,
-}) : "Unavailable";
+const dateTime = (value) => formatTimestamp(value, { timeZone: "Africa/Cairo", fallback: "Unavailable" });
 const inputNames = ["search", "dateFrom", "dateTo", "settlementOption", "status"];
 const filterNames = inputNames.filter((name) => name !== "search");
 
@@ -218,7 +217,7 @@ function FinancialTableDate({ value }) {
   if (!value) return "Unavailable";
   const date = new Date(value);
   return <time className="financial-table-date" dateTime={date.toISOString()}>
-    <span>{date.toLocaleDateString("en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium" })}</span>
+    <span>{formatDate(date, { timeZone: "Africa/Cairo" })}</span>
     <span className="financial-table-time">{date.toLocaleTimeString("en-GB", {
       timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hour12: true,
     }).toLowerCase()}</span>
