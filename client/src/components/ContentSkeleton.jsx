@@ -5,19 +5,22 @@ export function SkeletonLine({ width = "100%", className = "" }) {
   return <span aria-hidden="true" className={`skeleton-block ${className}`} style={{ width }} />;
 }
 
-export function SkeletonRows({ columns, rows = 5 }) {
+export function SkeletonRows({ columns, rows = 5, matchTable = false, secondaryColumns = [0] }) {
   return Array.from({ length: rows }, (_, row) => (
-    <tr key={row} className="skeleton-table-row" aria-hidden="true">
+    <tr key={row} className={matchTable ? undefined : "skeleton-table-row"} aria-hidden="true">
       {Array.from({ length: columns }, (_, column) => <td key={column}>
         <SkeletonLine width={`${[72, 88, 60][(row + column) % 3]}%`} />
-        {column === 0 && <SkeletonLine width="48%" className="skeleton-caption-line" />}
+        {secondaryColumns.includes(column) && <SkeletonLine width="48%" className="skeleton-caption-line" />}
       </td>)}
     </tr>
   ));
 }
 
-export function SkeletonCourseItems() {
-  return <ul className="standard-student-course-list" aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <li key={index}><SkeletonLine width="70%" /><SkeletonLine /><SkeletonLine width="45%" /></li>)}</ul>;
+export function SkeletonCourseItems({ scheduleCards = false }) {
+  return <ul className={`standard-student-course-list${scheduleCards ? " skeleton-schedule-course-list" : ""}`} aria-hidden="true">{Array.from({ length: 6 }, (_, index) => <li key={index}>
+    {scheduleCards ? <div className="schedule-course-card skeleton-schedule-course-card"><SkeletonLine width="52%"/><SkeletonLine width="84%"/><SkeletonLine width="42%"/></div>
+      : <><SkeletonLine width="70%" /><SkeletonLine /><SkeletonLine width="45%" /></>}
+  </li>)}</ul>;
 }
 
 function FieldGrid({ fields }) {

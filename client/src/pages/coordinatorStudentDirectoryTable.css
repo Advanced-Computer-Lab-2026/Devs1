@@ -1,0 +1,31 @@
+.advisor-directory-page .coordinator-student-directory-table { min-width: 1460px; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(1),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(1) { width: 18%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(2),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(2) { width: 8%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(3),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(3) { width: 9%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(4),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(4) { width: 13%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(5),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(5) { width: 11%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(6),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(6) { width: 12%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(7),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(7) { width: 10%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(8),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(8) { width: 7%; }
+.advisor-directory-page .coordinator-student-directory-table th:nth-child(9),
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(9) { width: 12%; }
+.advisor-directory-page .coordinator-student-directory-table td:first-child .cell-secondary:not(.mono) { overflow-wrap: anywhere; word-break: normal; }
+.advisor-directory-page .coordinator-student-directory-table td:nth-child(4) .cell-secondary { overflow-wrap: anywhere; }
+.advisor-directory-page .coordinator-student-directory-row { cursor: pointer; }
+.advisor-directory-page .coordinator-student-directory-row:is(:hover, :focus-within) > td {
+  background-color: var(--ui-accent-soft);
+}
+.advisor-directory-page .directory-summary-value-skeleton { height: 1.3em; }
+.advisor-directory-page .coordinator-student-directory-table .directory-actions-skeleton .skeleton-block { height: 34px; margin: 4px auto; border: 1px solid var(--ui-line); border-radius: 8px; background: color-mix(in srgb, var(--ui-panel-raised) 80%, var(--ui-accent-soft)); }
+.advisor-directory-page .coordinator-student-directory-table .directory-status-skeleton { height: 28px; border-radius: 8px; }
+@media (max-width: 760px) {
+  .advisor-directory-page .coordinator-student-directory-table { min-width: 1460px; }
+}

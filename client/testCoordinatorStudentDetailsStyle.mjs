@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "vite";
 import { chromium } from "playwright";
+import { hideCoordinatorNavbar } from "./coordinatorStudentNavbarQa.mjs";
 
 // Routed UI with isolated API fixtures; never reads or writes a live database.
 const term = { id: "term1", _id: "term1", academicYear: "2026/2027", season: "WINTER" };
@@ -36,16 +37,20 @@ let failDetails = false;
 let createCalls = 0;
 let assignmentCalls = 0;
 let failAccount = false;
+let slotsGate;
 let selectedDraftCourses = [];
 try {
   await vite.listen();
   browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const withoutNavbar = process.argv.includes("--without-coordinator-navbar");
+  if (withoutNavbar) await hideCoordinatorNavbar(context);
   await context.addInitScript(() => {
     localStorage.setItem("gucToken", "fixture");
     if (!localStorage.getItem("gucUser")) localStorage.setItem("gucUser", JSON.stringify({ id: "staff", role: "COORDINATOR", fullName: "Main Coordinator" }));
   });
   const page = await context.newPage();
+  const screenshot = (options) => withoutNavbar ? Promise.resolve() : page.screenshot(options);
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -56,6 +61,7 @@ try {
     if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
     const requestUrl = new URL(route.request().url());
     const pathname = requestUrl.pathname;
+    if (pathname.endsWith("/slots") && slotsGate) await slotsGate;
     let json = {};
     if (pathname === `/api/advising-students/${studentId}`) {
       if (failDetails) return route.fulfill({ headers, status: 503, json: { message: "Student details are unavailable." } });
@@ -107,8 +113,8 @@ try {
   assert.equal(await page.getByRole("region", { name: /Scheduling preferences/ }).count(), 0);
   const back = page.getByRole("link", { name: "Back", exact: true });
   assert.equal(await back.getAttribute("href"), "/coordinator/pending-work?groupBy=none");
-  await mkdir("../../artifacts/coordinator-student-details", { recursive: true });
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/desktop.png", fullPage: true });
+  if (!withoutNavbar) await mkdir("../../artifacts/coordinator-student-details", { recursive: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/desktop.png", fullPage: true });
   const manageDraft = page.getByRole("link", { name: "Manage schedule", exact: true });
   const otherPages = page.getByRole("region", { name: "Other student pages", exact: true });
   await otherPages.getByRole("heading", { name: "Other student pages", level: 2, exact: true }).waitFor();
@@ -151,7 +157,7 @@ try {
   const preferencesDialog = page.getByRole("dialog", { name: /Scheduling preferences/ });
   await preferencesDialog.waitFor();
   assert.equal(await preferencesDialog.getByText(/Preferences are satisfied only when feasible/).count(), 0);
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/preferences-modal.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/preferences-modal.png", fullPage: true });
   await page.keyboard.press("Escape");
   await preferencesDialog.waitFor({ state: "hidden" });
   assert.ok(await preferencesButton.evaluate((el) => el === document.activeElement));
@@ -165,7 +171,7 @@ try {
   await page.getByRole("link", { name: "Open schedule", exact: true }).waitFor();
   assert.equal(createCalls, 1);
   console.log("PASS existing create-draft action updates the workspace");
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/schedule-workspace-desktop.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/schedule-workspace-desktop.png", fullPage: true });
   const firstCourseCard = page.locator(".advising-course-card").first();
   const addToDraft = firstCourseCard.getByRole("button", { name: "Add Introduction to Databases to draft", exact: true });
   assert.ok(await addToDraft.isDisabled());
@@ -179,13 +185,22 @@ try {
     const button = document.querySelector(".advising-course-card-actions .secondary-button:hover");
     return button && getComputedStyle(button).transform === "matrix(1, 0, 0, 1, 0, -2)";
   });
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/course-actions-hover.png", fullPage: true, animations: "disabled" });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/course-actions-hover.png", fullPage: true, animations: "disabled" });
+  let releaseSlots;
+  slotsGate = new Promise(resolve => { releaseSlots = resolve; });
   await page.getByRole("button", { name: "Choose course groups for Introduction to Databases", exact: true }).click();
   const groupsDialog = page.getByRole("dialog", { name: "Introduction to Databases", exact: true });
+  const slotHeaders = groupsDialog.locator(".eligible-courses-table th");
+  await groupsDialog.locator(".eligible-courses-table .skeleton-block").first().waitFor();
+  const loadingHeaders = await slotHeaders.allTextContents();
+  assert.equal(loadingHeaders.length, 7);
+  releaseSlots();
   await groupsDialog.getByRole("combobox", { name: "Lecture group", exact: true }).waitFor();
+  await groupsDialog.locator(".eligible-courses-table .skeleton-block").first().waitFor({ state: "detached" });
+  assert.deepEqual(await slotHeaders.allTextContents(), loadingHeaders);
   assert.ok(await groupsDialog.locator("thead th").evaluateAll((cells) => cells.every((cell) => cell.getBoundingClientRect().width >= 60 && cell.getBoundingClientRect().height < 70)));
   for (const label of ["Lecture group", "Tutorial group", "Lab group"]) await groupsDialog.getByRole("combobox", { name: label, exact: true }).selectOption("1");
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/choose-groups-desktop.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/choose-groups-desktop.png", fullPage: true });
   await groupsDialog.getByRole("button", { name: "Done", exact: true }).click();
   await groupsDialog.waitFor({ state: "hidden" });
   assert.ok(await addToDraft.isEnabled());
@@ -208,7 +223,7 @@ try {
   const groupsBox = await groupsDialog.boundingBox();
   assert.ok(groupsBox.x >= 0 && groupsBox.x + groupsBox.width <= 390 && groupsBox.height <= 900);
   assert.ok(await groupsDialog.locator(".advising-course-slots-table-scroll").evaluate((el) => el.scrollWidth > el.clientWidth));
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/choose-groups-mobile.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/choose-groups-mobile.png", fullPage: true });
   await page.keyboard.press("Escape");
   await groupsDialog.waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -230,16 +245,16 @@ try {
     const button = document.querySelector(".advising-draft-course .advising-draft-remove:hover");
     return button && getComputedStyle(button).color === "rgb(201, 54, 69)" && getComputedStyle(button).borderTopColor === "rgb(201, 54, 69)";
   });
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/draft-delete-hover.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/draft-delete-hover.png", fullPage: true });
   await page.mouse.move(0, 0);
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/draft-cards-desktop.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/draft-cards-desktop.png", fullPage: true });
   await changeGroupsButton.click();
   await groupsDialog.waitFor();
   await page.keyboard.press("Escape");
   await groupsDialog.waitFor({ state: "hidden" });
   await page.setViewportSize({ width: 390, height: 900 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/draft-cards-mobile.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/draft-cards-mobile.png", fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   selectedDraftCourses = [];
   console.log("PASS compact draft cards show course codes and subtitles with smaller right-aligned actions");
@@ -272,7 +287,7 @@ try {
   await historyDialog.getByText("Administrator", { exact: true }).waitFor();
   await historyDialog.getByText("Urgent timetable adjustment due to room reallocation.", { exact: true }).waitFor();
   assert.ok(/\d+:\d+:\d+/.test(await historyDialog.innerText()));
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-modal.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/history-modal.png", fullPage: true });
   await page.keyboard.press("Escape");
   await historyDialog.waitFor({ state: "hidden" });
   assert.equal(await reopenedRow.evaluate((el) => document.activeElement === el), true);
@@ -317,7 +332,7 @@ try {
   await page.getByRole("cell", { name: /Mandatory fixture course/ }).waitFor();
   await chooseView("Pending requests");
   const responseNote = page.getByRole("textbox", { name: /^Response note/ });
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/pending-requests.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/pending-requests.png", fullPage: true });
   await responseNote.fill("Keep this unsaved decision note");
   await chooseView("Bachelor project");
   await chooseView("Pending requests");
@@ -335,7 +350,7 @@ try {
     await viewPicker.click();
     const menuBounds = await page.getByRole("listbox", { name: "Student detail views", exact: true }).boundingBox();
     assert.ok(menuBounds.x >= 0 && menuBounds.x + menuBounds.width <= width, `view menu overflows at ${width}`);
-    await page.screenshot({ path: `../../artifacts/coordinator-student-details/view-selector-${width}.png`, fullPage: true });
+    await screenshot({ path: `../../artifacts/coordinator-student-details/view-selector-${width}.png`, fullPage: true });
     await viewPicker.press("Escape");
     assert.equal(await responseNote.inputValue(), "Keep this unsaved decision note");
   }
@@ -379,18 +394,18 @@ try {
   assert.equal(await information.getByRole("button", { name: "Clear filters", exact: true }).count(), 0);
   const searchBeforeFilters = await information.getByRole("button", { name: "Search history", exact: true }).boundingBox();
   await information.getByLabel("Filter schedule history", { exact: true }).click();
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-filters.png", fullPage: true, animations: "disabled" });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/history-filters.png", fullPage: true, animations: "disabled" });
   await information.getByRole("button", { name: "Open From date calendar", exact: true }).click();
   const filterCalendar = information.getByRole("dialog", { name: "From date calendar", exact: true });
   await filterCalendar.waitFor();
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-calendar.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/history-calendar.png", fullPage: true });
   await filterCalendar.getByRole("button", { name: "Today", exact: true }).click();
   assert.ok(await information.getByLabel("From date", { exact: true }).inputValue());
   await information.getByRole("button", { name: "Open From date calendar", exact: true }).click();
   await filterCalendar.getByRole("button", { name: "Clear", exact: true }).click();
   assert.equal(await information.getByLabel("From date", { exact: true }).inputValue(), "");
   await information.getByRole("combobox", { name: "Action type", exact: true }).click();
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-dropdown.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/history-dropdown.png", fullPage: true });
   await page.keyboard.press("Escape");
   const filterIcon = information.getByRole("button", { name: "Filter schedule history", exact: true });
   const searchIcon = information.getByRole("button", { name: "Search history", exact: true });
@@ -421,25 +436,25 @@ try {
   console.log("PASS existing history filter, clear and CSV export use the selected student's records");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await information.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/information-desktop.png", fullPage: true });
-  await page.getByRole("navigation", { name: "Student pages", exact: true }).waitFor();
+  await screenshot({ path: "../../artifacts/coordinator-student-details/information-desktop.png", fullPage: true });
+  await page.getByRole("navigation", { name: "Student pages", exact: true }).waitFor({ state: withoutNavbar ? "hidden" : "visible" });
   for (const width of [1024, 768, 390, 375]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `page overflow at ${width}`);
     const profile = page.getByRole("region", { name: "Student profile" });
     assert.ok(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `profile overflow at ${width}`);
-    await page.screenshot({ path: `../../artifacts/coordinator-student-details/${width}.png`, fullPage: true });
+    await screenshot({ path: `../../artifacts/coordinator-student-details/${width}.png`, fullPage: true });
     await information.scrollIntoViewIfNeeded();
     assert.ok(await information.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `information overflow at ${width}`);
     assert.equal(await otherPages.getByRole("link").count(), 4);
     assert.ok(await otherPages.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Other student pages overflows at ${width}`);
-    if (width === 390) await page.screenshot({ path: "../../artifacts/coordinator-student-details/information-mobile.png", fullPage: true });
+    if (width === 390) await screenshot({ path: "../../artifacts/coordinator-student-details/information-mobile.png", fullPage: true });
     if (width === 390) {
       await reopenedRow.press("Space");
       await historyDialog.waitFor();
       const modalBox = await historyDialog.boundingBox();
       assert.ok(modalBox.x >= 0 && modalBox.x + modalBox.width <= width && modalBox.height <= 900);
-      await page.screenshot({ path: "../../artifacts/coordinator-student-details/history-modal-mobile.png", fullPage: true });
+      await screenshot({ path: "../../artifacts/coordinator-student-details/history-modal-mobile.png", fullPage: true });
       await page.keyboard.press("Escape");
       await historyDialog.waitFor({ state: "hidden" });
     }
@@ -453,11 +468,11 @@ try {
       await preferencesDialog.waitFor();
       const preferencesBox = await preferencesDialog.boundingBox();
       assert.ok(preferencesBox.x >= 0 && preferencesBox.x + preferencesBox.width <= width && preferencesBox.height <= 900);
-      await page.screenshot({ path: "../../artifacts/coordinator-student-details/preferences-modal-mobile.png", fullPage: true });
+      await screenshot({ path: "../../artifacts/coordinator-student-details/preferences-modal-mobile.png", fullPage: true });
       await preferencesDialog.getByRole("button", { name: "Close scheduling preferences", exact: true }).click();
       await preferencesDialog.waitFor({ state: "hidden" });
     }
-    if (width === 390) await page.screenshot({ path: "../../artifacts/coordinator-student-details/schedule-workspace-mobile.png", fullPage: true });
+    if (width === 390) await screenshot({ path: "../../artifacts/coordinator-student-details/schedule-workspace-mobile.png", fullPage: true });
     await back.click();
     await page.getByRole("region", { name: "Student profile", exact: true }).waitFor();
   }
@@ -491,7 +506,7 @@ try {
     assert.ok(await summaryBody.evaluate((el) => el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1), `Student info extends beyond its panel at height ${height}`);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: "../../artifacts/coordinator-student-details/planned-spring.png", fullPage: true });
+  await screenshot({ path: "../../artifacts/coordinator-student-details/planned-spring.png", fullPage: true });
   await page.setViewportSize({ width: 375, height: 900 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   console.log("PASS selected Bachelor view keeps its status and actions, and merged Student info remains usable on short screens");
@@ -548,7 +563,7 @@ try {
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Advisor overview overflows at ${width}`);
-    await page.screenshot({ path: `../../artifacts/coordinator-student-details/restored-advisor-${width}.png`, fullPage: true });
+    await screenshot({ path: `../../artifacts/coordinator-student-details/restored-advisor-${width}.png`, fullPage: true });
     await page.getByRole("link", { name: "Manage schedule", exact: true }).click();
     await page.waitForURL(`**/advising/students/${studentId}/draft-schedule`);
     await page.getByRole("heading", { name: "Courses to add", exact: true }).waitFor();

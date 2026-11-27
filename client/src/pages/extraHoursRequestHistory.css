@@ -1,4 +1,10 @@
 .extra-hours-history { display: grid; gap: 14px; }
+.coordinator-student-extra-hours-history .extra-hours-history {
+  flex: none;
+  min-width: 0;
+  padding: 4px 6px 12px;
+}
+.coordinator-student-extra-hours-history .extra-hours-history-card { min-width: 0; overflow-wrap: anywhere; }
 .extra-hours-history > .panel-header { margin: 0; }
 .extra-hours-history-list { display: grid; gap: 10px; }
 .extra-hours-history-card { padding: 16px 18px; border: 1px solid var(--ui-line); border-radius: 14px; background: var(--ui-panel-raised); }

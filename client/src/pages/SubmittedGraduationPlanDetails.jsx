@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useId } from "react";
 import { formatDateTime, formatHours } from "./advisingFormat";
 import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanSeason } from "./GraduationPlanLayout";
@@ -90,7 +90,23 @@ export default function SubmittedGraduationPlanDetails({ plan, loading, message,
       <section className="graduation-editor-plan" aria-label="Graduation plan">
         {planHeader}
         <div className="graduation-editor-body graduation-editor-scroll graduation-editor-plan-content" role="group" aria-label="Plan contents" tabIndex={0}>
-          {loading ? <ContentSkeleton variant="cards" cards={2} label="Loading submitted plan…" /> : null}
+          {loading ? <ContentSkeleton variant="submitted-plan" label="Loading submitted plan…">
+            <GraduationPlanGrid summary={<SkeletonLine width="86px" />}>
+              {[0, 1].map(index => <section className="graduation-builder-term" key={index}>
+                <div className="graduation-builder-season"><SkeletonLine width="60px" /><strong><SkeletonLine width="88px" /></strong>
+                  <div className="graduation-builder-hours"><SkeletonLine width="74px" /></div>
+                </div>
+                <div className="graduation-builder-course-area"><div className="graduation-course-strip"><div className="graduation-course-strip-viewport">
+                  <div className="graduation-builder-placed-grid">
+                    {[0, 1].map(course => <article className="graduation-course-card is-placed is-read-only" key={course}>
+                      <div className="graduation-course-card-heading"><SkeletonLine width="86px" /></div>
+                      <SkeletonLine width="115px" />
+                    </article>)}
+                  </div>
+                </div></div></div>
+              </section>)}
+            </GraduationPlanGrid>
+          </ContentSkeleton> : null}
           {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
           {plan && !plan.detailsAvailable ? <p className="feedback feedback-error" role="alert">{plan.message || "Plan details are unavailable."}</p> : null}
           {plan?.detailsAvailable ? (

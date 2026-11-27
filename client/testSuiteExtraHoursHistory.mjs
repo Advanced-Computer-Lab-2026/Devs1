@@ -234,7 +234,7 @@ try {
     const firstCard = await advisorPage.locator(".extra-hours-history-card").first().elementHandle();
     const cardCount = await advisorPage.locator(".extra-hours-history-card").count();
     await advisorPage.getByRole("button", { name: "Withdraw request" }).click();
-    await advisorPage.getByRole("status").filter({ hasText: "Loading request history..." }).waitFor();
+    await advisorPage.getByRole("status", { name: "Loading request history..." }).locator(".skeleton-block").waitFor();
     assert.equal(await advisorPage.locator(".extra-hours-history-card").count(), cardCount, "Existing history remains visible during refresh");
     assert.equal(await firstCard.evaluate((card) => card.isConnected), true, "Refresh preserves existing card elements");
     assert.equal(await advisorPage.getByRole("button", { name: "Withdrawing..." }).isDisabled(), true);
@@ -247,6 +247,7 @@ try {
   });
 
   const coordinatorContext = await browser.newContext();
+  let historyGate;
   await coordinatorContext.addInitScript(() => {
     localStorage.setItem("gucToken", "coordinator-test-token");
     localStorage.setItem("gucUser", JSON.stringify({ id: "coordinator-user", role: "COORDINATOR", fullName: "Test Coordinator", email: "coordinator@guc.edu.eg" }));
@@ -255,7 +256,10 @@ try {
     const url = new URL(route.request().url());
     if (url.pathname === `/api/advising-students/${studentId}`) return route.fulfill({ json: details });
     if (url.pathname === "/api/academic-terms") return route.fulfill({ json: { terms: [] } });
-    if (url.pathname.endsWith(`/students/${studentId}/extra-hours-requests`)) return route.fulfill({ json: makeHistory() });
+    if (url.pathname.endsWith(`/students/${studentId}/extra-hours-requests`)) {
+      if (historyGate) await historyGate;
+      return route.fulfill({ json: makeHistory() });
+    }
     if (url.pathname === "/api/coordinator/extra-hours-requests") return route.fulfill({ json: { requests: [{
       id: ids.paid, student: { studentId, fullName: "History Student" },
       requestingAdvisor: { fullName: "Test Advisor", email: "advisor@guc.edu.eg" },
@@ -270,10 +274,27 @@ try {
   const coordinatorPage = await coordinatorContext.newPage();
   coordinatorPage.setDefaultTimeout(12000);
   await check("Coordinator can review request history but has no Advisor withdrawal action", async () => {
-    await coordinatorPage.goto(`${webUrl}/advising/students/${studentId}/extra-hours-requests/history`);
-    await coordinatorPage.getByRole("heading", { name: /extra-hours request history/i }).waitFor();
-    await coordinatorPage.getByText("Coordinator decision: Approved by Test Coordinator").first().waitFor();
-    assert.equal(await coordinatorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);
+    for (const width of [1440, 390, 320]) {
+      await coordinatorPage.setViewportSize({ width, height: 800 });
+      let release;
+      historyGate = new Promise(resolve => { release = resolve; });
+      try {
+        await coordinatorPage.goto(`${webUrl}/advising/students/${studentId}/extra-hours-requests/history`);
+        const heading = coordinatorPage.getByRole("heading", { name: "Extra-hours request history", exact: true });
+        await heading.waitFor();
+        const card = coordinatorPage.locator(".extra-hours-history-card").first();
+        await card.waitFor();
+        const loadingBox = await card.boundingBox();
+        release();
+        await coordinatorPage.getByText("Coordinator decision: Approved by Test Coordinator").first().waitFor();
+        const loadedBox = await card.boundingBox();
+        for (const key of ["x", "y", "width"]) assert(Math.abs(loadingBox[key] - loadedBox[key]) <= 1, `${width}px: card ${key} shifted`);
+        assert(await coordinatorPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert.equal(await coordinatorPage.locator(".advisor-plans-workspace").count(), 1);
+        assert.equal(await coordinatorPage.getByRole("link", { name: "Back", exact: true }).getAttribute("href"), `/advising/students/${studentId}`);
+        assert.equal(await coordinatorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);
+      } finally { release(); }
+    }
   });
 
   await check("Coordinator's extra-hours details modal includes the saved decision and settlement timeline", async () => {

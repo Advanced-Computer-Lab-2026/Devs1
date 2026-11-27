@@ -1,6 +1,6 @@
 import "./adminFilters.css";
 import TableSearch from "../components/TableSearch";
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -161,15 +161,14 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
               ) : null}
               {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
               {loading && requests.length > 0 && <ContentSkeleton refreshing label="Refreshing course-removal requests..." />}
-        {loading && !requests.length ? (
-          <ContentSkeleton variant="table" tableClassName="advisor-plans-table coordinator-graduation-table removal-request-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Student", "Course", "Advisor", "Reason", "Status", "Submitted", "Details"]} label="Loading course-removal requests..." />
-              ) : requests.length === 0 ? (
+        {!loading && requests.length === 0 ? (
                 <p className="admin-hint">
                   {total === 0 ? "No mandatory-course removal requests have been submitted." : "No removal requests match this search and these filters."}
                 </p>
               ) : (
                 <div className="advisor-plans-table-wrap" role="group" aria-label="Removal requests table" tabIndex={0}>
-                  <table className="advisor-plans-table coordinator-graduation-table removal-request-table" aria-labelledby="removal-requests-heading">
+                  {(loading && !requests.length) && <span className="skeleton-status" role="status">Loading course-removal requests?</span>}
+            <table className="advisor-plans-table coordinator-graduation-table removal-request-table" aria-labelledby="removal-requests-heading">
                     <thead>
                       <tr>
                         <th scope="col">Student</th>
@@ -182,6 +181,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                       </tr>
                     </thead>
                     <tbody>
+                      {loading && !requests.length && <SkeletonRows columns={7} matchTable secondaryColumns={[0, 1, 2, 3]} />}
                       {requests.map((request) => (
                         <tr key={request.id} className={request.id === selectedId ? "is-selected" : undefined}>
                           <td>

@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -84,7 +84,18 @@ function RemovalRequestDetails({ requestId, onClose, onDecided }) {
           </button>
         </div>
 
-        {!current ? <ContentSkeleton variant="details" fields={6} label="Loading request…" /> : null}
+        {!current ? <ContentSkeleton variant="removal-details" label="Loading request…">
+          <div className="removal-detail-groups">
+            {[["Request information", ["Student", "Course", "Requested by", "Status"]],
+              ["Reason & course history", ["Reason", "Attempts at this course", "Unprocessed drafts with this course"]]].map(([title, labels]) => (
+              <section className="removal-detail-group" key={title}><h3>{title}</h3>
+                <dl className="removal-details-grid">{labels.map(label => <div key={label}>
+                  <dt>{label}</dt><dd><SkeletonLine width="58%" /><SkeletonLine className="skeleton-caption-line" width="42%" /></dd>
+                </div>)}</dl>
+              </section>
+            ))}
+          </div>
+        </ContentSkeleton> : null}
         {current?.message ? <p className="feedback feedback-error" role="alert">{current.message}</p> : null}
         {feedback.text ? (
           <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>

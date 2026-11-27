@@ -1,5 +1,5 @@
 import TableSearch from "../components/TableSearch";
-import ContentSkeleton from "../components/ContentSkeleton";
+import { SkeletonRows } from "../components/ContentSkeleton";
 import AdminFilterDateInput from "../components/AdminFilterDateInput";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -184,17 +184,17 @@ export default function ScheduleActivityHistoryPage() {
       {loadError ? <div className="admin-panel" role="alert"><p className="eligible-courses-error">{loadError}</p>
         {!rangeError && <button className="secondary-button action-text-button" type="button" onClick={() => setReload((value) => value + 1)}>Retry history</button>}
       </div> : null}
-      {loading ? (
-          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table schedule-history-table" tableWrapClassName="advisor-plans-table-wrap" columns={columns} label="Loading schedule activity history..." />
-      ) : loadError ? null : activities.length === 0 ? (
+      {loadError ? null : !loading && activities.length === 0 ? (
         <p className="admin-hint">No schedule activity records match your search and filters.</p>
       ) : (
         <div ref={tableScrollRef} className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Schedule activity history table" tabIndex={0}>
-          <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table" aria-label="Schedule activity history">
+          {loading && <span className="skeleton-status" role="status">Loading schedule activity history?</span>}
+            <table className="advisor-plans-table advisor-directory-table advising-table schedule-history-table" aria-label="Schedule activity history">
             <thead>
               <tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr>
             </thead>
             <tbody>
+              {loading && <SkeletonRows columns={columns.length} matchTable secondaryColumns={[0, 4]} />}
               {paging.visibleRows.map((activity) => (
                 <tr key={activity.id}>
                   <td>

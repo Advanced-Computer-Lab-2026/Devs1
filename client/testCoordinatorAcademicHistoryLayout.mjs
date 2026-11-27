@@ -80,7 +80,7 @@ try {
     await page.goto(origin + staffPath);
     await page.getByRole('heading', { name: 'Completed semesters', exact: true }).waitFor();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await page.screenshot({ path: `../docs/screenshots/coordinator-academic-history/${width}.png`, animations: 'disabled' });
+    if (process.argv.includes('--screenshots')) await page.screenshot({ path: `../docs/screenshots/coordinator-academic-history/${width}.png`, animations: 'disabled' });
   }
   mode = 'loading'; await page.goto(origin + staffPath);
   await page.getByRole('button', { name: 'Summary', exact: true }).waitFor();

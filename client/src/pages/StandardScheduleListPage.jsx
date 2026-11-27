@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonRows } from "../components/ContentSkeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -197,9 +197,7 @@ export default function StandardScheduleListPage() {
       {/* <p className="standard-template-description">Create and manage published standard schedule templates for normal students by major, semester, and study group.</p> */}
       {message && <p className="feedback feedback-error" role="alert">{message}</p>}
       {loading && templates.length > 0 && <ContentSkeleton refreshing label="Refreshing standard templates..." />}
-        {loading && !templates.length ? (
-          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table" tableWrapClassName="advisor-plans-table-wrap" columns={["Study Group", "Major & Semester", "Academic Term", "Courses", "Credit Hours", "Status", "Assigned Students", "Actions"]} label="Loading standard templates…" />
-      ) : templates.length === 0 ? (
+        {!loading && templates.length === 0 ? (
         <div style={{ padding: "24px 0", textAlign: "center" }}>
           <p className="admin-hint">
             No standard schedule templates found matching the current filters.
@@ -214,7 +212,8 @@ export default function StandardScheduleListPage() {
         </div>
       ) : (
         <div className="advisor-plans-table-wrap" role="group" aria-label="Standard schedule templates table" tabIndex={0}>
-          <table className="advisor-plans-table advisor-directory-table advising-table" aria-labelledby="advisor-directory-heading">
+          {(loading && !templates.length) && <span className="skeleton-status" role="status">Loading standard templates?</span>}
+            <table className="advisor-plans-table advisor-directory-table advising-table" aria-labelledby="advisor-directory-heading">
             <thead>
               <tr>
                 <th scope="col">Study Group</th>
@@ -228,6 +227,7 @@ export default function StandardScheduleListPage() {
               </tr>
             </thead>
             <tbody>
+              {loading && !templates.length && <SkeletonRows columns={8} matchTable />}
               {templates.map((tmpl) => (
                 <tr key={tmpl._id}>
                   <td>

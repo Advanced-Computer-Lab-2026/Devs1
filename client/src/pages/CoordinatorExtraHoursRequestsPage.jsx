@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
@@ -182,19 +182,19 @@ export default function CoordinatorExtraHoursRequestsPage() {
           </p>
         ) : null}
         {loading && requests.length > 0 && <ContentSkeleton refreshing label="Refreshing extra-hours requests..." />}
-        {loading && !requests.length ? (
-          <ContentSkeleton variant="table" tableClassName="advisor-plans-table advisor-directory-table advising-table" tableWrapClassName="advisor-plans-table-wrap" columns={requestColumns} label="Loading extra-hours requests..." />
-        ) : message ? (
+        {message ? (
           <p className="admin-hint">Unable to display requests. Try searching again or clearing filters.</p>
-        ) : displayedRequests.length === 0 ? (
+        ) : !loading && displayedRequests.length === 0 ? (
           <p className="admin-hint">No extra-hours requests match these filters.</p>
         ) : (
           <div className="advisor-plans-table-wrap" role="group" aria-label="Extra-hours requests table" tabIndex={0}>
+            {(loading && !requests.length) && <span className="skeleton-status" role="status">Loading extra-hours requests?</span>}
             <table className="advisor-plans-table advisor-directory-table advising-table" aria-labelledby="advisor-directory-heading">
               <thead>
                 <tr>{requestColumns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
               </thead>
               <tbody>
+                {loading && !requests.length && <SkeletonRows columns={requestColumns.length} matchTable secondaryColumns={[]} />}
                 {displayedRequests.map((request) => (
                   <tr key={request.id}>
                     <td><strong>{request.student?.fullName || "Student unavailable"}</strong></td>

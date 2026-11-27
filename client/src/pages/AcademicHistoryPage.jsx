@@ -51,6 +51,11 @@ export default function AcademicHistoryPage() {
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
   const isCoordinator = user?.role === "COORDINATOR";
+  const coordinatorReturnTo = typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/students/")
+    ? location.state.returnTo
+    : typeof location.state?.from === "string" && location.state.from.startsWith("/coordinator/students")
+    ? location.state.from
+    : `/coordinator/students${location.state?.from || ""}`;
   const usesStudentLayout = isStudent || isCoordinator;
   const [searchParams, setSearchParams] = useSearchParams();
   const historyView = HISTORY_VIEWS.find(({ key }) => key === searchParams.get("view"))?.key ?? "previous";
@@ -58,7 +63,7 @@ export default function AcademicHistoryPage() {
   const selectView = (param, value) => {
     const next = new URLSearchParams(searchParams);
     next.set(param, value);
-    setSearchParams(next, { replace: true });
+    setSearchParams(next, { replace: true, state: location.state });
   };
 
   const [history, setHistory] = useState(null);
@@ -200,16 +205,18 @@ export default function AcademicHistoryPage() {
     </ContentSkeleton>
   ) : null;
 
+  const coordinatorTranscript = isCoordinator && historyView === "previous" && transcriptView === "year";
   const content = (
     <>
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
-      {loading ? <StudentDataSkeleton kind={usesStudentLayout && historyView === "previous" && transcriptView === "year" ? "transcript-initial" : "academic-history"} view={historyView} refreshing={Boolean(history)} label="Loading academic history..." /> : null}
+      {coordinatorTranscript && !message ? <TranscriptByYear studentId={studentId} /> : null}
+      {loading && !coordinatorTranscript ? <StudentDataSkeleton kind={usesStudentLayout && historyView === "previous" && transcriptView === "year" ? "transcript-initial" : "academic-history"} view={historyView} refreshing={Boolean(history)} label="Loading academic history..." /> : null}
 
       {history ? (
         <>
           {!usesStudentLayout && summary}
 
-          {(!usesStudentLayout || (historyView === "previous" && transcriptView === "year")) && (
+          {(!usesStudentLayout || (isStudent && historyView === "previous" && transcriptView === "year")) && (
             <TranscriptByYear studentId={isStudent ? undefined : studentId} />
           )}
 
@@ -408,7 +415,7 @@ export default function AcademicHistoryPage() {
       {usesStudentLayout ? (
         <AdvisingDirectoryLayout
           title="Academic History"
-          backTo={isStudent ? "/home" : `/coordinator/students${location.state?.from || ""}`}
+          backTo={isStudent ? "/home" : coordinatorReturnTo}
           backLabel={isStudent ? "Home" : "Back"}
           busy={loading}
           headerStudentCount={!isCoordinator && student ? `${student.fullName} · ${student.studentId}` : undefined}
@@ -450,7 +457,7 @@ export default function AcademicHistoryPage() {
         <AppPageShell
           eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
           title={student ? `${student.fullName}.` : "Academic history."}
-          backTo={user?.role === "COORDINATOR" ? `/coordinator/students${location.state?.from || ""}` : "/advising/students"}
+          backTo={user?.role === "COORDINATOR" ? coordinatorReturnTo : "/advising/students"}
           actions={downloadAction}
         >
           {content}

@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine, SkeletonRows } from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -79,9 +79,6 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
     tutorialGroupNumber: selectedGroups?.tutorialGroupNumber ?? view?.data?.assignment?.tutorialGroupNumber ?? "",
     labGroupNumber: selectedGroups?.labGroupNumber ?? view?.data?.assignment?.labGroupNumber ?? "",
   }));
-  if (loading) {
-    return <ContentSkeleton variant="table" columns={["Type", "Group", "Lecture group", "Day", "Time", "Room", "Remaining capacity"]} label={`Loading available slots for ${course.code}...`} />;
-  }
   if (view?.error) {
     return (
       <div>
@@ -92,15 +89,15 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
   }
 
   const groups = view?.data?.groups || [];
-  if (groups.length === 0) {
+  if (!loading && groups.length === 0) {
     return <p className="admin-hint">No lecture, tutorial or lab slots are available for this student's major.</p>;
   }
   const assignment = view?.data?.assignment || {};
   const courseInfo = view?.data?.course || {};
   const components = [
-    { type: "LECTURE", field: "lectureGroupNumber", label: "Lecture", hours: Number(courseInfo.lectureHours || 0) },
-    { type: "TUTORIAL", field: "tutorialGroupNumber", label: "Tutorial", hours: Number(courseInfo.tutorialHours || 0) },
-    { type: "LAB", field: "labGroupNumber", label: "Lab", hours: Number(courseInfo.labHours || 0) },
+    { type: "LECTURE", field: "lectureGroupNumber", label: "Lecture", hours: Number(courseInfo.lectureHours ?? course.lectureHours ?? Number(loading)) },
+    { type: "TUTORIAL", field: "tutorialGroupNumber", label: "Tutorial", hours: Number(courseInfo.tutorialHours ?? course.tutorialHours ?? Number(loading)) },
+    { type: "LAB", field: "labGroupNumber", label: "Lab", hours: Number(courseInfo.labHours ?? course.labHours ?? Number(loading)) },
   ].filter((component) => component.hours > 0);
   const optionsFor = (type) => {
     const byNumber = new Map();
@@ -113,11 +110,12 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
   };
   const hasAssignment = components.some((component) => assignment[component.field] != null);
   return (
-    <div>
+    <div aria-busy={loading}>
+      {loading && <span className="skeleton-status" role="status">Loading available slots for {course.code}…</span>}
       <p className="detail-note">Remaining capacity is shown for each published slot. Full slots cannot be assigned; changing groups releases the student's previous seat.</p>
       {canEdit && components.length > 0 ? (
         <div className="advising-slot-assignment">
-          <fieldset disabled={saving}>
+          <fieldset disabled={loading || saving}>
             <legend>{isInDraft
               ? hasAssignment ? "Change assigned groups" : "Assign groups to this draft course"
               : "Choose groups before adding this course to the draft"}</legend>
@@ -178,6 +176,7 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
           </tr>
         </thead>
         <tbody>
+          {loading && <SkeletonRows columns={7} rows={3} matchTable secondaryColumns={[]} />}
           {groups.map((group) => {
             const field = group.type === "LECTURE" ? "lectureGroupNumber" : group.type === "TUTORIAL" ? "tutorialGroupNumber" : "labGroupNumber";
             const selected = assignment[field] != null && Number(assignment[field]) === Number(group.groupNumber);
@@ -250,7 +249,7 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, saving, doneDisabled, fe
 
 // Requirement 70: keep course eligibility separate from the existing details
 // flow, and discard responses for a previous student, term or details snapshot.
-export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, refreshVersion = 0,
+export default function EligibleAdvisingCourses({ studentId, academicTerm, refreshKey, refreshVersion = 0, detailsLoading = false,
   draftSchedule, creatingDraft = false, draftFeedback, onCreateDraft, canCreateDraft = false,
   onCourseAdded, canRequestExtraHours, schedulingPreferences, showScheduleLink = true, showPickerIntro = true, showDraftHeading = true, compactDraftCards = false, showCourseTooltips = true }) {
   const [termsState, setTermsState] = useState(null);
@@ -319,7 +318,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const selectedSlotsOfferingId = selectedSlotsCourse?.courseOfferingId || "";
 
   useEffect(() => {
-    if (!selectedTermId) return;
+    if (!selectedTermId || detailsLoading) return;
     let cancelled = false;
     const context = { studentId, academicTermId: selectedTermId, refreshKey, refreshVersion, retry: coursesRetry };
     getEligibleAdvisingCourses(studentId, selectedTermId)
@@ -334,7 +333,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
         });
       });
     return () => { cancelled = true; };
-  }, [studentId, selectedTermId, refreshKey, refreshVersion, coursesRetry]);
+  }, [studentId, selectedTermId, refreshKey, refreshVersion, coursesRetry, detailsLoading]);
 
   useEffect(() => {
     if (!selectedSlotsOfferingId) return undefined;
@@ -369,8 +368,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     coursesState.academicTermId === selectedTermId &&
     coursesState.refreshKey === refreshKey && coursesState.refreshVersion === refreshVersion && coursesState.retry === coursesRetry
     ? coursesState : null;
-  const loadingCourses = Boolean(selectedTermId && !currentCourses);
-  const data = currentCourses?.data;
+  const loadingCourses = detailsLoading || !termsReady || Boolean(selectedTermId && !currentCourses);
+  const data = detailsLoading ? null : currentCourses?.data;
   const termsMessage = termsReady ? termsState.message : "";
   const selection = data?.selection;
   // Requirement 73: only display a summary for the matching persisted draft.
@@ -825,8 +824,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               <button className="secondary-button action-text-button" type="button" onClick={() => setScheduleRetry((retry) => retry + 1)}>Retry timetable</button>
             </div>
           ) : null}
-          {!currentSchedule ? <ContentSkeleton variant="timetable" label="Loading the draft timetable..." /> : null}
-          {currentSchedule && scheduleMatchesSelectedTerm ? (
+          {!currentSchedule || (!termsReady && scheduleData) ? <div className="advising-draft-timetable"><ContentSkeleton variant="timetable" label="Loading the draft timetable..." /></div> : null}
+          {currentSchedule && termsReady && scheduleMatchesSelectedTerm ? (
             <>
               {showDraftHeading ? <p className="advising-draft-instruction">
                 Add the mandatory courses first: choose groups for each one, then add it to the draft. Other courses can be added once every mandatory course is in the draft.
@@ -841,16 +840,18 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               </div>
             </>
           ) : null}
-          {currentSchedule && !scheduleMatchesSelectedTerm ? (
+          {currentSchedule && termsReady && !scheduleMatchesSelectedTerm && !currentSchedule.error ? (
             <p className="admin-hint">The timetable preview is for the active term. Select that term in the course panel to add courses from this schedule.</p>
           ) : null}
           {selection?.message ? <p className="admin-hint">{selection.message}</p> : null}
           <div className="advising-draft-roster">
             <div className="panel-header">
               <h3 className="panel-title">Courses in draft</h3>
-              <span className="section-meta">{selectedCourses.length} course{selectedCourses.length === 1 ? "" : "s"}</span>
+              <span className="section-meta">{loadingCourses ? <SkeletonLine width="65px" /> : <>{selectedCourses.length} course{selectedCourses.length === 1 ? "" : "s"}</>}</span>
             </div>
-            {selectedCourses.length ? (
+            {loadingCourses ? <ul className="advising-draft-course-list" aria-hidden="true">
+              {[0, 1].map(index => <li className="advising-draft-course" key={index}><SkeletonLine width="48%" /><SkeletonLine width="30%" className="skeleton-caption-line" /></li>)}
+            </ul> : selectedCourses.length ? (
               <ul className="advising-draft-course-list">{selectedCourses.map(renderDraftCourse)}</ul>
             ) : (
               <p className="admin-hint">No courses have been added to this draft yet.</p>
@@ -864,7 +865,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               <h2 className="panel-title" id="eligible-courses-heading">Courses to add</h2>
               {data?.academicTerm ? <p className="section-meta">{termLabel(data.academicTerm)} · {data.count} eligible course{data.count === 1 ? "" : "s"}</p> : null}
             </div>
-            {terms.length > 0 ? (
+            {!termsReady ? <SkeletonLine className="advising-course-term student-skeleton-input" width="190px" /> : terms.length > 0 ? (
               <label className="year-select advising-course-term">
                 {showDraftHeading ? <span>Academic term</span> : null}
                 <select aria-label="Academic term" title={showDraftHeading ? undefined : "Academic term"} value={selectedTermId} onChange={(event) => {
@@ -881,7 +882,6 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             ) : null}
           </div>
           {showPickerIntro ? <p className="advising-course-picker-intro">Choose available lecture, tutorial and lab groups in a course card first, then add the course to the draft.</p> : null}
-          {!termsReady ? <p className="admin-hint loading-indicator" role="status">Loading academic terms...</p> : null}
           {termsMessage ? (
             <div className="eligible-courses-error" role="alert">
               <p>{termsMessage}</p>
@@ -889,7 +889,20 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             </div>
           ) : null}
           {termsReady && !termsMessage && terms.length === 0 ? <p className="admin-hint">No academic terms are available to check course eligibility.</p> : null}
-          {loadingCourses ? <ContentSkeleton variant="courses" cards={4} label="Loading eligible courses..." /> : null}
+          {loadingCourses ? <ContentSkeleton variant="eligible-courses" label="Loading eligible courses...">
+            <dl className="advising-course-picker-totals">
+              {["Selected", "Allowed", "Extra", "Remaining"].map(label => <div key={label}><dt>{label}</dt><dd><SkeletonLine width="35px" /></dd></div>)}
+            </dl>
+            <div className="advising-course-group">
+              <h3>Other eligible courses</h3>
+              <div className="advising-course-card-list">
+                {[0, 1, 2].map(index => <article className="advising-course-card" key={index}>
+                  <div className="advising-course-card-content"><h3><SkeletonLine width="90px" /></h3><SkeletonLine width="75%" /></div>
+                  <div className="advising-course-card-actions"><SkeletonLine width="105px" /></div>
+                </article>)}
+              </div>
+            </div>
+          </ContentSkeleton> : null}
           {currentCourses?.message ? (
             <div className="eligible-courses-error" role="alert">
               <p>{currentCourses.message}</p>

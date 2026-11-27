@@ -31,6 +31,9 @@
 .content-skeleton-timetable { display: contents; }
 .content-skeleton-timetable > .skeleton-content { display: contents; }
 .student-home-table-scroll.is-skeleton .student-home-cell-cards { overflow: hidden; }
+.student-home-table-scroll .timetable-loading-card { box-sizing: border-box; min-height: 0; overflow: clip; }
+.timetable-loading-card .skeleton-block { width: 58%; height: .65em; flex-shrink: 0; }
+.timetable-loading-card .skeleton-block + .skeleton-block { width: 40%; margin-top: 3px; }
 :is(.standard-student-dashboard, .advising-student-dashboard) .skeleton-timetable-cell { min-height: 0; }
 .content-skeleton-notifications { flex: 1 1 0; min-height: 0; overflow: clip; margin-block-start: 14px; }
 .content-skeleton-notifications > .skeleton-content { height: 100%; overflow: clip; }

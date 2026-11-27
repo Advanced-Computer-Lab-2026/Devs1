@@ -1,4 +1,4 @@
-import ContentSkeleton, { SkeletonLine, SkeletonRows } from "./ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "./ContentSkeleton";
 
 const repeat = (count, render) => Array.from({ length: count }, (_, index) => render(index));
 const line = (width = "72%") => <SkeletonLine width={width} />;
@@ -72,8 +72,8 @@ export default function StudentDataSkeleton({ kind, label, refreshing = false, v
     content = <div className="extra-hours-history-list">{repeat(2, index => <article className="extra-hours-history-card" key={index}>
       <div className="extra-hours-history-card-heading"><div><h3>Extra-hours request</h3><p className="section-meta">{line("240px")}</p></div>{line("100px")}</div>
       <Fields className="extra-hours-history-summary" labels={["Request status", "Coordinator decision", "Settlement status", "Requested hours", "Request total"]} />
-      <ul className="extra-hours-history-courses"><li>{line("75%")}{line("70px")}</li></ul>
-      <h4 className="extra-hours-history-subheading">Decision and status history</h4><ol className="extra-hours-history-timeline">{repeat(2, row => <li key={row}>{line("60%")}</li>)}</ol>
+      <ul className="extra-hours-history-courses"><li><span>{line("160px")}<small>{line("115px")}</small></span>{line("70px")}</li></ul>
+      <h4 className="extra-hours-history-subheading">Decision and status history</h4><ol className="extra-hours-history-timeline">{repeat(2, row => <li key={row}><span className="extra-hours-history-event">{line("150px")}</span><span>{line("100px")}</span></li>)}</ol>
     </article>)}</div>;
   } else if (kind === "catalogue") {
     content = <div className="courses-grid">{repeat(6, index => <div className="course-card" key={index}>
@@ -90,7 +90,12 @@ export default function StudentDataSkeleton({ kind, label, refreshing = false, v
     const current = view === "current";
     const remaining = view === "remaining";
     const columns = year ? ["Code", "Course", "Type", "Term", "Hours", "Grade", "Result"] : remaining ? ["Code", "Course", "Hours", "Prerequisites", "Offered in", "Status"] : current ? ["Code", "Course", "Type", "Term", "Hours"] : ["Code", "Course", "Type", "Attempt", "Hours", "Grade"];
-    const table = <div className="history-table-scroll"><table className={`group-table history-table ${year ? "year" : remaining ? "remaining" : current ? "current" : "completed"}-table`}><thead><tr>{columns.map(title => <th key={title} scope="col">{title}</th>)}</tr></thead><tbody><SkeletonRows columns={columns.length} /></tbody></table></div>;
+    const table = <div className="history-table-scroll"><table className={`group-table history-table ${year ? "year" : remaining ? "remaining" : current ? "current" : "completed"}-table`}>
+      <thead><tr>{columns.map(title => <th key={title} scope="col" className={title === "Hours" || title === "Grade" ? "num" : undefined}>{title}</th>)}</tr></thead>
+      <tbody>{repeat(5, index => <tr key={index}>{columns.map(title => <td key={title} className={title === "Hours" || title === "Grade" ? "num" : undefined}>
+        {line(title === "Course" ? "80%" : "55%")}
+      </td>)}</tr>)}</tbody>
+    </table></div>;
     const section = <>{year ? <p className="section-meta transcript-year-summary">{text("0000/0000 · 0 results · 0 credit hours passed")}</p> : <div className="panel-header"><h2 className="panel-title">{remaining ? "Remaining courses" : current ? "Current courses" : "Completed semesters"}</h2><span className="section-meta">{text(`0 courses${!remaining && !current ? " passed" : ""} · 0 credit hours`)}</span></div>}
       {year || (!remaining && !current) ? <div className="term-block"><h3 className="term-heading"><b className="skeleton-block skeleton-text">{year ? "Winter" : "Winter 0000/0000"}</b><span>{text(year ? "0 credit hours passed" : "0 credit hours")}</span></h3>{table}</div> : table}</>;
     content = kind === "transcript-initial" ? <section className="admin-panel transcript-panel"><div className="panel-header"><h2 className="panel-title">Transcript by academic year</h2><label className="year-select"><span>Academic year</span><select disabled aria-label="Loading academic year"><option>0000/0000</option></select></label></div>{section}</section> : year ? section : <section className="admin-panel">{section}</section>;

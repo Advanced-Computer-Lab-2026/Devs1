@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine, SkeletonRows } from "../components/ContentSkeleton";
 import DirectoryPagination from "../components/DirectoryPagination";
 import useDirectoryPagination from "../components/useDirectoryPagination";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -64,13 +64,14 @@ function StatusCell({ workflow }) {
   );
 }
 
-function StudentTable({ students, showAdvisor, paginated = false }) {
+function StudentTable({ students, showAdvisor, paginated = false, loading = false }) {
   const tableScrollRef = useRef(null);
   const paging = useDirectoryPagination(students, "pending-work-students", () => tableScrollRef.current?.scrollTo({ top: 0 }));
-  if (!students.length) return <p className="admin-hint">No students in this group.</p>;
+  if (!loading && !students.length) return <p className="admin-hint">No students in this group.</p>;
   return (
     <>
-      <div className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Student workflow table" tabIndex={0} ref={tableScrollRef}>
+      <div className="advisor-plans-table-wrap directory-scrollbar" role="group" aria-label="Student workflow table" aria-busy={loading} tabIndex={0} ref={tableScrollRef}>
+        {loading && <span className="skeleton-status" role="status">Loading pending work…</span>}
         <table className="advisor-plans-table advisor-directory-table advising-table">
           <thead>
             <tr>
@@ -83,6 +84,7 @@ function StudentTable({ students, showAdvisor, paginated = false }) {
             </tr>
           </thead>
           <tbody>
+            {loading && <SkeletonRows columns={showAdvisor ? 6 : 5} matchTable secondaryColumns={[0, showAdvisor ? 3 : 2]} />}
             {(paginated ? paging.visibleRows : students).map((student) => (
               <StudentRow key={student.id} student={student}>
                 <td><StudentCell student={student} /></td>
@@ -239,7 +241,7 @@ export default function PendingWorkDashboardPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const summaryToggle = data ? (
+  const summaryToggle = data || loading ? (
     <button className="coordinator-directory-summary-toggle" type="button" aria-expanded={summaryOpen}
       aria-controls="pending-work-summary" onClick={() => setSummaryOpen((open) => !open)}>
       Summary
@@ -247,15 +249,15 @@ export default function PendingWorkDashboardPage() {
     </button>
   ) : null;
 
-  const summary = data ? (
+  const summary = data || loading ? (
     <div className="coordinator-directory-summary-cards" id="pending-work-summary" aria-hidden={!summaryOpen}>
       <div className="coordinator-directory-summary-clip">
         <div className="coordinator-directory-summary-content">
           <section className="stat-row" aria-label="Pending work summary">
-            {getPendingWorkMetrics(data.summary).map(([label, value]) => (
+            {getPendingWorkMetrics(data?.summary || { studentCount: 0, withPendingWork: 0, requestsAwaitingAction: 0, waitingOn: {} }).map(([label, value]) => (
               <div className="stat-tile" key={label}>
                 <p className="detail-label">{label}</p>
-                <p className="detail-value">{value}</p>
+                <p className="detail-value">{data ? value : <SkeletonLine width="35px" />}</p>
               </div>
             ))}
           </section>
@@ -286,7 +288,12 @@ export default function PendingWorkDashboardPage() {
         </div>
       )}
     >
-      {loading ? <ContentSkeleton variant="dashboard" refreshing={Boolean(data)} columns={["Student", "Student type", "Advisor", "Workflow status and blocking step", "Requests awaiting action", "Last update"]} label={data ? "Refreshing pending work..." : "Loading pending work..."} /> : null}
+      {loading && data ? <ContentSkeleton refreshing label="Refreshing pending work..." /> : null}
+      {loading && !data ? <div className="pending-work-content directory-scrollbar pending-work-ungrouped">
+        <section className="pending-work-group" aria-label="All students">
+          <StudentTable students={[]} showAdvisor paginated loading />
+        </section>
+      </div> : null}
       {state && !data ? (
         <div className="admin-panel">
           <p className="feedback feedback-error" role="alert">{state.message}</p>

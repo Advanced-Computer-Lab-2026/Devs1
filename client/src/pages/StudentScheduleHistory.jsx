@@ -1,4 +1,3 @@
-import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "../api/authApi";
 import { getStudentScheduleHistory } from "../api/coordinatorApi";
@@ -49,7 +48,6 @@ export default function StudentScheduleHistory({ studentId, showHeading = true, 
         <h3 className="panel-title">Schedule history</h3>
       </div> : null}
       <ScheduleHistoryFilters onApply={setFilters} exportAction={renderPanel ? null : exportAction} compact={compact} filtersActive={Object.keys(filters).length > 0} />
-      {!current ? <ContentSkeleton variant="table" columns={compact ? ["Date", "Action", "Schedule version", "Staff member"] : ["Date and time", "Action", "Schedule version", "Staff member", "Reopening reason"]} label="Loading schedule history..." /> : null}
       {current && !current.data ? (
         <>
           <p className="eligible-courses-error" role="alert">{current.message}</p>
@@ -58,8 +56,8 @@ export default function StudentScheduleHistory({ studentId, showHeading = true, 
           </button>
         </>
       ) : null}
-      {current?.data ? (
-        <ScheduleHistoryTable entries={current.data.entries} showStudent={false} compact={compact} onSelect={compact ? setSelectedEntry : undefined}
+      {!current || current.data ? (
+        <ScheduleHistoryTable entries={current?.data?.entries} loading={!current} showStudent={false} compact={compact} onSelect={compact ? setSelectedEntry : undefined}
           emptyText={Object.keys(filters).length ? "No schedule activity matches these filters." : "This student's schedule has not been processed or reopened yet."} />
       ) : null}
       {selectedEntry ? <ScheduleHistoryDetailsModal entry={selectedEntry} studentId={studentId} onClose={() => setSelectedEntry(null)} /> : null}

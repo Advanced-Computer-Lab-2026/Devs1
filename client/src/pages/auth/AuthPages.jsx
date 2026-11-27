@@ -7,7 +7,6 @@ import {
 } from "../../api/authApi";
 import { useAuth } from "../../context/useAuth";
 import BrandMark from "../../components/BrandMark";
-import HistoryBackLink from "../../components/HistoryBackLink";
 import { operationToast } from "../../utils/operationToast";
 import loginLogo from "../../assets/login-logo.png";
 import "./login.css";
@@ -19,6 +18,8 @@ const loginPhrases = [
   "Stay organized.",
   "Excel.",
 ];
+const MIN_PASSWORD_LENGTH = 8;
+const SHORT_PASSWORD_MESSAGE = "Your new password must be at least 8 characters long.";
 
 function PasswordInput(props) {
   const [visible, setVisible] = useState(false);
@@ -35,7 +36,7 @@ function PasswordInput(props) {
   </div>;
 }
 
-function AuthLayout({ children, title, description, backTo, login = false }) {
+function AuthLayout({ children, title, description, backTo, backLabel }) {
   const visualRef = useRef(null);
 
   useEffect(() => {
@@ -64,42 +65,23 @@ function AuthLayout({ children, title, description, backTo, login = false }) {
       background.style.removeProperty("--login-teal-transform");
       background.style.removeProperty("--login-blue-transform");
     };
-  }, [login]);
+  }, []);
 
   return (
-    <main className={login ? "auth-shell login-shell" : "auth-shell"}>
-      {login ? (
-        <section ref={visualRef} className="login-visual" aria-label="University Schedule Management System">
-          <img className="login-panel-logo" src={loginLogo} alt="1DEVS" />
-          <div className="login-visual-copy" aria-hidden="true">
-            <p>Make progress.</p>
-            <div className="login-phrases">
-              {loginPhrases.map((phrase, index) => (
-                <span key={phrase} style={{ animationDelay: `${index * 3}s` }}>{phrase}</span>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : (
-      <section className="auth-visual" aria-label="University Schedule Management System">
-        <div className="visual-topline"><BrandMark /><span>University Schedule<br />Management System</span></div>
-        <div className="visual-copy">
-          <p className="kicker">GUC · ONE CAMPUS VIEW</p>
-          <h1>Make room for<br /><em>what matters.</em></h1>
-          <p>Schedules, courses, and campus access gathered in one calm place.</p>
-        </div>
-        <div className="schedule-preview" aria-hidden="true">
-          <div className="preview-bar"><span>My schedule</span><span>Week 04</span></div>
-          <div className="preview-grid">
-            <span>8:00 AM</span><i /><i /><i /><span>10:00 AM</span><b /><i /><i /><span>12:00 PM</span><i /><b /><i />
+    <main className="auth-shell login-shell">
+      <section ref={visualRef} className="login-visual" aria-label="University Schedule Management System">
+        <img className="login-panel-logo" src={loginLogo} alt="1DEVS" />
+        <div className="login-visual-copy" aria-hidden="true">
+          <p>Make progress.</p>
+          <div className="login-phrases">
+            {loginPhrases.map((phrase, index) => (
+              <span key={phrase} style={{ animationDelay: `${index * 3}s` }}>{phrase}</span>
+            ))}
           </div>
         </div>
-        <div className="visual-footer">Secure access for every GUC account</div>
       </section>
-      )}
 
       <section className="auth-area">
-        {backTo ? <HistoryBackLink className="page-back-button auth-page-back" to={backTo}>← Back</HistoryBackLink> : null}
         <div className="auth-card">
           <div className="mobile-brand"><BrandMark /><span>University Schedule<br /><strong>Management System</strong></span></div>
           <h2>{title}</h2>
@@ -107,6 +89,7 @@ function AuthLayout({ children, title, description, backTo, login = false }) {
             <p className="form-description">{description}</p>
           </div>
           {children}
+          {backTo && <Link className="text-link centered-link" to={backTo}>{backLabel}</Link>}
         </div>
       </section>
     </main>
@@ -156,7 +139,6 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      login
       title="Welcome back."
       description="Sign in with your GUC credentials to continue."
     >
@@ -194,11 +176,11 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Reset access." description="We will send a one-time code to your GUC email." backTo="/login">
-      <form className="auth-form" onSubmit={handleSubmit}>
+    <AuthLayout title="Forgot password?" description="Enter your GUC email to request a one-time code." backTo="/login" backLabel="Back to login">
+      <form className="auth-form" onSubmit={handleSubmit} aria-busy={loading}>
         <label htmlFor="reset-email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
         <input id="reset-email" type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={email} onChange={(event) => setEmail(event.target.value)} required />
-        <button className={(`primary-button${loading ? " loading-button" : ""}`) + " action-text-button"} type="submit" disabled={loading}>{loading ? "Sending OTP..." : "Send OTP"}<span aria-hidden="true">→</span></button>
+        <button className={(`primary-button${loading ? " loading-button" : ""}`) + " action-text-button"} type="submit" disabled={loading}>{loading ? "Sending code..." : "Send code"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
     </AuthLayout>
@@ -208,14 +190,55 @@ export function ForgotPasswordPage() {
 export function ResetPasswordPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ email: location.state?.email || "", otp: "", newPassword: "", confirmPassword: "" });
+  const resetEmail = location.state?.email;
+  const [form, setForm] = useState({ email: resetEmail || "", otp: "", newPassword: "", confirmPassword: "" });
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [codeNotice, setCodeNotice] = useState("");
+  const [passwordTooShort, setPasswordTooShort] = useState(false);
+  const emailRef = useRef(null);
+  const otpRef = useRef(null);
+  const newPasswordRef = useRef(null);
+  const busy = loading || resending;
 
-  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
+  const update = (event) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    if (name === "newPassword" && value.length >= MIN_PASSWORD_LENGTH) setPasswordTooShort(false);
+    if (name === "email") setCodeNotice("");
+  };
+  const showShortPasswordError = () => {
+    setPasswordTooShort(true);
+    setMessage("");
+    setCodeNotice("");
+    newPasswordRef.current.focus();
+  };
+  const resendCode = async () => {
+    if (busy || (emailRef.current && !emailRef.current.reportValidity())) return;
+    setMessage("");
+    setCodeNotice("");
+    setResending(true);
+    try {
+      await requestPasswordReset(form.email);
+      setForm((current) => ({ ...current, otp: "" }));
+      setCodeNotice("New code requested. Check your GUC email and use the latest code.");
+      otpRef.current?.focus();
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, "Unable to request a new code. Please try again."));
+    } finally {
+      setResending(false);
+    }
+  };
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
+    setCodeNotice("");
+    if (form.newPassword.length < MIN_PASSWORD_LENGTH) {
+      showShortPasswordError();
+      return;
+    }
     if (form.newPassword !== form.confirmPassword) {
       setMessage("Passwords do not match.");
       return;
@@ -234,25 +257,45 @@ export function ResetPasswordPage() {
 
   if (success) {
     return (
-      <AuthLayout title="You are all set." description="Your password has been updated successfully." backTo="/login">
-        <div className="success-panel"><span className="success-icon">✓</span><p>You can now sign in with your new password.</p></div>
-        <button className="primary-button" type="button" onClick={() => navigate("/login", { replace: true, state: { message: "Password reset successful. You can now log in." } })}>Return to login <span aria-hidden="true">→</span></button>
+      <AuthLayout title="Password updated." description="You can now sign in with your new password.">
+        <div className="auth-form">
+          <button className="primary-button action-text-button" type="button" onClick={() => navigate("/login", { replace: true, state: { message: "Password reset successful. You can now log in." } })}>Return to login <span aria-hidden="true">→</span></button>
+        </div>
       </AuthLayout>
     );
   }
 
   return (
-    <AuthLayout title="Enter your code." description="Use the six-digit OTP from your GUC email, then choose a new password." backTo="/login">
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <label htmlFor="otp">One-time password <span className="required-marker" aria-hidden="true">*</span></label>
-        <input id="otp" name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" placeholder="000000" value={form.otp} onChange={update} required />
+    <AuthLayout title="Reset password" description={<>
+      Enter the six-digit code {resetEmail ? <>sent to <strong>{resetEmail}</strong></> : "from your GUC email"} and type a new password.
+    </>}>
+      <form className="auth-form" onSubmit={handleSubmit} aria-busy={busy}>
+        {!resetEmail && <>
+          <label htmlFor="otp-email">GUC email <span className="required-marker" aria-hidden="true">*</span></label>
+          <input id="otp-email" name="email" ref={emailRef} type="email" autoComplete="email" placeholder="name@student.guc.edu.eg" value={form.email} onChange={update} disabled={busy} required />
+        </>}
+        <label htmlFor="otp">One-time code <span className="required-marker" aria-hidden="true">*</span></label>
+        <input id="otp" name="otp" ref={otpRef} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" value={form.otp} onChange={update} required />
         <label htmlFor="new-password">New password <span className="required-marker" aria-hidden="true">*</span></label>
-        <PasswordInput id="new-password" name="newPassword" autoComplete="new-password" placeholder="Choose a new password" value={form.newPassword} onChange={update} required />
+        <PasswordInput id="new-password" name="newPassword" ref={newPasswordRef} autoComplete="new-password"
+          minLength={MIN_PASSWORD_LENGTH} maxLength={128} placeholder="At least 8 characters" value={form.newPassword} onChange={update}
+          aria-invalid={passwordTooShort || undefined} aria-describedby={passwordTooShort ? "new-password-error" : undefined}
+          onInvalid={(event) => {
+            if (event.currentTarget.value.length < MIN_PASSWORD_LENGTH) {
+              event.preventDefault();
+              showShortPasswordError();
+            }
+          }} required />
+        {passwordTooShort && <p className="feedback feedback-error auth-field-error" id="new-password-error" role="alert">{SHORT_PASSWORD_MESSAGE}</p>}
         <label htmlFor="confirm-password">Confirm password <span className="required-marker" aria-hidden="true">*</span></label>
-        <PasswordInput id="confirm-password" name="confirmPassword" autoComplete="new-password" placeholder="Repeat your new password" value={form.confirmPassword} onChange={update} required />
-        <button className={(`primary-button${loading ? " loading-button" : ""}`) + " action-text-button"} type="submit" disabled={loading}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
+        <PasswordInput id="confirm-password" name="confirmPassword" autoComplete="new-password" maxLength={128} placeholder="Repeat your new password" value={form.confirmPassword} onChange={update} required />
+        <button className={(`primary-button${loading ? " loading-button" : ""}`) + " action-text-button"} type="submit" disabled={busy}>{loading ? "Resetting password..." : "Reset password"}<span aria-hidden="true">→</span></button>
       </form>
       <Feedback message={message} />
+      <Feedback message={codeNotice} type="success" />
+      <button className="text-link centered-link auth-resend-button" type="button" disabled={busy} onClick={resendCode}>
+        {resending ? "Requesting a new code..." : "Request a new code"}
+      </button>
     </AuthLayout>
   );
 }

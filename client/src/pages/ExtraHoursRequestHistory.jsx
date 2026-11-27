@@ -1,4 +1,5 @@
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import {
   getAdvisingStudentExtraHoursRequestHistory,
@@ -83,9 +84,9 @@ export default function ExtraHoursRequestHistory({ studentId, canWithdraw = fals
       <div className="panel-header">
         <div>
           <h2 className="panel-title" id={studentView ? "my-extra-hours-history-title" : "student-extra-hours-history-title"}>Requests</h2>
-          <p className="section-meta">Newest requests first. Expand a request for its decision and payment timeline.</p>
+          <p className="section-meta">Decisions and payment activity, newest requests first.</p>
         </div>
-        <span className="section-meta">{requests.length} request{requests.length === 1 ? "" : "s"}</span>
+        <span className="section-meta">{loading && requests.length === 0 ? <SkeletonLine width="65px" /> : <>{requests.length} request{requests.length === 1 ? "" : "s"}</>}</span>
       </div>
 
       {actionMessage ? <p className={`feedback feedback-${actionMessage.type}`} role={actionMessage.type === "error" ? "alert" : "status"}>{actionMessage.text}</p> : null}

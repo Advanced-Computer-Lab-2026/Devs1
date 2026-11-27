@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
 import { getSlotChangeRequestDetails, decideSlotChangeRequest, getSlotChangeErrorMessage } from "../api/slotChangeApi";
@@ -97,7 +97,17 @@ function RequestDetails({ requestId, onClose, onDecided }) {
           </button>
         </div>
 
-        {!state ? <ContentSkeleton variant="details" fields={6} label="Loading request..." /> : null}
+        {!state ? <ContentSkeleton variant="slot-change-details" label="Loading request...">
+          <dl className="removal-details-grid">
+            {["Status", "Submitted", "Student", "Assigned Advisor", "Course", "Component", "Current slot (at submission)", "Preference note"].map((label, index) => (
+              <div key={label} className={index >= 6 ? "removal-details-wide" : undefined}>
+                <dt>{label}</dt><dd><SkeletonLine width="65%" />
+                  {[2, 3, 4].includes(index) && <SkeletonLine width="48%" className="skeleton-caption-line" />}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </ContentSkeleton> : null}
         {current?.message ? <p className="feedback feedback-error" role="alert">{current.message}</p> : null}
         {feedback.text ? (
           <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>

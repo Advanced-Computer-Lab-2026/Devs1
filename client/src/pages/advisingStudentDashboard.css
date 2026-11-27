@@ -38,6 +38,18 @@
   box-shadow: none;
 }
 
+/* Keep the row grid aligned as day-off labels and class cards arrive. */
+.advising-student-dashboard .student-home-timetable {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.advising-student-dashboard .student-home-timetable thead th:not(:has(small))::after {
+  content: "";
+  display: block;
+  font-size: smaller;
+  block-size: 1lh;
+}
+
 .advising-home-full-schedule {
   display: inline-flex;
   align-items: center;
@@ -94,6 +106,23 @@
 .advising-student-dashboard .standard-student-course-list li {
   flex: 1 1 88px;
   min-width: 0;
+  container: advising-course / inline-size;
+}
+
+.advising-student-dashboard .standard-student-course-list:where(.is-loading) li > * {
+  display: grid;
+  align-items: center;
+  min-block-size: 1lh;
+}
+
+.advising-student-dashboard .standard-student-course-list.is-loading .skeleton-block {
+  height: .65lh;
+}
+
+@container advising-course (max-width: 90px) {
+  .advising-student-dashboard .standard-student-course-list li > span {
+    min-block-size: 2lh;
+  }
 }
 
 .advising-home-navigation {
@@ -156,10 +185,29 @@
     grid-area: 1 / 1;
   }
 
+  .advising-student-dashboard .student-home-term {
+    position: relative;
+    border-start-end-radius: 0;
+  }
+
+  .advising-student-dashboard .student-home-term::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 100%;
+    inline-size: calc(var(--student-gap) + 1px);
+    background: inherit;
+    pointer-events: none;
+  }
+
   .advising-student-dashboard .student-home-nav-notch {
     position: relative;
     z-index: 3;
     grid-area: 1 / 2;
+  }
+
+  .advising-student-dashboard .student-home-nav-notch::before {
+    border-start-start-radius: 0;
   }
 
   .advising-student-dashboard .student-home-nav-notch .student-home-cutout {
@@ -167,15 +215,8 @@
     padding-bottom: var(--student-cutout-gap);
     z-index: 2;
   }
-
-
-
-  .advising-student-dashboard .student-home-schedule {
-    grid-area: 2 / 1;
-  }
-
   .advising-student-dashboard .student-home-week {
-    grid-area: 2 / 2 / 4 / 3;
+    grid-area: 2 / 1 / 4 / 3;
     padding-block-start: 12px;
   }
 
@@ -184,11 +225,6 @@
     margin-top: 0;
     border-start-start-radius: 22px;
     border-start-end-radius: 0;
-  }
-
-  .advising-student-dashboard .student-home-academic {
-    grid-area: 3 / 1;
-    margin-top: var(--student-gap);
   }
 
 }
@@ -217,11 +253,6 @@
     grid-template-columns: minmax(0, 1fr) minmax(220px, .6fr);
     grid-template-areas: "week notifications";
     grid-template-rows: minmax(0, 1fr);
-  }
-
-  /* The same destinations remain available in the grouped navigation. */
-  .advising-student-dashboard :is(.student-home-schedule, .student-home-academic) {
-    display: none;
   }
 
   .advising-student-dashboard .student-home-table-scroll {

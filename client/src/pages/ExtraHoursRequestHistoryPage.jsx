@@ -1,15 +1,33 @@
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 
 export default function ExtraHoursRequestHistoryPage() {
   const { studentId } = useParams();
+  const location = useLocation();
   const { user } = useAuth();
   const studentView = user?.role === "STUDENT";
   const backTo = studentView
     ? "/my/extra-hours-requests"
-    : `/advising/students/${encodeURIComponent(studentId || "")}`;
+    : typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/students/")
+      ? location.state.returnTo
+      : `/advising/students/${encodeURIComponent(studentId || "")}`;
+  const history = <ExtraHoursRequestHistory
+    studentId={studentView ? undefined : studentId}
+    canWithdraw={user?.role === "ADVISOR"}
+  />;
+
+  if (user?.role === "COORDINATOR") {
+    return (
+      <div className="directory-body-scroll coordinator-student-extra-hours-history">
+        <AdvisingDirectoryLayout title="Extra-hours request history" backTo={backTo} backLabel="Back" backState={location.state}>
+          {history}
+        </AdvisingDirectoryLayout>
+      </div>
+    );
+  }
 
   return (
     <AppPageShell
@@ -22,10 +40,7 @@ export default function ExtraHoursRequestHistoryPage() {
       backLabel={studentView ? "Extra-hours requests" : "Student details"}
       wide
     >
-      <ExtraHoursRequestHistory
-        studentId={studentView ? undefined : studentId}
-        canWithdraw={user?.role === "ADVISOR"}
-      />
+      {history}
     </AppPageShell>
   );
 }

@@ -1,4 +1,4 @@
-import ContentSkeleton from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { useEffect, useState } from "react";
 import { getAdvisingStudentExtraHoursRequestHistory } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
@@ -87,7 +87,14 @@ export default function CoordinatorExtraHoursRequestDetails({ request, onClose }
         </p>
 
         <h3 className="extra-hours-request-detail-heading">Decision and settlement history</h3>
-        {!currentHistory ? <ContentSkeleton variant="timeline" cards={2} label="Loading request history..." /> : null}
+        {!currentHistory ? <ContentSkeleton variant="extra-hours-history-timeline" label="Loading request history...">
+          <ol className="extra-hours-history-timeline">
+            {[0, 1].map(index => <li key={index}>
+              <span className="extra-hours-history-event"><SkeletonLine width="155px" /></span>
+              <span><SkeletonLine width="100px" /></span>
+            </li>)}
+          </ol>
+        </ContentSkeleton> : null}
         {currentHistory?.message ? <p className="feedback feedback-error" role="alert">{currentHistory.message}</p> : null}
         {currentHistory?.events.length ? <ol className="extra-hours-history-timeline">
           {currentHistory.events.map((event, index) => (
