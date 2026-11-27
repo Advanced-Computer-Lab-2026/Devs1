@@ -91,6 +91,7 @@ function summarizeTerms(terms, now) {
   const term = upcoming || current;
   return {
     current, upcoming, nextDeadline,
+    deadlineNeedsReview: Boolean(nextDeadline && Date.parse(nextDeadline.date) - now <= SEVEN_DAYS_MS),
     readiness: term ? {
       term,
       registration: term.registrationStartDate
@@ -119,6 +120,55 @@ function countRecentActivity(activities, start, end) {
   return counts;
 }
 
+function AdminWorkList({ terms, offeringCounts }) {
+  const termActions = [];
+  if (terms && !terms.upcoming) termActions.push({
+    title: "Set up the next academic term", detail: "No upcoming term is configured.",
+    to: "/admin/terms", state: { termAction: { type: "create" } }, action: "Create term",
+  });
+  if (terms?.deadlineNeedsReview) {
+    const { label, date, term } = terms.nextDeadline;
+    termActions.push({
+      title: `${label} · ${termLabel(term)}`, detail: formatTimestamp(date, CAIRO_TIME),
+      to: "/admin/terms", state: { termAction: { type: "edit", termId: term._id } }, action: "Review dates",
+    });
+  }
+  const offerings = offeringCounts?.review || [];
+  const loading = terms === null ||
+    Boolean((terms?.upcoming || terms?.current) && offeringCounts === null);
+  const partial = terms === false || offeringCounts?.partial;
+  const renderOffering = ({ id, courseDetails, curriculumWarnings, term }) => (
+    <li className="admin-work-item" key={id}>
+      <div><strong>{[courseDetails?.code, courseDetails?.name].filter(Boolean).join(" · ") || "Course offering"}</strong>
+        <small>{termLabel(term)} · {curriculumWarnings?.[0] || "Review before publishing"}</small></div>
+      <Link to={`/admin/course-offerings/${encodeURIComponent(id)}/edit`}
+        aria-label={courseDetails?.code ? `${curriculumWarnings?.length ? "Review slots" : "Review publication"} for ${courseDetails.code}` : undefined}>
+        {curriculumWarnings?.length ? "Review slots" : "Review publication"}
+      </Link>
+    </li>
+  );
+  return (
+    <div className="admin-work-list" aria-busy={loading}>
+      {termActions.length || offerings.length ? (
+        <ul>
+          {termActions.map(({ title, detail, to, state, action }) => <li className="admin-work-item" key={title}>
+            <div><strong>{title}</strong><small>{detail}</small></div>
+            <Link to={to} state={state}>{action}</Link>
+          </li>)}
+          {offerings.slice(0, 3).map(renderOffering)}
+        </ul>
+      ) : !loading && !partial ? <p>No items need review right now.</p> : null}
+      {offerings.length > 3 ? <details className="admin-work-more">
+        <summary>Show {offerings.length - 3} more course offerings</summary>
+        <ul>{offerings.slice(3).map(renderOffering)}</ul>
+      </details> : null}
+      {loading ? <div role="status" className="admin-work-loading"><SkeletonLine width="100%" />
+        <span className="skeleton-status">Loading items that need attention</span></div> : null}
+      {partial ? <p role="status">Some items could not be loaded. See the overview below for availability.</p> : null}
+    </div>
+  );
+}
+
 /* ── Main admin dashboard ────────────────────────────────────────────────── */
 
 export default function AdminHomePage({ user, onLogout, loggingOut }) {
@@ -138,17 +188,26 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
       if (cancelled) return;
       const overview = summarizeTerms(data.terms || [], now);
       setTerms(overview);
-      const term = overview.upcoming || overview.current;
-      if (!term) return;
-      try {
+      const termsToCheck = [overview.current, overview.upcoming].filter(Boolean);
+      if (!termsToCheck.length) return;
+      const results = await Promise.allSettled(termsToCheck.map(async (term) => {
         const { data: result } = await listCourseOfferings({ academicTerm: term._id });
-        if (!cancelled) setOfferingCounts({
-          unpublished: result.offerings.filter((offering) => offering.publicationStatus !== "PUBLISHED").length,
-          needsReview: result.offerings.filter((offering) => offering.curriculumWarnings?.length > 0).length,
-        });
-      } catch {
-        if (!cancelled) setOfferingCounts(false);
-      }
+        return result.offerings.map((offering) => ({ ...offering, term }));
+      }));
+      if (cancelled) return;
+      const focus = results.at(-1);
+      const allOfferings = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+      const hasWarnings = (offering) => offering.curriculumWarnings?.length > 0;
+      const unpublished = (offering) => offering.publicationStatus !== "PUBLISHED";
+      setOfferingCounts({
+        unpublished: focus.status === "fulfilled" ? focus.value.filter(unpublished).length : null,
+        needsReview: focus.status === "fulfilled" ? focus.value.filter(hasWarnings).length : null,
+        partial: results.some((result) => result.status === "rejected"),
+        review: [
+          ...allOfferings.filter(hasWarnings),
+          ...allOfferings.filter((offering) => unpublished(offering) && !hasWarnings(offering)),
+        ],
+      });
     }).catch(() => { if (!cancelled) setTerms(false); });
     getFinancialAdjustmentCounts().then(({ data }) => {
       if (!cancelled) setFinancialCounts(data);
@@ -229,7 +288,12 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
                   </div>
                 </div>
               </div>
-              <div className="greeting-empty" aria-hidden="true" />
+              <div className="greeting-empty admin-greeting-actions">
+                <button type="button" className="admin-account-control" onClick={() => setActivatingUser(true)}>
+                  <Icon name="users" size={16} />
+                  <span>Activate / deactivate user</span>
+                </button>
+              </div>
             </div>
             <section className="admin-action-group greeting-body admin-term-overview" aria-labelledby="admin-term-overview">
               <h2 id="admin-term-overview">Term overview</h2>
@@ -251,10 +315,6 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
                   </OverviewMetric>
                 </dl>
               </section>
-              <button type="button" className="admin-account-control" onClick={() => setActivatingUser(true)}>
-                <Icon name="users" size={16} />
-                Activate / deactivate user
-              </button>
             </section>
           </div>
         </section>
@@ -287,6 +347,8 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
           </div>
           <section className="admin-action-group admin-attention-summary" aria-labelledby="admin-needs-attention">
             <h2 id="admin-needs-attention">Needs attention</h2>
+            <AdminWorkList terms={terms} offeringCounts={offeringCounts} />
+            <h3 className="admin-overview-heading">Overview</h3>
             <dl>
               <OverviewMetric label="Next registration or advising deadline" loading={terms === null}>
                 {terms === false ? "Unavailable"
@@ -296,18 +358,12 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
                   </> : terms?.upcoming ? "No upcoming deadlines" : "No upcoming term configured"}
               </OverviewMetric>
               <OverviewMetric label="Unpublished course offerings" loading={loadingOfferings}>
-                {terms === false || offeringCounts === false ? "Unavailable"
+                {terms === false || (offeringTerm && offeringCounts?.unpublished === null) ? "Unavailable"
                   : offeringTerm ? <>{offeringCounts?.unpublished}<span>{termLabel(offeringTerm)}</span></> : "No current or upcoming term configured"}
               </OverviewMetric>
               <OverviewMetric label="Course offerings with validation warnings" loading={loadingOfferings}>
-                {terms === false || offeringCounts === false ? "Unavailable"
+                {terms === false || (offeringTerm && offeringCounts?.needsReview === null) ? "Unavailable"
                   : offeringTerm ? <>{offeringCounts?.needsReview}<span>{termLabel(offeringTerm)}</span></> : "No term configured"}
-              </OverviewMetric>
-              <OverviewMetric label="Paid extra-hours charges with a refund action" loading={financialCounts === null} comparisonMax={financialMax}>
-                {financialCounts === false ? "Unavailable" : financialCounts?.refunds}
-              </OverviewMetric>
-              <OverviewMetric label="Outstanding deferred charges with a cancellation action" loading={financialCounts === null} comparisonMax={financialMax}>
-                {financialCounts === false ? "Unavailable" : financialCounts?.deferredCancellations}
               </OverviewMetric>
             </dl>
             <section className="admin-schedule-activity" aria-labelledby="admin-schedule-activity">
@@ -318,6 +374,17 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
                 </OverviewMetric>
                 <OverviewMetric label="Reopened" loading={scheduleActivity === null} comparisonMax={activityMax}>
                   {scheduleActivity === false ? "Unavailable" : scheduleActivity?.reopened}
+                </OverviewMetric>
+              </dl>
+            </section>
+            <section className="admin-dashboard-comparison" aria-labelledby="admin-payment-review">
+              <h3 id="admin-payment-review">Payment records that need review</h3>
+              <dl>
+                <OverviewMetric label="Refunds" loading={financialCounts === null} comparisonMax={financialMax}>
+                  {financialCounts === false ? "Unavailable" : financialCounts?.refunds}
+                </OverviewMetric>
+                <OverviewMetric label="Deferred-charge cancellations" loading={financialCounts === null} comparisonMax={financialMax}>
+                  {financialCounts === false ? "Unavailable" : financialCounts?.deferredCancellations}
                 </OverviewMetric>
               </dl>
             </section>

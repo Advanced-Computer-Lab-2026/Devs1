@@ -101,7 +101,18 @@ async function until(check, label) {
       eligibilitySnapshot: { probationStudent: false, graduatingWithinOneYear: true, currentCreditHours: 30, resultingCreditHours: 32, maximumCreditHours: 34, eligible: true },
       decisionStatus: "APPROVED", settlementStatus: "PAID" });
     const financial = await FinancialRecord.create({ student: fixtures.students.s1._id, extraHoursRequest: extra._id, recordType: "CHARGE", amount: 1600, settlementOption: "WALLET", status: "PAID" });
+    const financeUrl = "/api/financial-records/adjustment-counts";
+    const financeApi = request(buildApp());
+    const loadReview = (viewer) => financeApi.get(financeUrl).set("Authorization", bearer(viewer));
+    const review = await loadReview(fixtures.viewers.admin);
+    assert.equal(review.status, 200);
+    assert.deepEqual(review.body, { refunds: 1, deferredCancellations: 0 });
+    assert.equal((await loadReview(fixtures.viewers.coordinator)).status, 403);
+    assert.equal((await financeApi.get(financeUrl)).status, 401);
+    assert.equal((await FinancialRecord.findById(financial._id)).status, "PAID");
     await FinancialRecord.updateOne({ _id: financial._id }, { $set: { status: "REFUNDED" } }, { runValidators: true });
+    const updatedReview = await loadReview(fixtures.viewers.admin);
+    assert.deepEqual(updatedReview.body, { refunds: 0, deferredCancellations: 0 });
     for (const type of ["COURSE", "ACADEMIC_TERM", "STUDENT", "USER", "ADVISOR_ASSIGNMENT", "SCHEDULE", "BACHELOR_PROJECT", "BACHELOR_OFFERING", "FINANCIAL_RECORD"]) {
       await until(() => Notification.exists({ recipient: adminId, type: `ADMIN_${type}_CHANGED` }), type);
     }
