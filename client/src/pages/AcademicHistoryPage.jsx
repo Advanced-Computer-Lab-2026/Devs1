@@ -204,6 +204,7 @@ export default function AcademicHistoryPage() {
       <section className="admin-panel"><div className="detail-header summary-grid">
         {[...(isCoordinator || isAdvisor ? ["Student"] : []), "Advisor", "Major", "GPA", "Completed hours", "Current semester"].map(label => <div key={label}>
           <p className="detail-label">{label}</p><p className="detail-value"><SkeletonLine width="100px" /></p><p className="detail-sub"><SkeletonLine width="120px" /></p>
+          {isAdvisor && label === "Student" && <p className="detail-sub"><SkeletonLine width="150px" /></p>}
         </div>)}
       </div></section>
     </ContentSkeleton>

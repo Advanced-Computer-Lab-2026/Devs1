@@ -108,6 +108,7 @@
 .advising-student-detail-nav.is-expanded .advising-student-nav-toggle { flex: 0 0 auto; }
 .advising-student-detail-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
   min-width: 0;

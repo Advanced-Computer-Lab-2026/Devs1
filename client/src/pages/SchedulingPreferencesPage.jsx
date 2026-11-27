@@ -1,4 +1,5 @@
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 import TimeInput from "../components/TimeInput";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
@@ -439,7 +440,7 @@ export default function SchedulingPreferencesPage() {
                 </svg>
               </button>
               <h1 id="preferences-page-title">{studentId ? "Scheduling preferences" : "My scheduling preferences"}</h1>
-              {studentId && studentHeading && <p>{studentHeading}</p>}
+              {studentId && (studentHeading || loading) && <p>{studentHeading || <SkeletonLine width="160px" />}</p>}
             </div>
             <div className="advisor-plans-home-slot coordinator-filter-slot preferences-save-slot"><div className="advisor-plans-home-cutout coordinator-filter-cutout preferences-header-actions">
               {canEdit && <span className="preferences-action-tooltip">
@@ -462,7 +463,7 @@ export default function SchedulingPreferencesPage() {
       ) : null}
 
       {loading ? (
-        <StudentDataSkeleton kind="preferences" label="Loading scheduling preferences..." />
+        <StudentDataSkeleton kind="preferences" label="Loading scheduling preferences..." staffView={Boolean(studentId)} />
       ) : (
         <>
           {/* Term and Deadline Overview Panel */}

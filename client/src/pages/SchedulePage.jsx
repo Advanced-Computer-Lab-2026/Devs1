@@ -10,7 +10,7 @@ import { readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import CourseDetailsPanel from "./CourseDetailsPanel";
-import AdvisingScheduleProcessingPanel from "./AdvisingScheduleProcessingPanel";
+import AdvisingScheduleProcessingPanel, { ScheduleProcessingSkeleton } from "./AdvisingScheduleProcessingPanel";
 import AdvisorScheduleProcessingModal from "./AdvisorScheduleProcessingModal";
 import CalendarConnectionPanel from "./CalendarConnectionPanel";
 import "./schedule.css";
@@ -337,7 +337,7 @@ function ScheduleView() {
   };
 
   if (loading) {
-    const loadingStudentName = isCoordinator ? location.state?.studentName : null;
+    const loadingStudentName = location.state?.studentName;
     const showProcessing = Boolean(studentId) && isCoordinator && location.state?.studentType !== "NORMAL";
     return (
       <ScheduleWorkspace
@@ -346,6 +346,7 @@ function ScheduleView() {
           {[70, 112, 140].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
         </ul>}
         details={<p className="schedule-details-placeholder">Select a course from the timetable or registered courses to see its details.</p>}
+        detailsFooter={isAdvisor && studentId && <button type="button" className="primary-button advisor-schedule-processing-trigger no-print" disabled>Schedule processing</button>}
         backLabel={backLabel}
         onBack={handleBack}
       >
@@ -356,7 +357,7 @@ function ScheduleView() {
             <CourseSummary loading />
           </section>
           {showProcessing ? <aside className="schedule-controls no-print" aria-label="Schedule actions">
-            <section className="admin-panel schedule-processing-panel no-print" aria-busy="true"><div className="panel-header"><h2 className="panel-title">Schedule processing</h2><SkeletonLine width="90px" /></div><SkeletonLine width="78%" /></section>
+            <ScheduleProcessingSkeleton />
           </aside> : null}
         </div>
       </ScheduleWorkspace>
