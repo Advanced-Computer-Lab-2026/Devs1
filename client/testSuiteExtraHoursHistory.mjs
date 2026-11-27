@@ -184,7 +184,7 @@ try {
       studentPage.waitForEvent("download"),
       studentPage.getByRole("button", { name: "Download PDF" }).click(),
     ]);
-    assert.match(download.suggestedFilename(), /^payment-receipt-/);
+    assert.equal(download.suggestedFilename(), "payment-receipt.pdf");
   });
 
   await check("deferred confirmation names the installment and explicitly says it is not paid", async () => {
@@ -226,6 +226,29 @@ try {
   advisorPage.setDefaultTimeout(12000);
   const advisorErrors = [];
   advisorPage.on("pageerror", (error) => advisorErrors.push(error.message));
+
+  const historySkin = el => {
+    const styles = getComputedStyle(el);
+    return { padding: styles.padding, radius: styles.borderRadius, background: styles.backgroundColor, font: styles.font };
+  };
+  const advisorSkins = new Map();
+  await check("Advisor history matches the directory layout with internal scrolling on desktop and mobile", async () => {
+    for (const width of [1440, 390, 320]) {
+      await advisorPage.setViewportSize({ width, height: 800 });
+      await advisorPage.goto(`${webUrl}/advising/students/${studentId}/extra-hours-requests/history`);
+      await advisorPage.getByRole("button", { name: "Withdraw request" }).waitFor();
+      assert.equal(await advisorPage.locator(".directory-body-scroll .advisor-plans-workspace").count(), 1);
+      assert.equal(await advisorPage.getByRole("link", { name: "Back", exact: true }).getAttribute("href"), `/advising/students/${studentId}`);
+      const heading = advisorPage.getByRole("heading", { name: "Extra-hours request history", exact: true });
+      const before = await heading.boundingBox();
+      const body = advisorPage.locator(".advisor-plan-block-body.coordinator-plan-list");
+      await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      assert(await body.evaluate(el => el.scrollTop > 0));
+      assert.deepEqual(await heading.boundingBox(), before);
+      assert(await advisorPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight + 1));
+      advisorSkins.set(width, await advisorPage.locator(".extra-hours-history-card").first().evaluate(historySkin));
+    }
+  });
 
   await check("requesting Advisor can withdraw pending request and sees the saved withdrawn state", async () => {
     await advisorPage.goto(`${webUrl}/advising/students/${studentId}/extra-hours-requests/history`);
@@ -293,6 +316,7 @@ try {
         assert.equal(await coordinatorPage.locator(".advisor-plans-workspace").count(), 1);
         assert.equal(await coordinatorPage.getByRole("link", { name: "Back", exact: true }).getAttribute("href"), `/advising/students/${studentId}`);
         assert.equal(await coordinatorPage.getByRole("button", { name: "Withdraw request" }).count(), 0);
+        assert.deepEqual(await card.evaluate(historySkin), advisorSkins.get(width), "Advisor and Coordinator history cards share the same styling");
       } finally { release(); }
     }
   });

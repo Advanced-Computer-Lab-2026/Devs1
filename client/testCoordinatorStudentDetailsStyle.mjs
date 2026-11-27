@@ -20,7 +20,8 @@ const mandatoryCandidates = [];
 const approvedRemovals = [];
 const creditHourAllowance = { allowedHours: 28, standardHours: 28, currentSemester: 5, probation: false };
 const details = () => ({ student, academicTerm: term, bachelorProject, preferences: null,
-  labels: { advisingReasons: { TRANSFER_STUDENT: "Transfer student" }, pendingRequestTypes: {} },
+  advisingSummary: { creditHourAllowance, bachelorProject },
+  labels: { advisingReasons: { TRANSFER_STUDENT: "Transfer student", PROBATION: "Probation" }, pendingRequestTypes: {} },
   mandatoryCourses: { candidates: mandatoryCandidates, removedByApproval: approvedRemovals },
 });
 const courses = [
@@ -40,8 +41,10 @@ let assignmentCalls = 0;
 let failAccount = false;
 let failDecision = false;
 let decisionCalls = 0;
+let removalRequestCalls = 0;
 let slotsGate;
 let selectedDraftCourses = [];
+let extraHoursWrites = [];
 try {
   await vite.listen();
   browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -59,8 +62,8 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) errors.push(message.text()); });
-  await page.route("https://fonts.googleapis.com/**", (route) => route.fulfill({ body: "", contentType: "text/css" }));
-  await page.route("http://localhost:5000/api/**", async (route) => {
+  await context.route("https://fonts.googleapis.com/**", (route) => route.fulfill({ body: "", contentType: "text/css" }));
+  await context.route("http://localhost:5000/api/**", async (route) => {
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,PATCH,OPTIONS" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
     const requestUrl = new URL(route.request().url());
@@ -70,6 +73,12 @@ try {
     if (pathname === `/api/advising-students/${studentId}`) {
       if (failDetails) return route.fulfill({ headers, status: 503, json: { message: "Student details are unavailable." } });
       json = details();
+    } else if (pathname === `/api/advising-students/${studentId}/mandatory-course-removal-requests`) {
+      removalRequestCalls++;
+      assert.deepEqual(route.request().postDataJSON(), { courseId: 'mandatory1', reasonType: 'MAKEUP_ELIGIBILITY', reason: 'Fixture advisor request explanation.' });
+      mandatoryCandidates[0].removalPending = true;
+      student.pendingRequests.push({ requestId: 'advisor-new-removal', type: 'MANDATORY_REMOVAL', course: { code: 'MATH 401', name: mandatoryCandidates[0].name }, detail: 'Fixture advisor request explanation.', submittedAt: '2026-11-27T10:00:00Z' });
+      json = { message: 'Removal request submitted.' };
     } else if (pathname === '/api/coordinator/mandatory-course-removal-requests/removal-fixture/decision') {
       decisionCalls++;
       assert.equal(route.request().method(), 'PATCH');
@@ -100,13 +109,21 @@ try {
       student.schedule = { id: "draft1", status: "DRAFT", version: 1, courseIds: [] };
       student.workflow = { ...student.workflow, status: "DRAFT", label: "Draft", blockingStep: "Advisor to complete the draft and send it for student review" };
       json = { ...details(), message: "Draft schedule created." };
-    } else if (pathname === "/api/academic-terms") json = { terms: [term] };
+    } else if (pathname.endsWith('/academic-history')) json = { student: { ...student, completedHours: 0 }, totals: { completedCourses: 0, completedHours: 0, currentCourses: 0, currentHours: 0, remainingCourses: 0, remainingHours: 0 }, completedTerms: [], currentCourses: [], remainingCourses: [] };
+    else if (pathname.endsWith('/transcript')) json = { attendedYears: [], totals: { results: 0, creditHoursPassed: 0 }, sections: [] };
+    else if (pathname.endsWith('/graduation-plan')) json = { student, plan: null, terms: [], remainingCourses: [], exitExamRequests: [] };
+    else if (pathname.endsWith('/extra-hours-requests')) {
+      if (route.request().method() === 'POST') extraHoursWrites.push(route.request().postDataJSON());
+      json = { requests: [], message: 'Request submitted.' };
+    }
+    else if (pathname === "/api/academic-terms") json = { terms: [term] };
     else if (pathname.endsWith("/eligible-courses")) json = {
       academicTerm: term, count: courses.length, currentSemester: 5, courses, selectedCourses: selectedDraftCourses, mandatoryCourses: [],
       selection: { canAddCourses: Boolean(student.schedule), draft: student.schedule },
       creditHourSummary: { available: true, draftVersion: student.schedule?.version ?? null, selected: 0, allowed: 28, standardForCourses: 28, extra: 0, remaining: 28, reservedForBachelor: 0 },
+      ...(process.argv.includes('--advisor-extra-modal-only') ? { extraHours: { canRequest: true, maximumCreditHours: 31, standardCreditHourAllowance: 28, currentCreditHours: 27, options: [courses[0]] } } : {}),
     };
-    else if (pathname === `/api/schedules/${studentId}/current`) json = { academicTermId: term.id, scheduleId: student.schedule?.id, status: student.schedule?.status, courses: [], weeklyActivities: [], daysOff: [] };
+    else if (pathname === `/api/schedules/${studentId}/current`) json = { academicTermId: term.id, academicTerm: term, studentName: student.fullName, studentGucId: studentId, type: 'ADVISING', scheduleId: student.schedule?.id, status: student.schedule?.status, courses: [], weeklyActivities: [], daysOff: [] };
     else if (pathname.endsWith("/slots")) json = { groups: ["LECTURE", "TUTORIAL", "LAB"].map((type, index) => ({ id: `group-${index}`, type, groupNumber: 1, lectureGroupNumber: 1, day: "MONDAY", startTime: "10:00", endTime: "11:30", room: `C${index + 1}.301`, remainingCapacity: 20, maximumCapacity: 30 })), assignment: {}, course: { ...courses[0], lectureHours: 2, tutorialHours: 2, labHours: 2 } };
     else if (pathname === "/api/coordinator/pending-work") json = {
       generatedAt: "2026-11-26T10:00:00Z", students: [{ ...student, requestsAwaitingAction: [] }],
@@ -116,7 +133,272 @@ try {
     return route.fulfill({ headers, json });
   });
   const origin = `http://127.0.0.1:${vite.httpServer.address().port}`;
-  if (process.argv.includes('--requests-only')) {
+  if (process.argv.includes('--advisor-graduation-eligibility-only')) {
+    await context.addInitScript(() => localStorage.setItem('gucUser', JSON.stringify({ id: 'advisor', role: 'ADVISOR', fullName: 'Fixture Advisor' })));
+    const target = `${origin}/advising/students/${studentId}`;
+    const graduation = page.getByRole('link', { name: 'Graduation plan', exact: true });
+    for (const semester of [7, 5]) {
+      student.currentSemester = semester;
+      await page.goto(target);
+      await graduation.waitFor();
+      assert.equal(await graduation.getAttribute('aria-disabled'), 'true');
+      assert.equal(await graduation.evaluate(el => getComputedStyle(el).cursor), 'not-allowed');
+      if (semester === 7) await graduation.click({ force: true });
+      else { await graduation.focus(); await page.keyboard.press('Enter'); }
+      await page.getByText('Graduation plan unavailable', { exact: true }).waitFor();
+      await page.getByText('Graduation plan unavailable', { exact: true }).hover();
+      await page.getByText('Graduation plans can only be created for advising students in semester 8 or later.', { exact: true }).waitFor();
+      assert.equal(page.url(), target);
+    }
+    student.currentSemester = 8;
+    await page.goto(target);
+    await graduation.waitFor();
+    assert.equal(await graduation.getAttribute('aria-disabled'), null);
+    await graduation.click();
+    await page.waitForURL(`**/advising/students/${studentId}/graduation-plan`);
+    assert.deepEqual(errors, []);
+    console.log('PASS Graduation plan disabled before semester 8; pointer and keyboard attempts show the exact Sileo message without navigation; semester 8 link works');
+  } else if (process.argv.includes('--advisor-extra-modal-only')) {
+    await context.addInitScript(() => localStorage.setItem('gucUser', JSON.stringify({ id: 'advisor', role: 'ADVISOR', fullName: 'Fixture Advisor' })));
+    student.schedule = { id: 'draft1', status: 'DRAFT', version: 1, courseIds: [] };
+    const target = `${origin}/advising/students/${studentId}/draft-schedule`;
+    await page.goto(target);
+    const trigger = page.getByRole('button', { name: 'Extra hours', exact: true });
+    await trigger.waitFor();
+    assert.equal(await page.getByRole('heading', { name: 'Draft schedule', exact: true }).count(), 0);
+    assert.equal(await page.getByText('Add the mandatory courses first:', { exact: false }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: /Open schedule|View schedule/ }).count(), 0);
+    const dialog = page.getByRole('dialog', { name: 'Extra hours', exact: true });
+    assert.equal(await dialog.isVisible(), false);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await trigger.click();
+      await dialog.getByRole('heading', { name: 'Request extra credit hours', exact: true }).waitFor();
+      await dialog.getByRole('checkbox').check();
+      await dialog.getByRole('heading', { name: 'Request summary', exact: true }).waitFor();
+      assert.deepEqual(await dialog.locator('.advisor-extra-request-totals dd').allTextContents(), ['3', '31 / 31 hours', 'EGP 2,400']);
+      assert.deepEqual(await dialog.locator('.advisor-extra-allowance dd').allTextContents(), ['27 hours', '28 hours', '31 hours']);
+      assert((await dialog.boundingBox()).width <= width);
+      await screenshot({ path: `../../artifacts/advisor-student-details/extra-hours-modal-${width}.png` });
+      await page.keyboard.press('Escape');
+      assert.equal(await dialog.isVisible(), false);
+      assert(await trigger.evaluate(el => el === document.activeElement));
+    }
+    await trigger.click();
+    await dialog.getByRole('button', { name: 'Submit extra-hours request', exact: true }).click();
+    await page.waitForResponse(response => response.request().method() === 'GET' && response.url().includes('/eligible-courses'));
+    assert.equal(extraHoursWrites.length, 1);
+    assert.deepEqual(extraHoursWrites[0].items, [{ course: courses[0].courseId, requestedHours: 3 }]);
+    await page.goto(`${target}#extra-hours-request-heading`);
+    await dialog.getByRole('heading', { name: 'Request extra credit hours', exact: true }).waitFor();
+    await dialog.getByRole('button', { name: 'Close extra hours', exact: true }).click();
+    assert.equal(await dialog.isVisible(), false);
+    assert.deepEqual(errors, []);
+    console.log('PASS Advisor draft intro removed; extra-hours modal, course selection, estimates, one submission, keyboard/focus, desktop/mobile and direct request link');
+  } else if (process.argv.includes('--advisor-reasons-only')) {
+    await mkdir('../../artifacts/advisor-student-details', { recursive: true });
+    await context.addInitScript(() => localStorage.setItem('gucUser', JSON.stringify({ id: 'advisor', role: 'ADVISOR', fullName: 'Fixture Advisor' })));
+    const english = ['AS 102', 'SM 101', 'CPS 402', 'RPW 401'];
+    const semester = 'CSEN 102, MATH 103, CHEMP 102, CHEMT 102, PHYS 101, EDPT 201, PHYS 202, ENGD 301, ELCT 201, MATH 301, PHYSP 301, PHYST 301, MATH 401, CSEN 403, CSIS 402, CSEN 401, ELCT 401, COMM 401, MATH 501, CSEN 501, CSEN 503, CSEN 605, CSEN 502, CSEN 602, MNGT 601, CSEN 603, CSEN 604, SM 101, CPS 402, RPW 401, DE 101, DE 202, DE 303, DE 404, MATH 203, AS 102'.split(', ');
+    bachelorProject.reasons.push(`English courses not completed: ${english.join(', ')}.`, `Semester 1-6 courses not yet taken: ${semester.join(', ')}.`);
+    await page.goto(`${origin}/advising/students/${studentId}`);
+    const panel = page.locator('.advisor-student-bachelor-panel');
+    await panel.getByRole('heading', { name: 'Reason', exact: true }).waitFor();
+    assert.deepEqual(await panel.locator('.advisor-bachelor-missing-code').allTextContents(), [...english, ...semester], 'Every missing course remains visible in its group');
+    assert.deepEqual(await panel.locator('.advisor-bachelor-missing-count').allTextContents(), [String(english.length), String(semester.length)]);
+    await panel.getByText(bachelorProject.reasons[0], { exact: true }).waitFor();
+    assert.equal(await page.locator('.coordinator-student-info-panel .advisor-bachelor-missing-code').count(), 0);
+    for (const [width, height] of [[1440, 900], [1280, 800], [390, 900]]) {
+      await page.setViewportSize({ width, height });
+      assert(await panel.locator('.coordinator-student-grid-body').evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'Bachelor reasons fit without an internal scrollbar');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await screenshot({ path: `../../artifacts/advisor-student-details/bachelor-reasons-${width}.png`, fullPage: true });
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS Advisor bachelor reasons: subtitle, grouped course codes, correct counts, all courses retained, and no internal scrolling at desktop/mobile sizes');
+  } else if (process.argv.includes('--advisor-back-only')) {
+    student.currentSemester = 8;
+    await context.addInitScript(() => localStorage.setItem('gucUser', JSON.stringify({ id: 'advisor', role: 'ADVISOR', fullName: 'Fixture Advisor' })));
+    student.schedule = { id: 'draft1', status: 'DRAFT', version: 1 };
+    student.workflow = { ...student.workflow, status: 'DRAFT', label: 'Draft' };
+    const overviewUrl = `${origin}/advising/students/${studentId}`;
+    await page.goto(overviewUrl);
+    const picker = page.getByRole('combobox', { name: 'Student detail view', exact: true });
+    await picker.click(); await page.getByRole('option', { name: 'Pending requests', exact: true }).click();
+    const links = page.locator('.advisor-student-pages-panel');
+    const back = target => target.getByRole('link', { name: 'Back', exact: true }).or(target.getByRole('button', { name: 'Back', exact: true })).first();
+    for (const [label, suffix] of [
+      ['Academic history', 'academic-history'], ['Extra hours history', 'extra-hours-requests/history'],
+      ['View schedule', 'schedule'], ['Manage schedule', 'draft-schedule'], ['Graduation plan', 'graduation-plan'],
+      ['Request extra hours', 'draft-schedule#extra-hours-request-heading'],
+    ]) {
+      await links.getByRole('link', { name: label, exact: true }).click();
+      await page.waitForURL(`${overviewUrl}/${suffix}`);
+      await back(page).waitFor();
+      await page.reload();
+      await back(page).click();
+      await page.waitForURL(overviewUrl);
+      await page.getByRole('heading', { name: 'Pending requests', exact: true }).waitFor();
+      assert.equal(await picker.innerText(), 'Pending requests', `${label} returns to the previous detail section after reload`);
+    }
+    await links.getByRole('link', { name: 'View schedule', exact: true }).click();
+    await page.getByRole('link', { name: 'Continue editing draft', exact: true }).click();
+    await page.waitForURL(`${overviewUrl}/draft-schedule`);
+    await back(page).click();
+    await page.waitForURL(`${overviewUrl}/schedule`);
+    await back(page).click();
+    await page.waitForURL(overviewUrl);
+    await page.getByRole('heading', { name: 'Pending requests', exact: true }).waitFor();
+    for (const suffix of ['academic-history', 'extra-hours-requests/history']) {
+      const direct = await context.newPage();
+      await direct.goto(`${overviewUrl}/${suffix}`);
+      await back(direct).click();
+      await direct.waitForURL(overviewUrl);
+      await direct.getByRole('region', { name: 'Student profile', exact: true }).waitFor();
+      await direct.close();
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS all six Advisor pages return to the previous page and selected section, survive reload, preserve nested Schedule → Draft back navigation, and support direct-entry fallbacks');
+  } else if (process.argv.includes('--advisor-only')) {
+    await mkdir('../../artifacts/advisor-student-details', { recursive: true });
+    await context.addInitScript(() => localStorage.setItem('gucUser', JSON.stringify({ id: 'advisor', role: 'ADVISOR', fullName: 'Fixture Advisor' })));
+    Object.assign(bachelorProject, { eligible: true, reasons: [], canAdd: true, canRemove: false,
+      draft: { version: 1 }, companions: { total: 0, core: 0, humanities: 0 }, companionLimits: { maxCourses: 4, maxCore: 2, maxHumanities: 2 },
+      seasonOptions: [{ season: 'WINTER', available: true, takenThisTerm: true }, { season: 'SPRING', available: true, takenThisTerm: false }] });
+    mandatoryCandidates.push({ courseId: 'mandatory1', code: 'MATH 401', name: 'Mathematics IV Probability and Statistics', creditHours: 4, reasons: ['FAILED'], requiredThisTerm: true, offeredThisTerm: true, lastAttempt: { term, grade: 'F' } });
+    student.pendingRequests.push({ requestId: 'advisor-pending1', type: 'MANDATORY_REMOVAL', course: { code: 'CSEN 201', name: 'Fixture pending course' }, detail: 'Advisor submitted removal explanation.', submittedAt: '2026-11-26T10:00:00Z' });
+    const go = async () => {
+      await page.goto(`${origin}/advising/students/${studentId}`);
+      await page.getByRole('region', { name: 'Student profile', exact: true }).waitFor();
+      const currentView = page.getByRole('combobox', { name: 'Student detail view', exact: true });
+      if ((await currentView.innerText()) !== 'Bachelor project') {
+        await currentView.click();
+        await page.getByRole('option', { name: 'Bachelor project', exact: true }).click();
+      }
+    };
+    await go();
+    const overview = page.locator('.advisor-student-information');
+    const info = overview.locator('.coordinator-student-info-panel');
+    const links = overview.locator('.advisor-student-pages-panel');
+    const bachelor = overview.locator('.advisor-student-bachelor-panel');
+    assert.equal(await page.getByRole('navigation', { name: 'Student pages', exact: true }).count(), 0, 'Advisor navbar is temporarily commented out');
+    assert.equal(await info.locator('#advisor-student-info-heading').innerText(), `${student.fullName}\n${student.studentId}`);
+    assert.equal(await info.locator('.coordinator-student-last-updated time').getAttribute('datetime'), student.lastUpdatedAt);
+    assert.deepEqual(await info.locator('.detail-label').allTextContents(), ['Email', 'Current semester', 'Major', 'GPA', 'Schedule status', 'Bachelor project', 'Blocking step', 'Advising reasons', 'Credit-hour allowance', 'Advisor']);
+    assert.equal(await page.getByText('Account status', { exact: true }).count(), 0);
+    assert.equal(await page.getByRole('heading', { name: 'Advisor assignment', exact: true }).count(), 0);
+    const picker = overview.getByRole('combobox', { name: 'Student detail view', exact: true });
+    const choose = async label => { await picker.click(); await page.getByRole('option', { name: label, exact: true }).click(); };
+    await picker.click();
+    assert.deepEqual(await page.getByRole('listbox', { name: 'Student detail views' }).getByRole('option').allTextContents(), ['Bachelor project', 'Mandatory course candidates', 'Pending requests']);
+    await page.keyboard.press('Escape');
+    const preservedLinks = [
+      ['Manage schedule', `/advising/students/${studentId}/draft-schedule`],
+      ['Graduation plan', `/advising/students/${studentId}/graduation-plan`],
+      ['Request extra hours', `/advising/students/${studentId}/draft-schedule#extra-hours-request-heading`],
+      ['Academic history', `/advising/students/${studentId}/academic-history`],
+      ['Extra hours history', `/advising/students/${studentId}/extra-hours-requests/history`],
+      ['View schedule', `/advising/students/${studentId}/schedule`],
+    ];
+    for (const [name, href] of preservedLinks) assert.equal(await links.getByRole('link', { name, exact: true }).getAttribute('href'), href);
+    for (const width of [1440, 1280, 980, 768, 390, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Advisor details fit ${width}px`);
+      assert(await links.locator('.coordinator-student-page-links').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length === 2), 'Advisor student-page actions use two columns');
+      const actionBoxes = await links.getByRole('link').evaluateAll(elements => elements.map(el => { const rect = el.getBoundingClientRect(); return { x: rect.x, y: rect.y, height: rect.height }; }));
+      assert(actionBoxes.every(box => box.height >= 72), 'Advisor action buttons are taller');
+      assert(Math.abs(actionBoxes[0].y - actionBoxes[1].y) < 2 && actionBoxes[1].x > actionBoxes[0].x, 'First pair of actions shares a row');
+      if (width > 980) {
+        const infoBox = await info.boundingBox(), bachelorBox = await bachelor.boundingBox(), linksBox = await links.boundingBox();
+        assert(infoBox.x < bachelorBox.x && linksBox.y > bachelorBox.y && Math.abs(linksBox.x - bachelorBox.x) < 2, 'Advisor actions occupy the lower-right container');
+        assert((await links.getByRole('link', { name: 'Request extra hours', exact: true }).boundingBox()).y + (await links.getByRole('link', { name: 'Request extra hours', exact: true }).boundingBox()).height <= linksBox.y + linksBox.height, 'All six student-page actions fit inside the lower-right card');
+        assert(await info.locator('.coordinator-student-grid-body').evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'Advisor profile fits without an internal scrollbar');
+      }
+      await screenshot({ path: `../../artifacts/advisor-student-details/overview-${width}.png`, fullPage: true });
+      await choose('Mandatory course candidates');
+      const mandatoryTable = page.getByRole('table', { name: 'Mandatory-course candidates', exact: true });
+      assert.deepEqual(await mandatoryTable.locator('th').allTextContents(), ['Course', 'Reason', 'Last attempt', 'Hours']);
+      const courseRow = mandatoryTable.getByRole('row', { name: 'View details for MATH 401', exact: true });
+      await courseRow.click();
+      const courseModal = page.getByRole('dialog', { name: 'MATH 401', exact: true });
+      await courseModal.getByText('Mathematics IV Probability and Statistics', { exact: true }).waitFor();
+      await courseModal.getByRole('button', { name: 'Request removal of MATH 401', exact: true }).click();
+      await courseModal.getByRole('form', { name: 'Removal request for MATH 401', exact: true }).waitFor();
+      assert.equal(await courseModal.getByRole('button', { name: 'Save decision' }).count(), 0);
+      await screenshot({ path: `../../artifacts/advisor-student-details/mandatory-modal-${width}.png`, fullPage: true });
+      await page.keyboard.press('Escape');
+      assert(await courseRow.evaluate(el => el === document.activeElement));
+      await screenshot({ path: `../../artifacts/advisor-student-details/mandatory-${width}.png`, fullPage: true });
+      await choose('Pending requests');
+      const pendingTable = page.getByRole('table', { name: 'Pending requests', exact: true });
+      assert.deepEqual(await pendingTable.locator('th').allTextContents(), ['Type', 'Course code', 'Submitted']);
+      await pendingTable.getByRole('row', { name: 'View Mandatory-course removal for CSEN 201', exact: true }).click();
+      const pendingModal = page.getByRole('dialog', { name: 'Mandatory-course removal', exact: true });
+      await pendingModal.getByText('Advisor submitted removal explanation.', { exact: true }).waitFor();
+      assert.equal(await pendingModal.getByRole('combobox').count(), 0, 'Advisor cannot access Coordinator decision controls');
+      assert.equal(await pendingModal.getByRole('button', { name: 'Save decision' }).count(), 0);
+      await screenshot({ path: `../../artifacts/advisor-student-details/pending-modal-${width}.png`, fullPage: true });
+      await page.keyboard.press('Escape');
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await screenshot({ path: `../../artifacts/advisor-student-details/pending-${width}.png`, fullPage: true });
+      await choose('Bachelor project');
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await choose('Mandatory course candidates');
+    await page.getByRole('row', { name: 'View details for MATH 401', exact: true }).click();
+    const removalModal = page.getByRole('dialog', { name: 'MATH 401', exact: true });
+    await removalModal.getByRole('button', { name: 'Request removal of MATH 401', exact: true }).click();
+    await removalModal.getByRole('combobox', { name: /^Reason/ }).selectOption('MAKEUP_ELIGIBILITY');
+    await removalModal.getByRole('textbox', { name: /^Explanation for the Coordinator/ }).fill('Fixture advisor request explanation.');
+    await removalModal.getByRole('button', { name: 'Send request', exact: true }).evaluate(el => { el.click(); el.click(); });
+    await removalModal.getByText('Removal requested, awaiting Coordinator decision', { exact: true }).waitFor();
+    assert.equal(removalRequestCalls, 1, 'Advisor can submit a removal request from the modal exactly once');
+    assert.equal(await removalModal.getByRole('form').count(), 0);
+    await page.keyboard.press('Escape');
+    bachelorProject.selected = { takenThisTerm: false, season: 'SPRING', addedAt: '2026-11-26T10:00:00Z' };
+    bachelorProject.canRemove = true;
+    await go();
+    await bachelor.getByText('Planned', { exact: true }).waitFor();
+    await bachelor.getByRole('button', { name: 'Unplan bachelor project' }).waitFor();
+    await screenshot({ path: '../../artifacts/advisor-student-details/planned-project.png', fullPage: true });
+    bachelorProject.selected = { takenThisTerm: true, season: 'WINTER', addedAt: '2026-11-26T10:00:00Z', offering: null };
+    await go();
+    assert.equal(await bachelor.getByRole('link', { name: 'Choose a project', exact: true }).getAttribute('href'), `/advising/students/${studentId}/draft-schedule`);
+    assert.equal(await bachelor.getByRole('link', { name: 'Edit schedule draft' }).getAttribute('href'), `/advising/students/${studentId}/draft-schedule`);
+    bachelorProject.selected.offering = { code: 'BP-001', title: 'Fixture bachelor project', supervisor: { fullName: 'Dr. Advisor' }, meetingsPerWeek: 5 };
+    await go();
+    await bachelor.getByText('Fixture bachelor project', { exact: true }).waitFor();
+    await bachelor.getByText('Dr. Advisor', { exact: true }).waitFor();
+    await bachelor.getByRole('button', { name: 'Remove bachelor project' }).waitFor();
+    await screenshot({ path: '../../artifacts/advisor-student-details/assigned-project.png', fullPage: true });
+    await links.getByRole('link', { name: 'Manage schedule', exact: true }).click();
+    await page.waitForURL(`**/advising/students/${studentId}/draft-schedule`);
+    await page.getByRole('button', { name: 'Scheduling preferences', exact: true }).waitFor();
+    Object.assign(student, { academicStanding: 'PROBATION', advisingReasons: ['PROBATION'], workflow: { status: 'PROCESSED', label: 'Processed', blockingStep: null, waitingOn: null } });
+    Object.assign(creditHourAllowance, { allowedHours: 23, standardHours: 30, probation: true });
+    Object.assign(bachelorProject, { selected: null, eligible: false, canAdd: false, canRemove: false, reasons: ['The bachelor project becomes available after semester 6, subject to the completion requirements for semesters 1-6 and all English courses.'] });
+    bachelorProject.reasons.push('English courses not completed: AS 102, SM 101.', 'Semester 1-6 courses not yet taken: CSEN 102, MATH 103.');
+    await go();
+    await info.getByText('Probation', { exact: true }).waitFor();
+    await info.getByText('Processed', { exact: true }).waitFor();
+    await info.getByText('Nothing blocking', { exact: true }).waitFor();
+    await info.getByText('23 credit hours', { exact: true }).waitFor();
+    await info.getByText('Probation: 25% below the 30-hour standard, rounded up. No increase allowed.', { exact: true }).waitFor();
+    await info.getByText('Not eligible', { exact: true }).waitFor();
+    await info.getByText(bachelorProject.reasons[0], { exact: true }).waitFor();
+    for (const reason of bachelorProject.reasons.slice(1)) {
+      assert.equal(await info.getByText(reason, { exact: true }).count(), 0, 'Incomplete-course lists are hidden only from Student info');
+      assert.equal(await bachelor.locator('.advisor-bachelor-missing-groups > div').count(), 2);
+    }
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (width === 1440) assert(await info.locator('.coordinator-student-grid-body').evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+      await screenshot({ path: `../../artifacts/advisor-student-details/advising-info-probation-${width}.png`, fullPage: true });
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS Advisor details: coordinator card styling, unchanged profile fields and navbar, preserved lower-right links, responsive layout, planned/assigned bachelor states and Advisor-only schedule routes');
+  } else if (process.argv.includes('--requests-only')) {
     await mkdir('../../artifacts/coordinator-student-details', { recursive: true });
     student.pendingRequests.push(
       { requestId: 'removal-fixture', type: 'MANDATORY_REMOVAL', course: { code: 'MATH 401', name: 'Mathematics IV Probability and Statistics' }, detail: 'Removal requested because of a documented academic exception.', submittedAt: '2026-11-26T10:00:00Z' },
@@ -143,11 +425,10 @@ try {
       const save = modal.getByRole('button', { name: 'Save decision' });
       assert.equal(await save.getAttribute('aria-disabled'), 'true');
       if (width === 1440) {
-        await save.click({ force: true });
+        assert(await save.evaluate(el => { el.click(); return el.closest('form').querySelector('textarea').getAnimations().some(animation => animation.playState === 'running'); }), 'Missing field shakes');
         assert.equal(await decision.getAttribute('aria-invalid'), 'true');
         assert.equal(await note.getAttribute('aria-invalid'), 'true');
         assert.equal(await note.evaluate(el => getComputedStyle(el).borderTopColor), 'rgb(201, 54, 69)');
-        assert(await note.evaluate(el => el.getAnimations().length > 0), 'Missing field shakes');
         const errorTitle = page.getByText('Decision cannot be saved', { exact: true });
         await errorTitle.waitFor();
         await errorTitle.hover();

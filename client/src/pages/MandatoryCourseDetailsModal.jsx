@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { seasonLabel } from "./advisingFormat";
 import { mandatoryTermAvailability } from "./mandatoryCourseFormat";
 
-export default function MandatoryCourseDetailsModal({ course, term, onClose }) {
+export default function MandatoryCourseDetailsModal({ course, term, onClose, children }) {
   const dialogRef = useRef(null);
   const titleId = useId();
   useEffect(() => {
@@ -16,7 +16,7 @@ export default function MandatoryCourseDetailsModal({ course, term, onClose }) {
     };
   }, []);
 
-  return createPortal(<dialog ref={dialogRef} className="coordinator-history-dialog mandatory-course-details-dialog directory-scrollbar" aria-labelledby={titleId}
+  return createPortal(<dialog ref={dialogRef} className={`coordinator-history-dialog mandatory-course-details-dialog${children ? " student-pending-request-dialog" : ""} directory-scrollbar`} aria-labelledby={titleId}
     onCancel={event => { event.preventDefault(); onClose(); }}
     onClick={event => {
       if (event.target !== event.currentTarget) return;
@@ -36,5 +36,6 @@ export default function MandatoryCourseDetailsModal({ course, term, onClose }) {
       <div><dt>This term</dt><dd>{mandatoryTermAvailability(course, term)}</dd></div>
       <div className="coordinator-history-detail-reason"><dt>Removal request</dt><dd className={course.removalPending ? "mandatory-details-pending" : undefined}>{course.removalPending ? "Removal requested, awaiting Coordinator decision" : "No pending removal request"}</dd></div>
     </dl>
+    {children}
   </dialog>, document.body);
 }

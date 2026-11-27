@@ -64,6 +64,18 @@
 .schedule-workspace .student-home-timetable tbody { height: auto; grid-auto-rows: minmax(80px, auto); }
 .schedule-workspace .student-home-cell-cards { height: auto; min-height: 0; padding-block: 4px; overflow: visible; }
 .schedule-workspace .student-home-timetable thead { position: sticky; top: 0; z-index: 1; }
+/* Show every slot without a separate vertical scrollbar on the advisor view. */
+.schedule-workspace.advisor-view-schedule .student-home-table-scroll { height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; }
+.schedule-workspace.advisor-view-schedule .student-home-timetable { min-height: 0; }
+@media (min-width: 901px) {
+  .advisor-view-schedule .schedule-page-content > .schedule-page-grid { flex: 1; min-height: 0; }
+  .advisor-view-schedule .schedule-timetable-panel { display: flex; flex-direction: column; min-height: 0; }
+  .schedule-workspace.advisor-view-schedule .student-home-table-scroll { flex: 1 1 450px; max-height: 450px; }
+  .schedule-workspace.advisor-view-schedule .student-home-timetable { height: 100%; grid-template-rows: 50px minmax(0, 1fr); }
+  .schedule-workspace.advisor-view-schedule .student-home-timetable tbody { grid-auto-rows: minmax(0, 1fr); }
+  .schedule-workspace.advisor-view-schedule .student-home-timetable td { height: auto; }
+  .advisor-view-schedule .schedule-registered-courses, .advisor-view-schedule .student-home-other-times { flex: none; }
+}
 .schedule-workspace .student-home-timetable th { width: auto; min-width: 0; letter-spacing: normal; }
 .schedule-workspace .student-home-timetable tbody th { font-size: .75rem; }
 .schedule-workspace .student-home-class { width: 100%; min-width: 0; gap: 3px; padding: 6px; border: 1px solid transparent; font: inherit; text-align: left; }

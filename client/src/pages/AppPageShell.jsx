@@ -10,12 +10,12 @@ function BrandMark() {
 
 // Page frame for any signed-in role. Pages can opt to return to the previous
 // in-app route while retaining an explicit fallback destination.
-export default function AppPageShell({ eyebrow, title, description, backTo, preferHistory = false, actions, headerNav, wide = false, showHeading = true, className = "", children }) {
+export default function AppPageShell({ eyebrow, title, description, backTo, backState, preferHistory = false, actions, headerNav, wide = false, showHeading = true, className = "", children }) {
   const { user } = useAuth();
   return (
     <main className={`home-shell ${className}`.trim()} data-role={user?.role?.toLowerCase()}>
       <header className="home-header">
-        <HistoryBackLink className="page-back-button" to={backTo || "/home"} preferHistory={preferHistory}>
+        <HistoryBackLink className="page-back-button" to={backTo || "/home"} state={backState} preferHistory={preferHistory}>
           <span aria-hidden="true">←</span>Back
         </HistoryBackLink>
         {headerNav}
