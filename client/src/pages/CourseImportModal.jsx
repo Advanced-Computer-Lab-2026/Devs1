@@ -15,7 +15,7 @@ const COLUMN_HELP = [
   ["faculty", "No", "Defaults to MET."],
   ["majors", "No", "CS and/or DMET, separated by a semicolon."],
   ["recommendedSemester", "No", "A number from 1 to 10."],
-  ["offeringSeason", "No", "WINTER, SPRING and/or SUMMER, separated by a semicolon."],
+  ["offeringSeason", "No", "WINTER, SPRING and/or SUMMER (any letter case), separated by a semicolon. If blank, new courses get WINTER;SPRING and existing courses keep their seasons."],
   ["prerequisites", "No", "Course codes separated by a semicolon. May appear later in the same file."],
   ["lectureHours", "No", "Drives the lecture group count in course offerings."],
   ["tutorialHours", "No", "Drives the tutorial group count in course offerings."],

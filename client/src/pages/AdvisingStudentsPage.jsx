@@ -217,11 +217,6 @@ function AdvisingStudentsDirectory() {
         </select>
       </label>
 
-      <div className="coordinator-filter-actions">
-        <button className="secondary-button action-text-button" type="button" onClick={clearFilters} disabled={!hasFilters}>
-          Clear filters
-        </button>
-      </div>
     </>
   );
 

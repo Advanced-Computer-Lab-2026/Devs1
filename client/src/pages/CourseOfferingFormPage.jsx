@@ -599,9 +599,10 @@ const SEASON_ORDER = ["WINTER", "SPRING", "SUMMER"];
 const academicYearEnd = (academicYear) =>
   Math.max(0, ...(String(academicYear).match(/\d{4}/g) || []).map(Number));
 
-// A course runs in the seasons the catalogue lists for it, and every course can
-// also run in summer. Terms from academic years that ended before the current
-// calendar year are hidden.
+// A course runs only in the seasons the catalogue lists for it (Summer
+// included when listed), mirroring the server's season check. A course with no
+// seasons listed is not restricted. Terms from academic years that ended before
+// the current calendar year are hidden.
 const termsForCourse = (terms, course) => {
   if (!course) return [];
 
@@ -611,7 +612,7 @@ const termsForCourse = (terms, course) => {
   return terms
     .filter(
       (term) =>
-        (term.season === "SUMMER" || seasons.length === 0 || seasons.includes(term.season)) &&
+        (seasons.length === 0 || seasons.includes(term.season)) &&
         academicYearEnd(term.academicYear) >= currentYear
     )
     .sort(

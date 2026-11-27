@@ -738,7 +738,19 @@ const loadAdvisingCourseContext = async (viewer, studentId, academicTermId, sess
   return { staff, student, term, records, removals, offerings, schedule };
 };
 
+// Curriculum (MET and DMET sheet): semesters 9 and 10 each have Elective I and
+// Elective II, so a term's draft may hold at most two elective courses.
+const MAX_ELECTIVES_PER_TERM = 2;
+const draftElectiveCount = ({ offerings, schedule }) => {
+  const courseTypeByOffering = new Map((offerings || [])
+    .filter((offering) => offering.course)
+    .map((offering) => [String(offering._id), offering.course.courseType]));
+  return (schedule?.entries || [])
+    .filter((entry) => courseTypeByOffering.get(String(entry.courseOffering)) === "ELECTIVE").length;
+};
+
 const buildEligibleAdvisingCourses = ({ student, term, records, removals, offerings, schedule }) => {
+  const electiveLimitReached = draftElectiveCount({ offerings, schedule }) >= MAX_ELECTIVES_PER_TERM;
   const passedRecords = records.filter((record) => record.course && record.status !== "CURRENT" &&
     (record.status === "COMPLETED" || isPassingGrade(record.grade)));
   const completed = new Set(passedRecords.map((record) => String(record.course._id)));
@@ -766,6 +778,9 @@ const buildEligibleAdvisingCourses = ({ student, term, records, removals, offeri
         mandatory.has(String(course._id))) continue;
     if (course.majors?.length && !course.majors.includes(student.major)) continue;
     if (course.offeringSeasons?.length && !course.offeringSeasons.includes(term.season)) continue;
+    // At most two electives per term draft; electives already in it stay eligible.
+    if (course.courseType === "ELECTIVE" && electiveLimitReached &&
+        !(schedule?.entries || []).some((entry) => String(entry.course) === String(course._id))) continue;
     if (!(course.prerequisites || []).every((prerequisite) => prerequisitesPassed.has(String(prerequisite)))) continue;
 
     // Requirements 18-20 and 70: the course catalogue semester for the
@@ -1868,6 +1883,11 @@ const addDraftCourse = async (viewer, studentId, input, { mandatory }) => {
     throw httpError(409, "The draft version has reached its supported limit and cannot be changed.");
   }
   const mandatoryCourses = buildMandatoryCourseSelection(context);
+  const requestedOffering = context.offerings.find((item) => String(item._id) === courseOffering.toLowerCase());
+  if (!mandatory && requestedOffering?.course?.courseType === "ELECTIVE" &&
+      draftElectiveCount(context) >= MAX_ELECTIVES_PER_TERM) {
+    throw httpError(409, `At most ${MAX_ELECTIVES_PER_TERM} electives can be taken in one semester (Elective I and Elective II).`);
+  }
   const course = mandatory
     ? mandatoryCourses.find((candidate) => candidate.selectable &&
       candidate.courseOfferingId === courseOffering.toLowerCase())
