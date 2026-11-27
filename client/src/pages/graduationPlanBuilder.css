@@ -101,9 +101,11 @@
 
 .graduation-course-offering {
   min-width: 0;
-  font-size: .68rem;
+  font-size: .54rem;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  white-space: nowrap;
 }
 
 .graduation-course-prerequisites {
@@ -124,7 +126,7 @@
 
 .graduation-course-offering,
 .graduation-course-prerequisites li {
-  padding: 2px 6px;
+  padding: 2px 4px;
   border: 1px solid var(--course-card-outline);
   border-radius: 999px;
   color: #12616f;
