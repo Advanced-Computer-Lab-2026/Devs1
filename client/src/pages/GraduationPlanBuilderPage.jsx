@@ -215,13 +215,8 @@ export default function GraduationPlanBuilderPage() {
           <GraduationPlanHeader
             titleId="graduation-plan-heading"
             title={workspace?.student ? `${workspace.student.fullName}'s graduation plan` : "Graduation plan"}
-<<<<<<< HEAD
             back={<button className="page-back-button" type="button" onClick={() => navigate(-1)}><span aria-hidden="true">←</span> Back</button>}
             action={readOnly ? <span className="graduation-builder-status">{workspace?.plan?.status === "SUBMITTED" ? "Submitted · read only" : "View only · assigned to another Advisor"}</span> : (
-=======
-            back={<HistoryBackLink to={(typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")) ? location.state.returnTo : "/advising/graduation-plans"} state={location.state?.returnState} preferHistory><span aria-hidden="true">←</span>Back</HistoryBackLink>}
-            action={readOnly ? <span className="graduation-builder-status">Submitted · read only</span> : (
->>>>>>> 8b973aef0166ab714927e8227b1bfc3cfd0b6c20
               <button
                 className="secondary-button graduation-editor-save"
                 type="button"
