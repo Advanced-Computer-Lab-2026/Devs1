@@ -22,24 +22,61 @@ This system keeps everything in one website. Everyone sees the same up-to-date s
 
 ## Build Status
 
-The documented build and test results are summarized below. See [Tests](#tests) for the scripts and Postman reports.
+The project works and is still being improved. Results from **26 November 2026**:
 
 | Check | Result |
 |---|---|
-| Client lint (`npm run lint` in `client`) | Passed |
-| Client build (`npm run build` in `client`) | Passed |
-| Server test scripts | 7 scripts, 60 checks passed |
-| Postman collection | 7 requests, 7 tests passed |
+| Website code check (`npm run lint` in `client`) | Passed |
+| Website build (`npm run build` in `client`) | Passed, with a warning that the main file is large |
+| Server test scripts (7 scripts, 60 checks, see [Tests](#tests)) | All passed |
+| Postman collection (7 requests, see [Tests](#tests)) | All 7 passed |
+| Full review of all 128 requirements (API and browser) | Done; the problems found are listed below |
 
-**Build and evaluation notes**
+**Known issues.** These were found by testing every requirement and are not fixed yet. "R" numbers refer to [docs/functional-requirements.md](docs/functional-requirements.md).
 
-- **Bundle size.** Vite reports that the main JavaScript bundle exceeds its recommended chunk size. The production build completes successfully.
-- **Local API address.** The frontend uses `http://localhost:5000`. Evaluation assumes the API is running at that address.
-- **Database setup.** The evaluation environment uses MongoDB Atlas with an existing dataset. The repository does not include a sample-data seed script.
-- **Hosted database performance.** Atlas queries run over the network, so response times can vary with the connection and the amount of data queried. A performance follow-up is to measure slow requests, review their query plans, and tune indexes or query code where the measurements show a benefit.
-- **External services.** Card payments use Stripe test mode. Email, Google Calendar, and Stripe require environment settings. See [Installation](#installation).
-- **Test execution.** Server, browser, and Postman tests run separately. See [Tests](#tests) for the available commands.
+*Serious*
+1. **R25:** moving a course-offering slot to a new time can create a clash in students' timetables; it is saved without a warning.
+2. **R26:** a slot that has students can be removed by saving the offering edit form (deleting the slot alone is blocked correctly).
+3. **R27:** a course offering that students' schedules use can still be unpublished.
 
+*Medium*
+4. **R6:** the Administrator's student list shows each student's GUC email and blocking step only in the **Details** pop-up, not as columns (the Coordinator's list has both columns).
+5. **R128 (CSV import):** a file with only the required columns is rejected unless it also has lecture, tutorial and lab hours. Re-importing a course without the majors or prerequisites column erases them.
+6. **R35:** if a student submits the swap form several times at the same moment, several open swap requests can be created.
+7. **R61:** a failed course that is not offered in the current season is not shown as a mandatory candidate.
+8. **R98:** the financial-records table does not show the request ID or the payment reference (they are on the details page).
+9. **R102:** a refund or a cancelled deferred charge removes the extra courses but does not free their seats.
+10. **R104–R113 (graduation plans):** a second plan can be submitted while one is waiting for a decision; an Advisor stops seeing their plan after the student is reassigned; the plan builder works only by drag and drop; and the rule that a plan must finish within one year is checked only on the Coordinator's screen, not by the server.
+11. **Phone layout:** on a narrow screen the Coordinator's student list shows no rows while the summary panel is open.
+
+*Minor*
+12. **R2:** one password-reset code can be used by several requests sent at the same moment; opening `/reset-password` directly shows no email field.
+13. Some forms show only "Invalid request." instead of saying which field is wrong, and wrong term dates show a raw database message.
+14. **R45:** the slot-change date filter uses UTC days while dates are shown in Cairo time.
+15. **R40:** before the advising period starts, the "New request" button is still shown; the request is refused only on submit (with a clear message). After the deadline the page already blocks it.
+16. **R56:** "Download PDF" always contains the whole academic history, not only the year on screen.
+17. **R57:** a student cannot clear all their preferences or save only a note.
+18. **Notifications:** payment and refund notifications say "EUR" instead of "EGP"; slot-change decision notifications say "your course" instead of the course code (R117); "Mark all as read" and the notification links were removed; changing the advising deadline also notifies normal students; the first server start sends notifications for old swap events.
+19. **R123:** the per-student schedule history and its CSV export do not show the student ID.
+
+**Fixed on 26 November 2026:** the Coordinator's extra-hours list now shows every request, and withdrawn requests are shown as "Withdrawn" (R84–R87). Course eligibility and mandatory courses now follow the semester in the course catalogue instead of the course-code digit (R63, R70). The CSV import now shows row-level errors (R128).
+
+**Fixed after the review (checked again on 27 November 2026):**
+- The student list shows the "Reopened", "Ready to Process" and "Deferred to Next Installment" statuses (R6/R8).
+- Typing "Not assigned" in the Assigned advisor filter now finds students without an Advisor, and a search of only spaces no longer shows "Invalid request." (R7/R8).
+- The pending-work dashboard can be grouped by student type as well as by request type and Advisor (R122).
+- Advisors can create an exit-exam request from the graduation-plan builder (R108).
+- A plan can no longer be accepted while its exit exam is pending, and rejecting the exit exam returns the plan to the Advisor as a draft.
+- The Coordinator's graduation-plan list has an "Accepted / rejected plans" tab (R104–R113).
+- After rejecting an exit exam, the Coordinator returns to the plan list with a confirmation instead of a false "not found" error.
+- After the advising deadline, the slot-change page explains that requests are closed and blocks new ones (R40).
+
+**Other limits**
+- **Card payment works in Stripe test mode only.** Live Stripe keys are refused. Students can also pay from their wallet or add the cost to their next installment.
+- **The server address is fixed.** The website always calls `http://localhost:5000`.
+- **Email, Google Calendar and Stripe need settings** in `server/.env` (see [Installation](#installation)).
+- **No single test command.** Tests are separate scripts, not one `npm test`.
+- **No sample-data scripts in the repository.** The scripts were removed; the app expects a database that already holds data (see [Installation](#installation)).
 
 ## Code Style
 
@@ -388,7 +425,7 @@ More test records: [test matrix](docs/testing/week1-test-matrix.md) and [manual 
 
 ## Contribute
 
-See [Build Status](#build-status) for the current build and evaluation setup before contributing.
+Help is welcome. The [known issues](#build-status) are a good place to start.
 
 1. Make a new branch from `main`.
 2. Keep each change small and about one requirement or fix.
