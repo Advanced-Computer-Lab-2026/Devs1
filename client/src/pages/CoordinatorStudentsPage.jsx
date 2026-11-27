@@ -100,8 +100,9 @@ export default function CoordinatorStudentsPage() {
     const requestId = ++studentListRequestId.current;
     if (showLoading) setLoading(true);
     try {
+      // Requirement 7: a search of only spaces means "no search", not an invalid request.
       const params = Object.fromEntries(
-        Object.entries(filters).filter(([, value]) => value !== "")
+        Object.entries(filters).filter(([, value]) => String(value).trim() !== "")
       );
       const advisingParams = Object.fromEntries(["advisingReason", "scheduleStatus", "pendingRequestType"].filter((key) => params[key]).map((key) => [key, params[key]]));
       const directoryParams = Object.fromEntries(Object.entries(params).filter(([key]) => !["advisingReason", "scheduleStatus", "pendingRequestType"].includes(key)));

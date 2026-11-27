@@ -94,10 +94,18 @@ function PlanDetail({ planId }) {
     setExitExamError("");
     try {
       const { data } = await decideCoordinatorExitExamRequest(exitExam.exitExamRequestId, status, note);
-      const { data: refreshed } = await getCoordinatorGraduationPlan(planId);
       if (!active.current) return;
       operationToast.success({ title: status === "APPROVED" ? "Exit exam accepted" : "Exit exam rejected", description: data.message });
       setExitExamNote("");
+      // A rejected exit exam returns the plan to the Advisor as a private draft,
+      // which Coordinators cannot open, so go back to the list instead of
+      // reloading the plan (the reload would fail and look like the save failed).
+      if (status === "REJECTED") {
+        navigate(listLocation, { replace: true, state: { notice: "The exit exam was rejected and the graduation plan was returned to the Advisor as a draft." } });
+        return;
+      }
+      const { data: refreshed } = await getCoordinatorGraduationPlan(planId);
+      if (!active.current) return;
       if (refreshed.status !== "SUBMITTED") {
         navigate(listLocation, { replace: true, state: { notice: "The exit exam was accepted. No further graduation plan decision is required." } });
         return;
