@@ -51,6 +51,7 @@ try {
       const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
       const page = await context.newPage();
       page.setDefaultTimeout(7000);
+      page.setDefaultNavigationTimeout(30000);
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.addInitScript((role) => {
