@@ -133,7 +133,6 @@
 .course-catalogue-page .secondary-button,
 .course-catalogue-page .type-tab,
 .course-catalogue-page .clear-search-btn,
-.course-catalogue-page .edit-course-btn,
 .course-catalogue-page .delete-course-btn,
 .course-catalogue-page .close-icon-btn,
 .course-catalogue-page .prereq-tag-btn {
@@ -307,12 +306,9 @@
 .admin-course-catalogue .catalogue-row-actions {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   white-space: nowrap;
-}
-
-.admin-course-catalogue .catalogue-row-actions .edit-course-btn {
-  padding-inline: 10px;
 }
 
 .course-catalogue-page .catalogue-controls-card,
@@ -669,22 +665,6 @@
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--catalogue-line);
-}
-
-.course-catalogue-page .edit-course-btn {
-  flex: 1;
-  min-height: 36px;
-  border: 1px solid var(--catalogue-line);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--catalogue-soft);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.course-catalogue-page .edit-course-btn:hover {
-  border-color: rgba(40, 189, 210, 0.35);
-  color: var(--catalogue-accent);
 }
 
 .course-catalogue-page .delete-course-btn {
@@ -1222,7 +1202,6 @@
 :root[data-theme="light"] .course-catalogue-page .clear-search-btn,
 :root[data-theme="light"] .course-catalogue-page .prereq-chip,
 :root[data-theme="light"] .course-catalogue-page .selected-prereq-chip,
-:root[data-theme="light"] .course-catalogue-page .edit-course-btn,
 :root[data-theme="light"] .course-catalogue-page .prereq-check,
 :root[data-theme="light"] .course-catalogue-page .remove-chip-btn {
   background: rgba(16, 44, 47, 0.055);

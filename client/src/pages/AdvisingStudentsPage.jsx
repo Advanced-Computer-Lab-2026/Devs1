@@ -1,11 +1,11 @@
 import TableSearch from "../components/TableSearch";
 import { SkeletonRows } from "../components/ContentSkeleton";
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { listAdvisingStudents } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
-import { formatDateTime, formatRelative, seasonLabel } from "./advisingFormat";
+import { formatDateTime, seasonLabel } from "./advisingFormat";
 import "./coordinator.css";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import DirectoryPagination from "../components/DirectoryPagination";
@@ -21,7 +21,16 @@ const WAITING_ON_LABELS = {
 // (requirement 53) can link back to exactly the same results.
 const FILTER_KEYS = ["advisor", "major", "advisingReason", "scheduleStatus", "pendingRequestType"];
 const SEARCH_DELAY_MS = 300;
-const COLUMNS = ["Student", "Major", "Assigned advisor", "Workflow status", "Blocking step", "Last update", "Actions"];
+const COLUMNS = [
+  "Student", "Major", "Assigned advisor", "Workflow status", "Blocking step",
+  "Advising reasons", "Pending requests", "Last update",
+];
+
+function filterLabels(values, options, emptyLabel) {
+  return values?.length
+    ? values.map((value) => options?.find((option) => option.value === value)?.label || value).join(", ")
+    : emptyLabel;
+}
 
 const readParams = (searchParams) =>
   Object.fromEntries(
@@ -41,6 +50,7 @@ function AdvisingStudentsDirectory() {
   const { user } = useAuth();
   const isCoordinator = user?.role === "COORDINATOR";
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchText, setSearchText] = useState(searchParams.get("search") || "");
   const [result, setResult] = useState(null);
@@ -228,7 +238,7 @@ function AdvisingStudentsDirectory() {
       : "There are no active advising students yet.";
   const errorMessage = message ? <p className="feedback feedback-error" role="alert">{message}</p> : null;
   const table = (
-    <table className={`advisor-plans-table advisor-directory-table advising-table${loading ? " is-refreshing" : ""}`}>
+    <table className={`advisor-plans-table advisor-directory-table advising-table advisor-student-directory-table${loading ? " is-refreshing" : ""}`}>
       <caption className="visually-hidden">Advising students</caption>
       <thead>
         <tr>
@@ -238,36 +248,35 @@ function AdvisingStudentsDirectory() {
         </tr>
       </thead>
       <tbody>
-        {loading && students.length === 0 ? <SkeletonRows columns={COLUMNS.length} /> : null}
+        {loading && students.length === 0 ? <SkeletonRows columns={COLUMNS.length} matchTable secondaryColumns={[0, 4]} /> : null}
         {!loading && students.length === 0 && !message && (
           <tr><td className="advisor-plans-empty-cell" colSpan={COLUMNS.length}>{emptyMessage}</td></tr>
         )}
         {paging.visibleRows.map((student) => {
-          const detailsLink = {
-            pathname: `/advising/students/${student.studentId}`,
-          };
+          const detailsLink = `/advising/students/${encodeURIComponent(student.studentId)}`;
+          const returnState = { from: location.search };
           return (
-            <tr key={student.id} className={student.isMyStudent ? "is-mine" : undefined}>
+            <tr key={student.id} className={`advisor-student-directory-row${student.isMyStudent ? " is-mine" : ""}`}
+              onClick={(event) => {
+                if (event.defaultPrevented || event.target.closest("a, button")) return;
+                const selection = window.getSelection();
+                if (selection?.type === "Range" && event.currentTarget.contains(selection.anchorNode)) return;
+                navigate(detailsLink, { state: returnState });
+              }}>
               <td>
-                <Link className="cell-primary student-link" to={detailsLink} state={{ from: location.search }}>
+                <Link className="cell-primary student-link" to={detailsLink} state={returnState}>
                   {student.fullName}
                 </Link>
                 <span className="cell-secondary mono">{student.studentId}</span>
                 <span className="cell-secondary">{student.email}</span>
               </td>
-              <td className="cell-nowrap">
-                <span className="cell-primary">{student.major}</span>
-                <span className="cell-secondary">Semester {student.currentSemester}</span>
-              </td>
+              <td>{student.major || "Undeclared"}</td>
               <td>
                 {student.advisor ? (
-                  <>
-                    <span className="cell-primary">
-                      {student.advisor.fullName}
-                      {student.isMyStudent ? <span className="mine-badge">You</span> : null}
-                    </span>
-                    <span className="cell-secondary">{student.advisor.email}</span>
-                  </>
+                  <span className="cell-primary">
+                    {student.advisor.fullName}
+                    {student.isMyStudent ? <span className="mine-badge">You</span> : null}
+                  </span>
                 ) : (
                   <span className="cell-muted">Not assigned</span>
                 )}
@@ -289,35 +298,18 @@ function AdvisingStudentsDirectory() {
                   <span className="cell-muted">Nothing blocking</span>
                 )}
               </td>
-              <td className="cell-nowrap">
+              <td>
+                {filterLabels(student.advisingReasons, options?.advisingReasons, "—")}
+              </td>
+              <td>
+                {filterLabels(student.pendingRequestTypes, options?.pendingRequestTypes, "None")}
+              </td>
+              <td>
                 {student.lastUpdatedAt ? (
-                  <time dateTime={student.lastUpdatedAt} title={formatDateTime(student.lastUpdatedAt)}>
-                    <span className="cell-primary">{formatRelative(student.lastUpdatedAt)}</span>
-                    <span className="cell-secondary">{formatDateTime(student.lastUpdatedAt)}</span>
-                  </time>
+                  <time dateTime={student.lastUpdatedAt}>{formatDateTime(student.lastUpdatedAt)}</time>
                 ) : (
                   <span className="cell-muted">—</span>
                 )}
-              </td>
-              <td className="cell-action">
-                <Link className="advisor-plan-action" to={detailsLink} state={{ from: location.search }}>
-                  Open details
-                </Link>
-                <Link
-                  className="advisor-plan-action"
-                  to={`/advising/students/${student.studentId}/academic-history`}
-                >
-                  Academic history
-                </Link>
-                {student.schedule &&
-                ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? (
-                  <Link
-                    className="advisor-plan-action"
-                    to={`/advising/students/${student.studentId}/schedule`}
-                  >
-                    Schedule
-                  </Link>
-                ) : null}
               </td>
             </tr>
           );

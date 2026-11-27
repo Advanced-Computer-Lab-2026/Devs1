@@ -65,9 +65,6 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const key = `notifications:last-opened:${user?.id || user?._id || user?.email}`;
-    localStorage.setItem(key, String(Date.now()));
-
     api
       .get("/api/notifications")
       .then(({ data }) => {
