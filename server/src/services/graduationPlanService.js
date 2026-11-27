@@ -2,6 +2,7 @@ const User = require("../models/User");
 const Student = require("../models/Student");
 const GraduationPlan = require("../models/GraduationPlan");
 const Course = require("../models/Course");
+const CourseOffering = require("../models/CourseOffering");
 const AcademicTerm = require("../models/AcademicTerm");
 const AcademicRecord = require("../models/AcademicRecord");
 const Advisor = require("../models/Advisor");
@@ -78,7 +79,7 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
     futureTermsFor(),
   ]);
   const remainingIds = history.remainingCourses.map((course) => course.courseId);
-  const [prerequisiteRecords, draft, exitExamRequests, remainingCourseDocs] = await Promise.all([
+  const [prerequisiteRecords, draft, exitExamRequests, remainingCourseDocs, publishedOfferings] = await Promise.all([
     // For graduation planning, current-semester courses are assumed passed so
     // their dependents can be placed in the next available terms.
     AcademicRecord.find({ student: student._id, status: { $in: ["COMPLETED", "CURRENT"] } }).select("course").lean(),
@@ -87,7 +88,17 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
     ExitExamRequest.find({ student: student._id, status: { $in: ["PENDING", "APPROVED"] } }).select("_id failedCourse status").lean(),
     remainingIds.length ? Course.find({ _id: { $in: remainingIds } }).populate("prerequisites", "code name")
       .select("prerequisites").lean() : [],
+    terms.length && remainingIds.length ? CourseOffering.find({
+      academicTerm: { $in: terms.map((term) => term._id) },
+      course: { $in: remainingIds },
+      publicationStatus: "PUBLISHED",
+      "eligibleGroups.major": student.major,
+    }).select("academicTerm course").lean() : [],
   ]);
+  const publishedCourseIdsByTerm = new Map(terms.map((term) => [String(term._id), new Set()]));
+  for (const offering of publishedOfferings) {
+    publishedCourseIdsByTerm.get(String(offering.academicTerm))?.add(String(offering.course));
+  }
   const approvedLimitsByTerm = new Map();
   if (terms.length) {
     const approvals = await ExtraHoursRequest.find({
@@ -116,6 +127,7 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
   ]));
   const termRows = terms.map((term, index) => ({
     id: String(term._id), academicYear: term.academicYear, season: term.season,
+    availableCourseIds: [...(publishedCourseIdsByTerm.get(String(term._id)) || [])],
     ...creditLimitFor(student.currentSemester + index, probation, approvedLimitsByTerm.get(String(term._id)) || []),
   }));
   const plans = (draft?.terms || []).map((term) => ({
@@ -183,6 +195,9 @@ const saveGraduationPlan = async (viewer, studentId, body) => {
       }
       if (entry.viaExitExam && course.status !== "FAILED") {
         throw httpError(400, "An exit exam can only replace a failed course.");
+      }
+      if (!entry.viaExitExam && !term.availableCourseIds.includes(courseId)) {
+        throw httpError(409, `${course.code} has no published offering for ${term.season.toLowerCase()} ${term.academicYear} that is available to ${student.major}.`);
       }
       if (!entry.viaExitExam && course.offeringSeasons.length && !course.offeringSeasons.includes(term.season)) {
         throw httpError(409, `${course.code} is not offered in ${term.season.toLowerCase()}.`);

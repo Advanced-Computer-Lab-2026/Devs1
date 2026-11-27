@@ -51,7 +51,7 @@ export default function ExtraHoursReceiptPage() {
       const link = document.createElement("a");
       const prefix = receipt.documentType === "PAYMENT_RECEIPT" ? "payment-receipt" : "deferred-payment-confirmation";
       link.href = url;
-      link.download = `${prefix}-${requestId}.pdf`;
+      link.download = `${prefix}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
       operationToast.success({ key: `settlement-pdf-${requestId}`, title: "Settlement PDF downloaded", description: "The document is ready in your downloads." });
@@ -77,6 +77,7 @@ export default function ExtraHoursReceiptPage() {
       title="Extra-hours settlement document."
       description="View the payment receipt or deferred-payment confirmation for your extra-hours request."
       backTo="/my/extra-hours-requests/history"
+      preferHistory
       backLabel="Request history"
       wide
       actions={receipt || loading ? <>
@@ -118,7 +119,6 @@ export default function ExtraHoursReceiptPage() {
         <dl className="extra-hours-receipt-fields">
           <div><dt>Student</dt><dd>{receipt.student?.fullName || "Unavailable"}</dd></div>
           <div><dt>Student ID</dt><dd>{receipt.student?.studentId || "Unavailable"}</dd></div>
-          <div><dt>Extra-hours request</dt><dd className="extra-hours-receipt-reference">{receipt.requestId}</dd></div>
           <div><dt>Academic term</dt><dd>{termLabel(receipt.academicTerm)}</dd></div>
           <div><dt>{isPaymentReceipt ? "Amount paid" : "Amount due"}</dt><dd>{currency(receipt.amount)}</dd></div>
           {isPaymentReceipt ? <>

@@ -243,7 +243,7 @@ function ScheduleView() {
       navigate(-1);
       return;
     }
-    navigate(backTo, { state: backState });
+    navigate(backTo, { replace: true, state: backState });
   };
 
   // Requirement 49: a student downloads their own processed schedule as a PDF.

@@ -814,7 +814,7 @@
 }
 
 .import-file-input::file-selector-button:hover {
-  background: #e2e8f5;
+  background: var(--ui-panel-raised);
 }
 
 .import-file-name {

@@ -32,7 +32,6 @@ const renderExtraHoursReceiptPdf = (receipt) => new Promise((resolve, reject) =>
 
   field("Student", receipt.student?.fullName);
   field("Student ID", receipt.student?.studentId);
-  field("Extra-hours request", receipt.requestId);
   field("Academic term", termName(receipt.academicTerm));
   field(receipt.documentType === "PAYMENT_RECEIPT" ? "Amount paid" : "Amount due", `EGP ${Number(receipt.amount).toLocaleString("en-US")}`);
 

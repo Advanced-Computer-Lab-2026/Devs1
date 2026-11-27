@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   getMyExtraHoursRequestsAwaitingChoice,
   confirmMyExtraHoursDeferredCharge,
@@ -19,7 +18,6 @@ const CHOICES = [
 ];
 
 export default function ExtraHoursSettlementChoicePage() {
-  const navigate = useNavigate();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingRequestId, setSavingRequestId] = useState("");
@@ -154,7 +152,15 @@ export default function ExtraHoursSettlementChoicePage() {
   };
 
   const openCardCheckout = (request) => {
-    navigate(`/my/extra-hours-payment/${encodeURIComponent(request.requestId)}`);
+    const checkoutUrl = `/my/extra-hours-payment/${encodeURIComponent(request.requestId)}`;
+    // A stable target name makes every card checkout reuse one dedicated tab.
+    const checkoutWindow = window.open(checkoutUrl, "extra-hours-stripe-checkout");
+    if (!checkoutWindow) {
+      setFeedback({
+        type: "error",
+        text: "Your browser blocked the Stripe checkout tab. Allow pop-ups for this site, then try again.",
+      });
+    }
   };
 
   const renderSettlement = (requestId) => {

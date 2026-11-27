@@ -86,12 +86,6 @@ function CompactHistoryFilters({ onApply, filtersActive = false }) {
       <TableSearch label="Search history">
         <input name="search" value={draft.search} onChange={update} placeholder="Staff name or GUC email" maxLength={100} />
       </TableSearch>
-      <button className="page-back-button student-history-filter-toggle" type="button"
-        aria-label="Filter schedule history" title="Filter schedule history" aria-expanded={open} aria-controls={panelId}
-        onClick={() => setOpen((value) => !value)}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-        {filtersActive ? <span className="student-history-filter-active" aria-hidden="true" /> : null}
-      </button>
       <div className="student-history-reset-slot" inert={!open} aria-hidden={!open}>
         <button type="button" className="page-back-button student-history-filter-toggle student-history-filter-reset" aria-label="Clear filters" title="Clear filters" onClick={() => {
           setDraft(emptyFilters); setDateResetKey((key) => key + 1); applied.current = "{}"; onApply({});
@@ -99,6 +93,12 @@ function CompactHistoryFilters({ onApply, filtersActive = false }) {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2.6 8.4M3 4v6h6" /></svg>
         </button>
       </div>
+      <button className="page-back-button student-history-filter-toggle" type="button"
+        aria-label="Filter schedule history" title="Filter schedule history" aria-expanded={open} aria-controls={panelId}
+        onClick={() => setOpen((value) => !value)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+        {filtersActive ? <span className="student-history-filter-active" aria-hidden="true" /> : null}
+      </button>
     </div>
     <form id={panelId} hidden={!open} className="schedule-history-filters catalogue-filter-workspace table-local-filters"
       aria-label="Schedule history filters" noValidate onSubmit={(event) => event.preventDefault()}>
