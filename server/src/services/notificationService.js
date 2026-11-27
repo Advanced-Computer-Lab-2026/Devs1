@@ -715,7 +715,7 @@ const notifyStudentOnPayment = async ({
     recipient,
     type: "PAYMENT_RECORDED",
     title: "Payment Recorded",
-    message: `A payment of ${amount} EUR has been recorded to your student account${refStr}.`,
+    message: `A payment of ${amount} EGP has been recorded to your student account${refStr}.`,
     channels: ["IN_APP"],
     relatedEntity: recordId
       ? { entityType: "FinancialRecord", entityId: recordId }
@@ -778,7 +778,7 @@ const notifyStudentOnRefund = async ({
     recipient,
     type: "REFUND_RECORDED",
     title: "Refund Processed",
-    message: `A refund of ${amount} EUR has been credited to your account.`,
+    message: `A refund of ${amount} EGP has been credited to your account.`,
     channels: ["IN_APP"],
     relatedEntity: recordId
       ? { entityType: "FinancialRecord", entityId: recordId }

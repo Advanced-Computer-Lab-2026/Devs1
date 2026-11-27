@@ -1,6 +1,7 @@
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { createExitExamRequest, getGraduationPlanBuilder, saveGraduationPlan } from "../api/graduationPlanApi";
@@ -8,11 +9,14 @@ import ConfirmDialog from "./ConfirmDialog";
 import { formatHours } from "./advisingFormat";
 import { GraduationPlanCourseCard, GraduationPlanGrid, GraduationPlanHeader, GraduationPlanSeason } from "./GraduationPlanLayout";
 
-const isSeasonEligible = (course, term) => !course.offeringSeasons?.length || course.offeringSeasons.includes(term.season);
+// A published offering in a summer term is sufficient for plan placement;
+// the published-offering check below still prevents placing unavailable courses.
+const isSeasonEligible = (course, term) => term.season === "SUMMER" || !course.offeringSeasons?.length || course.offeringSeasons.includes(term.season);
 
 export default function GraduationPlanBuilderPage() {
   const { studentId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [workspace, setWorkspace] = useState(null);
   const [assignments, setAssignments] = useState({});
   const [exitExamCourse, setExitExamCourse] = useState("");
@@ -211,7 +215,7 @@ export default function GraduationPlanBuilderPage() {
           <GraduationPlanHeader
             titleId="graduation-plan-heading"
             title={workspace?.student ? `${workspace.student.fullName}'s graduation plan` : "Graduation plan"}
-            back={<Link className="page-back-button" to="/advising/graduation-plans"><span aria-hidden="true">←</span> Graduation plans</Link>}
+            back={<HistoryBackLink to={(typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")) ? location.state.returnTo : "/advising/graduation-plans"} state={location.state?.returnState} preferHistory><span aria-hidden="true">←</span>Back</HistoryBackLink>}
             action={readOnly ? <span className="graduation-builder-status">Submitted · read only</span> : (
               <button
                 className="secondary-button graduation-editor-save"

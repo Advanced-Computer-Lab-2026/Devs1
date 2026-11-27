@@ -393,7 +393,13 @@ Results on 26 November 2026, all passed (60 checks):
 | 06 Mark a notification with a bad ID as read | 400 | 400, passed |
 | 07 Sign in with bad data | 400 | 400, passed |
 
-The same collection was run again on **27 November 2026** with [Newman](https://www.npmjs.com/package/newman) (Postman's command-line runner) and the [htmlextra](https://www.npmjs.com/package/newman-reporter-htmlextra) report: 7 requests, 7 assertions, 0 failed.
+**Postman app run (27 November 2026).** The collection was run in the Postman desktop app's Collection Runner against the local server: 7 tests, 7 passed, 0 failed, 0 errors.
+
+![Postman Collection Runner: 7 tests, 7 passed, 0 failed](docs/screenshots/postman/postman-runner-summary.png)
+
+![Postman Collection Runner: requests 02 to 07 with their PASS results](docs/screenshots/postman/postman-runner-tests.png)
+
+The same collection was also run on **27 November 2026** with [Newman](https://www.npmjs.com/package/newman) (Postman's command-line runner) and the [htmlextra](https://www.npmjs.com/package/newman-reporter-htmlextra) report: 7 requests, 7 assertions, 0 failed.
 
 ```powershell
 npx newman run docs/testing/sprint2-readme.postman_collection.json --env-var "testEmail=<email>" --env-var "testPassword=<password>" --reporters cli,htmlextra

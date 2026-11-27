@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyExtraHoursRequestHistory } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { useAuth } from "../context/useAuth";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import ExtraHoursRequestDetails from "./ExtraHoursRequestDetails";
 import { formatDateTime, seasonLabel } from "./advisingFormat";
@@ -65,6 +66,7 @@ function RequestDialog({ request, onClose, busy, children, overlay, onCloseOverl
 }
 
 export default function ExtraHoursRequestDirectory({ actionableRequests, choicesLoading, choiceMessage, refreshVersion, feedback, busy, renderSettlement, paymentOverlay, onClosePayment }) {
+  const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [loadingRequest, setLoading] = useState(true);
   const [loadedVersion, setLoadedVersion] = useState(null);
@@ -100,6 +102,7 @@ export default function ExtraHoursRequestDirectory({ actionableRequests, choices
   return (
     <div className="course-offering-directory extra-hours-request-directory">
       <AdvisingDirectoryLayout title="Extra-hours requests" busy={loading || choicesLoading}
+        preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}
         headerStudentCount={initialLoading ? "Loading…" : `${rows.length} request${rows.length === 1 ? "" : "s"}`}
         filterAdjacentAction={<Link className="page-back-button extra-hours-teal-action" to="/my/payment-history">Payment history</Link>}>
         {choiceMessage && <p className="offering-directory-feedback is-error" role="alert">{choiceMessage}</p>}

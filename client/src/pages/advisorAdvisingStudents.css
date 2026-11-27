@@ -196,6 +196,13 @@
 }
 
 @media (max-width: 680px) {
+  .coordinator-directory-title-row:has(.advisor-students-summary-toggle) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 40px auto auto; }
+  .coordinator-directory-title-row:has(.advisor-students-summary-toggle) > h2 { grid-column: 1 / -1; grid-row: 2; min-width: 0; margin: 0; padding-block: 8px; }
+  .coordinator-directory-title-row:has(.advisor-students-summary-toggle) > .table-header-tools { grid-column: 2; grid-row: 1; }
+  .coordinator-directory-title-row:has(.advisor-students-summary-toggle) > .coordinator-directory-summary-cards { grid-row: 3; }
+}
+
+@media (max-width: 680px) {
   .coordinator-directory-title-row {
     grid-template-columns: auto minmax(0, 1fr);
     padding-inline: 8px;

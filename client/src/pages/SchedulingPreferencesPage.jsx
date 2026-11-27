@@ -1,7 +1,9 @@
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import TimeInput from "../components/TimeInput";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
+import { useAuth } from "../context/useAuth";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import {
@@ -62,6 +64,7 @@ const getInitialValueForType = (type) => {
 
 export default function SchedulingPreferencesPage() {
   const { studentId } = useParams();
+  const { user } = useAuth();
 
   const [preferences, setPreferences] = useState([]);
   const [summaryOpen, setSummaryOpen] = useState(true);
@@ -101,6 +104,7 @@ export default function SchedulingPreferencesPage() {
     ? `/advising/students/${studentId}`
     : "/home";
   const backLabel = studentId ? "Advising details" : "Home";
+  const preferHistory = (user?.role === "ADVISOR" && Boolean(studentId)) || (user?.role === "STUDENT" && user?.studentType === "ADVISING");
 
   useEffect(() => {
     let cancelled = false;
@@ -424,7 +428,7 @@ export default function SchedulingPreferencesPage() {
         <section className="advisor-plan-block preferences-workspace-panel" aria-labelledby="preferences-page-title">
           <header className="advisor-plan-block-heading">
             <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
-              <Link className="page-back-button" to={backTo}><span aria-hidden="true">←</span>{backLabel}</Link>
+              <HistoryBackLink className="page-back-button" to={backTo} preferHistory><span aria-hidden="true">←</span>{preferHistory ? "Back" : backLabel}</HistoryBackLink>
             </div></div>
             <div className="preferences-page-heading coordinator-directory-title-row">
               <button type="button" disabled={loading} className="coordinator-directory-summary-toggle" aria-expanded={summaryOpen}

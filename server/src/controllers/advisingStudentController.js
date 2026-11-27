@@ -16,6 +16,7 @@ const {
   removeBachelorProject,
   addBachelorOfferingToDraft,
   removeBachelorOfferingFromDraft,
+  clearAdvisingDraft,
 } = require("../services/advisingStudentService");
 const { getAcademicHistory, getTranscriptForYear } = require("../services/academicHistoryService");
 const { renderTranscriptPdf } = require("../services/transcriptPdfService");
@@ -297,6 +298,19 @@ const removeStudentBachelorOffering = async (req, res) => {
   }
 };
 
+// Clear every course, assigned group and this term's bachelor project from an open draft.
+const clearStudentDraft = async (req, res) => {
+  try {
+    const result = await clearAdvisingDraft(req.user, req.params.studentId, req.body);
+    res.status(200).json({ message: "The draft schedule has been cleared.", ...result });
+  } catch (error) {
+    if (!error.statusCode) console.error("Failed to clear the advising draft:", error);
+    res.status(error.statusCode || 500).json({
+      message: error.statusCode ? error.message : "Unable to clear the draft schedule.",
+    });
+  }
+};
+
 // Requirement 54. Students reach this through /me; the ID in the path is only
 // honoured for Advisors and Coordinators.
 const getStudentAcademicHistory = async (req, res) => {
@@ -431,6 +445,7 @@ module.exports = {
   removeStudentBachelorProject,
   addStudentBachelorOffering,
   removeStudentBachelorOffering,
+  clearStudentDraft,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,

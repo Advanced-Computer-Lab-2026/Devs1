@@ -217,7 +217,7 @@ try{
    assert.equal(await detailsMessage.evaluate(el => getComputedStyle(el).fontSize), '15px');
    assert.equal(await detailsMessage.evaluate(el => getComputedStyle(el).lineHeight), '22.5px');
    assert(await detailsMessage.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
-   if (withoutNavbar) assert.equal(await page.locator('.student-details-navigation').isVisible(), false);
+   assert.equal(await page.locator('.student-details-navigation').count(), 0);
    await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), originalScrollY);
    const infoAfter = await info.boundingBox();
    for (const key of width > 760 ? ['x', 'y', 'width', 'height'] : ['x', 'y', 'width']) {
@@ -286,7 +286,8 @@ try{
      const scope = page.getByRole('region', { name: 'Other student pages' });
      await scope.getByRole('link', { name: label, exact: true }).click();
      await page.waitForURL(origin + path);
-     await page.locator(`a.page-back-button[href="${detail}"]`).first().click();
+     await page.getByRole('button', { name: 'Back', exact: true })
+       .or(page.getByRole('link', { name: 'Back', exact: true })).first().click();
      await page.waitForURL(origin + detail);
      const secondBack = await back.getAttribute('href');
      console.log(`AUDIT Pending Work → ${label} → Student Details: second Back leads to ${secondBack}`);
@@ -303,10 +304,13 @@ try{
    await page.getByRole('link', { name: 'Edit schedule draft', exact: true }).click();
    await page.getByRole('link', { name: /Open schedule/ }).click();
    await page.waitForURL(origin + detail + '/schedule');
-   const scheduleBack = await page.locator('a.page-back-button').first().getAttribute('href');
+   await page.getByRole('button', { name: 'Back', exact: true }).click();
+   await page.waitForURL(origin + '/coordinator/students/61-00001/draft-schedule');
+   await page.getByRole('link', { name: /Open schedule/ }).click();
    const continueDraft = page.getByRole('link', { name: 'Continue editing draft' });
    const continueTo = await continueDraft.getAttribute('href');
-   console.log(`AUDIT Manage schedule → Open schedule: Back leads to ${scheduleBack}; Continue editing draft leads to ${continueTo}`);
+   assert.equal(continueTo, '/coordinator/students/61-00001/draft-schedule');
+   console.log('PASS Open schedule returns to the draft via Back and Continue editing draft');
    await continueDraft.click();
    await page.waitForURL(origin + continueTo);
    student.schedule = null;

@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
 import { useAuth } from "../context/useAuth";
 import "./adminFilters.css";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
 import "./advisorAdvisingStudents.css";
 
-export default function AdvisingDirectoryLayout({ title = "Advising Students", backTo = "/home", backLabel = "Home", backState, filters, onResetFilters, busy, headerLeading, headerSummary, headerStudentCount, headerSearch, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
+export default function AdvisingDirectoryLayout({ title = "Advising Students", backTo = "/home", backLabel = "Home", backState, preferHistory = false, filters, onResetFilters, busy, headerLeading, headerSummary, headerStudentCount, headerSearch, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
   const { user } = useAuth();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
@@ -26,7 +27,9 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", b
             <header className="advisor-plan-block-heading">
               <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
-                  <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>{backLabel}</Link>
+                  {preferHistory
+                    ? <HistoryBackLink className="page-back-button" to={backTo} state={backState} preferHistory><span aria-hidden="true">←</span>Back</HistoryBackLink>
+                    : <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>{backLabel}</Link>}
                 </div>
               </div>
               {headerStudentCount || headerSearch || headerLeading || headerSummary ? (

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { downloadMyExtraHoursReceipt, getMyExtraHoursReceipt, readBlobErrorMessage } from "../api/advisingApi";
 import { operationToast } from "../utils/operationToast";
+import { useAuth } from "../context/useAuth";
 import AppPageShell from "./AppPageShell";
 import "./extraHoursReceipt.css";
 
@@ -12,6 +13,7 @@ const dateTime = (value) => formatTimestamp(value, { timeZone: "Africa/Cairo", f
 const termLabel = (term) => term ? `${term.season.charAt(0)}${term.season.slice(1).toLowerCase()} ${term.academicYear}` : "Unavailable";
 
 export default function ExtraHoursReceiptPage() {
+  const { user } = useAuth();
   const { requestId } = useParams();
   const [receipt, setReceipt] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -77,7 +79,7 @@ export default function ExtraHoursReceiptPage() {
       title="Extra-hours settlement document."
       description="View the payment receipt or deferred-payment confirmation for your extra-hours request."
       backTo="/my/extra-hours-requests/history"
-      preferHistory
+      preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}
       backLabel="Request history"
       wide
       actions={receipt || loading ? <>

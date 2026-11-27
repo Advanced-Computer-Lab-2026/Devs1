@@ -4,7 +4,13 @@ const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const FinancialRecord = require("../models/FinancialRecord");
 const Student = require("../models/Student");
 const WalletTransaction = require("../models/WalletTransaction");
-const { getActiveAdvisingStudent } = require("./extraHoursSettlementChoiceService");
+const {
+  getActiveAdvisingStudent,
+  isRetryableGatewayRequest,
+  hasPendingGatewayAttempt,
+  assertNoSettledDuplicateRequest,
+  PENDING_GATEWAY_MESSAGE,
+} = require("./extraHoursSettlementChoiceService");
 const { notifyRequestAdvisor, notifyStudentOnPayment } = require("./notificationService");
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
@@ -28,13 +34,14 @@ const payForExtraHoursRequest = async (viewer, requestId, method) => {
       const request = await ExtraHoursRequest.findOne({ _id: requestId, student: student._id })
         .session(session);
       if (!request) throw httpError(404, "Extra-hours request not found.");
-      if (request.requestStatus !== "OPEN" || request.decisionStatus !== "APPROVED" ||
-          request.settlementStatus !== "AWAITING_PAYMENT_CHOICE" || request.settlementIntent !== "PAY_NOW") {
+      if (hasPendingGatewayAttempt(request)) throw httpError(409, PENDING_GATEWAY_MESSAGE);
+      // Requirement 91 (E91): after a cancelled or failed gateway attempt the
+      // request is still awaiting a payment choice, so the wallet may settle it.
+      if (request.requestStatus !== "OPEN" || request.decisionStatus !== "APPROVED" || request.settlementIntent !== "PAY_NOW" ||
+          (request.settlementStatus !== "AWAITING_PAYMENT_CHOICE" && !isRetryableGatewayRequest(request))) {
         throw httpError(409, "This request is not approved and awaiting a pay-now settlement.");
       }
-      if (request.paymentAttempts?.some((attempt) => attempt.method === "GATEWAY" && attempt.status === "PENDING")) {
-        throw httpError(409, "A Stripe checkout is still in progress. Finish or cancel it before choosing wallet payment.");
-      }
+      await assertNoSettledDuplicateRequest(request, session);
 
       const amount = request.totalCost;
       if (!Number.isSafeInteger(amount) || amount <= 0) {
@@ -72,9 +79,10 @@ const payForExtraHoursRequest = async (viewer, requestId, method) => {
           student: student._id,
           requestStatus: "OPEN",
           decisionStatus: "APPROVED",
-          settlementStatus: "AWAITING_PAYMENT_CHOICE",
+          settlementStatus: request.settlementStatus,
           settlementIntent: "PAY_NOW",
-          paymentAttempts: { $not: { $elemMatch: { method: "GATEWAY", status: "PENDING" } } },
+          paymentAttempts: { $size: request.paymentAttempts.length,
+            $not: { $elemMatch: { method: "GATEWAY", status: "PENDING" } } },
         },
         {
           $set: { settlementStatus: "PAID", settlementOption: method },

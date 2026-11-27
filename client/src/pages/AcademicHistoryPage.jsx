@@ -51,12 +51,15 @@ export default function AcademicHistoryPage() {
   const { user } = useAuth();
   const isStudent = user?.role === "STUDENT";
   const isCoordinator = user?.role === "COORDINATOR";
+  const isAdvisor = user?.role === "ADVISOR";
   const coordinatorReturnTo = typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/students/")
     ? location.state.returnTo
     : typeof location.state?.from === "string" && location.state.from.startsWith("/coordinator/students")
     ? location.state.from
     : `/coordinator/students${location.state?.from || ""}`;
-  const usesStudentLayout = isStudent || isCoordinator;
+  const advisorReturnTo = typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")
+    ? location.state.returnTo : `/advising/students/${encodeURIComponent(studentId)}`;
+  const usesStudentLayout = isStudent || isCoordinator || isAdvisor;
   const [searchParams, setSearchParams] = useSearchParams();
   const historyView = HISTORY_VIEWS.find(({ key }) => key === searchParams.get("view"))?.key ?? "previous";
 
@@ -157,11 +160,12 @@ export default function AcademicHistoryPage() {
   const summary = history ? (
     <section className="admin-panel" aria-label="Academic summary">
       <div className="detail-header summary-grid">
-        {isCoordinator && (
+        {(isCoordinator || isAdvisor) && (
           <div>
             <p className="detail-label">Student</p>
             <p className="detail-value">{student.fullName}</p>
             <p className="detail-sub">{student.studentId}</p>
+            {isAdvisor ? <p className="detail-sub">{student.email}</p> : null}
           </div>
         )}
         <div>
@@ -193,19 +197,19 @@ export default function AcademicHistoryPage() {
           <p className="detail-sub">{formatHours(totals.currentHours)} hours in progress</p>
         </div>
       </div>
-      {!isStudent && !isCoordinator && <p className="detail-note">{student.email}</p>}
+      {!isStudent && !isCoordinator && !isAdvisor && <p className="detail-note">{student.email}</p>}
     </section>
   ) : loading && usesStudentLayout ? (
     <ContentSkeleton variant="student-academic-summary" label="Loading academic summary...">
       <section className="admin-panel"><div className="detail-header summary-grid">
-        {[...(isCoordinator ? ["Student"] : []), "Advisor", "Major", "GPA", "Completed hours", "Current semester"].map(label => <div key={label}>
+        {[...(isCoordinator || isAdvisor ? ["Student"] : []), "Advisor", "Major", "GPA", "Completed hours", "Current semester"].map(label => <div key={label}>
           <p className="detail-label">{label}</p><p className="detail-value"><SkeletonLine width="100px" /></p><p className="detail-sub"><SkeletonLine width="120px" /></p>
         </div>)}
       </div></section>
     </ContentSkeleton>
   ) : null;
 
-  const coordinatorTranscript = isCoordinator && historyView === "previous" && transcriptView === "year";
+  const coordinatorTranscript = (isCoordinator || isAdvisor) && historyView === "previous" && transcriptView === "year";
   const content = (
     <>
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
@@ -411,15 +415,16 @@ export default function AcademicHistoryPage() {
   );
 
   return (
-    <div className={`academic-history-page${usesStudentLayout ? " academic-history-student" : ""}`}>
+    <div className={`academic-history-page${usesStudentLayout ? " academic-history-student" : ""}${isAdvisor ? " academic-history-advisor directory-body-scroll" : ""}`}>
       {usesStudentLayout ? (
         <AdvisingDirectoryLayout
           title="Academic History"
-          backTo={isStudent ? "/home" : coordinatorReturnTo}
-          backState={isCoordinator ? location.state : undefined}
-          backLabel={isStudent ? "Home" : "Back"}
+          backTo={isStudent ? "/home" : isAdvisor ? advisorReturnTo : coordinatorReturnTo}
+          backState={isCoordinator ? location.state : isAdvisor ? location.state?.returnState : undefined}
+          preferHistory={isAdvisor || (isStudent && user?.studentType === "ADVISING")}
+          backLabel={isStudent && user?.studentType !== "ADVISING" ? "Home" : "Back"}
           busy={loading}
-          headerStudentCount={!isCoordinator && student ? `${student.fullName} · ${student.studentId}` : undefined}
+          headerStudentCount={!isCoordinator && !isAdvisor && student ? `${student.fullName} · ${student.studentId}` : undefined}
           headerLeading={(history || loading) && (
             <button type="button" className="coordinator-directory-summary-toggle"
               disabled={loading} aria-expanded={summaryOpen} aria-controls="academic-history-summary"
@@ -458,7 +463,9 @@ export default function AcademicHistoryPage() {
         <AppPageShell
           eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
           title={student ? `${student.fullName}.` : "Academic history."}
-          backTo={user?.role === "COORDINATOR" ? coordinatorReturnTo : "/advising/students"}
+          backTo={user?.role === "COORDINATOR" ? coordinatorReturnTo : (typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")) ? location.state.returnTo : `/advising/students/${encodeURIComponent(studentId)}`}
+          backState={location.state?.returnState}
+          preferHistory={user?.role === "ADVISOR"}
           actions={downloadAction}
         >
           {content}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getMyPaymentHistory } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
+import { useAuth } from "../context/useAuth";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { formatDateTime, termLabel } from "./advisingFormat";
 import "./advising.css";
@@ -43,6 +44,7 @@ const currency = (amount) => amount == null ? "Unavailable" : `EGP ${Number(amou
 })}`;
 
 export default function PaymentHistoryPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [history, setHistory] = useState(null);
   const [activeTab, setActiveTab] = useState("payments");
@@ -71,6 +73,7 @@ export default function PaymentHistoryPage() {
     <div className="payment-history-page">
     <AdvisingDirectoryLayout
       title="Payments & Deferred Charges"
+      preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}
       busy={loading}
       headerStudentCount={history && `${recordCount} record${recordCount === 1 ? "" : "s"}`}
       headerLeading={(history || loading) && (

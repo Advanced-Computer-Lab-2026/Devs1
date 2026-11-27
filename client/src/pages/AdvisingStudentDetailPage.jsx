@@ -13,12 +13,13 @@ import StudentPendingRequests from "./StudentPendingRequests";
 import { mandatoryTermAvailability } from "./mandatoryCourseFormat";
 import MandatoryCourseRemovalRequestForm from "./MandatoryCourseRemovalRequestForm";
 import EligibleAdvisingCourses from "./EligibleAdvisingCourses";
-import BachelorProjectPanel, { BachelorProjectStatus } from "./BachelorProjectPanel";
+import BachelorProjectPanel from "./BachelorProjectPanel";
 import { BachelorEligibility, CreditHourAllowance } from "./AdvisingSummary";
 import AppPageShell from "./AppPageShell";
 import CoordinatorStudentDetailsShell from "./CoordinatorStudentDetailsShell";
 import CoordinatorStudentInformation from "./CoordinatorStudentInformation";
 import AdvisorStudentInformation from "./AdvisorStudentInformation";
+import AdvisorBachelorReasons from "./AdvisorBachelorReasons";
 import StudentProfileFields from "./StudentProfileFields";
 import { formatDateTime, seasonLabel, WAITING_ON_LABELS } from "./advisingFormat";
 import "./advisingStudentDetail.css";
@@ -180,6 +181,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   const isAdvisor = user?.role === "ADVISOR";
   const [studentNavExpanded, setStudentNavExpanded] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [extraHoursOpen, setExtraHoursOpen] = useState(location.hash === "#extra-hours-request-heading");
   const [details, setDetails] = useState(null);
   // Requirement 73: sibling mutations refresh course totals even when the
   // separate student-details read fails after a committed change.
@@ -407,7 +409,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     </Link>
   ) : null;
 
-  const compactMandatory = isCoordinator && view === "main";
+  const compactMandatory = (isCoordinator || isAdvisor) && view === "main";
   const mandatoryDetails = compactMandatory ? details?.mandatoryCourses?.candidates.find(course => course.courseId === mandatoryDetailsId) : null;
   const mandatoryPanel = details?.mandatoryCourses ? (
           <section className="admin-panel mandatory-candidates-panel" aria-labelledby="mandatory-heading">
@@ -418,7 +420,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                 <span><span>To repeat</span><strong>{details.mandatoryCourses.candidates.length}</strong></span>
               </div>
             </div>
-            {removalFeedback.text ? (
+            {removalFeedback.text && !compactMandatory ? (
               <p className={`feedback feedback-${removalFeedback.type}`} role={removalFeedback.type === "error" ? "alert" : "status"}>
                 {removalFeedback.text}
               </p>
@@ -436,7 +438,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                     <th scope="col">Last attempt</th>
                     <th scope="col" className="num">Hours</th>
                     {!compactMandatory ? <th scope="col">This term</th> : null}
-                    {isAdvisor ? <th scope="col">Removal</th> : null}
+                    {isAdvisor && !compactMandatory ? <th scope="col">Removal</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -475,7 +477,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                       <td className="num">{course.creditHours}</td>
                       {!compactMandatory ? <td>{mandatoryTermAvailability(course, term)}</td> : null}
                       {/* Requirement 64: Advisors ask the Coordinator to remove the course. */}
-                      {isAdvisor ? (
+                      {isAdvisor && !compactMandatory ? (
                         <td>
                           {course.removalPending ? (
                             <span className="cell-secondary">Awaiting Coordinator decision</span>
@@ -518,7 +520,14 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
                 </ul>
               </div>
             ) : null}
-            {mandatoryDetails ? <MandatoryCourseDetailsModal course={mandatoryDetails} term={term} onClose={() => setMandatoryDetailsId(null)} /> : null}
+            {mandatoryDetails ? <MandatoryCourseDetailsModal course={mandatoryDetails} term={term} onClose={() => { setMandatoryDetailsId(null); if (isAdvisor) { setRemovalCourseId(""); setRemovalFeedback({ text: "", type: "" }); } }}>
+              {isAdvisor && !mandatoryDetails.removalPending ? <section className="student-pending-request-decision" aria-label="Course removal request">
+                {removalFeedback.text ? <p className={`coordinator-student-feedback feedback-${removalFeedback.type}`} role={removalFeedback.type === "error" ? "alert" : "status"}>{removalFeedback.text}</p> : null}
+                {mandatoryDetails.removalPending ? null : !mandatoryDetails.offeredThisTerm ? <p className="detail-sub">This course isn't offered in this semester, so a removal can't be requested now.</p>
+                  : removalCourseId === mandatoryDetails.courseId ? <MandatoryCourseRemovalRequestForm course={mandatoryDetails} busy={submittingRemoval} disabled={creatingDraft} onSubmit={handleRemovalRequest} onCancel={() => setRemovalCourseId("")} />
+                    : <button className="secondary-button action-text-button" type="button" aria-label={`Request removal of ${mandatoryDetails.code}`} disabled={creatingDraft || submittingRemoval || Boolean(removalCourseId)} onClick={() => { setRemovalFeedback({ text: "", type: "" }); setRemovalCourseId(mandatoryDetails.courseId); }}>Request removal</button>}
+              </section> : null}
+            </MandatoryCourseDetailsModal> : null}
           </section>
   ) : <p className="admin-hint">Mandatory-course candidates are unavailable.</p>;
 
@@ -538,7 +547,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             {student.pendingRequests.length === 0 ? (
               <p className="admin-hint">This student has no pending requests.</p>
             ) : compactMandatory ? <StudentPendingRequests requests={student.pendingRequests} labels={labels.pendingRequestTypes}
-              busy={savingDecision} disabled={creatingDraft} feedback={decisionFeedback} onDecision={handleRemovalDecision} /> : (
+              busy={savingDecision} disabled={creatingDraft} feedback={decisionFeedback} onDecision={handleRemovalDecision} canDecide={isCoordinator} /> : (
               <table className="group-table requests-table">
                 <caption className="visually-hidden">Pending requests</caption>
                 <thead>
@@ -608,9 +617,13 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
 
   if (isAdvisor && view === "main" && student) {
     return <AdvisorStudentInformation student={student} backTo={backTo} backState={location.state} navigation={studentNavigation} headerAction={draftAction}
-      bachelorStatus={<BachelorProjectStatus bachelorProject={details.bachelorProject} />}
+      advisingSummary={details.advisingSummary} reasonLabels={labels.advisingReasons}
+      mandatoryPanel={mandatoryPanel} pendingPanel={pendingPanel}
+      bachelorStatus={details.bachelorProject ? <BachelorEligibility bachelorProject={details.bachelorProject} showDetails={false} title="Eligibility" /> : null}
       bachelorPanel={details.bachelorProject
-        ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} />
+        ? <BachelorProjectPanel key={`bachelor-${studentId}`} studentId={studentId} bachelorProject={details.bachelorProject} onChanged={handleCourseAdded} showHeader={false} showTerm={false} planningStatusInBody
+          draftScheduleTo={`/advising/students/${encodeURIComponent(studentId)}/draft-schedule`}
+          renderIneligibilityReasons={reasons => <AdvisorBachelorReasons reasons={reasons} />} />
         : <><p className="admin-hint">An academic term is required before adding a bachelor project.</p>
           {details.advisingSummary ? <BachelorEligibility bachelorProject={details.advisingSummary.bachelorProject} /> : null}</>} />;
   }
@@ -619,7 +632,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
   const workspaceAction = (isCoordinator || isAdvisor) && view === "draft" && (student || loading) ? (
     <>
       <button type="button" className="page-back-button coordinator-preferences-button" disabled={!student} aria-haspopup="dialog" onClick={() => setPreferencesOpen(true)}>Scheduling preferences</button>
-      {student?.schedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? <Link className="page-back-button coordinator-student-draft-link" to={`/advising/students/${encodeURIComponent(studentId)}/schedule`} state={location.state}>
+      {isAdvisor ? <button type="button" className="page-back-button coordinator-student-draft-link" disabled={!student} aria-haspopup="dialog" onClick={() => setExtraHoursOpen(true)}>Extra hours</button> : student?.schedule && ["DRAFT", "READY_FOR_STUDENT_REVIEW", "PROCESSED"].includes(student.schedule.status) ? <Link className="page-back-button coordinator-student-draft-link" to={`/advising/students/${encodeURIComponent(studentId)}/schedule`} state={location.state}>
         Open schedule <span aria-hidden="true">→</span>
       </Link> : null}
     </>
@@ -630,6 +643,7 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
       backTo={backTo}
       backState={location.state}
       onBack={view === "draft" ? handleDraftBack : undefined}
+      preferHistory={isAdvisor && view !== "draft"}
       title={view === "draft" ? "Schedule workspace" : "Student details"}
       headerAction={workspaceAction}
       headingAccessory={(isCoordinator || isAdvisor) && view === "draft" && student?.schedule?.status ? <span className={`status-badge workflow-${student.schedule.status.toLowerCase()}`}>
@@ -662,7 +676,10 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             refreshVersion={courseRefreshVersion}
             showScheduleLink={view !== "draft"}
             showPickerIntro={!(isCoordinator && view === "draft")}
-            showDraftHeading={!(isCoordinator && view === "draft")}
+            showDraftHeading={!((isCoordinator || isAdvisor) && view === "draft")}
+            extraHoursInModal={isAdvisor && view === "draft"}
+            extraHoursModalOpen={extraHoursOpen}
+            onCloseExtraHoursModal={() => setExtraHoursOpen(false)}
             compactDraftCards={view === "draft"}
             showCourseTooltips={!(isCoordinator && view === "draft")}
             draftSchedule={student?.schedule}

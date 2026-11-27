@@ -19,11 +19,11 @@ export function BachelorProjectStatus({ bachelorProject, title }) {
   </span>;
 }
 
-function CoordinatorBachelorDraftDetails({ studentId, bachelorProject, saving, onRemove }) {
+function CoordinatorBachelorDraftDetails({ studentId, bachelorProject, saving, onRemove, draftScheduleTo }) {
   const location = useLocation();
   const { selected, academicTerm, companions, companionLimits, message, canRemove } = bachelorProject;
   const offering = selected.offering;
-  const draftTo = `/coordinator/students/${encodeURIComponent(studentId)}/draft-schedule`;
+  const draftTo = draftScheduleTo || `/coordinator/students/${encodeURIComponent(studentId)}/draft-schedule`;
   const draftState = { ...location.state, returnTo: `${location.pathname}${location.search}`, studentType: "ADVISING" };
   const removeAction = canRemove ? <button className="secondary-button action-text-button bachelor-remove-action" type="button" disabled={saving} onClick={onRemove}>{saving ? "Saving..." : "Remove bachelor project"}</button> : null;
   return <div className="coordinator-bachelor-draft-layout">
@@ -64,7 +64,7 @@ function CoordinatorBachelorDraftDetails({ studentId, bachelorProject, saving, o
   </div>;
 }
 
-export default function BachelorProjectPanel({ studentId, bachelorProject, onChanged, showHeader = true, showTerm = true, planningStatusInBody = false }) {
+export default function BachelorProjectPanel({ studentId, bachelorProject, onChanged, showHeader = true, showTerm = true, planningStatusInBody = false, draftScheduleTo, renderIneligibilityReasons }) {
   const [season, setSeason] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -120,7 +120,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
           role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p>
       ) : null}
 
-      {selected && planningStatusInBody && selected.takenThisTerm ? <CoordinatorBachelorDraftDetails studentId={studentId} bachelorProject={bachelorProject} saving={saving} onRemove={handleRemove} /> : selected ? (
+      {selected && planningStatusInBody && selected.takenThisTerm ? <CoordinatorBachelorDraftDetails studentId={studentId} bachelorProject={bachelorProject} saving={saving} onRemove={handleRemove} draftScheduleTo={draftScheduleTo} /> : selected ? (
         <>
           {planningStatusInBody ? <dl className="coordinator-bachelor-detail-grid">
             <div>
@@ -177,7 +177,7 @@ export default function BachelorProjectPanel({ studentId, bachelorProject, onCha
         </>
       ) : (
         <>
-          {!eligible && reasons.length ? (
+          {!eligible && reasons.length ? renderIneligibilityReasons ? renderIneligibilityReasons(reasons) : (
             <ul className="bachelor-reasons">
               {reasons.map((reason) => <li key={reason}>{reason}</li>)}
             </ul>

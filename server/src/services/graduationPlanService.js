@@ -65,6 +65,27 @@ const creditLimitFor = (semester, probation, approvals) => {
   return { standardCreditHourLimit, creditHourLimit: Math.max(standardCreditHourLimit, approved), approvedCreditHourLimit: approved };
 };
 
+// The semester number each planned term's credit-hour limit is based on. The
+// first Winter/Spring term is the student's current semester and every later
+// Winter/Spring term advances it by one. A Summer term never advances the
+// semester number: it is not a semester of the study plan.
+// ASSUMPTION (E104 "standard or separately approved credit-hour limit"): the
+// specification gives Summer no allowance of its own, so a Summer term uses
+// the student's standard allowance for the semester progression reached so far
+// (the latest preceding Winter/Spring term, or the current semester when the
+// plan starts with Summer). Approved extra hours still raise it as for any term.
+const semestersForTerms = (terms, currentSemester) => {
+  let regularTermsSeen = 0;
+  return terms.map((term) => {
+    if (term.season === "SUMMER") {
+      return currentSemester + Math.max(regularTermsSeen - 1, 0);
+    }
+    const semester = currentSemester + regularTermsSeen;
+    regularTermsSeen += 1;
+    return semester;
+  });
+};
+
 const completesWithinOneYear = (submittedAt, terms) => {
   if (!submittedAt || !terms.length || terms.some((term) => !(term.termEndDate instanceof Date) || !Number.isFinite(term.termEndDate.getTime()))) return false;
   const deadline = new Date(submittedAt);
@@ -125,10 +146,11 @@ const getGraduationPlanBuilder = async (viewer, studentId) => {
       isRemaining: courseIds.has(String(prerequisite._id)),
     })),
   ]));
+  const termSemesters = semestersForTerms(terms, student.currentSemester);
   const termRows = terms.map((term, index) => ({
     id: String(term._id), academicYear: term.academicYear, season: term.season,
     availableCourseIds: [...(publishedCourseIdsByTerm.get(String(term._id)) || [])],
-    ...creditLimitFor(student.currentSemester + index, probation, approvedLimitsByTerm.get(String(term._id)) || []),
+    ...creditLimitFor(termSemesters[index], probation, approvedLimitsByTerm.get(String(term._id)) || []),
   }));
   const plans = (draft?.terms || []).map((term) => ({
     academicTerm: String(term.academicTerm),
@@ -199,7 +221,7 @@ const saveGraduationPlan = async (viewer, studentId, body) => {
       if (!entry.viaExitExam && !term.availableCourseIds.includes(courseId)) {
         throw httpError(409, `${course.code} has no published offering for ${term.season.toLowerCase()} ${term.academicYear} that is available to ${student.major}.`);
       }
-      if (!entry.viaExitExam && course.offeringSeasons.length && !course.offeringSeasons.includes(term.season)) {
+      if (!entry.viaExitExam && term.season !== "SUMMER" && course.offeringSeasons.length && !course.offeringSeasons.includes(term.season)) {
         throw httpError(409, `${course.code} is not offered in ${term.season.toLowerCase()}.`);
       }
       assignments.set(courseId, { termIndex: workspace.terms.findIndex((candidate) => candidate.id === termId), viaExitExam: entry.viaExitExam });
@@ -765,4 +787,6 @@ module.exports = {
   getCoordinatorGraduationPlan,
   decideCoordinatorGraduationPlan,
   deleteMyDraftGraduationPlan,
+  // Exported for unit tests of the Summer credit-limit progression.
+  semestersForTerms,
 };

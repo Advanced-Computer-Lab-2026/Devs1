@@ -9,6 +9,7 @@ export default function ExtraHoursRequestHistoryPage() {
   const location = useLocation();
   const { user } = useAuth();
   const studentView = user?.role === "STUDENT";
+  const advisorView = user?.role === "ADVISOR";
   const backTo = studentView
     ? "/my/extra-hours-requests"
     : typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/students/")
@@ -19,10 +20,11 @@ export default function ExtraHoursRequestHistoryPage() {
     canWithdraw={user?.role === "ADVISOR"}
   />;
 
-  if (user?.role === "COORDINATOR") {
+  if (user?.role === "COORDINATOR" || advisorView) {
     return (
       <div className="directory-body-scroll coordinator-student-extra-hours-history">
-        <AdvisingDirectoryLayout title="Extra-hours request history" backTo={backTo} backLabel="Back" backState={location.state}>
+        <AdvisingDirectoryLayout title="Extra-hours request history" backTo={backTo} backLabel="Back"
+          backState={advisorView ? location.state?.returnState : location.state} preferHistory={advisorView}>
           {history}
         </AdvisingDirectoryLayout>
       </div>
@@ -38,6 +40,7 @@ export default function ExtraHoursRequestHistoryPage() {
         : "Review this student's extra-hours request decisions and payment history."}
       backTo={backTo}
       backLabel={studentView ? "Extra-hours requests" : "Student details"}
+      preferHistory={user?.role === "ADVISOR" || (user?.role === "STUDENT" && user?.studentType === "ADVISING")}
       wide
     >
       {history}
