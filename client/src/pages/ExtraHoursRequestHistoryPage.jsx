@@ -1,6 +1,5 @@
 import { useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 
@@ -19,28 +18,11 @@ export default function ExtraHoursRequestHistoryPage() {
     canWithdraw={user?.role === "ADVISOR"}
   />;
 
-  if (user?.role === "COORDINATOR") {
-    return (
-      <div className="directory-body-scroll coordinator-student-extra-hours-history">
-        <AdvisingDirectoryLayout title="Extra-hours request history" backTo={backTo} backLabel="Back" backState={location.state}>
-          {history}
-        </AdvisingDirectoryLayout>
-      </div>
-    );
-  }
-
   return (
-    <AppPageShell
-      eyebrow={studentView ? "MY REQUESTS" : "ADVISING STUDENT"}
-      title="Extra-hours request history."
-      description={studentView
-        ? "Review request decisions, payment status, and receipts."
-        : "Review this student's extra-hours request decisions and payment history."}
-      backTo={backTo}
-      backLabel={studentView ? "Extra-hours requests" : "Student details"}
-      wide
-    >
-      {history}
-    </AppPageShell>
+    <div className="directory-body-scroll coordinator-student-extra-hours-history">
+      <AdvisingDirectoryLayout title="Extra-hours request history" backTo={backTo} backLabel="Back" backState={location.state} preferHistory={studentView}>
+        {history}
+      </AdvisingDirectoryLayout>
+    </div>
   );
 }

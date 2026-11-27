@@ -147,6 +147,15 @@ try {
     if (url.pathname.endsWith("/receipt/pdf")) {
       return route.fulfill({ status: 200, contentType: "application/pdf", body: Buffer.from("%PDF-demo") });
     }
+    if (url.pathname.endsWith("/checkout")) {
+      return route.fulfill({ json: { request: {
+        requestId: ids.pending, academicTerm: paymentReceipt.academicTerm, totalRequestedHours: 2, totalCost: 1600,
+        requestedItems: [{ code: "CSEN 501", name: "Fixture Course", requestedHours: 2, subtotal: 1600 }],
+      } } });
+    }
+    if (url.pathname.endsWith("/stripe-checkout-session")) {
+      return route.fulfill({ status: 503, json: { message: "Fixture checkout unavailable" } });
+    }
     return route.fulfill({ status: 404, json: { message: `Unexpected request ${url.pathname}` } });
   });
   const studentPage = await studentContext.newPage();
@@ -184,7 +193,9 @@ try {
       studentPage.waitForEvent("download"),
       studentPage.getByRole("button", { name: "Download PDF" }).click(),
     ]);
-    assert.match(download.suggestedFilename(), /^payment-receipt-/);
+    assert.equal(download.suggestedFilename(), "payment-receipt.pdf");
+    await studentPage.getByRole("link", { name: "Back", exact: true }).click();
+    await studentPage.waitForURL(`${webUrl}/my/extra-hours-requests`);
   });
 
   await check("deferred confirmation names the installment and explicitly says it is not paid", async () => {
@@ -194,6 +205,27 @@ try {
     await studentPage.getByText("INST-UI-1", { exact: true }).waitFor();
     await studentPage.getByText("This confirms that an amount was added to the related installment. It is not a paid receipt.", { exact: true }).waitFor();
     assert.equal(await studentPage.getByText("Paid", { exact: true }).count(), 0);
+    await studentPage.setViewportSize({ width: 390, height: 844 });
+    const header = studentPage.getByRole("heading", { name: "Extra-hours settlement document", exact: true });
+    await header.waitFor();
+    assert.equal(await studentPage.locator(".home-shell").count(), 0);
+    assert(await studentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await studentPage.emulateMedia({ media: "print" });
+    assert.equal(await header.isVisible(), false);
+    assert.equal(await studentPage.getByRole("heading", { name: "Deferred-Payment Confirmation" }).isVisible(), true);
+    await studentPage.emulateMedia({ media: "screen" });
+  });
+
+  await check("Stripe checkout uses the student workspace and preserves retry and Back", async () => {
+    await studentPage.goto(`${webUrl}/my/extra-hours-payment/${ids.pending}`);
+    await studentPage.getByRole("heading", { name: "Extra-hours payment", exact: true }).waitFor();
+    await studentPage.getByText("Fixture checkout unavailable").waitFor();
+    await studentPage.getByText("CSEN 501", { exact: true }).waitFor();
+    assert.equal(await studentPage.locator(".home-shell").count(), 0);
+    await studentPage.getByRole("button", { name: "Try Stripe checkout again" }).click();
+    await studentPage.getByText("Fixture checkout unavailable").waitFor();
+    await studentPage.getByRole("link", { name: "Back", exact: true }).click();
+    await studentPage.waitForURL(`${webUrl}/my/extra-hours-requests`);
   });
 
   const advisorContext = await browser.newContext();

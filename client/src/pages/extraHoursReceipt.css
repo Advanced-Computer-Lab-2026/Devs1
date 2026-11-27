@@ -1,4 +1,6 @@
-.extra-hours-receipt-card { max-width: 900px; margin-top: 22px; }
+.extra-hours-receipt-card,
+.extra-hours-receipt-message { width: min(100%, 900px); margin-inline: auto; }
+.extra-hours-receipt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .extra-hours-receipt-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
 .extra-hours-receipt-heading h2 { margin: 0; color: var(--ui-text); }
 .extra-hours-receipt-heading .kicker { margin: 0 0 7px; }
@@ -20,28 +22,26 @@
 @media print {
   @page { margin: 16mm; }
 
-  :root,
-  html,
-  body,
-  .home-shell,
-  .admin-content {
+  html:has(.extra-hours-receipt-page),
+  body:has(.extra-hours-receipt-page),
+  .extra-hours-receipt-page,
+  .extra-hours-receipt-page :is(.advisor-plans-workspace, .advisor-plans-board, .coordinator-plan-list-layout, .advisor-plan-block, .advisor-plan-block-body) {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
     background: #fff !important;
     color: #111 !important;
   }
 
-  .home-header,
-  .workspace-heading,
-  .page-heading-actions,
+  .extra-hours-receipt-page .advisor-plan-block-heading,
   .extra-hours-receipt-footer,
   .extra-hours-receipt-message {
     display: none !important;
-  }
-
-  .admin-content {
-    width: 100% !important;
-    max-width: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
   }
 
   .extra-hours-receipt-card {

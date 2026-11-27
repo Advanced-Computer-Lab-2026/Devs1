@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { downloadMyExtraHoursReceipt, getMyExtraHoursReceipt, readBlobErrorMessage } from "../api/advisingApi";
 import { operationToast } from "../utils/operationToast";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./extraHoursReceipt.css";
 
 const currency = (amount) => `EGP ${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -72,73 +72,73 @@ export default function ExtraHoursReceiptPage() {
   const isDeferredConfirmation = receipt?.documentType === "DEFERRED_PAYMENT_CONFIRMATION";
 
   return (
-    <AppPageShell
-      eyebrow="ADVISING STUDENT"
-      title="Extra-hours settlement document."
-      description="View the payment receipt or deferred-payment confirmation for your extra-hours request."
-      backTo="/my/extra-hours-requests/history"
-      preferHistory
-      backLabel="Request history"
-      wide
-      actions={receipt || loading ? <>
-        <button className="secondary-button action-text-button" type="button" disabled={loading || downloading} onClick={download}>
-          {downloading ? "Preparing PDF..." : "Download PDF"}
-        </button>
-        {isDeferredConfirmation ? <button
-          className="secondary-button action-text-button"
-          type="button"
-          onClick={() => window.print()}
-          aria-label="Print deferred-payment confirmation"
-        >Print</button> : null}
-      </> : null}
-    >
-      {loading ? <StudentDataSkeleton kind="receipt" refreshing={Boolean(receipt)} label="Loading document..." /> : null}
-      {message ? <div className="extra-hours-receipt-message" role="alert">
-        <p>{message}</p>
-        {!receipt ? <button className="secondary-button action-text-button" type="button" onClick={() => {
-          setLoading(true);
-          setAttempt((current) => current + 1);
-        }}>Try again</button> : null}
-      </div> : null}
-      {receipt ? <section className="admin-panel extra-hours-receipt-card" aria-labelledby="extra-hours-receipt-heading">
-        <div className="extra-hours-receipt-heading">
-          <div>
-            <p className="kicker">{isPaymentReceipt ? "PAYMENT RECORD" : "INSTALLMENT CONFIRMATION"}</p>
-            <h2 id="extra-hours-receipt-heading">{receipt.title}</h2>
+    <div className="directory-body-scroll extra-hours-receipt-page">
+      <AdvisingDirectoryLayout
+        title="Extra-hours settlement document"
+        backTo="/my/extra-hours-requests/history"
+        preferHistory
+        backLabel="Back"
+        busy={loading}
+        headerAction={receipt || loading ? <div className="extra-hours-receipt-actions">
+          <button className="secondary-button action-text-button" type="button" disabled={loading || downloading} onClick={download}>
+            {downloading ? "Preparing PDF..." : "Download PDF"}
+          </button>
+          {isDeferredConfirmation ? <button
+            className="secondary-button action-text-button"
+            type="button"
+            onClick={() => window.print()}
+            aria-label="Print deferred-payment confirmation"
+          >Print</button> : null}
+        </div> : null}
+      >
+        {loading ? <StudentDataSkeleton kind="receipt" refreshing={Boolean(receipt)} label="Loading document..." /> : null}
+        {message ? <div className="extra-hours-receipt-message" role="alert">
+          <p>{message}</p>
+          {!receipt ? <button className="secondary-button action-text-button" type="button" onClick={() => {
+            setLoading(true);
+            setAttempt((current) => current + 1);
+          }}>Try again</button> : null}
+        </div> : null}
+        {receipt ? <section className="admin-panel extra-hours-receipt-card" aria-labelledby="extra-hours-receipt-heading">
+          <div className="extra-hours-receipt-heading">
+            <div>
+              <p className="kicker">{isPaymentReceipt ? "PAYMENT RECORD" : "INSTALLMENT CONFIRMATION"}</p>
+              <h2 id="extra-hours-receipt-heading">{receipt.title}</h2>
+            </div>
+            <span className="status-badge">{isPaymentReceipt ? "Paid" : "Deferred to Next Installment"}</span>
           </div>
-          <span className="status-badge">{isPaymentReceipt ? "Paid" : "Deferred to Next Installment"}</span>
-        </div>
 
-        {!isPaymentReceipt ? <p className="extra-hours-receipt-notice">
-          This confirms that an amount was added to the related installment. It is not a paid receipt.
-        </p> : null}
-        {receipt.settlementStatus === "REFUNDED" ? <p className="extra-hours-receipt-notice">
-          This document records the original payment. The current request status is Refunded.
-        </p> : null}
+          {!isPaymentReceipt ? <p className="extra-hours-receipt-notice">
+            This confirms that an amount was added to the related installment. It is not a paid receipt.
+          </p> : null}
+          {receipt.settlementStatus === "REFUNDED" ? <p className="extra-hours-receipt-notice">
+            This document records the original payment. The current request status is Refunded.
+          </p> : null}
 
-        <dl className="extra-hours-receipt-fields">
-          <div><dt>Student</dt><dd>{receipt.student?.fullName || "Unavailable"}</dd></div>
-          <div><dt>Student ID</dt><dd>{receipt.student?.studentId || "Unavailable"}</dd></div>
-          <div><dt>Academic term</dt><dd>{termLabel(receipt.academicTerm)}</dd></div>
-          <div><dt>{isPaymentReceipt ? "Amount paid" : "Amount due"}</dt><dd>{currency(receipt.amount)}</dd></div>
-          {isPaymentReceipt ? <>
-            <div><dt>Payment method</dt><dd>{receipt.paymentMethod === "WALLET" ? "Wallet" : "Payment gateway"}</dd></div>
-            <div><dt>Transaction reference</dt><dd className="extra-hours-receipt-reference">{receipt.transactionReference || "Unavailable"}</dd></div>
-            <div><dt>Payment date</dt><dd>{dateTime(receipt.paidAt)}</dd></div>
-          </> : <>
-            <div><dt>Related installment</dt><dd>{receipt.installment?.reference || "Pending installment creation"}</dd></div>
-            <div><dt>Installment due date</dt><dd>{receipt.installment?.dueDate
-              ? dateTime(receipt.installment.dueDate)
-              : "Assigned when the installment is created"}</dd></div>
-            <div><dt>Confirmation date</dt><dd>{dateTime(receipt.confirmedAt)}</dd></div>
-            <div><dt>Deferred charge status</dt><dd>{receipt.deferredChargeStatus || "Unavailable"}</dd></div>
-          </>}
-        </dl>
-        <div className="extra-hours-receipt-footer">
-          <Link className="secondary-button" to="/my/payment-history">Payment history</Link>
-          <Link className="secondary-button" to="/my/extra-hours-requests/history">Extra-hours request history</Link>
-        </div>
-      </section> : null}
-    </AppPageShell>
+          <dl className="extra-hours-receipt-fields">
+            <div><dt>Student</dt><dd>{receipt.student?.fullName || "Unavailable"}</dd></div>
+            <div><dt>Student ID</dt><dd>{receipt.student?.studentId || "Unavailable"}</dd></div>
+            <div><dt>Academic term</dt><dd>{termLabel(receipt.academicTerm)}</dd></div>
+            <div><dt>{isPaymentReceipt ? "Amount paid" : "Amount due"}</dt><dd>{currency(receipt.amount)}</dd></div>
+            {isPaymentReceipt ? <>
+              <div><dt>Payment method</dt><dd>{receipt.paymentMethod === "WALLET" ? "Wallet" : "Payment gateway"}</dd></div>
+              <div><dt>Transaction reference</dt><dd className="extra-hours-receipt-reference">{receipt.transactionReference || "Unavailable"}</dd></div>
+              <div><dt>Payment date</dt><dd>{dateTime(receipt.paidAt)}</dd></div>
+            </> : <>
+              <div><dt>Related installment</dt><dd>{receipt.installment?.reference || "Pending installment creation"}</dd></div>
+              <div><dt>Installment due date</dt><dd>{receipt.installment?.dueDate
+                ? dateTime(receipt.installment.dueDate)
+                : "Assigned when the installment is created"}</dd></div>
+              <div><dt>Confirmation date</dt><dd>{dateTime(receipt.confirmedAt)}</dd></div>
+              <div><dt>Deferred charge status</dt><dd>{receipt.deferredChargeStatus || "Unavailable"}</dd></div>
+            </>}
+          </dl>
+          <div className="extra-hours-receipt-footer">
+            <Link className="secondary-button" to="/my/payment-history">Payment history</Link>
+            <Link className="secondary-button" to="/my/extra-hours-requests/history">Extra-hours request history</Link>
+          </div>
+        </section> : null}
+      </AdvisingDirectoryLayout>
+    </div>
   );
 }
