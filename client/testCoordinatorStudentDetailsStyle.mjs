@@ -15,9 +15,11 @@ const student = {
   workflow: { status: "NOT_STARTED", label: "Not started", blockingStep: "Create the draft schedule", waitingOn: "ADVISOR" },
 };
 const bachelorProject = { academicTerm: term, eligible: false, reasons: ["Complete the required semester 1–6 courses first."], failedCourses: [], selected: null, seasonOptions: [], canAdd: false, canRemove: false };
+const mandatoryCandidates = [];
+const creditHourAllowance = { allowedHours: 28, standardHours: 28, currentSemester: 5, probation: false };
 const details = () => ({ student, academicTerm: term, bachelorProject, preferences: null,
   labels: { advisingReasons: { TRANSFER_STUDENT: "Transfer student" }, pendingRequestTypes: {} },
-  mandatoryCourses: { candidates: [], removedByApproval: [] },
+  mandatoryCourses: { candidates: mandatoryCandidates, removedByApproval: [] },
 });
 const courses = [
   ["c1", "CSEN 501", "Introduction to Databases", "CORE", 5],
@@ -65,7 +67,7 @@ try {
       json = student;
     } else if (pathname.endsWith("/advising-summary")) json = {
       advisingReasons: [{ value: "TRANSFER_STUDENT", label: "Transfer from another major or university" }],
-      creditHourAllowance: { allowedHours: 28, standardHours: 28, currentSemester: 5, probation: false },
+      creditHourAllowance,
       workflow: student.workflow, bachelorProject,
     };
     else if (pathname.endsWith("/schedule-history")) json = { entries: history.filter((entry) => !requestUrl.searchParams.get("action") || entry.action === requestUrl.searchParams.get("action")).filter((entry) => !requestUrl.searchParams.get("search") || `${entry.staff.fullName} ${entry.staff.email}`.toLowerCase().includes(requestUrl.searchParams.get("search").toLowerCase())) };
@@ -108,9 +110,35 @@ try {
   await mkdir("../../artifacts/coordinator-student-details", { recursive: true });
   await page.screenshot({ path: "../../artifacts/coordinator-student-details/desktop.png", fullPage: true });
   const manageDraft = page.getByRole("link", { name: "Manage schedule", exact: true });
+  const otherPages = page.getByRole("region", { name: "Other student pages", exact: true });
+  await otherPages.getByRole("heading", { name: "Other student pages", level: 2, exact: true }).waitFor();
+  const pageLinks = otherPages.getByRole("link");
+  assert.equal(await pageLinks.count(), 4);
+  for (const [label, path] of [
+    ["Academic history", `/advising/students/${studentId}/academic-history`],
+    ["Extra hours history", `/advising/students/${studentId}/extra-hours-requests/history`],
+    ["Edit schedule draft", `/coordinator/students/${studentId}/draft-schedule`],
+    ["View current schedule", `/coordinator/students/${studentId}/schedule`],
+  ]) {
+    const link = otherPages.getByRole("link", { name: label, exact: true });
+    assert.equal(await link.getAttribute("href"), path);
+    assert.equal(await link.locator('svg[aria-hidden="true"]').count(), 2);
+  }
+  const firstPageLink = pageLinks.first();
+  await page.mouse.move(0, 0);
+  const linkBackground = await firstPageLink.evaluate(el => getComputedStyle(el).backgroundColor);
+  await firstPageLink.hover();
+  await page.waitForTimeout(200);
+  assert.notEqual(await firstPageLink.evaluate(el => getComputedStyle(el).backgroundColor), linkBackground);
+  assert.notEqual(await firstPageLink.locator('.student-home-action-arrow').evaluate(el => getComputedStyle(el).transform), "none");
+  await firstPageLink.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  assert.notEqual(await firstPageLink.evaluate(el => getComputedStyle(el).outlineStyle), "none");
+  console.log("PASS Other student pages uses four student-specific routes, icons, animated arrows, hover and visible keyboard focus");
   assert.equal(await page.locator(".coordinator-student-header-action-container").count(), 0);
   assert.equal(await manageDraft.locator("xpath=ancestor::section[1]").getAttribute("aria-labelledby"), "coordinator-student-history-heading");
-  await manageDraft.click();
+  await otherPages.getByRole("link", { name: "Edit schedule draft", exact: true }).click();
   await page.waitForURL(`**/coordinator/students/${studentId}/draft-schedule`);
   await page.getByRole("heading", { name: "Schedule workspace", exact: true }).waitFor();
   await page.getByRole("region", { name: "Draft schedule", exact: true }).waitFor();
@@ -226,7 +254,7 @@ try {
   await information.getByText("28 credit hours", { exact: true }).waitFor();
   await information.getByText("Standard for semester 5. Extra hours may be requested.", { exact: true }).waitFor();
   const historyPanel = page.getByRole("region", { name: "Schedule history", exact: true });
-  const historyTable = historyPanel.locator("table");
+  const historyTable = historyPanel.locator(".student-schedule-history table");
   const reopenedRow = historyTable.getByRole("row", { name: "View Reopened schedule version 2 details", exact: true });
   await reopenedRow.waitFor();
   assert.equal(await historyTable.getByRole("columnheader", { name: "Reopening reason", exact: true }).count(), 0);
@@ -252,15 +280,73 @@ try {
   await historyDialog.waitFor();
   await historyDialog.getByRole("button", { name: "Close schedule history details", exact: true }).click();
   await historyDialog.waitFor({ state: "hidden" });
-  assert.equal(await historyPanel.getByRole("button", { name: "Export CSV", exact: true }).locator("xpath=ancestor::header").count(), 1);
+  assert.equal(await historyPanel.getByRole("button", { name: "Export CSV", exact: true }).locator("xpath=ancestor::header").count(), 0);
+  const viewPicker = page.getByRole("combobox", { name: "Student detail view", exact: true });
+  assert.equal(await viewPicker.locator("xpath=ancestor::header").count(), 1);
+  const chooseView = async (label) => {
+    await viewPicker.click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+  };
   console.log("PASS compact history rows highlight and open full details by mouse/keyboard, with Escape and focus return");
-  assert.equal(await information.locator(":scope > section").count(), 4);
+  assert.equal(await information.locator(":scope > section").count(), 3);
   const boxes = await information.locator(":scope > section").evaluateAll((els) => els.map((el) => ({x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y})));
   assert.ok(boxes[0].x < boxes[1].x && Math.abs(boxes[0].y - boxes[1].y) < 2);
-  assert.ok(boxes[2].x < boxes[3].x && boxes[2].y > boxes[0].y && Math.abs(boxes[2].y - boxes[3].y) < 2);
+  assert.ok(Math.abs(boxes[2].x - boxes[1].x) < 2 && boxes[2].y > boxes[1].y, "Other student pages occupies the lower-right cell");
+  const studentInfo = information.getByRole("region", { name: "Student info", exact: true });
+  const advisingSummary = studentInfo.getByRole("region", { name: "Advising summary", exact: true });
+  await advisingSummary.getByRole("heading", { name: "Advising summary", level: 3, exact: true }).waitFor();
+  await advisingSummary.getByRole("heading", { name: "Advisor assignment", level: 4, exact: true }).waitFor();
+  await advisingSummary.locator('.coordinator-schedule-heading-status .status-badge').getByText("Draft", { exact: true }).waitFor();
+  await advisingSummary.getByText("Blocking step", { exact: true }).waitFor();
+  await advisingSummary.getByText("Waiting on Advisor", { exact: true }).waitFor();
+  await advisingSummary.getByText("Advisor to complete the draft and send it for student review", { exact: true }).waitFor();
+  await advisingSummary.getByText("Bachelor project", { exact: true }).waitFor();
+  await advisingSummary.getByText("Not eligible", { exact: true }).waitFor();
+  assert.ok(await advisingSummary.evaluate(el => Boolean(el.previousElementSibling?.matches(".advising-student-profile"))));
+  await chooseView("Bachelor project");
+  await page.getByRole("region", { name: "Bachelor project", exact: true }).getByText("Not eligible", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Export CSV", exact: true }).count(), 0);
+  await chooseView("Mandatory course candidates");
+  await page.getByText("This student has no failed or unattended courses to repeat.", { exact: true }).waitFor();
+  await chooseView("Pending requests");
+  await page.getByText("This student has no pending requests.", { exact: true }).waitFor();
+  mandatoryCandidates.push({ courseId: "mandatory1", code: "CSEN 201", name: "Mandatory fixture course", creditHours: 4, reasons: ["FAILED"], requiredThisTerm: true, offeredThisTerm: true, lastAttempt: { term, grade: "F" } });
+  student.pendingRequests.push({ requestId: "removal1", type: "MANDATORY_REMOVAL", course: { code: "CSEN 201", name: "Mandatory fixture course" }, detail: "Removal requested for fixture course", submittedAt: "2026-11-26T10:00:00Z" });
+  await page.reload();
+  await chooseView("Mandatory course candidates");
+  await page.getByRole("cell", { name: /Mandatory fixture course/ }).waitFor();
+  await chooseView("Pending requests");
+  const responseNote = page.getByRole("textbox", { name: /^Response note/ });
+  await page.screenshot({ path: "../../artifacts/coordinator-student-details/pending-requests.png", fullPage: true });
+  await responseNote.fill("Keep this unsaved decision note");
+  await chooseView("Bachelor project");
+  await chooseView("Pending requests");
+  assert.equal(await responseNote.inputValue(), "Keep this unsaved decision note");
+  await viewPicker.focus();
+  await viewPicker.press("Home"); await viewPicker.press("Enter");
+  await historyTable.waitFor();
+  assert.equal(await viewPicker.getAttribute("aria-expanded"), "false");
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await chooseView("Mandatory course candidates");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `mandatory records overflow at ${width}`);
+    await chooseView("Pending requests");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `pending records overflow at ${width}`);
+    await viewPicker.click();
+    const menuBounds = await page.getByRole("listbox", { name: "Student detail views", exact: true }).boundingBox();
+    assert.ok(menuBounds.x >= 0 && menuBounds.x + menuBounds.width <= width, `view menu overflows at ${width}`);
+    await page.screenshot({ path: `../../artifacts/coordinator-student-details/view-selector-${width}.png`, fullPage: true });
+    await viewPicker.press("Escape");
+    assert.equal(await responseNote.inputValue(), "Keep this unsaved decision note");
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  mandatoryCandidates.length = 0;
+  student.pendingRequests.length = 0;
+  await page.reload();
+  console.log("PASS four styled detail views, header selector, empty/populated tables, preserved decision notes and keyboard selection");
   const profile = page.getByRole("region", { name: "Student profile" });
   const assignmentInput = information.getByRole("textbox", { name: "Advisor GUC email", exact: true });
-  assert.equal(await assignmentInput.locator("xpath=ancestor::section[contains(@class,'coordinator-student-grid-panel')]").getAttribute("aria-labelledby"), "coordinator-student-summary-heading");
+  assert.equal(await assignmentInput.locator("xpath=ancestor::section[contains(@class,'coordinator-student-grid-panel')]").getAttribute("aria-labelledby"), "coordinator-student-info-heading");
   const reassign = information.getByRole("button", { name: "Reassign advisor", exact: true });
   assert.equal(await reassign.getAttribute("aria-disabled"), "true");
   assert.equal(await reassign.evaluate((el) => getComputedStyle(el).cursor), "not-allowed");
@@ -289,7 +375,7 @@ try {
   await profile.getByText("Dr. New Advisor", { exact: true }).waitFor();
   await information.getByRole("status").getByText(/Dr. New Advisor is assigned/).waitFor();
   assert.equal(assignmentCalls, 2);
-  console.log("PASS four panels match the reference positions and advisor reassignment updates the profile");
+  console.log("PASS advising summary follows the profile inside Student info, the right column switches content, and reassignment updates the profile");
   assert.equal(await information.getByRole("button", { name: "Clear filters", exact: true }).count(), 0);
   const searchBeforeFilters = await information.getByRole("button", { name: "Search history", exact: true }).boundingBox();
   await information.getByLabel("Filter schedule history", { exact: true }).click();
@@ -345,6 +431,8 @@ try {
     await page.screenshot({ path: `../../artifacts/coordinator-student-details/${width}.png`, fullPage: true });
     await information.scrollIntoViewIfNeeded();
     assert.ok(await information.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `information overflow at ${width}`);
+    assert.equal(await otherPages.getByRole("link").count(), 4);
+    assert.ok(await otherPages.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `Other student pages overflows at ${width}`);
     if (width === 390) await page.screenshot({ path: "../../artifacts/coordinator-student-details/information-mobile.png", fullPage: true });
     if (width === 390) {
       await reopenedRow.press("Space");
@@ -379,30 +467,34 @@ try {
   bachelorProject.canRemove = true;
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.reload();
+  await chooseView("Bachelor project");
+  await advisingSummary.getByText("Eligible", { exact: true }).waitFor();
   const bachelorPanel = page.getByRole("region", { name: "Bachelor project", exact: true });
   const planned = bachelorPanel.getByText("Planned · Spring", { exact: true });
   await planned.waitFor();
   const titleBox = await bachelorPanel.getByRole("heading", { name: "Bachelor project", exact: true }).boundingBox();
   const badgeBox = await planned.boundingBox();
-  assert.ok(badgeBox.y < titleBox.y + titleBox.height && badgeBox.y + badgeBox.height > titleBox.y);
+  assert.ok(badgeBox.y >= titleBox.y + titleBox.height, "Bachelor status remains visible within the selected content");
   const unplanBox = await bachelorPanel.getByRole("button", { name: "Unplan bachelor project", exact: true }).boundingBox();
   const bachelorBodyBox = await bachelorPanel.locator(".coordinator-student-grid-body").boundingBox();
   assert.ok(Math.abs(bachelorBodyBox.x + bachelorBodyBox.width - unplanBox.x - unplanBox.width - 18) < 2);
   assert.ok(Math.abs(bachelorBodyBox.y + bachelorBodyBox.height - unplanBox.y - unplanBox.height - 18) < 2);
   const summaryColumns = await page.locator(".advising-summary-grid > div").evaluateAll((els) => els.map((el) => ({ x: el.getBoundingClientRect().x, y: el.getBoundingClientRect().y })));
   assert.ok(summaryColumns[0].x < summaryColumns[1].x && Math.abs(summaryColumns[0].y - summaryColumns[1].y) < 2);
-  const summaryBody = page.locator(".coordinator-student-summary-panel .coordinator-student-grid-body");
-  assert.ok(await summaryBody.evaluate((el) => el.scrollHeight <= el.clientHeight + 1));
+  const summaryBody = page.locator(".coordinator-student-info-panel .coordinator-student-grid-body");
   for (const height of [900, 768, 720]) {
     await page.setViewportSize({ width: 1366, height });
-    assert.ok(await summaryBody.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), `summary scrolls at height ${height}`);
-    assert.ok(await summaryBody.evaluate((el) => el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1), `summary extends beyond its panel at height ${height}`);
+    await reassign.scrollIntoViewIfNeeded();
+    const bodyBounds = await summaryBody.boundingBox();
+    const buttonBounds = await reassign.boundingBox();
+    assert.ok(buttonBounds.y >= bodyBounds.y && buttonBounds.y + buttonBounds.height <= bodyBounds.y + bodyBounds.height + 1, `advisor action is reachable inside Student info at height ${height}`);
+    assert.ok(await summaryBody.evaluate((el) => el.getBoundingClientRect().bottom <= el.parentElement.getBoundingClientRect().bottom + 1), `Student info extends beyond its panel at height ${height}`);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: "../../artifacts/coordinator-student-details/planned-spring.png", fullPage: true });
   await page.setViewportSize({ width: 375, height: 900 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  console.log("PASS planned Spring badge shares the title row and the compact summary fits without scrolling");
+  console.log("PASS selected Bachelor view keeps its status and actions, and merged Student info remains usable on short screens");
   failAccount = true;
   await page.reload();
   await information.getByText("Student account information is unavailable.", { exact: true }).waitFor();
@@ -411,6 +503,25 @@ try {
   await information.getByRole("button", { name: "Retry student information", exact: true }).click();
   await information.getByText("Active", { exact: true }).waitFor();
   console.log("PASS account-information retry recovers without hiding the advising summary");
+  const originalWorkflow = { ...student.workflow };
+  Object.assign(creditHourAllowance, { allowedHours: 23, standardHours: 30, probation: true });
+  student.academicStanding = "PROBATION";
+  student.workflow = { ...student.workflow, waitingOn: "COORDINATOR", blockingStep: "Coordinator to review the request" };
+  await page.reload();
+  await advisingSummary.getByText("23 credit hours", { exact: true }).waitFor();
+  await advisingSummary.getByText("Waiting on Coordinator", { exact: true }).waitFor();
+  assert.equal(await advisingSummary.getByText(/Probation: 25% below/).count(), 0);
+  assert.equal(await advisingSummary.getByText(/Standard for semester/).count(), 0);
+  student.workflow = { ...student.workflow, blockingStep: null, waitingOn: null };
+  bachelorProject.status = "DONE";
+  await page.reload();
+  await advisingSummary.getByText("Nothing blocking", { exact: true }).waitFor();
+  await advisingSummary.getByText("Done", { exact: true }).waitFor();
+  Object.assign(creditHourAllowance, { allowedHours: 28, standardHours: 28, probation: false });
+  student.academicStanding = "GOOD_ACADEMIC_STANDING";
+  student.workflow = originalWorkflow;
+  delete bachelorProject.status;
+  console.log("PASS live workflow/bachelor states, no-blocking fallback and probation allowance without the removed explanation");
   failDetails = true;
   await page.reload();
   await page.getByRole("alert").getByText("Student details are unavailable.").waitFor();

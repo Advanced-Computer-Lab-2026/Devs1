@@ -17,7 +17,7 @@ import CoordinatorStudentDetailsShell from "./CoordinatorStudentDetailsShell";
 import CoordinatorStudentInformation from "./CoordinatorStudentInformation";
 import AdvisorStudentInformation from "./AdvisorStudentInformation";
 import StudentProfileFields from "./StudentProfileFields";
-import { formatDateTime, seasonLabel } from "./advisingFormat";
+import { formatDateTime, seasonLabel, WAITING_ON_LABELS } from "./advisingFormat";
 import "./advisingStudentDetail.css";
 
 const PREFERENCE_LABELS = {
@@ -141,12 +141,6 @@ function SchedulingPreferencesModal({ preferences, term, showPolicyNote = false,
     <SchedulingPreferencesPanel preferences={preferences} term={term} showPolicyNote={showPolicyNote} />
   </dialog>;
 }
-
-const WAITING_ON_LABELS = {
-  ADVISOR: "Advisor",
-  COORDINATOR: "Coordinator",
-  STUDENT: "Student",
-};
 
 // Requirement 53: the advising details of a student opened from the search or
 // filter results. Any Advisor may open any advising student.
@@ -387,8 +381,180 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     </Link>
   ) : null;
 
+  const mandatoryPanel = details?.mandatoryCourses ? (
+          <section className="admin-panel" aria-labelledby="mandatory-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="mandatory-heading">Mandatory-course candidates</h2>
+              <span className="section-meta">
+                {details.mandatoryCourses.candidates.filter((course) => course.requiredThisTerm).length} mandatory this term
+                {" · "}{details.mandatoryCourses.candidates.length} to repeat
+              </span>
+            </div>
+            <p className="detail-note mandatory-intro">
+              Failed and unattended courses must be included in the draft schedule before any other
+              course, unless a removal is approved. Courses not listed here are not mandatory.{" "}
+              {isCoordinator && view === "main" ? <>Use <Link to={`/coordinator/students/${encodeURIComponent(studentId)}/draft-schedule`} state={location.state}>Manage schedule</Link> to add them to the draft.</>
+                : "Add them to the draft from the course list below."}
+            </p>
+            {removalFeedback.text ? (
+              <p className={`feedback feedback-${removalFeedback.type}`} role={removalFeedback.type === "error" ? "alert" : "status"}>
+                {removalFeedback.text}
+              </p>
+            ) : null}
+            {details.mandatoryCourses.candidates.length === 0 ? (
+              <p className="admin-hint">This student has no failed or unattended courses to repeat.</p>
+            ) : (
+              <table className="group-table mandatory-table">
+                <caption className="visually-hidden">Mandatory-course candidates</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Course</th>
+                    <th scope="col">Why mandatory</th>
+                    <th scope="col">Last attempt</th>
+                    <th scope="col" className="num">Hours</th>
+                    <th scope="col">This term</th>
+                    {isAdvisor ? <th scope="col">Removal</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {details.mandatoryCourses.candidates.map((course) => (
+                    <tr key={course.courseId}>
+                      <td>
+                        {course.requiredThisTerm ? <span className="mandatory-badge">Mandatory</span> : null}
+                        <span className="mono">{course.code}</span>
+                        <span className="cell-secondary">{course.name}</span>
+                      </td>
+                      <td>
+                        {course.reasons.map((reason) => (
+                          <span key={reason} className={`status-badge reason-${reason.toLowerCase()}`}>
+                            {REASON_LABELS[reason]}
+                          </span>
+                        ))}
+                        {course.removalPending ? (
+                          <span className="cell-secondary">Removal requested, awaiting Coordinator decision</span>
+                        ) : null}
+                      </td>
+                      <td className="cell-nowrap">
+                        {seasonLabel(course.lastAttempt.term.season)} {course.lastAttempt.term.academicYear}
+                        <span className="cell-secondary">Grade {course.lastAttempt.grade || "—"}</span>
+                      </td>
+                      <td className="num">{course.creditHours}</td>
+                      <td>
+                        {course.requiredThisTerm
+                          ? "Offered · mandatory this term"
+                          : course.unavailableReason || (course.inCurrentRegistration
+                            ? "Already being retaken"
+                            : `Not offered in ${term ? seasonLabel(term.season) : "this term"}`)}
+                      </td>
+                      {/* Requirement 64: Advisors ask the Coordinator to remove the course. */}
+                      {isAdvisor ? (
+                        <td>
+                          {course.removalPending ? (
+                            <span className="cell-secondary">Awaiting Coordinator decision</span>
+                          ) : !course.offeredThisTerm ? (
+                            <span className="cell-secondary">This course isn't offered in this semester, so a removal can't be requested now.</span>
+                          ) : removalCourseId === course.courseId ? (
+                            <MandatoryCourseRemovalRequestForm course={course} busy={submittingRemoval} disabled={creatingDraft}
+                              onSubmit={handleRemovalRequest} onCancel={() => setRemovalCourseId("")} />
+                          ) : (
+                            <button className="secondary-button action-text-button" type="button"
+                              aria-label={`Request removal of ${course.code}`}
+                              disabled={creatingDraft || submittingRemoval || Boolean(removalCourseId)}
+                              onClick={() => { setRemovalFeedback({ text: "", type: "" }); setRemovalCourseId(course.courseId); }}>
+                              Request removal
+                            </button>
+                          )}
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {details.mandatoryCourses.removedByApproval.length > 0 ? (
+              <div className="removed-courses">
+                <p className="detail-label">No longer mandatory (removal approved)</p>
+                <ul className="detail-list">
+                  {details.mandatoryCourses.removedByApproval.map((course) => (
+                    <li key={course.courseId}>
+                      <span className="detail-list-name">
+                        {course.code} · {course.name}
+                      </span>
+                      <span className="detail-list-meta">
+                        {course.reasons.map((reason) => REASON_LABELS[reason]).join(" and ")}
+                        {course.removalDecidedAt ? ` · approved ${formatDateTime(course.removalDecidedAt)}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+  ) : <p className="admin-hint">Mandatory-course candidates are unavailable.</p>;
+
+  const pendingPanel = student?.pendingRequests ? (
+          <section className="admin-panel" aria-labelledby="requests-heading">
+            <div className="panel-header">
+              <h2 className="panel-title" id="requests-heading">Pending requests</h2>
+              <span className="section-meta">
+                {student.pendingRequests.length} pending
+              </span>
+            </div>
+            {decisionFeedback.text ? (
+              <p className={`feedback feedback-${decisionFeedback.type}`} role={decisionFeedback.type === "error" ? "alert" : "status"}>
+                {decisionFeedback.text}
+              </p>
+            ) : null}
+            {student.pendingRequests.length === 0 ? (
+              <p className="admin-hint">This student has no pending requests.</p>
+            ) : (
+              <table className="group-table requests-table">
+                <caption className="visually-hidden">Pending requests</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Type</th>
+                    <th scope="col">Course</th>
+                    <th scope="col">Details</th>
+                    <th scope="col">Submitted</th>
+                    {isCoordinator ? <th scope="col">Decision</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {student.pendingRequests.map((request, index) => (
+                    <tr key={request.requestId || `${request.type}-${index}`}>
+                      <td>{labels.pendingRequestTypes[request.type] || request.type}</td>
+                      <td>
+                        {request.course ? (
+                          <>
+                            <span className="mono">{request.course.code}</span>
+                            <span className="cell-secondary">{request.course.name}</span>
+                          </>
+                        ) : (
+                          <span className="cell-muted">—</span>
+                        )}
+                      </td>
+                      <td>{request.detail}</td>
+                      <td className="cell-nowrap">
+                        {request.submittedAt ? formatDateTime(request.submittedAt) : "—"}
+                      </td>
+                      {isCoordinator ? (
+                        <td>
+                          {request.type === "MANDATORY_REMOVAL" && request.requestId ? (
+                            <MandatoryCourseRemovalDecision request={request} busy={savingDecision} disabled={creatingDraft} onDecision={handleRemovalDecision} />
+                          ) : <span className="cell-muted">—</span>}
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+  ) : <p className="admin-hint">Pending requests are unavailable.</p>;
+
   if (isCoordinator && view === "main" && student) {
     return <CoordinatorStudentInformation key={`information-${studentId}`} studentId={studentId} refreshKey={details}
+      mandatoryPanel={mandatoryPanel} pendingPanel={pendingPanel}
       profileStudent={student} backTo={backTo} backState={location.state} navigation={studentNavigation} headerAction={draftAction}
       bachelorStatus={<BachelorProjectStatus bachelorProject={details.bachelorProject} />}
       bachelorPanel={details.bachelorProject
@@ -532,173 +698,8 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             </div>
           </section>
 
-          {/* Requirement 61: failed and unattended courses as mandatory-course
-              candidates; an approved removal takes a course off the list. */}
-          <section className="admin-panel" aria-labelledby="mandatory-heading">
-            <div className="panel-header">
-              <h2 className="panel-title" id="mandatory-heading">Mandatory-course candidates</h2>
-              <span className="section-meta">
-                {details.mandatoryCourses.candidates.filter((course) => course.requiredThisTerm).length} mandatory this term
-                {" · "}{details.mandatoryCourses.candidates.length} to repeat
-              </span>
-            </div>
-            <p className="detail-note mandatory-intro">
-              Failed and unattended courses must be included in the draft schedule before any other
-              course, unless a removal is approved. Courses not listed here are not mandatory. Add them to
-              the draft from the course list below.
-            </p>
-            {removalFeedback.text ? (
-              <p className={`feedback feedback-${removalFeedback.type}`} role={removalFeedback.type === "error" ? "alert" : "status"}>
-                {removalFeedback.text}
-              </p>
-            ) : null}
-            {details.mandatoryCourses.candidates.length === 0 ? (
-              <p className="admin-hint">This student has no failed or unattended courses to repeat.</p>
-            ) : (
-              <table className="group-table mandatory-table">
-                <caption className="visually-hidden">Mandatory-course candidates</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Course</th>
-                    <th scope="col">Why mandatory</th>
-                    <th scope="col">Last attempt</th>
-                    <th scope="col" className="num">Hours</th>
-                    <th scope="col">This term</th>
-                    {isAdvisor ? <th scope="col">Removal</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {details.mandatoryCourses.candidates.map((course) => (
-                    <tr key={course.courseId}>
-                      <td>
-                        {course.requiredThisTerm ? <span className="mandatory-badge">Mandatory</span> : null}
-                        <span className="mono">{course.code}</span>
-                        <span className="cell-secondary">{course.name}</span>
-                      </td>
-                      <td>
-                        {course.reasons.map((reason) => (
-                          <span key={reason} className={`status-badge reason-${reason.toLowerCase()}`}>
-                            {REASON_LABELS[reason]}
-                          </span>
-                        ))}
-                        {course.removalPending ? (
-                          <span className="cell-secondary">Removal requested, awaiting Coordinator decision</span>
-                        ) : null}
-                      </td>
-                      <td className="cell-nowrap">
-                        {seasonLabel(course.lastAttempt.term.season)} {course.lastAttempt.term.academicYear}
-                        <span className="cell-secondary">Grade {course.lastAttempt.grade || "—"}</span>
-                      </td>
-                      <td className="num">{course.creditHours}</td>
-                      <td>
-                        {course.requiredThisTerm
-                          ? "Offered · mandatory this term"
-                          : course.unavailableReason || (course.inCurrentRegistration
-                            ? "Already being retaken"
-                            : `Not offered in ${term ? seasonLabel(term.season) : "this term"}`)}
-                      </td>
-                      {/* Requirement 64: Advisors ask the Coordinator to remove the course. */}
-                      {isAdvisor ? (
-                        <td>
-                          {course.removalPending ? (
-                            <span className="cell-secondary">Awaiting Coordinator decision</span>
-                          ) : !course.offeredThisTerm ? (
-                            <span className="cell-secondary">This course isn't offered in this semester, so a removal can't be requested now.</span>
-                          ) : removalCourseId === course.courseId ? (
-                            <MandatoryCourseRemovalRequestForm course={course} busy={submittingRemoval} disabled={creatingDraft}
-                              onSubmit={handleRemovalRequest} onCancel={() => setRemovalCourseId("")} />
-                          ) : (
-                            <button className="secondary-button action-text-button" type="button"
-                              aria-label={`Request removal of ${course.code}`}
-                              disabled={creatingDraft || submittingRemoval || Boolean(removalCourseId)}
-                              onClick={() => { setRemovalFeedback({ text: "", type: "" }); setRemovalCourseId(course.courseId); }}>
-                              Request removal
-                            </button>
-                          )}
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {details.mandatoryCourses.removedByApproval.length > 0 ? (
-              <div className="removed-courses">
-                <p className="detail-label">No longer mandatory (removal approved)</p>
-                <ul className="detail-list">
-                  {details.mandatoryCourses.removedByApproval.map((course) => (
-                    <li key={course.courseId}>
-                      <span className="detail-list-name">
-                        {course.code} · {course.name}
-                      </span>
-                      <span className="detail-list-meta">
-                        {course.reasons.map((reason) => REASON_LABELS[reason]).join(" and ")}
-                        {course.removalDecidedAt ? ` · approved ${formatDateTime(course.removalDecidedAt)}` : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </section>
-
-          <section className="admin-panel" aria-labelledby="requests-heading">
-            <div className="panel-header">
-              <h2 className="panel-title" id="requests-heading">Pending requests</h2>
-              <span className="section-meta">
-                {student.pendingRequests.length} pending
-              </span>
-            </div>
-            {decisionFeedback.text ? (
-              <p className={`feedback feedback-${decisionFeedback.type}`} role={decisionFeedback.type === "error" ? "alert" : "status"}>
-                {decisionFeedback.text}
-              </p>
-            ) : null}
-            {student.pendingRequests.length === 0 ? (
-              <p className="admin-hint">This student has no pending requests.</p>
-            ) : (
-              <table className="group-table requests-table">
-                <caption className="visually-hidden">Pending requests</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Type</th>
-                    <th scope="col">Course</th>
-                    <th scope="col">Details</th>
-                    <th scope="col">Submitted</th>
-                    {isCoordinator ? <th scope="col">Decision</th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {student.pendingRequests.map((request, index) => (
-                    <tr key={request.requestId || `${request.type}-${index}`}>
-                      <td>{labels.pendingRequestTypes[request.type] || request.type}</td>
-                      <td>
-                        {request.course ? (
-                          <>
-                            <span className="mono">{request.course.code}</span>
-                            <span className="cell-secondary">{request.course.name}</span>
-                          </>
-                        ) : (
-                          <span className="cell-muted">—</span>
-                        )}
-                      </td>
-                      <td>{request.detail}</td>
-                      <td className="cell-nowrap">
-                        {request.submittedAt ? formatDateTime(request.submittedAt) : "—"}
-                      </td>
-                      {isCoordinator ? (
-                        <td>
-                          {request.type === "MANDATORY_REMOVAL" && request.requestId ? (
-                            <MandatoryCourseRemovalDecision request={request} busy={savingDecision} disabled={creatingDraft} onDecision={handleRemovalDecision} />
-                          ) : <span className="cell-muted">—</span>}
-                        </td>
-                      ) : null}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
+          {mandatoryPanel}
+          {pendingPanel}
           </> : null}
         </>
           ) : null}

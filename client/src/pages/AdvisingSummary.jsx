@@ -3,34 +3,35 @@ import { useEffect, useState } from "react";
 import { getAdvisingSummary } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import StudentScheduleHistory from "./StudentScheduleHistory";
+import { WAITING_ON_LABELS } from "./advisingFormat";
 import "./advising.css";
 
 // Requirement 59: the system-calculated credit-hour allowance. Probation gives
 // 25% fewer hours (rounded up) and no increase.
-export function CreditHourAllowance({ allowance }) {
+export function CreditHourAllowance({ allowance, showProbationExplanation = true }) {
   if (allowance.allowedHours === null) {
     return <p className="cell-muted">No standard allowance before semester 3</p>;
   }
   return (
     <>
       <p className="detail-value">{allowance.allowedHours} credit hours</p>
-      <p className="detail-sub">
+      {!allowance.probation || showProbationExplanation ? <p className="detail-sub">
         {allowance.probation
           ? `Probation: 25% below the ${allowance.standardHours}-hour standard, rounded up. No increase allowed.`
           : `Standard for semester ${allowance.currentSemester}. Extra hours may be requested.`}
-      </p>
+      </p> : null}
     </>
   );
 }
 
 // Requirement 59: all semester 1-6 and English courses, with up to two failed
 // semester 1-6 courses tolerated.
-export function BachelorEligibility({ bachelorProject }) {
+export function BachelorEligibility({ bachelorProject, showDetails = true }) {
   if (bachelorProject.status === "DONE") {
     return (
       <>
         <span className="status-badge bachelor-eligible">Done</span>
-        <p className="detail-sub">Completed in semester 8.</p>
+        {showDetails ? <p className="detail-sub">Completed in semester 8.</p> : null}
       </>
     );
   }
@@ -39,12 +40,12 @@ export function BachelorEligibility({ bachelorProject }) {
       <span className={`status-badge ${bachelorProject.eligible ? "bachelor-eligible" : "bachelor-ineligible"}`}>
         {bachelorProject.eligible ? "Eligible" : "Not eligible"}
       </span>
-      {bachelorProject.eligible && bachelorProject.failedCourses.length ? (
+      {showDetails && bachelorProject.eligible && bachelorProject.failedCourses.length ? (
         <p className="detail-sub">
           Eligible with failed {bachelorProject.failedCourses.map((course) => course.code).join(", ")}
         </p>
       ) : null}
-      {!bachelorProject.eligible ? (
+      {showDetails && !bachelorProject.eligible ? (
         <ul className="bachelor-reasons">
           {bachelorProject.reasons.map((reason) => <li key={reason}>{reason}</li>)}
         </ul>
@@ -55,7 +56,7 @@ export function BachelorEligibility({ bachelorProject }) {
 
 // Requirement 59: read-only summary for Coordinators and Administrators in the
 // student directory. The status is derived by the server, never selected here.
-export default function AdvisingSummary({ studentId, refreshKey, showHeading = true, showHistory = true, showBachelor = true, showStatus = true, compact = false }) {
+export default function AdvisingSummary({ studentId, refreshKey, showHeading = true, showHistory = true, showBachelor = true, showStatus = true, showBlockingStep = false, showProbationExplanation = true, compact = false }) {
   const [state, setState] = useState(null);
   const [retry, setRetry] = useState(0);
 
@@ -102,16 +103,23 @@ export default function AdvisingSummary({ studentId, refreshKey, showHeading = t
           </div>
           <div>
             <p className="detail-label">Credit-hour allowance</p>
-            <CreditHourAllowance allowance={summary.creditHourAllowance} />
+            <CreditHourAllowance allowance={summary.creditHourAllowance} showProbationExplanation={showProbationExplanation} />
           </div>
           {showStatus ? <div>
             <p className="detail-label">Schedule status</p>
             <span className={compact ? "advising-summary-status-text" : `status-badge workflow-${summary.workflow.status.toLowerCase()}`}>{summary.workflow.label}</span>
             <p className="detail-sub">{summary.workflow.blockingStep || "Nothing blocking"}</p>
           </div> : null}
+          {showBlockingStep ? <div>
+            <p className="detail-label">Blocking step</p>
+            {summary.workflow.blockingStep ? <>
+              <span className="waiting-on">Waiting on {WAITING_ON_LABELS[summary.workflow.waitingOn] || "—"}</span>
+              <p className="detail-sub">{summary.workflow.blockingStep}</p>
+            </> : <p className="cell-muted">Nothing blocking</p>}
+          </div> : null}
           {showBachelor ? <div>
             <p className="detail-label">Bachelor project</p>
-            <BachelorEligibility bachelorProject={summary.bachelorProject} />
+            <BachelorEligibility bachelorProject={summary.bachelorProject} showDetails={!compact} />
           </div> : null}
         </div>
       ) : null}

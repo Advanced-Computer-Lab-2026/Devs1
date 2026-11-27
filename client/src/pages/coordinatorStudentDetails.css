@@ -11,11 +11,40 @@
 .coordinator-student-board-page .student-details-navigation { display: flex; flex: none; justify-content: center; width: 100%; min-width: 0; margin-bottom: 12px; }
 .coordinator-student-board-page .student-details-navigation .advising-student-detail-nav { position: relative; top: auto; }
 .coordinator-student-details-panel { flex: 1; min-height: 0; }
-.coordinator-student-four-grid { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1.35fr) minmax(min-content, .9fr); gap: 12px; }
-.coordinator-student-info-panel { grid-area: 1 / 1; }
-.coordinator-student-summary-panel { grid-area: 2 / 2; }
-.coordinator-student-bachelor-panel { grid-area: 2 / 1; }
+.coordinator-student-four-grid { display: grid; flex: 1; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
+.coordinator-student-information > .coordinator-student-info-panel { grid-area: 1 / 1 / 3 / 2; }
+.coordinator-student-bachelor-panel { grid-area: 2 / 2; }
 .coordinator-student-history-panel { grid-area: 1 / 2; }
+.coordinator-student-information > .coordinator-student-switchable-panel { grid-area: 1 / 2; }
+.coordinator-student-pages-panel { grid-area: 2 / 2; --student-line: var(--ui-line); --student-text: var(--ui-text); --student-accent: var(--ui-accent); }
+.coordinator-student-pages-panel .coordinator-student-page-links { margin: 0; }
+.coordinator-student-pages-panel .student-home-actions a { min-height: 46px; padding: 8px; gap: 12px; border-radius: 10px; }
+.coordinator-student-page-icon { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; background: var(--ui-accent-soft); }
+.coordinator-student-pages-panel .student-home-actions a:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.coordinator-detail-selector { width: 240px; max-width: 100%; }
+.coordinator-detail-selector .swap-group-picker { width: 100%; max-width: none; }
+.coordinator-detail-selector .swap-group-trigger { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px; padding: 6px 12px; border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-panel); color: var(--ui-accent); font: 600 .8rem/1.4 "DM Sans", system-ui, sans-serif; cursor: pointer; }
+.coordinator-detail-selector .swap-group-trigger:is(:hover, :focus-visible) { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+.coordinator-student-switchable-panel > .coordinator-student-details-heading { position: relative; z-index: 3; }
+.coordinator-detail-view[hidden] { display: none; }
+.coordinator-detail-history-export, .coordinator-detail-bachelor-status { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.coordinator-detail-bachelor { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.coordinator-detail-records > .admin-panel { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.coordinator-detail-records > .admin-panel > .panel-header > h2 { display: none; }
+.coordinator-detail-records .panel-header { flex-wrap: wrap; margin-bottom: 14px; }
+.coordinator-detail-records { max-width: 100%; overflow-x: auto; }
+.coordinator-detail-records:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.coordinator-detail-records .group-table { width: 100%; min-width: 620px; font: inherit; }
+.coordinator-detail-records .group-table :is(th, td) { font-family: inherit; text-align: start; }
+.coordinator-detail-records .mandatory-intro { line-height: 1.6; }
+@media (min-width: 981px) and (max-width: 1200px) {
+  .coordinator-student-switchable-panel > .coordinator-student-details-heading { flex-wrap: wrap; }
+  .coordinator-student-switchable-panel > .coordinator-student-details-heading > .coordinator-student-heading-status { margin-left: auto; }
+}
+@media (max-width: 520px) {
+  .coordinator-detail-selector { width: min(210px, 55vw); }
+  .coordinator-student-switchable-panel > .coordinator-student-details-heading > h2 { font-size: .95rem; padding-inline: 12px; }
+}
 .coordinator-student-grid-panel > .coordinator-student-details-heading { min-height: 0; }
 .coordinator-student-grid-panel > .coordinator-student-details-heading > h2 { display: block; min-width: 0; overflow-wrap: anywhere; text-align: start; padding: 12px 18px 12px; font: 700 clamp(1rem, 1.6vw, 1.4rem)/1.3 "DM Sans", system-ui, sans-serif; }
 .coordinator-student-grid-body { display: block; overflow: auto; padding: 18px; }
@@ -29,14 +58,15 @@
 .coordinator-student-board-page .coordinator-student-advisor-assignment { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--ui-line); }
 .coordinator-student-board-page .coordinator-student-advisor-assignment > .panel-title { margin: 0 0 12px; }
 .coordinator-student-board-page .coordinator-student-advisor-assignment > .detail-sub { margin: 0; line-height: 1.6; }
-@media (min-width: 981px) {
-  .coordinator-student-summary-panel .coordinator-student-advisor-assignment { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); align-items: center; gap: 12px 20px; }
-  .coordinator-student-summary-panel .coordinator-student-advisor-assignment > .panel-title { grid-area: 1 / 1 / 2 / 3; margin: 0; }
-  .coordinator-student-summary-panel .coordinator-student-advisor-assignment > .detail-sub { grid-area: 2 / 1; margin: 0; overflow-wrap: anywhere; }
-  .coordinator-student-summary-panel .coordinator-student-advisor-form { grid-area: 2 / 2; margin: 0; }
-  .coordinator-student-summary-panel .coordinator-student-advisor-form label { flex-basis: 180px; min-width: 0; }
-  .coordinator-student-summary-panel .coordinator-student-feedback { grid-column: 1 / -1; }
-}
+.coordinator-student-advising-summary { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--ui-line); }
+.coordinator-student-summary-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 18px; }
+.coordinator-student-summary-heading h3 { margin: 0; color: var(--ui-text); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+.coordinator-student-advising-summary .coordinator-schedule-heading-status { height: auto; flex-wrap: wrap; justify-content: flex-start; white-space: normal; }
+.coordinator-student-board-page .coordinator-student-advising-summary .advising-summary { margin: 0; padding: 0; border: 0; }
+.coordinator-student-advising-summary .detail-label { color: var(--ui-muted); font-size: .7rem; }
+.coordinator-student-advising-summary .advising-summary-reason-text { color: var(--ui-text); font-size: .9rem; }
+.coordinator-student-advising-summary .coordinator-student-advisor-form label { max-width: none; }
+.coordinator-student-advising-summary .coordinator-student-advisor-assignment .detail-sub { overflow-wrap: anywhere; }
 .coordinator-student-board-page .panel-title { font-size: .95rem; text-transform: none; letter-spacing: -.02em; }
 .coordinator-student-board-page .advising-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin: 0; }
 .coordinator-student-board-page .advising-summary-grid > div:last-child { grid-column: 1 / -1; }
@@ -49,8 +79,7 @@
 .advising-summary-compact .advising-summary-status-text { display: block; line-height: 1.4; }
 .advising-summary-compact .detail-value { margin: 0; }
 .advising-summary-compact .detail-sub { margin: 5px 0 0; }
-.coordinator-student-board-page .coordinator-student-summary-panel .advising-summary { margin: 0; padding: 0; border: 0; }
-.coordinator-student-summary-panel .coordinator-student-grid-body { min-height: min-content; overflow: visible; padding-top: 6px; }
+.coordinator-student-board-page .coordinator-student-advising-summary .advising-summary-grid.advising-summary-compact { padding: 0; gap: 18px 22px; border: 0; border-radius: 0; background: transparent; }
 .coordinator-student-board-page .advising-summary-grid .detail-value { font-size: 1.1rem; }
 .coordinator-student-board-page .student-schedule-history { margin: 0; }
 .coordinator-student-board-page .coordinator-student-bachelor-panel .admin-panel { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
@@ -156,6 +185,7 @@
   .coordinator-student-four-grid > .coordinator-student-grid-panel .coordinator-student-details-heading { display: flex; }
 }
 @media (max-width: 520px) {
+  .coordinator-student-board-page .coordinator-student-advising-summary .advising-summary-grid.advising-summary-compact { grid-template-columns: minmax(0, 1fr); }
   .coordinator-student-board-page .advising-student-profile .summary-grid > :nth-child(3) { grid-column: 1 / -1; }
   .coordinator-student-grid-body { padding: 16px; }
 }
