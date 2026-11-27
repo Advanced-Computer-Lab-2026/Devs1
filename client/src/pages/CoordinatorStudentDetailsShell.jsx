@@ -19,7 +19,7 @@ export function CoordinatorStudentDetailsPanel({ title, id, leading, trailing, h
   </section>;
 }
 
-export default function CoordinatorStudentDetailsShell({ backTo, backState, title = "Student details", headerAction, headingAccessory, children }) {
+export default function CoordinatorStudentDetailsShell({ backTo, backState, onBack, title = "Student details", headerAction, headingAccessory, children }) {
   return (
     <main className="advisor-plans-workspace advisor-directory-page coordinator-student-details-page">
       <div className="advisor-plans-board">
@@ -27,7 +27,8 @@ export default function CoordinatorStudentDetailsShell({ backTo, backState, titl
           <header className="advisor-plan-block-heading coordinator-student-details-heading">
             <div className="advisor-plans-home-slot">
               <div className="advisor-plans-home-cutout">
-                <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>Back</Link>
+                {onBack ? <button className="page-back-button" type="button" onClick={onBack}><span aria-hidden="true">←</span>Back</button>
+                  : <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>Back</Link>}
               </div>
             </div>
             <h1 id="coordinator-student-details-heading">{title}</h1>

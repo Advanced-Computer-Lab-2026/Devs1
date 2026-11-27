@@ -1,7 +1,7 @@
 import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, NavLink, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { createAdvisingDraft, getAdvisingStudent, requestMandatoryCourseRemoval } from "../api/advisingApi";
@@ -170,6 +170,7 @@ export function AdvisorStudentDraftPage() {
 
 function AdvisingStudentDetail({ studentId, view = "main" }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const isCoordinator = user?.role === "COORDINATOR";
   const isAdvisor = user?.role === "ADVISOR";
@@ -214,11 +215,27 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
 
   // Return to the list with the same search and filters it was opened from.
   const fromPendingWork = isCoordinator && typeof location.state?.pendingWorkSearch === "string";
+  const draftReturnPath = typeof location.state?.returnTo === "string"
+    ? location.state.returnTo.split(/[?#]/, 1)[0]
+    : "";
+  const validDraftReturnPaths = new Set([
+    `/advising/students/${encodeURIComponent(studentId)}/schedule`,
+    `/coordinator/students/${encodeURIComponent(studentId)}/schedule`,
+  ]);
+  const draftReturnTo = validDraftReturnPaths.has(draftReturnPath) ? location.state.returnTo : "";
   const backTo = view === "draft"
-    ? `/advising/students/${encodeURIComponent(studentId)}`
+    ? draftReturnTo || `/${isCoordinator ? "coordinator" : "advising"}/students/${encodeURIComponent(studentId)}`
     : fromPendingWork
     ? `/coordinator/pending-work${location.state.pendingWorkSearch}`
     : `${isCoordinator ? "/coordinator/students" : "/advising/students"}${location.state?.from || ""}`;
+  const handleDraftBack = () => {
+    const historyIndex = window.history.state?.idx;
+    if (Number.isInteger(historyIndex) && historyIndex > 0) {
+      navigate(-1);
+      return;
+    }
+    navigate(draftReturnTo, { replace: true });
+  };
   const student = details?.student;
   const labels = details?.labels;
   const term = details?.academicTerm;
@@ -598,12 +615,13 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
     <PageShell
       backTo={backTo}
       backState={location.state}
+      onBack={draftReturnTo ? handleDraftBack : undefined}
       title={view === "draft" ? "Schedule workspace" : "Student details"}
       headerAction={workspaceAction}
       headingAccessory={(isCoordinator || isAdvisor) && view === "draft" && student?.schedule?.status ? <span className={`status-badge workflow-${student.schedule.status.toLowerCase()}`}>
         {({ DRAFT: "Draft", READY_FOR_STUDENT_REVIEW: "Ready for student review", PROCESSED: "Processed" })[student.schedule.status] || student.schedule.status}
       </span> : null}
-      backLabel={isCoordinator ? "Student Directory" : "Advising students"}
+      backLabel={draftReturnTo ? "Schedule" : isCoordinator ? "Student Directory" : "Advising students"}
       headerNav={studentNavigation}
       wide
       showHeading={false}
