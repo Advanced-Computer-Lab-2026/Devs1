@@ -8,6 +8,7 @@ import {
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import AppPageShell from "./AppPageShell";
+import { useAuth } from "../context/useAuth";
 import { coursePricePerHour, seasonLabel } from "./advisingFormat";
 import "./extraHoursSettlement.css";
 
@@ -20,6 +21,7 @@ const formatCurrency = (amount) =>
 const delay = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 
 export default function ExtraHoursStripeCheckoutPage() {
+  const { user } = useAuth();
   const { requestId } = useParams();
   const [request, setRequest] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -131,6 +133,7 @@ export default function ExtraHoursStripeCheckoutPage() {
       description="Your payment is handled on Stripe’s hosted test page. This sandbox uses test mode and does not charge real money; card details are not sent to or stored by this application."
       backTo="/my/extra-hours-requests"
       backLabel="Extra-hours requests"
+      preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}
     >
       {message ? <p className={result === "pending" ? "feedback" : "feedback feedback-error"}
         role={result === "pending" ? "status" : "alert"}>{message}</p> : null}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import HistoryBackLink from "../components/HistoryBackLink";
 import { useAuth } from "../context/useAuth";
 import StudentGraduationPlansPanel from "./StudentGraduationPlansPanel";
 import StudentExitExamRequestsPanel from "./StudentExitExamRequestsPanel";
@@ -11,16 +11,18 @@ import "./advisingAcademicPlans.css";
 
 export default function AdvisingAcademicPlansPage() {
   const { user } = useAuth();
-  return <AcademicPlans key={`${user?.id || user?._id || ""}:${user?.role || ""}`} />;
+  return <AcademicPlans key={`${user?.id || user?._id || ""}:${user?.role || ""}`} user={user} />;
 }
 
-function AcademicPlans() {
+function AcademicPlans({ user }) {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [plansLoading, setPlansLoading] = useState(true);
   const [examsLoading, setExamsLoading] = useState(true);
   const loading = plansLoading || examsLoading;
   const home = <div className="student-academic-header-slot advisor-plans-home-slot is-home"><div className="student-academic-header-cutout advisor-plans-home-cutout">
-    <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
+    <HistoryBackLink className="page-back-button" to="/home" preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}>
+      <span aria-hidden="true">←</span>{user?.studentType === "ADVISING" ? "Back" : "Home"}
+    </HistoryBackLink>
   </div></div>;
   const refresh = <div className="student-academic-header-slot advisor-plans-home-slot coordinator-filter-slot is-refresh"><div className="student-academic-header-cutout advisor-plans-home-cutout coordinator-filter-cutout">
     <button className="page-back-button student-academic-shared-refresh action-text-button" type="button" aria-label="Refresh both" disabled={loading}

@@ -38,6 +38,7 @@ export default function ExtraHoursRequestHistoryPage() {
         : "Review this student's extra-hours request decisions and payment history."}
       backTo={backTo}
       backLabel={studentView ? "Extra-hours requests" : "Student details"}
+      preferHistory={user?.role === "ADVISOR" || (user?.role === "STUDENT" && user?.studentType === "ADVISING")}
       wide
     >
       {history}
