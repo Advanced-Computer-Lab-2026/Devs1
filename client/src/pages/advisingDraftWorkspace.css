@@ -31,6 +31,11 @@
 .advising-draft-roster { margin-top: 16px; }
 .advising-draft-roster > .panel-header { margin-bottom: 8px; }
 .advising-draft-roster .panel-title { font-size: 1rem; }
+.advising-draft-roster-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.advising-draft-roster-actions .advising-draft-clear { width: auto; min-height: 34px; margin: 0; padding: 7px 12px; font-size: .78rem; white-space: nowrap; }
+.advising-draft-roster-actions .advising-draft-clear:enabled:is(:hover, :focus-visible) { border-color: #c93645; color: #c93645; }
+.advising-draft-roster-actions .advising-draft-clear:disabled { cursor: not-allowed; opacity: .55; }
+.advising-draft-clear-reason { margin: -2px 0 8px; color: var(--muted); font-size: .78rem; line-height: 1.4; text-align: right; }
 .advising-draft-course-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .advising-draft-course { position: relative; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface, #fff); }
 .advising-draft-course-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

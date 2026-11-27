@@ -89,6 +89,13 @@ export const removeAdvisingBachelorOffering = (studentId, academicTerm, version)
     data: { academicTerm, version },
   });
 
+// Clear every course, assigned group and this term's bachelor project from the
+// open draft; the version protects against concurrent draft edits.
+export const clearAdvisingDraft = (studentId, academicTerm, version) =>
+  api.post(`/api/advising-students/${encodeURIComponent(studentId)}/draft-schedule/clear`, {
+    academicTerm, version,
+  });
+
 // Requirement 83: submit an itemized extra-hours request for Coordinator review.
 export const requestAdvisingExtraHours = (studentId, academicTerm, version, items) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/extra-hours-requests`, {

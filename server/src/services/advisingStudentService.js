@@ -841,7 +841,20 @@ const courseSelectionSummary = ({ student, term, schedule }) => {
 
 // Requirements 59 and 60: eligibility is calculated from the transcript and the
 // catalogue's semester 1-6 courses for the student's major.
-const BACHELOR_SETTLED_REVERSALS = ["CANCELLED", "REFUNDED"];
+// An approval is reversed (it no longer reserves the course, its hours or a
+// companion place) only when Finance refunded it, or cancelled its deferred
+// charge (requirement 102 stores CANCELLED with the deferred charge REMOVED).
+// A cancelled or failed gateway attempt also stores CANCELLED/FAILED, but that
+// approval still awaits settlement: the student can retry or choose another
+// payment option, so it keeps its reservation.
+const isReversedRequest = (request) => request?.settlementStatus === "REFUNDED" ||
+  (request?.settlementStatus === "CANCELLED" && request?.deferredCharge?.status === "REMOVED");
+const NOT_REVERSED_FILTER = {
+  $nor: [
+    { settlementStatus: "REFUNDED" },
+    { settlementStatus: "CANCELLED", "deferredCharge.status": "REMOVED" },
+  ],
+};
 
 // Extra-hours requests whose hours or approval still depend on the current
 // allowance. Adding or removing the project would change that allowance.
@@ -851,7 +864,7 @@ const findActiveExtraHoursRequests = ({ student, term }) => ExtraHoursRequest.fi
   requestStatus: "OPEN",
   $or: [
     { decisionStatus: "PENDING" },
-    { decisionStatus: "APPROVED", settlementStatus: { $nin: BACHELOR_SETTLED_REVERSALS } },
+    { decisionStatus: "APPROVED", ...NOT_REVERSED_FILTER },
   ],
 }).select("bachelorProjectCompanion decisionStatus").lean();
 
@@ -1060,6 +1073,7 @@ const getEligibleAdvisingCourses = async (viewer, studentId, academicTermId) => 
     extraHours,
     bachelorProject: await getBachelorProjectSummary(readContext, selectedCourses),
     bachelorOfferings: await listDraftBachelorOfferings(readContext),
+    clearDraft: await getClearDraftSummary(readContext),
   };
 };
 
@@ -1196,7 +1210,7 @@ const getApprovedExtraHoursCourseIds = async (studentId, academicTermId, session
     academicTerm: academicTermId,
     requestStatus: "OPEN",
     decisionStatus: "APPROVED",
-    settlementStatus: { $nin: ["CANCELLED", "REFUNDED"] },
+    ...NOT_REVERSED_FILTER,
   }).select("requestedItems.course");
   if (session) query = query.session(session);
   const requests = await query.lean();
@@ -1211,17 +1225,66 @@ const getOpenExtraHoursRequests = (context, session = null) => {
     academicTerm: context.term._id,
     requestStatus: "OPEN",
     decisionStatus: { $in: ["PENDING", "APPROVED"] },
-  }).select("decisionStatus settlementStatus requestedItems.course");
+  }).select("decisionStatus settlementStatus deferredCharge.status requestedItems.course");
   if (session) query = query.session(session);
   return query.lean();
+};
+
+// A course may be requested again in a term only when its most recent request
+// was rejected by the Coordinator, withdrawn by the Advisor, or reversed
+// (refunded to the student, or its deferred charge cancelled under requirement
+// 102). Any other state (pending decision, approved awaiting payment, a
+// cancelled or failed gateway attempt, deferred, paid) blocks a new request.
+const extraHoursRerequestAllowed = (request) => request.requestStatus === "WITHDRAWN" ||
+  request.decisionStatus === "REJECTED" || isReversedRequest(request);
+
+const extraHoursRerequestBlockMessage = (request, code) => {
+  if (request.decisionStatus === "PENDING") {
+    return `${code} already has an extra-hours request awaiting the Coordinator's decision for this term.`;
+  }
+  switch (request.settlementStatus) {
+    case "PAID":
+      return `${code} already has a paid extra-hours request for this term.`;
+    case "DEFERRED_TO_NEXT_INSTALLMENT":
+      return `${code} already has an approved extra-hours request whose fees were added to the next installment.`;
+    case "CANCELLED":
+      return `${code} already has an approved extra-hours request awaiting payment; the student must settle it (retry or choose another payment option).`;
+    case "AWAITING_PAYMENT_CHOICE":
+    case "FAILED":
+    case "NONE":
+      return `${code} already has an approved extra-hours request awaiting payment; the student must settle it (retry or choose another payment option).`;
+    default:
+      return `${code} already has an extra-hours request for this term that was not rejected, refunded or withdrawn.`;
+  }
+};
+
+// Map of course id -> reason the course cannot be requested again this term.
+const getExtraHoursRerequestBlocks = async (studentId, academicTermId, session = null) => {
+  let query = ExtraHoursRequest.find({ student: studentId, academicTerm: academicTermId })
+    .select("requestStatus decisionStatus settlementStatus deferredCharge.status requestedItems.course submittedAt createdAt")
+    .populate("requestedItems.course", "code")
+    .sort({ submittedAt: 1, createdAt: 1, _id: 1 });
+  if (session) query = query.session(session);
+  const requests = await query.lean();
+  const latestByCourse = new Map();
+  for (const request of requests) {
+    for (const item of request.requestedItems || []) {
+      const courseId = String(item.course?._id || item.course).toLowerCase();
+      latestByCourse.set(courseId, { request, code: item.course?.code || "This course" });
+    }
+  }
+  const blocks = new Map();
+  for (const [courseId, { request, code }] of latestByCourse) {
+    if (!extraHoursRerequestAllowed(request)) blocks.set(courseId, extraHoursRerequestBlockMessage(request, code));
+  }
+  return blocks;
 };
 
 // Keep extra-hours requests sequential: no new request is allowed while a
 // previous approval is awaiting settlement or while its courses still need
 // to be placed into the draft. Reversed approvals no longer reserve hours.
 const extraHoursRequestSequenceBlocker = (requests, schedule) => {
-  const activeRequests = requests.filter((request) =>
-    !["CANCELLED", "REFUNDED"].includes(request.settlementStatus));
+  const activeRequests = requests.filter((request) => !isReversedRequest(request));
   if (activeRequests.some((request) => request.decisionStatus === "PENDING")) {
     return "An extra-hours request is already awaiting a Coordinator decision for this term.";
   }
@@ -1316,10 +1379,13 @@ const getExtraHoursEligibility = async (context, openRequests) => {
   }
   const pendingCoordinatorDecision = openRequests.some((request) => request.decisionStatus === "PENDING");
   const requestSequenceMessage = extraHoursRequestSequenceBlocker(openRequests, context.schedule);
-  const requestedCourseIds = new Set();
+  // Courses whose most recent request blocks a new one are never offered.
+  const requestedCourseIds = new Set(
+    (await getExtraHoursRerequestBlocks(context.student._id, context.term._id)).keys()
+  );
   const courseRequestStatuses = {};
   for (const request of openRequests) {
-    if (["CANCELLED", "REFUNDED"].includes(request.settlementStatus)) continue;
+    if (isReversedRequest(request)) continue;
     const state = request.decisionStatus === "PENDING"
       ? "PENDING_COORDINATOR"
       : ["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"].includes(request.settlementStatus)
@@ -1373,6 +1439,7 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
   const graduationWithinOneYear = await graduatingWithinOneYear(student._id);
   const maximumCreditHours = maximumExtraCreditHours(allowance, graduationWithinOneYear);
   const approvedCourseIds = await getApprovedExtraHoursCourseIds(student._id, term._id);
+  const rerequestBlocks = await getExtraHoursRerequestBlocks(student._id, term._id);
   const allowedCourses = new Map(extraHoursChoices(context, approvedCourseIds, maximumCreditHours)
     .map((course) => [course.courseId, course]));
   const missingMandatory = missingMandatoryCourseIds(context);
@@ -1409,6 +1476,7 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
     }
     const key = item.course.toLowerCase();
     const course = allowedCourses.get(key);
+    if (rerequestBlocks.has(key)) throw httpError(409, rerequestBlocks.get(key));
     if (missingMandatory.size && !missingMandatory.has(key)) {
       throw httpError(409, "Select all mandatory courses before requesting extra hours for other courses.");
     }
@@ -1446,7 +1514,7 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
       requestStatus: "OPEN",
       decisionStatus: "APPROVED",
       bachelorProjectCompanion: true,
-      settlementStatus: { $nin: ["CANCELLED", "REFUNDED"] },
+      ...NOT_REVERSED_FILTER,
     }).select("requestedItems.course").lean();
     const approvedIds = [...new Set(approved
       .flatMap((request) => request.requestedItems.map((item) => String(item.course)))
@@ -1521,6 +1589,9 @@ const submitExtraHoursRequest = async (viewer, studentId, input) => {
         await getOpenExtraHoursRequests(context, session), schedule,
       );
       if (requestSequenceBlocker) throw httpError(409, requestSequenceBlocker);
+      const rerequestBlocksAtCommit = await getExtraHoursRerequestBlocks(student._id, term._id, session);
+      const blockedItem = requestItems.find((item) => rerequestBlocksAtCommit.has(item.course));
+      if (blockedItem) throw httpError(409, rerequestBlocksAtCommit.get(blockedItem.course));
       const approvedCourseIdsAtCommit = await getApprovedExtraHoursCourseIds(student._id, term._id, session);
       if (requestItems.some((item) => approvedCourseIdsAtCommit.has(item.course))) {
         throw httpError(409, "A course with an approved extra-hours request cannot be requested again for this term.");
@@ -2470,6 +2541,119 @@ const removeBachelorOfferingFromDraft = async (viewer, studentId, input) => {
   };
 };
 
+// Clearing the draft lets staff start the term's selection again, for example
+// to take the bachelor project (which needs an empty draft). Like the other
+// draft edits it needs an open draft during the advising period. A project
+// taken this term is removed with the courses, so the remove-project rule for
+// pending or approved extra-hours requests applies; those requests are kept.
+const clearDraftBlocker = async (context, session = null) => {
+  const { schedule, term } = context;
+  if (!schedule || schedule.scheduleType !== "ADVISING") return "There is no advising draft for this term to clear.";
+  if (schedule.status !== "DRAFT") return "Only an open draft can be cleared.";
+  const selection = courseSelectionSummary(context);
+  if (!selection.canAddCourses) {
+    return getDeadlineStatus(term).advising.isOpen
+      ? selection.message
+      : "The draft can only be cleared during the advising period for this term.";
+  }
+  const takenThisTerm = bachelorProjectTakenInTerm(schedule, term);
+  if (!(schedule.entries || []).length && !takenThisTerm && !schedule.bachelorProject?.offering) {
+    return "The draft is already empty.";
+  }
+  if (takenThisTerm && (await withAdvisingSession(findActiveExtraHoursRequests(context), session)).length) {
+    return "The bachelor project has an extra-hours request that is pending or approved, so the draft cannot be cleared.";
+  }
+  return "";
+};
+
+const getClearDraftSummary = async (context) => {
+  const message = await clearDraftBlocker(context);
+  return { allowed: !message, message };
+};
+
+// Remove every course entry (mandatory or not), release each assigned group
+// seat once, and remove this term's bachelor project and its offering seat, in
+// one transaction guarded by the draft version. A project planned for the next
+// term is kept: it does not change this term's courses or hours.
+const clearAdvisingDraft = async (viewer, studentId, input) => {
+  const { academicTerm, version } = input || {};
+  if (typeof academicTerm !== "string" || !/^[0-9a-fA-F]{24}$/.test(academicTerm) ||
+      !Number.isSafeInteger(version) || version < 1 || !Number.isSafeInteger(version + 1)) {
+    throw httpError(400, "A valid academic term and draft version are required.");
+  }
+  const stale = "The draft has changed. Reload the draft before clearing it.";
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      const context = await loadAdvisingCourseContext(viewer, studentId, academicTerm, session);
+      const { student, term, schedule, staff } = context;
+      if (!schedule || schedule.scheduleType !== "ADVISING") throw httpError(404, "There is no advising draft for this term to clear.");
+      if (schedule.status !== "DRAFT") throw httpError(409, "Only an open draft can be cleared.");
+      await verifyAdvisingDeadline(term._id);
+      if (schedule.version !== version) throw httpError(409, stale);
+      const blocked = await clearDraftBlocker(context, session);
+      if (blocked) throw httpError(409, blocked);
+
+      const takenThisTerm = bachelorProjectTakenInTerm(schedule, term);
+      const offeringId = schedule.bachelorProject?.offering || null;
+      const keptProject = takenThisTerm || !schedule.bachelorProject ? undefined : (({ season, addedBy, addedAt }) =>
+        ({ season, addedBy, addedAt }))(schedule.bachelorProject);
+      await new Schedule({
+        ...schedule,
+        entries: [],
+        registeredCreditHours: 0,
+        bachelorProject: keptProject,
+        version: version + 1,
+        lastUpdatedBy: staff._id,
+      }).validate();
+
+      const unset = takenThisTerm
+        ? { bachelorProject: 1 }
+        : offeringId
+          ? { "bachelorProject.offering": 1, "bachelorProject.offeringAddedBy": 1, "bachelorProject.offeringAddedAt": 1 }
+          : null;
+      const updated = await Schedule.findOneAndUpdate({
+        _id: schedule._id,
+        student: student._id,
+        academicTerm: term._id,
+        scheduleType: "ADVISING",
+        status: "DRAFT",
+        version,
+      }, {
+        $set: { entries: [], registeredCreditHours: 0, lastUpdatedBy: staff._id },
+        ...(unset ? { $unset: unset } : {}),
+        $inc: { version: 1 },
+      }, { new: true, runValidators: true, session });
+      if (!updated) throw httpError(409, stale);
+
+      // The schedule update above succeeded on this exact version, so each
+      // seat is released once, together with the edit or not at all.
+      await releaseEntrySeatCounts({ entries: schedule.entries || [], major: student.major, session });
+      if (offeringId) {
+        await BachelorOffering.updateOne(
+          { _id: offeringId, assignedStudent: student._id },
+          { $set: { assignedStudent: null }, $unset: { assignedAt: 1 } },
+          { session }
+        );
+      }
+
+      result = {
+        removedCourseCount: (schedule.entries || []).length,
+        removedBachelorProject: takenThisTerm,
+        removedBachelorOffering: Boolean(offeringId),
+        draft: {
+          ...courseSelectionSummary({ ...context, schedule: updated }).draft,
+          registeredCreditHours: updated.registeredCreditHours,
+        },
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+  return result;
+};
+
 const addBachelorProject = (viewer, studentId, input) =>
   changeBachelorProject(viewer, studentId, input, { removing: false });
 const removeBachelorProject = (viewer, studentId, input) =>
@@ -2520,4 +2704,5 @@ module.exports = {
   removeBachelorProject: announceAdvisingChange(removeBachelorProject, "Bachelor project removed"),
   addBachelorOfferingToDraft: announceAdvisingChange(addBachelorOfferingToDraft, "Bachelor offering added"),
   removeBachelorOfferingFromDraft: announceAdvisingChange(removeBachelorOfferingFromDraft, "Bachelor offering removed"),
+  clearAdvisingDraft: announceAdvisingChange(clearAdvisingDraft, "Draft schedule cleared"),
 };
