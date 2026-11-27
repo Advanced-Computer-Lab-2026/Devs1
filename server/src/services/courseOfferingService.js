@@ -322,7 +322,7 @@ const assertCurriculumComplete = (course, groups, eligibleGroups) => {
   }
 };
 
-const assertEligibleGroupsMatchCourse = (course, eligibleGroups) => {
+const assertEligibleGroupsMatchCourse = (course, eligibleGroups, season) => {
   if (!course?.majors?.length) return;
 
   for (const group of eligibleGroups || []) {
@@ -331,6 +331,9 @@ const assertEligibleGroupsMatchCourse = (course, eligibleGroups) => {
         `${course.code} is not offered to the ${group.major} major according to the MET and DMET curriculum sheet.`
       );
     }
+
+    // Summer offerings can serve students from any semester.
+    if (season === "SUMMER") continue;
 
     const expectedSemester = semesterForMajor(course, group.major);
     if (expectedSemester && Number(group.semester) !== Number(expectedSemester)) {
@@ -663,7 +666,7 @@ const assertCourseIsOfferedInTerm = (course, academicTerm) => {
 
   const seasons = course.offeringSeasons || [];
 
-  if (seasons.length > 0 && !seasons.includes(academicTerm.season)) {
+  if (academicTerm.season !== "SUMMER" && seasons.length > 0 && !seasons.includes(academicTerm.season)) {
     throw new OfferingError(
       `${course.code} is not offered in the ${academicTerm.season} season according to the MET and DMET curriculum sheet.`
     );
@@ -1126,7 +1129,7 @@ const createCourseOffering = async (payload) => {
   const eligibleGroups = prepareEligibleGroups(payload.eligibleGroups);
   const groups = prepareGroups(payload.groups, [], eligibleGroups);
 
-  assertEligibleGroupsMatchCourse(course, eligibleGroups);
+  assertEligibleGroupsMatchCourse(course, eligibleGroups, academicTerm.season);
   assertGroupsAreValid(groups);
   assertCurriculumComplete(course, groups, eligibleGroups);
   assertPublishable({
