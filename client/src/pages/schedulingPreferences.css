@@ -32,7 +32,7 @@
 .preferences-workspace :is(.primary-button, .secondary-button) { padding: 9px 14px; border: 1px solid var(--ui-accent); border-radius: 999px; background: var(--ui-panel); color: var(--ui-accent); font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; transition: background-color 180ms ease, color 180ms ease; }
 .preferences-workspace :is(.primary-button, .secondary-button):hover { background: var(--ui-accent); color: white; }
 .preferences-workspace .preferences-form .secondary-button { background: #087f8c; border-color: #087f8c; color: white; }
-.preferences-workspace .preferences-form .secondary-button:hover { background: #066773; border-color: #066773; }
+.preferences-workspace .preferences-form .secondary-button:hover { background: #066773; border-color: #066773; color: white; }
 .preferences-workspace .preferences-save-button { background: #087f8c; border-color: #087f8c; color: white; cursor: pointer; white-space: nowrap; }
 .preferences-workspace .preferences-save-button:hover { background: #066773; border-color: #066773; color: white; }
 .preferences-workspace button:disabled { opacity: .5; cursor: not-allowed; }
@@ -52,11 +52,9 @@
 .preferences-workspace :is(.pref-input, .pref-note-textarea):disabled { background: var(--ui-bg); opacity: .75; cursor: not-allowed; }
 .time-range-fields, .group-fields-wrap { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; min-width: 0; }
 .time-input-wrap, .group-number-wrap { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.preferences-workspace .time-input-12 { max-width: 100%; }
-.preferences-workspace .time-input-12 select { min-width: 0; min-height: 36px; padding: 5px; border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-panel); color: var(--ui-text); font: inherit; font-size: .8rem; }
-.preferences-workspace .time-input-12 select:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
-.time-input-wrap { flex: 1 1 140px; }
-.time-presets-select, .group-code-input, .group-type-select { flex: 1 1 130px; }
+.time-input-wrap { flex: 1 1 120px; }
+.time-presets-select { flex: 1.4 1 190px; }
+.group-code-input, .group-type-select { flex: 1 1 130px; }
 .preferences-workspace .group-num-input { width: 75px; }
 .pref-row-actions { display: flex; flex-direction: column; gap: 6px; }
 .preferences-workspace :is(.reorder-btn, .remove-pref-btn) { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-panel); color: var(--ui-accent); font: inherit; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
