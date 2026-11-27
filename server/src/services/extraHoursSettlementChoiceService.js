@@ -77,6 +77,43 @@ const isRetryableGatewayRequest = (request) => {
     ["FAILED", "CANCELLED"].includes(lastAttempt.status);
 };
 
+const hasPendingGatewayAttempt = (request) => (request.paymentAttempts || [])
+  .some((attempt) => attempt.method === "GATEWAY" && attempt.status === "PENDING");
+
+// Requirement 91 (E91): an approved request stays Awaiting Payment Choice until
+// one option is confirmed. After a gateway attempt was cancelled or failed (and
+// no checkout is still open) the student may retry the gateway, pay from the
+// wallet, or move the charge to the next installment.
+const isOpenForSettlementChoice = (request) => !hasPendingGatewayAttempt(request) &&
+  (request.settlementStatus === "AWAITING_PAYMENT_CHOICE" || isRetryableGatewayRequest(request));
+
+const PENDING_GATEWAY_MESSAGE = "A Stripe checkout is still in progress. Finish or cancel it before choosing another payment option.";
+
+// Defence in depth against paying twice for a course: refuse a payment or a
+// deferred charge when another open approved request for the same term and
+// course is already paid or deferred.
+const assertNoSettledDuplicateRequest = async (request, session = null) => {
+  const courseIds = (request.requestedItems || []).map((item) => item.course?._id || item.course);
+  if (!courseIds.length) return;
+  let query = ExtraHoursRequest.findOne({
+    _id: { $ne: request._id },
+    student: request.student?._id || request.student,
+    academicTerm: request.academicTerm?._id || request.academicTerm,
+    requestStatus: "OPEN",
+    decisionStatus: "APPROVED",
+    settlementStatus: { $in: ["PAID", "DEFERRED_TO_NEXT_INSTALLMENT"] },
+    "requestedItems.course": { $in: courseIds },
+  }).select("requestedItems.course settlementStatus").populate("requestedItems.course", "code");
+  if (session) query = query.session(session);
+  const duplicate = await query.lean();
+  if (!duplicate) return;
+  const requested = new Set(courseIds.map(String));
+  const codes = duplicate.requestedItems
+    .filter((item) => requested.has(String(item.course?._id || item.course)))
+    .map((item) => item.course?.code || "A course");
+  throw Object.assign(new Error(`${codes.join(", ")} already has another ${duplicate.settlementStatus === "PAID" ? "paid" : "deferred"} extra-hours request for this term, so this request cannot be settled.`), { statusCode: 409 });
+};
+
 const getMyExtraHoursRequestsAwaitingChoice = async (viewer) => {
   const student = await getActiveAdvisingStudent(viewer);
   const requests = await ExtraHoursRequest.find({
@@ -141,19 +178,26 @@ const chooseExtraHoursSettlementIntent = async (viewer, requestId, settlementInt
   }
 
   const previous = await ExtraHoursRequest.findOne({ _id: requestId, student: student._id,
-    requestStatus: "OPEN", decisionStatus: "APPROVED", settlementStatus: "AWAITING_PAYMENT_CHOICE",
-    paymentAttempts: { $not: { $elemMatch: { method: "GATEWAY", status: "PENDING" } } } })
-    .select("settlementIntent").lean();
-  const updated = await ExtraHoursRequest.findOneAndUpdate(
+    requestStatus: "OPEN", decisionStatus: "APPROVED" })
+    .select("settlementIntent settlementStatus settlementOption paymentAttempts").lean();
+  if (previous && hasPendingGatewayAttempt(previous)) throw httpError(409, PENDING_GATEWAY_MESSAGE);
+  // A cancelled or failed gateway attempt returns the request to Awaiting
+  // Payment Choice; the final option is recorded only when one is confirmed.
+  const reopenAfterGateway = Boolean(previous) && isOpenForSettlementChoice(previous) &&
+    previous.settlementStatus !== "AWAITING_PAYMENT_CHOICE";
+  const updated = !previous || !isOpenForSettlementChoice(previous) ? null : await ExtraHoursRequest.findOneAndUpdate(
     {
       _id: requestId,
       student: student._id,
       requestStatus: "OPEN",
       decisionStatus: "APPROVED",
-      settlementStatus: "AWAITING_PAYMENT_CHOICE",
-      paymentAttempts: { $not: { $elemMatch: { method: "GATEWAY", status: "PENDING" } } },
+      settlementStatus: previous.settlementStatus,
+      paymentAttempts: { $size: (previous.paymentAttempts || []).length,
+        $not: { $elemMatch: { method: "GATEWAY", status: "PENDING" } } },
     },
-    { $set: { settlementIntent } },
+    reopenAfterGateway
+      ? { $set: { settlementIntent, settlementStatus: "AWAITING_PAYMENT_CHOICE" }, $unset: { settlementOption: 1 }, $inc: { __v: 1 } }
+      : { $set: { settlementIntent } },
     { new: true, runValidators: true }
   )
     .populate("academicTerm", "academicYear season")
@@ -192,6 +236,8 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
           request.settlementStatus !== "AWAITING_PAYMENT_CHOICE" || request.settlementIntent !== "NEXT_INSTALLMENT") {
         throw httpError(409, "Choose the next installment for an approved request before confirming its deferred charge.");
       }
+      if (hasPendingGatewayAttempt(request)) throw httpError(409, PENDING_GATEWAY_MESSAGE);
+      await assertNoSettledDuplicateRequest(request, session);
 
       const amount = request.totalCost;
       const items = request.requestedItems || [];
@@ -243,6 +289,7 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
         decisionStatus: "APPROVED",
         settlementStatus: "AWAITING_PAYMENT_CHOICE",
         settlementIntent: "NEXT_INSTALLMENT",
+        paymentAttempts: { $not: { $elemMatch: { method: "GATEWAY", status: "PENDING" } } },
       }, {
         $set: {
           settlementStatus: "DEFERRED_TO_NEXT_INSTALLMENT",
@@ -319,6 +366,10 @@ const confirmExtraHoursDeferredCharge = async (viewer, requestId) => {
 
 module.exports = {
   getActiveAdvisingStudent,
+  isRetryableGatewayRequest,
+  hasPendingGatewayAttempt,
+  assertNoSettledDuplicateRequest,
+  PENDING_GATEWAY_MESSAGE,
   getMyExtraHoursRequestsAwaitingChoice,
   getMyExtraHoursRequestForCheckout,
   chooseExtraHoursSettlementIntent,

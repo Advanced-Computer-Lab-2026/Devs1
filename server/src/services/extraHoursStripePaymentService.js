@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const ExtraHoursRequest = require("../models/ExtraHoursRequest");
 const FinancialRecord = require("../models/FinancialRecord");
 const Student = require("../models/Student");
-const { getActiveAdvisingStudent } = require("./extraHoursSettlementChoiceService");
+const { getActiveAdvisingStudent, assertNoSettledDuplicateRequest } = require("./extraHoursSettlementChoiceService");
 const stripeGateway = require("./stripeGateway");
 const { notifyRequestAdvisor, notifyStudentOnPayment } = require("./notificationService");
 
@@ -155,6 +155,7 @@ const recordSessionOutcome = async (stripeSession, outcome) => {
             request.settlementStatus === "PAID") {
           throw httpError(409, "This approved request can no longer accept a Stripe payment.");
         }
+        await assertNoSettledDuplicateRequest(request, dbSession);
         const now = new Date();
         const studentProfile = await Student.findById(request.student).select("user").session(dbSession).lean();
         if (!studentProfile?.user) throw httpError(409, "The Stripe payment is not linked to an active student profile.");
@@ -247,6 +248,7 @@ const createOrResumeStripeCheckout = async (viewer, requestId) => {
   if (!canStartFirst && !canRetry) {
     throw httpError(409, "This request is no longer available for a new Stripe payment. Refresh and try again.");
   }
+  await assertNoSettledDuplicateRequest(refreshed);
 
   const attemptNumber = refreshed.paymentAttempts.length;
   const updateFilter = {

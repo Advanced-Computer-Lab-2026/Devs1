@@ -174,6 +174,14 @@ module.exports = {
     }).required(),
     "body"
   ),
+  // Clearing a draft: the displayed term and the current draft version.
+  validateClearAdvisingDraftBody: runValidation(
+    Joi.object({
+      academicTerm: objectId.required(),
+      version: Joi.number().integer().min(1).strict().required(),
+    }).required(),
+    "body"
+  ),
   // Requirement 80: accept only the displayed term and a safe persisted version.
   validateReviewReadinessQuery: runValidation(Joi.object({}).required(), "query"),
   validateMarkReadyForReviewBody: runValidation(

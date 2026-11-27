@@ -12,6 +12,12 @@ import ExtraHoursRequestDirectory from "./ExtraHoursRequestDirectory";
 import { formatDateTime } from "./advisingFormat";
 import "./extraHoursSettlement.css";
 
+// Requirement 91 (E91): after a cancelled or failed Stripe attempt the request
+// still awaits a payment choice, so every option stays available.
+const isRetryableGateway = (request) => ["FAILED", "CANCELLED"].includes(request?.settlementStatus) &&
+  request.settlementOption === "GATEWAY" && request.settlementIntent === "PAY_NOW" &&
+  ["FAILED", "CANCELLED"].includes(request.lastPaymentAttempt?.status);
+
 const CHOICES = [
   { value: "PAY_NOW", label: "Pay now" },
   { value: "NEXT_INSTALLMENT", label: "Add to next university installment" },
@@ -45,7 +51,7 @@ export default function ExtraHoursSettlementChoicePage() {
         setPayNowRequest((current) => {
           if (!current) return null;
           return refreshedRequests.find((item) => item.requestId === current.requestId &&
-            item.settlementStatus === "AWAITING_PAYMENT_CHOICE") || null;
+            (item.settlementStatus === "AWAITING_PAYMENT_CHOICE" || isRetryableGateway(item))) || null;
         });
       })
       .catch((error) => {
@@ -168,23 +174,48 @@ export default function ExtraHoursSettlementChoicePage() {
     if (!request) return null;
     const saving = savingRequestId === request.requestId;
     const busy = Boolean(savingRequestId || processingPaymentRequestId || confirmingDeferredRequestId);
-    const retryableGateway = ["FAILED", "CANCELLED"].includes(request.settlementStatus) &&
-      request.settlementOption === "GATEWAY" && request.settlementIntent === "PAY_NOW" &&
-      ["FAILED", "CANCELLED"].includes(request.lastPaymentAttempt?.status);
+    const retryableGateway = isRetryableGateway(request);
     const pendingGateway = request.settlementStatus === "AWAITING_PAYMENT_CHOICE" &&
       request.settlementOption === "GATEWAY" && request.lastPaymentAttempt?.status === "PENDING";
     return (
       <section className="extra-hours-choice-card" aria-label="Settlement options">
         <h3>Settlement options</h3>
-        {retryableGateway || pendingGateway ? (
-          <div className="extra-hours-choice-actions" aria-label={pendingGateway ? "Continue Stripe payment" : "Retry Stripe payment"}>
+        {pendingGateway ? (
+          <div className="extra-hours-choice-actions" aria-label="Continue Stripe payment">
             <button
               className="extra-hours-pay-now-choice"
               type="button"
               disabled={busy}
               onClick={() => openCardCheckout(request)}
             >
-              {pendingGateway ? "Continue Stripe test payment" : "Retry Stripe test payment"}
+              Continue Stripe test payment
+            </button>
+          </div>
+        ) : retryableGateway ? (
+          <div className="extra-hours-choice-actions" aria-label="Retry or choose another payment option">
+            <button
+              className="extra-hours-pay-now-choice"
+              type="button"
+              disabled={busy}
+              onClick={() => openCardCheckout(request)}
+            >
+              Retry Stripe test payment
+            </button>
+            <button
+              className="extra-hours-pay-now-choice action-text-button"
+              type="button"
+              disabled={busy}
+              onClick={() => { setPayNowRequest(request); setPaymentFailureOpen(false); }}
+            >
+              Pay from wallet
+            </button>
+            <button
+              className="extra-hours-installment-choice action-text-button"
+              type="button"
+              disabled={busy}
+              onClick={() => handleChoose(request, "NEXT_INSTALLMENT")}
+            >
+              {saving ? "Saving choice..." : "Add to next university installment"}
             </button>
           </div>
         ) : (
@@ -221,7 +252,7 @@ export default function ExtraHoursSettlementChoicePage() {
           {pendingGateway
             ? "This payment is open in Stripe test mode. Continue checkout to finish it; payment details are entered on Stripe and are not stored by this application."
             : retryableGateway
-            ? "The previous Stripe test payment did not complete. Retry it from Stripe Checkout; no card details are sent to or stored by this application."
+            ? "The previous Stripe test payment did not complete, and nothing was charged. Choose how to settle this request: retry Stripe Checkout, pay from your wallet, or add the amount to your next installment. No card details are sent to or stored by this application."
             : request.settlementIntent === "NEXT_INSTALLMENT"
               ? "Your request stays Awaiting Payment Choice until you confirm. Confirmation adds one outstanding charge to the next installment and activates the approved courses; it does not charge your wallet or gateway."
               : "Your request stays Awaiting Payment Choice until the selected path is confirmed. Saving a choice here does not charge your wallet, contact a payment gateway, add an installment charge, or activate courses."}

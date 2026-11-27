@@ -12,6 +12,7 @@ import {
   requestAdvisingExtraHours,
   addAdvisingBachelorOffering,
   removeAdvisingBachelorOffering,
+  clearAdvisingDraft,
 } from "../api/advisingApi";
 import { getAcademicTerms } from "../api/academicTermApi";
 import { getStudentSchedule } from "../api/scheduleApi";
@@ -19,6 +20,7 @@ import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import BachelorOfferingChoices from "./BachelorOfferingChoices";
+import ConfirmDialog from "./ConfirmDialog";
 import { COURSE_TYPE_LABELS, termLabel } from "./advisingFormat";
 import "./advisingDraftWorkspace.css";
 
@@ -334,6 +336,8 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const [selectedSlotsCourse, setSelectedSlotsCourse] = useState(null);
   const [selectedBachelorOfferingId, setSelectedBachelorOfferingId] = useState(null);
   const [busyBachelorOfferingId, setBusyBachelorOfferingId] = useState("");
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
+  const [clearingDraft, setClearingDraft] = useState(false);
   // Keep each offering's slot data when its dialog closes so the Add button
   // can still validate the choices made before clicking Done.
   const [slotsViews, setSlotsViews] = useState({});
@@ -469,7 +473,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const scheduleData = currentSchedule?.data;
   const scheduleCourseDetails = Object.fromEntries((scheduleData?.courses || []).map((course) => [course.courseId, course]));
   const scheduleMatchesSelectedTerm = Boolean(scheduleData?.academicTermId && scheduleData.academicTermId === selectedTermId);
-  const courseMutationBusy = Boolean(addingCourse || resolvingCourseId || removingCourse || savingSlotsCourseId || busyBachelorOfferingId);
+  const courseMutationBusy = Boolean(addingCourse || resolvingCourseId || removingCourse || savingSlotsCourseId || busyBachelorOfferingId || clearingDraft);
   const selectedCourses = data?.selectedCourses || [];
   const bachelorOfferings = data?.bachelorOfferings || [];
   const selectedBachelorOffering = hasBachelorProject ? bachelorOfferings.find(offering => offering.inDraft) || data?.bachelorProject?.selected?.offering : null;
@@ -953,6 +957,52 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       setBusyBachelorOfferingId("");
     }
   };
+  // Clearing needs an open draft during the advising period; the server
+  // rechecks the status, deadline and version before removing anything.
+  const clearDraftReason = loadingCourses
+    ? "Checking the draft and the advising deadline..."
+    : !data
+      ? "The draft could not be loaded. Retry loading the courses."
+      : !selection?.draft
+        ? "There is no draft to clear for this term."
+        : displayMessage(data.clearDraft?.message, data.clearDraft ? "" : "Only an open draft can be cleared.");
+  const canClearDraft = !clearDraftReason && !courseMutationBusy;
+  const handleClearDraft = async () => {
+    if (courseMutationRef.current || !canClearDraft || !selection?.draft?.version) return;
+    courseMutationRef.current = true;
+    setClearingDraft(true);
+    setAdditionFeedback(null);
+    try {
+      const response = await clearAdvisingDraft(studentId, selectedTermId, selection.draft.version);
+      setClearDialogOpen(false);
+      setSelectedSlotsCourse(null);
+      setSelectedBachelorOfferingId(null);
+      setCourseGroupSelections({});
+      setPickerStep("bachelor");
+      setCoursesRetry(retry => retry + 1);
+      setSlotsRetry(retry => retry + 1);
+      setScheduleRetry(retry => retry + 1);
+      let description = "Add the mandatory courses again first, or add the bachelor project to the empty draft.";
+      try {
+        if (onCourseAdded) await onCourseAdded();
+      } catch {
+        description += " Reload the student's details to see the latest state.";
+      }
+      operationToast.success({ key: `draft-cleared-${studentId}`, title: response.data.message || "Draft cleared", description });
+    } catch (error) {
+      const text = getApiErrorMessage(error, "Unable to clear the draft schedule.");
+      setClearDialogOpen(false);
+      setAdditionFeedback({ academicTermId: selectedTermId, type: "error", text });
+      operationToast.error({ key: `draft-cleared-${studentId}`, title: "Draft could not be cleared", description: text });
+      if (error.response?.status === 409) {
+        setCoursesRetry(retry => retry + 1);
+        setScheduleRetry(retry => retry + 1);
+      }
+    } finally {
+      courseMutationRef.current = false;
+      setClearingDraft(false);
+    }
+  };
   const openBachelorOffering = offeringId => {
     setAdditionFeedback(null);
     setSelectedBachelorOfferingId(offeringId);
@@ -1043,8 +1093,16 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           <div className="advising-draft-roster">
             <div className="panel-header">
               <h3 className="panel-title">{isFinalizedSchedule ? "Courses in schedule" : "Courses in draft"}</h3>
-              <span className="section-meta">{loadingCourses ? <SkeletonLine width="65px" /> : <>{draftItemCount} course{draftItemCount === 1 ? "" : "s"}</>}</span>
+              <div className="advising-draft-roster-actions">
+                <span className="section-meta">{loadingCourses ? <SkeletonLine width="65px" /> : <>{draftItemCount} course{draftItemCount === 1 ? "" : "s"}</>}</span>
+                <button className="secondary-button action-text-button advising-draft-clear" type="button"
+                  disabled={!canClearDraft} aria-describedby={clearDraftReason ? `advising-draft-clear-reason-${studentId}` : undefined}
+                  onClick={() => setClearDialogOpen(true)}>
+                  {clearingDraft ? "Clearing..." : "Clear draft"}
+                </button>
+              </div>
             </div>
+            {clearDraftReason ? <p className="advising-draft-clear-reason" id={`advising-draft-clear-reason-${studentId}`}>{clearDraftReason}</p> : null}
             {loadingCourses ? <ul className="advising-draft-course-list" aria-hidden="true">
               {[0, 1].map(index => <li className="advising-draft-course" key={index}><SkeletonLine width="48%" /><SkeletonLine width="30%" className="skeleton-caption-line" /></li>)}
             </ul> : draftItemCount ? (
@@ -1054,6 +1112,10 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
             )}
           </div>
         </section>
+        <ConfirmDialog isOpen={clearDialogOpen} title="Clear the draft schedule?"
+          description={`This removes every course, assigned group and the bachelor project from the draft. Mandatory courses must be added again first.${data?.bachelorProject?.selected && !data.bachelorProject.selected.takenThisTerm ? " The bachelor project planned for a later term is kept." : ""}`}
+          confirmLabel="Clear draft" busyLabel="Clearing..." busy={clearingDraft}
+          onConfirm={handleClearDraft} onCancel={() => { if (!clearingDraft) setClearDialogOpen(false); }} />
 
         <section className="admin-panel advising-course-picker" aria-labelledby="eligible-courses-heading">
           {selection?.message ? <p className="advising-course-picker-notice" role="status">{selection.message}</p> : null}

@@ -16,35 +16,34 @@ const groups = [
   {
     title: "Action Required",
     pages: [
-      ["Pending work", "View Dashboard", "/coordinator/pending-work", "M8 3h8l2 2h2v16H4V5h2l2-2Zm4 5v5m0 3v1"],
-      ["Mandatory-course removals", "View Requests", "/coordinator/mandatory-course-removal-requests", "M5 3h10l4 4v14H5zM9 13h6"],
+      ["Pending work", "/coordinator/pending-work"],
+      ["Mandatory-course removals", "/coordinator/mandatory-course-removal-requests"],
     ],
   },
   {
     title: "Schedules",
     pages: [
-      ["Schedule activity history", "View Audit History", "/coordinator/schedule-history", "M5 3h14v18H5zM8 8h8m-8 4h8m-8 4h5"],
-      ["Standard Schedule Templates", "Manage Templates", "/coordinator/standard-schedules", "M3 5h18v16H3zM3 10h18M8 3v4m8-4v4m-7 3v11m6-11v11"],
-      ["Slot-Change Requests", "View Requests", "/advising/slot-change-requests", "M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"],
+      ["Schedule activity history", "/coordinator/schedule-history"],
+      ["Standard Schedule Templates", "/coordinator/standard-schedules"],
+      ["Slot-Change Requests", "/advising/slot-change-requests"],
     ],
   },
   {
     title: "Students",
     pages: [
-      ["Student Directory", "View Students", "/coordinator/students", "M5 3h15v18H5zM3 7h4m-4 5h4m-4 5h4m3-1h7m-5-7a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z"],
-      ["Graduation Plans", "View Plans", "/coordinator/graduation-plans", "m2 9 10-5 10 5-10 5-10-5Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"],
+      ["Student Directory", "/coordinator/students"],
+      ["Graduation Plans", "/coordinator/graduation-plans"],
     ],
   },
   {
     title: "Extra Hours",
     pages: [
-      ["Extra-hours requests", "View Requests", "/coordinator/extra-hours-requests", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v10m-5-5h10"],
-      ["Extra-hours Financial Records", "View Financial Records", "/financial-records", "M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2V3Zm4 6h6m-6 5h6"],
+      ["Extra-hours requests", "/coordinator/extra-hours-requests"],
+      ["Extra-hours Financial Records", "/financial-records"],
     ],
   },
 ];
 
-const arrow = "M4 12h16m-7-7 7 7-7 7";
 const bell = "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4";
 
 function Icon({ path, size = 20 }) {
@@ -55,36 +54,61 @@ function Icon({ path, size = 20 }) {
   );
 }
 
-function PendingWorkChart() {
+function PendingWorkOverview() {
   const [state, setState] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
     getPendingWorkDashboard()
-      .then(({ data }) => { if (!cancelled) setState({ summary: data.summary }); })
+      .then(({ data }) => { if (!cancelled) setState(data); })
       .catch(() => { if (!cancelled) setState({ error: true }); });
     return () => { cancelled = true; };
   }, []);
 
-  if (state?.error) return <p className="coordinator-pending-note" role="status">Pending work totals are unavailable.</p>;
-
   const metrics = getPendingWorkMetrics(state?.summary || { studentCount: 0, withPendingWork: 0, requestsAwaitingAction: 0, waitingOn: {} });
   const maximum = Math.max(1, ...metrics.map(([, count]) => count));
+  const requestGroups = state?.groups?.byRequestType ?? [];
+  const attention = [
+    ["Mandatory-course removals", requestGroups.find(group => group.key === "MANDATORY_REMOVAL")?.count ?? 0],
+    ["Extra-hours approvals", requestGroups.find(group => group.key === "EXTRA_HOURS_APPROVAL")?.count ?? 0],
+    ["Slot-change requests (Advisor or Coordinator)", requestGroups.find(group => group.key === "SLOT_CHANGE")?.count ?? 0],
+    ["Advising students without an advisor", state?.groups?.byAdvisor?.find(group => group.key === "UNASSIGNED")?.studentCount ?? 0],
+  ];
 
   return (
-    <dl className="coordinator-pending-chart" aria-label="Pending work totals" aria-busy={!state}>
-      {metrics.map(([label, count]) => (
-        <div key={label} className="coordinator-pending-bar">
-          <dt>{label}</dt>
-          <dd style={{ "--pending-bar-height": `${state ? count / maximum * 100 : 45}%` }}>
-            <span className="coordinator-pending-track" aria-hidden="true">
-              <span className={!state ? "skeleton-block" : undefined} />
-            </span>
-            <strong>{state ? count : <SkeletonLine width="20px" />}</strong>
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <section className="coordinator-panel" aria-labelledby="coordinator-attention">
+        <h2 id="coordinator-attention">Needs attention</h2>
+        {state?.error ? <p role="status">Could not load pending work.</p> : (
+          <dl className="coordinator-attention-list" aria-busy={!state}>
+            {attention.map(([label, count]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{state ? count : <SkeletonLine width="20px" />}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+      <section className="coordinator-panel" aria-labelledby="coordinator-workflow">
+        <h2 id="coordinator-workflow">Workflow overview</h2>
+        {state?.error ? <p>Could not load workflow totals.</p> : (
+          <dl className="coordinator-pending-chart" aria-label="Pending work totals" aria-busy={!state}>
+            {metrics.map(([label, count]) => (
+              <div key={label} className="coordinator-pending-bar">
+                <dt>{label}</dt>
+                <dd style={{ "--pending-bar-height": `${state ? count / maximum * 100 : 45}%` }}>
+                  <span className="coordinator-pending-track" aria-hidden="true">
+                    <span className={!state ? "skeleton-block" : undefined} />
+                  </span>
+                  <strong>{state ? count : <SkeletonLine width="20px" />}</strong>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -137,7 +161,7 @@ export default function CoordinatorHomePage({ unreadNotificationCount = 0 }) {
                 <details className="admin-nav-group" key={title} name="coordinator-navigation">
                   <summary className="admin-nav-item">{title}<Icon path="m9 18 6-6-6-6" size={12} /></summary>
                   <ul className="admin-nav-dropdown">
-                    {pages.map(([label, , to]) => <li key={to}><Link to={to}>{label}</Link></li>)}
+                    {pages.map(([label, to]) => <li key={to}><Link to={to}>{label}</Link></li>)}
                   </ul>
                 </details>
               ))}
@@ -159,30 +183,7 @@ export default function CoordinatorHomePage({ unreadNotificationCount = 0 }) {
           </div>
         </header>
 
-        {groups.map(({ title, pages }, index) => (
-          <section className="coordinator-panel" key={title} aria-labelledby={`coordinator-section-${index}`}>
-            <div className="advisor-utilities-row">
-              <div className="advisor-utilities-fill">
-                <h2 id={`coordinator-section-${index}`}>{title}</h2>
-              </div>
-            </div>
-
-            <ul className={index === 0 ? "coordinator-links coordinator-action-links" : "coordinator-links"}>
-              {pages.map(([label, action, to, icon]) => (
-                <li key={to}>
-                  <Link to={to} aria-labelledby={`${to}-label ${to}-action`}>
-                    <span className="coordinator-link-icon"><Icon path={icon} /></span>
-                    <span className="coordinator-link-copy">
-                      <strong id={`${to}-label`}>{label}</strong>
-                      <span className="coordinator-link-action" id={`${to}-action`}>{action} <Icon path={arrow} size={16} /></span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-              {index === 0 && <li className="coordinator-pending-summary"><PendingWorkChart /></li>}
-            </ul>
-          </section>
-        ))}
+        <PendingWorkOverview />
       </div>
     </main>
   );

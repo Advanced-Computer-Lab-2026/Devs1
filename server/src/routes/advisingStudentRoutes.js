@@ -18,6 +18,7 @@ const {
   removeStudentBachelorProject,
   addStudentBachelorOffering,
   removeStudentBachelorOffering,
+  clearStudentDraft,
   getStudentAcademicHistory,
   getStudentTranscript,
   downloadTranscriptPdf,
@@ -65,6 +66,7 @@ const {
   validateAddBachelorProjectBody,
   validateRemoveBachelorProjectBody,
   validateAddBachelorOfferingBody,
+  validateClearAdvisingDraftBody,
   validateExtraHoursSettlementChoiceParams,
   validateExtraHoursSettlementChoiceBody,
   validateExtraHoursPaymentBody,
@@ -426,6 +428,17 @@ router.delete(
   validateAdvisingStudentParams,
   validateRemoveBachelorProjectBody,
   removeStudentBachelorOffering
+);
+
+// Clear every course, assigned group and this term's bachelor project from an
+// open draft so the selection can start again (mandatory courses first).
+router.post(
+  "/:studentId/draft-schedule/clear",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateClearAdvisingDraftBody,
+  clearStudentDraft
 );
 
 // Requirement 83: an active Advisor may request extra hours for an advising
