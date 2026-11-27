@@ -1326,11 +1326,19 @@
 .admin-home-page .admin-term-overview dt { color: var(--muted); }
 .admin-home-page .admin-term-overview dd { margin: 0; min-block-size: 1lh; font-weight: 600; }
 
-.admin-home-page .admin-greeting-actions {
+.admin-home-page .admin-account-actions {
   display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding: 4px 10px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px 24px;
+  background: var(--panel);
+}
+.admin-home-page:not(.advisor-home-page) .greeting-body { border-radius: 20px 0 0 0; }
+@media (max-width: 700px) {
+  .admin-home-page:not(.advisor-home-page) .greeting-card { min-height: max-content; }
+  .admin-home-page:not(.advisor-home-page) .greeting-container { height: auto; }
+  .admin-home-page:not(.advisor-home-page) .greeting-body { flex: none; }
 }
 .admin-home-page .admin-account-control {
   display: inline-flex;

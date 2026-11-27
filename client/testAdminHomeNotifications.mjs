@@ -10,7 +10,9 @@ let browser;
 try {
   browser = await chromium.launch({ channel: "msedge", headless: true });
   const page = await browser.newPage();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   page.setDefaultTimeout(6000);
+  page.setDefaultNavigationTimeout(30000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let release;
@@ -103,11 +105,13 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     await page.getByRole("region", { name: "Term overview" }).getByText("Winter 2026/2027", { exact: true }).waitFor();
     const termOverview = page.getByRole("region", { name: "Term overview" });
-    const accountButton = await page.locator(".admin-greeting-actions").getByRole("button", { name: /Activate \/ deactivate user/i }).boundingBox();
-    const termBounds = await termOverview.boundingBox();
-    assert(accountButton.y + accountButton.height <= termBounds.y + 1);
-    const accountHeader = await page.locator(".admin-greeting-actions").boundingBox();
-    assert(Math.abs(accountButton.x + accountButton.width - accountHeader.x - accountHeader.width + 10) <= 1);
+    const accountButton = await page.locator(".admin-account-actions").getByRole("button", { name: /Activate \/ deactivate user/i }).boundingBox();
+    const accountFooter = await page.locator(".admin-account-actions").boundingBox();
+    assert(Math.abs(accountButton.x + accountButton.width / 2 - accountFooter.x - accountFooter.width / 2) <= 1);
+    const leftPanel = await page.locator(".greeting-card").boundingBox();
+    assert(Math.abs(accountButton.x + accountButton.width / 2 - leftPanel.x - leftPanel.width / 2) <= 1);
+    assert(Math.abs(leftPanel.y + leftPanel.height - accountButton.y - accountButton.height - 24) <= 1, JSON.stringify({ width, leftPanel, accountButton, accountFooter }));
+    assert.equal(await page.locator('.greeting-body').evaluate(el => getComputedStyle(el).borderTopLeftRadius), '20px');
     const summary = page.getByRole("region", { name: "Needs attention" });
     await summary.getByText("Advising deadline · Winter 2026/2027", { exact: true }).first().waitFor();
     assert.match(await summary.locator("time").textContent(), /^\d{2}\/\d{2}\/\d{4}/);

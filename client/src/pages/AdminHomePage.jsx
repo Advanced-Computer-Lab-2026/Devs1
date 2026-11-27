@@ -288,12 +288,7 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
                   </div>
                 </div>
               </div>
-              <div className="greeting-empty admin-greeting-actions">
-                <button type="button" className="admin-account-control" onClick={() => setActivatingUser(true)}>
-                  <Icon name="users" size={16} />
-                  <span>Activate / deactivate user</span>
-                </button>
-              </div>
+              <div className="greeting-empty" aria-hidden="true" />
             </div>
             <section className="admin-action-group greeting-body admin-term-overview" aria-labelledby="admin-term-overview">
               <h2 id="admin-term-overview">Term overview</h2>
@@ -316,6 +311,12 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
                 </dl>
               </section>
             </section>
+            <div className="admin-account-actions">
+              <button type="button" className="admin-account-control" onClick={() => setActivatingUser(true)}>
+                <Icon name="users" size={16} />
+                <span>Activate / deactivate user</span>
+              </button>
+            </div>
           </div>
         </section>
 
