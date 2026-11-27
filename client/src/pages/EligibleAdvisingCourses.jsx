@@ -28,6 +28,79 @@ const CREDIT_HOURS_UNAVAILABLE_MESSAGE = "Credit hours are unavailable. Refresh 
 // formatting or the catalogue's input rules.
 const formatHours = (hours) => Number.isFinite(hours) ? String(hours) : "—";
 
+const timeToMinutes = (value) => {
+  if (typeof value !== "string") return null;
+  const match = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+};
+
+const meetingOverlaps = (first, second) => {
+  const firstDay = String(first.day || first.dayName || "").toUpperCase();
+  const secondDay = String(second.day || second.dayName || "").toUpperCase();
+  const firstStart = timeToMinutes(first.startTime);
+  const firstEnd = timeToMinutes(first.endTime);
+  const secondStart = timeToMinutes(second.startTime);
+  const secondEnd = timeToMinutes(second.endTime);
+  return Boolean(firstDay && firstDay === secondDay && firstStart !== null && firstEnd !== null &&
+    secondStart !== null && secondEnd !== null && firstStart < secondEnd && secondStart < firstEnd);
+};
+
+const findFreeCourseGroups = (slotData, existingActivities, preferred = {}) => {
+  const specs = [
+    { type: "LECTURE", field: "lectureGroupNumber", hours: Number(slotData.course?.lectureHours || 0) },
+    { type: "TUTORIAL", field: "tutorialGroupNumber", hours: Number(slotData.course?.tutorialHours || 0) },
+    { type: "LAB", field: "labGroupNumber", hours: Number(slotData.course?.labHours || 0) },
+  ].filter((spec) => spec.hours > 0);
+  if (!specs.length) return {};
+
+  const choicesByType = new Map();
+  for (const spec of specs) {
+    const groupsByNumber = new Map();
+    for (const group of slotData.groups || []) {
+      if (group.type !== spec.type || !Number.isInteger(Number(group.groupNumber))) continue;
+      const number = Number(group.groupNumber);
+      if (!groupsByNumber.has(number)) groupsByNumber.set(number, []);
+      groupsByNumber.get(number).push(group);
+    }
+    const choices = [...groupsByNumber.entries()]
+      .filter(([, rows]) => rows.length > 0 && rows.every((row) => Number(row.remainingCapacity) > 0))
+      .map(([groupNumber, rows]) => ({ groupNumber, rows }))
+      .sort((left, right) => Number(right.groupNumber === Number(preferred[spec.field])) -
+        Number(left.groupNumber === Number(preferred[spec.field])) || left.groupNumber - right.groupNumber);
+    if (!choices.length) return null;
+    choicesByType.set(spec.type, choices);
+  }
+
+  const assignment = {};
+  const selectedRows = [];
+  const search = (index) => {
+    if (index >= specs.length) return { ...assignment };
+    const spec = specs[index];
+    for (const choice of choicesByType.get(spec.type) || []) {
+      if (spec.type === "TUTORIAL" && assignment.lectureGroupNumber != null &&
+          choice.rows.some((row) => Number(row.lectureGroupNumber) !== Number(assignment.lectureGroupNumber))) continue;
+      const candidateRows = choice.rows.map((row) => ({ ...row, assignmentKey: `${spec.type}:${choice.groupNumber}` }));
+      const clashesWithExisting = candidateRows.some((row) => existingActivities.some((activity) => meetingOverlaps(row, activity)));
+      const clashesWithSelected = candidateRows.some((row) => selectedRows.some((other) =>
+        row.assignmentKey !== other.assignmentKey && meetingOverlaps(row, other)));
+      if (clashesWithExisting || clashesWithSelected) continue;
+
+      assignment[spec.field] = choice.groupNumber;
+      selectedRows.push(...candidateRows);
+      const result = search(index + 1);
+      if (result) return result;
+      selectedRows.splice(selectedRows.length - candidateRows.length, candidateRows.length);
+      delete assignment[spec.field];
+    }
+    return null;
+  };
+
+  return search(0);
+};
+
 // Requirement 73: malformed error/summary messages must not become React
 // children or hide the controls needed to retry the read.
 const displayMessage = (message, fallback) =>
@@ -260,6 +333,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // Requirement 71: preserve the committed selection even if refreshing the
   // parent details fails, and prevent repeated submissions while saving.
   const [addingCourse, setAddingCourse] = useState("");
+  const [resolvingCourseId, setResolvingCourseId] = useState("");
   const [removingCourse, setRemovingCourse] = useState("");
   const [savingSlotsCourseId, setSavingSlotsCourseId] = useState("");
   const courseMutationRef = useRef(false);
@@ -397,12 +471,13 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const scheduleData = currentSchedule?.data;
   const scheduleCourseDetails = Object.fromEntries((scheduleData?.courses || []).map((course) => [course.courseId, course]));
   const scheduleMatchesSelectedTerm = Boolean(scheduleData?.academicTermId && scheduleData.academicTermId === selectedTermId);
-  const courseMutationBusy = Boolean(addingCourse || removingCourse || savingSlotsCourseId);
+  const courseMutationBusy = Boolean(addingCourse || resolvingCourseId || removingCourse || savingSlotsCourseId);
   const selectedCourses = data?.selectedCourses || [];
   const extraHours = data?.extraHours;
   // Requirement 63: mandatory courses have their own list, selected first.
   const mandatoryCourses = data?.mandatoryCourses || [];
   const mandatoryPending = mandatoryCourses.some((course) => course.selectable && !course.inDraft);
+  const availableMandatoryCourses = mandatoryCourses.filter((course) => course.selectable && !course.inDraft);
   const selectedCourseIds = new Set(selection?.draft?.courseIds || []);
   const availableCourses = (data?.courses || []).filter((course) => !selectedCourseIds.has(course.courseId));
   const coreCoursesThisSemester = availableCourses.filter((course) =>
@@ -454,8 +529,9 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   };
   // Requirement 63: the Advisor or Coordinator selects each mandatory course
   // (with its groups) before other courses; nothing is added automatically.
-  const handleAddCourse = async (course, { mandatory = false } = {}) => {
-    if (courseMutationRef.current || !selection?.canAddCourses || !courseGroupSelectionIsComplete(course)) return;
+  const handleAddCourse = async (course, { mandatory = false, groupsOverride } = {}) => {
+    if (courseMutationRef.current || !selection?.canAddCourses ||
+        !courseGroupSelectionIsComplete(course, groupsOverride || courseGroupSelections[course.courseOfferingId])) return;
     // React state updates render after the current event. Hold an immediate
     // guard through the details refresh so repeated activations cannot race.
     courseMutationRef.current = true;
@@ -465,7 +541,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       const addCourse = mandatory ? addAdvisingDraftMandatoryCourse : addAdvisingDraftCourse;
       // Requirement 76: the chosen groups are sent with the course so the server
       // saves both together; a clash or full group leaves the draft unchanged.
-      const selectedGroups = courseGroupSelections[course.courseOfferingId] || {};
+      const selectedGroups = groupsOverride || courseGroupSelections[course.courseOfferingId] || {};
       const groupPayload = Object.fromEntries(["lectureGroupNumber", "tutorialGroupNumber", "labGroupNumber"]
         .filter((field) => selectedGroups[field] !== "" && selectedGroups[field] != null)
         .map((field) => [field, Number(selectedGroups[field])]));
@@ -511,14 +587,76 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       }
       operationToast.success({ title: `${course.code} added to draft`, description: text });
     } catch (error) {
-      setAdditionFeedback({ academicTermId: selectedTermId,
-        text: getApiErrorMessage(error, "Unable to add the course to the draft schedule."), type: "error" });
+      const text = getApiErrorMessage(error, "Unable to add the course to the draft schedule.");
+      const canResolve = error.response?.status === 409 && /clash|overlap/i.test(text);
+      setAdditionFeedback({ academicTermId: selectedTermId, courseOfferingId: course.courseOfferingId,
+        canResolve, text, type: "error" });
       // A version conflict may come from another staff member's edit. Load
       // the current draft before offering another attempt.
-      if (error.response?.status === 409) setCoursesRetry((retry) => retry + 1);
+      if (error.response?.status === 409 && !canResolve) setCoursesRetry((retry) => retry + 1);
     } finally {
       courseMutationRef.current = false;
       setAddingCourse("");
+    }
+  };
+
+  const handleResolveCourseClash = async (course, { mandatory = false } = {}) => {
+    if (courseMutationRef.current || resolvingCourseId) return;
+    const targetSlots = getCourseSlotsView(course.courseOfferingId)?.data;
+    if (!targetSlots || !data) {
+      setAdditionFeedback({ academicTermId: selectedTermId, courseOfferingId: course.courseOfferingId,
+        canResolve: false, text: "Course slot data is still loading. Reopen the group selector and try again.", type: "error" });
+      return;
+    }
+
+    setResolvingCourseId(course.courseOfferingId);
+    try {
+      const existingCourses = data.selectedCourses || [];
+      const existingSlotResponses = await Promise.all(existingCourses.map((selectedCourse) =>
+        getAdvisingCourseSlots(studentId, selectedTermId, selectedCourse.courseOfferingId)));
+      const existingActivities = [];
+      existingSlotResponses.forEach((response, index) => {
+        const selectedCourse = existingCourses[index];
+        const slotData = response.data;
+        const components = [
+          ["LECTURE", "lectureGroupNumber"],
+          ["TUTORIAL", "tutorialGroupNumber"],
+          ["LAB", "labGroupNumber"],
+        ];
+        for (const [type, field] of components) {
+          const groupNumber = slotData.assignment?.[field];
+          if (groupNumber == null) continue;
+          existingActivities.push(...(slotData.groups || []).filter((group) =>
+            group.type === type && Number(group.groupNumber) === Number(groupNumber))
+            .map((group) => ({ ...group, courseId: selectedCourse.courseId })));
+        }
+      });
+      if (data.bachelorProject?.selected?.takenThisTerm) {
+        existingActivities.push(...(data.bachelorProject.selected.offering?.meetings || []));
+      }
+
+      const assignment = findFreeCourseGroups(
+        targetSlots,
+        existingActivities,
+        courseGroupSelections[course.courseOfferingId] || {}
+      );
+      if (!assignment) {
+        setAdditionFeedback({ academicTermId: selectedTermId, courseOfferingId: course.courseOfferingId,
+          canResolve: false,
+          text: "Impossible to resolve: no available free group combination avoids the existing timetable clashes.",
+          type: "error" });
+        return;
+      }
+
+      setCourseGroupSelections((current) => ({ ...current, [course.courseOfferingId]: assignment }));
+      await handleAddCourse(course, { mandatory, groupsOverride: assignment });
+    } catch (error) {
+      setAdditionFeedback({ academicTermId: selectedTermId, courseOfferingId: course.courseOfferingId,
+        canResolve: false,
+        text: getApiErrorMessage(error, "Unable to check free course slots. Reload the courses and try again."),
+        type: "error" });
+    } finally {
+      setResolvingCourseId("");
     }
   };
 
@@ -532,6 +670,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
       : draftAdditionStatus(course, currentCreditHourSummary, extraHours);
     const slotsOpen = selectedSlotsOfferingId === course.courseOfferingId;
     const slotSelectionComplete = courseGroupSelectionIsComplete(course);
+    const canResolveClash = feedback?.courseOfferingId === course.courseOfferingId && feedback.canResolve;
     const blockedMessage = isMandatory
       ? !course.selectable ? course.unavailableReason
         : !addStatus.allowed ? addStatus.message
@@ -590,6 +729,12 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               {addingCourse === course.courseOfferingId ? "Adding..." : "Add to draft"}
             </button>
           ) : null}
+          {canResolveClash ? <button className="secondary-button action-text-button" type="button"
+            aria-label={`Resolve timetable clash for ${course.name}`}
+            disabled={courseMutationBusy}
+            onClick={() => handleResolveCourseClash(course, { mandatory: isMandatory })}>
+            {resolvingCourseId === course.courseOfferingId ? "Finding free groups..." : "Resolve clash"}
+          </button> : null}
         </div>
         {!inDraft && blockedMessage ? <p className="advising-course-card-guidance" id={`course-card-guidance-${course.courseId}`}>{blockedMessage}</p> : null}
       </article>
@@ -933,12 +1078,12 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
                   <div><dt>Remaining</dt><dd>{formatHours(creditHours.remaining)}</dd></div>
                 </dl>
               ) : <p className="eligible-courses-error" role="alert">{displayMessage(creditHoursMatch ? creditHours.message : null, CREDIT_HOURS_UNAVAILABLE_MESSAGE)}</p>}
-              {mandatoryCourses.some((course) => !course.inDraft) ? (
+              {availableMandatoryCourses.length > 0 ? (
                 <div className="advising-course-group">
                   <h3>Mandatory courses</h3>
                   {mandatoryPending && selection?.canAddCourses ? <p className="admin-hint">Add these courses before other courses.</p> : null}
                   <div className="advising-course-card-list">
-                    {mandatoryCourses.filter((course) => !course.inDraft).map((course) => renderCourseCard(course, { mandatory: true }))}
+                    {availableMandatoryCourses.map((course) => renderCourseCard(course, { mandatory: true }))}
                   </div>
                 </div>
               ) : null}
