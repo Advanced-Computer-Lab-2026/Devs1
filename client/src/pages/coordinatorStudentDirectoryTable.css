@@ -1,4 +1,25 @@
 .advisor-directory-page .coordinator-student-directory-table { min-width: 1280px; }
+
+.advisor-directory-page .admin-student-directory-table { min-width: 1200px; }
+.advisor-directory-page .admin-student-directory-table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.advisor-directory-page .admin-student-directory-table :is(th, td):nth-child(1) { width: 20%; }
+.advisor-directory-page .admin-student-directory-table :is(th, td):nth-child(2) { width: 11%; }
+.advisor-directory-page .admin-student-directory-table :is(th, td):nth-child(3) { width: 13%; }
+.advisor-directory-page .admin-student-directory-table :is(th, td):nth-child(4) { width: 16%; }
+.advisor-directory-page .admin-student-directory-table :is(th, td):nth-child(5) { width: 18%; }
+.advisor-directory-page .admin-student-directory-table :is(th, td):nth-child(6) { width: 12%; }
+.advisor-directory-page .admin-student-directory-table :is(th, td):nth-child(7) { width: 10%; }
+.advisor-directory-page .admin-student-directory-table .status-badge {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
 .advisor-directory-page .coordinator-student-directory-table th:nth-child(1),
 .advisor-directory-page .coordinator-student-directory-table td:nth-child(1) { width: 19%; }
 .advisor-directory-page .coordinator-student-directory-table th:nth-child(2),

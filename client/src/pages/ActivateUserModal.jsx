@@ -11,6 +11,7 @@ export default function ActivateUserModal({ onClose }) {
   useEffect(() => {
     const dialog = dialogRef.current;
     dialog.showModal();
+    dialog.querySelector("input")?.focus();
     return () => dialog.close();
   }, []);
 
@@ -39,13 +40,13 @@ export default function ActivateUserModal({ onClose }) {
   };
 
   return (
-    <dialog ref={dialogRef} className="modal-content activate-user-dialog" aria-labelledby="activate-user-title"
+    <dialog ref={dialogRef} className="modal-content activate-user-dialog" aria-labelledby="activate-user-title" aria-describedby="activate-user-description"
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
       <div className="activate-user-heading">
         <h2 id="activate-user-title" className="modal-title">Activate or deactivate user</h2>
         <button type="button" className="close-icon-btn" aria-label="Close account status modal" disabled={busy} onClick={onClose}>&times;</button>
       </div>
-      <p className="modal-description">Enter the GUC email used to log in to activate or deactivate the account.</p>
+      <p id="activate-user-description" className="modal-description">Enter the GUC email used to log in to activate or deactivate the account.</p>
       <form onSubmit={submit} aria-busy={busy}>
         <label htmlFor="activation-email">GUC email</label>
         <input id="activation-email" type="email" autoComplete="email" placeholder="name@guc.edu.eg" autoFocus required value={email} disabled={busy}
@@ -58,7 +59,6 @@ export default function ActivateUserModal({ onClose }) {
         </section>}
         {error && <p role="alert">{error}</p>}
         <div className="modal-footer">
-          <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button>
           <button type="submit" className="primary-button action-text-button" disabled={busy || !email.trim()}>
             {busy ? (account ? (deactivating ? "Deactivating..." : "Activating...") : "Finding user...") : (account ? actionLabel : "Find user")}
           </button>
