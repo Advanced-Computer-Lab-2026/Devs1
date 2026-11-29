@@ -1,3 +1,5 @@
+import CoordinatorNavigationRow from "../components/CoordinatorNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import DatePicker from "../components/DatePicker";
 import "./adminFilters.css";
 import TableSearch from "../components/TableSearch";
@@ -6,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { listSlotChangeRequests, getSlotChangeErrorMessage } from "../api/slotChangeApi";
 import { useAuth } from "../context/useAuth";
+import { AdvisorNavigationRow } from "../components/AdvisorNavigationIsland";
 import SlotComparison from "./SlotComparison";
 import { SkeletonRows } from "../components/ContentSkeleton";
 import SlotChangeRequestDetails from "./SlotChangeRequestDetails";
@@ -24,6 +27,8 @@ const statusStyles = {
 
 export default function SlotChangeRequestsPage() {
   const { user } = useAuth();
+  const island = useAdvisorNavigation();
+  const showCoordinatorIsland = user?.role === "COORDINATOR" && island?.enabled;
   const isCoordinator = user?.role === "COORDINATOR" || user?.role === "ADMINISTRATOR";
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -143,19 +148,19 @@ export default function SlotChangeRequestsPage() {
   };
 
   return (
-    <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page slot-requests-page">
+    <main className={`catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page slot-requests-page${showCoordinatorIsland ? " advisor-island-page coordinator-island-page" : user?.role === "ADVISOR" ? " advisor-island-page" : ""}`}>
       <div className="advisor-plans-board">
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="slot-requests-heading">
-            <header className="advisor-plan-block-heading">
-              <div className="advisor-plans-home-slot">
+            <header className={`advisor-plan-block-heading${showCoordinatorIsland ? " coordinator-island-directory-header" : user?.role === "ADVISOR" ? " advisor-island-directory-header" : ""}`}>
+              {showCoordinatorIsland ? <CoordinatorNavigationRow /> : user?.role === "ADVISOR" ? <AdvisorNavigationRow /> : <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
-              </div>
+              </div>}
               <div className="slot-requests-title-row table-search-heading">
                 <h2 id="slot-requests-heading">Slot-Change Requests</h2><TableSearch label="Search slot-change requests" onSubmit={handleSearchSubmit} onClear={handleClearSearch}><input id="slot-requests-search" type="search" aria-label="Search by student ID, name, or course code" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search requests" /></TableSearch>
-                {!loading && !error && (
+                {user?.role !== "ADVISOR" && !loading && !error && (
                   <small className="slot-requests-count">{requests.length} {requests.length === 1 ? "request" : "requests"}</small>
                 )}
               </div>

@@ -1,56 +1,30 @@
 import { SkeletonLine } from "../components/ContentSkeleton";
-import { useEffect, useRef, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
 import { getStudentSchedule } from "../api/scheduleApi";
 import { termLabel } from "./advisingFormat";
 import DashboardNotifications from "./DashboardNotifications";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
+import AdvisingStudentNavigationRow from "../components/AdvisingStudentNavigationRow";
 import "./advisingStudentHome.css";
 import "./standardStudentHome.css";
 import "./advisingStudentDashboard.css";
 import "./directoryScrollbar.css";
-
-const scheduleLinks = [
-  ["My Schedule", "/my/schedule"],
-  ["Scheduling Preferences", "/my/scheduling-preferences"],
-  ["My Slot-Change Requests", "/my/slot-change-requests"],
-];
-const academicLinks = [
-  ["My Academic History", "/my/academic-history"],
-  ["Graduation Plans & Exit Exams", "/my/graduation-plans-and-exit-exams", "m4 9 8-4 8 4-8 4-8-4Zm3 2v5c3 2 7 2 10 0v-5m3-2v6"],
-];
-const paymentLinks = [
-  ["Extra-Hours Requests", "/my/extra-hours-requests"],
-  ["Payments & Deferred Charges", "/my/payment-history"],
-  ["My Wallet", "/my/wallet"],
-];
-const navigationGroups = [
-  ["Schedule", scheduleLinks],
-  ["Academic", academicLinks],
-  ["Payments", paymentLinks],
-];
-
-function NavigationIcon({ path }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={path} />
-    </svg>
-  );
-}
 
 export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) {
   const [schedule, setSchedule] = useState(null);
   const [academicTerm, setAcademicTerm] = useState(null);
   const [scheduleError, setScheduleError] = useState(false);
   const [scheduleLoading, setScheduleLoading] = useState(true);
-  const navigationRef = useRef(null);
+  const [termLoading, setTermLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     getActiveAcademicTerm()
       .then(({ data }) => { if (active) setAcademicTerm(data.term); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (active) setTermLoading(false); });
     getStudentSchedule()
       .then(({ data }) => { if (active) setSchedule(data); })
       .catch((error) => {
@@ -62,60 +36,19 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    const navigation = navigationRef.current;
-    const closeOutside = (event) => {
-      const openMenu = navigation.querySelector("details[open]");
-      if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
-    };
-    const closeOnEscape = (event) => {
-      if (event.key !== "Escape") return;
-      const openMenu = navigation.querySelector("details[open]");
-      if (!openMenu) return;
-      openMenu.open = false;
-      openMenu.querySelector("summary").focus();
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("focusin", closeOutside);
-    navigation.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("focusin", closeOutside);
-      navigation.removeEventListener("keydown", closeOnEscape);
-    };
-  }, []);
   const names = user.fullName.trim().split(/\s+/);
 
   return (
-    <main className="student-home-page advising-student-dashboard">
+    <main className="student-home-page advising-student-dashboard advisor-island-page advising-student-island-page" data-login-warning-ready={!scheduleLoading && !termLoading}>
       <div className="student-home-shell">
+        <h1 className="visually-hidden">Home</h1>
         <header className="student-home-header">
-          <div className="student-home-header-section student-home-greeting-notch">
-            <div className="student-home-cutout">
-              <h1>Welcome back, <span>{names[0]}</span></h1>
-            </div>
-            <div className="student-home-term">{termLabel(academicTerm)}</div>
-          </div>
           <div className="student-home-header-section student-home-nav-notch">
-            <div className="student-home-cutout">
-              <nav className="advising-home-navigation view-switcher" aria-label="Student pages" ref={navigationRef}>
-                <NavLink className="admin-nav-item" to="/home" end>Home</NavLink>
-                {navigationGroups.map(([label, links]) => (
-                  <details className="admin-nav-group" key={label} name="student-navigation">
-                    <summary className="admin-nav-item">
-                      {label}
-                      <NavigationIcon path="m9 18 6-6-6-6" />
-                    </summary>
-                    <ul className="admin-nav-dropdown">
-                      {links.map(([linkLabel, path]) => (
-                        <li key={path}><Link to={path}>{linkLabel}</Link></li>
-                      ))}
-                    </ul>
-                  </details>
-                ))}
-              </nav>
-            </div>
+            <AdvisingStudentNavigationRow />
+            <div className="advising-student-home-header-details">
+            <div className="student-home-term">{termLabel(academicTerm)}</div>
             <Link className="advising-home-full-schedule" to="/my/schedule">Full schedule <span aria-hidden="true">→</span></Link>
+            </div>
           </div>
         </header>
 

@@ -7,6 +7,7 @@ import {
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
+import { captureOperationFeedback } from "../utils/operationFeedback";
 import ExtraHoursPaymentWindow from "./ExtraHoursPaymentWindow";
 import ExtraHoursRequestDirectory from "./ExtraHoursRequestDirectory";
 import { formatDateTime } from "./advisingFormat";
@@ -78,6 +79,11 @@ export default function ExtraHoursSettlementChoicePage() {
     };
   }, []);
 
+  const reportActionError = (feedback) => {
+    setFeedback(feedback);
+    captureOperationFeedback("error", { key: "extra-hours-action", title: "Unable to complete request", description: feedback.text });
+  };
+
   const handleChoose = async (request, settlementIntent) => {
     if (savingRequestId || processingPaymentRequestId) return;
     if (settlementIntent === "PAY_NOW" && request.settlementIntent === "PAY_NOW") {
@@ -96,11 +102,11 @@ export default function ExtraHoursSettlementChoicePage() {
         setPayNowRequest(response.data.request);
         setPaymentFailureOpen(false);
       }
-      operationToast.success({ title: "Settlement choice saved",
+      operationToast.success({ key: "extra-hours-action", title: "Settlement choice saved",
         description: `${response.data.message} This records your preference; no payment or charge has been made.`,
       });
     } catch (error) {
-      setFeedback({
+      reportActionError({
         type: "error",
         text: getApiErrorMessage(error, "Unable to save your settlement choice."),
       });
@@ -118,13 +124,14 @@ export default function ExtraHoursSettlementChoicePage() {
       setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
       setPayNowRequest(null);
       setHistoryRefreshVersion((current) => current + 1);
-      operationToast.success({ title: "Extra-hours payment completed", description: response.data.message });
+      operationToast.success({ key: "extra-hours-action", title: "Extra-hours payment completed", description: response.data.message });
     } catch (error) {
       if (method === "WALLET" && error.response?.status === 402) {
         setPaymentFailureOpen(true);
+        captureOperationFeedback("error", { key: "extra-hours-action", title: "Insufficient wallet balance", description: getApiErrorMessage(error, "Your wallet balance is insufficient for this payment.") });
         return;
       }
-      setFeedback({
+      reportActionError({
         type: "error",
         text: getApiErrorMessage(error, "Unable to complete the extra-hours payment."),
       });
@@ -142,13 +149,13 @@ export default function ExtraHoursSettlementChoicePage() {
       const { installment, amount } = response.data.deferredCharge;
       setRequests((current) => current.filter((item) => item.requestId !== request.requestId));
       setHistoryRefreshVersion((current) => current + 1);
-      operationToast.success({ title: "Deferred charge confirmed",
+      operationToast.success({ key: "extra-hours-action", title: "Deferred charge confirmed",
         description: installment
           ? `EGP ${Number(amount).toLocaleString("en-US")} was added to installment ${installment.reference}, due ${formatDateTime(installment.dueDate)}. Your approved extra hours are active.`
           : `EGP ${Number(amount).toLocaleString("en-US")} was recorded and will be added to your next installment when it is created. Your approved extra hours are active.`,
       });
     } catch (error) {
-      setFeedback({
+      reportActionError({
         type: "error",
         text: getApiErrorMessage(error, "Unable to add this charge to your next installment."),
       });
@@ -162,7 +169,7 @@ export default function ExtraHoursSettlementChoicePage() {
     // A stable target name makes every card checkout reuse one dedicated tab.
     const checkoutWindow = window.open(checkoutUrl, "extra-hours-stripe-checkout");
     if (!checkoutWindow) {
-      setFeedback({
+      reportActionError({
         type: "error",
         text: "Your browser blocked the Stripe checkout tab. Allow pop-ups for this site, then try again.",
       });

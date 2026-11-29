@@ -1,48 +1,18 @@
 import { SkeletonLine } from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
-import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { getPendingWorkDashboard } from "../api/coordinatorApi";
 import { getPendingWorkMetrics } from "./pendingWorkMetrics";
+import CoordinatorNavigationRow from "../components/CoordinatorNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import "./adminHome.css";
 import "./advisorHome.css";
 import "./coordinatorHome.css";
 import "./advisingStudentHome.css";
 import "./advisingStudentDashboard.css";
-
-const groups = [
-  {
-    title: "Action Required",
-    pages: [
-      ["Pending work", "/coordinator/pending-work"],
-      ["Mandatory-course removals", "/coordinator/mandatory-course-removal-requests"],
-    ],
-  },
-  {
-    title: "Schedules",
-    pages: [
-      ["Schedule activity history", "/coordinator/schedule-history"],
-      ["Standard Schedule Templates", "/coordinator/standard-schedules"],
-      ["Slot-Change Requests", "/advising/slot-change-requests"],
-    ],
-  },
-  {
-    title: "Students",
-    pages: [
-      ["Student Directory", "/coordinator/students"],
-      ["Graduation Plans", "/coordinator/graduation-plans"],
-    ],
-  },
-  {
-    title: "Extra Hours",
-    pages: [
-      ["Extra-hours requests", "/coordinator/extra-hours-requests"],
-      ["Extra-hours Financial Records", "/financial-records"],
-    ],
-  },
-];
 
 const bell = "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4";
 
@@ -116,29 +86,8 @@ export default function CoordinatorHomePage({ unreadNotificationCount = 0 }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
-  const navigationRef = useRef(null);
-  useEffect(() => {
-    const navigation = navigationRef.current;
-    const closeOutside = (event) => {
-      const openMenu = navigation.querySelector("details[open]");
-      if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
-    };
-    const closeOnEscape = (event) => {
-      if (event.key !== "Escape") return;
-      const openMenu = navigation.querySelector("details[open]");
-      if (!openMenu) return;
-      openMenu.open = false;
-      openMenu.querySelector("summary").focus();
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("focusin", closeOutside);
-    navigation.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("focusin", closeOutside);
-      navigation.removeEventListener("keydown", closeOnEscape);
-    };
-  }, []);
+  const island = useAdvisorNavigation();
+  const notificationCount = island?.enabled ? island.unreadCount : unreadNotificationCount;
   const initials = user.fullName.trim().replace(/^dr\.?\s+/i, "").split(/\s+/).slice(0, 2).map((name) => name[0]).join("").toUpperCase() || "C";
 
   const handleLogout = async () => {
@@ -151,26 +100,16 @@ export default function CoordinatorHomePage({ unreadNotificationCount = 0 }) {
   };
 
   return (
-    <main className="admin-home-page page advisor-home-page coordinator-home-page">
+    <main className="admin-home-page page advisor-home-page coordinator-home-page advisor-island-page coordinator-island-page">
       <div className="coordinator-board">
         <header className="coordinator-home-navigation student-home-header-section student-home-nav-notch">
-          <div className="student-home-cutout">
-            <nav className="advising-home-navigation view-switcher" aria-label="Coordinator pages" ref={navigationRef}>
-              <NavLink className="admin-nav-item" to="/home" end>Home</NavLink>
-              {[groups[0], groups[2], groups[1], groups[3]].map(({ title, pages }) => (
-                <details className="admin-nav-group" key={title} name="coordinator-navigation">
-                  <summary className="admin-nav-item">{title}<Icon path="m9 18 6-6-6-6" size={12} /></summary>
-                  <ul className="admin-nav-dropdown">
-                    {pages.map(([label, to]) => <li key={to}><Link to={to}>{label}</Link></li>)}
-                  </ul>
-                </details>
-              ))}
-            </nav>
+          <div className="coordinator-home-navigation-left">
+          <CoordinatorNavigationRow home />
           </div>
           <div className="coordinator-home-utilities advisor-utilities-notch">
             <div className="advisor-utilities-cutout">
               <div className="advisor-utilities">
-                <Link className="advisor-bell" to="/notifications" aria-label={`My notifications, ${unreadNotificationCount} unread`} title="View your in-app notifications and mark them as read."><Icon path={bell} />{unreadNotificationCount > 0 && <span className="notification-count" aria-hidden="true">{unreadNotificationCount}</span>}</Link>
+                <Link className="advisor-bell" to="/notifications" aria-label={`My notifications, ${notificationCount} unread`} title="View your in-app notifications and mark them as read."><Icon path={bell} />{notificationCount > 0 && <span className="notification-count" aria-hidden="true">{notificationCount}</span>}</Link>
                 <details className="advisor-profile student-home-profile">
                   <summary aria-label="Open profile menu">{initials}</summary>
                   <div className="student-home-profile-menu">

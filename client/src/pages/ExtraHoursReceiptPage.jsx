@@ -46,7 +46,7 @@ export default function ExtraHoursReceiptPage() {
     downloadRef.current = true;
     setDownloading(true);
     setMessage("");
-    operationToast.loading({ key: `settlement-pdf-${requestId}`, title: "Preparing settlement PDF", description: "Downloading your document." });
+    operationToast.loading({ soundAt: "start", key: `settlement-pdf-${requestId}`, title: "Preparing settlement PDF", description: "Downloading your document." });
     try {
       const response = await downloadMyExtraHoursReceipt(requestId);
       const url = URL.createObjectURL(response.data);
@@ -56,7 +56,7 @@ export default function ExtraHoursReceiptPage() {
       link.download = `${prefix}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
-      operationToast.success({ key: `settlement-pdf-${requestId}`, title: "Settlement PDF downloaded", description: "The document is ready in your downloads." });
+      operationToast.success({ key: `settlement-pdf-${requestId}`, title: "Settlement PDF downloaded", sound: false, description: "The document is ready in your downloads." });
     } catch (error) {
       operationToast.error({
         key: `settlement-pdf-${requestId}`,

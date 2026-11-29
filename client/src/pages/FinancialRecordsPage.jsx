@@ -116,7 +116,7 @@ function FinancialRecordsList() {
     if (exportRef.current) return;
     exportRef.current = true;
     setExporting(true);
-    operationToast.loading({ key: "financial-records-export", title: "Exporting financial records", description: "Preparing the filtered CSV file." });
+    operationToast.loading({ soundAt: "start", key: "financial-records-export", title: "Exporting financial records", description: "Preparing the filtered CSV file." });
     try {
       const filters = Object.fromEntries([...params.entries()].filter(([name, value]) => inputNames.includes(name) && value));
       const response = await downloadFinancialRecords(filters);
@@ -126,7 +126,7 @@ function FinancialRecordsList() {
       anchor.download = "extra-hours-financial-records.csv";
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.URL.revokeObjectURL(downloadUrl);
-      operationToast.success({ key: "financial-records-export", title: "Financial records exported", description: "The filtered CSV file has been downloaded." });
+      operationToast.success({ key: "financial-records-export", title: "Financial records exported", sound: false, description: "The filtered CSV file has been downloaded." });
     } catch {
       operationToast.error({ key: "financial-records-export", title: "Export failed",
         description: "The financial records CSV could not be downloaded. Try again.",

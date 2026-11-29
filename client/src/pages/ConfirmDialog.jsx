@@ -8,6 +8,7 @@ export default function ConfirmDialog({
   confirmLabel = "Delete",
   busyLabel = "Deleting...",
   busy = false,
+  error = "",
   onConfirm,
   onCancel,
 }) {
@@ -36,6 +37,7 @@ export default function ConfirmDialog({
           <h3 className="modal-title" id="confirm-dialog-title">{title}</h3>
         </div>
         <p className="modal-description">{description}</p>
+        {error ? <p className="confirmation-error" role="alert">{error}</p> : null}
         <div className="modal-footer">
           <button className="ghost-button" type="button" onClick={onCancel} disabled={busy}>
             Cancel

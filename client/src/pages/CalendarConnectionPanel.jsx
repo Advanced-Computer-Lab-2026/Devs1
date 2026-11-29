@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { getCalendarStatus, authorizeGoogleCalendar, synchronizeCalendar, disconnectCalendar } from "../api/calendarApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
+import { captureOperationFeedback } from "../utils/operationFeedback";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
 import "./calendarConnection.css";
 
@@ -42,7 +43,9 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
     // Open synchronously from the click so popup blockers allow the OAuth tab.
     const authorizationTab = ["authorize", "open"].includes(action) ? window.open("about:blank", "_blank") : null;
     if (["authorize", "open"].includes(action) && !authorizationTab) {
-      setError("Allow pop-ups for this application, then try connecting Google Calendar again.");
+      const text = "Allow pop-ups for this application, then try connecting Google Calendar again.";
+      setError(text);
+      captureOperationFeedback("error", { key: "calendar-operation", title: "Unable to open Google Calendar", description: text });
       return;
     }
     if (authorizationTab) authorizationTab.opener = null;
@@ -80,7 +83,9 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
       }
     } catch (err) {
       if (authorizationTab && !authorizationTab.closed) authorizationTab.close();
-      setError(getApiErrorMessage(err, "Unable to complete the calendar operation."));
+      const text = getApiErrorMessage(err, "Unable to complete the calendar operation.");
+      setError(text);
+      captureOperationFeedback("error", { key: "calendar-operation", title: "Calendar operation failed", description: text });
     }
     finally { setBusy(false); }
   };

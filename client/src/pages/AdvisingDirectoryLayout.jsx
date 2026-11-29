@@ -1,7 +1,12 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import HistoryBackLink from "../components/HistoryBackLink";
 import { useAuth } from "../context/useAuth";
+import { AdvisorNavigationRow } from "../components/AdvisorNavigationIsland";
+import AdministratorNavigationRow from "../components/AdministratorNavigationRow";
+import CoordinatorNavigationRow from "../components/CoordinatorNavigationRow";
+import AdvisingStudentNavigationRow from "../components/AdvisingStudentNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import "./adminFilters.css";
 import "./advisorGraduationPlans.css";
 import "./coordinatorGraduationPlans.css";
@@ -9,6 +14,13 @@ import "./advisorAdvisingStudents.css";
 
 export default function AdvisingDirectoryLayout({ title = "Advising Students", backTo = "/home", backLabel = "Home", backState, preferHistory = false, filters, onResetFilters, busy, headerLeading, headerSummary, headerStudentCount, headerSearch, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const showAdvisorIsland = user?.role === "ADVISOR" && pathname === "/advising/students";
+  const island = useAdvisorNavigation();
+  const showStudentIsland = user?.role === "STUDENT" && user.studentType === "ADVISING" && island?.enabled;
+  const showCoordinatorIsland = user?.role === "COORDINATOR" && island?.enabled;
+  const showAdministratorIsland = user?.role === "ADMINISTRATOR" && island?.enabled;
+  const showIsland = showAdvisorIsland || showStudentIsland || showCoordinatorIsland || showAdministratorIsland;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterToggleRef = useRef(null);
   const filterCloseRef = useRef(null);
@@ -19,25 +31,25 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", b
   };
 
   return (
-    <main className={`advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page catalogue-filter-workspace${user?.role === "ADMINISTRATOR" ? " admin-filter-workspace" : ""}`}>
+    <main className={`advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page advisor-directory-page catalogue-filter-workspace${showIsland ? " advisor-island-page" : ""}${showStudentIsland ? " advising-student-island-page" : ""}${showCoordinatorIsland ? " coordinator-island-page" : ""}${showAdministratorIsland ? " administrator-island-page" : ""}${user?.role === "ADMINISTRATOR" ? " admin-filter-workspace" : ""}`}>
       <div className="advisor-plans-board">
         {topContent}
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="advisor-directory-heading" aria-busy={busy}>
-            <header className="advisor-plan-block-heading">
-              <div className="advisor-plans-home-slot">
+            <header className={`advisor-plan-block-heading${showAdministratorIsland ? " administrator-island-directory-header" : showCoordinatorIsland ? " coordinator-island-directory-header" : showAdvisorIsland ? " advisor-island-directory-header" : showStudentIsland ? " advising-student-navigation-header" : ""}`}>
+              {showAdministratorIsland ? <AdministratorNavigationRow /> : showCoordinatorIsland ? <CoordinatorNavigationRow /> : showStudentIsland ? <AdvisingStudentNavigationRow /> : showAdvisorIsland ? <AdvisorNavigationRow /> : <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
                   {preferHistory
                     ? <HistoryBackLink className="page-back-button" to={backTo} state={backState} preferHistory><span aria-hidden="true">←</span>Back</HistoryBackLink>
                     : <Link className="page-back-button" to={backTo} state={backState}><span aria-hidden="true">←</span>{backLabel}</Link>}
                 </div>
-              </div>
+              </div>}
               {headerStudentCount || headerSearch || headerLeading || headerSummary ? (
                 <div className="coordinator-directory-title-row">
                   {headerLeading}
                   <h2 id="advisor-directory-heading">{title}</h2>
                   {headerSearch ? <div className="table-header-tools"><span className="coordinator-directory-student-count">{headerStudentCount}</span>{headerSearch}</div> : <span className="coordinator-directory-student-count">{headerStudentCount}</span>}
-                  {headerSummary}
+                  {!showIsland && headerSummary}
                 </div>
               ) : <h2 id="advisor-directory-heading">{title}</h2>}
               {(filterAdjacentAction || headerAction || (filters && !filtersOpen)) && (
@@ -57,6 +69,7 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", b
                 </div>
               )}
             </header>
+            {showIsland && headerSummary}
             <div className="advisor-plan-block-body coordinator-plan-list">{children}</div>
           </section>
           {filters && (

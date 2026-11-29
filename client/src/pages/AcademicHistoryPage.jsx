@@ -100,7 +100,7 @@ export default function AcademicHistoryPage() {
     downloadRef.current = true;
     setDownloading(true);
     const toastKey = `transcript-download:${history.student.studentId}`;
-    operationToast.loading({ key: toastKey, title: "Preparing transcript", description: "Downloading the academic history PDF." });
+    operationToast.loading({ soundAt: "start", key: toastKey, title: "Preparing transcript", description: "Downloading the academic history PDF." });
     try {
       const response = await downloadTranscriptPdf(isStudent ? undefined : studentId);
       const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
@@ -111,7 +111,7 @@ export default function AcademicHistoryPage() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      operationToast.success({ key: toastKey, title: "Transcript downloaded", description: `Transcript for ${history.student.studentId} was downloaded.` });
+      operationToast.success({ key: toastKey, title: "Transcript downloaded", sound: false, description: `Transcript for ${history.student.studentId} was downloaded.` });
     } catch (error) {
       operationToast.error({
         key: toastKey,

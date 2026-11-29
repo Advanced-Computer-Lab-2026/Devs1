@@ -1,4 +1,6 @@
 import { useState } from "react";
+import AdvisingStudentNavigationRow from "../components/AdvisingStudentNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import HistoryBackLink from "../components/HistoryBackLink";
 import { useAuth } from "../context/useAuth";
 import StudentGraduationPlansPanel from "./StudentGraduationPlansPanel";
@@ -15,11 +17,12 @@ export default function AdvisingAcademicPlansPage() {
 }
 
 function AcademicPlans({ user }) {
+  const showIsland = useAdvisorNavigation()?.enabled && user?.role === "STUDENT" && user.studentType === "ADVISING";
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [plansLoading, setPlansLoading] = useState(true);
   const [examsLoading, setExamsLoading] = useState(true);
   const loading = plansLoading || examsLoading;
-  const home = <div className="student-academic-header-slot advisor-plans-home-slot is-home"><div className="student-academic-header-cutout advisor-plans-home-cutout">
+  const home = showIsland ? <AdvisingStudentNavigationRow /> : <div className="student-academic-header-slot advisor-plans-home-slot is-home"><div className="student-academic-header-cutout advisor-plans-home-cutout">
     <HistoryBackLink className="page-back-button" to="/home" preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}>
       <span aria-hidden="true">←</span>{user?.studentType === "ADVISING" ? "Back" : "Home"}
     </HistoryBackLink>
@@ -29,7 +32,7 @@ function AcademicPlans({ user }) {
       onClick={() => setRefreshVersion((value) => value + 1)}>{loading ? "Refreshing..." : "Refresh"}</button>
   </div></div>;
   return (
-    <main className="student-academic-page advisor-directory-page">
+    <main className={`student-academic-page advisor-directory-page${showIsland ? " advisor-island-page advising-student-island-page" : ""}`}>
       <div className="student-academic-columns">
         <StudentGraduationPlansPanel refreshVersion={refreshVersion} onLoadingChange={setPlansLoading} headerLeading={home} />
         <StudentExitExamRequestsPanel refreshVersion={refreshVersion} onLoadingChange={setExamsLoading} headerTrailing={refresh} />

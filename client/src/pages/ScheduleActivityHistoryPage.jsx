@@ -103,7 +103,7 @@ export default function ScheduleActivityHistoryPage() {
     if (exportRef.current || loading || loadError || !activities) return;
     exportRef.current = true;
     setExporting(true);
-    operationToast.loading({ key: "schedule-activity-export", title: "Exporting schedule activity", description: "Preparing the filtered CSV file." });
+    operationToast.loading({ soundAt: "start", key: "schedule-activity-export", title: "Exporting schedule activity", description: "Preparing the filtered CSV file." });
 
     try {
       const response = await exportScheduleActivitiesCsv(JSON.parse(query));
@@ -120,7 +120,7 @@ export default function ScheduleActivityHistoryPage() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
 
-      operationToast.success({ key: "schedule-activity-export", title: "Schedule activity exported", description: "The filtered CSV file has been downloaded." });
+      operationToast.success({ key: "schedule-activity-export", title: "Schedule activity exported", sound: false, description: "The filtered CSV file has been downloaded." });
     } catch (error) {
       operationToast.error({
         key: "schedule-activity-export",

@@ -1,3 +1,5 @@
+import CoordinatorNavigationRow from "../components/CoordinatorNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import DatePicker from "../components/DatePicker";
 import { formatTimestamp as formatDate } from "../utils/dateFormat";
 import "./adminFilters.css";
@@ -24,6 +26,7 @@ const endOfDay = (value) => new Date(`${value}T23:59:59.999`).toISOString();
 // them by Advisor, status and submission date. Requirement 68: selecting a
 // result opens its details without losing the search or filters.
 export default function CoordinatorMandatoryRemovalRequestsPage() {
+  const showCoordinatorIsland = useAdvisorNavigation()?.enabled;
   const [dateResetKey, setDateResetKey] = useState(0);
   const [filters, setFilters] = useState(initialFilters);
   const [requests, setRequests] = useState([]);
@@ -88,7 +91,7 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
   };
 
   return (
-    <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-plan-list-page coordinator-removal-page">
+    <main className={`catalogue-filter-workspace advisor-plans-workspace coordinator-plan-list-page coordinator-removal-page${showCoordinatorIsland ? " advisor-island-page coordinator-island-page" : ""}`}>
       <div className="advisor-plans-board">
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <aside id="coordinator-removal-filters" className="advisor-plan-block coordinator-filters-card" aria-labelledby="removal-filters-heading" hidden={!filtersOpen}>
@@ -133,12 +136,12 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
             </div>
           </aside>
           <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="removal-requests-heading" aria-busy={loading}>
-            <header className="advisor-plan-block-heading">
-              <div className="advisor-plans-home-slot">
+            <header className={`advisor-plan-block-heading${showCoordinatorIsland ? " coordinator-island-directory-header" : ""}`}>
+              {showCoordinatorIsland ? <CoordinatorNavigationRow /> : <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
-              </div>
+              </div>}
               <div className="coordinator-removal-heading-fill table-search-heading">
                 <h1 id="removal-requests-heading">Mandatory-course removal requests.</h1><TableSearch label="Search removal requests"><input
                   name="search"
@@ -148,7 +151,6 @@ export default function CoordinatorMandatoryRemovalRequestsPage() {
                   placeholder="Student ID, course code, Advisor name or GUC email"
                   maxLength={100}
                 /></TableSearch>
-                <p className="admin-hint coordinator-removal-count">{loading ? "Loading…" : `${requests.length} of ${total} requests`}</p>
               </div>
               {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">
                 <div className="advisor-plans-home-cutout coordinator-filter-cutout">

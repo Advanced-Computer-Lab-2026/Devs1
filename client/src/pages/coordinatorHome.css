@@ -24,20 +24,29 @@
   grid-area: 1 / 1 / 2 / -1;
   position: relative;
   z-index: 5;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--coordinator-board-gap);
   margin-bottom: calc(-1 * var(--coordinator-board-gap));
 }
 .coordinator-home-page .coordinator-home-navigation::before,
-.coordinator-home-page .coordinator-home-navigation::after { content: ""; }
-.coordinator-home-page .coordinator-home-navigation .student-home-cutout { position: relative; align-items: flex-start; padding: 0 8px 8px; }
-.coordinator-home-page .coordinator-home-navigation .student-home-cutout::before { border-radius: 0 0 26px 26px; }
+.coordinator-home-page .coordinator-home-navigation::after { content: none; }
+.coordinator-home-page .coordinator-home-navigation-left { display: flex; min-width: 0; }
+.coordinator-home-page .coordinator-home-navigation-left::after { content: ""; flex: 1; min-width: 0; border-radius: 20px 20px 0 0; background: var(--panel); }
+.coordinator-home-page .coordinator-home-navigation .student-home-cutout { position: relative; align-items: flex-start; padding: 0 8px 8px 0; background: transparent; }
+.coordinator-home-page .coordinator-home-navigation .student-home-cutout::before { content: none; }
 .coordinator-home-page .coordinator-home-navigation .advising-home-navigation { flex-wrap: wrap; gap: 4px clamp(2px, 1vw, 16px); padding: 4px; font-family: "DM Sans", system-ui, sans-serif; }
-.coordinator-home-page .coordinator-home-utilities { position: absolute; top: 0; right: 0; z-index: 2; }
-.coordinator-home-page .coordinator-home-utilities .advisor-utilities-cutout { padding: 0 0 8px 8px; }
+.coordinator-home-page .coordinator-home-utilities { position: relative; display: flex; justify-content: flex-end; min-width: 0; border-radius: 20px 20px 0 0; background: transparent; z-index: 2; }
+.coordinator-home-page .coordinator-home-utilities::before { content: ""; flex: 1; min-width: 0; border-radius: 20px 20px 0 0; background: var(--panel); }
+.coordinator-home-page .coordinator-home-utilities .advisor-utilities-cutout { position: relative; padding: 0 0 8px 8px; }
 .coordinator-home-page .coordinator-home-utilities .advisor-utilities::before { box-shadow: 0 2px 5px -2px var(--advisor-shadow-color); clip-path: none; }
 @media (min-width: 761px) {
   .coordinator-home-page .coordinator-panel:nth-of-type(-n + 2) { clip-path: inset(0 -14px -18px); }
-  .coordinator-home-page .coordinator-panel:first-of-type { border-top-left-radius: 0; }
+  .coordinator-home-page .coordinator-panel:first-of-type { border-top-left-radius: 20px; }
+  .coordinator-home-page .coordinator-panel:first-of-type { border-top-right-radius: 0; }
+  .coordinator-home-page .coordinator-panel:nth-of-type(2) { border-top-left-radius: 0; }
+  .coordinator-home-page .coordinator-home-navigation .student-home-cutout::after { content: ""; position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; background: radial-gradient(circle at top left, transparent 30px, var(--panel) 30px); pointer-events: none; }
+  .coordinator-home-page .coordinator-home-utilities .advisor-utilities-cutout::after { content: ""; position: absolute; left: 0; bottom: 0; width: 30px; height: 30px; background: radial-gradient(circle at top right, transparent 30px, var(--panel) 30px); pointer-events: none; }
 }
 @supports (clip-path: shape(from 0 0, line to 100% 0, close)) {
   .coordinator-home-page .coordinator-home-navigation::after {
@@ -108,8 +117,11 @@
   .coordinator-home-page .coordinator-home-navigation { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; margin-bottom: 0; }
   .coordinator-home-page .coordinator-home-navigation::before,
   .coordinator-home-page .coordinator-home-navigation::after { content: none; }
-  .coordinator-home-page .coordinator-home-navigation .student-home-cutout { grid-area: 2 / 1 / 3 / -1; justify-self: center; padding: 0; max-width: 100%; }
-  .coordinator-home-page .coordinator-home-utilities { position: static; grid-area: 1 / 2; }
+  .coordinator-home-page .coordinator-home-navigation-left { grid-area: 2 / 1 / 3 / -1; justify-self: start; max-width: 100%; }
+  .coordinator-home-page .coordinator-home-navigation-left::after { content: none; }
+  .coordinator-home-page .coordinator-home-navigation .student-home-cutout { padding: 0; max-width: 100%; }
+  .coordinator-home-page .coordinator-home-utilities { position: static; grid-area: 1 / 2; background: transparent; }
+  .coordinator-home-page .coordinator-home-utilities::before { content: none; }
 
   .coordinator-home-page .advisor-utilities-notch {
     position: static;

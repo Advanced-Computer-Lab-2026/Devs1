@@ -9,15 +9,11 @@ import { getMyAdvisorGraduationPlans } from "../api/graduationPlanApi";
 import { listSlotChangeRequests } from "../api/slotChangeApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { termLabel } from "./advisingFormat";
+import { AdvisorNavigationRow } from "../components/AdvisorNavigationIsland";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import "./adminHome.css";
 import "./advisingStudentHome.css";
 import "./advisorHome.css";
-
-const destinations = [
-  ["Advising students", "/advising/students"],
-  ["Graduation plans", "/advising/graduation-plans"],
-  ["Slot-change requests", "/advising/slot-change-requests"],
-];
 
 function Metric({ label, value, loading = false }) {
   return <div className="advisor-metric"><dt>{label}</dt><dd className="advisor-value">{value ?? (loading ? <SkeletonLine width="2ch" /> : "—")}</dd></div>;
@@ -66,6 +62,8 @@ function LoadState({ state }) {
 }
 
 export default function AdvisorHomePage({ unreadNotificationCount = 0 }) {
+  const island = useAdvisorNavigation();
+  const notificationCount = island?.enabled ? island.unreadCount : unreadNotificationCount;
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [students, setStudents] = useState({ data: null, error: "" });
@@ -100,16 +98,7 @@ export default function AdvisorHomePage({ unreadNotificationCount = 0 }) {
   return <main className="admin-home-page page advisor-home-page">
     <div className="advisor-board">
       <section className="advisor-students" aria-labelledby="advisor-students-title">
-        <div className="advisor-nav-row">
-          <div className="advisor-nav-notch">
-            <div className="advisor-nav-cutout">
-              <nav className="advisor-nav" aria-label="Advisor pages">
-                {destinations.map(([label, to]) => <Link key={to} to={to}>{label}</Link>)}
-              </nav>
-            </div>
-          </div>
-          <div className="advisor-nav-fill" />
-        </div>
+        <AdvisorNavigationRow />
         <div className="advisor-card-body advisor-students-body">
           <h1 id="advisor-students-title">Advising Students</h1>
           <div className="advisor-term"><span className="advisor-status-dot" /><span>Current term</span>
@@ -134,7 +123,7 @@ export default function AdvisorHomePage({ unreadNotificationCount = 0 }) {
             <h2 id="advisor-plans-title">Graduation Plans</h2>
           </div>
           <div className="advisor-utilities-notch"><div className="advisor-utilities-cutout"><div className="advisor-utilities">
-            <Link className="advisor-bell" to="/notifications" aria-label={`My notifications, ${unreadNotificationCount} unread`}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>{unreadNotificationCount > 0 && <span className="notification-count" aria-hidden="true">{unreadNotificationCount}</span>}</Link>
+            <Link className="advisor-bell" to="/notifications" aria-label={`My notifications, ${notificationCount} unread`}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></svg>{notificationCount > 0 && <span className="notification-count" aria-hidden="true">{notificationCount}</span>}</Link>
             <details className="advisor-profile">
               <summary aria-label="Open profile menu">{initials}</summary>
               <div className="student-home-profile-menu advisor-profile-menu">

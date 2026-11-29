@@ -13,9 +13,12 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   const message = "A warning email regarding your academic standing has been sent to your GUC email address. Please check your inbox and contact your academic advisor for guidance.";
   let sent = true;
+  let releaseSchedule;
+  let blockSchedule = true;
+  const scheduleGate = new Promise(resolve => { releaseSchedule = resolve; });
   let read = false;
   await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
-  await page.route("http://localhost:5000/api/**", route => {
+  await page.route("http://localhost:5000/api/**", async route => {
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PATCH,OPTIONS" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     const path = new URL(route.request().url()).pathname;
@@ -27,6 +30,7 @@ try {
     const notification = { _id: "notice", title: "Academic standing warning", message, isRead: read, createdAt: "2026-11-25T10:00:00Z" };
     if (path === "/api/notifications") json = { notifications: sent ? [notification] : [] };
     if (path === "/api/notifications/notice/read") { read = true; json = { notification: { ...notification, isRead: true } }; }
+    if (path === "/api/schedules/me/current" && blockSchedule) await scheduleGate;
     if (path === "/api/schedules/me/current") json = { status: "DRAFT", courses: [], weeklyActivities: [], registeredCreditHours: 0 };
     if (path === "/api/academic-terms/active") json = { term: { academicYear: "2026/2027", season: "WINTER" } };
     return route.fulfill({ headers, json });
@@ -40,12 +44,22 @@ try {
     await page.waitForURL("**/home");
   };
   await login();
-  const toast = page.locator('[data-sileo-toast][data-state="warning"]');
+  const toast = page.locator('.advisor-island-message.is-academic-warning');
+  const navigation = page.getByRole('navigation', { name: 'Student pages', exact: true });
+  await navigation.waitFor();
+  await page.waitForTimeout(1300);
+  assert.equal(await toast.count(), 0, 'Warning waits while Home data is loading');
+  blockSchedule = false; releaseSchedule();
+  await page.locator('.advising-student-dashboard[data-login-warning-ready="true"]').waitFor();
+  await navigation.waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await toast.count(), 0, 'The loaded navbar is visible before the warning');
   await toast.waitFor();
+  assert.equal(await page.locator("[data-sileo-toast]").count(), 0, "No duplicate login toast");
   await toast.getByText("Academic standing warning", { exact: true }).hover();
-  await toast.locator("[data-sileo-description]").filter({ hasText: message }).waitFor();
+  await toast.locator(".advisor-island-message-copy > span").filter({ hasText: message }).waitFor();
   assert.equal(await toast.count(), 1);
-  await toast.getByRole("link", { name: "View notification" }).focus();
+  await toast.getByRole("button", { name: "View notification" }).focus();
   await page.keyboard.press("Enter");
   await page.waitForURL("**/notifications");
   await page.locator(".notification-card").getByText(message, { exact: true }).waitFor();
@@ -54,10 +68,26 @@ try {
   await page.reload();
   await page.locator(".notification-card").getByText(message, { exact: true }).waitFor();
   assert.equal(await page.locator(".notification-card.is-unread").count(), 0);
-  assert.equal(await page.locator('[data-sileo-toast][data-state="warning"]').count(), 0);
-  console.log("PASS login Sileo warning, keyboard navigation to saved notification, persistence after reading/reload, no repeat toast on reload");
+  assert.equal(await page.locator('.advisor-island-message.is-academic-warning').count(), 0);
+  console.log("PASS login island warning, keyboard navigation to saved notification, persistence after reading/reload, no repeat toast on reload");
   await page.setViewportSize({ width: 390, height: 844 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  await page.evaluate(() => localStorage.clear());
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() => localStorage.clear());
+    await login();
+    await toast.waitFor();
+    const shell = await page.locator('.advisor-navigation-island').boundingBox();
+    for (const element of [toast.locator('strong'), toast.getByRole('button', { name: 'View notification' })]) {
+      const box = await element.boundingBox();
+      assert(box.x >= shell.x - 1 && box.x + box.width <= shell.x + shell.width + 1 && box.y >= shell.y - 1 && box.y + box.height <= shell.y + shell.height + 1, `Warning fits at ${width}px`);
+    }
+    assert.equal(await page.locator('[data-sileo-toast]').count(), 0);
+    await page.getByRole('button', { name: 'Dismiss message and restore navigation' }).click();
+    await page.getByRole('navigation', { name: 'Student pages', exact: true }).waitFor();
+  }
+  console.log('PASS academic warning fits at 390px and 320px; dismissal restores navigation without duplicate toasts');
   await page.evaluate(() => localStorage.clear());
   sent = false;
   await login();

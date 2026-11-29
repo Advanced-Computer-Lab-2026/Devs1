@@ -2,6 +2,7 @@ import { formatTime } from "../utils/timeFormat";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { operationToast } from "../utils/operationToast";
+import { captureOperationFeedback } from "../utils/operationFeedback";
 import {
   createSlotChangeRequest,
   getMySlotChangeRequests,
@@ -109,6 +110,7 @@ export default function SlotChangeRequestForm({ schedule, embedded = false, onSu
         ...(trimmedNote ? { preferenceNote: trimmedNote } : {}),
       });
       operationToast.success({
+        key: "slot-change-submit",
         title: "Slot-change request submitted",
         description: `${response.data?.message || "Request submitted."} ${selected.course.code} ${selected.componentLabel.toLowerCase()} group ${selected.groupNumber} is awaiting a decision.`,
         ...(!embedded && { button: { title: "View requests", onClick: () => navigate("/my/slot-change-requests") } }),
@@ -119,7 +121,9 @@ export default function SlotChangeRequestForm({ schedule, embedded = false, onSu
       if (onSubmitted) onSubmitted(response.data);
       else navigate("/my/slot-change-requests", { replace: true });
     } catch (error) {
-      setFeedback({ text: getSlotChangeErrorMessage(error, "Unable to submit the slot-change request."), type: "error" });
+      const text = getSlotChangeErrorMessage(error, "Unable to submit the slot-change request.");
+      setFeedback({ text, type: "error" });
+      captureOperationFeedback("error", { key: "slot-change-submit", title: "Unable to submit request", description: text });
       // A duplicate may have been created from another tab; refresh the markers.
       if (error.response?.status === 409) setReloadPending((value) => value + 1);
     } finally {

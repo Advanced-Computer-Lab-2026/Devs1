@@ -7,8 +7,8 @@ const vite = await createServer({ logLevel: "error", server: { host: "127.0.0.1"
 let browser;
 try {
   await vite.listen();
-  browser = await chromium.launch({ channel: "chrome", headless: true });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  browser = await chromium.launch({ channel: "msedge", headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -33,7 +33,7 @@ try {
   const nav = page.getByRole("navigation", { name: "Coordinator pages", exact: true });
   await nav.waitFor();
   assert.equal(await page.locator(".coordinator-rail").count(), 0);
-  assert.equal(await page.locator(".coordinator-panel").count(), 4);
+  assert.equal(await page.locator(".coordinator-panel").count(), 2);
   assert.equal(await nav.getByRole("link", { name: "Home", exact: true }).getAttribute("aria-current"), "page");
   const destinations = [];
   for (const title of ["Action Required", "Students", "Schedules", "Extra Hours"]) {
@@ -50,7 +50,7 @@ try {
   await nav.locator("summary").first().click();
   await nav.locator("summary").nth(1).click();
   assert.equal(await nav.locator("details[open]").count(), 1);
-  await page.getByRole("heading", { name: "Action Required", exact: true }).click();
+  await page.getByRole("heading", { name: "Workflow overview", exact: true }).click();
   assert.equal(await nav.locator("details[open]").count(), 0);
   console.log("PASS all Coordinator destinations remain in grouped menus with exclusive opening, outside dismissal, Escape and focus return");
 
@@ -70,9 +70,11 @@ try {
   await page.reload();
   const studentNav = page.getByRole("navigation", { name: "Student pages", exact: true });
   await studentNav.waitFor();
-  assert.deepEqual(coordinatorAppearance, await appearance(studentNav));
+  assert.equal(coordinatorAppearance.fontSize, "13px");
+  const studentAppearance = await appearance(studentNav);
+  for (const key of ["height", "itemHeight", "fontFamily", "fontWeight"]) assert.equal(coordinatorAppearance[key], studentAppearance[key]);
   assert.deepEqual(coordinatorHover, await hoverAppearance(studentNav));
-  console.log("PASS Coordinator navigation matches advising student height, typography and hover colors");
+  console.log("PASS Coordinator navigation matches advising student height, item size, font family and hover colors; coordinator retains Home font size");
   await page.evaluate(() => localStorage.setItem("gucUser", JSON.stringify({ id: "coordinator", role: "COORDINATOR", fullName: "System Coordinator" })));
   await page.reload();
   await nav.waitFor();
@@ -86,7 +88,7 @@ try {
     assert.ok(navBox.y < firstPanel.y, `navigation is not above the panels at ${width}`);
     if (width > 760) assert.ok(Math.abs(firstPanel.y - navBox.y - navBox.height - 8) < 1, `navigation gap differs from advising student at ${width}`);
     assert.ok(navBox.x >= 0 && navBox.x + navBox.width <= width, `navigation overflows at ${width}`);
-    assert.ok(Math.abs(navBox.x + navBox.width / 2 - width / 2) < 2, `navigation is not centered at ${width}`);
+    assert.ok(Math.abs(navBox.x - firstPanel.x) < 1, `navigation is not left aligned with the first panel at ${width}`);
     await nav.locator("summary").last().click();
     const menu = nav.locator("details[open] ul");
     const menuBox = await menu.boundingBox();
@@ -97,7 +99,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: `${artifacts}/desktop.png`, fullPage: true });
   assert.deepEqual(errors, []);
-  console.log("PASS desktop, tablet and mobile navigation stays centered with contained dropdowns and no runtime errors");
+  console.log("PASS desktop, tablet and mobile navigation stays left aligned with contained dropdowns and no runtime errors");
 } finally {
   await browser?.close();
   await vite.close();

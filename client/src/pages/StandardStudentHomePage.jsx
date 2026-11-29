@@ -8,10 +8,13 @@ import { getApiErrorMessage } from "../api/authApi";
 import { getStudentSchedule } from "../api/scheduleApi";
 import { statusLabel } from "./courseOfferingConstants";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
+import NormalStudentNavigationRow from "../components/NormalStudentNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import "./advisingStudentHome.css";
 import "./standardStudentHome.css";
 
 export default function StandardStudentHomePage({ user, onLogout, loggingOut }) {
+  const showIsland = useAdvisorNavigation()?.enabled;
   const [schedule, setSchedule] = useState(null);
   const [notifications, setNotifications] = useState(null);
   const [scheduleError, setScheduleError] = useState("");
@@ -49,15 +52,18 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
   const initials = names.slice(0, 2).map((name) => name[0]).join("").toUpperCase();
 
   return (
-    <main className="student-home-page standard-student-dashboard">
+    <main className={`student-home-page standard-student-dashboard${showIsland ? " advisor-island-page normal-student-island-page" : ""}`}>
       <div className="student-home-shell standard-student-board">
         <section className="student-home-panel standard-student-week" aria-labelledby="standard-student-schedule-heading">
-          <header className="standard-student-panel-header">
-            <div className="standard-student-greeting-notch">
+          {showIsland && <h1 className="visually-hidden">Home</h1>}
+          <header className={`standard-student-panel-header${showIsland ? " normal-student-home-header" : ""}`}>
+            {showIsland ? <NormalStudentNavigationRow /> : <div className="standard-student-greeting-notch">
               <h1 id="standard-student-greeting">
                 <span>Welcome back, <strong>{names[0]}</strong></span>
               </h1>
-            </div>
+            </div>}
+            <div className={showIsland ? "normal-student-header-details" : "standard-student-home-content"}>
+            {showIsland && <h2 className="standard-student-schedule-heading" id="standard-student-schedule-heading">Schedule</h2>}
             {!schedule && !scheduleError && <ul className="standard-student-schedule-tags" aria-label="Loading schedule details">
               {[60, 90, 80].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
             </ul>}
@@ -68,8 +74,10 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
                 {schedule.type && <li>Type: {statusLabel(schedule.type)}</li>}
               </ul>
             )}
+            </div>
           </header>
-          <h2 className="standard-student-schedule-heading" id="standard-student-schedule-heading">Schedule</h2>
+          <div className={showIsland ? "normal-student-home-body" : "standard-student-home-content"}>
+          {!showIsland && <h2 className="standard-student-schedule-heading" id="standard-student-schedule-heading">Schedule</h2>}
           {!schedule && (scheduleError ? <p className="student-home-message" role="alert">{scheduleError}</p> : <ContentSkeleton variant="timetable" label="Loading your schedule..." />)}
           {schedule && !schedule.weeklyActivities.length && (
             <p className="student-home-message">{schedule.message || "No classes are scheduled."}</p>
@@ -96,6 +104,7 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
           <footer className="standard-student-schedule-summary">
             <Link to="/my/schedule">View schedule <span aria-hidden="true">→</span></Link>
           </footer>
+          </div>
         </section>
 
         <aside className="standard-student-sidebar" aria-label="Notifications">

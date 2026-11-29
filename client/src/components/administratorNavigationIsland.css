@@ -1,0 +1,80 @@
+/* Match the existing administrator Home controls, including their responsive wrap. */
+.administrator-island-page {
+  --administrator-navigation-max: calc((100vw - 46px) * 3 / 7 - 64px);
+  --advisor-island-width: var(--administrator-navigation-max);
+  --advisor-island-height: 40px;
+}
+.administrator-island-page .advisor-navigation-row {
+  --advisor-island-width: var(--administrator-navigation-max);
+  --advisor-island-height: 40px;
+  position: relative; z-index: 20;
+}
+.administrator-island-page .advisor-navigation-shell { width: max-content; max-width: var(--administrator-navigation-max); height: auto; min-height: 40px; interpolate-size: allow-keywords; }
+.administrator-island-page .advisor-navigation-shell .advisor-navigation-island { height: auto; min-height: 40px; padding: 0; background: #f9fbfb; border-radius: 30px; box-shadow: var(--advisor-card-shadow); }
+.administrator-island-page .advisor-navigation-island::before { content: none; }
+.administrator-island-page .advisor-navigation-shell.is-message { width: min(360px, var(--administrator-navigation-max)); }
+.administrator-island-page .advisor-navigation-shell .advisor-navigation-island .administrator-navigation {
+  position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  width: max-content; max-width: var(--administrator-navigation-max); min-height: 40px; height: auto;
+  box-sizing: border-box; gap: 1px; margin: 0; padding: 4px; border: 0; border-radius: 30px;
+  background: transparent; box-shadow: none; font-family: "DM Sans", system-ui, sans-serif;
+}
+.administrator-island-page .administrator-navigation .admin-nav-item { min-height: 32px; padding: 0 8px; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.administrator-island-page .administrator-navigation .admin-nav-item svg { width: 12px; height: 12px; }
+.administrator-island-page .administrator-navigation .admin-nav-item:is([aria-current="page"], .is-current) { color: var(--ui-accent); background: var(--ui-accent-soft); }
+.administrator-island-page .administrator-navigation .admin-nav-dropdown { z-index: 30; background: #fff; border-color: var(--ui-line); color: var(--ui-text); }
+.administrator-island-page .administrator-navigation .admin-nav-dropdown a { color: var(--ui-text); font-size: 13px; }
+.administrator-island-page .administrator-navigation .admin-nav-dropdown a[aria-current="page"] { color: var(--ui-accent); background: var(--ui-accent-soft); }
+.administrator-island-page .advisor-island-custom-links { visibility: visible; transition: opacity 140ms ease 300ms; }
+.administrator-island-page .is-message .advisor-island-custom-links { visibility: hidden; transition: none; }
+.administrator-island-home.admin-home-page .dashboard-shell > .assessment-panel { overflow: visible; animation: none; }
+.administrator-island-home .assessment-top-row { position: relative; z-index: 20; }
+.administrator-island-page.advisor-island-page > .advisor-plans-board { padding: clamp(8px, 1.5dvh, 16px); border: 1px solid var(--ui-line); }
+.administrator-island-page .administrator-island-directory-header { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; min-height: 0; position: relative; z-index: auto; }
+.administrator-island-directory-header > .advisor-navigation-row { grid-area: 1 / 1; width: auto; }
+.administrator-island-page .advisor-navigation-cutout { padding: 0 6px 6px 0; }
+.administrator-island-page .advisor-navigation-fill { min-width: 0; border-top-right-radius: 0; }
+.administrator-island-directory-header > .coordinator-filter-slot { grid-area: 1 / 3; }
+/* Continue the rounded control join into the body instead of leaving a seam. */
+.administrator-island-directory-header > .coordinator-filter-slot::after {
+  content: "";
+  min-height: 0;
+  margin-bottom: calc(-1 * var(--plan-block-radius));
+  position: relative;
+  z-index: 0;
+  pointer-events: none;
+}
+.administrator-island-directory-header > :is(.coordinator-directory-title-row, h2) { grid-area: 1 / 2; border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0; }
+.administrator-island-page .administrator-island-directory-header > .coordinator-directory-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px; }
+.administrator-island-page .administrator-island-directory-header > .coordinator-directory-title-row > h2 { flex: 1; margin: 0; padding: 8px 0; }
+.administrator-island-page .administrator-island-directory-header .table-header-tools { flex: 0 1 auto; margin: 0; align-self: center; }
+.administrator-island-page .administrator-island-directory-header > .coordinator-directory-title-row > .coordinator-directory-summary-toggle { place-self: auto; flex: none; padding: 0; }
+.administrator-island-directory-header + .coordinator-directory-summary-cards { padding-inline: 10px; background: var(--ui-panel); border-top-left-radius: var(--plan-block-radius); }
+.administrator-island-directory-header + .coordinator-plan-list,
+.administrator-island-directory-header + .coordinator-directory-summary-cards[aria-hidden="true"] + .coordinator-plan-list { border-top-left-radius: var(--plan-block-radius); }
+@media (max-width: 1100px) {
+  .administrator-island-page { --administrator-navigation-max: calc(100vw - 90px); }
+  .administrator-island-page .administrator-island-directory-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .administrator-island-directory-header > .advisor-navigation-row { grid-column: 1 / -1; }
+  .administrator-island-directory-header > :is(.coordinator-directory-title-row, h2) { grid-area: 2 / 1; }
+  .administrator-island-directory-header > .coordinator-filter-slot { grid-area: 2 / 2; }
+  .administrator-island-directory-header + .coordinator-plan-list { border-top-left-radius: 0; }
+}
+@media (max-width: 700px) {
+  .administrator-island-page .advisor-navigation-fill,
+  .administrator-island-page .advisor-navigation-notch::after { display: none; }
+  .administrator-island-page { --administrator-navigation-max: calc(100vw - 44px); }
+  .administrator-island-page .advisor-navigation-shell { width: var(--administrator-navigation-max); }
+  .administrator-island-page .advisor-navigation-shell .advisor-navigation-island .administrator-navigation { width: var(--administrator-navigation-max); justify-content: flex-start; border: 1px solid var(--ui-line); border-radius: 14px; }
+  .administrator-island-page .advisor-navigation-shell .advisor-navigation-island { background: var(--ui-panel); border-radius: 14px; }
+  .administrator-island-page .administrator-island-directory-header > .coordinator-directory-title-row { flex-wrap: wrap; gap: 8px; }
+  .administrator-island-page .administrator-island-directory-header > .coordinator-directory-title-row > h2 { flex-basis: 100%; }
+  .administrator-island-page .administrator-island-directory-header .table-header-tools { flex: 1; padding-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .administrator-island-page .advisor-island-custom-links { transition: none; } }
+@media print { .administrator-island-page .advisor-navigation-row { display: none; } }
+
+.administrator-island-page.administrator-island-home .advisor-navigation-island .administrator-navigation { box-shadow: none; }
+
+/* Round the content edge directly below the header's right-hand controls. */
+.administrator-island-page .coordinator-plan-list { position: relative; z-index: 1; border-top-right-radius: var(--plan-block-radius); }
