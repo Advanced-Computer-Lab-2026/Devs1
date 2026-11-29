@@ -1,9 +1,11 @@
 import { SkeletonRows } from "../components/ContentSkeleton";
 import { useCallback, useEffect, useState } from "react";
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { deleteMyDraftGraduationPlan, getMyAdvisorGraduationPlans } from "../api/graduationPlanApi";
 import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
+import { AdvisorNavigationRow } from "../components/AdvisorNavigationIsland";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import ConfirmDialog from "./ConfirmDialog";
 import { formatDateTime, formatRelative } from "./advisingFormat";
 import "./advisorGraduationPlans.css";
@@ -117,6 +119,9 @@ function SubmittedPlanTable({ plans, showEmpty, loading }) {
 }
 
 export default function AdvisorGraduationPlansPage() {
+  const { pathname } = useLocation();
+  const island = useAdvisorNavigation();
+  const showAdvisorIsland = pathname === "/advising/graduation-plans";
   const [data, setData] = useState({ students: [], submitted: [] });
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ text: "", type: "" });
@@ -145,13 +150,16 @@ export default function AdvisorGraduationPlansPage() {
     if (!pendingDelete || deleting) return;
     setDeleting(true);
     setFeedback({ text: "", type: "" });
+    operationToast.loading({ key: "advisor-delete-draft", title: "Deleting draft…", description: pendingDelete.studentName });
     try {
       const response = await deleteMyDraftGraduationPlan(pendingDelete.id);
-      operationToast.success({ title: "Draft plan deleted", description: response.data.message });
+      operationToast.success({ key: "advisor-delete-draft", title: "Draft plan deleted", description: response.data.message });
       setPendingDelete(null);
       await loadPlans();
     } catch (error) {
-      setFeedback({ text: getApiErrorMessage(error, "Unable to delete the draft."), type: "error" });
+      const text = getApiErrorMessage(error, "Unable to delete the draft.");
+      setFeedback({ text, type: "error", operation: true });
+      operationToast.error({ key: "advisor-delete-draft", title: "Unable to delete draft", description: text });
     } finally {
       setDeleting(false);
     }
@@ -159,19 +167,19 @@ export default function AdvisorGraduationPlansPage() {
 
   const showEmpty = !loading && feedback.type !== "error";
 
-  return <main className="advisor-plans-workspace">
+  return <main className={`advisor-plans-workspace${showAdvisorIsland ? " advisor-island-page advisor-island-plans-page" : ""}`}>
     <div className="advisor-plans-board">
-      <h1 className="advisor-plans-title">Graduation Plans</h1>
-      {feedback.text ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
+      <h1 className={showAdvisorIsland ? "visually-hidden" : "advisor-plans-title"}>Graduation Plans</h1>
+      {feedback.text && (!feedback.operation || !island?.enabled) ? <p className={`feedback feedback-${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p> : null}
       {loading ? <p className="skeleton-status" role="status">Loading your graduation plans…</p> : null}
       <div className="advisor-plans-grid" aria-busy={loading}>
         <section className="advisor-plan-block" aria-labelledby="advisor-drafts-heading">
           <header className="advisor-plan-block-heading">
-            <div className="advisor-plans-home-slot">
+            {showAdvisorIsland ? <AdvisorNavigationRow /> : <div className="advisor-plans-home-slot">
               <div className="advisor-plans-home-cutout">
                 <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
               </div>
-            </div>
+            </div>}
             <h2 id="advisor-drafts-heading">Unsubmitted graduation plans</h2>
           </header>
           <div className="advisor-plan-block-body">
@@ -194,6 +202,7 @@ export default function AdvisorGraduationPlansPage() {
       description={pendingDelete ? `Delete plan ${pendingDelete.id} for ${pendingDelete.studentName}? This cannot be undone.` : ""}
       confirmLabel="Delete draft"
       busy={deleting}
+      error={island?.enabled && feedback.type === "error" ? feedback.text : ""}
       onConfirm={confirmDelete}
       onCancel={() => setPendingDelete(null)}
     />

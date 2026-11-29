@@ -3,6 +3,7 @@ import { formatTime, formatTimestamp } from "../utils/timeFormat";
 import { useEffect, useState } from "react";
 import NewSlotChangeRequestModal from "./NewSlotChangeRequestModal";
 import { operationToast } from "../utils/operationToast";
+import { captureOperationFeedback } from "../utils/operationFeedback";
 import {
   getMySlotChangeRequests,
   withdrawSlotChangeRequest,
@@ -99,7 +100,7 @@ export default function MySlotChangeRequestsPage() {
 
     try {
       const res = await withdrawSlotChangeRequest(requestId);
-      operationToast.success({ title: "Slot-change request withdrawn", description: res.data?.message || "Slot-change request withdrawn successfully." });
+      operationToast.success({ key: "slot-change-withdraw", title: "Slot-change request withdrawn", description: res.data?.message || "Slot-change request withdrawn successfully." });
       setRequests((prev) =>
         prev.map((r) =>
           r.id === requestId
@@ -112,9 +113,9 @@ export default function MySlotChangeRequestsPage() {
         )
       );
     } catch (err) {
-      setActionError(
-        getSlotChangeErrorMessage(err, "Unable to withdraw this slot-change request.")
-      );
+      const text = getSlotChangeErrorMessage(err, "Unable to withdraw this slot-change request.");
+      setActionError(text);
+      captureOperationFeedback("error", { key: "slot-change-withdraw", title: "Unable to withdraw request", description: text });
     } finally {
       setWithdrawingId(null);
     }

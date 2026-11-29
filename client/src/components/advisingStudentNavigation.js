@@ -1,0 +1,6 @@
+export const ADVISING_STUDENT_NAVIGATION_GROUPS = [
+  ["Schedule", [["My Schedule", "/my/schedule"], ["Scheduling Preferences", "/my/scheduling-preferences"], ["My Slot-Change Requests", "/my/slot-change-requests"]]],
+  ["Academic", [["My Academic History", "/my/academic-history"], ["Graduation Plans & Exit Exams", "/my/graduation-plans-and-exit-exams"]]],
+  ["Payments", [["Extra-Hours Requests", "/my/extra-hours-requests"], ["Payments & Deferred Charges", "/my/payment-history"], ["My Wallet", "/my/wallet"]]],
+];
+export const ADVISING_STUDENT_ISLAND_PATHS = ["/home", ...ADVISING_STUDENT_NAVIGATION_GROUPS.flatMap(([, links]) => links.map(([, path]) => path))];

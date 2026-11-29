@@ -1,0 +1,148 @@
+.advisor-navigation-row {
+  --advisor-island-padding: clamp(8px, 1.5dvh, 16px);
+  --advisor-island-width: min(calc(476.6px + clamp(36px, 6vw, 84px)), calc((100vw - 3 * var(--advisor-island-padding) - 2px) * .519230769 - 24px));
+  --advisor-island-height: 46px;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+.advisor-navigation-row .advisor-navigation-notch { display: flex; flex: none; background: var(--ui-panel); border-radius: 30px 30px 0 30px; }
+.advisor-navigation-row .advisor-navigation-cutout { padding: 0 8px 8px 0; border-radius: 30px; background: var(--ui-bg); }
+.advisor-navigation-row .advisor-navigation-fill { flex: 1; min-width: 16px; border-radius: 20px 20px 0 0; background: var(--ui-panel); }
+.advisor-navigation-shell { flex: none; width: var(--advisor-island-width); height: var(--advisor-island-height); transition: width 300ms cubic-bezier(.2,.8,.2,1); }
+.advisor-navigation-shell.is-message { width: min(var(--advisor-island-width), 420px); }
+.advisor-navigation-shell .advisor-navigation-island.advisor-nav {
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: var(--advisor-island-height);
+  min-height: 0;
+  padding: 5px;
+  border-radius: 30px;
+  background: var(--ui-panel);
+  color: var(--ui-soft);
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+.advisor-navigation-island::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--advisor-card-shadow); clip-path: inset(-20px -8px -8px -20px); pointer-events: none; }
+.advisor-island-links { display: flex; grid-template-columns: auto repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 4px; height: 100%; min-height: 0; opacity: 1; transition: opacity 140ms ease; }
+.advisor-navigation-shell .advisor-navigation-island .advisor-island-links a { display: flex; box-sizing: border-box; flex: 1 1 auto; align-items: center; justify-content: center; min-width: 0; min-height: 0; height: 100%; padding: 8px clamp(6px, 1vw, 14px); border-radius: 22px; color: var(--ui-soft); font: 600 15px/1.2 "DM Sans", system-ui, sans-serif; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+.advisor-navigation-shell .advisor-island-links a:is(:hover, [aria-current="page"]) { background: var(--ui-accent-soft); color: var(--ui-accent); }
+.advisor-island-home-icon { display: none; width: 18px; height: 18px; }
+.is-message .advisor-island-links { visibility: hidden; opacity: 0; pointer-events: none; }
+.advisor-island-message { position: absolute; inset: 5px 9px; display: flex; align-items: center; gap: 8px; min-width: 0; animation: advisor-island-message-in 200ms ease both; }
+.advisor-island-message-copy { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.advisor-island-message-copy > :is(strong, span) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.advisor-island-message-copy strong { color: var(--ui-text); font-size: 12px; line-height: 1.25; }
+.advisor-island-message-copy > span { color: var(--ui-muted); font-size: 11px; line-height: 1.25; }
+.advisor-island-status-icon { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ui-accent-soft); color: var(--ui-accent); font: 700 15px/1 "DM Sans", system-ui, sans-serif; }
+.advisor-island-status-icon.status-error, .advisor-island-status-icon.status-warning { background: #fff0f1; color: #a12735; }
+.advisor-island-status-icon.status-loading { box-sizing: border-box; width: 20px; height: 20px; margin: 2px; border: 2px solid var(--ui-line); border-top-color: var(--ui-accent); background: transparent; animation: advisor-island-spinner 900ms linear infinite; }
+.advisor-navigation-shell .advisor-island-message button { flex: none; width: auto; min-height: 30px; margin: 0; padding: 4px 8px; border: 0; border-radius: 16px; background: transparent; color: var(--ui-accent); font: 700 12px/1.2 "DM Sans", system-ui, sans-serif; box-shadow: none; cursor: pointer; }
+.advisor-navigation-shell .advisor-island-message .advisor-island-dismiss { min-width: 30px; padding: 0; color: var(--ui-muted); font-size: 24px; font-weight: 400; }
+.advisor-navigation-shell .advisor-island-message .advisor-island-dismiss:hover { color: #c62828; }
+.advisor-navigation-shell :is(a, button):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
+.advisor-island-page > .advisor-plans-board { box-sizing: border-box; padding: clamp(8px, 1.5dvh, 16px); border: 1px solid var(--ui-line); }
+.advisor-island-page .advisor-navigation-notch,
+.advisor-island-page .advisor-navigation-cutout { background: transparent; }
+.advisor-island-page .advisor-navigation-notch { position: relative; }
+.advisor-island-page .advisor-navigation-notch::after { content: ""; position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; background: radial-gradient(circle at top left, transparent 30px, var(--ui-panel) 30px); pointer-events: none; }
+.advisor-island-page .advisor-navigation-island { box-shadow: var(--advisor-card-shadow); }
+.advisor-island-page .advisor-navigation-island::before { content: none; }
+.advisor-island-page .advisor-island-directory-header { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; min-height: 0; }
+.advisor-island-page .advisor-island-directory-header > .coordinator-filter-slot::after { min-height: 0; }
+.advisor-island-directory-header > .advisor-navigation-row { grid-area: 1 / 1; }
+.advisor-island-directory-header .advisor-navigation-fill { border-top-right-radius: 0; }
+.advisor-island-directory-header > .coordinator-filter-slot { grid-area: 1 / 3; }
+.advisor-island-directory-header > :is(.coordinator-directory-title-row, .slot-requests-title-row) { grid-area: 1 / 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px; border-radius: 0; }
+.advisor-island-directory-header > .coordinator-directory-title-row { border-top-right-radius: var(--plan-block-radius); }
+.advisor-island-directory-header > .slot-requests-title-row { border-top-right-radius: var(--plan-block-radius); }
+.advisor-island-directory-header > .coordinator-directory-title-row > h2 { flex: 1; padding: 8px 0; }
+.advisor-island-directory-header > .slot-requests-title-row > h2 { flex: 1; padding: 8px 0; text-align: left; justify-items: start; }
+.advisor-island-directory-header > .coordinator-directory-title-row > .coordinator-directory-summary-toggle { place-self: auto; flex: none; padding: 0; }
+.advisor-island-directory-header > .coordinator-directory-title-row > .table-header-tools { align-self: center; flex: 0 1 auto; margin: 0; }
+.advisor-island-directory-header > .slot-requests-title-row > .table-header-search { flex: 0 1 auto; margin-top: 0; }
+.advisor-island-directory-header + .coordinator-directory-summary-cards { background: var(--ui-panel); border-top-left-radius: var(--plan-block-radius); padding-inline: 10px; }
+.advisor-island-directory-header + .coordinator-directory-summary-cards .coordinator-directory-summary-content { padding-top: 10px; }
+.advisor-island-directory-header + .coordinator-directory-summary-cards[aria-hidden="true"] + .coordinator-plan-list { border-top-left-radius: var(--plan-block-radius); }
+.slot-requests-page.advisor-island-page .coordinator-plan-list { border-top-left-radius: var(--plan-block-radius); }
+.advisor-island-plans-page .advisor-plans-grid > .advisor-plan-block:first-child > .advisor-plan-block-heading { flex-wrap: wrap; }
+.advisor-island-plans-page .advisor-plans-grid { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(8px, 1.5dvh, 16px); }
+.advisor-island-plans-page .advisor-plans-grid > .advisor-plan-block:first-child > .advisor-plan-block-heading > .advisor-navigation-row { flex-basis: 100%; }
+.advisor-island-plans-page .advisor-plans-grid > .advisor-plan-block:first-child > .advisor-plan-block-heading > h2 { border-top-right-radius: 0; }
+.advisor-island-plans-page .advisor-plans-grid > .advisor-plan-block:nth-child(2) > .advisor-plan-block-heading { min-height: 0; padding-top: 54px; background: var(--ui-panel); border-radius: var(--plan-block-radius) var(--plan-block-radius) 0 0; }
+.advisor-island-page .confirmation-error { margin: 0 0 16px; color: #a12735; font-size: 14px; line-height: 1.5; }
+@media (min-width: 761px) and (max-width: 980px) { .advisor-navigation-row { --advisor-island-height: 66px; } }
+@media (min-width: 761px) and (max-width: 980px) { .advisor-island-plans-page .advisor-plans-grid > .advisor-plan-block:nth-child(2) > .advisor-plan-block-heading { padding-top: 74px; } }
+@media (min-width: 981px) { .advisor-navigation-shell .advisor-navigation-island .advisor-island-links a { white-space: nowrap; } }
+@media (max-width: 980px) { .advisor-island-links { display: grid; } }
+@media (max-width: 1100px) {
+  .advisor-navigation-shell .advisor-navigation-island .advisor-island-links a { padding-inline: 6px; }
+  .advisor-island-links { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); }
+  .advisor-island-home-icon { display: block; }
+  .advisor-island-home-link > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .advisor-island-page .advisor-island-directory-header { grid-template-columns: minmax(0, 1fr) auto; }
+  .advisor-island-directory-header > .advisor-navigation-row { grid-column: 1 / -1; }
+  .advisor-island-directory-header > :is(.coordinator-directory-title-row, .slot-requests-title-row) { grid-area: 2 / 1; min-height: 60px; border-top-left-radius: var(--plan-block-radius); }
+  .advisor-island-directory-header > .coordinator-filter-slot { grid-area: 2 / 2; }
+  .advisor-island-directory-header + .coordinator-directory-summary-cards { border-top-left-radius: 0; }
+}
+@media (max-width: 760px) {
+  .advisor-navigation-row { --advisor-island-width: calc(100vw - 2 * var(--advisor-island-padding) - 26px); --advisor-island-height: 64px; }
+  .advisor-island-directory-header > .advisor-navigation-row { grid-column: 1 / -1; }
+  .advisor-island-directory-header > .coordinator-filter-slot { grid-area: 2 / 2; align-self: stretch; }
+  .advisor-island-directory-header:has(> .coordinator-filter-slot) > :is(.coordinator-directory-title-row, .slot-requests-title-row) { grid-area: 2 / 1; }
+  .advisor-navigation-shell .advisor-navigation-island .advisor-island-links a { padding: 4px; font-size: clamp(12px, 3.6vw, 14px); }
+  .advisor-island-plans-page .advisor-plans-grid { grid-template-columns: minmax(0, 1fr); }
+  .advisor-island-plans-page .advisor-plans-grid > .advisor-plan-block:nth-child(2) > .advisor-plan-block-heading { padding-top: 0; }
+  .advisor-island-directory-header > .coordinator-directory-title-row { flex-wrap: wrap; gap: 8px 12px; padding-block: 10px; }
+  .advisor-island-directory-header > .coordinator-directory-title-row > h2 { flex-basis: calc(100% - 110px); font-size: 16px; }
+  .advisor-island-directory-header > .slot-requests-title-row { gap: 8px; }
+}
+@media (max-width: 760px) and (max-height: 640px) {
+  .advisor-navigation-row { --advisor-island-width: max(234px, calc(100vw - 114px)); --advisor-island-height: 70.4px; }
+  .advisor-island-page > .advisor-plans-board { padding: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .advisor-navigation-shell, .advisor-island-links { transition: none; }
+  .advisor-island-message, .advisor-island-status-icon.status-loading { animation: none; }
+}
+@keyframes advisor-island-message-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes advisor-island-spinner { to { transform: rotate(360deg); } }
+
+.advisor-island-notification-bell { width: 18px; height: 18px; }
+.advisor-island-message.is-notification { gap: 6px; }
+.advisor-island-message.is-notification .advisor-island-message-copy strong { white-space: normal; overflow: visible; text-overflow: clip; }
+
+.advisor-island-message.is-academic-warning .advisor-island-message-copy strong { white-space: normal; overflow: visible; text-overflow: clip; }
+/* The full warning stays available to assistive technology, the tooltip and View. */
+.advisor-island-message.is-academic-warning .advisor-island-message-copy > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@property --advisor-island-border-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@supports (mask-composite: exclude) or (-webkit-mask-composite: xor) {
+  .advisor-navigation-shell.is-message .advisor-navigation-island::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    padding: 2px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(from var(--advisor-island-border-angle), #087f8c, #36c8d8, #087f8c);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: advisor-island-border-turn 3s linear infinite;
+  }
+}
+@keyframes advisor-island-border-turn {
+  to { --advisor-island-border-angle: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .advisor-navigation-shell.is-message .advisor-navigation-island::after { animation: none; }
+}

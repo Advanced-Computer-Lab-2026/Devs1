@@ -1,0 +1,9 @@
+import { createContext, useContext } from "react";
+
+export const ADVISOR_ISLAND_PATHS = ["/home", "/advising/students", "/advising/graduation-plans", "/advising/slot-change-requests"];
+export const NORMAL_STUDENT_ISLAND_PATHS = ["/home", "/my/schedule"];
+export const AdvisorNavigationContext = createContext(null);
+
+export function useAdvisorNavigation() {
+  return useContext(AdvisorNavigationContext);
+}

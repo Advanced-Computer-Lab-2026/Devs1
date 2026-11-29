@@ -2,6 +2,8 @@ import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import { SkeletonLine } from "../components/ContentSkeleton";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
+import AdvisingStudentNavigationRow from "../components/AdvisingStudentNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import HistoryBackLink from "../components/HistoryBackLink";
 import { useAuth } from "../context/useAuth";
 import { getApiErrorMessage } from "../api/authApi";
@@ -83,6 +85,7 @@ const getInitialValueForType = (type) => {
 export default function SchedulingPreferencesPage() {
   const { studentId } = useParams();
   const { user } = useAuth();
+  const showStudentIsland = useAdvisorNavigation()?.enabled && user?.role === "STUDENT" && user.studentType === "ADVISING";
 
   const [preferences, setPreferences] = useState([]);
   const [summaryOpen, setSummaryOpen] = useState(true);
@@ -214,35 +217,47 @@ export default function SchedulingPreferencesPage() {
     setPreferences(updated.map((p, idx) => ({ ...p, priority: idx + 1 })));
   };
 
+  const reportSubmissionError = (text) => {
+    if (showStudentIsland) {
+      operationToast.error({ key: "scheduling-preferences-save", title: "Unable to save preferences", description: text });
+    } else {
+      setMessage(text);
+      setMessageType("error");
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!canEdit) return;
     setMessage("");
 
+    if (showStudentIsland && !preferences.length && !note.trim()) {
+      reportSubmissionError("Add at least one scheduling preference or a note before saving.");
+      return;
+    }
+
     // Validate that every preference has a valid value
     for (let i = 0; i < preferences.length; i++) {
       const pref = preferences[i];
       if (pref.value === undefined || pref.value === null || pref.value === "") {
-        setMessage(`Please enter a value for preference #${i + 1}.`);
-        setMessageType("error");
+        reportSubmissionError(`Please enter a value for preference #${i + 1}.`);
         return;
       }
       if (["PREFERRED_TIME_RANGE", "AVOIDED_TIME_RANGE"].includes(pref.type) &&
         (!pref.value?.start || !pref.value?.end || pref.value.start >= pref.value.end)) {
-        setMessage(`Choose a time range with an end after the start for preference #${i + 1}.`);
-        setMessageType("error");
+        reportSubmissionError(`Choose a time range with an end after the start for preference #${i + 1}.`);
         return;
       }
       if (typeof pref.value === "object" && pref.type === "PREFERRED_GROUP") {
         if (!pref.value.courseCode || !pref.value.courseCode.trim()) {
-          setMessage(`Please specify a course code for preference #${i + 1}.`);
-          setMessageType("error");
+          reportSubmissionError(`Please specify a course code for preference #${i + 1}.`);
           return;
         }
       }
     }
 
     setSaving(true);
+    if (showStudentIsland) operationToast.loading({ key: "scheduling-preferences-save", title: "Saving preferences" });
     try {
       const payload = preferences.map(({ type, value, priority }) => ({ type, value, priority }));
       const response = await submitSchedulingPreferences(payload, note, studentId);
@@ -256,10 +271,9 @@ export default function SchedulingPreferencesPage() {
       setNote(response.data.note || "");
       setLastSubmittedAt(response.data.lastSubmittedAt);
       setLastUpdatedAt(response.data.lastUpdatedAt);
-      operationToast.success({ title: "Preferences saved", description: "Scheduling preferences saved successfully." });
+      operationToast.success({ ...(showStudentIsland ? { key: "scheduling-preferences-save" } : {}), title: "Preferences saved", description: "Scheduling preferences saved successfully." });
     } catch (error) {
-      setMessage(getApiErrorMessage(error, "Unable to save scheduling preferences."));
-      setMessageType("error");
+      reportSubmissionError(getApiErrorMessage(error, "Unable to save scheduling preferences."));
     } finally {
       setSaving(false);
     }
@@ -466,13 +480,13 @@ export default function SchedulingPreferencesPage() {
     : "";
 
   return (
-    <main className="preferences-workspace advisor-plans-workspace advisor-directory-page">
+    <main className={`preferences-workspace advisor-plans-workspace advisor-directory-page${showStudentIsland ? " advisor-island-page advising-student-island-page" : ""}`}>
       <div className="advisor-plans-board">
         <section className="advisor-plan-block preferences-workspace-panel" aria-labelledby="preferences-page-title">
-          <header className="advisor-plan-block-heading">
-            <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
+          <header className={`advisor-plan-block-heading${showStudentIsland ? " advising-student-navigation-header" : ""}`}>
+            {showStudentIsland ? <AdvisingStudentNavigationRow /> : <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
               <HistoryBackLink className="page-back-button" to={backTo} preferHistory><span aria-hidden="true">←</span>{preferHistory ? "Back" : backLabel}</HistoryBackLink>
-            </div></div>
+            </div></div>}
             <div className="preferences-page-heading coordinator-directory-title-row">
               <button type="button" disabled={loading} className="coordinator-directory-summary-toggle" aria-expanded={summaryOpen}
                 aria-controls="preferences-summary" onClick={() => setSummaryOpen((open) => !open)}>
@@ -567,7 +581,12 @@ export default function SchedulingPreferencesPage() {
           )}
 
           {/* Preferences Form */}
-          <form id="scheduling-preferences-form" onSubmit={handleSubmit} className="preferences-form">
+          <form id="scheduling-preferences-form" onSubmit={handleSubmit} className="preferences-form"
+            onInvalid={showStudentIsland ? (event) => {
+              event.preventDefault();
+              const label = event.target.getAttribute("aria-label");
+              reportSubmissionError(`${label ? `${label}: ` : ""}${event.target.validationMessage}`);
+            } : undefined}>
             <section className="admin-panel" aria-labelledby="prefs-heading">
               <div className="panel-header">
                 <div>

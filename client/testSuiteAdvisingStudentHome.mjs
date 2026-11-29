@@ -8,7 +8,7 @@ await server.listen();
 let browser;
 try {
   browser=await chromium.launch({channel:'msedge',headless:true});
-  const page=await browser.newPage();
+  const page=await browser.newPage({reducedMotion:'reduce'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
@@ -47,35 +47,22 @@ try {
       assert.equal(await page.locator('.student-home-schedule, .student-home-academic').count(), 0);
       if(width>1050) {
         const schedule = await page.locator('.student-home-week').boundingBox();
-        const greeting = await page.locator('.student-home-greeting-notch').boundingBox();
+        const navbar = await page.locator('.advising-home-navigation').boundingBox();
         const notifications = await page.locator('.student-home-notifications').boundingBox();
         const gap = await page.locator('.student-home-shell').evaluate(shell => parseFloat(getComputedStyle(shell).columnGap));
-        assert(Math.abs(schedule.x - greeting.x) < 1, 'The schedule starts at the former shortcut column');
+        assert(Math.abs(schedule.x - navbar.x) < 1, 'The navbar starts at the former greeting position');
+        assert.equal(await page.locator('.student-home-greeting-notch').count(),0);
         assert(Math.abs(schedule.x + schedule.width + gap - notifications.x) < 1, 'The schedule fills the width up to Notifications');
-        const headerJoin = await page.evaluate(() => {
-          const term = document.querySelector('.student-home-term');
-          const nav = document.querySelector('.student-home-nav-notch');
-          const bridge = getComputedStyle(term, '::after');
-          const navEdge = getComputedStyle(nav, '::before');
-          return {
-            gap: nav.getBoundingClientRect().left - term.getBoundingClientRect().right,
-            bridgeWidth: parseFloat(bridge.width),
-            sameSurface: bridge.backgroundColor === navEdge.backgroundColor,
-            termRadius: getComputedStyle(term).borderTopRightRadius,
-            navRadius: navEdge.borderTopLeftRadius,
-          };
-        });
-        assert(headerJoin.bridgeWidth >= headerJoin.gap && headerJoin.sameSurface, 'The header surface fills the gap beside the term');
-        assert.deepEqual([headerJoin.termRadius, headerJoin.navRadius], ['0px', '0px']);
+        assert.equal(await page.locator('.student-home-term').evaluate(el=>getComputedStyle(el).textAlign),'left');
         if (mode === 'populated' && process.argv.includes('--measure-panels')) {
           console.log('PANELS', width, height, JSON.stringify({ notifications, schedule }));
         }
         const topEdges=await page.evaluate(()=>{
           const top=selector=>document.querySelector(selector).getBoundingClientRect().top;
-          return {navbar:top('.advising-home-navigation'),surround:top('.student-home-nav-notch'),notifications:top('.student-home-notifications'),greeting:top('.student-home-greeting-notch')};
+          return {navbar:top('.advising-home-navigation'),surround:top('.student-home-nav-notch'),notifications:top('.student-home-notifications'),header:top('.student-home-nav-notch')};
         });
         assert(Math.abs(topEdges.navbar-topEdges.surround)<1,JSON.stringify(topEdges));
-        assert(Math.abs(topEdges.notifications-topEdges.greeting)<1,JSON.stringify(topEdges));
+        assert(Math.abs(topEdges.notifications-topEdges.header)<1,JSON.stringify(topEdges));
         const bottomEdges=await page.evaluate(()=>({
           notifications:document.querySelector('.student-home-notifications').getBoundingClientRect().bottom,
           schedule:document.querySelector('.student-home-week').getBoundingClientRect().bottom,
@@ -84,8 +71,8 @@ try {
         console.log('PASS navbar and notification panel align with their surrounding top edges');
       }
       if(process.argv.includes('--screenshots') && mode==='populated' && width===1440 && height===768) {
-        await mkdir('../docs/screenshots/advising-home',{recursive:true});
-        await page.screenshot({path:'../docs/screenshots/advising-home/loaded.png'});
+        await mkdir('../../artifacts/advising-student-navbar',{recursive:true});
+        await page.screenshot({path:'../../artifacts/advising-student-navbar/loaded.png'});
       }
       if(mode==='error')await page.getByText('Unable to load your schedule.',{exact:true}).waitFor();
       assert.equal(await page.getByRole('table').count(),1);
@@ -145,7 +132,7 @@ try {
     assert.equal(await link.getAttribute('href'),path);
   }
   await page.getByRole('link',{name:'My Wallet',exact:true}).waitFor({state:'visible'});
-  await page.getByRole('heading',{name:'Welcome back, Test'}).click();
+  await page.getByRole('heading',{name:'Registered courses',exact:true}).click();
   assert.equal(await page.locator('.advising-home-navigation details[open]').count(),0);
   await page.getByLabel('Open profile menu').click();
   assert.equal((await page.getByLabel('Open profile menu').boundingBox()).height,38);

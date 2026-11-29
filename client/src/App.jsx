@@ -1,5 +1,7 @@
+import AdministratorNavigationMotion from "./components/AdministratorNavigationMotion";
 import { useLayoutEffect } from "react";
 import AppToaster from "./components/AppToaster";
+import AdvisorNavigationProvider from "./components/AdvisorNavigationProvider";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/auth/AuthPages";
 import HomePage from "./pages/HomePage";
@@ -64,6 +66,7 @@ function App() {
 
   return (
     <div className="app-root theme-light" data-normal-student={isNormalStudent ? "" : undefined}>
+      <AdvisorNavigationProvider>
       <AppToaster />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
@@ -129,6 +132,8 @@ function App() {
         <Route path="/my/slot-change-requests" element={<RoleRoute roles={["STUDENT"]}><MySlotChangeRequestsPage /></RoleRoute>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      <AdministratorNavigationMotion />
+      </AdvisorNavigationProvider>
     </div>
   );
 }

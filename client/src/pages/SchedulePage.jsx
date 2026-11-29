@@ -12,6 +12,9 @@ import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import CourseDetailsPanel from "./CourseDetailsPanel";
 import AdvisorScheduleProcessingModal from "./AdvisorScheduleProcessingModal";
 import CalendarConnectionPanel from "./CalendarConnectionPanel";
+import AdvisingStudentNavigationRow from "../components/AdvisingStudentNavigationRow";
+import NormalStudentNavigationRow from "../components/NormalStudentNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import "./schedule.css";
 import "./coordinator.css";
 import "./advisorGraduationPlans.css";
@@ -43,14 +46,17 @@ const SCHEDULE_TYPE_LABELS = {
 
 function ScheduleWorkspace({ title, eyebrow, backLabel, onBack, actions, tags, details, detailsTitle, onClearDetails, detailsFooter, children }) {
   const { user } = useAuth();
+  const island = useAdvisorNavigation();
+  const showIsland = user?.role === "STUDENT" && island?.enabled;
+  const showAdvisingIsland = showIsland && user.studentType === "ADVISING";
   return (
-    <main className={`student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace${user?.role === "ADVISOR" ? " advisor-view-schedule" : ""}`}>
+    <main className={`student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace${user?.role === "ADVISOR" ? " advisor-view-schedule" : ""}${showIsland ? (showAdvisingIsland ? " advisor-island-page advising-student-island-page" : " advisor-island-page normal-student-island-page") : ""}`}>
       <div className="advisor-plans-board">
         <section className="advisor-plan-block schedule-workspace-panel" aria-labelledby="schedule-page-heading">
-          <header className="advisor-plan-block-heading">
-            <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
+          <header className={`advisor-plan-block-heading${showAdvisingIsland ? " advising-student-navigation-header" : showIsland ? " normal-student-schedule-header" : ""}`}>
+            {showAdvisingIsland ? <AdvisingStudentNavigationRow /> : showIsland ? <NormalStudentNavigationRow /> : <div className="advisor-plans-home-slot"><div className="advisor-plans-home-cutout">
               <button className="page-back-button" type="button" onClick={onBack}><span aria-hidden="true">←</span>{backLabel}</button>
-            </div></div>
+            </div></div>}
             <div className="schedule-page-heading">
               <h1 id="schedule-page-heading">{title}</h1>
               {eyebrow && <p>{eyebrow}</p>}
@@ -252,7 +258,7 @@ function ScheduleView() {
     if (downloadRef.current) return;
     downloadRef.current = true;
     setDownloading(true);
-    operationToast.loading({ key: "schedule-download", title: "Preparing schedule PDF", description: "Downloading your processed schedule." });
+    operationToast.loading({ soundAt: "start", key: "schedule-download", title: "Preparing schedule PDF", description: "Downloading your processed schedule." });
     try {
       const response = await downloadSchedulePdf();
       const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
@@ -263,7 +269,7 @@ function ScheduleView() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      operationToast.success({ key: "schedule-download", title: "Schedule downloaded", description: "Your processed schedule PDF was downloaded." });
+      operationToast.success({ key: "schedule-download", title: "Schedule downloaded", sound: false, description: "Your processed schedule PDF was downloaded." });
     } catch (error) {
       operationToast.error({
         key: "schedule-download",

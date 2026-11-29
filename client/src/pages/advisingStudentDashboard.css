@@ -203,7 +203,7 @@
   .advising-student-dashboard .student-home-nav-notch {
     position: relative;
     z-index: 3;
-    grid-area: 1 / 2;
+    grid-area: 1 / 1 / 2 / 3;
   }
 
   .advising-student-dashboard .student-home-nav-notch::before {
@@ -246,7 +246,7 @@
   }
 
   .advising-student-dashboard .student-home-nav-notch {
-    grid-area: auto;
+    grid-area: 1 / 1 / 2 / -1;
   }
 
   .advising-student-dashboard .student-home-grid {
@@ -259,6 +259,16 @@
     flex-basis: 220px;
   }
 }
+
+/* Place navigation at the former greeting's left edge without a leading filler. */
+.advising-student-dashboard .student-home-nav-notch::before,
+.advising-student-dashboard .student-home-nav-notch .student-home-cutout::before { content: none; }
+.advising-student-dashboard .student-home-nav-notch::after { border-start-start-radius: 0; }
+.advising-student-dashboard .student-home-nav-notch .student-home-cutout { position: relative; padding: 0 var(--student-cutout-gap) var(--student-cutout-gap) 0; background: transparent; }
+.advising-student-dashboard .student-home-nav-notch .student-home-cutout::after { content: ""; position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; background: radial-gradient(circle at top left, transparent 30px, var(--student-panel) 30px); pointer-events: none; }
+.advising-student-dashboard .advising-home-navigation { box-shadow: var(--advisor-card-shadow); }
+.advising-student-dashboard .student-home-week { border-start-start-radius: 22px; }
+.advising-student-dashboard .student-home-term { justify-items: start; text-align: left; padding-inline-start: 16px; }
 
 @media (max-width: 600px) {
   .advising-student-dashboard {

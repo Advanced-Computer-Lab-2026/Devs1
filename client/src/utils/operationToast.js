@@ -1,9 +1,12 @@
 import { sileo } from "sileo";
+import { captureOperationFeedback } from "./operationFeedback";
 
 // Keep short operation outcomes consistent. The installed Sileo version
 // morphs notifications with the same id, so a keyed operation can move from
 // loading to success or error without stacking duplicate notices.
-const show = (type, { key, title, description, button, duration }) => {
+const show = (type, { key, title, description, button, duration, sound = true, soundAt = "display" }) => {
+  const captured = captureOperationFeedback(type, { key, title, description, button, duration, sound, soundAt });
+  if (captured) return captured;
   return (type === "loading" ? sileo.show : sileo[type])({
     ...(type === "loading" ? { type: "loading" } : {}),
     ...(key ? { id: `app:${key}` } : {}),

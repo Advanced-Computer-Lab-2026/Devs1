@@ -1,0 +1,47 @@
+.normal-student-island-page .advisor-navigation-row { --advisor-island-width: 184px; }
+.normal-student-island-page .advisor-island-links { display: flex; }
+.normal-student-island-page .advisor-navigation-shell.is-message { width: min(420px, calc(100vw - 2 * var(--advisor-island-padding) - 26px)); }
+.normal-student-island-page .advisor-navigation-fill { border-top-right-radius: 0; }
+
+.normal-student-island-page.standard-student-dashboard .standard-student-week { padding: 0; overflow: visible; border-radius: 0; background: transparent; }
+.normal-student-island-page .normal-student-home-header,
+.normal-student-island-page .normal-student-schedule-header { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0; min-height: 0; align-items: stretch; }
+.normal-student-island-page .normal-student-header-details { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 8px 16px; border-top-right-radius: 22px; background: var(--ui-panel); }
+.normal-student-island-page .normal-student-header-details > .standard-student-schedule-heading { flex: none; padding: 0; }
+.normal-student-island-page .normal-student-header-details > .standard-student-schedule-tags { justify-content: flex-end; }
+.normal-student-island-page .normal-student-home-body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; padding: var(--student-panel-padding); border-radius: 22px 0 22px 22px; background: var(--ui-panel); overflow: auto; }
+.normal-student-island-page.standard-student-dashboard .standard-student-week > .normal-student-home-body { flex-shrink: 1; }
+.normal-student-island-page .normal-student-home-body .standard-student-schedule-heading { padding-top: 0; }
+.normal-student-island-page .normal-student-home-body > .student-home-table-scroll { margin-top: 0; }
+.normal-student-island-page .normal-student-home-body > .standard-student-courses { flex: 0 0 auto; height: auto; overflow: visible; }
+.standard-student-home-content { display: contents; }
+.normal-student-island-page .normal-student-schedule-header > .schedule-page-heading { align-content: center; border-top-left-radius: 0; }
+.normal-student-island-page .schedule-workspace-panel > .schedule-page-content { border-top-left-radius: var(--plan-block-radius); }
+.schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-timetable { height: 100%; min-height: 0; grid-template-rows: 50px minmax(0, 1fr); }
+.schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-timetable tbody { height: auto; grid-auto-rows: minmax(min-content, 1fr); }
+.schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-cell-cards { padding-block: 2px; }
+.schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-cell-cards .student-home-class { min-height: 0; padding: 4px; gap: 2px; font-size: .75rem; line-height: 1.15; }
+.schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-class > small { font-size: .9em; }
+@media (max-width: 700px), (max-height: 660px) {
+  .schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-timetable { grid-template-rows: 44px minmax(0, 1fr); }
+  .schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-timetable thead th { padding-block: 6px; }
+  .schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-cell-cards { padding-block: 2px; }
+  .schedule-workspace:is(.normal-student-island-page, .advising-student-island-page) .student-home-cell-cards .student-home-class { padding: 2px; gap: 0; font-size: .6875rem; }
+}
+@media (max-width: 760px) {
+  .normal-student-island-page .advisor-navigation-fill { border-top-right-radius: 22px; }
+  .normal-student-island-page .normal-student-home-header > .advisor-navigation-row,
+  .normal-student-island-page .normal-student-schedule-header > .advisor-navigation-row { grid-column: 1 / -1; }
+  .normal-student-island-page .normal-student-header-details,
+  .normal-student-island-page .normal-student-schedule-header > .schedule-page-heading { grid-column: 1 / -1; border-top-left-radius: 22px; border-top-right-radius: 0; }
+  .normal-student-island-page .normal-student-home-body { border-top-left-radius: 0; }
+  .normal-student-island-page .normal-student-header-details { justify-content: flex-start; flex-wrap: wrap; }
+  .normal-student-island-page .normal-student-header-details > .standard-student-schedule-tags { justify-content: flex-start; }
+  .normal-student-island-page .schedule-workspace-panel > .schedule-page-content { border-top-left-radius: 0; }
+}
+@media (max-width: 760px) and (max-height: 640px) {
+  .normal-student-island-page .standard-student-board { padding: 4px; }
+}
+@media print {
+  .normal-student-island-page .advisor-navigation-row { display: none; }
+}

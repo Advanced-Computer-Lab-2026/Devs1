@@ -7,7 +7,6 @@ import {
 } from "../../api/authApi";
 import { useAuth } from "../../context/useAuth";
 import BrandMark from "../../components/BrandMark";
-import { operationToast } from "../../utils/operationToast";
 import loginLogo from "../../assets/login-logo.png";
 import "./login.css";
 
@@ -119,16 +118,8 @@ export function LoginPage() {
     setMessage("");
     setLoading(true);
     try {
-      const result = await login(form.email, form.password);
+      await login(form.email, form.password);
       navigate("/home", { replace: true });
-      if (result.probationWarning) {
-        operationToast.warning({
-          key: `probation-warning:${result.probationWarning.id}`,
-          title: result.probationWarning.title,
-          description: result.probationWarning.message,
-          button: { title: "View notification", onClick: () => navigate("/notifications") },
-        });
-      }
     } catch (error) {
       setMessageType("error");
       setMessage(getApiErrorMessage(error, "Unable to log in. Please check your details."));

@@ -1,3 +1,5 @@
+import CoordinatorNavigationRow from "../components/CoordinatorNavigationRow";
+import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import DatePicker from "../components/DatePicker";
 import "./adminFilters.css";
 import TableSearch from "../components/TableSearch";
@@ -22,6 +24,7 @@ const STATUS_LABELS = {
 };
 
 export default function CoordinatorGraduationPlansPage() {
+  const showCoordinatorIsland = useAdvisorNavigation()?.enabled;
   const { search, state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = useMemo(() => Object.fromEntries(
@@ -84,7 +87,7 @@ export default function CoordinatorGraduationPlansPage() {
   const tabLabel = activeTab === "submitted" ? "Submitted plans" : "Accepted / rejected plans";
 
   return (
-    <main className="catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page">
+    <main className={`catalogue-filter-workspace advisor-plans-workspace coordinator-graduation-plans-page coordinator-plan-list-page${showCoordinatorIsland ? " advisor-island-page coordinator-island-page" : ""}`}>
       <div className="advisor-plans-board">
         {/* <h1 className="advisor-plans-title">Graduation Plans</h1> */}
         {state?.notice ? <p className="feedback feedback-success coordinator-plan-notice" role="status">{state.notice}</p> : null}
@@ -115,12 +118,12 @@ export default function CoordinatorGraduationPlansPage() {
             </div>
           </aside>
           <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="coordinator-plans-heading" aria-busy={loading}>
-            <header className="advisor-plan-block-heading">
-              <div className="advisor-plans-home-slot">
+            <header className={`advisor-plan-block-heading${showCoordinatorIsland ? " coordinator-island-directory-header" : ""}`}>
+              {showCoordinatorIsland ? <CoordinatorNavigationRow /> : <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
                   <Link className="page-back-button" to="/home"><span aria-hidden="true">←</span>Home</Link>
                 </div>
-              </div>
+              </div>}
               <div className="table-search-heading"><h2 id="coordinator-plans-heading">Graduation plans</h2><TableSearch label="Search graduation plans"><input name="search" type="search" aria-label="Search student ID, advisor name or GUC email" value={filters.search} onChange={updateFilter} placeholder="Search graduation plans" maxLength={100} /></TableSearch></div>
               {!filtersOpen ? <div className="advisor-plans-home-slot coordinator-filter-slot">
                 <div className="advisor-plans-home-cutout coordinator-filter-cutout">

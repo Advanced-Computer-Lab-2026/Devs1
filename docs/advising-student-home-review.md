@@ -29,7 +29,7 @@ Preserved navbar destinations under **Payments**:
 | --- | --- | --- |
 | Remove redundant section | No Payments & Wallet heading or payment action panel in the home DOM | Passed for populated, empty and error states |
 | Preserve access | Each of the three navbar links appears once, is visible when Payments opens, and retains its existing route | Passed |
-| Fill freed space | Desktop Notifications aligns with the top greeting row and bottom of the timetable/course panel | Passed at 1440×1000, 1440×768 and 1280×600 |
+| Fill freed space | Desktop Notifications aligns with the top navigation row and bottom of the timetable/course panel | Passed at 1440×1000, 1440×768 and 1280×600 |
 | Responsive layout | Panels and notification footer stay within the viewport; no page overflow | Passed at the three desktop sizes plus 768×600, 390×844 and 320×568 |
 | Match loading layout | Six notification placeholders; notification x/y/width/height unchanged after response, within one CSS pixel | Passed at five viewport sizes |
 | Preserve home behavior | Schedule/course rendering, notification empty/error states, grouped navigation, Escape/outside dismissal, profile and All notifications | Passed |
@@ -41,3 +41,11 @@ Commands run from `client`: `node testSuiteAdvisingStudentHome.mjs --screenshots
 The populated advising-home screenshot was visually inspected. Tests use intercepted fixture responses. Backend/API contracts, authorization, Joi, Mongoose and database changes are not applicable; no live database was queried or modified. Payment transactions and live payment-provider flows were not executed because only duplicate home navigation was removed. No dependencies were added, and no commit was created.
 
 Applicable UI checks covered consistency, reduced navigation clutter, visible loading/empty/error states, preserved keyboard menu behavior, accessible existing navigation labels, responsive containment and stable layout. No human usability study or exhaustive browser/zoom testing was performed.
+
+## Navbar position and corner follow-up
+
+The existing Home / Schedule / Academic / Payments navbar now starts at the former welcome greeting position. The welcome greeting is removed, with an off-screen Home heading retained for semantics. All grouped destinations, profile access, Full schedule, schedule data, and the academic term remain available. The term is left-aligned. The cutout has a rounded inside join below the navbar and no leading filler or duplicate inner corner.
+
+`node testSuiteAdvisingStudentHome.mjs --screenshots` passed populated, empty, and failure states at 1440×1000, 1440×768, 1280×600, 768×600, 390×844, and 320×568. Checks include left-edge alignment, term alignment, panel containment, grouped destinations, Escape/outside dismissal, profile, and notification access. Screenshots now go to workspace-level `artifacts/advising-student-navbar`. Targeted ESLint, production build, and whitespace checks passed; the existing bundle warning remains. All browser requests used fixtures without database writes.
+
+Home now shares its grouped navigation and message animation with the eight advising student destinations; see [Advising student navigation island](advising-student-navigation-island.md) for scope and regression verification.

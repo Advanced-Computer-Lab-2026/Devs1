@@ -1,0 +1,7 @@
+export const ADMINISTRATOR_NAVIGATION_GROUPS = [
+  ["Academic", [["Academic Terms", "/admin/terms"], ["Course Catalogue", "/courses"], ["Course Offerings", "/admin/course-offerings"]]],
+  ["Bachelor", [["Bachelor Catalogue", "/admin/bachelor-projects"], ["Bachelor Offerings", "/admin/bachelor-offerings"]]],
+  ["Students", [["Student Directory", "/admin/students"], ["Financial Records", "/financial-records"]]],
+];
+export const ADMINISTRATOR_NAVIGATION_LINKS = [["Schedule History", "/admin/schedule-history"]];
+export const ADMINISTRATOR_ISLAND_PATHS = ["/home", ...ADMINISTRATOR_NAVIGATION_GROUPS.flatMap(([, links]) => links.map(([, path]) => path)), ...ADMINISTRATOR_NAVIGATION_LINKS.map(([, path]) => path)];

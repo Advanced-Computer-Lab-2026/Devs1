@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link } from "react-router-dom";
 import DashboardNotifications from "./DashboardNotifications";
 import ActivateUserModal from "./ActivateUserModal";
 import { SkeletonLine } from "../components/ContentSkeleton";
@@ -10,11 +10,11 @@ import { listScheduleActivities } from "../api/scheduleActivityApi";
 import { formatTimestamp } from "../utils/dateFormat";
 import { termLabel } from "./advisingFormat";
 import "./adminHome.css";
+import AdministratorNavigationRow from "../components/AdministratorNavigationRow";
 
 /* ── SVG icon helper (matching the mockup's icon set) ────────────────────── */
 
 const iconPaths = {
-  chevron: <path d="m9 18 6-6-6-6" />,
   users: (
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -42,21 +42,6 @@ function Icon({ name, size = 18 }) {
   );
 }
 
-const navigationGroups = [
-  { label: "Academic", links: [
-    { label: "Academic Terms", to: "/admin/terms" },
-    { label: "Course Catalogue", to: "/courses" },
-    { label: "Course Offerings", to: "/admin/course-offerings" },
-  ] },
-  { label: "Bachelor", links: [
-    { label: "Bachelor Catalogue", to: "/admin/bachelor-projects" },
-    { label: "Bachelor Offerings", to: "/admin/bachelor-offerings" },
-  ] },
-  { label: "Students", links: [
-    { label: "Student Directory", to: "/admin/students" },
-    { label: "Financial Records", to: "/financial-records" },
-  ] },
-];
 const CAIRO_TIME = { timeZone: "Africa/Cairo" };
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -178,7 +163,6 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
   const [financialCounts, setFinancialCounts] = useState(null);
   const [scheduleActivity, setScheduleActivity] = useState(null);
   const dashboardRef = useRef(null);
-  const navigationRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -221,34 +205,9 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => {
-    const navigation = navigationRef.current;
-    const closeOutsideMenu = (event) => {
-      const openMenu = navigation.querySelector("details[open]");
-      if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
-    };
-    const closeOnEscape = (event) => {
-      if (event.key !== "Escape") return;
-      const openMenu = navigation.querySelector("details[open]");
-      if (!openMenu) return;
-      event.stopPropagation();
-      openMenu.open = false;
-      openMenu.querySelector("summary").focus();
-    };
-
-    document.addEventListener("pointerdown", closeOutsideMenu);
-    document.addEventListener("focusin", closeOutsideMenu);
-    navigation.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutsideMenu);
-      document.removeEventListener("focusin", closeOutsideMenu);
-      navigation.removeEventListener("keydown", closeOnEscape);
-    };
-  }, []);
-
   useLayoutEffect(() => {
     const dashboard = dashboardRef.current;
-    const navigation = navigationRef.current;
+    const navigation = dashboard.querySelector(".advisor-navigation-shell");
     const matchNavigationHeight = () => {
       dashboard.style.setProperty("--dashboard-control-height", `${navigation.getBoundingClientRect().height}px`);
     };
@@ -275,7 +234,7 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
       .toUpperCase() || "AD";
 
   return (
-    <div className="admin-home-page page">
+    <div className="admin-home-page page administrator-island-page administrator-island-home">
       <main className="dashboard-shell" ref={dashboardRef}>
         <section className="greeting-card">
           <div className="greeting-container">
@@ -325,23 +284,7 @@ export default function AdminHomePage({ user, onLogout, loggingOut }) {
             <div className="empty-space-assessment-left" aria-hidden="true" />
             <div className="assessment-notch-wrapper">
               <div className="padder-assessment">
-                <nav className="view-switcher" aria-label="Admin pages" ref={navigationRef}>
-                  <NavLink className="admin-nav-item" to="/home" end>Home</NavLink>
-                  {navigationGroups.map(({ label, links }) => (
-                    <details className="admin-nav-group" key={label} name="admin-navigation">
-                      <summary className="admin-nav-item">
-                        {label}
-                        <Icon name="chevron" size={12} />
-                      </summary>
-                      <ul className="admin-nav-dropdown">
-                        {links.map(({ label: linkLabel, to }) => (
-                          <li key={to}><Link to={to}>{linkLabel}</Link></li>
-                        ))}
-                      </ul>
-                    </details>
-                  ))}
-                  <NavLink className="admin-nav-item" to="/admin/schedule-history">Schedule History</NavLink>
-                </nav>
+                <AdministratorNavigationRow home />
               </div>
             </div>
             <div className="empty-space-assessment-right" aria-hidden="true" />
