@@ -96,7 +96,7 @@ export default function CourseDetailsPanel({ courseId, courseCode, courseName, i
   };
 
   return (
-    <section ref={detailsRef} className="schedule-course-details" aria-label={courseName}>
+    <section ref={detailsRef} className="schedule-course-details" aria-label={courseName} aria-busy={loading}>
         <div className="modal-header">
           <div className="modal-title-section">
             <div className="schedule-course-title-row">
@@ -107,7 +107,6 @@ export default function CourseDetailsPanel({ courseId, courseCode, courseName, i
           </div>
         </div>
 
-        <div className="modal-content" aria-busy={loading}>
           {loading && <span className="skeleton-status" role="status">Loading course details…</span>}
           {message ? (
             <div className="admin-panel error-panel">
@@ -142,8 +141,6 @@ export default function CourseDetailsPanel({ courseId, courseCode, courseName, i
               {formatGroupDetails(loading ? [] : courseDetails.labs, "Lab")}
             </>
           ) : null}
-        </div>
-
     </section>
   );
 }

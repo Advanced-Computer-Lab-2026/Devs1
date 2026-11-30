@@ -1,0 +1,10 @@
+import api from "./axios";
+const base = "/api/planner";
+export const listPlannerTasks = (params, signal) => api.get(`${base}/tasks`, { params, signal });
+export const listPlannerCategories = signal => api.get(`${base}/categories`, { signal });
+export const getPlannerEvents = (params, signal) => api.get(`${base}/events`, { params, signal });
+export const createPlannerTask = data => api.post(`${base}/tasks`, data);
+export const updatePlannerTask = (task, data) => api.patch(`${base}/tasks/${task.id}`, { ...data, revision: task.revision });
+export const deletePlannerTask = task => api.delete(`${base}/tasks/${task.id}`, { data: { revision: task.revision } });
+export const savePlannerCategory = (category, data) => category ? api.patch(`${base}/categories/${category._id}`, { ...data, revision: category.revision }) : api.post(`${base}/categories`, data);
+export const deletePlannerCategory = category => api.delete(`${base}/categories/${category._id}`, { data: { revision: category.revision } });

@@ -70,7 +70,7 @@ try {
       if (path === '/home') homeBox = box;
       else for (const key of ['x', 'y', 'width', 'height']) assert(Math.abs(box[key] - homeBox[key]) < 1, `${width}px: Home and Schedule match ${key}`);
       assert(Math.abs(box.height - expectedHeight) < 1, 'Same height as advisor');
-      assert.equal(await page.getByRole('navigation', { name: 'Student pages' }).getByRole('link').count(), 2);
+      assert.equal(await page.getByRole('navigation', { name: 'Student pages' }).getByRole('link').count(), 3);
       assert.equal(await page.locator('.advisor-island-links [aria-current="page"]').getAttribute('href'), path);
       assert.equal(await page.locator('.standard-student-greeting-notch').count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px: no horizontal overflow`);

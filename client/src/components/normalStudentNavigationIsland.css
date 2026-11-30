@@ -1,4 +1,4 @@
-.normal-student-island-page .advisor-navigation-row { --advisor-island-width: 184px; }
+.normal-student-island-page .advisor-navigation-row { --advisor-island-width: 264px; }
 .normal-student-island-page .advisor-island-links { display: flex; }
 .normal-student-island-page .advisor-navigation-shell.is-message { width: min(420px, calc(100vw - 2 * var(--advisor-island-padding) - 26px)); }
 .normal-student-island-page .advisor-navigation-fill { border-top-right-radius: 0; }

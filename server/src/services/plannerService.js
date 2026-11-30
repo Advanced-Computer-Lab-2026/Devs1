@@ -1,0 +1,142 @@
+const mongoose = require("mongoose");
+const { DateTime } = require("luxon");
+const Student = require("../models/Student");
+const Task = require("../models/PlannerTask");
+const Category = require("../models/PlannerCategory");
+const AcademicTerm = require("../models/AcademicTerm");
+const { getProcessedScheduleForDownload } = require("./scheduleService");
+const { buildCalendarEvents, TIME_ZONE } = require("./calendarEvents");
+const fail = (statusCode, message) => Object.assign(new Error(message), { statusCode });
+
+async function requirePlannerStudent(req, res, next) {
+  try {
+    const student = req.user.role === "STUDENT" && await Student.findOne({ user: req.user.id, studentType: "NORMAL" }).select("_id").lean();
+    if (!student) return res.status(403).json({ message: "Planner is available to normal students only." });
+    req.plannerOwner = student._id;
+    next();
+  } catch (error) { next(error); }
+}
+const bucket = task => task.completed ? "done" : task.scheduledStart ? "todo" : "pending";
+const serialize = task => ({ ...task, id: String(task._id), category: task.category ? String(task.category) : null, bucket: bucket(task), owner: undefined, requestId: undefined, __v: undefined });
+const bucketFilter = value => value === "done" ? { completed: true } : { completed: false, scheduledStart: value === "pending" ? null : { $ne: null } };
+
+async function listTasks(owner, query) {
+  const filter = { owner };
+  if (query.category) filter.category = query.category === "none" ? null : query.category;
+  if (query.search) filter.title = { $regex: query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+  const selected = { ...filter, ...bucketFilter(query.bucket) };
+  const [tasks, total, pending, todo, done] = await Promise.all([
+    Task.find(selected).sort({ dueDate: 1, createdAt: -1, _id: 1 }).skip((query.page - 1) * 50).limit(50).lean(),
+    Task.countDocuments(selected), ...["pending", "todo", "done"].map(value => Task.countDocuments({ ...filter, ...bucketFilter(value) })),
+  ]);
+  return { tasks: tasks.map(serialize), total, page: query.page, pageSize: 50, counts: { pending, todo, done } };
+}
+const categories = owner => Category.find({ owner }).sort({ name: 1 }).lean();
+
+async function saveTask(owner, id, body) {
+  const session = await mongoose.startSession();
+  let saved;
+  try {
+    await session.withTransaction(async () => {
+      const task = id ? await Task.findOne({ _id: id, owner }).session(session) : await Task.findOne({ owner, requestId: body.requestId }).session(session);
+      if (!id && task) { saved = task; return; }
+      if (id && !task) throw fail(404, "Task not found.");
+      if (id && task.revision !== body.revision) throw fail(409, "This task changed in another window. Refresh and try again.");
+      const timeChanged = task && (("scheduledStart" in body && (body.scheduledStart ? Date.parse(body.scheduledStart) : null) !== (task.scheduledStart?.getTime() ?? null)) || ("durationMinutes" in body && body.durationMinutes !== task.durationMinutes));
+      if (task?.completed && body.completed !== false && timeChanged) throw fail(409, "Reopen this task before changing its scheduled time.");
+      const values = { ...body };
+      delete values.revision;
+      if (id) delete values.requestId;
+      if (values.category) {
+        // Serialize assignments with category deletion so a task cannot gain a deleted category.
+        const exists = await Category.findOneAndUpdate({ _id: values.category, owner }, { $inc: { assignmentVersion: 1 } }, { session, runValidators: true });
+        if (!exists) throw fail(400, "Choose one of your existing categories.");
+      }
+      if (id) {
+        Object.assign(task, values);
+        task.revision++;
+        await task.save({ session });
+        saved = task;
+      } else {
+        [saved] = await Task.create([{ ...values, owner }], { session });
+      }
+    });
+    return { task: serialize(saved.toObject()) };
+  } catch (error) {
+    if (!id && error.code === 11000) {
+      const existing = await Task.findOne({ owner, requestId: body.requestId }).lean();
+      if (existing) return { task: serialize(existing) };
+    }
+    throw error;
+  } finally { await session.endSession(); }
+}
+async function removeTask(owner, id, revision) {
+  const result = await Task.deleteOne({ _id: id, owner, revision });
+  if (!result.deletedCount) {
+    if (await Task.exists({ _id: id, owner })) throw fail(409, "This task changed in another window. Refresh and try again.");
+    throw fail(404, "Task not found.");
+  }
+  return { message: "Task deleted." };
+}
+async function saveCategory(owner, id, body) {
+  if (!id) return { category: await Category.create({ owner, ...body }) };
+  const category = await Category.findOneAndUpdate({ _id: id, owner, revision: body.revision }, { $set: { name: body.name, color: body.color }, $inc: { revision: 1 } }, { returnDocument: "after", runValidators: true });
+  if (!category) {
+    if (await Category.exists({ _id: id, owner })) throw fail(409, "This category changed. Refresh and try again.");
+    throw fail(404, "Category not found.");
+  }
+  return { category };
+}
+async function removeCategory(owner, id, revision) {
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const category = await Category.findOneAndDelete({ _id: id, owner, revision }).session(session);
+      if (!category) {
+        if (await Category.exists({ _id: id, owner }).session(session)) throw fail(409, "This category changed. Refresh and try again.");
+        throw fail(404, "Category not found.");
+      }
+      await Task.updateMany({ owner, category: id }, { $set: { category: null }, $inc: { revision: 1 } }, { session, runValidators: true });
+    });
+    return { message: "Category deleted. Its tasks are now uncategorized." };
+  } finally { await session.endSession(); }
+}
+
+// Materialize the same bounded weekly/biweekly series used by schedule export,
+// preserving Cairo wall-clock class times across daylight-saving transitions.
+function expandClasses(series, start, end) {
+  const events = [];
+  for (const [key, event] of series) {
+    const rule = Object.fromEntries(event.recurrence[0].replace("RRULE:", "").split(";").map(part => part.split("=")));
+    const first = DateTime.fromISO(event.start.dateTime, { zone: TIME_ZONE });
+    const firstEnd = DateTime.fromISO(event.end.dateTime, { zone: TIME_ZONE });
+    const interval = Number(rule.INTERVAL);
+    for (let index = 0; index < Number(rule.COUNT); index++) {
+      const occurrence = first.plus({ weeks: index * interval });
+      const finish = firstEnd.plus({ weeks: index * interval });
+      if (occurrence.toMillis() >= end) break;
+      if (finish.toMillis() <= start) continue;
+      events.push({ id: `class-${key}-${index}`, title: event.summary, start: occurrence.toISO(), end: finish.toISO(), editable: false, extendedProps: { kind: "class", description: event.description, location: event.location } });
+    }
+  }
+  return events;
+}
+async function calendarEvents(owner, viewer, query) {
+  const start = Date.parse(query.start), end = Date.parse(query.end);
+  const tasks = await Task.find({ owner, scheduledStart: { $gte: new Date(start - 86400000), $lt: new Date(end) } }).lean();
+  const taskEvents = tasks.filter(task => task.scheduledStart.getTime() + task.durationMinutes * 60000 > start).map(task => ({
+    id: String(task._id), title: task.title, start: task.scheduledStart.toISOString(), end: new Date(task.scheduledStart.getTime() + task.durationMinutes * 60000).toISOString(), editable: !task.completed,
+    extendedProps: { kind: "task", task: serialize(task) },
+  }));
+  let classes = [], classMessage = "";
+  try {
+    const schedule = await getProcessedScheduleForDownload(viewer);
+    const term = await AcademicTerm.findById(schedule.academicTermId).lean();
+    if (!term) throw fail(409, "The academic term is unavailable.");
+    classes = expandClasses(buildCalendarEvents(schedule, term, [], viewer.id), start, end);
+  } catch (error) {
+    classMessage = error.statusCode && error.statusCode < 500 ? "University classes will appear when your processed schedule and teaching dates are available." : "Unable to load university classes. Your personal tasks are still available.";
+  }
+  return { events: [...classes, ...taskEvents], classMessage, timeZone: TIME_ZONE };
+}
+module.exports = { requirePlannerStudent, listTasks, categories, saveTask, removeTask, saveCategory, removeCategory, calendarEvents, expandClasses };
