@@ -11,7 +11,7 @@ import { useAuth } from "../context/useAuth";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import CourseDetailsPanel from "./CourseDetailsPanel";
 import AdvisorScheduleProcessingModal from "./AdvisorScheduleProcessingModal";
-import CalendarConnectionPanel from "./CalendarConnectionPanel";
+import CalendarConnectionModal from "./CalendarConnectionModal";
 import AdvisingStudentNavigationRow from "../components/AdvisingStudentNavigationRow";
 import NormalStudentNavigationRow from "../components/NormalStudentNavigationRow";
 import { useAdvisorNavigation } from "../components/advisorNavigationContext";
@@ -50,7 +50,7 @@ function ScheduleWorkspace({ title, eyebrow, backLabel, onBack, actions, tags, d
   const showIsland = user?.role === "STUDENT" && island?.enabled;
   const showAdvisingIsland = showIsland && user.studentType === "ADVISING";
   return (
-    <main className={`student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace${user?.role === "ADVISOR" ? " advisor-view-schedule" : ""}${showIsland ? (showAdvisingIsland ? " advisor-island-page advising-student-island-page" : " advisor-island-page normal-student-island-page") : ""}`}>
+    <main className={`student-home-page schedule-student-dashboard advisor-plans-workspace advisor-directory-page schedule-workspace${user?.role === "STUDENT" ? " student-view-schedule" : ""}${user?.role === "ADVISOR" ? " advisor-view-schedule" : ""}${showIsland ? (showAdvisingIsland ? " advisor-island-page advising-student-island-page" : " advisor-island-page normal-student-island-page") : ""}`}>
       <div className="advisor-plans-board">
         <section className="advisor-plan-block schedule-workspace-panel" aria-labelledby="schedule-page-heading">
           <header className={`advisor-plan-block-heading${showAdvisingIsland ? " advising-student-navigation-header" : showIsland ? " normal-student-schedule-header" : ""}`}>
@@ -453,10 +453,11 @@ function ScheduleView() {
         </div>
       ) : null}
       tags={
-        <ul className="standard-student-schedule-tags schedule-page-tags" aria-label="Schedule details">
+        <ul className={`standard-student-schedule-tags schedule-page-tags${isStudent ? " has-calendar" : ""}`} aria-label="Schedule details">
           <li title={statusLabel}><strong>{statusLabel}</strong></li>
           {typeLabel && <li title={typeLabel}>{typeLabel}</li>}
-          <li title={`${schedule.registeredCreditHours ?? 0} credit hours registered`}>{schedule.registeredCreditHours ?? 0} credit hours registered</li>
+          <li title={`${schedule.registeredCreditHours ?? 0} credit hours`}>{schedule.registeredCreditHours ?? 0} credit hours</li>
+          {isStudent && <li className="schedule-calendar-tag no-print"><CalendarConnectionModal scheduleStatus={schedule.status} /></li>}
         </ul>
       }
       backLabel={backLabel}
@@ -505,7 +506,6 @@ function ScheduleView() {
           <CourseSummary courses={schedule.courses || []} registeredCreditHours={schedule.registeredCreditHours} onCourseClick={handleCourseClick} />
         </section>
       </div>
-      {isStudent && <CalendarConnectionPanel scheduleStatus={schedule.status} />}
     </ScheduleWorkspace>
   );
 }
