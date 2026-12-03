@@ -1,0 +1,13 @@
+/* Reuse the directory, filter, table and pagination design from the other pages. */
+.rooms-directory .room-filters { display: grid; gap: 16px; }
+.rooms-directory .room-filters label, .rooms-directory .room-filters > div { display: grid; gap: 8px; min-width: 0; }
+.rooms-directory .room-filters .rounded-date-picker { display: block; }
+.rooms-directory .room-filters > .primary-button { color: #fff; box-shadow: none; text-transform: none; }
+.rooms-directory .room-intro, .rooms-directory .room-note { margin: 0 0 12px; line-height: 1.6; }
+.rooms-directory .rooms-table { min-width: 580px; }
+.rooms-directory .rooms-table td:first-child { min-width: 140px; }
+.rooms-directory .room-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; white-space: nowrap; }
+.rooms-directory .room-toggle input { width: 18px; height: 18px; accent-color: var(--ui-accent); }
+.rooms-directory .room-seed-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.rooms-directory .room-seed-actions .admin-hint { margin: 0; }
+.rooms-directory .rooms-table-wrap:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }

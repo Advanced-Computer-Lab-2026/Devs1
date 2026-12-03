@@ -5,6 +5,7 @@ import AdvisorNavigationProvider from "./components/AdvisorNavigationProvider";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/auth/AuthPages";
 import HomePage from "./pages/HomePage";
+import RoomsPage, { RoomManagementPage } from "./pages/RoomsPage";
 import { AdminRoute, ProtectedRoute, RoleRoute } from "./app/routeGuards";
 import { useAuth } from "./context/useAuth";
 import CourseOfferingListPage from "./pages/CourseOfferingListPage";
@@ -73,6 +74,8 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+        <Route path="/rooms" element={<ProtectedRoute><RoomsPage /></ProtectedRoute>} />
+        <Route path="/admin/rooms" element={<AdminRoute><RoomManagementPage /></AdminRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
         <Route path="/my/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/admin/terms" element={<AdminRoute><AcademicTermsPage /></AdminRoute>} />

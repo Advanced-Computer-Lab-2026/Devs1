@@ -1,5 +1,5 @@
 export const ADVISING_STUDENT_NAVIGATION_GROUPS = [
-  ["Schedule", [["My Schedule", "/my/schedule"], ["Scheduling Preferences", "/my/scheduling-preferences"], ["My Slot-Change Requests", "/my/slot-change-requests"]]],
+  ["Schedule", [["My Schedule", "/my/schedule"], ["Scheduling Preferences", "/my/scheduling-preferences"], ["My Slot-Change Requests", "/my/slot-change-requests"], ["Find a Room", "/rooms"]]],
   ["Academic", [["My Academic History", "/my/academic-history"], ["Graduation Plans & Exit Exams", "/my/graduation-plans-and-exit-exams"]]],
   ["Payments", [["Extra-Hours Requests", "/my/extra-hours-requests"], ["Payments & Deferred Charges", "/my/payment-history"], ["My Wallet", "/my/wallet"]]],
 ];
