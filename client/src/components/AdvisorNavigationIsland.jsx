@@ -9,6 +9,7 @@ const links = [
   ["Graduation plans", "/advising/graduation-plans"],
   ["Slot-change requests", "/advising/slot-change-requests"],
   ["Find a Room", "/rooms"],
+  ["My Reservations", "/my/room-reservations"],
 ];
 
 export default function AdvisorNavigationIsland({ destinations = links, label = "Advisor pages", children, navigationClassName = "" }) {

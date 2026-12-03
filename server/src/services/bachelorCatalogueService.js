@@ -5,6 +5,10 @@ const Student = require("../models/Student");
 const Advisor = require("../models/Advisor");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const { notifyAffectedUsers } = require("./notificationService");
+const {
+  assertNoApprovedReservationConflictsForOffering,
+  runRoomTransaction,
+} = require("./roomService");
 
 const announceAssignedBachelorChange = async (studentIds, title, message, relatedEntity) => {
   try {
@@ -164,15 +168,31 @@ const createOffering = async ({ bachelorProject, academicTerm, meetings }) => {
 // Meetings may change after a student is assigned (the supervisor can move
 // them); the project and term stay fixed once the offering exists.
 const updateOffering = async (id, { meetings }) => {
-  const offering = await loadOffering(id);
-  const previousMeetings = JSON.stringify(offering.meetings);
-  offering.meetings = meetings;
-  try {
-    await offering.save();
-  } catch (error) {
-    return duplicateKey(error, "This project is already offered in the selected term.");
-  }
-  if (offering.assignedStudent && previousMeetings !== JSON.stringify(offering.meetings)) {
+  const { offering, changed } = await runRoomTransaction(async (session) => {
+    const doc = await BachelorOffering.findById(id).session(session);
+    if (!doc) throw httpError(404, "Bachelor offering not found.");
+    const previousMeetings = JSON.stringify(doc.meetings);
+    if (doc.publicationStatus === "PUBLISHED") {
+      await assertNoApprovedReservationConflictsForOffering({
+        academicTermId: doc.academicTerm,
+        items: (meetings || []).map((meeting) => ({
+          day: meeting.day,
+          startTime: meeting.startTime,
+          endTime: meeting.endTime,
+          room: meeting.location,
+        })),
+        session,
+      });
+    }
+    doc.meetings = meetings;
+    try {
+      await doc.save({ session });
+    } catch (error) {
+      return duplicateKey(error, "This project is already offered in the selected term.");
+    }
+    return { offering: doc, changed: previousMeetings !== JSON.stringify(doc.meetings) };
+  });
+  if (offering.assignedStudent && changed) {
     await announceAssignedBachelorChange([offering.assignedStudent], "Bachelor meetings updated",
       "The weekly meetings for your assigned bachelor offering were updated.",
       { entityType: "BachelorOffering", entityId: offering._id });
@@ -181,16 +201,31 @@ const updateOffering = async (id, { meetings }) => {
 };
 
 const setOfferingPublication = async (id, publicationStatus) => {
-  const offering = await loadOffering(id);
-  if (publicationStatus !== "PUBLISHED" && offering.assignedStudent) {
-    throw httpError(409, "This offering is in a student's draft schedule; remove it from the draft before unpublishing.");
-  }
-  const updated = await BachelorOffering.findOneAndUpdate(
-    { _id: offering._id, ...(publicationStatus !== "PUBLISHED" ? { assignedStudent: null } : {}) },
-    { $set: { publicationStatus } },
-    { new: true, runValidators: true }
-  );
-  if (!updated) throw httpError(409, "This offering was just added to a draft schedule; reload and try again.");
+  await runRoomTransaction(async (session) => {
+    const offering = await BachelorOffering.findById(id).session(session);
+    if (!offering) throw httpError(404, "Bachelor offering not found.");
+    if (publicationStatus !== "PUBLISHED" && offering.assignedStudent) {
+      throw httpError(409, "This offering is in a student's draft schedule; remove it from the draft before unpublishing.");
+    }
+    if (publicationStatus === "PUBLISHED") {
+      await assertNoApprovedReservationConflictsForOffering({
+        academicTermId: offering.academicTerm,
+        items: (offering.meetings || []).map((meeting) => ({
+          day: meeting.day,
+          startTime: meeting.startTime,
+          endTime: meeting.endTime,
+          room: meeting.location,
+        })),
+        session,
+      });
+    }
+    const updated = await BachelorOffering.findOneAndUpdate(
+      { _id: offering._id, ...(publicationStatus !== "PUBLISHED" ? { assignedStudent: null } : {}) },
+      { $set: { publicationStatus } },
+      { new: true, runValidators: true, session }
+    );
+    if (!updated) throw httpError(409, "This offering was just added to a draft schedule; reload and try again.");
+  });
   return toOffering(await populateOffering(BachelorOffering.findById(id)).lean());
 };
 

@@ -16,10 +16,10 @@ import "./advisorAdvisingStudents.css";
 export default function AdvisingDirectoryLayout({ title = "Advising Students", className = "", backTo = "/home", backLabel = "Home", backState, preferHistory = false, filters, onResetFilters, busy, headerLeading, headerSummary, headerStudentCount, headerSearch, headerAction, filterAdjacentAction, filterHeaderAction, topContent, children }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const showAdvisorIsland = user?.role === "ADVISOR" && ["/advising/students", "/rooms"].includes(pathname);
+  const showAdvisorIsland = user?.role === "ADVISOR" && ["/advising/students", "/rooms", "/my/room-reservations"].includes(pathname);
   const island = useAdvisorNavigation();
   const showStudentIsland = user?.role === "STUDENT" && user.studentType === "ADVISING" && island?.enabled;
-  const showNormalStudentIsland = user?.role === "STUDENT" && user.studentType === "NORMAL" && pathname === "/rooms";
+  const showNormalStudentIsland = user?.role === "STUDENT" && user.studentType === "NORMAL" && ["/rooms", "/my/room-reservations"].includes(pathname);
   const showCoordinatorIsland = user?.role === "COORDINATOR" && island?.enabled;
   const showAdministratorIsland = user?.role === "ADMINISTRATOR" && island?.enabled;
   const showIsland = showAdvisorIsland || showStudentIsland || showNormalStudentIsland || showCoordinatorIsland || showAdministratorIsland;

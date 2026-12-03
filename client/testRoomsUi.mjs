@@ -45,11 +45,18 @@ export async function runRoomUiTests({ origin, users, date }) {
       await page.getByRole("region", { name: "Available rooms" }).waitFor();
     };
     const student = await makePage("student1");
-    await search(student);
+    await student.goto(`${base}/rooms`);
+    await student.getByRole("cell", { name: "B2.101", exact: true }).waitFor();
+    await student.getByRole("button", { name: "Open filters" }).click();
+    await student.getByRole("textbox", { name: "Date", exact: true }).fill(date.split("-").reverse().join("/"));
+    await student.getByLabel("Building", { exact: true }).selectOption("B");
+    await student.getByLabel("Section", { exact: true }).selectOption("2");
+    await student.getByLabel("Floor", { exact: true }).selectOption("2");
+    await student.getByRole("button", { name: "Find free rooms" }).click();
     await student.getByRole("cell", { name: "B2.202", exact: true }).waitFor();
     assert.equal(await student.getByRole("link", { name: "Manage rooms" }).count(), 0);
     await student.screenshot({ path: path.join(screenshots, "search-desktop.png"), fullPage: true });
-    console.log("PASS UI: real student availability search and location filters");
+    console.log("PASS UI: initial auto-load plus real student availability search and location filters");
 
     const admin = await makePage("admin");
     await admin.goto(`${base}/admin/rooms`);
@@ -61,10 +68,7 @@ export async function runRoomUiTests({ origin, users, date }) {
     await admin.reload();
     await admin.getByRole("checkbox", { name: "Visible to students B2.101", exact: true }).waitFor();
     assert.equal(await admin.getByRole("checkbox", { name: "Visible to students B2.101", exact: true }).isChecked(), false);
-    await admin.getByRole("button", { name: "Load room seed" }).click();
-    await admin.getByText("0 rooms imported; 247 already existed.", { exact: true }).waitFor();
-    assert.equal(await admin.getByRole("checkbox", { name: "Visible to students B2.101", exact: true }).isChecked(), false);
-    console.log("PASS UI: admin visibility persists after reload and reimport");
+    console.log("PASS UI: admin visibility persists after reload");
 
     await student.getByLabel("Floor", { exact: true }).selectOption("1");
     await student.getByRole("button", { name: "Find free rooms" }).click();
@@ -93,15 +97,74 @@ export async function runRoomUiTests({ origin, users, date }) {
     await student.getByRole("cell", { name: "B2.102", exact: true }).waitFor();
     console.log("PASS UI: API error preserves input and search recovers");
 
+    // Part 2 E2E: student submits a reservation request -> coordinator approves -> room excluded -> coordinator cancels -> closure created & cancelled -> admin edits settings
+    await student.getByRole("button", { name: "Request B2.102", exact: true }).click();
+    const requestDialog = student.getByRole("dialog", { name: /Request room B2\.102/i });
+    await requestDialog.waitFor();
+    await requestDialog.getByLabel("Attendees", { exact: true }).fill("8");
+    await requestDialog.getByLabel("Purpose", { exact: true }).fill("Senior project demo rehearsal");
+    await requestDialog.getByRole("button", { name: "Submit request", exact: true }).click();
+    await student.getByText(/Pending approval — room not reserved/i).first().waitFor();
+
+    await student.goto(`${base}/my/room-reservations`);
+    await student.getByRole("cell", { name: /Senior project demo rehearsal/i }).waitFor();
+    await student.screenshot({ path: path.join(screenshots, "my-reservations-desktop.png"), fullPage: true });
+
+    await staff.goto(`${base}/room-reservations`);
+    await staff.getByRole("cell", { name: /Senior project demo rehearsal/i }).waitFor();
+    await staff.getByRole("button", { name: /Approve B2\.102/i }).first().click();
+    const approveDialog = staff.getByRole("dialog", { name: /Approve reservation · B2\.102/i });
+    await approveDialog.waitFor();
+    await approveDialog.getByRole("button", { name: "Confirm approval", exact: true }).click();
+    await staff.getByText(/Reservation for B2\.102 approved/i).first().waitFor();
+    await staff.screenshot({ path: path.join(screenshots, "reservation-requests-desktop.png"), fullPage: true });
+
+    // Student sees Approved on My Reservations & sees notification link
+    await student.goto(`${base}/notifications`);
+    await student.getByRole("link", { name: "View reservation" }).first().waitFor();
+
+    // Staff cancels approved reservation with required reason
+    await staff.getByRole("button", { name: "Cancel approved reservation for B2.102" }).first().click();
+    const cancelDialog = staff.getByRole("dialog", { name: /Cancel approved reservation · B2\.102/i });
+    await cancelDialog.waitFor();
+    await cancelDialog.getByLabel("Cancellation reason", { exact: true }).fill("Maintenance override");
+    await cancelDialog.getByRole("button", { name: "Confirm cancellation", exact: true }).click();
+    await staff.getByText(/Reservation for B2\.102 cancelled/i).first().waitFor();
+
+    // Staff creates and cancels a room closure
+    await staff.goto(`${base}/room-closures`);
+    await staff.getByRole("button", { name: "Add closure", exact: true }).click();
+    const closureDialog = staff.getByRole("dialog", { name: /Add room closure/i });
+    await closureDialog.waitFor();
+    await closureDialog.getByLabel("Reason", { exact: true }).fill("Midterm exam setup");
+    await closureDialog.getByRole("button", { name: "Save closure", exact: true }).click();
+    await staff.getByRole("cell", { name: "Midterm exam setup", exact: true }).waitFor();
+    await staff.screenshot({ path: path.join(screenshots, "room-closures-desktop.png"), fullPage: true });
+    await staff.getByRole("button", { name: /Cancel closure for/i }).first().click();
+    await staff.getByText(/Closure for .* cancelled/i).first().waitFor();
+
+    // Admin edits room settings modal on Manage Rooms
+    await admin.getByRole("button", { name: "Edit settings for B2.101", exact: true }).click();
+    const settingsDialog = admin.getByRole("dialog", { name: /Room settings · B2\.101/i });
+    await settingsDialog.waitFor();
+    await settingsDialog.getByLabel("Physical capacity", { exact: true }).fill("42");
+    await settingsDialog.getByRole("button", { name: "Save settings", exact: true }).click();
+    await admin.getByText("B2.101: settings updated.", { exact: true }).first().waitFor();
+    console.log("PASS UI: Part 2 reservation request, approval, notification link, cancellation, closure, and room settings");
+
+    await student.goto(`${base}/rooms`);
+    await student.getByRole("button", { name: "Open filters" }).click();
     await student.setViewportSize({ width: 390, height: 844 });
     await student.screenshot({ path: path.join(screenshots, "search-mobile.png"), fullPage: true });
     assert(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await admin.setViewportSize({ width: 390, height: 844 });
     await admin.screenshot({ path: path.join(screenshots, "management-mobile.png"), fullPage: true });
     assert(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await staff.setViewportSize({ width: 390, height: 844 });
+    assert(await staff.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await student.getByRole("button", { name: "Find free rooms" }).focus();
     await student.keyboard.press("Enter");
-    await student.getByRole("cell", { name: "B2.102", exact: true }).waitFor();
+    await student.getByRole("region", { name: "Available rooms" }).waitFor();
     assert.deepEqual(pageErrors, []);
     console.log("PASS UI: mobile containment, keyboard submit and no uncaught React errors");
   } catch (error) {

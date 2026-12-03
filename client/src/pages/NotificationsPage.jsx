@@ -2,6 +2,7 @@ import { formatTimestamp } from "../utils/dateFormat";
 import TableSearch from "../components/TableSearch";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
 import api from "../api/axios";
 import { operationToast } from "../utils/operationToast";
@@ -15,6 +16,7 @@ const getNotificationCategory = (notification) => {
   const type = String(notification?.type || "").toUpperCase();
   const entityType = String(notification?.relatedEntity?.entityType || "");
 
+  if (type.includes("ROOM_RESERVATION") || entityType === "RoomReservation") return "Room Reservations";
   if (type.includes("GRADUATION_PLAN") || entityType === "GraduationPlan") return "Graduation Plans";
   if (type.includes("EXIT_EXAM") || entityType === "ExitExamRequest") return "Exit Exams";
   if (
@@ -300,8 +302,22 @@ export default function NotificationsPage() {
                       </div>
                       <p>{notification.message}</p>
                     </div>
-                    {!notification.isRead ? (
+                    {!notification.isRead || notification.relatedEntity?.entityType === "RoomReservation" ? (
                       <div className="notification-actions">
+                        {notification.relatedEntity?.entityType === "RoomReservation" ? (
+                          <Link
+                            className="notification-read-action action-text-button"
+                            to={
+                              ["COORDINATOR", "ADMINISTRATOR"].includes(user?.role) &&
+                              (notification.type === "ROOM_RESERVATION_SUBMITTED" ||
+                                String(notification.title || "").startsWith("Approved Room Reservation"))
+                                ? "/room-reservations"
+                                : "/my/room-reservations"
+                            }
+                          >
+                            View reservation
+                          </Link>
+                        ) : null}
                         {!notification.isRead ? (
                           <button
                             className="notification-read-action action-text-button"

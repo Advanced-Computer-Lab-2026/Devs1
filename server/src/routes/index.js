@@ -17,6 +17,8 @@ const scheduleActivityRoutes = require("./scheduleActivityRoutes");
 
 const apiRoutes = [
   ["/api/rooms", require("./roomRoutes")],
+  ["/api/room-reservations", require("./roomReservationRoutes")],
+  ["/api/room-closures", require("./roomClosureRoutes")],
   ["/api/schedule-activities", scheduleActivityRoutes],
   ["/api/calendar", require("./calendarRoutes")],
   ["/api/slot-change-requests", slotChangeRoutes],
