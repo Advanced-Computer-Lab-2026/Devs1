@@ -22,7 +22,7 @@ This system keeps everything in one website. Everyone sees the same up-to-date s
 
 ## Build Status
 
-Local verification on **3 December 2026**:
+Local build and test results:
 
 | Check | Result |
 |---|---|
@@ -162,10 +162,13 @@ See the [128 requirements](docs/functional-requirements.md) and the [requirement
 
 ### Extra
 
-- **Suggested draft schedules.** Advisors can preview a clash-free timetable built from eligible courses and apply the suggested groups to a draft. Included in `main` through [ExtraOmar (PR #55)](https://github.com/Advanced-Computer-Lab-2026/Devs1/pull/55).
-- **Timetable clash resolution.** While adding a course, Advisors can check for an alternative group combination when their chosen slots clash. Included in `main` through [ExtraOmar (PR #55)](https://github.com/Advanced-Computer-Lab-2026/Devs1/pull/55).
-- **Student planner.** Students can organize personal tasks by category and schedule them alongside classes in day, week and month views. Available on [Extra-Features-Kareem](https://github.com/Advanced-Computer-Lab-2026/Devs1/tree/Extra-Features-Kareem).
-- **GPA what-if simulator.** Students and authorized staff can try hypothetical grades for in-progress courses, see projected GPA and academic standing, and check the grades needed to reach good standing. Available on [extra-features-test](https://github.com/Advanced-Computer-Lab-2026/Devs1/tree/extra-features-test).
+**Advisor scheduling tools.** Both tools are included in `main` through [ExtraOmar (PR #55)](https://github.com/Advanced-Computer-Lab-2026/Devs1/pull/55).
+
+- **Suggested draft schedules.** From the draft builder, the Advisor can select **Suggest schedule** to preview eligible courses and their proposed lecture, tutorial and lab groups. The suggestion checks available seats, timetable clashes and the student's credit-hour allowance. The Advisor reviews the proposal before applying the suggested courses to the draft.
+- **Timetable clash resolution.** When adding a course causes a clash, the Advisor can look for another combination of groups for that course. The tool checks group capacity and compares the alternative slots with the classes already in the draft before applying an available combination.
+
+- **Student planner.** Students can view personal tasks alongside their processed class timetable in day, week and month views. They can create color-coded categories, schedule tasks by choosing a time or dragging them onto the calendar, and track them as **Pending**, **To do** or **Done**. Personal tasks and categories are saved per student. Available on [Extra-Features-Kareem](https://github.com/Advanced-Computer-Lab-2026/Devs1/tree/Extra-Features-Kareem).
+- **GPA what-if simulator.** Students can enter expected grades for in-progress courses. Advisors and Coordinators can run the same simulation for students they are authorized to view. The server uses the student's academic records, including previous grades for retakes, to show projected GPA and academic standing. It also estimates the lowest grades that would keep or bring the student into good standing. Hypothetical grades are never saved to the academic record. Available on [extra-features-test](https://github.com/Advanced-Computer-Lab-2026/Devs1/tree/extra-features-test).
 
 ## Code Examples
 
@@ -351,7 +354,7 @@ node scripts/tests/testSwapDeadlineNotifications.js
 node scripts/tests/testUnifiedScheduleHistory.js
 ```
 
-All seven scripts passed locally on **3 December 2026**:
+All seven scripts passed locally:
 
 | Script | What it checks | Result |
 |---|---|---|
