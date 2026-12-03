@@ -41,7 +41,7 @@ const loginUser = async (email, password) => {
       const result = await sendLoginProbationWarning(user._id);
       probationWarning = result.notification;
     } catch {
-      console.error("Unable to prepare the login probation warning email.");
+      console.error("Unable to prepare the login probation warning.");
     }
   }
 

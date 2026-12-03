@@ -22,61 +22,46 @@ This system keeps everything in one website. Everyone sees the same up-to-date s
 
 ## Build Status
 
-The project works and is still being improved. Results from **26 November 2026**:
+Local verification on **3 December 2026**:
 
 | Check | Result |
 |---|---|
-| Website code check (`npm run lint` in `client`) | Passed |
-| Website build (`npm run build` in `client`) | Passed, with a warning that the main file is large |
-| Server test scripts (7 scripts, 60 checks, see [Tests](#tests)) | All passed |
-| Postman collection (7 requests, see [Tests](#tests)) | All 7 passed |
-| Full review of all 128 requirements (API and browser) | Done; the problems found are listed below |
+| Frontend production build (`npm run build`) | **Passed.** Vite warns about the main JavaScript chunk (1,347 kB before gzip, 351 kB gzipped). |
+| Full frontend lint (`npm run lint`) | **Failed with 7 errors.** Four React effect-state findings in `AdminStudentDetailsPage.jsx` and three unused bindings across `CoordinatorStudentsPage.jsx` and `GraduationPlanBuilderPage.jsx`. |
+| Server integration checks | **All 7 listed scripts passed** with disposable MongoDB. Some integration paths log Mongoose deprecation warnings. |
+| Browser checks | **Passed** for extra-hours history, payment navigation, Academic History, notifications and schedule history using test fixtures. |
+| Postman collection | **7 of 7 passed in the recorded 27 November run.** See the screenshots in [Tests](#tests). |
 
-**Known issues.** These were found by testing every requirement and are not fixed yet. "R" numbers refer to [docs/functional-requirements.md](docs/functional-requirements.md).
+The checks above cover the stated scenarios. They are separate from the [full requirements catalogue](docs/functional-requirements.md) and the [feature coverage index](docs/readme-functional-coverage-audit.md).
 
-*Serious*
-1. **R25:** moving a course-offering slot to a new time can create a clash in students' timetables; it is saved without a warning.
-2. **R26:** a slot that has students can be removed by saving the offering edit form (deleting the slot alone is blocked correctly).
-3. **R27:** a course offering that students' schedules use can still be unpublished.
+### Known issues and limitations
 
-*Medium*
-4. **R6:** the Administrator's student list shows each student's GUC email and blocking step only in the **Details** pop-up, not as columns (the Coordinator's list has both columns).
-5. **R128 (CSV import):** a file with only the required columns is rejected unless it also has lecture, tutorial and lab hours. Re-importing a course without the majors or prerequisites column erases them.
-6. **R35:** if a student submits the swap form several times at the same moment, several open swap requests can be created.
-7. **R61:** a failed course that is not offered in the current season is not shown as a mandatory candidate.
-8. **R98:** the financial-records table does not show the request ID or the payment reference (they are on the details page).
-9. **R102:** a refund or a cancelled deferred charge removes the extra courses but does not free their seats.
-10. **R104–R113 (graduation plans):** a second plan can be submitted while one is waiting for a decision; an Advisor stops seeing their plan after the student is reassigned; the plan builder works only by drag and drop; and the rule that a plan must finish within one year is checked only on the Coordinator's screen, not by the server.
-11. **Phone layout:** on a narrow screen the Coordinator's student list shows no rows while the summary panel is open.
+Requirement numbers below use the project numbering in the [requirements catalogue](docs/functional-requirements.md).
 
-*Minor*
-12. **R2:** one password-reset code can be used by several requests sent at the same moment; opening `/reset-password` directly shows no email field.
-13. Some forms show only "Invalid request." instead of saying which field is wrong, and wrong term dates show a raw database message.
-14. **R45:** the slot-change date filter uses UTC days while dates are shown in Cairo time.
-15. **R40:** before the advising period starts, the "New request" button is still shown; the request is refused only on submit (with a clear message). After the deadline the page already blocks it.
-16. **R56:** "Download PDF" always contains the whole academic history, not only the year on screen.
-17. **R57:** a student cannot clear all their preferences or save only a note.
-18. **Notifications:** slot-change decision notifications say "your course" instead of the course code (R117); "Mark all as read" and the notification links were removed; changing the advising deadline also notifies normal students; the first server start sends notifications for old swap events.
-19. **R123:** the per-student schedule history and its CSV export do not show the student ID.
+| Area | Current behavior and impact |
+|---|---|
+| Administrator student directory (R6) | The list omits GUC email and blocking step. Open the student details to see them. |
+| Course CSV import (R128) | The header check accepts the four required columns, but validation of rows with nonzero credits also needs contact hours that add up to the credits. Include lecture, tutorial and lab hours. When updating courses, include majors and prerequisites to preserve those associations. |
+| Slot-change requests (R40, R117) | Before the advising period opens, the form can still be opened and the server rejects the submission. After the deadline, the page disables new requests. A decision notice can use generic course wording when the course code is unavailable. |
+| Slot-change date filter (R45) | The submitted-date filter uses UTC day boundaries while the interface displays Cairo time. Requests near midnight can appear under the adjacent date. |
+| Academic History (R56) | PDF download exports the full transcript even when the page is showing a single academic year. The student view can also overflow horizontally at 390 px. |
+| Scheduling preferences (R57) | The advising-student form accepts a note on its own but blocks saving when both the preferences and note are empty. |
+| Financial records (R98) | The related request ID and payment reference are available in the record details, which takes an extra step from the list. |
+| Graduation plans (R104–R113) | The builder relies on drag and drop for moving courses. The Coordinator view shows the one-year completion check. Server-side enforcement at decision time remains an open gap. |
+| Notification inbox | Items can be marked read individually. Bulk mark-as-read and links to related records are absent from the current inbox. |
+| Per-student schedule history (R123) | The CSV filename identifies the student. The export rows omit the student ID, so the file loses that context when renamed or merged. |
+| Validation feedback | Some form errors use a generic message, and some term errors pass through server validation text. |
+| Local setup and verification | The client API URL is fixed at `http://localhost:5000`. Full manual evaluation requires a populated database, and the repository ships no general-purpose demo seed. Tests run through individual commands. |
 
-**Fixed on 26 November 2026:** the Coordinator's extra-hours list now shows every request, and withdrawn requests are shown as "Withdrawn" (R84–R87). Course eligibility and mandatory courses now follow the semester in the course catalogue instead of the course-code digit (R63, R70). The CSV import now shows row-level errors (R128).
+**Earlier findings reviewed in source.** The November review flagged slot moves, removal of assigned slots and unpublishing of assigned offerings (R25–R27). The current offering update service has guards for those cases. Mandatory-course selection now lists out-of-season failed or unattended courses with an unavailable reason (R61). [Offering service](server/src/services/courseOfferingService.js) · [Mandatory-course service](server/src/services/mandatoryCourseService.js)
 
-**Fixed after the review (checked again on 27 November 2026):**
-- The student list shows the "Reopened", "Ready to Process" and "Deferred to Next Installment" statuses (R6/R8).
-- Typing "Not assigned" in the Assigned advisor filter now finds students without an Advisor, and a search of only spaces no longer shows "Invalid request." (R7/R8).
-- The pending-work dashboard can be grouped by student type as well as by request type and Advisor (R122).
-- Advisors can create an exit-exam request from the graduation-plan builder (R108).
-- A plan can no longer be accepted while its exit exam is pending, and rejecting the exit exam returns the plan to the Advisor as a draft.
-- The Coordinator's graduation-plan list has an "Accepted / rejected plans" tab (R104–R113).
-- After rejecting an exit exam, the Coordinator returns to the plan list with a confirmation instead of a false "not found" error.
-- After the advising deadline, the slot-change page explains that requests are closed and blocks new ones (R40).
+**Earlier findings pending focused retests.** The regression checklist includes password reset and group swap concurrency, seat counts after refunds and cancelled deferred charges, pending graduation plans and Advisor reassignment, the Coordinator directory with its summary open on narrow screens, and the scope and timing of deadline and historical swap notifications.
 
-**Other limits**
-- **Card payment works in Stripe test mode only.** Live Stripe keys are refused. Students can also pay from their wallet or add the cost to their next installment.
-- **The server address is fixed.** The website always calls `http://localhost:5000`.
-- **Email, Google Calendar and Stripe need settings** in `server/.env` (see [Installation](#installation)).
-- **No single test command.** Tests are separate scripts, not one `npm test`.
-- **No sample-data scripts in the repository.** The scripts were removed; the app expects a database that already holds data (see [Installation](#installation)).
+### Integration settings
+
+- **Card payment uses Stripe's sandbox**, as specified by R91. Set up a Stripe test key and webhook to evaluate the hosted checkout. Wallet payment and deferred charges are separate options.
+- **Probation warnings (R118).** Eligible students receive an in-app warning on login. Email is paused by default. Enable `PROBATION_WARNING_EMAIL_ENABLED=true` with working Gmail credentials to evaluate delivery and scheduled retries. The current server tests cover both settings with simulated mail.
+- **Google Calendar** needs OAuth credentials and the token encryption key. The local checks above used test data and did not exercise live Google, Stripe or Gmail services.
 
 ## Code Style
 
@@ -92,41 +77,54 @@ The project works and is still being improved. Results from **26 November 2026**
 
 ## Screenshots
 
-Screenshots use demonstration data and anonymized account details.
+Screenshots use demonstration data and anonymized account details. Start with sign-in, then follow the workspaces and their main workflows.
 
-**Sprint 2 screens**
-
-| Screen | Image |
-|---|---|
-| Advisor building a student's draft schedule | ![Advisor draft schedule builder](docs/screenshots/sprint2/advisor-draft-schedule-builder.png) |
-| Coordinator reviewing extra-hours requests | ![Coordinator extra-hours requests](docs/screenshots/readme/coordinator-extra-hours-requests.png) |
-| Student choosing how to pay for approved extra hours | ![Student payment choice](docs/screenshots/readme/student-payment-choice.png) |
-| Student wallet | ![Student wallet](docs/screenshots/readme/student-wallet.png) |
-| Student payment history | ![Student payment history](docs/screenshots/readme/student-payment-history.png) |
-| Financial records (Coordinator) | ![Financial records](docs/screenshots/sprint2/financial-records.png) |
-| Advisor building a graduation plan | ![Graduation plan builder](docs/screenshots/sprint2/advisor-graduation-plan-builder.png) |
-| Coordinator's submitted graduation plans | ![Submitted graduation plans](docs/screenshots/sprint2/coordinator-graduation-plans.png) |
-| Coordinator's pending-work dashboard | ![Pending work dashboard](docs/screenshots/current-coordinator-pending-work.png) |
-| Schedule activity history | ![Schedule activity history](docs/screenshots/readme/schedule-activity-history.png) |
-| Google Calendar connection on the timetable | ![Calendar connection](docs/screenshots/readme/calendar-connection.png) |
-
-**Sprint 1 screens**
+### Sign-in and role home pages
 
 | Screen | Image |
 |---|---|
 | Login | ![Login page](docs/screenshots/current-login.png) |
 | Administrator home | ![Administrator home](docs/screenshots/current-administrator-home.png) |
-| Course catalogue | ![Course catalogue](docs/screenshots/current-course-catalogue.png) |
-| Course offerings | ![Course offerings](docs/screenshots/current-course-offerings.png) |
-| Creating a course offering | ![Course offering form](docs/screenshots/current-course-offering-form.png) |
-| Student list | ![Student directory](docs/screenshots/current-student-directory.png) |
 | Advisor home | ![Advisor home](docs/screenshots/current-advisor-home.png) |
 | Student home | ![Student home](docs/screenshots/current-student-home.png) |
-| Student weekly timetable (top part) | ![Student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
 
-More: [completed swap](docs/screenshots/readme/completed-swap.png), [Advisor requesting extra hours](docs/screenshots/readme/advisor-extra-hours-request.png), [Advisor on mobile](docs/screenshots/readme/advisor-home-mobile.png), and [older screenshots from Week 1 testing](docs/testing/week1-screenshots/).
+### Administration and academic setup
 
-All screenshots above were taken on 27 November 2026 from the current version of the app.
+| Screen | Image |
+|---|---|
+| Course catalogue | ![Course catalogue](docs/screenshots/current-course-catalogue.png) |
+| Course offerings | ![Course offerings](docs/screenshots/current-course-offerings.png) |
+| Create a course offering | ![Course offering form](docs/screenshots/current-course-offering-form.png) |
+| Student directory | ![Student directory](docs/screenshots/current-student-directory.png) |
+
+### Coordination and advising
+
+| Screen | Image |
+|---|---|
+| Coordinator pending-work dashboard | ![Pending work dashboard](docs/screenshots/current-coordinator-pending-work.png) |
+| Advisor draft schedule builder | ![Advisor draft schedule builder](docs/screenshots/sprint2/advisor-draft-schedule-builder.png) |
+| Coordinator extra-hours review | ![Coordinator extra-hours requests](docs/screenshots/readme/coordinator-extra-hours-requests.png) |
+| Advisor graduation-plan builder | ![Graduation plan builder](docs/screenshots/sprint2/advisor-graduation-plan-builder.png) |
+| Coordinator graduation-plan review | ![Submitted graduation plans](docs/screenshots/sprint2/coordinator-graduation-plans.png) |
+
+### Student timetable and payments
+
+| Screen | Image |
+|---|---|
+| Weekly timetable | ![Student weekly schedule](docs/screenshots/current-student-weekly-grid.png) |
+| Connect Google Calendar | ![Calendar connection](docs/screenshots/readme/calendar-connection.png) |
+| Choose how to settle approved extra hours | ![Student payment choice](docs/screenshots/readme/student-payment-choice.png) |
+| Student wallet | ![Student wallet](docs/screenshots/readme/student-wallet.png) |
+| Student payment history | ![Student payment history](docs/screenshots/readme/student-payment-history.png) |
+
+### Staff records and audit history
+
+| Screen | Image |
+|---|---|
+| Financial records | ![Financial records](docs/screenshots/sprint2/financial-records.png) |
+| Schedule activity history | ![Schedule activity history](docs/screenshots/readme/schedule-activity-history.png) |
+
+More examples are available for a [completed swap](docs/screenshots/readme/completed-swap.png), an [Advisor requesting extra hours](docs/screenshots/readme/advisor-extra-hours-request.png), and the [Advisor home on mobile](docs/screenshots/readme/advisor-home-mobile.png).
 
 ## Tech/Framework Used
 
@@ -181,10 +179,17 @@ docs/     Requirements, guides, screenshots and the Postman collection
 **Planning and tracking**
 - Advisors build graduation plans that place every remaining course in the next Winter, Spring or Summer term, keep them as private drafts, and submit them. The Coordinator accepts or rejects them, and the student sees the accepted plan.
 - Advisors can request an exit exam for a student's only remaining failed course from the graduation-plan builder. The Coordinator approves or rejects it on the submitted plan, and students see its status.
-- Notifications for students, Advisors and Coordinators, a probation warning email, and reminders before the advising deadline.
+- Notifications for students, Advisors and Coordinators, in-app probation warnings with optional email delivery, and reminders before the advising deadline.
 - The Coordinator has a dashboard of all pending work (grouped by student type, request type or Advisor), and every schedule change is recorded in a searchable, exportable history.
 
-The full list of all 128 requirements is in [docs/functional-requirements.md](docs/functional-requirements.md).
+See the [128 requirements](docs/functional-requirements.md) and the [requirement-to-feature index](docs/readme-functional-coverage-audit.md) for the complete scope.
+
+### Extra
+
+- **Suggested draft schedules.** Advisors can preview a clash-free timetable built from eligible courses and apply the suggested groups to a draft. Included in `main` through [ExtraOmar (PR #55)](https://github.com/Advanced-Computer-Lab-2026/Devs1/pull/55).
+- **Timetable clash resolution.** While adding a course, Advisors can check for an alternative group combination when their chosen slots clash. Included in `main` through [ExtraOmar (PR #55)](https://github.com/Advanced-Computer-Lab-2026/Devs1/pull/55).
+- **Student planner.** Students can organize personal tasks by category and schedule them alongside classes in day, week and month views. Available on [Extra-Features-Kareem](https://github.com/Advanced-Computer-Lab-2026/Devs1/tree/Extra-Features-Kareem).
+- **GPA what-if simulator.** Students and authorized staff can try hypothetical grades for in-progress courses, see projected GPA and academic standing, and check the grades needed to reach good standing. Available on [extra-features-test](https://github.com/Advanced-Computer-Lab-2026/Devs1/tree/extra-features-test).
 
 ## Code Examples
 
@@ -261,14 +266,14 @@ api.interceptors.request.use((config) => {
 
 ## Installation
 
-**You need:** [Node.js](https://nodejs.org/) 20.19 or newer, and a MongoDB database (on your computer or on [MongoDB Atlas](https://www.mongodb.com/atlas)). Transactions are used, so the database must be a replica set (Atlas always is).
+**You need** Git, [Node.js](https://nodejs.org/) 20.19+ on the 20.x line or 22.12+, npm, and MongoDB. Use a replica-set deployment, such as a local replica set or [MongoDB Atlas](https://www.mongodb.com/atlas), for workflows that use transactions.
 
 **1. Download the project and set up the server**
 
 ```powershell
 git clone https://github.com/Advanced-Computer-Lab-2026/Devs1.git
 cd Devs1/server
-npm install
+npm ci
 Copy-Item .env.example .env
 ```
 
@@ -276,12 +281,13 @@ Open `server/.env` and fill in the settings below. Never upload your `.env` file
 
 | Setting | Needed? | What it is for |
 |---|---|---|
-| `MONGODB_URI` | Yes | Address of your MongoDB database |
+| `MONGODB_URI` | Yes | Connection URI for your database. For a local replica set named `rs0`, a URI can look like `mongodb://127.0.0.1:27017/devs1?replicaSet=rs0`. |
 | `PORT` | Yes | Server port; use `5000` (the website expects it) |
 | `JWT_SECRET` | Yes | Any long secret text, used to sign login tokens |
 | `CLIENT_ORIGIN` | Yes | Website address, `http://localhost:5173` (used for CORS and payment return links) |
-| `EMAIL_MODE` | Yes | `console` prints emails in the server window; `gmail` sends real emails |
+| `EMAIL_MODE` | For email configuration | `console` shows password-reset codes in the server terminal. `gmail` sends email using the configured Gmail account. |
 | `EMAIL_USER`, `EMAIL_APP_PASSWORD` | Only for `gmail` | Gmail address and app password used to send emails |
+| `PROBATION_WARNING_EMAIL_ENABLED` | For probation warning email | Defaults to off. Set to `true` and configure Gmail to enable email. In-app login warnings are available in either setting. |
 | `STRIPE_SECRET_KEY` | For card payment | Stripe **test** secret key (`sk_test_...`); live keys are refused |
 | `STRIPE_WEBHOOK_SECRET` | For card payment | Webhook secret (`whsec_...`) printed by the Stripe CLI (see below) |
 | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `GOOGLE_CALENDAR_REDIRECT_URI` | For calendar sync | OAuth settings from Google Cloud (Calendar API enabled) |
@@ -315,7 +321,7 @@ Open http://localhost:5173.
 
 If you see `Failed to resolve import "sileo"`, stop the website, make sure you are in the `client` folder, run `npm ci` again, then `npm run dev`.
 
-**4. Data.** The repository has no sample-data scripts. Point `MONGODB_URI` at a database that already holds the university's data (users, courses, terms and students). The team's evaluation database already contains it; ask the team for its address. There is no sign-up page: accounts must already exist in the database.
+**4. Data.** For a walkthrough, use a populated demo or evaluation database containing users, students, courses, and terms. Ask the team for evaluation access through its designated channel. Accounts must already exist in the configured database. The server integration scripts below create their own fixtures if you want to verify behavior independently.
 
 ## API References
 
@@ -347,7 +353,7 @@ The website talks to the server through these addresses. Most need you to be sig
 
 ## Tests
 
-There are three kinds of tests.
+The repository includes build and lint checks, disposable database integration tests, browser tests, and a Postman collection.
 
 **1. Code checks for the website**
 
@@ -357,7 +363,7 @@ npm run lint
 npm run build
 ```
 
-**2. Server test scripts.** Each script starts its own temporary MongoDB in memory, so it never touches your real database. Run them from `server/`:
+**2. Server integration tests.** Each script starts a disposable MongoDB instance. Run these from `server/` after installing dependencies:
 
 ```powershell
 node scripts/tests/testActivateUser.js
@@ -369,19 +375,30 @@ node scripts/tests/testSwapDeadlineNotifications.js
 node scripts/tests/testUnifiedScheduleHistory.js
 ```
 
-Results on 26 November 2026, all passed (60 checks):
+All seven scripts passed locally on **3 December 2026**:
 
 | Script | What it checks | Result |
 |---|---|---|
 | `testActivateUser.js` | Account lookup by GUC email, input checks, roles, activation and deactivation keep the account's history | Passed |
 | `testAdminNotifications.js` | Administrator notifications: no duplicates, all active admins notified, secrets never included | Passed |
-| `testBachelorStudentDetails.js` | Bachelor eligibility, input checks, roles, no double booking when two requests arrive at once (26 checks) | Passed |
-| `testLoginProbationWarning.js` | Probation warning email on login: sent once per login, not on failed logins, retried if email fails (6 checks) | Passed |
+| `testBachelorStudentDetails.js` | Bachelor eligibility, input checks, roles, concurrent reservations and rollback (27 checks) | Passed |
+| `testLoginProbationWarning.js` | Eligible logins save warnings while email is paused. When enabled, delivery and retry use a simulated sender. Failed and ineligible logins are covered. | Passed |
 | `testStandardTemplateUpdates.js` | Standard timetable edits update every assigned student, and everything is undone if one step fails (13 checks) | Passed |
-| `testSwapDeadlineNotifications.js` | Swap withdrawal and expiry notifications, deadline changes, no duplicates (8 checks) | Passed |
+| `testSwapDeadlineNotifications.js` | Swap withdrawal, expiry and completion notices, deadline changes, retries and duplicate prevention | Passed |
 | `testUnifiedScheduleHistory.js` | Schedule history: roles, search, filters, CSV export safety (5 checks) | Passed |
 
-**3. Postman.** Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.json), set `testEmail` and `testPassword` to a test account, and run it with the server running. Results on 26 November 2026:
+**3. Browser checks.** From `client/`, run the following Playwright scripts with Microsoft Edge installed. These checks use isolated API fixtures.
+
+```powershell
+node testSuiteExtraHoursHistory.mjs
+node testStudentPaymentsNavigation.mjs
+node testCoordinatorAcademicHistoryLayout.mjs
+node testNotificationsDesign.mjs
+```
+
+For the schedule-history browser test against Express and disposable MongoDB, install dependencies in both folders and run `node scripts/tests/testUnifiedScheduleHistory.js --ui` from `server/`.
+
+**4. Postman.** Import the [Postman collection](docs/testing/sprint2-readme.postman_collection.json), set `testEmail` and `testPassword` to a test account, and run it with the server running. Recorded results from **27 November 2026**:
 
 | Request | Expected | Result |
 |---|---|---|
@@ -425,15 +442,22 @@ More test records: [test matrix](docs/testing/week1-test-matrix.md) and [manual 
 
 ## Contribute
 
-Help is welcome. The [known issues](#build-status) are a good place to start.
+Pick a task with a clear result:
 
-1. Make a new branch from `main`.
-2. Keep each change small and about one requirement or fix.
-3. Add tests for both the working case and the error cases.
-4. Run the code checks and tests on a local or in-memory database.
-5. Open a pull request into `main` with your test results (and screenshots for screen changes).
+| Contribution | What to deliver |
+|---|---|
+| **Frontend performance** | Split one heavy route or feature bundle, record the before-and-after asset sizes from `npm run build`, and verify the affected routes still load. |
+| **Lint cleanup** | Fix one group of findings from [Build Status](#build-status) while preserving the existing page behavior. Include the lint result and a relevant browser check. |
+| **Mobile and keyboard usability** | Improve Academic History at 390 px or add keyboard controls for moving courses in the graduation-plan builder. Include screenshots or a short walkthrough that shows the workflow still works. |
+| **Regression tests** | Add a disposable MongoDB test for rejecting unsafe course-offering changes or a browser test for CSV dry-run errors and retry. Use the existing test scripts as examples. |
+| **Demo setup and docs** | Propose a repeatable demo fixture with fictional accounts for each role, or document a role-based test walkthrough with expected results and sample inputs. |
 
-Never upload `.env` files, passwords or real student data.
+1. Open or pick a GitHub issue describing the scenario. Include the affected role, expected and actual behavior, and the requirement number if applicable.
+2. Fork the repository or create a focused branch from `main` if you have write access.
+3. Run the relevant commands in [Tests](#tests) against local mocks or a disposable database.
+4. Open a pull request into `main` with the issue link, test results, and before-and-after screenshots for visible changes.
+
+Keep environment files, credentials and real student records out of issues, fixtures and pull requests.
 
 ## Credits
 
@@ -447,13 +471,13 @@ Never upload `.env` files, passwords or real student data.
 
 Our own code is under the [ISC License](LICENSE).
 
-**Stripe:** card payments use Stripe in test mode. Stripe's libraries and the Stripe CLI are released under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), and use of the Stripe service follows [Stripe's terms](https://stripe.com/legal).
+Card payments call Stripe Checkout through the REST API in test mode. The optional Stripe CLI used to forward test webhooks is licensed under Apache 2.0. [Stripe CLI license](https://github.com/stripe/stripe-cli#license) · [Apache License 2.0 text](https://www.apache.org/licenses/LICENSE-2.0)
 
 The other libraries we use keep their own licenses:
 
 | Library | License |
 |---|---|
-| Stripe (libraries and CLI) | Apache-2.0 |
+| Stripe CLI (optional development tool) | Apache-2.0 |
 | React, React Router, Axios, Vite, Express, Mongoose, Sileo | MIT |
 | jsonwebtoken, PDFKit, cors, nodemon, Supertest, mongodb-memory-server | MIT |
 | Nodemailer | MIT-0 |

@@ -15,6 +15,7 @@ emailService.sendProbationWarningEmail = async (email, message) => {
   deliveries.push({ email, message });
 };
 process.env.JWT_SECRET = "isolated-probation-login-test";
+process.env.PROBATION_WARNING_EMAIL_ENABLED = "true";
 const authRoutes = require("../../src/routes/authRoutes");
 const { sendDueProbationWarnings } = require("../../src/services/probationWarningService");
 const User = require("../../src/models/User");
@@ -142,6 +143,29 @@ app.use("/api/notifications", require("../../src/routes/notificationRoutes"));
     };
     assert.deepEqual(terminalCopies, [expectedCopy]);
     failEmail = false;
+
+    delete process.env.PROBATION_WARNING_EMAIL_ENABLED;
+    const pausedLogin = await login(eligible.user);
+    assert.equal(pausedLogin.status, 200);
+    const pausedWarning = pausedLogin.body.probationWarning;
+    assert.match(pausedWarning.message, /two consecutive semesters/);
+    assert.doesNotMatch(pausedWarning.message, /check your inbox/);
+    const pausedList = await request(app).get("/api/notifications")
+      .set("Authorization", `Bearer ${pausedLogin.body.token}`);
+    assert.equal(pausedList.status, 200);
+    assert.equal(pausedList.body.notifications.find(item => item._id === pausedWarning.id).type, "PROBATION_WARNING");
+    const savedWarning = await Notification.findById(pausedWarning.id);
+    assert.deepEqual([...savedWarning.channels], ["IN_APP"]);
+    assert.equal(savedWarning.emailDeliveryStatus, "NOT_REQUIRED");
+    assert.equal((await warnings(eligible.user)).length, 5);
+    assert.equal((await login(eligible.user, "WrongPassword123!")).status, 401);
+    assert.equal(await Notification.countDocuments({ type: "PROBATION_WARNING" }), 1);
+    await sendDueProbationWarnings({ now: new Date(Date.now() + 2 * 3600000) });
+    assert.equal(deliveries.length, before);
+    assert.equal((await Notification.findById(failed._id)).emailDeliveryStatus, "FAILED");
+    console.log("PASS paused email preserves the login warning and skips new email and scheduled retries");
+    process.env.PROBATION_WARNING_EMAIL_ENABLED = "true";
+
     terminalCopies.length = 0;
     await sendDueProbationWarnings({
       now: new Date(Date.now() + 2 * 3600000),
