@@ -709,6 +709,8 @@ function AdvisingStudentDetail({ studentId, view = "main" }) {
             showCourseTooltips={!(isCoordinator && view === "draft")}
             draftSchedule={student?.schedule}
             detailsLoading={!student}
+            schedulePreferences={details?.preferences?.items || []}
+            schedulePreferenceTermId={details?.academicTerm?.id}
             schedulingPreferences={view === "draft" ? null : <SchedulingPreferencesPanel preferences={details.preferences} term={term} />}
             creatingDraft={creatingDraft}
             draftFeedback={draftFeedback}
