@@ -17,6 +17,9 @@
 .advising-draft-header-actions .secondary-button { width: auto; margin: 0; white-space: nowrap; }
 .advising-draft-instruction,
 .advising-course-picker-intro { margin: 0 0 12px; color: var(--muted); font-size: .87rem; line-height: 1.45; }
+.advising-schedule-suggestion-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8fafa; }
+.advising-schedule-suggestion-toolbar p { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.advising-schedule-suggestion-toolbar .secondary-button { flex: 0 0 auto; }
 .advising-draft-timetable { min-width: 0; border-radius: 12px; }
 .advising-draft-instruction .skeleton-block + .skeleton-block { margin-top: 4px; }
 .advising-course-card-actions .draft-action-skeleton { min-height: 34px; border-radius: 8px; }
@@ -141,8 +144,32 @@
 .advising-course-slots-dialog-body { min-height: 0; padding: 18px 24px; overflow-y: auto; }
 .advising-course-slots-dialog-body .group-table { display: table; width: 100%; min-width: 0; table-layout: fixed; overflow: visible; }
 .advising-course-slots-dialog-body .group-table :is(th, td) { padding: 7px 5px; font-size: .72rem; overflow-wrap: anywhere; }
+.advising-schedule-suggestion-dialog { width: min(700px, calc(100vw - 32px)); max-width: none; max-height: min(88dvh, 850px); padding: 0; overflow: hidden; border: 1px solid #d5dddf; border-radius: 14px; background: var(--surface, #fff); color: var(--ink); box-shadow: 0 24px 70px rgba(16, 47, 61, .24); }
+.advising-schedule-suggestion-dialog::backdrop { background: rgba(16, 39, 47, .48); }
+.advising-schedule-suggestion-content { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(88dvh, 850px); }
+.advising-schedule-suggestion-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px 24px 14px; border-bottom: 1px solid var(--line); }
+.advising-schedule-suggestion-header .kicker { margin: 0 0 4px; color: var(--ui-accent, #087c98); font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.advising-schedule-suggestion-header h2 { margin: 0; color: var(--ink); font-size: 1.25rem; }
+.advising-schedule-suggestion-header p:last-child { margin: 4px 0 0; color: var(--muted); font-size: .82rem; }
+.advising-schedule-suggestion-body { min-height: 0; padding: 18px 24px; overflow-y: auto; }
+.advising-suggestion-course-list, .advising-suggestion-excluded ul { display: grid; gap: 9px; margin: 12px 0 0; padding: 0; list-style: none; }
+.advising-suggestion-course-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; }
+.advising-suggestion-course-list li > strong { color: var(--ink); }
+.advising-suggestion-course-list li > span { grid-column: 1; color: var(--muted); font-size: .82rem; }
+.advising-suggestion-groups { display: flex; grid-column: 2; grid-row: 1 / span 2; flex-wrap: wrap; justify-content: flex-end; gap: 5px; align-content: start; }
+.advising-suggestion-groups span { padding: 3px 7px; border-radius: 20px; background: #e7f5f8; color: var(--ui-accent, #087c98); font-size: .72rem; font-weight: 650; white-space: nowrap; }
+.advising-suggestion-course-list small { grid-column: 1 / -1; margin-top: 3px; color: var(--muted); font-size: .74rem; line-height: 1.45; }
+.advising-suggestion-excluded { margin-top: 18px; }
+.advising-suggestion-excluded h3 { margin: 0; font-size: .95rem; }
+.advising-suggestion-excluded ul { padding-left: 18px; list-style: disc; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.advising-schedule-suggestion-footer { display: flex; justify-content: flex-end; gap: 9px; padding: 13px 24px; border-top: 1px solid var(--line); background: #f8fafa; }
+.advising-schedule-suggestion-footer button { width: auto; margin: 0; }
 .advising-course-slots-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-top: 1px solid var(--line); background: #f8fafa; }
 .advising-course-slots-dialog-footer p { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.advising-course-slots-dialog-actions { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 12px; }
+.advising-clash-resolution-status { max-width: 270px; color: var(--muted); font-size: .76rem; line-height: 1.35; }
+.advising-inline-spinner { display: inline-block; width: .9em; height: .9em; margin-right: 7px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.12em; animation: advising-inline-spin .7s linear infinite; }
+@keyframes advising-inline-spin { to { transform: rotate(360deg); } }
 .advising-course-slots-dialog-footer .primary-button { width: auto; flex: 0 0 auto; margin: 0; }
 :root[data-theme] body .advising-course-slots-dialog button.primary-button:is(:hover, :focus) { box-shadow: none; }
 :root[data-theme] body .advising-course-slots-dialog button.primary-button[aria-disabled="true"] { cursor: not-allowed; opacity: .6; transform: none; box-shadow: none; }
@@ -177,11 +204,24 @@
   .advising-draft-course-main { align-items: flex-start; flex-direction: column; }
   .advising-course-term { max-width: none; width: 100%; }
   .advising-course-slots-dialog-header,
-  .advising-course-slots-dialog-body { padding-inline: 16px; }
-  .advising-course-slots-dialog-footer { align-items: flex-start; flex-direction: column; padding-inline: 16px; }
+  .advising-course-slots-dialog-body,
+  .advising-schedule-suggestion-header,
+  .advising-schedule-suggestion-body { padding-inline: 16px; }
+  .advising-course-slots-dialog-footer { align-items: stretch; flex-direction: column; padding-inline: 16px; }
+  .advising-course-slots-dialog-actions { align-items: flex-start; flex-direction: column; }
+  .advising-clash-resolution-status { max-width: none; }
+  .advising-schedule-suggestion-toolbar { align-items: flex-start; flex-direction: column; }
+  .advising-schedule-suggestion-toolbar .secondary-button { width: 100%; }
+  .advising-schedule-suggestion-footer { padding-inline: 16px; }
+  .advising-suggestion-course-list li { grid-template-columns: minmax(0, 1fr); }
+  .advising-suggestion-groups { grid-column: 1; grid-row: auto; justify-content: flex-start; }
 }
 .advising-course-card-actions .primary-button[aria-disabled="true"] { opacity: .6; cursor: not-allowed; }
+:root[data-theme="dark"] .advising-schedule-suggestion-toolbar,
+:root[data-theme="dark"] .advising-schedule-suggestion-footer { border-color: var(--ui-line); background: var(--ui-panel); }
+:root[data-theme="dark"] .advising-suggestion-groups span { background: color-mix(in srgb, var(--ui-accent) 22%, var(--ui-panel)); color: var(--ui-text); }
 @media (prefers-reduced-motion: reduce) {
   .advising-course-card-actions .primary-button { transition: none; }
   .advising-course-card-actions .primary-button:hover:not(:disabled) { transform: none; }
+  .advising-inline-spinner { animation: none; }
 }
