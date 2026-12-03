@@ -7,7 +7,7 @@ import {
   getMyExtraHoursRequestForCheckout,
 } from "../api/advisingApi";
 import { getApiErrorMessage } from "../api/authApi";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import { useAuth } from "../context/useAuth";
 import { coursePricePerHour, seasonLabel } from "./advisingFormat";
 import "./extraHoursSettlement.css";
@@ -127,15 +127,15 @@ export default function ExtraHoursStripeCheckoutPage() {
     : "Academic term unavailable";
 
   return (
-    <AppPageShell
-      eyebrow="STRIPE TEST CHECKOUT"
+    <AdvisingDirectoryLayout
       title="Extra-hours payment."
-      description="Your payment is handled on Stripe’s hosted test page. This sandbox uses test mode and does not charge real money; card details are not sent to or stored by this application."
       backTo="/my/extra-hours-requests"
       backLabel="Extra-hours requests"
       preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}
     >
-      {message ? <p className={result === "pending" ? "feedback" : "feedback feedback-error"}
+      <div className="extra-hours-stripe-workspace">
+      <p className="extra-hours-stripe-note">Stripe handles card details on its hosted test checkout. No real money is charged.</p>
+      {message ? <p className="extra-hours-stripe-message"
         role={result === "pending" ? "status" : "alert"}>{message}</p> : null}
       {loading && !result ? <p className="admin-hint loading-indicator" role="status">
         {submitting
@@ -190,6 +190,7 @@ export default function ExtraHoursStripeCheckoutPage() {
             disabled={submitting} onClick={startCheckout}>{submitting ? "Opening Stripe…" : "Retry Stripe test payment"}</button> : null}
         </section>
       ) : null}
-    </AppPageShell>
+      </div>
+    </AdvisingDirectoryLayout>
   );
 }

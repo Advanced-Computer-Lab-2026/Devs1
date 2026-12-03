@@ -75,6 +75,7 @@
 .extra-hours-payment-result h3 { margin: 0; color: #c62828; font-size: 1.05rem; }
 .extra-hours-stripe-workspace { width: min(100%, 900px); margin-inline: auto; }
 .extra-hours-stripe-note { margin: 0 0 14px; color: var(--ui-muted); }
+.extra-hours-stripe-message { margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--ui-line); border-radius: 12px; background: var(--ui-panel-raised); color: var(--ui-text); }
 
 .extra-hours-stripe-summary,
 .extra-hours-stripe-result { min-width: 0; }

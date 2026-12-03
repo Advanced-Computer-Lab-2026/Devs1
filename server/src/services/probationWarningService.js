@@ -9,6 +9,8 @@ const { randomUUID } = require("node:crypto");
 
 const WARNING_TYPE = "PROBATION_WARNING_EMAIL";
 const SENT_WARNING_TYPE = "PROBATION_WARNING_EMAIL_SENT";
+const IN_APP_WARNING_TYPE = "PROBATION_WARNING";
+const emailsEnabled = () => process.env.PROBATION_WARNING_EMAIL_ENABLED === "true";
 const SENT_WARNING_MESSAGE = "A warning email regarding your academic standing has been sent to your GUC email address. Please check your inbox and contact your academic advisor for guidance.";
 const HOUR = 60 * 60 * 1000;
 const EMAIL_LOCK_MS = 10 * 60 * 1000;
@@ -213,6 +215,7 @@ const sendPendingEmails = async ({ now, emailSender, logger, notificationId }) =
 };
 
 const sendDueProbationWarnings = async ({ now = new Date(), emailSender = sendProbationWarningEmail, logger = console } = {}) => {
+  if (!emailsEnabled()) return { eligibleWarnings: 0, sent: 0, failed: 0 };
   await Notification.createIndexes();
   const events = await findWarningEvents(now);
   for (const event of events) await queueWarning(event);
@@ -223,6 +226,20 @@ const sendDueProbationWarnings = async ({ now = new Date(), emailSender = sendPr
 const sendLoginProbationWarning = async (userId, { now = new Date(), emailSender = sendProbationWarningEmail, logger = console } = {}) => {
   const events = await findWarningEvents(now, { userId, onLogin: true });
   if (!events.length) return { eligibleWarnings: 0, sent: 0, failed: 0 };
+  if (!emailsEnabled()) {
+    const event = events[0];
+    const notice = await Notification.create({
+      recipient: event.user._id,
+      type: IN_APP_WARNING_TYPE,
+      title: "Academic standing warning",
+      message: event.message,
+      channels: ["IN_APP"],
+      relatedEntity: { entityType: "AcademicTerm", entityId: event.secondTerm._id },
+    });
+    return { eligibleWarnings: 1, sent: 0, failed: 0,
+      notification: { id: String(notice._id), title: notice.title, message: notice.message },
+    };
+  }
   // Separate logins intentionally have separate outbox entries. The existing
   // atomic email claim still prevents two workers sending the same entry.
   const notification = await queueWarning(events[0], randomUUID());

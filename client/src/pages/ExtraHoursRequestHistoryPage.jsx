@@ -1,6 +1,5 @@
 import { useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import ExtraHoursRequestHistory from "./ExtraHoursRequestHistory";
 
@@ -32,18 +31,13 @@ export default function ExtraHoursRequestHistoryPage() {
   }
 
   return (
-    <AppPageShell
-      eyebrow={studentView ? "MY REQUESTS" : "ADVISING STUDENT"}
-      title="Extra-hours request history."
-      description={studentView
-        ? "Review request decisions, payment status, and receipts."
-        : "Review this student's extra-hours request decisions and payment history."}
+    <AdvisingDirectoryLayout
+      title="Extra-hours request history"
       backTo={backTo}
       backLabel={studentView ? "Extra-hours requests" : "Student details"}
-      preferHistory={user?.role === "ADVISOR" || (user?.role === "STUDENT" && user?.studentType === "ADVISING")}
-      wide
+      preferHistory={studentView && user?.studentType === "ADVISING"}
     >
       {history}
-    </AppPageShell>
+    </AdvisingDirectoryLayout>
   );
 }

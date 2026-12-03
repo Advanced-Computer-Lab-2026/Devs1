@@ -2,7 +2,6 @@ import TableSearch from "../components/TableSearch";
 import StudentDataSkeleton from "../components/StudentDataSkeleton";
 import ContentSkeleton from "../components/ContentSkeleton";
 import { useState, useEffect, useMemo, useRef } from "react";
-import PageNavigationBar from "../components/PageNavigationBar";
 import { operationToast } from "../utils/operationToast";
 import {
   getCourses,
@@ -1223,24 +1222,17 @@ export default function CourseCataloguePage() {
 
   return (
     <div className="course-catalogue-page">
-      <PageNavigationBar />
       {dialogs}
-
-      {/* Header Banner */}
-      <div className="catalogue-header-row">
-        <div>
-          <h1 className="catalogue-title">University Course Catalogue</h1>
-          <p className="catalogue-subtitle">
-            Explore and manage core subjects, electives, and humanities across faculties and majors.
-          </p>
-        </div>
-        {catalogueSearch}
-      </div>
+      <AdvisingDirectoryLayout
+        title="University Course Catalogue"
+        preferHistory
+        busy={loading}
+        headerSearch={catalogueSearch}
+        filters={filters}
+        onResetFilters={() => { setTypeFilter("ALL"); setMajorFilter("ALL"); setSemesterFilter("ALL"); }}
+      >
 
       {feedback}
-
-      {/* Search & Filter Controls */}
-      {filters}
 
       {/* Courses List */}
       <section ref={tableScrollRef} className="catalogue-results-section">
@@ -1335,6 +1327,7 @@ export default function CourseCataloguePage() {
         )}
         <DirectoryPagination pagination={paging} label="Course catalogue pages" noun="courses" loading={loading} />
       </section>
+      </AdvisingDirectoryLayout>
     </div>
   );
 }

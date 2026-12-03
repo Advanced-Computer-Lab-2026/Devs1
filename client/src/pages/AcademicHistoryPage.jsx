@@ -6,7 +6,6 @@ import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import DashboardMenu from "./DashboardMenu";
 import TranscriptByYear from "./TranscriptByYear";
@@ -461,16 +460,15 @@ export default function AcademicHistoryPage() {
           <div className="pending-work-content academic-history-content">{content}</div>
         </AdvisingDirectoryLayout>
       ) : (
-        <AppPageShell
-          eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
-          title={student ? `${student.fullName}.` : "Academic history."}
-          backTo={user?.role === "COORDINATOR" ? coordinatorReturnTo : (typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")) ? location.state.returnTo : `/advising/students/${encodeURIComponent(studentId)}`}
+        <AdvisingDirectoryLayout
+          title="Academic History"
+          headerStudentCount={student && `${student.fullName} · ${student.studentId}`}
+          backTo={(typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")) ? location.state.returnTo : `/advising/students/${encodeURIComponent(studentId)}`}
           backState={location.state?.returnState}
-          preferHistory={user?.role === "ADVISOR"}
-          actions={downloadAction}
+          headerAction={downloadAction}
         >
           {content}
-        </AppPageShell>
+        </AdvisingDirectoryLayout>
       )}
     </div>
   );
