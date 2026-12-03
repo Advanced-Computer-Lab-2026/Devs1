@@ -1,4 +1,5 @@
 // Standalone, non-destructive room seed. No SQLite or campus.db dependency.
+const dns = require("node:dns");
 const path = require("node:path");
 const mongoose = require("mongoose");
 const Room = require("../src/models/Room");
@@ -16,14 +17,18 @@ async function main() {
   }
   require("dotenv").config({ path: path.resolve(__dirname, "../.env"), quiet: true });
   if (!process.env.MONGODB_URI) throw new Error("Set MONGODB_URI in server/.env or the environment before seeding rooms.");
+  if (process.env.MONGODB_URI.startsWith("mongodb+srv://")) {
+    dns.setServers(["8.8.8.8", "1.1.1.1"]);
+  }
   try {
     await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
     const result = await importRooms(names);
     console.log(`Room seed complete: ${result.inserted} inserted, ${result.existing} already existed. Existing settings preserved.`);
   } finally { await mongoose.disconnect(); }
 }
-main().catch(() => {
+main().catch((error) => {
   // Do not print connection strings or driver diagnostics containing credentials.
-  console.error("Room seed failed. Check the seed data, arguments and MONGODB_URI configuration. Rerunning is safe.");
+  const safeReason = String(error?.code || error?.name || "UnknownError").replace(/mongodb(?:\+srv)?:\/\/\S+/gi, "[redacted]");
+  console.error(`Room seed failed (${safeReason}). Check the seed data, arguments and MONGODB_URI configuration. Rerunning is safe.`);
   process.exitCode = 1;
 });

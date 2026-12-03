@@ -7,12 +7,24 @@ const { timeToMinutes, overlaps } = require("../utils/timetable");
 const { roomLocationKeys, parseRoomCode } = require("../utils/roomCode");
 
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+const addDays = (isoDate, days) => {
+  const date = new Date(`${isoDate}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
 const cairoNow = (now = new Date()) => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(now).map(({ type, value }) => [type, value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+};
+const nextSearchWindow = (now = cairoNow()) => {
+  const slotIndex = SLOT_TIME_PAIRS.findIndex((slot) => slot.start > now.time);
+  if (slotIndex !== -1) {
+    return { date: now.date, firstSlot: slotIndex + 1, lastSlot: slotIndex + 1 };
+  }
+  return { date: addDays(now.date, 1), firstSlot: 1, lastSlot: 1 };
 };
 const catalogueFilter = (query, user, admin = false) => ({
   ...(!admin ? { isActive: true } : {}),
@@ -33,11 +45,14 @@ const listRooms = async (query, user) => {
 };
 const metadata = async (user) => {
   const filter = catalogueFilter({}, user);
+  const now = cairoNow();
   const [buildings, sections, floors] = await Promise.all(["building", "section", "floor"].map((key) => Room.distinct(key, filter)));
   return { slots: SLOT_TIME_PAIRS.map((slot, i) => ({ ...slot, number: i + 1 })),
     buildings: buildings.filter((v) => v !== null).sort(),
     sections: sections.filter((v) => v !== null).sort((a, b) => a - b),
-    floors: floors.filter((v) => v !== null).sort((a, b) => a - b), today: cairoNow().date };
+    floors: floors.filter((v) => v !== null).sort((a, b) => a - b),
+    today: now.date,
+    defaultSearch: nextSearchWindow(now) };
 };
 const findAvailableRooms = async (query, user) => {
   const now = cairoNow();
@@ -93,4 +108,4 @@ const importRooms = async (names = require("../../data/campusRooms.json")) => {
   }
   return { inserted, existing: parsed.length - inserted, total: parsed.length };
 };
-module.exports = { listRooms, metadata, findAvailableRooms, updateRoom, importRooms, cairoNow };
+module.exports = { listRooms, metadata, findAvailableRooms, updateRoom, importRooms, cairoNow, nextSearchWindow };

@@ -13,7 +13,7 @@ const BachelorOffering = require("../../src/models/BachelorOffering");
 const BachelorProject = require("../../src/models/BachelorProject");
 const CourseOffering = require("../../src/models/CourseOffering");
 const AcademicTerm = require("../../src/models/AcademicTerm");
-const { importRooms, cairoNow } = require("../../src/services/roomService");
+const { importRooms, cairoNow, nextSearchWindow } = require("../../src/services/roomService");
 const { parseRoomCode, roomLocationKeys } = require("../../src/utils/roomCode");
 const source = require("../../data/campusRooms.json");
 let count = 0;
@@ -163,6 +163,19 @@ const nextMonday = () => {
       await User.findByIdAndUpdate(f.viewers.student1.id, { accountStatus: "INACTIVE" });
       assert.equal((await get()).status, 403);
       await User.findByIdAndUpdate(f.viewers.student1.id, { accountStatus: "ACTIVE" });
+    });
+    await test("Metadata defaultSearch picks next upcoming slot or tomorrow Slot 1", async () => {
+      assert.deepEqual(nextSearchWindow({ date: "2026-12-03", time: "07:30" }), { date: "2026-12-03", firstSlot: 1, lastSlot: 1 });
+      assert.deepEqual(nextSearchWindow({ date: "2026-12-03", time: "08:15" }), { date: "2026-12-03", firstSlot: 2, lastSlot: 2 });
+      assert.deepEqual(nextSearchWindow({ date: "2026-12-03", time: "15:44" }), { date: "2026-12-03", firstSlot: 5, lastSlot: 5 });
+      assert.deepEqual(nextSearchWindow({ date: "2026-12-03", time: "15:45" }), { date: "2026-12-04", firstSlot: 1, lastSlot: 1 });
+      assert.deepEqual(nextSearchWindow({ date: "2026-12-31", time: "20:00" }), { date: "2027-01-01", firstSlot: 1, lastSlot: 1 });
+      const metaRes = await request(app).get("/api/rooms/metadata").set("Authorization", auth("student1"));
+      assert.equal(metaRes.status, 200);
+      assert(metaRes.body.defaultSearch);
+      const availRes = await get(metaRes.body.defaultSearch, "student1");
+      assert.equal(availRes.status, 200);
+      assert(availRes.body.total > 0);
     });
     console.log(`${count} backend test groups passed.`);
     if (process.argv.includes("--ui")) {
