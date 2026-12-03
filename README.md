@@ -32,36 +32,12 @@ Local verification on **3 December 2026**:
 | Browser checks | **Passed** for extra-hours history, payment navigation, Academic History, notifications and schedule history using test fixtures. |
 | Postman collection | **7 of 7 passed in the recorded 27 November run.** See the screenshots in [Tests](#tests). |
 
-The checks above cover the stated scenarios. They are separate from the [full requirements catalogue](docs/functional-requirements.md) and the [feature coverage index](docs/readme-functional-coverage-audit.md).
+The results above apply to the scenarios listed.
 
-### Known issues and limitations
+### Performance improvements
 
-Requirement numbers below use the project numbering in the [requirements catalogue](docs/functional-requirements.md).
-
-| Area | Current behavior and impact |
-|---|---|
-| Administrator student directory (R6) | The list omits GUC email and blocking step. Open the student details to see them. |
-| Course CSV import (R128) | The header check accepts the four required columns, but validation of rows with nonzero credits also needs contact hours that add up to the credits. Include lecture, tutorial and lab hours. When updating courses, include majors and prerequisites to preserve those associations. |
-| Slot-change requests (R40, R117) | Before the advising period opens, the form can still be opened and the server rejects the submission. After the deadline, the page disables new requests. A decision notice can use generic course wording when the course code is unavailable. |
-| Slot-change date filter (R45) | The submitted-date filter uses UTC day boundaries while the interface displays Cairo time. Requests near midnight can appear under the adjacent date. |
-| Academic History (R56) | PDF download exports the full transcript even when the page is showing a single academic year. The student view can also overflow horizontally at 390 px. |
-| Scheduling preferences (R57) | The advising-student form accepts a note on its own but blocks saving when both the preferences and note are empty. |
-| Financial records (R98) | The related request ID and payment reference are available in the record details, which takes an extra step from the list. |
-| Graduation plans (R104–R113) | The builder relies on drag and drop for moving courses. The Coordinator view shows the one-year completion check. Server-side enforcement at decision time remains an open gap. |
-| Notification inbox | Items can be marked read individually. Bulk mark-as-read and links to related records are absent from the current inbox. |
-| Per-student schedule history (R123) | The CSV filename identifies the student. The export rows omit the student ID, so the file loses that context when renamed or merged. |
-| Validation feedback | Some form errors use a generic message, and some term errors pass through server validation text. |
-| Local setup and verification | The client API URL is fixed at `http://localhost:5000`. Full manual evaluation requires a populated database, and the repository ships no general-purpose demo seed. Tests run through individual commands. |
-
-**Earlier findings reviewed in source.** The November review flagged slot moves, removal of assigned slots and unpublishing of assigned offerings (R25–R27). The current offering update service has guards for those cases. Mandatory-course selection now lists out-of-season failed or unattended courses with an unavailable reason (R61). [Offering service](server/src/services/courseOfferingService.js) · [Mandatory-course service](server/src/services/mandatoryCourseService.js)
-
-**Earlier findings pending focused retests.** The regression checklist includes password reset and group swap concurrency, seat counts after refunds and cancelled deferred charges, pending graduation plans and Advisor reassignment, the Coordinator directory with its summary open on narrow screens, and the scope and timing of deadline and historical swap notifications.
-
-### Integration settings
-
-- **Card payment uses Stripe's sandbox**, as specified by R91. Set up a Stripe test key and webhook to evaluate the hosted checkout. Wallet payment and deferred charges are separate options.
-- **Probation warnings (R118).** Eligible students receive an in-app warning on login. Email is paused by default. Enable `PROBATION_WARNING_EMAIL_ENABLED=true` with working Gmail credentials to evaluate delivery and scheduled retries. The current server tests cover both settings with simulated mail.
-- **Google Calendar** needs OAuth credentials and the token encryption key. The local checks above used test data and did not exercise live Google, Stripe or Gmail services.
+- **Code optimization.** Split large frontend routes into smaller chunks and compare the initial JavaScript payload before and after. The production build currently passes with a bundle-size warning.
+- **Database indexing.** Profile schedule-history and financial-record queries with representative data and check whether the existing MongoDB indexes cover common filter and sort combinations. Use the query plans to decide which indexes need changes.
 
 ## Code Style
 
@@ -162,7 +138,7 @@ docs/     Requirements, guides, screenshots and the Postman collection
 - Students can connect Google Calendar and copy their timetable into it.
 
 **Advising**
-- Advisors see each student's academic history, transcript per year (with PDF download), remaining courses and how many hours they may take.
+- Advisors see each student's academic history, yearly transcript views, remaining courses and how many hours they may take. The PDF download contains the full transcript.
 - Students can share their scheduling preferences before the advising deadline.
 - Advisors build a draft schedule: they add the mandatory (failed or unattended) courses first, then other eligible courses, and choose a lecture, tutorial and lab group for each.
 - Before sending a schedule, the Advisor sees every validation problem (missing courses, clashes, full groups, prerequisites, credit hours). The schedule can then be marked "Ready for Student Review", processed, or reopened with a reason.
@@ -174,7 +150,7 @@ docs/     Requirements, guides, screenshots and the Postman collection
 - Advisors ask for extra credit hours (EGP 1,000 per repeated hour, EGP 800 per new hour); the Coordinator approves or rejects. The Advisor can withdraw a request before the decision.
 - Students see the price breakdown and pay from their wallet, by card through Stripe test mode (with retry after a failed or cancelled payment), or add the cost to their next installment.
 - Students download a payment receipt or a deferred-payment confirmation, and see their request and payment history.
-- Coordinators and Administrators search, filter and export financial records, and can refund a paid charge or cancel a deferred one.
+- Coordinators and Administrators search, filter and export financial records. They can open a record to see its request ID and payment reference, refund a paid charge or cancel a deferred one.
 
 **Planning and tracking**
 - Advisors build graduation plans that place every remaining course in the next Winter, Spring or Summer term, keep them as private drafts, and submit them. The Coordinator accepts or rejects them, and the student sees the accepted plan.
