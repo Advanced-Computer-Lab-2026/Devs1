@@ -105,6 +105,27 @@ const findFreeCourseGroups = (slotData, existingActivities, preferred = {}) => {
   return search(0);
 };
 
+const buildExistingCourseActivities = (slotResponses, courses) => {
+  const activities = [];
+  slotResponses.forEach((response, index) => {
+    const selectedCourse = courses[index];
+    const slotData = response.data;
+    const components = [
+      ["LECTURE", "lectureGroupNumber"],
+      ["TUTORIAL", "tutorialGroupNumber"],
+      ["LAB", "labGroupNumber"],
+    ];
+    for (const [type, field] of components) {
+      const groupNumber = slotData.assignment?.[field];
+      if (groupNumber == null) continue;
+      activities.push(...(slotData.groups || [])
+        .filter((group) => group.type === type && Number(group.groupNumber) === Number(groupNumber))
+        .map((group) => ({ ...group, courseId: selectedCourse.courseId })));
+    }
+  });
+  return activities;
+};
+
 // Requirement 73: malformed error/summary messages must not become React
 // children or hide the controls needed to retry the read.
 const displayMessage = (message, fallback) =>
@@ -270,7 +291,8 @@ function AdvisingCourseSlotsPanel({ course, view, loading, onRetry, canEdit, isI
   );
 }
 
-function AdvisingCourseSlotsDialog({ course, isInDraft, canEdit, saving, doneDisabled, feedback, onDone, onClose, children }) {
+function AdvisingCourseSlotsDialog({ course, isInDraft, canEdit, saving, doneDisabled, feedback, onDone, onClose,
+  resolveClash, resolutionPending, resolutionAvailable, resolutionMessage, children }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -306,9 +328,24 @@ function AdvisingCourseSlotsDialog({ course, isInDraft, canEdit, saving, doneDis
           <p>{!canEdit ? "View published groups. Changes require an open advising draft." : isInDraft
             ? "Choose groups, then click Done to update the timetable."
             : "Choose all required groups here, then click Add to draft on the course card."}</p>
-          <button className="primary-button action-text-button" type="button" aria-disabled={saving || doneDisabled || undefined} onClick={onDone}>
-            {saving ? "Updating schedule..." : canEdit ? "Done" : "Close"}
-          </button>
+          <div className="advising-course-slots-dialog-actions">
+            {feedback?.canResolve && feedback.courseOfferingId === course.courseOfferingId && canEdit && !isInDraft ? (
+              <>
+                <span className="advising-clash-resolution-status" role="status" aria-live="polite">
+                  {resolutionPending ? "Checking available group combinations…" : resolutionMessage}
+                </span>
+                <button className="secondary-button action-text-button" type="button"
+                  aria-label={`Resolve timetable clash for ${course.name}`}
+                  disabled={resolutionPending || !resolutionAvailable || saving}
+                  onClick={resolveClash}>
+                  {resolutionPending ? "Checking group combinations..." : "Resolve clash"}
+                </button>
+              </>
+            ) : null}
+            <button className="primary-button action-text-button" type="button" aria-disabled={saving || doneDisabled || undefined} onClick={onDone}>
+              {saving ? "Updating schedule..." : canEdit ? "Done" : "Close"}
+            </button>
+          </div>
         </footer>
       </div>
     </dialog>
@@ -330,7 +367,7 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   // Requirement 71: preserve the committed selection even if refreshing the
   // parent details fails, and prevent repeated submissions while saving.
   const [addingCourse, setAddingCourse] = useState("");
-  const [resolvingCourseId, setResolvingCourseId] = useState("");
+  const [clashResolution, setClashResolution] = useState(null);
   const [removingCourse, setRemovingCourse] = useState("");
   const [savingSlotsCourseId, setSavingSlotsCourseId] = useState("");
   const courseMutationRef = useRef(false);
@@ -475,7 +512,55 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   const scheduleData = currentSchedule?.data;
   const scheduleCourseDetails = Object.fromEntries((scheduleData?.courses || []).map((course) => [course.courseId, course]));
   const scheduleMatchesSelectedTerm = Boolean(scheduleData?.academicTermId && scheduleData.academicTermId === selectedTermId);
-  const courseMutationBusy = Boolean(addingCourse || resolvingCourseId || removingCourse || savingSlotsCourseId || busyBachelorOfferingId || clearingDraft);
+  const courseMutationBusy = Boolean(addingCourse || removingCourse || savingSlotsCourseId || busyBachelorOfferingId || clearingDraft);
+
+  const resolutionKey = selectedSlotsCourse
+    ? `${studentId}:${selectedTermId}:${selectedSlotsCourse.courseOfferingId}:${refreshKey}:${coursesRetry}:${JSON.stringify(courseGroupSelections[selectedSlotsCourse.courseOfferingId] || {})}`
+    : "";
+  const currentClashResolution = clashResolution?.key === resolutionKey ? clashResolution : null;
+  const checkingClashResolution = Boolean(selectedSlotsCourse && currentSlotsView?.data && data &&
+    feedback?.canResolve && feedback.courseOfferingId === selectedSlotsCourse.courseOfferingId && !currentClashResolution);
+  const clashResolutionMessage = currentClashResolution?.message || (loadingSlots
+    ? "Loading course groups…"
+    : currentSlotsView?.error ? "Course groups could not be loaded. Retry available slots." : "");
+  const currentPreferredGroups = selectedSlotsCourse
+    ? courseGroupSelections[selectedSlotsCourse.courseOfferingId]
+    : null;
+  useEffect(() => {
+    if (!selectedSlotsCourse || !currentSlotsView?.data || !data ||
+        feedback?.courseOfferingId !== selectedSlotsCourse.courseOfferingId || !feedback.canResolve) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    const key = resolutionKey;
+    const existingCourses = data.selectedCourses || [];
+    Promise.all(existingCourses.map((course) =>
+      getAdvisingCourseSlots(studentId, selectedTermId, course.courseOfferingId)))
+      .then((responses) => {
+        if (cancelled) return;
+        const existingActivities = buildExistingCourseActivities(responses, existingCourses);
+        if (data.bachelorProject?.selected?.takenThisTerm) {
+          existingActivities.push(...(data.bachelorProject.selected.offering?.meetings || []));
+        }
+        const assignment = findFreeCourseGroups(currentSlotsView.data, existingActivities, currentPreferredGroups || {});
+        setClashResolution({
+          key,
+          assignment,
+          message: assignment ? "A clash-free group combination with remaining seats is available." :
+            "No lecture, tutorial, and lab group combination has remaining seats without a timetable clash.",
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setClashResolution({
+          key,
+          assignment: null,
+          message: "Could not check the selected courses' groups. Retry loading the course slots.",
+        });
+      });
+    return () => { cancelled = true; };
+  }, [selectedSlotsCourse, currentSlotsView?.data, data, feedback, resolutionKey, currentPreferredGroups,
+    studentId, selectedTermId]);
   const selectedCourses = data?.selectedCourses || [];
   const bachelorOfferings = data?.bachelorOfferings || [];
   const selectedBachelorOffering = hasBachelorProject ? bachelorOfferings.find(offering => offering.inDraft) || data?.bachelorProject?.selected?.offering : null;
@@ -627,63 +712,10 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
   };
 
   const handleResolveCourseClash = async (course, { mandatory = false } = {}) => {
-    if (courseMutationRef.current || resolvingCourseId) return;
-    const targetSlots = getCourseSlotsView(course.courseOfferingId)?.data;
-    if (!targetSlots || !data) {
-      setAdditionFeedback({ academicTermId: selectedTermId, courseOfferingId: course.courseOfferingId,
-        canResolve: false, text: "Course slot data is still loading. Reopen the group selector and try again.", type: "error" });
-      return;
-    }
-
-    setResolvingCourseId(course.courseOfferingId);
-    try {
-      const existingCourses = data.selectedCourses || [];
-      const existingSlotResponses = await Promise.all(existingCourses.map((selectedCourse) =>
-        getAdvisingCourseSlots(studentId, selectedTermId, selectedCourse.courseOfferingId)));
-      const existingActivities = [];
-      existingSlotResponses.forEach((response, index) => {
-        const selectedCourse = existingCourses[index];
-        const slotData = response.data;
-        const components = [
-          ["LECTURE", "lectureGroupNumber"],
-          ["TUTORIAL", "tutorialGroupNumber"],
-          ["LAB", "labGroupNumber"],
-        ];
-        for (const [type, field] of components) {
-          const groupNumber = slotData.assignment?.[field];
-          if (groupNumber == null) continue;
-          existingActivities.push(...(slotData.groups || []).filter((group) =>
-            group.type === type && Number(group.groupNumber) === Number(groupNumber))
-            .map((group) => ({ ...group, courseId: selectedCourse.courseId })));
-        }
-      });
-      if (data.bachelorProject?.selected?.takenThisTerm) {
-        existingActivities.push(...(data.bachelorProject.selected.offering?.meetings || []));
-      }
-
-      const assignment = findFreeCourseGroups(
-        targetSlots,
-        existingActivities,
-        courseGroupSelections[course.courseOfferingId] || {}
-      );
-      if (!assignment) {
-        setAdditionFeedback({ academicTermId: selectedTermId, courseOfferingId: course.courseOfferingId,
-          canResolve: false,
-          text: "Impossible to resolve: no available free group combination avoids the existing timetable clashes.",
-          type: "error" });
-        return;
-      }
-
-      setCourseGroupSelections((current) => ({ ...current, [course.courseOfferingId]: assignment }));
-      await handleAddCourse(course, { mandatory, groupsOverride: assignment });
-    } catch (error) {
-      setAdditionFeedback({ academicTermId: selectedTermId, courseOfferingId: course.courseOfferingId,
-        canResolve: false,
-        text: getApiErrorMessage(error, "Unable to check free course slots. Reload the courses and try again."),
-        type: "error" });
-    } finally {
-      setResolvingCourseId("");
-    }
+    const assignment = currentClashResolution?.assignment;
+    if (courseMutationRef.current || courseMutationBusy || !assignment) return;
+    setCourseGroupSelections((current) => ({ ...current, [course.courseOfferingId]: assignment }));
+    await handleAddCourse(course, { mandatory, groupsOverride: assignment });
   };
 
   const renderCourseCard = (course, { mandatory = false } = {}) => {
@@ -695,7 +727,6 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
     const blockedMessage = courseAdditionBlockReason(course, { mandatory: isMandatory });
     const canChooseGroups = Boolean(course.courseOfferingId && !courseMutationBusy);
     const canAdd = !inDraft && !courseMutationBusy && !blockedMessage;
-    const canResolveClash = feedback?.courseOfferingId === course.courseOfferingId && feedback.canResolve;
     const mandatoryTag = mandatoryReasons.includes("FAILED") && mandatoryReasons.includes("UNATTENDED")
       ? "Mandatory · Failed and unattended"
       : mandatoryReasons.includes("FAILED")
@@ -741,12 +772,6 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
               {addingCourse === course.courseOfferingId ? "Adding..." : "Add to draft"}
             </button>
           ) : null}
-          {canResolveClash ? <button className="secondary-button action-text-button" type="button"
-            aria-label={`Resolve timetable clash for ${course.name}`}
-            disabled={courseMutationBusy}
-            onClick={() => handleResolveCourseClash(course, { mandatory: isMandatory })}>
-            {resolvingCourseId === course.courseOfferingId ? "Finding free groups..." : "Resolve clash"}
-          </button> : null}
         </div>
       </article>
     );
@@ -1281,6 +1306,12 @@ export default function EligibleAdvisingCourses({ studentId, academicTerm, refre
           doneDisabled={Boolean(selectedCourseIds.has(selectedSlotsCourse.courseId) && selection?.draft?.status === "DRAFT" &&
             selection.canAddCourses && (!currentSlotsView?.data || !courseGroupSelectionIsComplete(selectedSlotsCourse)))}
           feedback={feedback}
+          resolutionPending={loadingSlots || checkingClashResolution}
+          resolutionAvailable={Boolean(currentClashResolution?.assignment)}
+          resolutionMessage={clashResolutionMessage}
+          resolveClash={() => handleResolveCourseClash(selectedSlotsCourse, {
+            mandatory: mandatoryCourses.some((course) => course.courseId === selectedSlotsCourse.courseId),
+          })}
           onDone={handleCourseSlotsDone}
           onClose={() => setSelectedSlotsCourse(null)}>
           <AdvisingCourseSlotsPanel

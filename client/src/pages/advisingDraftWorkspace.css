@@ -143,6 +143,8 @@
 .advising-course-slots-dialog-body .group-table :is(th, td) { padding: 7px 5px; font-size: .72rem; overflow-wrap: anywhere; }
 .advising-course-slots-dialog-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 24px; border-top: 1px solid var(--line); background: #f8fafa; }
 .advising-course-slots-dialog-footer p { margin: 0; color: var(--muted); font-size: .82rem; line-height: 1.4; }
+.advising-course-slots-dialog-actions { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: 12px; }
+.advising-clash-resolution-status { max-width: 270px; color: var(--muted); font-size: .76rem; line-height: 1.35; }
 .advising-course-slots-dialog-footer .primary-button { width: auto; flex: 0 0 auto; margin: 0; }
 :root[data-theme] body .advising-course-slots-dialog button.primary-button:is(:hover, :focus) { box-shadow: none; }
 :root[data-theme] body .advising-course-slots-dialog button.primary-button[aria-disabled="true"] { cursor: not-allowed; opacity: .6; transform: none; box-shadow: none; }
@@ -178,7 +180,9 @@
   .advising-course-term { max-width: none; width: 100%; }
   .advising-course-slots-dialog-header,
   .advising-course-slots-dialog-body { padding-inline: 16px; }
-  .advising-course-slots-dialog-footer { align-items: flex-start; flex-direction: column; padding-inline: 16px; }
+  .advising-course-slots-dialog-footer { align-items: stretch; flex-direction: column; padding-inline: 16px; }
+  .advising-course-slots-dialog-actions { align-items: flex-start; flex-direction: column; }
+  .advising-clash-resolution-status { max-width: none; }
 }
 .advising-course-card-actions .primary-button[aria-disabled="true"] { opacity: .6; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
