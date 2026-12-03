@@ -28,6 +28,8 @@ const {
   requireActiveAdvisor,
 } = require("../controllers/advisingStudentController");
 const { createRemovalRequest } = require("../controllers/mandatoryCourseRemovalController");
+const { simulateStudentGpaWhatIf } = require("../controllers/gpaWhatIfController");
+const { validateGpaWhatIfBody } = require("../validators/gpaWhatIfValidator");
 const {
   getProcessingStatus,
   processSchedule,
@@ -138,6 +140,10 @@ router.get(
 // "/:studentId" so "me" is never read as a student ID.
 router.get("/me/academic-history", requireRole("STUDENT"), getStudentAcademicHistory);
 router.get("/me/academic-history/pdf", requireRole("STUDENT"), downloadTranscriptPdf);
+
+// Extra feature: GPA what-if simulator for the signed-in student (advising or
+// normal). Read-only; POST only because the planned grades travel in the body.
+router.post("/me/gpa-what-if", requireRole("STUDENT"), validateGpaWhatIfBody, simulateStudentGpaWhatIf);
 
 // Requirement 55: transcript of one attended academic year (?academicYear=2024/2025).
 router.get(
@@ -513,6 +519,17 @@ router.get(
   requireActiveAdvisor,
   validateAdvisingStudentParams,
   downloadTranscriptPdf
+);
+
+// Extra feature: GPA what-if simulator for Advisors and Coordinators, with the
+// same access rule as the academic history above.
+router.post(
+  "/:studentId/gpa-what-if",
+  requireRole("ADVISOR", "COORDINATOR"),
+  requireActiveAdvisor,
+  validateAdvisingStudentParams,
+  validateGpaWhatIfBody,
+  simulateStudentGpaWhatIf
 );
 
 // Requirement 57: Advisors and Coordinators view/update student scheduling preferences.

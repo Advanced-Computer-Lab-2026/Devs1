@@ -1,0 +1,11 @@
+/* Extra feature: GPA what-if simulator. Reuses the shared panel and table
+   styles; these rules only lay out the projection summary. */
+.gpa-what-if-summary { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 18px; }
+.gpa-what-if-summary > div { min-width: 140px; }
+.gpa-what-if-standing-probation { color: #b42335; font-weight: 700; }
+.gpa-what-if-standing-good { color: #176b3d; font-weight: 700; }
+.gpa-what-if-plan { margin: 14px 0 0; color: var(--ink); font-size: 14px; }
+.gpa-what-if-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+.gpa-what-if-table select { min-width: 92px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+:root[data-theme="dark"] .gpa-what-if-standing-probation { color: #ff8a98; }
+:root[data-theme="dark"] .gpa-what-if-standing-good { color: #7fd8a6; }
