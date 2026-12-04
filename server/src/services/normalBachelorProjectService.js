@@ -212,6 +212,7 @@ const changeNormalBachelorProject = async (viewer, studentId, input, { removing 
       title: removing ? "Bachelor project removed" : "Bachelor project assigned",
       message: `Your coordinator ${removing ? "removed" : "assigned"} your bachelor project for ${selectedTermLabel}.` });
   } catch (error) { console.error("Failed to announce normal bachelor assignment:", error); }
+  await require("./calendarService").autoSyncStudentSchedule({ studentId: student._id, userId: recipient });
 };
 
 module.exports = { getNormalBachelorProject, changeNormalBachelorProject };

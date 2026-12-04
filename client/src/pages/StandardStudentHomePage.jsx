@@ -1,14 +1,16 @@
 import ContentSkeleton, { SkeletonCourseItems, SkeletonLine } from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/axios";
 import { getApiErrorMessage } from "../api/authApi";
 import { getStudentSchedule } from "../api/scheduleApi";
+import { getMyEvents } from "../api/eventApi";
 import { statusLabel } from "./courseOfferingConstants";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import NormalStudentNavigationRow from "../components/NormalStudentNavigationRow";
+import DashboardUpcomingEvents from "../components/DashboardUpcomingEvents";
 import { useAdvisorNavigation } from "../components/advisorNavigationContext";
 import "./advisingStudentHome.css";
 import "./standardStudentHome.css";
@@ -17,10 +19,28 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
   const showIsland = useAdvisorNavigation()?.enabled;
   const [schedule, setSchedule] = useState(null);
   const [notifications, setNotifications] = useState(null);
+  const [events, setEvents] = useState(null);
+  const [calendarStatus, setCalendarStatus] = useState("DISCONNECTED");
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState("");
   const [scheduleError, setScheduleError] = useState("");
   const [notificationsError, setNotificationsError] = useState("");
   const notificationPreview = useRef(null);
   const [previewClipped, setPreviewClipped] = useState(false);
+
+  const loadUpcomingEvents = useCallback(async () => {
+    try {
+      const { data } = await getMyEvents({ upcoming: true });
+      setEvents(Array.isArray(data?.events) ? data.events : []);
+      setCalendarStatus(data?.calendarStatus || "DISCONNECTED");
+      setEventsError("");
+    } catch {
+      setEvents([]);
+      setEventsError("Unable to load upcoming events.");
+    } finally {
+      setEventsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const preview = notificationPreview.current;
@@ -45,6 +65,22 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
     api.get("/api/notifications")
       .then(({ data }) => { if (active) setNotifications(data.notifications || []); })
       .catch(() => { if (active) setNotificationsError("Unable to load notifications."); });
+    getMyEvents({ upcoming: true })
+      .then(({ data }) => {
+        if (!active) return;
+        setEvents(Array.isArray(data?.events) ? data.events : []);
+        setCalendarStatus(data?.calendarStatus || "DISCONNECTED");
+        setEventsError("");
+      })
+      .catch(() => {
+        if (active) {
+          setEvents([]);
+          setEventsError("Unable to load upcoming events.");
+        }
+      })
+      .finally(() => {
+        if (active) setEventsLoading(false);
+      });
     return () => { active = false; };
   }, []);
 
@@ -101,6 +137,14 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
               </ul>
             ) : schedule && <p className="student-home-message">No registered courses for this schedule.</p>}
           </section>
+          <DashboardUpcomingEvents
+            events={events}
+            loading={eventsLoading}
+            error={eventsError}
+            calendarStatus={calendarStatus}
+            courses={schedule?.courses ?? []}
+            onEventsChanged={loadUpcomingEvents}
+          />
           <footer className="standard-student-schedule-summary">
             <Link to="/my/schedule">View schedule <span aria-hidden="true">→</span></Link>
           </footer>

@@ -293,6 +293,7 @@ const updateTemplate = async (coordinatorUser, templateId, data) => {
         type: "STANDARD_SCHEDULE_TEMPLATE_UPDATED", title: "Standard schedule updated",
         message: "Your assigned schedule template was updated. Review your weekly schedule for the latest courses and times. Your academic major and semester have not changed." });
     } catch (error) { console.error("Failed to announce template update:", error); }
+    await require("./calendarService").autoSyncStudentsSchedules(recipientUserIds.map((userId) => ({ userId })));
   }
   return StandardScheduleTemplate.findById(templateId)
     .populate("academicTerm").populate("courses.course").populate("courses.courseOffering");
@@ -724,6 +725,7 @@ const assignNormalStudent = async (coordinatorUser, studentId, templateId) => {
     } catch (notifErr) {
       console.error("Failed to notify student on processed schedule:", notifErr);
     }
+    await require("./calendarService").autoSyncStudentSchedule({ studentId: student._id, userId: student.user?._id || student.user });
   }
 
   return result;

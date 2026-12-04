@@ -32,6 +32,7 @@ import BachelorOfferingsPage from "./pages/BachelorOfferingsPage";
 import StandardScheduleListPage from "./pages/StandardScheduleListPage";
 import StandardScheduleFormPage from "./pages/StandardScheduleFormPage";
 import SchedulePage from "./pages/SchedulePage";
+import EventsPage from "./pages/EventsPage";
 import EligibleSwapGroupsPage from "./pages/EligibleSwapGroupsPage";
 import SwapRequestsPage from "./pages/SwapRequestsPage";
 import SchedulingPreferencesPage from "./pages/SchedulingPreferencesPage";
@@ -123,6 +124,7 @@ function App() {
         <Route path="/my/extra-hours-payment/:requestId" element={<RoleRoute roles={["STUDENT"]}><ExtraHoursStripeCheckoutPage /></RoleRoute>} />
         <Route path="/my/scheduling-preferences" element={<RoleRoute roles={["STUDENT"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/scheduling-preferences" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulingPreferencesPage /></RoleRoute>} />
+        <Route path="/my/events" element={<RoleRoute roles={["STUDENT"]}><EventsPage /></RoleRoute>} />
         <Route path="/my/schedule" element={<RoleRoute roles={["STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/schedule" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/admin/students/:studentId/schedule" element={<RoleRoute roles={["ADMINISTRATOR"]}><SchedulePage /></RoleRoute>} />

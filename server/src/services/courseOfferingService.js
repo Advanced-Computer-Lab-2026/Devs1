@@ -18,6 +18,7 @@ const announceAssignedOfferingChange = async (offering, course) => {
   try {
     const studentIds = await Schedule.find({ "entries.courseOffering": offering._id }).distinct("student");
     if (!studentIds.length) return;
+    await require("./calendarService").autoSyncStudentsSchedules(studentIds.map((id) => ({ studentId: id })));
     const [students, assignments] = await Promise.all([
       Student.find({ _id: { $in: studentIds } }).select("user").lean(),
       AdvisorAssignment.find({ student: { $in: studentIds }, status: "ACTIVE" }).select("advisor").lean(),

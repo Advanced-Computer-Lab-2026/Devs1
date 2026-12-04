@@ -1,12 +1,14 @@
 import { SkeletonLine } from "../components/ContentSkeleton";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
 import { getStudentSchedule } from "../api/scheduleApi";
+import { getMyEvents } from "../api/eventApi";
 import { termLabel } from "./advisingFormat";
 import DashboardNotifications from "./DashboardNotifications";
 import StudentWeeklyTimetable from "./StudentWeeklyTimetable";
 import AdvisingStudentNavigationRow from "../components/AdvisingStudentNavigationRow";
+import DashboardUpcomingEvents from "../components/DashboardUpcomingEvents";
 import "./advisingStudentHome.css";
 import "./standardStudentHome.css";
 import "./advisingStudentDashboard.css";
@@ -15,9 +17,27 @@ import "./directoryScrollbar.css";
 export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) {
   const [schedule, setSchedule] = useState(null);
   const [academicTerm, setAcademicTerm] = useState(null);
+  const [events, setEvents] = useState(null);
+  const [calendarStatus, setCalendarStatus] = useState("DISCONNECTED");
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState("");
   const [scheduleError, setScheduleError] = useState(false);
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [termLoading, setTermLoading] = useState(true);
+
+  const loadUpcomingEvents = useCallback(async () => {
+    try {
+      const { data } = await getMyEvents({ upcoming: true });
+      setEvents(Array.isArray(data?.events) ? data.events : []);
+      setCalendarStatus(data?.calendarStatus || "DISCONNECTED");
+      setEventsError("");
+    } catch {
+      setEvents([]);
+      setEventsError("Unable to load upcoming events.");
+    } finally {
+      setEventsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -33,6 +53,20 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
         }
       })
       .finally(() => { if (active) setScheduleLoading(false); });
+    getMyEvents({ upcoming: true })
+      .then(({ data }) => {
+        if (!active) return;
+        setEvents(Array.isArray(data?.events) ? data.events : []);
+        setCalendarStatus(data?.calendarStatus || "DISCONNECTED");
+        setEventsError("");
+      })
+      .catch(() => {
+        if (active) {
+          setEvents([]);
+          setEventsError("Unable to load upcoming events.");
+        }
+      })
+      .finally(() => { if (active) setEventsLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -82,6 +116,14 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
                 </ul>
               ) : schedule && <p className="student-home-message">No registered courses for this schedule.</p>}
             </section>
+            <DashboardUpcomingEvents
+              events={events}
+              loading={eventsLoading}
+              error={eventsError}
+              calendarStatus={calendarStatus}
+              courses={schedule?.courses ?? []}
+              onEventsChanged={loadUpcomingEvents}
+            />
           </section>
           <DashboardNotifications
             skeletonCards={6}

@@ -106,7 +106,13 @@ const updateAcademicTerm = async (termId, updateData) => {
   }
 
   const deadlineChanges = changedDeadlines(current, updateData);
+  const teachingDatesChanged = [
+    current.teachingStartDate ? new Date(current.teachingStartDate).getTime() : null,
+    current.teachingEndDate ? new Date(current.teachingEndDate).getTime() : null,
+  ];
   Object.assign(current, updateData);
+  const teachingDatesUpdated = teachingDatesChanged[0] !== (current.teachingStartDate ? new Date(current.teachingStartDate).getTime() : null) ||
+    teachingDatesChanged[1] !== (current.teachingEndDate ? new Date(current.teachingEndDate).getTime() : null);
   const changed = current.isModified();
   if (deadlineChanges.length) {
     // The term change and its persistent student notices commit together.
@@ -137,6 +143,12 @@ const updateAcademicTerm = async (termId, updateData) => {
         relatedEntity: { entityType: "AcademicTerm", entityId: current._id } });
     }
   } catch (error) { console.error("Failed to announce linked term update:", error); }
+  if (teachingDatesUpdated) {
+    const processedStudentIds = await Schedule.find({ academicTerm: termId, status: "PROCESSED" }).distinct("student");
+    if (processedStudentIds.length) {
+      await require("./calendarService").autoSyncStudentsSchedules(processedStudentIds.map((id) => ({ studentId: id })));
+    }
+  }
   return current;
 };
 
