@@ -16,6 +16,7 @@ const shakeField = field => {
 const animateInvalidField = event => shakeField(event.target.closest(".rounded-date-picker")?.querySelector(".rounded-date-trigger") || event.target);
 export function PlannerDialog({ title, subtitle, children, onClose, busy = false }) {
   const ref = useRef(null);
+  const backdropPress = useRef(false);
   const [ready, setReady] = useState(false);
   const [returnFocus] = useState(() => document.activeElement);
   useEffect(() => {
@@ -42,8 +43,14 @@ export function PlannerDialog({ title, subtitle, children, onClose, busy = false
       }
     }}
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+    onPointerDown={event => {
+      const rect = event.currentTarget.getBoundingClientRect();
+      backdropPress.current = event.target === event.currentTarget && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom);
+    }}
     onClick={event => {
-      if (busy || event.target !== event.currentTarget) return;
+      const startedOutside = backdropPress.current;
+      backdropPress.current = false;
+      if (busy || event.target !== event.currentTarget || !startedOutside) return;
       const rect = event.currentTarget.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
     }}>
