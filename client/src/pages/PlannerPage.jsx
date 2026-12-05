@@ -11,6 +11,7 @@ import NormalStudentNavigationRow from "../components/NormalStudentNavigationRow
 import { getApiErrorMessage } from "../api/authApi";
 import { getPlannerEvents, listPlannerTasks, listPlannerCategories, updatePlannerTask } from "../api/plannerApi";
 import { PlannerDialog, PlannerTaskEditor, PlannerCategoryManager } from "./PlannerDialogs";
+import { createPlannerDragPreview } from "./plannerDragPreview";
 import "./directoryScrollbar.css";
 import "./planner.css";
 
@@ -26,6 +27,7 @@ export default function PlannerPage() {
   return user?.role === "STUDENT" && user.studentType === "NORMAL" ? <PlannerWorkspace key={user.id} /> : <Navigate to="/home" replace />;
 }
 function PlannerWorkspace() {
+  const dragPreview = useRef(null);
   const calendar = useRef(null), list = useRef(null), pendingTab = useRef(null);
   const [bucket, setBucket] = useState("pending");
   const [search, setSearch] = useState("");
@@ -78,11 +80,10 @@ function PlannerWorkspace() {
     finally { mutationLock.current = false; setBusy(false); }
   }, [refresh]);
   useEffect(() => {
-    const draggable = new Draggable(list.current, { itemSelector: "[data-planner-draggable='true']", eventData: element => {
-      const task = JSON.parse(element.dataset.task);
-      return { id: task.id, title: task.title, duration: { minutes: task.durationMinutes ?? 60 }, extendedProps: { kind: "task", task } };
-    } });
-    return () => draggable.destroy();
+    const preview = createPlannerDragPreview(list.current.closest(".planner-page"), list.current);
+    dragPreview.current = preview;
+    const draggable = new Draggable(list.current, { itemSelector: "[data-planner-draggable='true']", eventData: preview.eventData });
+    return () => { draggable.destroy(); preview.destroy(); dragPreview.current = null; };
   }, []);
   const fetchEvents = useCallback((range, success, failure) => {
     const request = ++eventRequest.current;
@@ -157,6 +158,7 @@ function PlannerWorkspace() {
               eventStartEditable={!busy} eventDurationEditable={!busy} eventResizableFromStart={false}
               eventAllow={(_drop, event) => !busy && event.extendedProps.kind === "task" && !event.extendedProps.task.completed}
               eventReceive={receive} eventDrop={move} eventResize={move} eventDragStop={unscheduleDrop} dateClick={openAt}
+              eventDidMount={info => { if (info.isMirror) dragPreview.current?.styleCalendarMirror(info.el, info.event); }}
               eventClick={info => info.event.extendedProps.kind === "class" ? setClassEvent(info.event) : setEditor(info.event.extendedProps.task)}
               eventContent={info => <div className="planner-event-copy">{info.timeText && <span>{info.timeText}</span>}<strong>{info.event.extendedProps.task?.completed ? "✓ " : ""}{info.event.title}</strong>{info.event.extendedProps.kind === "class" && <small>{info.event.extendedProps.location}</small>}</div>}
             />
@@ -175,16 +177,12 @@ function PlannerWorkspace() {
           {loading && <p className="planner-empty" role="status">Loading tasks…</p>}
           {listError ? <div className="planner-error" role="alert">{listError}<button type="button" onClick={() => refresh()}>Retry tasks</button></div> : !loading && !data.tasks.length ? <div className="planner-empty"><h3>{search || category ? "No matching tasks" : bucket === "pending" ? "A little space to start" : bucket === "todo" ? "Nothing scheduled yet" : "Your wins will live here"}</h3><p>{search || category ? "Try another title or category." : bucket === "pending" ? "Create a task, then give it a time on your calendar." : bucket === "todo" ? "Drag a Pending task onto the calendar to plan your day." : "Mark any task as done when you finish it."}</p></div> : !loading && <ul>{data.tasks.map(task => {
             const cat = byCategory.get(task.category);
-            const overdue = !task.completed && task.dueDate && task.dueDate < DateTime.now().setZone(ZONE).toISODate();
-            return <li key={`${task.id}:${task.revision}`} className="planner-task-card" data-planner-draggable={bucket === "pending" && !busy ? "true" : "false"} data-task={JSON.stringify(task)} style={{ "--task-color": cat?.color || "#087f8c" }}>
-              <div className="planner-task-card-top"><span className="planner-task-category"><i />{cat?.name || "Uncategorized"}</span><button type="button" className="planner-icon-button" disabled={busy} aria-label={`${task.completed ? "Reopen" : "Complete"} ${task.title}`} onClick={() => saveChange(task, { completed: !task.completed, ...(task.completed && (!task.scheduledStart || task.durationMinutes === null) ? { scheduledStart: null } : {}) })}>{task.completed ? "↶" : "✓"}</button></div>
-              <button type="button" className="planner-task-title" disabled={busy} onClick={() => setEditor(task)}>{task.title}</button>
-              {task.description && <p className="planner-task-description">{task.description}</p>}
-              <div className="planner-task-meta"><span>{task.durationMinutes === null ? "Duration N/A" : `${task.durationMinutes} min`}</span>{task.dueDate && <span className={overdue ? "planner-overdue" : ""}>{overdue ? "Overdue · " : "Due "}{DateTime.fromISO(task.dueDate).toFormat("d LLL")}</span>}</div>
-              {task.scheduledStart && <p className="planner-task-scheduled">{task.completed ? "✓ Completed · " : "Scheduled · "}{formatStart(task.scheduledStart)}</p>}
-              {!task.scheduledStart && (task.scheduledDate || task.scheduledTime) && <p className="planner-task-scheduled">{task.scheduledDate && DateTime.fromISO(task.scheduledDate).toFormat("d LLL yyyy")}{task.scheduledDate && task.scheduledTime ? " · " : ""}{task.scheduledTime}</p>}
-              {bucket === "pending" && <button type="button" className="planner-text-button" disabled={busy} onClick={() => setEditor({ ...task, scheduleRequested: true })}>Choose a time →</button>}
-              {bucket === "todo" && <button type="button" className="planner-text-button" disabled={busy} onClick={() => saveChange(task, { scheduledStart: null })}>Return to Pending</button>}
+            const color = cat?.color || "#087f8c";
+            return <li key={`${task.id}:${task.revision}`} className="planner-task-card" data-planner-draggable={bucket === "pending" && !busy ? "true" : "false"} data-task={JSON.stringify(task)} style={{ "--task-color": color, "--task-foreground": contrast(color) }}>
+              <button type="button" className="planner-task-open" disabled={busy} aria-haspopup="dialog" aria-label={`${task.title}, ${task.durationMinutes ?? "N/A"} minutes, ${cat?.name || "Uncategorized"}`} onClick={() => setEditor(task)}>
+                <span className="planner-task-title">{task.title}</span>
+                <span className="planner-task-duration">{task.durationMinutes ?? "N/A"} min</span>
+              </button>
             </li>;
           })}</ul>}
         </div>
