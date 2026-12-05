@@ -1,4 +1,4 @@
-/* Dashboard events widget, modal editor, and /my/events page */
+/* Dashboard events widget, modal editor, Google-style time picker, and /my/events page */
 
 .dashboard-events-section {
   margin-top: 18px;
@@ -205,7 +205,7 @@
 
 /* Student Event Modal */
 .student-event-modal {
-  width: min(620px, calc(100vw - 24px));
+  width: min(640px, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   overflow: auto;
 }
@@ -295,11 +295,233 @@
 .student-event-checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: .85rem;
+  gap: 7px;
+  font-size: .82rem;
   font-weight: 600;
   color: var(--ui-text);
   cursor: pointer;
+}
+
+/* Google Calendar-inspired Date & Time block */
+.gcal-schedule-card {
+  padding: 12px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-accent-soft, #e7f4f5) 28%, var(--ui-panel, #fff));
+  gap: 10px;
+}
+
+.gcal-schedule-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.gcal-schedule-heading {
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+  color: var(--ui-text);
+}
+
+.gcal-schedule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.gcal-timezone-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ui-panel, #fff);
+  border: 1px solid var(--ui-line);
+  font-size: .72rem;
+  font-weight: 600;
+  color: var(--ui-muted);
+}
+
+.gcal-schedule-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gcal-schedule-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+/* Google Calendar-style Time Combobox */
+.gcal-time-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel, #fff);
+  color: var(--ui-text);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.gcal-time-picker:hover:not(.is-disabled) {
+  border-color: color-mix(in srgb, var(--ui-accent, #087f8c) 55%, var(--ui-line));
+}
+
+.gcal-time-picker.is-open,
+.gcal-time-picker:focus-within:not(.is-disabled) {
+  border-color: var(--ui-accent, #087f8c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent, #087f8c) 16%, transparent);
+}
+
+.gcal-time-picker.is-disabled {
+  opacity: .6;
+  background: var(--ui-bg, #f4f7f7);
+}
+
+.gcal-time-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-right: 7px;
+  color: var(--ui-muted);
+}
+
+.gcal-time-picker.is-open .gcal-time-icon {
+  color: var(--ui-accent, #087f8c);
+}
+
+:root[data-theme] body .modal-content .gcal-time-input,
+.gcal-time-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-text);
+  font: 500 .875rem/1.3 "DM Sans", system-ui, sans-serif;
+  outline: none;
+  box-shadow: none;
+}
+
+:root[data-theme] body .modal-content .gcal-time-input:focus-visible,
+.gcal-time-input:focus-visible {
+  outline: none;
+}
+
+.gcal-time-clear,
+.gcal-time-chevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 160ms ease;
+}
+
+.gcal-time-clear:hover,
+.gcal-time-chevron:hover:not(:disabled) {
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: var(--ui-accent, #087f8c);
+}
+
+.gcal-time-picker.is-open .gcal-time-chevron svg {
+  transform: rotate(180deg);
+}
+
+.gcal-time-listbox {
+  z-index: 10050;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-panel, #fff);
+  box-shadow: 0 14px 36px rgb(16 44 47 / 18%), 0 2px 6px rgb(16 44 47 / 8%);
+  font-family: "DM Sans", system-ui, sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-accent, #087f8c) transparent;
+}
+
+.gcal-time-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: .85rem;
+  line-height: 1.25;
+  color: var(--ui-text);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.gcal-time-option.is-active {
+  background: color-mix(in srgb, var(--ui-accent-soft, #e7f4f5) 85%, #fff);
+}
+
+.gcal-time-option.is-selected {
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: var(--ui-accent, #087f8c);
+  font-weight: 700;
+}
+
+.gcal-time-option.is-empty-option {
+  border-bottom: 1px solid var(--ui-line);
+  border-radius: 9px 9px 4px 4px;
+  margin-bottom: 4px;
+  padding-bottom: 9px;
+}
+
+.gcal-time-option-label {
+  white-space: nowrap;
+}
+
+.gcal-time-option-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.gcal-time-option-duration {
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+
+.gcal-time-option.is-selected .gcal-time-option-duration {
+  color: var(--ui-accent, #087f8c);
+}
+
+.gcal-time-option-check {
+  color: var(--ui-accent, #087f8c);
+  flex: none;
 }
 
 .student-event-sync-note {
@@ -431,7 +653,8 @@
 }
 
 @media (max-width: 600px) {
-  .student-event-form-grid {
+  .student-event-form-grid,
+  .gcal-schedule-row {
     grid-template-columns: minmax(0, 1fr);
   }
 }

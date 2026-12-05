@@ -3,10 +3,12 @@ import { createPortal } from "react-dom";
 import { createMyEvent, updateMyEvent } from "../api/eventApi";
 import { getApiErrorMessage } from "../api/authApi";
 import DatePicker from "./DatePicker";
+import GoogleTimePicker from "./GoogleTimePicker";
 import {
   EVENT_CATEGORIES,
   REMINDER_OPTIONS,
-  getWholeTimeOptions,
+  minutesToTime,
+  timeToMinutes,
 } from "../utils/studentEventFormat";
 import { operationToast } from "../utils/operationToast";
 import "./studentEvents.css";
@@ -56,6 +58,7 @@ function StudentEventDialogBody({
 
   useEffect(() => {
     const handleKeyDown = (event) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" && !saving) onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -65,6 +68,27 @@ function StudentEventDialogBody({
   const setField = (key, value) => {
     setError("");
     setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleStartTimeChange = (nextStartTime) => {
+    setError("");
+    setForm((prev) => {
+      const sameDay = !prev.endDate || prev.endDate === prev.startDate;
+      if (!sameDay || !prev.endTime) {
+        return { ...prev, startTime: nextStartTime };
+      }
+      const oldStart = timeToMinutes(prev.startTime);
+      const oldEnd = timeToMinutes(prev.endTime);
+      const newStart = timeToMinutes(nextStartTime);
+      if (oldStart !== null && oldEnd !== null && newStart !== null && oldEnd > oldStart) {
+        const shiftedEnd = newStart + (oldEnd - oldStart);
+        if (shiftedEnd < 24 * 60) {
+          return { ...prev, startTime: nextStartTime, endTime: minutesToTime(shiftedEnd) };
+        }
+        return { ...prev, startTime: nextStartTime, endTime: "" };
+      }
+      return { ...prev, startTime: nextStartTime };
+    });
   };
 
   const handleAllDayChange = (checked) => {
@@ -144,8 +168,7 @@ function StudentEventDialogBody({
   };
 
   const courseOptions = (courses || []).filter((course) => course?.courseId && course?.code);
-  const startTimeOptions = getWholeTimeOptions(form.startTime);
-  const endTimeOptions = getWholeTimeOptions(form.endTime);
+  const sameDay = !form.endDate || form.endDate === form.startDate;
 
   return createPortal(
     <div
@@ -237,82 +260,87 @@ function StudentEventDialogBody({
               </select>
             </div>
 
-            <div className="student-event-field is-full">
-              <label className="student-event-checkbox">
-                <input
-                  type="checkbox"
-                  checked={form.isAllDay}
-                  onChange={(e) => handleAllDayChange(e.target.checked)}
-                  disabled={saving}
-                />
-                All-day event
-              </label>
-            </div>
-
-            <div className="student-event-field">
-              <label htmlFor="event-start-date">Start date</label>
-              <DatePicker
-                id="event-start-date"
-                name="startDate"
-                label="Start date"
-                value={form.startDate}
-                onChange={(e) => setField("startDate", e.target.value)}
-                required
-                disabled={saving}
-              />
-            </div>
-
-            {!form.isAllDay && (
-              <div className="student-event-field">
-                <label htmlFor="event-start-time">Start time (Cairo)</label>
-                <select
-                  id="event-start-time"
-                  className="student-event-input"
-                  value={form.startTime}
-                  onChange={(e) => setField("startTime", e.target.value)}
-                  disabled={saving}
-                >
-                  {startTimeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+            <div className="student-event-field is-full gcal-schedule-card">
+              <div className="gcal-schedule-toolbar">
+                <span className="gcal-schedule-heading">Date &amp; time</span>
+                <div className="gcal-schedule-meta">
+                  <label className="student-event-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={form.isAllDay}
+                      onChange={(e) => handleAllDayChange(e.target.checked)}
+                      disabled={saving}
+                    />
+                    All-day
+                  </label>
+                  <span className="gcal-timezone-pill" title="Events are saved in Cairo local time">
+                    Cairo (Africa/Cairo)
+                  </span>
+                </div>
               </div>
-            )}
 
-            <div className="student-event-field">
-              <label htmlFor="event-end-date">End date (optional)</label>
-              <DatePicker
-                id="event-end-date"
-                name="endDate"
-                label="End date"
-                min={form.startDate || undefined}
-                value={form.endDate}
-                onChange={(e) => setField("endDate", e.target.value)}
-                disabled={saving}
-              />
-            </div>
+              <div className="gcal-schedule-rows">
+                <div className="gcal-schedule-row">
+                  <div className="student-event-field">
+                    <label htmlFor="event-start-date">Start date</label>
+                    <DatePicker
+                      id="event-start-date"
+                      name="startDate"
+                      label="Start date"
+                      value={form.startDate}
+                      onChange={(e) => setField("startDate", e.target.value)}
+                      required
+                      disabled={saving}
+                    />
+                  </div>
+                  {!form.isAllDay && (
+                    <div className="student-event-field">
+                      <label htmlFor="event-start-time">Start time</label>
+                      <GoogleTimePicker
+                        id="event-start-time"
+                        label="Start time"
+                        value={form.startTime}
+                        onChange={handleStartTimeChange}
+                        placeholder="e.g. 9:00 AM"
+                        disabled={saving}
+                      />
+                    </div>
+                  )}
+                </div>
 
-            {!form.isAllDay && (
-              <div className="student-event-field">
-                <label htmlFor="event-end-time">End time (optional)</label>
-                <select
-                  id="event-end-time"
-                  className="student-event-input"
-                  value={form.endTime}
-                  onChange={(e) => setField("endTime", e.target.value)}
-                  disabled={saving}
-                >
-                  <option value="">No end time (optional)</option>
-                  {endTimeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="gcal-schedule-row">
+                  <div className="student-event-field">
+                    <label htmlFor="event-end-date">End date (optional)</label>
+                    <DatePicker
+                      id="event-end-date"
+                      name="endDate"
+                      label="End date"
+                      min={form.startDate || undefined}
+                      value={form.endDate}
+                      onChange={(e) => setField("endDate", e.target.value)}
+                      disabled={saving}
+                    />
+                  </div>
+                  {!form.isAllDay && (
+                    <div className="student-event-field">
+                      <label htmlFor="event-end-time">End time (optional)</label>
+                      <GoogleTimePicker
+                        id="event-end-time"
+                        label="End time"
+                        value={form.endTime}
+                        onChange={(next) => setField("endTime", next)}
+                        placeholder="Add end time"
+                        allowEmpty
+                        emptyLabel="No end time"
+                        referenceTime={form.startTime}
+                        sameDay={sameDay}
+                        disabled={saving}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
+            </div>
 
             <div className="student-event-field">
               <label htmlFor="event-location-input">Location (optional)</label>

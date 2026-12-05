@@ -22,20 +22,123 @@ export const REMINDER_OPTIONS = [
   { value: "1440", label: "1 day before" },
 ];
 
-const WHOLE_TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
-  const totalMinutes = index * 15;
+const HHMM_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function timeToMinutes(hhmm) {
+  const match = HHMM_PATTERN.exec(hhmm || "");
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+export function minutesToTime(totalMinutes) {
+  if (!Number.isInteger(totalMinutes) || totalMinutes < 0 || totalMinutes >= 24 * 60) {
+    return "";
+  }
   const hours = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
   const minutes = String(totalMinutes % 60).padStart(2, "0");
-  const value = `${hours}:${minutes}`;
-  return { value, label: formatTime(value) };
+  return `${hours}:${minutes}`;
+}
+
+export function formatDurationBadge(durationMinutes) {
+  if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) return "";
+  if (durationMinutes < 60) {
+    return `${durationMinutes} ${durationMinutes === 1 ? "min" : "mins"}`;
+  }
+  const hours = Math.floor(durationMinutes / 60);
+  const mins = durationMinutes % 60;
+  if (mins === 0) return `${hours} ${hours === 1 ? "hr" : "hrs"}`;
+  if (mins === 30) return `${hours}.5 hrs`;
+  return `${hours} ${hours === 1 ? "hr" : "hrs"} ${mins} mins`;
+}
+
+export function parseFlexibleTimeInput(raw) {
+  const text = String(raw || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!text) return null;
+
+  // Compact 3-4 digit numeric input without colon, e.g., "930am", "1430"
+  const compactMatch = /^(\d{3,4})\s*(a|am|p|pm)?$/.exec(text);
+  if (compactMatch) {
+    const digits = compactMatch[1];
+    const period = compactMatch[2] || "";
+    const hoursRaw = Number(digits.slice(0, digits.length - 2));
+    const minutes = Number(digits.slice(-2));
+    if (minutes > 59) return null;
+    if (period) {
+      if (hoursRaw < 1 || hoursRaw > 12) return null;
+      const isPm = period.startsWith("p");
+      const h24 = (hoursRaw % 12) + (isPm ? 12 : 0);
+      return minutesToTime(h24 * 60 + minutes);
+    }
+    if (hoursRaw < 0 || hoursRaw > 23) return null;
+    return minutesToTime(hoursRaw * 60 + minutes);
+  }
+
+  // Standard 12h or 24h formats: "9", "9am", "9:15 am", "14:30", "2:30p"
+  const match = /^(\d{1,2})(?::(\d{2}))?\s*(a|am|p|pm)?$/.exec(text);
+  if (!match) return null;
+  const hoursRaw = Number(match[1]);
+  const minutes = match[2] !== undefined ? Number(match[2]) : 0;
+  const period = match[3] || "";
+  if (minutes < 0 || minutes > 59) return null;
+
+  if (period) {
+    if (hoursRaw < 1 || hoursRaw > 12) return null;
+    const isPm = period.startsWith("p");
+    const h24 = (hoursRaw % 12) + (isPm ? 12 : 0);
+    return minutesToTime(h24 * 60 + minutes);
+  }
+
+  if (hoursRaw < 0 || hoursRaw > 23) return null;
+  return minutesToTime(hoursRaw * 60 + minutes);
+}
+
+const WHOLE_TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
+  const totalMinutes = index * 15;
+  const value = minutesToTime(totalMinutes);
+  return { value, label: formatTime(value), duration: "" };
 });
 
 export function getWholeTimeOptions(currentValue) {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(currentValue || "")) return WHOLE_TIME_OPTIONS;
+  if (!HHMM_PATTERN.test(currentValue || "")) return WHOLE_TIME_OPTIONS;
   if (WHOLE_TIME_OPTIONS.some((option) => option.value === currentValue)) return WHOLE_TIME_OPTIONS;
-  return [...WHOLE_TIME_OPTIONS, { value: currentValue, label: formatTime(currentValue) }].sort(
-    (left, right) => left.value.localeCompare(right.value)
-  );
+  return [
+    ...WHOLE_TIME_OPTIONS,
+    { value: currentValue, label: formatTime(currentValue), duration: "" },
+  ].sort((left, right) => left.value.localeCompare(right.value));
+}
+
+export function getEndTimeOptions({ startTime = "", sameDay = true, currentValue = "" } = {}) {
+  const startMinutes = sameDay ? timeToMinutes(startTime) : null;
+  if (startMinutes === null) {
+    return getWholeTimeOptions(currentValue);
+  }
+
+  const options = [];
+  for (let offset = 15; startMinutes + offset < 24 * 60; offset += 15) {
+    const mins = startMinutes + offset;
+    const value = minutesToTime(mins);
+    options.push({
+      value,
+      label: formatTime(value),
+      duration: formatDurationBadge(offset),
+    });
+  }
+
+  const currentMinutes = timeToMinutes(currentValue);
+  if (
+    currentMinutes !== null &&
+    currentMinutes > startMinutes &&
+    !options.some((item) => item.value === currentValue)
+  ) {
+    options.push({
+      value: currentValue,
+      label: formatTime(currentValue),
+      duration: formatDurationBadge(currentMinutes - startMinutes),
+    });
+    options.sort((left, right) => left.value.localeCompare(right.value));
+  }
+
+  return options;
 }
 
 export function formatEventTiming(event) {

@@ -1,5 +1,6 @@
 import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import { formatTime } from "../utils/timeFormat";
+import { findPredefinedSlot } from "../utils/schedulingSlots";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getApiErrorMessage } from "../api/authApi";
@@ -28,8 +29,8 @@ import "./directoryScrollbar.css";
 const PREFERENCE_LABELS = {
   PREFERRED_DAY: "Preferred day",
   AVOIDED_DAY: "Day to avoid",
-  PREFERRED_TIME_RANGE: "Preferred time",
-  AVOIDED_TIME_RANGE: "Time to avoid",
+  PREFERRED_TIME_RANGE: "Preferred slot",
+  AVOIDED_TIME_RANGE: "Slot to avoid",
   PREFERRED_GROUP: "Preferred group",
   DESIRED_DAY_OFF: "Desired day off",
 };
@@ -68,7 +69,8 @@ const formatPreferenceValue = (value, depth = 0) => {
   if (Array.isArray(value)) return value.length ? value.map(format).join(", ") : "[]";
   const present = (item) => item !== null && item !== undefined && item !== "";
   if (present(value.start) || present(value.end)) {
-    const range = `${present(value.start) ? format(value.start) : "?"} – ${present(value.end) ? format(value.end) : "?"}`;
+    const slot = findPredefinedSlot(value);
+    const range = slot ? slot.label : `${present(value.start) ? format(value.start) : "?"} – ${present(value.end) ? format(value.end) : "?"}`;
     return present(value.day) ? `${format(value.day)} ${range}` : range;
   }
   if (present(value.courseCode) || present(value.groupNumber)) {

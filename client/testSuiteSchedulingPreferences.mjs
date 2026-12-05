@@ -20,7 +20,7 @@ try {
   let posts=[];
   const fixture={studentName:'Test Student',studentGucId:'61-10002',academicTerm:{season:'WINTER',academicYear:'2026/2027'},advisingDeadline:'2027-01-15T12:00:00Z',isDeadlineOpen:true,note:'Work commitments on Thursdays.',preferences:[
     {type:'PREFERRED_DAY',value:'SUNDAY',priority:1},
-    {type:'PREFERRED_TIME_RANGE',value:{start:'08:30',end:'13:30'},priority:2},
+    {type:'PREFERRED_TIME_RANGE',value:{start:'10:00',end:'11:30'},priority:2},
     {type:'PREFERRED_GROUP',value:{courseCode:'MATH 401',componentType:'LECTURE',groupNumber:2},priority:3},
   ]};
   await page.route('http://localhost:5000/api/**',route=>{
@@ -34,9 +34,9 @@ try {
     }
     const preferences=mode==='empty'
       ? []
-      : mode==='custom-times'
+      : mode==='legacy-range'
         ? [
-            {type:'PREFERRED_TIME_RANGE',value:{day:'TUESDAY',start:'13:42',end:'15:07'},priority:1},
+            {type:'PREFERRED_TIME_RANGE',value:{day:'TUESDAY',start:'08:30',end:'13:30'},priority:1},
           ]
         : fixture.preferences;
     return route.fulfill({headers,json:{...fixture,isDeadlineOpen:mode!=='locked',preferences}});
@@ -70,8 +70,7 @@ try {
     assert.equal(await policy.evaluate(el=>el===document.activeElement),true);
     await page.getByRole('button',{name:'Save preferences',exact:true}).focus();
     await page.locator('#preferences-save-tooltip').waitFor({state:'visible'});
-    if(process.argv.includes('--screenshots') && [1440,390].includes(width))await page.screenshot({path:`../.tmp-preferences-${width}.png`});
-    console.log(`PASS ${width}x${height}: contained scrolling, curved header, editable day/time/group cards`);
+    console.log(`PASS ${width}x${height}: contained scrolling, curved header, editable day/slot/group cards`);
   }
   await page.setViewportSize({width:1440,height:900});
   await page.getByRole('button',{name:'+ Add preference',exact:true}).click();
@@ -96,87 +95,59 @@ try {
   await page.getByRole('button',{name:'Move preference 3 up',exact:true}).click();
   assert.equal(await page.locator('#pref-val-1').inputValue(),'THURSDAY','Reordering must still work after saving');
   mode='save-error';await page.getByRole('button',{name:'Save preferences',exact:true}).click();
-  await page.getByText('Unable to save preferences',{exact:true}).waitFor();
+  await page.getByText('Unable to save preferences',{exact:true}).first().waitFor();
   assert.equal(await page.getByRole('textbox',{name:'Optional Note to Advisor',exact:true}).inputValue(),'Updated advisor note');
   console.log('PASS add, reorder, remove, save payload and failed-save input preservation');
 
-  // Whole-time From/To single-select verification (PREFERRED_TIME_RANGE & AVOIDED_TIME_RANGE)
+  // Predefined 5-slot-only verification (no custom From/To time ranges)
   mode='normal';
   posts=[];
   await page.goto(url);
   await page.locator('.pref-card-row').first().waitFor();
-  const timeCard=page.locator('.pref-card-row').nth(1);
-  assert.equal(await timeCard.locator('.time-input-12').count(),0,'TimeInput split dropdowns must not be rendered');
-  assert.equal(await timeCard.locator('.time-range-fields select').count(),3,'Expected From, To, and Preset selects only');
-  const fromSelect=page.getByRole('combobox',{name:'Preference 2 preferred start time',exact:true});
-  const toSelect=page.getByRole('combobox',{name:'Preference 2 preferred end time',exact:true});
-  const presetSelect=page.getByRole('combobox',{name:'Preference 2 preset time slots',exact:true});
-  assert.equal(await fromSelect.inputValue(),'08:30');
-  assert.equal(await toSelect.inputValue(),'13:30');
-  assert.equal(await presetSelect.inputValue(),'');
-  const fromOptions=await fromSelect.locator('option').allTextContents();
-  const toOptions=await toSelect.locator('option').allTextContents();
-  assert.equal(fromOptions.length,96);
-  assert.equal(toOptions.length,96);
-  assert(fromOptions.every(label=>/^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/.test(label)),'All From options must show hour, minutes, and AM/PM at once');
-  assert(toOptions.every(label=>/^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/.test(label)),'All To options must show hour, minutes, and AM/PM at once');
-  assert.equal(fromOptions[0],'12:00 AM');
-  assert.equal(fromOptions[48],'12:00 PM');
-  assert.equal(fromOptions[95],'11:45 PM');
+  const slotCard=page.locator('.pref-card-row').nth(1);
+  assert.equal(await slotCard.locator('.time-range-fields').count(),0,'Custom From/To time range fields must not be rendered');
+  assert.equal(await slotCard.locator('.time-input-12').count(),0,'Split time inputs must not be rendered');
+  const slotSelect=page.getByRole('combobox',{name:'Preference 2 preferred slot',exact:true});
+  assert.equal(await slotSelect.inputValue(),'10:00-11:30');
+  const slotLabels=await slotSelect.locator('option').allTextContents();
+  assert.deepEqual(slotLabels,[
+    'First slot (8:15 AM \u2013 9:45 AM)',
+    'Second slot (10:00 AM \u2013 11:30 AM)',
+    'Third slot (11:45 AM \u2013 1:15 PM)',
+    'Fourth slot (1:45 PM \u2013 3:15 PM)',
+    'Fifth slot (3:45 PM \u2013 5:15 PM)',
+  ]);
 
-  // Preset updates From/To; modifying From clears preset selection
-  await presetSelect.selectOption('Slot 2 (10:15 AM \u2013 11:45 AM)');
-  assert.equal(await fromSelect.inputValue(),'10:15');
-  assert.equal(await toSelect.inputValue(),'11:45');
-  assert.equal(await presetSelect.inputValue(),'Slot 2 (10:15 AM \u2013 11:45 AM)');
-  await fromSelect.selectOption('09:15');
-  assert.equal(await presetSelect.inputValue(),'');
-  await toSelect.selectOption('14:45');
-
-  // Invalid time range (end <= start) must block save with clear validation message
-  await toSelect.selectOption('09:15');
-  await page.getByRole('button',{name:'Save preferences',exact:true}).click();
-  await page.getByText('Choose a time range with an end after the start for preference #2.',{exact:true}).waitFor();
-  assert.equal(posts.length,0,'Invalid equal time range must not submit');
-  await toSelect.selectOption('08:30');
-  await page.getByRole('button',{name:'Save preferences',exact:true}).click();
-  await page.getByText('Choose a time range with an end after the start for preference #2.',{exact:true}).waitFor();
-  assert.equal(posts.length,0,'Invalid reversed time range must not submit');
-
-  // Fix range and also add AVOIDED_TIME_RANGE via UI
-  await toSelect.selectOption('14:45');
+  // Select third slot and add an avoided fifth slot
+  await slotSelect.selectOption('11:45-13:15');
   await page.getByRole('button',{name:'+ Add preference',exact:true}).click();
   await page.locator('#pref-type-3').selectOption('AVOIDED_TIME_RANGE');
-  const avoidedFrom=page.getByRole('combobox',{name:'Preference 4 avoided start time',exact:true});
-  const avoidedTo=page.getByRole('combobox',{name:'Preference 4 avoided end time',exact:true});
-  assert.equal(await avoidedFrom.inputValue(),'08:30');
-  assert.equal(await avoidedTo.inputValue(),'13:30');
-  await avoidedFrom.selectOption('16:00');
-  await avoidedTo.selectOption('18:30');
+  const avoidedSlot=page.getByRole('combobox',{name:'Preference 4 avoided slot',exact:true});
+  assert.equal(await avoidedSlot.inputValue(),'08:15-09:45');
+  await avoidedSlot.selectOption('15:45-17:15');
   await page.getByRole('button',{name:'Save preferences',exact:true}).click();
   await page.getByText('Preferences saved',{exact:true}).waitFor();
   assert.equal(posts.length,1);
-  assert.deepEqual(posts[0].preferences[1].value,{start:'09:15',end:'14:45'});
+  assert.deepEqual(posts[0].preferences[1].value,{start:'11:45',end:'13:15'});
   assert.equal(posts[0].preferences[3].type,'AVOIDED_TIME_RANGE');
-  assert.deepEqual(posts[0].preferences[3].value,{start:'16:00',end:'18:30'});
+  assert.deepEqual(posts[0].preferences[3].value,{start:'15:45',end:'17:15'});
 
-  // Existing non-15-minute stored times and optional day field stay intact
-  mode='custom-times';
+  // Legacy custom time range prompts student to pick one of the 5 predefined slots before saving
+  mode='legacy-range';
   posts=[];
   await page.goto(url);
   await page.locator('.pref-card-row').first().waitFor();
-  const customFrom=page.getByRole('combobox',{name:'Preference 1 preferred start time',exact:true});
-  const customTo=page.getByRole('combobox',{name:'Preference 1 preferred end time',exact:true});
-  assert.equal(await customFrom.inputValue(),'13:42');
-  assert.equal(await customTo.inputValue(),'15:07');
-  assert(await customFrom.locator('option[value="13:42"]').textContent()==='1:42 PM');
-  assert(await customTo.locator('option[value="15:07"]').textContent()==='3:07 PM');
-  await customFrom.selectOption('12:00');
+  const legacySelect=page.getByRole('combobox',{name:'Preference 1 preferred slot',exact:true});
+  assert.equal(await legacySelect.inputValue(),'');
+  await page.getByRole('button',{name:'Save preferences',exact:true}).click();
+  await page.getByText('Please select one of the predefined slots for preference #1.',{exact:true}).waitFor();
+  assert.equal(posts.length,0);
+  await legacySelect.selectOption('13:45-15:15');
   await page.getByRole('button',{name:'Save preferences',exact:true}).click();
   await page.getByText('Preferences saved',{exact:true}).waitFor();
-  assert.deepEqual(posts[0].preferences[0].value,{day:'TUESDAY',start:'12:00',end:'15:07'});
+  assert.deepEqual(posts[0].preferences[0].value,{day:'TUESDAY',start:'13:45',end:'15:15'});
 
-  // 24-hour locale (en-GB) must still display AM/PM whole-time options
+  // 24-hour locale (en-GB) must still display AM/PM predefined slot labels
   const gbContext=await browser.newContext({locale:'en-GB'});
   const gbPage=await gbContext.newPage();
   await gbPage.addInitScript(()=>{
@@ -190,10 +161,10 @@ try {
   });
   await gbPage.goto(url);
   await gbPage.locator('.pref-card-row').nth(1).waitFor();
-  const gbSelectedText=await gbPage.getByRole('combobox',{name:'Preference 2 preferred end time',exact:true}).locator('option:checked').textContent();
-  assert.equal(gbSelectedText,'1:30 PM');
+  const gbSelectedText=await gbPage.getByRole('combobox',{name:'Preference 2 preferred slot',exact:true}).locator('option:checked').textContent();
+  assert.equal(gbSelectedText,'Second slot (10:00 AM \u2013 11:30 AM)');
   await gbContext.close();
-  console.log('PASS unified From/To whole-time selectors, presets, validation, legacy times, and en-GB locale');
+  console.log('PASS predefined 5-slot-only selector, legacy custom range guard, and en-GB locale');
 
   mode='normal';
   for(mode of ['empty','locked','error']) {
@@ -203,8 +174,7 @@ try {
       await page.getByText('Advising deadline has passed.',{exact:true}).waitFor();
       assert.equal(await page.getByRole('button',{name:'Save preferences',exact:true}).count(),0);
       assert.equal(await page.locator('#pref-type-0').isDisabled(),true);
-      assert.equal(await page.locator('#pref-val-start-1').isDisabled(),true);
-      assert.equal(await page.locator('#pref-val-end-1').isDisabled(),true);
+      assert.equal(await page.locator('#pref-val-1').isDisabled(),true);
     }
     if(mode==='error')await page.getByText('Preferences unavailable',{exact:true}).waitFor();
     console.log(`PASS ${mode} state`);
@@ -216,8 +186,6 @@ try {
   assert.equal(await page.getByRole('button',{name:'Save preferences',exact:true}).count(),0);
   assert.equal(await page.getByRole('button',{name:'+ Add preference',exact:true}).count(),0);
   assert.equal(await page.locator('#pref-type-0').isDisabled(),true);
-  // Commit 6f1736d changed advisor back link text from "Advising details" to "Back" (preferHistory=true);
-  // the href still navigates correctly to the advising student detail page.
   assert.equal(await page.getByRole('link',{name:'Back',exact:true}).getAttribute('href'),'/advising/students/student1');
   assert.deepEqual(errors,[]);
   console.log('PASS advisor read-only view and no runtime errors');
