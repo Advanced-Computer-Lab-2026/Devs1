@@ -79,7 +79,43 @@ const { buildCalendarEvents } = require("../../src/services/calendarEvents");
     await checked(call("delete", `/tasks/${task.id}`, { revision: task.revision - 1 }), 409);
     await checked(call("delete", `/tasks/${task.id}`, { revision: task.revision }), 200);
     assert.equal(await Task.countDocuments({ owner: owner._id }), 0);
+    for (const timing of [
+      { scheduledDate: null, scheduledTime: null, durationMinutes: null },
+      { scheduledDate: "2026-12-01", scheduledTime: null, durationMinutes: null },
+      { scheduledDate: null, scheduledTime: "10:15", durationMinutes: null },
+      { scheduledDate: "2026-12-01", scheduledTime: "10:15", durationMinutes: null },
+    ]) {
+      let optional = (await checked(call("post", "/tasks", { title: "Optional completed task", completed: true, ...timing, requestId: crypto.randomUUID() }), 201)).task;
+      assert.equal(optional.bucket, "done");
+      for (const key of Object.keys(timing)) assert.equal(optional[key], timing[key]);
+      const stored = await Task.findById(optional.id).lean();
+      assert.equal(stored.durationMinutes, null, "N/A is persisted as null");
+      events = await checked(call("get", "/events?start=2026-12-01T00:00:00Z&end=2026-12-03T00:00:00Z"), 200);
+      assert(!events.events.some(event => event.id === optional.id), "A completed task with N/A duration has no fabricated calendar block");
+      optional = (await checked(call("patch", `/tasks/${optional.id}`, { scheduledDate: "2026-12-02", scheduledTime: "11:30", durationMinutes: 45, revision: optional.revision }), 200)).task;
+      assert.equal(optional.completed, true, "Completed task details remain editable");
+      assert.equal(optional.scheduledStart, "2026-12-02T09:30:00.000Z");
+      await checked(call("delete", `/tasks/${optional.id}`, { revision: optional.revision }), 200);
+    }
+    for (const timing of [
+      { scheduledDate: "2026-12-01", scheduledTime: null, durationMinutes: 60 },
+      { scheduledDate: "2026-12-01", scheduledTime: "10:15", durationMinutes: null },
+      { scheduledDate: "2026-02-30", scheduledTime: "10:15" },
+      { scheduledDate: "2026-12-01", scheduledTime: "10:07" },
+      { scheduledDate: "2026-04-24", scheduledTime: "00:15" },
+      { scheduledDate: "2026-12-01", scheduledTime: "10:15", scheduledStart: scheduleTime },
+    ]) await checked(call("post", "/tasks", { title: "Invalid timing", ...timing, requestId: crypto.randomUUID() }), 400);
+    let noDuration = (await checked(call("post", "/tasks", { title: "Pending without duration", durationMinutes: null, requestId: crypto.randomUUID() }), 201)).task;
+    await checked(call("patch", `/tasks/${noDuration.id}`, { scheduledStart: scheduleTime, revision: noDuration.revision }), 400);
+    noDuration = (await checked(call("patch", `/tasks/${noDuration.id}`, { scheduledStart: scheduleTime, durationMinutes: 60, revision: noDuration.revision }), 200)).task;
+    assert.equal(noDuration.bucket, "todo");
+    await checked(call("delete", `/tasks/${noDuration.id}`, { revision: noDuration.revision }), 200);
+    await assert.rejects(new Task({ owner: owner._id, title: "Invalid schedule", scheduledStart: scheduleTime, durationMinutes: null, requestId: crypto.randomUUID() }).validate(), { name: "ValidationError" });
+    await assert.rejects(new Task({ owner: owner._id, title: "Mismatched schedule", completed: true, scheduledDate: "2026-12-02", scheduledTime: "10:15", scheduledStart: scheduleTime, requestId: crypto.randomUUID() }).validate(), { name: "ValidationError" });
+    console.log("PASS optional completed date/time, N/A duration persistence, calendar omission, editable completed details and required active scheduling");
     const concurrent = (await checked(call("post", "/tasks", { title: "Concurrent task", requestId: crypto.randomUUID() }), 201)).task;
+    assert.equal(concurrent.durationMinutes, null, "New task duration defaults to N/A");
+    assert.equal(concurrent.scheduledTime, null, "New task time defaults to N/A");
     const writes = await Promise.all(["First edit", "Second edit"].map(title => call("patch", `/tasks/${concurrent.id}`, { title, revision: concurrent.revision })));
     assert.deepEqual(writes.map(response => response.status).sort(), [200, 409]);
     const deletingCategory = (await checked(call("post", "/categories", { name: "Temporary", color: "#123456" }), 201)).category;

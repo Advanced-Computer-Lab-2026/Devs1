@@ -14,7 +14,7 @@ const parseDate = (value) => {
   return Number.isFinite(date.getTime()) ? date : new Date();
 };
 
-export default function DatePicker({ id, name, value = "", onChange, label, min, max, required = false, disabled = false }) {
+export default function DatePicker({ id, name, value = "", onChange, label, min, max, required = false, disabled = false, hideRequiredMessage = false }) {
   const [draft, setDraft] = useState(null);
   const [showError, setShowError] = useState(false);
   const uid = useId().replaceAll(":", "");
@@ -31,6 +31,7 @@ export default function DatePicker({ id, name, value = "", onChange, label, min,
     : selectedDate && max && selectedDate > max ? `Enter a date on or before ${formatDate(max)}.`
     : required && !display ? "Enter a date in dd/mm/yyyy format." : "";
   const visibleError = showError && error;
+  const showErrorMessage = Boolean(visibleError && (!hideRequiredMessage || display));
   useLayoutEffect(() => {
     inputRef.current.setCustomValidity(error);
   }, [error]);
@@ -55,7 +56,7 @@ export default function DatePicker({ id, name, value = "", onChange, label, min,
       <input ref={inputRef} id={id} type="text" className="rounded-date-input" name={name} value={display}
         placeholder="dd/mm/yyyy" maxLength={10} autoComplete="off" spellCheck={false}
         required={required} disabled={disabled} aria-label={label}
-        aria-invalid={Boolean(visibleError) || undefined} aria-describedby={visibleError ? `date-error-${uid}` : undefined}
+        aria-invalid={Boolean(visibleError) || undefined} aria-describedby={showErrorMessage ? `date-error-${uid}` : undefined}
         onChange={(event) => {
           const text = event.target.value;
           const next = parseDisplayDate(text);
@@ -68,7 +69,7 @@ export default function DatePicker({ id, name, value = "", onChange, label, min,
             setShowError(text.length === 10);
           }
         }}
-        onBlur={() => setShowError(Boolean(display))}
+        onBlur={() => setShowError(shown => shown || Boolean(display))}
         style={{ width: "100%", minWidth: 0, height: "auto", minHeight: 0, margin: 0, padding: 0, border: 0, borderRadius: 0, outline: "none", boxShadow: "none", background: "transparent", font: "inherit", color: "inherit" }}
         onInvalid={(event) => { event.preventDefault(); setShowError(true); inputRef.current?.focus(); }}
         onKeyDown={(event) => {
@@ -88,7 +89,7 @@ export default function DatePicker({ id, name, value = "", onChange, label, min,
       </svg>
     </button>
     </div>
-    {visibleError && <span className="rounded-date-error" id={`date-error-${uid}`} role="alert">{error}</span>}
+    {showErrorMessage && <span className="rounded-date-error" id={`date-error-${uid}`} role="alert">{error}</span>}
     <div ref={popupRef} id={`calendar-${uid}`} popover="auto" role="dialog" aria-label={`${label} calendar`}
       className="rounded-calendar" style={{ positionAnchor: anchor }}>
       <div className="rounded-calendar-heading">

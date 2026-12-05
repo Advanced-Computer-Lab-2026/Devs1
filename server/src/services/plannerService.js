@@ -43,8 +43,24 @@ async function saveTask(owner, id, body) {
       if (id && !task) throw fail(404, "Task not found.");
       if (id && task.revision !== body.revision) throw fail(409, "This task changed in another window. Refresh and try again.");
       const timeChanged = task && (("scheduledStart" in body && (body.scheduledStart ? Date.parse(body.scheduledStart) : null) !== (task.scheduledStart?.getTime() ?? null)) || ("durationMinutes" in body && body.durationMinutes !== task.durationMinutes));
-      if (task?.completed && body.completed !== false && timeChanged) throw fail(409, "Reopen this task before changing its scheduled time.");
+      // Completed details may be recorded explicitly; calendar moves still require reopening.
+      if (task?.completed && body.completed !== false && timeChanged && !("scheduledDate" in body || "scheduledTime" in body)) throw fail(409, "Reopen this task before changing its scheduled time.");
       const values = { ...body };
+      const separateTiming = "scheduledDate" in body || "scheduledTime" in body;
+      if (separateTiming && "scheduledStart" in body) throw fail(400, "Choose either separate date/time fields or a scheduled start.");
+      if (separateTiming) {
+        const previous = task?.scheduledStart && DateTime.fromJSDate(task.scheduledStart, { zone: TIME_ZONE });
+        values.scheduledDate = "scheduledDate" in body ? body.scheduledDate : task?.scheduledDate || previous?.toISODate() || null;
+        values.scheduledTime = "scheduledTime" in body ? body.scheduledTime : task?.scheduledTime || previous?.toFormat("HH:mm") || null;
+        const local = values.scheduledDate && values.scheduledTime ? `${values.scheduledDate}T${values.scheduledTime}` : null;
+        const start = local && DateTime.fromISO(local, { zone: TIME_ZONE });
+        if (start && (!start.isValid || start.toFormat("yyyy-LL-dd'T'HH:mm") !== local)) throw fail(400, "Choose a valid Cairo date and time.");
+        values.scheduledStart = start ? start.toUTC().toJSDate() : null;
+      } else if ("scheduledStart" in body) {
+        const start = body.scheduledStart && DateTime.fromISO(body.scheduledStart, { zone: TIME_ZONE });
+        values.scheduledDate = start ? start.toISODate() : null;
+        values.scheduledTime = start ? start.toFormat("HH:mm") : null;
+      }
       delete values.revision;
       if (id) delete values.requestId;
       if (values.category) {
@@ -124,7 +140,7 @@ function expandClasses(series, start, end) {
 async function calendarEvents(owner, viewer, query) {
   const start = Date.parse(query.start), end = Date.parse(query.end);
   const tasks = await Task.find({ owner, scheduledStart: { $gte: new Date(start - 86400000), $lt: new Date(end) } }).lean();
-  const taskEvents = tasks.filter(task => task.scheduledStart.getTime() + task.durationMinutes * 60000 > start).map(task => ({
+  const taskEvents = tasks.filter(task => task.durationMinutes != null && task.scheduledStart.getTime() + task.durationMinutes * 60000 > start).map(task => ({
     id: String(task._id), title: task.title, start: task.scheduledStart.toISOString(), end: new Date(task.scheduledStart.getTime() + task.durationMinutes * 60000).toISOString(), editable: !task.completed,
     extendedProps: { kind: "task", task: serialize(task) },
   }));

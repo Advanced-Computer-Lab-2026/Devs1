@@ -6,7 +6,8 @@ const start = Joi.string().max(50).pattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d
 const fields = {
   title: Joi.string().trim().min(1).max(160), description: Joi.string().trim().allow("").max(4000),
   dueDate: date.allow(null), category: objectId.allow(null),
-  durationMinutes: Joi.number().integer().min(15).max(1440).multiple(15),
+  durationMinutes: Joi.number().integer().min(15).max(1440).multiple(15).allow(null),
+  scheduledDate: date.allow(null), scheduledTime: Joi.string().pattern(/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/).allow(null),
   scheduledStart: start.allow(null), completed: Joi.boolean().strict(),
 };
 const revision = Joi.number().integer().min(0).required();

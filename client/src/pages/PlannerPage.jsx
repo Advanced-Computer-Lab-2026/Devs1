@@ -80,7 +80,7 @@ function PlannerWorkspace() {
   useEffect(() => {
     const draggable = new Draggable(list.current, { itemSelector: "[data-planner-draggable='true']", eventData: element => {
       const task = JSON.parse(element.dataset.task);
-      return { id: task.id, title: task.title, duration: { minutes: task.durationMinutes }, extendedProps: { kind: "task", task } };
+      return { id: task.id, title: task.title, duration: { minutes: task.durationMinutes ?? 60 }, extendedProps: { kind: "task", task } };
     } });
     return () => draggable.destroy();
   }, []);
@@ -99,7 +99,7 @@ function PlannerWorkspace() {
     const date = info.event.start;
     const month = info.event.allDay;
     info.event.remove();
-    if (month) setEditor({ ...task, suggestedStart: `${DateTime.fromJSDate(date, { zone: ZONE }).toISODate()}T09:00` });
+    if (month || task.durationMinutes === null) setEditor({ ...task, suggestedStart: month ? `${DateTime.fromJSDate(date, { zone: ZONE }).toISODate()}T09:00` : DateTime.fromJSDate(date, { zone: ZONE }).toFormat("yyyy-LL-dd'T'HH:mm") });
     else void saveChange(task, { scheduledStart: date.toISOString() });
   };
   const openAt = info => {
@@ -177,12 +177,13 @@ function PlannerWorkspace() {
             const cat = byCategory.get(task.category);
             const overdue = !task.completed && task.dueDate && task.dueDate < DateTime.now().setZone(ZONE).toISODate();
             return <li key={`${task.id}:${task.revision}`} className="planner-task-card" data-planner-draggable={bucket === "pending" && !busy ? "true" : "false"} data-task={JSON.stringify(task)} style={{ "--task-color": cat?.color || "#087f8c" }}>
-              <div className="planner-task-card-top"><span className="planner-task-category"><i />{cat?.name || "Uncategorized"}</span><button type="button" className="planner-icon-button" disabled={busy} aria-label={`${task.completed ? "Reopen" : "Complete"} ${task.title}`} onClick={() => saveChange(task, { completed: !task.completed })}>{task.completed ? "↶" : "✓"}</button></div>
+              <div className="planner-task-card-top"><span className="planner-task-category"><i />{cat?.name || "Uncategorized"}</span><button type="button" className="planner-icon-button" disabled={busy} aria-label={`${task.completed ? "Reopen" : "Complete"} ${task.title}`} onClick={() => saveChange(task, { completed: !task.completed, ...(task.completed && (!task.scheduledStart || task.durationMinutes === null) ? { scheduledStart: null } : {}) })}>{task.completed ? "↶" : "✓"}</button></div>
               <button type="button" className="planner-task-title" disabled={busy} onClick={() => setEditor(task)}>{task.title}</button>
               {task.description && <p className="planner-task-description">{task.description}</p>}
-              <div className="planner-task-meta"><span>{task.durationMinutes} min</span>{task.dueDate && <span className={overdue ? "planner-overdue" : ""}>{overdue ? "Overdue · " : "Due "}{DateTime.fromISO(task.dueDate).toFormat("d LLL")}</span>}</div>
+              <div className="planner-task-meta"><span>{task.durationMinutes === null ? "Duration N/A" : `${task.durationMinutes} min`}</span>{task.dueDate && <span className={overdue ? "planner-overdue" : ""}>{overdue ? "Overdue · " : "Due "}{DateTime.fromISO(task.dueDate).toFormat("d LLL")}</span>}</div>
               {task.scheduledStart && <p className="planner-task-scheduled">{task.completed ? "✓ Completed · " : "Scheduled · "}{formatStart(task.scheduledStart)}</p>}
-              {bucket === "pending" && <button type="button" className="planner-text-button" disabled={busy} onClick={() => setEditor(task)}>Choose a time →</button>}
+              {!task.scheduledStart && (task.scheduledDate || task.scheduledTime) && <p className="planner-task-scheduled">{task.scheduledDate && DateTime.fromISO(task.scheduledDate).toFormat("d LLL yyyy")}{task.scheduledDate && task.scheduledTime ? " · " : ""}{task.scheduledTime}</p>}
+              {bucket === "pending" && <button type="button" className="planner-text-button" disabled={busy} onClick={() => setEditor({ ...task, scheduleRequested: true })}>Choose a time →</button>}
               {bucket === "todo" && <button type="button" className="planner-text-button" disabled={busy} onClick={() => saveChange(task, { scheduledStart: null })}>Return to Pending</button>}
             </li>;
           })}</ul>}

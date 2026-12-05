@@ -1,19 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import { getApiErrorMessage } from "../api/authApi";
 import { createPlannerTask, updatePlannerTask, deletePlannerTask, savePlannerCategory, deletePlannerCategory } from "../api/plannerApi";
 import DatePicker from "../components/DatePicker";
-import DateTimeInput from "../components/DateTimeInput";
+import EditableTimeInput, { NumberWheel } from "../components/EditableTimeInput";
 
 const ZONE = "Africa/Cairo";
-const animateInvalidField = event => {
-  const field = event.target.closest(".rounded-date-picker")?.querySelector(".rounded-date-trigger") || event.target;
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+const DURATIONS = [null, ...Array.from({ length: 96 }, (_, index) => (index + 1) * 15)];
+const shakeField = field => {
+  if (field && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     field.getAnimations().forEach(animation => animation.cancel());
     field.animate([0, -5, 5, -4, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 360, easing: "ease-in-out" });
   }
 };
-export function PlannerDialog({ title, children, onClose, busy = false }) {
+const animateInvalidField = event => shakeField(event.target.closest(".rounded-date-picker")?.querySelector(".rounded-date-trigger") || event.target);
+export function PlannerDialog({ title, subtitle, children, onClose, busy = false }) {
   const ref = useRef(null);
   const [ready, setReady] = useState(false);
   const [returnFocus] = useState(() => document.activeElement);
@@ -46,33 +47,82 @@ export function PlannerDialog({ title, children, onClose, busy = false }) {
       const rect = event.currentTarget.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
     }}>
-    <header><h2>{title}</h2><button className="planner-icon-button" type="button" aria-label={`Close ${title}`} disabled={busy} onClick={onClose}>✕</button></header>
+    <header><div className="planner-dialog-heading"><h2>{title}</h2>{subtitle && <p className="planner-dialog-subtitle">{subtitle}</p>}</div><button className="planner-icon-button" type="button" aria-label={`Close ${title}`} disabled={busy} onClick={onClose}>✕</button></header>
     {ready && children}
   </dialog>;
 }
 
+function PlannerDescription(props) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const description = ref.current;
+    const dialog = description.closest("dialog");
+    const form = description.closest("form");
+    const minimumHeight = parseFloat(getComputedStyle(description).minHeight);
+    let frame = null;
+    const limitHeight = () => {
+      const style = getComputedStyle(dialog);
+      const availableHeight = parseFloat(style.maxHeight) - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+      const remainingHeight = availableHeight - (dialog.scrollHeight - description.offsetHeight);
+      const maximum = `${Math.max(minimumHeight, Math.min(160, Math.floor(remainingHeight) - 4))}px`;
+      if (description.style.maxHeight !== maximum) description.style.maxHeight = maximum;
+    };
+    const scheduleLimit = () => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => { frame = null; limitHeight(); });
+    };
+    limitHeight();
+    const observer = new ResizeObserver(scheduleLimit);
+    observer.observe(form);
+    observer.observe(dialog);
+    window.addEventListener("resize", scheduleLimit);
+    return () => { observer.disconnect(); window.removeEventListener("resize", scheduleLimit); if (frame !== null) window.cancelAnimationFrame(frame); };
+  }, []);
+  return <textarea ref={ref} {...props} />;
+}
+
 export function PlannerTaskEditor({ task, categories, onClose, onSaved }) {
-  const [form, setForm] = useState(() => ({ title: task?.title || "", description: task?.description || "", dueDate: task?.dueDate || "", category: task?.category || "", durationMinutes: task?.durationMinutes || 60,
-    scheduledStart: task?.suggestedStart || (task?.scheduledStart ? DateTime.fromISO(task.scheduledStart, { zone: ZONE }).toFormat("yyyy-LL-dd'T'HH:mm") : ""), completed: task?.completed || false }));
+  const [placement, setPlacement] = useState(() => task?.completed ? "done" : task?.scheduleRequested || task?.suggestedStart || task?.scheduledStart ? "scheduled" : "pending");
+  const scheduling = placement === "scheduled";
+  const showTiming = placement !== "pending";
+  const [form, setForm] = useState(() => {
+    const start = task?.suggestedStart || (task?.scheduledStart ? DateTime.fromISO(task.scheduledStart, { zone: ZONE }).toFormat("yyyy-LL-dd'T'HH:mm") : "");
+    return { title: task?.title || "", description: task?.description || "", dueDate: task?.dueDate || "", category: task?.category || "",
+      durationMinutes: task?.durationMinutes === undefined ? task?.id ? 60 : null : task.durationMinutes,
+      scheduledDate: task?.suggestedStart ? start.split("T")[0] : task?.scheduledDate || start.split("T")[0] || "",
+      scheduledTime: start.split("T")[1] || task?.scheduledTime || null };
+  });
   const [requestId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const choosePlacement = value => { setPlacement(value); setSubmitted(false); setError(""); };
   const submitting = useRef(false);
-  const set = event => setForm(value => ({ ...value, [event.target.name]: event.target.type === "checkbox" ? event.target.checked : event.target.value }));
+  const set = event => setForm(value => ({ ...value, [event.target.name]: event.target.value }));
+  const validateTiming = element => {
+    setSubmitted(true);
+    if (!scheduling) return;
+    if (form.scheduledTime === null) shakeField(element.querySelector(".planner-time-control > .editable-time-input"));
+    if (form.durationMinutes === null) shakeField(element.querySelector(".planner-duration-input"));
+  };
   const save = async event => {
     event.preventDefault();
     if (submitting.current) return;
     setError("");
-    const date = form.scheduledStart && DateTime.fromISO(form.scheduledStart, { zone: ZONE });
-    if (date && (!date.isValid || date.toFormat("yyyy-LL-dd'T'HH:mm") !== form.scheduledStart)) { setError("Choose a valid Cairo time. That time may fall within a daylight-saving change."); return; }
+    validateTiming(event.currentTarget);
+    if (scheduling && (!form.scheduledDate || form.scheduledTime === null || form.durationMinutes === null)) { setError("Choose a date, time and duration to schedule this task."); return; }
+    const local = showTiming && form.scheduledDate && form.scheduledTime ? `${form.scheduledDate}T${form.scheduledTime}` : null;
+    const date = local && DateTime.fromISO(local, { zone: ZONE });
+    if (date && (!date.isValid || date.toFormat("yyyy-LL-dd'T'HH:mm") !== local)) { setError("Choose a valid Cairo time. That time may fall within a daylight-saving change."); return; }
     if (date && date.minute % 15 !== 0) { setError("Choose a time in 15-minute increments: 00, 15, 30 or 45 minutes."); return; }
     submitting.current = true; setBusy(true);
     try {
-      const data = { ...form, title: form.title.trim(), description: form.description.trim(), category: form.category || null, dueDate: form.dueDate || null, durationMinutes: Number(form.durationMinutes), scheduledStart: date ? date.toUTC().toISO() : null };
+      const data = { ...form, completed: placement === "done", title: form.title.trim(), description: form.description.trim(), category: form.category || null, dueDate: form.dueDate || null,
+        durationMinutes: form.durationMinutes === null ? null : Number(form.durationMinutes), scheduledDate: showTiming ? form.scheduledDate || null : null, scheduledTime: showTiming ? form.scheduledTime : null };
       if (task?.id) await updatePlannerTask(task, data);
       else await createPlannerTask({ ...data, requestId });
-      onSaved(form.completed ? "done" : data.scheduledStart ? "todo" : "pending"); onClose();
+      onSaved(data.completed ? "done" : scheduling ? "todo" : "pending"); onClose();
     } catch (err) { setError(getApiErrorMessage(err, "Unable to save the task.")); }
     finally { submitting.current = false; setBusy(false); }
   };
@@ -83,27 +133,42 @@ export function PlannerTaskEditor({ task, categories, onClose, onSaved }) {
     catch (err) { setError(getApiErrorMessage(err, "Unable to delete the task.")); }
     finally { submitting.current = false; setBusy(false); }
   };
-  const locked = Boolean(task?.completed && form.completed);
-  return <PlannerDialog title={task?.id ? "Task details" : task?.suggestedStart ? "Schedule task" : "New task"} onClose={onClose} busy={busy}>
-    <form onSubmit={save} onInvalid={animateInvalidField} className="planner-form">
+  return <PlannerDialog title={task?.id ? "Task details" : task?.suggestedStart ? "Schedule task" : "New task"} subtitle={task?.createdAt ? `Created ${DateTime.fromISO(task.createdAt, { zone: ZONE }).toLocaleString(DateTime.DATE_MED)}` : undefined} onClose={onClose} busy={busy}>
+    <form onSubmit={save} onInvalid={event => { animateInvalidField(event); validateTiming(event.currentTarget); }} className="planner-form">
       {error && <p className="planner-error" role="alert">{error}</p>}
-      <label>Title<input name="title" value={form.title} onChange={set} maxLength={160} required autoFocus disabled={busy} /></label>
-      <label>Description<textarea name="description" value={form.description} onChange={set} maxLength={4000} rows={3} disabled={busy} /></label>
+      <label><span className="planner-required-label">Title <span aria-hidden="true">*</span></span><input name="title" value={form.title} onChange={set} onInvalid={event => { event.preventDefault(); event.currentTarget.focus(); }} maxLength={160} required autoFocus disabled={busy} /></label>
+      <label>Description<PlannerDescription name="description" value={form.description} onChange={set} maxLength={4000} rows={3} disabled={busy} /></label>
       <div className="planner-form-row">
-        <div className="planner-field"><label htmlFor="planner-due-date">Due date (optional)</label><DatePicker id="planner-due-date" name="dueDate" label="Due date" value={form.dueDate} onChange={set} disabled={busy} /></div>
+        <div className="planner-field"><label htmlFor="planner-due-date">Due date</label><DatePicker id="planner-due-date" name="dueDate" label="Due date" value={form.dueDate} onChange={set} disabled={busy} /></div>
         <label>Category<select name="category" value={form.category} onChange={set} disabled={busy}><option value="">Uncategorized</option>{categories.map(item => <option key={item._id} value={item._id}>{item.name}</option>)}</select></label>
       </div>
-      <div className="planner-form-row">
-        <label>Duration (minutes)<input name="durationMinutes" type="number" min={15} max={1440} step={15} value={form.durationMinutes} onChange={set} required disabled={busy || locked} /></label>
-        <div className="planner-field"><label htmlFor="planner-scheduled-start">Schedule (Cairo time)</label><DateTimeInput styledCalendar id="planner-scheduled-start" name="scheduledStart" value={form.scheduledStart} onChange={set} disabled={busy || locked} /></div>
+      <div className="planner-scheduling">
+        <fieldset className="planner-placement" disabled={busy}>
+          <legend>Task placement</legend>
+          <div className="planner-placement-options">
+            <label><input type="radio" name="placement" value="pending" checked={placement === "pending"} onChange={() => choosePlacement("pending")} /><span>Place in Pending</span></label>
+            <label><input type="radio" name="placement" value="scheduled" checked={scheduling} onChange={() => choosePlacement("scheduled")} /><span>Schedule task</span></label>
+            <label><input type="radio" name="placement" value="done" checked={placement === "done"} onChange={() => choosePlacement("done")} /><span>Mark as done</span></label>
+          </div>
+        </fieldset>
+        <div className={`planner-schedule-reveal${showTiming ? " is-expanded" : ""}`} inert={!showTiming} aria-hidden={!showTiming}>
+        <div className="planner-schedule-clip"><div className="planner-form-row planner-schedule-row">
+        <div className="date-time-input-12 date-time-input-inline">
+          <div className="planner-field"><label htmlFor="planner-scheduled-start">Date{scheduling && <span aria-hidden="true"> *</span>}</label><DatePicker hideRequiredMessage id="planner-scheduled-start" name="scheduledDate" label="Scheduled Start date" value={form.scheduledDate} onChange={set} required={scheduling} disabled={busy || !showTiming} /></div>
+          <div className="planner-field"><span className="planner-time-label">Time{scheduling && <span aria-hidden="true"> *</span>}</span><div className="planner-time-control" data-invalid={scheduling && submitted && form.scheduledTime === null}><EditableTimeInput allowNA minuteStep={15} value={form.scheduledTime} label="scheduled Start" disabled={busy || !showTiming} onChange={event => setForm(form => ({ ...form, scheduledTime: event.target.value }))} /></div></div>
+        </div>
+        <div className="planner-field"><label htmlFor="planner-duration" className="planner-time-label">Duration{scheduling && <span aria-hidden="true"> *</span>}</label><div className="editable-time-input planner-duration-input" data-invalid={scheduling && submitted && form.durationMinutes === null}>
+          <NumberWheel id="planner-duration" values={DURATIONS} value={form.durationMinutes} label="Duration" disabled={busy || !showTiming} wrap={false} padded={false} maxDigits={4}
+            onChange={value => setForm(form => ({ ...form, durationMinutes: value === null ? null : Math.max(15, Math.round(value / 15) * 15) }))} />
+          <span className="planner-duration-unit">min</span>
+        </div></div>
+        </div></div></div>
       </div>
-      <p className="planner-hint">Leave the scheduled time empty to keep this task in Pending. The due date is a separate deadline.</p>
-      <label className="planner-checkbox"><input type="checkbox" name="completed" checked={form.completed} onChange={set} disabled={busy} />Mark as done</label>
-      {task?.createdAt && <p className="planner-hint">Created {DateTime.fromISO(task.createdAt, { zone: ZONE }).toLocaleString(DateTime.DATE_MED)}</p>}
-      {deleting ? <div className="planner-delete-confirm"><p>Delete this task and its calendar block?</p><button type="button" className="planner-danger" disabled={busy} onClick={remove}>{busy ? "Deleting…" : "Confirm delete"}</button><button type="button" disabled={busy} onClick={() => setDeleting(false)}>Keep task</button></div> : <footer>
-        {task?.id && <button type="button" className="planner-danger" disabled={busy} onClick={() => setDeleting(true)}>Delete task</button>}
-        <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
-        <button type="submit" className="planner-primary" disabled={busy}>{busy ? "Saving…" : "Save task"}</button>
+      {deleting ? <div className="planner-delete-confirm"><p>Delete this task and its calendar block?</p><button type="button" className="planner-danger" disabled={busy} onClick={remove}>{busy ? "Deleting…" : "Confirm delete"}</button><button type="button" disabled={busy} onClick={() => setDeleting(false)}>Keep task</button></div> : <footer className="planner-task-footer">
+        <div className="planner-task-actions">
+          {task?.id && <button type="button" className="planner-danger" disabled={busy} onClick={() => setDeleting(true)}>Delete task</button>}
+          <button type="submit" className="planner-primary" disabled={busy}>{busy ? "Saving…" : "Save task"}</button>
+        </div>
       </footer>}
     </form>
   </PlannerDialog>;
