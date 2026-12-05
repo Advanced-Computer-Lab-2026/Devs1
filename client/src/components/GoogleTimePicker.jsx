@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from "react-dom";
 import { formatTime } from "../utils/timeFormat";
 import {
+  getCustomTimeCandidates,
   getEndTimeOptions,
   getWholeTimeOptions,
   parseFlexibleTimeInput,
@@ -13,7 +14,7 @@ export default function GoogleTimePicker({
   value = "",
   onChange,
   label,
-  placeholder = "Select time",
+  placeholder = "Select or type time",
   disabled = false,
   allowEmpty = false,
   emptyLabel = "No end time",
@@ -26,6 +27,7 @@ export default function GoogleTimePicker({
   const inputRef = useRef(null);
   const listboxRef = useRef(null);
   const navigatedRef = useRef(false);
+  const selectOnMouseUpRef = useRef(false);
 
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(null);
@@ -46,19 +48,52 @@ export default function GoogleTimePicker({
     if (draft === null) return baseOptions;
     const query = draft.trim().toLowerCase();
     if (!query) return baseOptions;
-    const parsed = parseFlexibleTimeInput(query);
+
+    const customCandidates = getCustomTimeCandidates(query, { referenceTime, sameDay });
+    const candidateValues = new Set(customCandidates.map((item) => item.value));
+    const compactQuery = query.replace(/\s+/g, "");
+
     const filtered = baseOptions.filter((option) => {
       if (!option.value) return false;
       const normalizedLabel = option.label.toLowerCase();
       return (
         normalizedLabel.includes(query) ||
-        normalizedLabel.replace(/\s+/g, "").includes(query.replace(/\s+/g, "")) ||
+        normalizedLabel.replace(/\s+/g, "").includes(compactQuery) ||
         option.value.includes(query) ||
-        (parsed && option.value === parsed)
+        candidateValues.has(option.value)
       );
     });
-    return filtered.length > 0 ? filtered : baseOptions;
-  }, [baseOptions, draft]);
+
+    const merged = [];
+    const seen = new Set();
+    for (const candidate of customCandidates) {
+      if (!seen.has(candidate.value)) {
+        seen.add(candidate.value);
+        const isPreset = baseOptions.some((opt) => opt.value === candidate.value);
+        merged.push({ ...candidate, isCustom: !isPreset });
+      }
+    }
+    for (const option of filtered) {
+      if (!seen.has(option.value)) {
+        seen.add(option.value);
+        merged.push(option);
+      }
+    }
+
+    if (merged.length > 0) return merged;
+
+    // If user is mid-typing like "4:2", keep options for hour "4:" visible instead of jumping to 12:00 AM
+    const hourPrefixMatch = /^(\d{1,2})[:.]/.exec(query);
+    if (hourPrefixMatch) {
+      const hourPrefix = `${Number(hourPrefixMatch[1])}:`;
+      const hourMatches = baseOptions.filter(
+        (option) => option.value && option.label.toLowerCase().startsWith(hourPrefix)
+      );
+      if (hourMatches.length > 0) return hourMatches;
+    }
+
+    return baseOptions;
+  }, [baseOptions, draft, referenceTime, sameDay]);
 
   const displayValue = draft !== null ? draft : value ? formatTime(value) : "";
 
@@ -70,7 +105,7 @@ export default function GoogleTimePicker({
     const spaceBelow = window.innerHeight - rect.bottom - 10;
     const spaceAbove = rect.top - 10;
     const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
-    const width = Math.max(rect.width, referenceTime ? 228 : 176);
+    const width = Math.max(rect.width, referenceTime ? 228 : 186);
     const clampedLeft = Math.max(
       8,
       Math.min(rect.left, window.innerWidth - width - 8)
@@ -147,6 +182,16 @@ export default function GoogleTimePicker({
     });
   };
 
+  const resolveTypedValue = (text) => {
+    const trimmed = text.trim();
+    if (!trimmed) return allowEmpty ? "" : null;
+    if (referenceTime && sameDay) {
+      const candidates = getCustomTimeCandidates(trimmed, { referenceTime, sameDay });
+      if (candidates.length > 0) return candidates[0].value;
+    }
+    return parseFlexibleTimeInput(trimmed);
+  };
+
   const commitOption = (nextValue) => {
     navigatedRef.current = false;
     setDraft(null);
@@ -156,15 +201,10 @@ export default function GoogleTimePicker({
 
   const commitTypedValue = () => {
     if (draft === null) return;
-    const trimmed = draft.trim();
+    const resolved = resolveTypedValue(draft);
     setDraft(null);
-    if (!trimmed) {
-      if (allowEmpty) onChange("");
-      return;
-    }
-    const parsed = parseFlexibleTimeInput(trimmed);
-    if (parsed) {
-      onChange(parsed);
+    if (resolved !== null) {
+      onChange(resolved);
     }
   };
 
@@ -205,13 +245,9 @@ export default function GoogleTimePicker({
           return;
         }
         if (draft !== null) {
-          const parsed = parseFlexibleTimeInput(draft);
-          if (parsed) {
-            commitOption(parsed);
-            return;
-          }
-          if (!draft.trim() && allowEmpty) {
-            commitOption("");
+          const resolved = resolveTypedValue(draft);
+          if (resolved !== null) {
+            commitOption(resolved);
             return;
           }
         }
@@ -275,8 +311,18 @@ export default function GoogleTimePicker({
         placeholder={placeholder}
         value={displayValue}
         disabled={disabled}
-        onFocus={() => {
+        onFocus={(event) => {
           if (!open) openMenu();
+          if (draft === null && event.target.value) {
+            selectOnMouseUpRef.current = true;
+            event.target.select();
+          }
+        }}
+        onMouseUp={(event) => {
+          if (selectOnMouseUpRef.current) {
+            event.preventDefault();
+            selectOnMouseUpRef.current = false;
+          }
         }}
         onClick={() => {
           if (!open) openMenu();
@@ -284,11 +330,13 @@ export default function GoogleTimePicker({
         onChange={(event) => {
           const text = event.target.value;
           navigatedRef.current = false;
+          selectOnMouseUpRef.current = false;
           setDraft(text);
           if (!open) setOpen(true);
           setActiveIndex(0);
         }}
         onBlur={() => {
+          selectOnMouseUpRef.current = false;
           commitTypedValue();
           setOpen(false);
         }}
@@ -353,7 +401,9 @@ export default function GoogleTimePicker({
                   aria-selected={isSelected}
                   className={`gcal-time-option${isSelected ? " is-selected" : ""}${
                     isActive ? " is-active" : ""
-                  }${!option.value ? " is-empty-option" : ""}`}
+                  }${!option.value ? " is-empty-option" : ""}${
+                    option.isCustom ? " is-custom-time" : ""
+                  }`}
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => {
                     navigatedRef.current = true;
@@ -363,6 +413,9 @@ export default function GoogleTimePicker({
                 >
                   <span className="gcal-time-option-label">{option.label}</span>
                   <span className="gcal-time-option-right">
+                    {option.isCustom && !option.duration && (
+                      <span className="gcal-time-option-duration">Custom</span>
+                    )}
                     {option.duration && (
                       <span className="gcal-time-option-duration">({option.duration})</span>
                     )}

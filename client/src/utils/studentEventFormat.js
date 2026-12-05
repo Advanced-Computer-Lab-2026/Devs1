@@ -51,15 +51,24 @@ export function formatDurationBadge(durationMinutes) {
   return `${hours} ${hours === 1 ? "hr" : "hrs"} ${mins} mins`;
 }
 
+const normalizePeriodToken = (raw) =>
+  String(raw || "")
+    .toLowerCase()
+    .replace(/\./g, "")
+    .trim();
+
 export function parseFlexibleTimeInput(raw) {
-  const text = String(raw || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const text = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
   if (!text) return null;
 
-  // Compact 3-4 digit numeric input without colon, e.g., "930am", "1430"
-  const compactMatch = /^(\d{3,4})\s*(a|am|p|pm)?$/.exec(text);
+  // Compact 3-4 digit numeric input without colon, e.g., "930am", "420pm", "1620"
+  const compactMatch = /^(\d{3,4})\s*(a\.?m\.?|p\.?m\.?|a|p)?$/.exec(text);
   if (compactMatch) {
     const digits = compactMatch[1];
-    const period = compactMatch[2] || "";
+    const period = normalizePeriodToken(compactMatch[2]);
     const hoursRaw = Number(digits.slice(0, digits.length - 2));
     const minutes = Number(digits.slice(-2));
     if (minutes > 59) return null;
@@ -73,12 +82,12 @@ export function parseFlexibleTimeInput(raw) {
     return minutesToTime(hoursRaw * 60 + minutes);
   }
 
-  // Standard 12h or 24h formats: "9", "9am", "9:15 am", "14:30", "2:30p"
-  const match = /^(\d{1,2})(?::(\d{2}))?\s*(a|am|p|pm)?$/.exec(text);
+  // Standard 12h or 24h formats: "9", "9am", "4:20 PM", "4:20 p.m.", "4.20 pm", "16:20", "2:30p"
+  const match = /^(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?|a|p)?$/.exec(text);
   if (!match) return null;
   const hoursRaw = Number(match[1]);
   const minutes = match[2] !== undefined ? Number(match[2]) : 0;
-  const period = match[3] || "";
+  const period = normalizePeriodToken(match[3]);
   if (minutes < 0 || minutes > 59) return null;
 
   if (period) {
@@ -90,6 +99,64 @@ export function parseFlexibleTimeInput(raw) {
 
   if (hoursRaw < 0 || hoursRaw > 23) return null;
   return minutesToTime(hoursRaw * 60 + minutes);
+}
+
+/**
+ * Returns one or two exact HH:mm candidate times for free-typed input (e.g. "4:20 PM" -> ["16:20"],
+ * "4:20" -> ["04:20", "16:20"], smartly ordered when referenceTime is given for end times).
+ */
+export function getCustomTimeCandidates(raw, { referenceTime = "", sameDay = true } = {}) {
+  const text = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+  if (!text) return [];
+
+  const parsed = parseFlexibleTimeInput(text);
+  if (!parsed) return [];
+
+  const startMinutes = sameDay ? timeToMinutes(referenceTime) : null;
+  const buildCandidate = (hhmm) => {
+    const mins = timeToMinutes(hhmm);
+    const duration =
+      startMinutes !== null && mins !== null && mins > startMinutes
+        ? formatDurationBadge(mins - startMinutes)
+        : "";
+    return {
+      value: hhmm,
+      label: formatTime(hhmm),
+      duration,
+    };
+  };
+
+  // Check if the user entered an ambiguous 1-12 hour without AM/PM and without leading zero (e.g. "4:20")
+  const explicitPeriod = /(a\.?m\.?|p\.?m\.?|a|p)$/.test(text);
+  const leadingZero = /^0\d/.test(text);
+  const [hStr, mStr] = parsed.split(":");
+  const hour = Number(hStr);
+  const minutes = Number(mStr);
+
+  let values;
+  if (!explicitPeriod && !leadingZero && hour >= 1 && hour <= 12) {
+    const amVal = minutesToTime((hour % 12) * 60 + minutes);
+    const pmVal = minutesToTime(((hour % 12) + 12) * 60 + minutes);
+    // For "12:20", put 12:20 PM first then 12:20 AM; otherwise AM then PM (or PM first if after startTime)
+    values = hour === 12 ? [pmVal, amVal] : [amVal, pmVal];
+  } else {
+    values = [parsed];
+  }
+
+  if (startMinutes !== null) {
+    const afterStart = values.filter((val) => {
+      const mins = timeToMinutes(val);
+      return mins !== null && mins > startMinutes;
+    });
+    if (afterStart.length > 0) {
+      values = afterStart;
+    }
+  }
+
+  return Array.from(new Set(values)).map(buildCandidate);
 }
 
 const WHOLE_TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
