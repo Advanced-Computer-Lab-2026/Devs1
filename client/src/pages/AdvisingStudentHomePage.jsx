@@ -1,5 +1,4 @@
-import { SkeletonLine } from "../components/ContentSkeleton";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getActiveAcademicTerm } from "../api/academicTermApi";
 import { getStudentSchedule } from "../api/scheduleApi";
@@ -70,6 +69,11 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
     return () => { active = false; };
   }, []);
 
+  const courseDetails = useMemo(
+    () => Object.fromEntries((schedule?.courses ?? []).map((course) => [course.courseId, course])),
+    [schedule?.courses]
+  );
+
   const names = user.fullName.trim().split(/\s+/);
 
   return (
@@ -80,42 +84,25 @@ export default function AdvisingStudentHomePage({ user, onLogout, loggingOut }) 
           <div className="student-home-header-section student-home-nav-notch">
             <AdvisingStudentNavigationRow />
             <div className="advising-student-home-header-details">
-            <div className="student-home-term">{termLabel(academicTerm)}</div>
-            <Link className="advising-home-full-schedule" to="/my/schedule">Full schedule <span aria-hidden="true">→</span></Link>
+              <div className="student-home-term">{termLabel(academicTerm)}</div>
+              <Link className="advising-home-full-schedule" to="/my/schedule">Full schedule <span aria-hidden="true">→</span></Link>
             </div>
           </div>
         </header>
 
         <div className="student-home-grid">
-          <section className="student-home-panel student-home-week" aria-label="Schedule">
-            {scheduleError && <p className="student-home-message" role="status">Unable to load your schedule.</p>}
-            {scheduleLoading && <span className="skeleton-status" role="status">Loading your schedule...</span>}
-            <StudentWeeklyTimetable
-              activities={schedule?.weeklyActivities ?? []}
-              daysOff={schedule?.scheduleId ? schedule.daysOff : undefined}
-              showEndTimes
-              loading={scheduleLoading}
-            />
-            <section className="standard-student-courses directory-scrollbar" aria-labelledby="advising-student-courses-heading" aria-busy={scheduleLoading}>
-              <h2 id="advising-student-courses-heading">Registered courses</h2>
-              {scheduleLoading || schedule?.courses?.length > 0 ? (
-                <ul className={`standard-student-course-list${scheduleLoading ? " is-loading" : ""}`}>
-                  {scheduleLoading ? Array.from({ length: 6 }, (_, index) => (
-                    <li key={index} aria-hidden="true">
-                      <strong><SkeletonLine width="56%" /></strong>
-                      <span><SkeletonLine width="84%" /></span>
-                      <small><SkeletonLine width="42%" /></small>
-                    </li>
-                  )) : schedule.courses.map((course) => (
-                    <li key={course.courseId}>
-                      <strong>{course.code}</strong>
-                      <span>{course.name}</span>
-                      <small>{course.creditHours} credits</small>
-                    </li>
-                  ))}
-                </ul>
-              ) : schedule && <p className="student-home-message">No registered courses for this schedule.</p>}
-            </section>
+          <section className="student-home-panel student-home-week" aria-label="Schedule and upcoming events">
+            <div className="student-home-calendar-zone">
+              {scheduleError && <p className="student-home-message" role="status">Unable to load your schedule.</p>}
+              {scheduleLoading && <span className="skeleton-status" role="status">Loading your schedule...</span>}
+              <StudentWeeklyTimetable
+                activities={schedule?.weeklyActivities ?? []}
+                daysOff={schedule?.scheduleId ? schedule.daysOff : undefined}
+                courseDetails={courseDetails}
+                showEndTimes
+                loading={scheduleLoading}
+              />
+            </div>
             <DashboardUpcomingEvents
               events={events}
               loading={eventsLoading}

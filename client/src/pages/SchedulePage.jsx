@@ -410,6 +410,9 @@ function ScheduleView() {
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
     : schedule.studentName;
+  const courseDetails = Object.fromEntries(
+    (schedule.courses || []).map((course) => [course.courseId, course])
+  );
 
   return (
     <ScheduleWorkspace
@@ -500,8 +503,14 @@ function ScheduleView() {
           {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
             <p className="student-home-message" role="status">{schedule.message || "No classes scheduled for this academic term."}</p>
           )}
-          <StudentWeeklyTimetable activities={schedule.weeklyActivities || []} daysOff={schedule.daysOff || []}
-            onActivityClick={handleActivityClick} showEndTimes scrollClassName="directory-scrollbar" />
+          <StudentWeeklyTimetable
+            activities={schedule.weeklyActivities || []}
+            daysOff={schedule.daysOff || []}
+            courseDetails={courseDetails}
+            onActivityClick={handleActivityClick}
+            showEndTimes
+            scrollClassName="directory-scrollbar"
+          />
           <CourseSummary courses={schedule.courses || []} registeredCreditHours={schedule.registeredCreditHours} onCourseClick={handleCourseClick} />
         </section>
       </div>

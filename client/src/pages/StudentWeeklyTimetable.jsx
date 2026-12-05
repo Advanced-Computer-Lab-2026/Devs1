@@ -5,22 +5,26 @@ import ActivityGroupLabels from "./ActivityGroupLabels";
 function TimetableActivity({ activity, onActivityClick, showDetails, courseDetails = {} }) {
   const clickable = Boolean(onActivityClick) && activity.type !== "MEETING";
   const Card = clickable ? "button" : "div";
+  const courseName = activity.courseName || courseDetails[activity.courseId]?.name;
   return (
     <Card className="student-home-class" title={[
-      activity.courseName || courseDetails[activity.courseId]?.name,
+      courseName,
       courseDetails[activity.courseId]?.creditHours != null
         ? `${courseDetails[activity.courseId].creditHours} credit hours` : null,
       statusLabel(activity.type),
       activity.frequency === "BIWEEKLY" ? "Biweekly" : null,
       activity.room,
     ].filter(Boolean).join(" · ")}
+      data-course-name={!showDetails && courseName ? courseName : undefined}
       data-activity-key={`${activity.courseId || activity.courseCode}:${activity.type}:${activity.frequency || ""}`}
       data-activity-slot={`${activity.dayName.toUpperCase()}:${activity.startTime}:${activity.endTime}`}
       type={clickable ? "button" : undefined}
       aria-label={clickable ? `View details for ${activity.courseCode}` : undefined}
       onClick={clickable ? (event) => onActivityClick(activity, event) : undefined}>
       <strong>{activity.courseCode}</strong>
-      {showDetails && <span className="student-home-course-name">{activity.courseName || courseDetails[activity.courseId]?.name}</span>}
+      {showDetails && courseName && (
+        <span className="student-home-course-name">{courseName}</span>
+      )}
       <small>{statusLabel(activity.type)}{activity.frequency === "BIWEEKLY" && " · Biweekly"}</small>
       {showDetails && <ActivityGroupLabels activity={activity} />}
       {activity.room && <small>{activity.room}</small>}
@@ -28,7 +32,16 @@ function TimetableActivity({ activity, onActivityClick, showDetails, courseDetai
   );
 }
 
-export default function StudentWeeklyTimetable({ activities, showEndTimes = false, daysOff = [], onActivityClick, showDetails = false, scrollClassName = "", courseDetails = {}, loading = false }) {
+export default function StudentWeeklyTimetable({
+  activities,
+  showEndTimes = false,
+  daysOff = [],
+  onActivityClick,
+  showDetails = false,
+  scrollClassName = "",
+  courseDetails = {},
+  loading = false,
+}) {
   const offDays = new Set(daysOff.map((day) => day.toUpperCase()));
   const cells = new Map();
   const otherActivities = [];
@@ -79,7 +92,13 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
                       <span className="skeleton-block" /><span className="skeleton-block" />
                     </div>}
                     {cells.get(`${day}-${slot}`)?.map((activity, index) => (
-                      <TimetableActivity key={index} activity={activity} onActivityClick={onActivityClick} showDetails={showDetails} courseDetails={courseDetails} />
+                      <TimetableActivity
+                        key={index}
+                        activity={activity}
+                        onActivityClick={onActivityClick}
+                        showDetails={showDetails}
+                        courseDetails={courseDetails}
+                      />
                     ))}
                     </div>
                   </td>
@@ -95,7 +114,14 @@ export default function StudentWeeklyTimetable({ activities, showEndTimes = fals
           <ul>
             {otherActivities.map((activity, index) => (
               <li key={index}>
-                {showDetails || onActivityClick ? <TimetableActivity activity={activity} onActivityClick={onActivityClick} showDetails={showDetails} courseDetails={courseDetails} /> : activity.courseCode}
+                {showDetails || onActivityClick ? (
+                  <TimetableActivity
+                    activity={activity}
+                    onActivityClick={onActivityClick}
+                    showDetails={showDetails}
+                    courseDetails={courseDetails}
+                  />
+                ) : activity.courseCode}
                 <span> · {activity.dayName} · {formatTime(activity.startTime)}–{formatTime(activity.endTime)}</span>
               </li>
             ))}

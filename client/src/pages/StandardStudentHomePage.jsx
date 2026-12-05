@@ -1,7 +1,7 @@
-import ContentSkeleton, { SkeletonCourseItems, SkeletonLine } from "../components/ContentSkeleton";
+import ContentSkeleton, { SkeletonLine } from "../components/ContentSkeleton";
 import ProfileLabel from "../components/ProfileLabel";
 import LogoutLabel from "../components/LogoutLabel";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/axios";
 import { getApiErrorMessage } from "../api/authApi";
@@ -84,6 +84,11 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
     return () => { active = false; };
   }, []);
 
+  const courseDetails = useMemo(
+    () => Object.fromEntries((schedule?.courses ?? []).map((course) => [course.courseId, course])),
+    [schedule?.courses]
+  );
+
   const names = user.fullName.trim().split(/\s+/);
   const initials = names.slice(0, 2).map((name) => name[0]).join("").toUpperCase();
 
@@ -99,55 +104,44 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
               </h1>
             </div>}
             <div className={showIsland ? "normal-student-header-details" : "standard-student-home-content"}>
-            {showIsland && <h2 className="standard-student-schedule-heading" id="standard-student-schedule-heading">Schedule</h2>}
-            {!schedule && !scheduleError && <ul className="standard-student-schedule-tags" aria-label="Loading schedule details">
-              {[60, 90, 80].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
-            </ul>}
-            {schedule && (
-              <ul className="standard-student-schedule-tags" aria-label="Schedule details">
-                <li>Credits: {schedule.registeredCreditHours}</li>
-                {schedule.scheduleId && <li>Status: {statusLabel(schedule.status.replaceAll("_", " "))}</li>}
-                {schedule.type && <li>Type: {statusLabel(schedule.type)}</li>}
-              </ul>
-            )}
+              {showIsland && <h2 className="standard-student-schedule-heading" id="standard-student-schedule-heading">Schedule</h2>}
+              {!schedule && !scheduleError && <ul className="standard-student-schedule-tags" aria-label="Loading schedule details">
+                {[60, 90, 80].map(width => <li key={width}><SkeletonLine width={`${width}px`} className="skeleton-tag" /></li>)}
+              </ul>}
+              {schedule && (
+                <ul className="standard-student-schedule-tags" aria-label="Schedule details">
+                  <li>Credits: {schedule.registeredCreditHours}</li>
+                  {schedule.scheduleId && <li>Status: {statusLabel(schedule.status.replaceAll("_", " "))}</li>}
+                  {schedule.type && <li>Type: {statusLabel(schedule.type)}</li>}
+                </ul>
+              )}
             </div>
           </header>
-          <div className={showIsland ? "normal-student-home-body" : "standard-student-home-content"}>
-          {!showIsland && <h2 className="standard-student-schedule-heading" id="standard-student-schedule-heading">Schedule</h2>}
-          {!schedule && (scheduleError ? <p className="student-home-message" role="alert">{scheduleError}</p> : <ContentSkeleton variant="timetable" label="Loading your schedule..." />)}
-          {schedule && !schedule.weeklyActivities.length && (
-            <p className="student-home-message">{schedule.message || "No classes are scheduled."}</p>
-          )}
-          {(schedule || scheduleError) && <StudentWeeklyTimetable
-            activities={schedule?.weeklyActivities ?? []}
-            daysOff={schedule?.scheduleId ? schedule.daysOff : undefined}
-            showEndTimes
-          />}
-          <section className="standard-student-courses" aria-labelledby="standard-student-courses-heading">
-            <h2 id="standard-student-courses-heading">Registered courses</h2>
-            {!schedule && !scheduleError ? <SkeletonCourseItems /> : schedule?.courses.length > 0 ? (
-              <ul className="standard-student-course-list">
-                {schedule.courses.map((course) => (
-                  <li key={course.courseId}>
-                    <strong>{course.code}</strong>
-                    <span>{course.name}</span>
-                    <small>{course.creditHours} credits</small>
-                  </li>
-                ))}
-              </ul>
-            ) : schedule && <p className="student-home-message">No registered courses for this schedule.</p>}
-          </section>
-          <DashboardUpcomingEvents
-            events={events}
-            loading={eventsLoading}
-            error={eventsError}
-            calendarStatus={calendarStatus}
-            courses={schedule?.courses ?? []}
-            onEventsChanged={loadUpcomingEvents}
-          />
-          <footer className="standard-student-schedule-summary">
-            <Link to="/my/schedule">View schedule <span aria-hidden="true">→</span></Link>
-          </footer>
+          <div className={`${showIsland ? "normal-student-home-body" : "standard-student-home-content"} student-home-organized-body`}>
+            {!showIsland && <h2 className="standard-student-schedule-heading" id="standard-student-schedule-heading">Schedule</h2>}
+            <div className="student-home-calendar-zone">
+              {!schedule && (scheduleError ? <p className="student-home-message" role="alert">{scheduleError}</p> : <ContentSkeleton variant="timetable" label="Loading your schedule..." />)}
+              {schedule && !schedule.weeklyActivities.length && (
+                <p className="student-home-message">{schedule.message || "No classes are scheduled."}</p>
+              )}
+              {(schedule || scheduleError) && <StudentWeeklyTimetable
+                activities={schedule?.weeklyActivities ?? []}
+                daysOff={schedule?.scheduleId ? schedule.daysOff : undefined}
+                courseDetails={courseDetails}
+                showEndTimes
+              />}
+            </div>
+            <DashboardUpcomingEvents
+              events={events}
+              loading={eventsLoading}
+              error={eventsError}
+              calendarStatus={calendarStatus}
+              courses={schedule?.courses ?? []}
+              onEventsChanged={loadUpcomingEvents}
+            />
+            <footer className="standard-student-schedule-summary">
+              <Link to="/my/schedule">View full schedule <span aria-hidden="true">→</span></Link>
+            </footer>
           </div>
         </section>
 

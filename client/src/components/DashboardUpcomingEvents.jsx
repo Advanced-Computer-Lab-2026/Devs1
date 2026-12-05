@@ -12,8 +12,10 @@ import {
 import StudentEventModal from "./StudentEventModal";
 import "./studentEvents.css";
 
+const categorySlug = (category) => String(category || "general").toLowerCase();
+
 const categoryClassName = (category) =>
-  `event-category-pill is-${String(category || "general").toLowerCase()}`;
+  `event-category-pill is-${categorySlug(category)}`;
 
 export default function DashboardUpcomingEvents({
   events = null,
@@ -28,7 +30,8 @@ export default function DashboardUpcomingEvents({
   const [editingEvent, setEditingEvent] = useState(null);
   const [retryingId, setRetryingId] = useState("");
 
-  const previewEvents = Array.isArray(events) ? events.slice(0, 3) : [];
+  const allUpcoming = Array.isArray(events) ? events : [];
+  const previewEvents = allUpcoming.slice(0, 4);
 
   const openCreate = () => {
     setEditingEvent(null);
@@ -63,15 +66,31 @@ export default function DashboardUpcomingEvents({
   };
 
   return (
-    <section className="dashboard-events-section" aria-labelledby={headingId}>
+    <section className="dashboard-events-section directory-scrollbar" aria-labelledby={headingId}>
       <div className="dashboard-events-header">
-        <h2 id={headingId}>Upcoming events</h2>
+        <div className="dashboard-events-heading-group">
+          <h2 id={headingId}>Upcoming events</h2>
+          {!loading && !error && (
+            <span className="dashboard-events-count" aria-label={`${allUpcoming.length} upcoming events`}>
+              {allUpcoming.length}
+            </span>
+          )}
+          {calendarStatus === "CONNECTED" ? (
+            <span className="dashboard-calendar-pill is-connected" title="Events automatically sync to Google Calendar">
+              Google Calendar connected
+            </span>
+          ) : (
+            <Link className="dashboard-calendar-pill is-disconnected" to="/my/events">
+              Connect Google Calendar
+            </Link>
+          )}
+        </div>
         <div className="dashboard-events-actions">
           <button type="button" className="event-add-button" onClick={openCreate}>
             + Add event
           </button>
           <Link className="event-view-all-link" to="/my/events">
-            All events <span aria-hidden="true">→</span>
+            All events
           </Link>
         </div>
       </div>
@@ -87,14 +106,16 @@ export default function DashboardUpcomingEvents({
         </p>
       )}
       {!loading && !error && previewEvents.length === 0 && (
-        <p className="dashboard-event-meta">
-          No upcoming events yet. Add quizzes, exams, or deadlines here.
-        </p>
+        <div className="dashboard-events-empty">
+          <p className="dashboard-event-meta">
+            No upcoming events yet. Add quizzes, exams, or deadlines and sync them with Google Calendar.
+          </p>
+        </div>
       )}
       {!loading && !error && previewEvents.length > 0 && (
         <ul className="dashboard-events-list">
           {previewEvents.map((eventItem) => (
-            <li key={eventItem.id} className="dashboard-event-card">
+            <li key={eventItem.id} className={`dashboard-event-card is-${categorySlug(eventItem.category)}`}>
               <div className="event-card-top">
                 <span className={categoryClassName(eventItem.category)}>
                   {CATEGORY_LABELS[eventItem.category] || eventItem.category}

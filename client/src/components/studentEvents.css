@@ -1,9 +1,146 @@
 /* Dashboard events widget, modal editor, Google-style time picker, and /my/events page */
 
+/* Organized home page split: Timetable primary zone + Events dock */
+.standard-student-dashboard .standard-student-week > .student-home-organized-body,
+.student-home-organized-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 0;
+}
+
+.student-home-calendar-zone {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.student-home-calendar-zone .student-home-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Refine home timetable slots: show full details (code, type, room) with ZERO inner scrollbar */
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody {
+  grid-auto-rows: minmax(max-content, 1fr);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody td {
+  padding: 4px;
+  justify-content: stretch;
+  overflow: visible;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-cell-cards {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin-inline: 0;
+  overflow: visible;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  flex: 1 0 auto;
+  padding: 5px 6px;
+  border-radius: 7px;
+  background: var(--ui-accent-soft);
+  color: var(--student-text);
+  line-height: 1.2;
+  overflow: visible;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class strong {
+  font-size: .78rem;
+  line-height: 1.2;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class small {
+  font-size: .7rem;
+  line-height: 1.2;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class + .student-home-class {
+  margin-top: 0;
+}
+
+/* Instant hover tooltip showing full course name on slot hover */
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class[data-course-name]::after {
+  content: attr(data-course-name);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  z-index: 25;
+  width: max-content;
+  max-width: 210px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #102b2e;
+  color: #f9fbfb;
+  font-size: .72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  box-shadow: 0 8px 20px rgb(16 43 46 / 26%);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class[data-course-name]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Flip tooltip below on first slot row so it never clips under the header row */
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody tr:first-child .student-home-class[data-course-name]::after {
+  bottom: auto;
+  top: calc(100% + 6px);
+  transform: translate(-50%, -4px);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody tr:first-child .student-home-class[data-course-name]:is(:hover, :focus-visible)::after {
+  transform: translate(-50%, 0);
+}
+
+/* Keep tooltip inside the right edge on the last weekday column */
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody td:last-child .student-home-class[data-course-name]::after {
+  left: auto;
+  right: 0;
+  transform: translate(0, 4px);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody td:last-child .student-home-class[data-course-name]:is(:hover, :focus-visible)::after {
+  transform: translate(0, 0);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody tr:first-child td:last-child .student-home-class[data-course-name]::after {
+  transform: translate(0, -4px);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody tr:first-child td:last-child .student-home-class[data-course-name]:is(:hover, :focus-visible)::after {
+  transform: translate(0, 0);
+}
+
 .dashboard-events-section {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--student-line, var(--ui-line));
+  flex: 0 0 auto;
+  margin-top: 14px;
+  padding: 13px 14px;
+  border: 1px solid var(--student-line, var(--ui-line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--student-surface, #eef3f3) 48%, var(--student-panel, #f9fbfb));
 }
 
 .dashboard-events-header {
@@ -15,9 +152,68 @@
   margin-bottom: 10px;
 }
 
+.dashboard-events-heading-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .dashboard-events-header h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
+  letter-spacing: -.02em;
+}
+
+.dashboard-events-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: var(--student-accent, var(--ui-accent));
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+.dashboard-calendar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dashboard-calendar-pill.is-connected {
+  background: #ecfdf3;
+  color: #18743b;
+}
+
+.dashboard-calendar-pill.is-connected::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #18743b;
+}
+
+.dashboard-calendar-pill.is-disconnected {
+  background: var(--ui-panel, #fff);
+  border: 1px solid var(--student-line, var(--ui-line));
+  color: var(--student-muted, var(--ui-muted));
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.dashboard-calendar-pill.is-disconnected:hover {
+  border-color: var(--student-accent, #087f8c);
+  color: var(--student-accent, #087f8c);
 }
 
 .dashboard-events-actions {
@@ -30,40 +226,103 @@
 .event-add-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   min-height: 32px;
-  padding: 5px 12px;
+  padding: 5px 13px;
+  box-sizing: border-box;
   border: 1px solid #087f8c;
   border-radius: 999px;
   background: #087f8c;
   color: #fff;
   font: inherit;
-  font-size: .78rem;
+  font-size: .76rem;
   font-weight: 700;
+  line-height: 1.2;
   cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease;
+  box-shadow: 0 2px 6px rgb(8 127 140 / 22%);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 .event-add-button:hover:not(:disabled) {
   background: #066773;
   border-color: #066773;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgb(6 103 115 / 26%);
+}
+
+.event-add-button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 5px rgb(6 103 115 / 20%);
+}
+
+.event-add-button:focus-visible {
+  outline: 2px solid var(--student-accent, #087f8c);
+  outline-offset: 2px;
 }
 
 .event-view-all-link {
-  color: var(--student-accent, var(--ui-accent));
-  font-size: .82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 14px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--student-accent, #087f8c) 38%, var(--student-line, #cbd5e1));
+  border-radius: 999px;
+  background: var(--ui-panel-raised, #fff);
+  color: var(--student-accent, #087f8c);
+  font: inherit;
+  font-size: .76rem;
   font-weight: 700;
+  line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(16 43 46 / 7%);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 .event-view-all-link:hover {
-  text-decoration: underline;
+  border-color: var(--student-accent, #087f8c);
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: #066773;
+  text-decoration: none;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgb(16 43 46 / 11%);
+}
+
+.event-view-all-link:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 3px rgb(16 43 46 / 8%);
+}
+
+.event-view-all-link:focus-visible {
+  outline: 2px solid var(--student-accent, #087f8c);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-add-button,
+  .event-view-all-link {
+    transition: none;
+  }
+
+  .event-add-button:hover:not(:disabled),
+  .event-view-all-link:hover {
+    transform: none;
+  }
+}
+
+.dashboard-events-empty {
+  padding: 10px 12px;
+  border: 1px dashed var(--student-line, var(--ui-line));
+  border-radius: 12px;
+  background: var(--ui-panel-raised, #fff);
 }
 
 .dashboard-events-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -73,13 +332,24 @@
 .dashboard-event-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 11px 12px;
+  gap: 5px;
+  padding: 10px 12px;
   border: 1px solid var(--student-line, var(--ui-line));
+  border-left: 3px solid var(--student-accent, #087f8c);
   border-radius: 12px;
   background: var(--ui-panel-raised, #fff);
   min-width: 0;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
+
+.dashboard-event-card:hover {
+  box-shadow: 0 4px 12px rgb(16 43 46 / 8%);
+}
+
+.dashboard-event-card.is-exam { border-left-color: #c81e1e; }
+.dashboard-event-card.is-quiz { border-left-color: #d97706; }
+.dashboard-event-card.is-deadline { border-left-color: #c2410c; }
+.dashboard-event-card.is-assignment { border-left-color: #0284c7; }
 
 .event-card-top {
   display: flex;
@@ -92,9 +362,9 @@
 .event-category-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: .7rem;
+  font-size: .68rem;
   font-weight: 700;
   background: var(--ui-accent-soft, #e7f4f5);
   color: var(--ui-accent, #087f8c);
@@ -121,9 +391,9 @@
 }
 
 .event-sync-pill {
-  font-size: .68rem;
+  font-size: .66rem;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: #ecfdf3;
   color: #18743b;
@@ -141,15 +411,17 @@
 
 .dashboard-event-title {
   margin: 0;
-  font-size: .9rem;
+  font-size: .86rem;
   font-weight: 700;
+  line-height: 1.25;
   color: var(--ui-text);
   overflow-wrap: anywhere;
 }
 
 .dashboard-event-meta {
   margin: 0;
-  font-size: .78rem;
+  font-size: .76rem;
+  line-height: 1.35;
   color: var(--ui-muted);
   overflow-wrap: anywhere;
 }
@@ -158,7 +430,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   margin-top: auto;
   padding-top: 4px;
 }
@@ -169,7 +441,7 @@
   background: transparent;
   color: var(--ui-accent, #087f8c);
   font: inherit;
-  font-size: .75rem;
+  font-size: .74rem;
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
@@ -188,19 +460,26 @@
   color: #b42318;
 }
 
-/* Advising home dashboard compact spacing */
+/* Home dashboards balanced split: Timetable gets primary height, Events dock stays crisp */
 .advising-student-dashboard .student-home-week {
   overflow: auto;
+  gap: 12px;
 }
 
-.advising-student-dashboard .student-home-table-scroll {
-  min-height: 120px;
+.advising-student-dashboard .student-home-calendar-zone .student-home-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .advising-student-dashboard .dashboard-events-section {
-  margin-top: 12px;
-  padding-top: 12px;
-  flex: none;
+  margin-top: 0;
+  max-height: clamp(148px, 24dvh, 220px);
+  overflow: auto;
+}
+
+.standard-student-dashboard .dashboard-events-section {
+  max-height: clamp(150px, 24dvh, 225px);
+  overflow: auto;
 }
 
 /* Student Event Modal */
@@ -656,5 +935,26 @@
   .student-event-form-grid,
   .gcal-schedule-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody td {
+    padding: 2px;
+  }
+
+  :is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class {
+    padding: 3px;
+  }
+
+  :is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class strong {
+    font-size: .64rem;
+  }
+
+  :is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class small {
+    font-size: .58rem;
+  }
+
+  .dashboard-events-section {
+    padding: 10px;
+    max-height: none;
   }
 }
