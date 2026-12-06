@@ -33,6 +33,7 @@ const apiRoutes = [
   ["/api/notifications", notificationRoutes],
   ["/api/bachelor-projects", bachelorProjectRoutes],
   ["/api/bachelor-offerings", bachelorOfferingRoutes],
+  ["/api/demand-oracle", require("./demandOracleRoutes")],
 ];
 
 const mountApiRoutes = (app) => {

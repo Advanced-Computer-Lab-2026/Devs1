@@ -1,0 +1,378 @@
+// Demand Oracle, step 1 (next-term forecast). Real API and service tests against a
+// disposable in-memory MongoDB; never uses Atlas or the evaluation database.
+//
+// Hand-computed fixture (all fixture students are DMET; the shared seed's CS students
+// take none of these courses). Current term: Winter 2026/2027. Target: Spring 2026/2027.
+//
+//   DMET 301 (sem 3, Winter)               prerequisite of DMET 401
+//   DMET 401 (sem 4, Spring, prereq 301)   DMET 402 (sem 4, Spring)
+//   DMET 601 (sem 6, Spring)               DMET 403 (sem 4, Winter only)
+//   ELEC 401 (elective, sem 4, Spring)
+//
+// First-attempt pass rate of DMET 301 (REGULAR attempts before Winter 2026/2027):
+//   8 alumni (7 passed, 1 failed) + S1 passed + S4 failed = 8 / 10 = 0.8 (10 attempts, so
+//   the course's own rate is used). Overall, all courses: 8 / 11 (S4 also failed DMET 402).
+//
+// Active students, all in semester 3 now, so semester 4 in the target term:
+//   S1 advising: passed 301                -> 401 p=1, 402 p=1, elective pool
+//   S2 normal:   taking 301 now            -> 401 p=0.8, 402 p=1, elective pool
+//   S3 normal:   taking 301 now            -> 401 p=0.8, 402 p=1, elective pool
+//   S4 advising: failed 301 and 402, accepted plan puts 601 in Spring 2026/2027
+//                -> 402 retake p=1, 601 graduation-plan p=1, no 401 (prerequisite failed),
+//                   not in the elective pool (the plan names the courses)
+//
+//   DMET 401: p = [1, 0.8, 0.8]  E = 2.6, Var = 0.16 + 0.16 = 0.32
+//             P(1) = 0.04, P(2) = 0.32, P(3) = 0.64 -> 5th pct 2, 95th pct 3, p75 3, p90 3
+//   DMET 402: 4 certain (moving-up 3, retake 1; NORMAL 2, ADVISING 2)
+//   DMET 601: 1 certain (graduation-plan)
+//   DMET 403, DMET 301: not offered in Spring -> no row
+//   Elective pool, semester 4: S1, S2, S3 -> 6 seats; ELEC 401 offers 30 lecture seats
+//
+// Records dated in Spring 2026/2027 (the target) must change nothing.
+const assert = require("node:assert/strict");
+const request = require("supertest");
+const { startDb, stopDb, seed, buildApp, bearer } = require("./helpers/bachelorStudentDetailsFixtures");
+const AcademicTerm = require("../../src/models/AcademicTerm");
+const AcademicRecord = require("../../src/models/AcademicRecord");
+const Advisor = require("../../src/models/Advisor");
+const Course = require("../../src/models/Course");
+const CourseOffering = require("../../src/models/CourseOffering");
+const GraduationPlan = require("../../src/models/GraduationPlan");
+const MandatoryCourseRemovalRequest = require("../../src/models/MandatoryCourseRemovalRequest");
+const Student = require("../../src/models/Student");
+const User = require("../../src/models/User");
+const { loadForecastDataset } = require("../../src/services/demandOracle/dataset");
+const {
+  forecastDemand, poissonBinomialPmf, quantile, summarizeDemand, projectedSemester,
+} = require("../../src/services/demandOracle/forecast");
+const { getAcademicHistory } = require("../../src/services/academicHistoryService");
+
+const DAY = 24 * 60 * 60 * 1000;
+let passed = 0;
+const check = async (label, run) => { await run(); console.log(`PASS ${label}`); passed += 1; };
+const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-9, `${label}: ${actual} != ${expected}`);
+// JSON turns ObjectIds into hex strings, which the forecast treats the same way.
+const clone = (value) => JSON.parse(JSON.stringify(value));
+
+const termAt = (academicYear, season, startOffsetDays) => {
+  const s = Date.now() + startOffsetDays * DAY;
+  const at = (days) => new Date(s + days * DAY);
+  return AcademicTerm.create({
+    academicYear, season,
+    termStartDate: at(0), termEndDate: at(120), teachingStartDate: at(10), teachingEndDate: at(110),
+    registrationStartDate: at(-30), registrationEndDate: at(-1), advisingStartDate: at(-10),
+    advisingDeadline: at(40), wholeScheduleSwapDeadline: at(50),
+  });
+};
+
+const seedOracle = async () => {
+  const fixture = await seed(); // current term: Winter 2026/2027, started 30 days ago
+  const current = fixture.term;
+  const pastWinter = await termAt("2025/2026", "WINTER", -400);
+  const pastSpring = await termAt("2025/2026", "SPRING", -250);
+  const target = await termAt("2026/2027", "SPRING", 100);
+  await termAt("2026/2027", "SUMMER", 230); // later than the target: never chosen as "next"
+
+  const course = (code, semester, seasons, extra = {}) => Course.create({
+    code, name: `Course ${code}`, courseType: "CORE", majors: ["DMET"], recommendedSemester: semester,
+    offeringSeasons: seasons, lectureHours: 2, tutorialHours: 0, labHours: 0, creditHours: 2, ...extra,
+  });
+  const p1 = await course("DMET 301", 3, ["WINTER"]);
+  const c1 = await course("DMET 401", 4, ["SPRING"], { prerequisites: [p1._id], tutorialHours: 2, creditHours: 4 });
+  const c2 = await course("DMET 402", 4, ["SPRING"]);
+  const c3 = await course("DMET 601", 6, ["SPRING"]);
+  const c4 = await course("DMET 403", 4, ["WINTER"]);
+  const e1 = await course("ELEC 401", 4, ["SPRING"], { courseType: "ELECTIVE" });
+
+  let n = 0;
+  const student = async (studentType, enrollmentStatus = "ACTIVE") => {
+    n += 1;
+    const user = await User.create({
+      username: `oracle${n}`, fullName: `Oracle Student ${n}`, email: `oracle${n}@student.guc.edu.eg`,
+      passwordHash: "not-used", role: "STUDENT", accountStatus: "ACTIVE",
+    });
+    return Student.create({
+      user: user._id, studentId: `70-${String(n).padStart(5, "0")}`, studentType, major: "DMET", gpa: 2,
+      currentSemester: 3, academicStanding: "GOOD_ACADEMIC_STANDING", enrollmentStatus, studyGroup: "1",
+    });
+  };
+  const record = (s, c, term, status, extra = {}) => AcademicRecord.create({
+    student: s._id, course: c._id, academicTerm: term._id, status, creditHours: c.creditHours,
+    attemptType: "REGULAR", grade: status === "COMPLETED" ? "B" : status === "FAILED" ? "F" : undefined, ...extra,
+  });
+
+  for (let i = 0; i < 8; i += 1) {
+    const alumnus = await student("NORMAL", "INACTIVE");
+    await record(alumnus, p1, pastWinter, i < 7 ? "COMPLETED" : "FAILED");
+  }
+  const s1 = await student("ADVISING");
+  const s2 = await student("NORMAL");
+  const s3 = await student("NORMAL");
+  const s4 = await student("ADVISING");
+  await record(s1, p1, pastWinter, "COMPLETED");
+  await record(s2, p1, current, "CURRENT");
+  await record(s3, p1, current, "CURRENT");
+  await record(s4, p1, pastWinter, "FAILED");
+  await record(s4, c2, pastSpring, "FAILED");
+  // Leakage guards: results dated in the target term must be ignored.
+  await record(s1, c2, target, "COMPLETED");
+  await record(s4, c3, target, "COMPLETED");
+
+  const advisor = await Advisor.findOne();
+  await GraduationPlan.create({
+    student: s4._id, createdByAdvisor: advisor._id, status: "ACCEPTED",
+    terms: [{ academicTerm: target._id, totalCreditHours: 2, courses: [{ course: c3._id, academicTerm: target._id, creditHours: 2 }] }],
+  });
+
+  const group = (type, groupNumber, maximumCapacity, extra = {}) => ({
+    type, major: "DMET", groupNumber, day: "MONDAY", startTime: "08:15", endTime: "09:45",
+    room: "H1", maximumCapacity, assignedStudentCount: 0, ...extra,
+  });
+  await CourseOffering.create({
+    course: c1._id, academicTerm: target._id, publicationStatus: "DRAFT",
+    groups: [group("LECTURE", 1, 25), group("LECTURE", 2, 25, { day: "TUESDAY" }), group("TUTORIAL", 1, 25, { lectureGroupNumber: 1, startTime: "10:00", endTime: "11:30", room: "c2.101" })],
+  });
+  await CourseOffering.create({ course: e1._id, academicTerm: target._id, publicationStatus: "DRAFT", groups: [group("LECTURE", 1, 30)] });
+
+  return { fixture, terms: { current, pastWinter, pastSpring, target }, courses: { p1, c1, c2, c3, c4, e1 }, students: { s1, s2, s3, s4 } };
+};
+
+const row = (forecast, code) => forecast.courses.find((course) => course.code === code);
+
+(async () => {
+  await startDb();
+  try {
+    // ---- Pure mathematics ----
+    await check("Poisson-binomial pmf sums to 1 and matches the mean and variance formulas", () => {
+      const ps = [0.1, 0.35, 0.5, 0.72, 0.9, 1, 0.05, 0.64];
+      const pmf = poissonBinomialPmf(ps);
+      near(pmf.reduce((s, x) => s + x, 0), 1, "sum");
+      const mean = pmf.reduce((s, x, k) => s + k * x, 0);
+      const variance = pmf.reduce((s, x, k) => s + (k - mean) ** 2 * x, 0);
+      near(mean, ps.reduce((s, p) => s + p, 0), "mean");
+      near(variance, ps.reduce((s, p) => s + p * (1 - p), 0), "variance");
+      const summary = summarizeDemand(ps);
+      assert.ok(summary.low <= summary.expected && summary.expected <= summary.high);
+      assert.ok(summary.low >= 0 && summary.high <= ps.length);
+      assert.ok(summary.low <= summary.p75 && summary.p75 <= summary.p90 && summary.p90 <= summary.high);
+    });
+
+    await check("all certain students collapse the range to one number; no students gives zero", () => {
+      assert.deepEqual(summarizeDemand([1, 1, 1, 1]), { expected: 4, variance: 0, low: 4, high: 4, p75: 4, p90: 4, students: 4, certain: 4 });
+      assert.deepEqual(summarizeDemand([]), { expected: 0, variance: 0, low: 0, high: 0, p75: 0, p90: 0, students: 0, certain: 0 });
+    });
+
+    await check("hand-computed distribution for p = [1, 0.8, 0.8]", () => {
+      const pmf = poissonBinomialPmf([1, 0.8, 0.8]);
+      [0, 0.04, 0.32, 0.64].forEach((p, k) => near(pmf[k], p, `P(${k})`));
+      assert.equal(quantile(pmf, 0.05), 2);
+      assert.equal(quantile(pmf, 0.95), 3);
+    });
+
+    await check("projected semester: +1 into Winter or Spring, unchanged into Summer", () => {
+      const w = { _id: "w", season: "WINTER" };
+      assert.equal(projectedSemester(3, w, { _id: "s", season: "SPRING" }), 4);
+      assert.equal(projectedSemester(3, w, { _id: "u", season: "SUMMER" }), 3);
+    });
+
+    // ---- Service against the database ----
+    const data = await seedOracle();
+    const dataset = await loadForecastDataset();
+    const base = forecastDemand(dataset);
+
+    await check("current and target terms are Winter 2026/2027 and Spring 2026/2027", () => {
+      assert.deepEqual([base.currentTerm.season, base.currentTerm.academicYear], ["WINTER", "2026/2027"]);
+      assert.deepEqual([base.targetTerm.season, base.targetTerm.academicYear], ["SPRING", "2026/2027"]);
+      assert.equal(base.method, "demand-oracle/forecast-1");
+    });
+
+    await check("population counts active students only, split by type", () => {
+      // 4 oracle students + 3 active students from the shared seed; 8 inactive alumni excluded.
+      assert.deepEqual(base.population, { students: 7, NORMAL: 3, ADVISING: 4 });
+      // Overall rate covers all courses: DMET 301 (8 of 10) plus S4's failed DMET 402 = 8 of 11.
+      assert.deepEqual(base.passRates, { overall: 0.73, overallAttempts: 11, minimumAttemptsForCourseRate: 5 });
+    });
+
+    await check("DMET 401 matches the hand-computed forecast and range", () => {
+      const c = row(base, "DMET 401");
+      assert.deepEqual(c.demand, { expected: 2.6, variance: 0.32, low: 2, high: 3, p75: 3, p90: 3, students: 3, certain: 1 });
+      assert.deepEqual(c.breakdown.byReason, { "graduation-plan": 0, retake: 0, "moving-up": 3 });
+      assert.deepEqual(c.breakdown.byStudentType, { NORMAL: 2, ADVISING: 1 });
+      const s2 = c.students.find((s) => s.studentId === data.students.s2.studentId);
+      assert.equal(s2.probability, 0.8);
+      assert.deepEqual(s2.uncertainPrerequisites, [{ code: "DMET 301", passRate: 0.8, attempts: 10, source: "course" }]);
+      assert.deepEqual(c.components, ["LECTURE", "TUTORIAL"]);
+      assert.equal(c.offered, true);
+      assert.deepEqual(c.publicationStatuses, ["DRAFT"]);
+      assert.deepEqual(c.seats, { LECTURE: { groups: 2, capacity: 50 }, TUTORIAL: { groups: 1, capacity: 25 } });
+    });
+
+    await check("DMET 402: three moving up plus one retake, certain", () => {
+      const c = row(base, "DMET 402");
+      assert.equal(c.demand.expected, 4);
+      assert.equal(c.demand.low, 4);
+      assert.deepEqual(c.breakdown.byReason, { "graduation-plan": 0, retake: 1, "moving-up": 3 });
+      assert.deepEqual(c.breakdown.byStudentType, { NORMAL: 2, ADVISING: 2 });
+      assert.equal(c.offered, false);
+      assert.equal(c.seats, null);
+    });
+
+    await check("DMET 601 comes only from the accepted graduation plan", () => {
+      const c = row(base, "DMET 601");
+      assert.deepEqual(c.breakdown.byReason, { "graduation-plan": 1, retake: 0, "moving-up": 0 });
+      assert.equal(c.students[0].studentId, data.students.s4.studentId);
+    });
+
+    await check("courses not offered in the target season, and unneeded electives, have no row", () => {
+      assert.equal(row(base, "DMET 403"), undefined);
+      assert.equal(row(base, "DMET 301"), undefined);
+      assert.equal(row(base, "ELEC 401"), undefined);
+    });
+
+    await check("elective pool: two seats per student entering semester 4, plan holders excluded", () => {
+      assert.equal(base.electives.length, 1);
+      const pool = base.electives[0];
+      assert.equal(pool.semester, 4);
+      assert.equal(pool.students, 3);
+      assert.equal(pool.seatsNeeded, 6);
+      assert.deepEqual(pool.offeredCourses, ["ELEC 401"]);
+      assert.equal(pool.lectureSeatsOffered, 30);
+      assert.ok(!pool.studentList.some((s) => s.studentId === data.students.s4.studentId));
+    });
+
+    await check("every course's reasons add up to its counted students, each student once", () => {
+      for (const c of base.courses) {
+        const total = Object.values(c.breakdown.byReason).reduce((s, x) => s + x, 0);
+        assert.equal(total, c.demand.students, c.code);
+        assert.equal(c.breakdown.byStudentType.NORMAL + c.breakdown.byStudentType.ADVISING, total, c.code);
+        assert.equal(new Set(c.students.map((s) => s.studentId)).size, c.students.length, c.code);
+      }
+    });
+
+    // ---- Invariants ----
+    const termOf = (term) => ({ _id: term._id, academicYear: term.academicYear, season: term.season });
+    const expectedByCode = (forecast) => Object.fromEntries(forecast.courses.map((c) => [c.code, c.demand.expected]));
+
+    await check("no leakage: removing every target-term record changes nothing", () => {
+      const withoutTarget = { ...clone(dataset), records: dataset.records.filter((r) => String(r.academicTerm._id) !== String(data.terms.target._id)) };
+      assert.ok(withoutTarget.records.length < dataset.records.length);
+      assert.deepEqual(forecastDemand(withoutTarget), base);
+    });
+
+    await check("adding a FAILED record never lowers any course's demand", () => {
+      const more = clone(dataset);
+      more.records.push({ student: data.students.s1._id, course: data.courses.c2._id, academicTerm: termOf(data.terms.pastSpring), status: "FAILED", grade: "F", creditHours: 2, attemptType: "REGULAR" });
+      const before = expectedByCode(base);
+      const after = expectedByCode(forecastDemand(more));
+      for (const [code, value] of Object.entries(before)) assert.ok((after[code] ?? 0) >= value, code);
+    });
+
+    await check("marking a course COMPLETED never raises its demand", () => {
+      const more = clone(dataset);
+      more.records.push({ student: data.students.s2._id, course: data.courses.c2._id, academicTerm: termOf(data.terms.pastSpring), status: "COMPLETED", grade: "B", creditHours: 2, attemptType: "REGULAR" });
+      assert.equal(row(forecastDemand(more), "DMET 402").demand.expected, 3);
+    });
+
+    await check("an elective a binding plan puts in the target term is counted for that course", () => {
+      const planned = clone(dataset);
+      planned.plans[0].terms[0].courses.push({ course: data.courses.e1._id, academicTerm: data.terms.target._id });
+      const c = row(forecastDemand(planned), "ELEC 401");
+      assert.deepEqual(c.breakdown.byReason, { "graduation-plan": 1, retake: 0, "moving-up": 0 });
+      assert.equal(c.students[0].studentId, data.students.s4.studentId);
+    });
+
+    await check("between terms, the current term follows the app-wide rule (the upcoming term)", async () => {
+      // 10 days before Winter 2026/2027 starts: nothing is in session. Like the rest of the
+      // site, the upcoming Winter is current (its CURRENT records live there); Spring is next.
+      const gap = new Date(data.terms.current.termStartDate.getTime() - 10 * DAY);
+      const between = await loadForecastDataset({ referenceDate: gap });
+      assert.deepEqual([between.currentTerm.season, between.currentTerm.academicYear], ["WINTER", "2026/2027"]);
+      assert.deepEqual([between.targetTerm.season, between.targetTerm.academicYear], ["SPRING", "2026/2027"]);
+    });
+
+    await check("an approved mandatory-course removal drops the retake", () => {
+      const more = { ...clone(dataset), approvedRemovals: [{ student: data.students.s4._id, course: data.courses.c2._id }] };
+      assert.deepEqual(row(forecastDemand(more), "DMET 402").breakdown.byReason, { "graduation-plan": 0, retake: 0, "moving-up": 3 });
+    });
+
+    await check("draft plans and exit-exam courses do not create demand", () => {
+      const draft = clone(dataset);
+      draft.plans[0].status = "DRAFT";
+      assert.equal(row(forecastDemand(draft), "DMET 601"), undefined);
+      const exam = clone(dataset);
+      exam.plans[0].terms[0].courses[0].viaExitExam = true;
+      assert.equal(row(forecastDemand(exam), "DMET 601"), undefined);
+    });
+
+    await check("a plan placing a course in another term removes it from the target", () => {
+      const moved = clone(dataset);
+      moved.plans.push({ student: data.students.s1._id, status: "SUBMITTED", terms: [{ academicTerm: data.terms.current._id, courses: [{ course: data.courses.c2._id, academicTerm: data.terms.current._id }] }] });
+      const forecast = forecastDemand(moved);
+      assert.equal(row(forecast, "DMET 402").demand.expected, 3);
+      assert.equal(forecast.electives[0].students, 2);
+    });
+
+    await check("same inputs give the same output", () => {
+      assert.deepEqual(forecastDemand(clone(dataset)), base);
+    });
+
+    // ---- Regression: academic history uses the same remaining-course helper ----
+    await check("academic history remaining courses are unchanged by the shared helper", async () => {
+      const history = await getAcademicHistory({ role: "COORDINATOR" }, data.students.s4.studentId);
+      assert.deepEqual(history.remainingCourses.map((c) => [c.code, c.status, c.prerequisitesMet]), [
+        ["DMET 301", "FAILED", true],
+        ["DMET 401", "NOT_TAKEN", false],
+        ["DMET 402", "FAILED", true],
+        ["DMET 403", "NOT_TAKEN", true],
+        // DMET 601 has a COMPLETED record (dated in the target term): history shows all records.
+      ]);
+      assert.equal(history.totals.remainingCourses, 4);
+    });
+
+    // ---- API: route -> auth -> role -> Joi -> service ----
+    const app = buildApp();
+    const { admin, coordinator, advisor, student1 } = data.fixture.viewers;
+    const get = (url, viewer) => {
+      const call = request(app).get(url);
+      return viewer ? call.set("Authorization", bearer(viewer)) : call;
+    };
+
+    await check("Administrator gets the forecast (200), and nothing is written", async () => {
+      const models = [AcademicRecord, AcademicTerm, Course, CourseOffering, GraduationPlan, MandatoryCourseRemovalRequest, Student, User];
+      const countsBefore = await Promise.all(models.map((m) => m.countDocuments()));
+      const response = await get("/api/demand-oracle/forecast", admin);
+      assert.equal(response.status, 200);
+      assert.equal(response.body.targetTerm.season, "SPRING");
+      assert.equal(response.body.courses.find((c) => c.code === "DMET 401").demand.expected, 2.6);
+      assert.ok(response.body.generatedAt);
+      assert.deepEqual(await Promise.all(models.map((m) => m.countDocuments())), countsBefore);
+    });
+
+    await check("other roles get 403, no token gets 401", async () => {
+      for (const viewer of [coordinator, advisor, student1]) {
+        assert.equal((await get("/api/demand-oracle/forecast", viewer)).status, 403, viewer.role);
+      }
+      assert.equal((await get("/api/demand-oracle/forecast")).status, 401);
+    });
+
+    await check("unknown query parameters are rejected with 400", async () => {
+      const response = await get("/api/demand-oracle/forecast?term=abc", admin);
+      assert.equal(response.status, 400);
+      assert.equal(response.body.errors[0].field, "term");
+    });
+
+    await check("404 when no term after the current one exists", async () => {
+      await AcademicTerm.deleteMany({ termStartDate: { $gt: data.terms.current.termStartDate } });
+      const response = await get("/api/demand-oracle/forecast", admin);
+      assert.equal(response.status, 404);
+      assert.match(response.body.message, /No academic term after Winter 2026\/2027/);
+    });
+
+    console.log(`\n${passed} checks passed.`);
+  } finally {
+    await stopDb();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

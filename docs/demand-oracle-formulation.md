@@ -1,0 +1,93 @@
+# Demand Oracle: forecast formulation (step 1)
+
+Sprint 3 extra feature. Decisions are recorded in
+`.claude/skills/demand-oracle-engineer/SKILL.md` ("Decisions recorded", 6 December 2026).
+This note defines exactly what step 1 computes, before any code was written.
+
+## Terms
+
+- **Current term** *t₀*: the term returned by `getCurrentActiveAcademicTerm()` (the term in
+  session today, otherwise the nearest upcoming one), the same rule the rest of the app
+  uses, so it is the term that holds students' CURRENT records and schedules. On the
+  evaluation data, today (December 2026, between terms) this is **Winter 2026/2027**.
+- **Target term** *t*: the first term that starts after *t₀* (by `termStartDate`).
+  On the evaluation data: **Spring 2026/2027**.
+- **Cut-off**: only academic records of terms ordered **at or before** *t₀* are used
+  (ordered by academic year, then season Winter < Spring < Summer; never by `createdAt`).
+  Records of *t* or later are ignored (no leakage).
+
+## Projected semester
+
+Students' `currentSemester` is their semester in *t₀*. Winter and Spring are regular
+semesters; Summer is not. So for the target term:
+
+  projectedSemester(i, t) = currentSemester(i) + 1 if *t* is Winter or Spring and *t₀* is a
+  different regular term; + 0 if *t* is Summer.
+
+## Who needs course *c* in term *t*
+
+Population: active students (`enrollmentStatus = ACTIVE`), both NORMAL and ADVISING
+(decision 2). For each student *i*, the curriculum is `Course.find({ majors: major_i })`
+and the remaining courses come from the same rules as the academic-history page (shared
+helper, see below): not COMPLETED, not CURRENT, electives only when an unsuccessful attempt
+must be recovered.
+
+Student *i* is counted for a non-elective course *c* when all hold:
+1. *c* is remaining for *i*;
+2. season(*t*) ∈ `offeringSeasons(c)`;
+3. no APPROVED mandatory-course removal exists for (*i*, *c*);
+4. one reason applies (first match wins, so each student has exactly one reason):
+   - **graduation-plan**: *i* has a SUBMITTED / ACCEPTED / EXIT_EXAM_APPROVED plan that
+     places *c* in *t* and not via exit exam;
+   - (a plan that places *c* in a different term, or via exit exam, removes *c* from *i*'s
+     demand for *t*). A plan decides only the courses it lists; this also covers electives
+     and courses outside *i*'s remaining list, provided *c* is not passed or in progress;
+   - **retake**: *c*'s latest attempt is FAILED or UNATTENDED;
+   - **moving-up**: semester(*c*, major_i) ≤ projectedSemester(*i*, *t*) and every
+     prerequisite of *c* is COMPLETED or CURRENT.
+
+Electives are a pool, not individual requirements (the curriculum has Elective I and II per
+semester 9 and 10). The data does not say which elective a student will choose, so
+electives are **not** forecast per course. Instead an **elective pool** row per semester
+reports the students who reach that semester in *t* and the seats they need
+(2 per student), compared with the seats of all elective offerings in *t*. Elective
+retakes (an elective with a failed attempt) are counted per course like any retake.
+
+## Probability and range (uncertainty)
+
+Each counted pair (*i*, *c*) gets a probability p that *i* actually needs *c* in *t*:
+- graduation-plan, retake: **p = 1** (decided or mandatory);
+- moving-up: **p = Π r(q)** over prerequisites *q* that are still CURRENT, where r(q) is the
+  historical first-attempt pass rate of *q*: among REGULAR attempts of *q* in terms before
+  *t₀*, the share that is COMPLETED. If *q* has fewer than 5 historical attempts, the overall
+  first-attempt pass rate of all courses is used instead (stated in the breakdown).
+  With no CURRENT prerequisite, p = 1.
+
+Demand D(c, t) = Σ Bernoulli(p_i). Assuming independence between students:
+
+  E[D] = Σ p_i,  Var[D] = Σ p_i (1 − p_i).
+
+The distribution is computed **exactly** (Poisson-binomial, dynamic programming, O(n²); n is
+at most a few hundred). The 90% range is the 5th to 95th percentile; the 75th and 90th
+percentiles are also returned for the later capacity step (decision 7). With every p = 1 the
+range collapses to a single number.
+
+## Breakdown
+
+Per course: totals per reason, per student type (NORMAL / ADVISING), the list of counted
+students with their reason and p, and the pass rates used. The reason counts add up exactly
+to the number of counted students.
+
+## Seats (for display only in step 1)
+
+Seats offered in *t* per component = Σ `maximumCapacity` of that component's groups across
+the course's offerings in *t*, published or not (the publication status is shown). Group
+recommendations are step 3, not step 1.
+
+## Assumptions and limits (stated on the page)
+
+- Students are assumed to continue to the next semester (no drop-out data).
+- Independence between students is assumed for the range.
+- Pass rates come from small samples; ranges for courses with few students are wide.
+- A student currently taking *c* who fails it is not counted for *t*, because the courses
+  are offered once a year plus Summer; that retake shows up in a later forecast.
