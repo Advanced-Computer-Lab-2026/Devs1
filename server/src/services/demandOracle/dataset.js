@@ -9,6 +9,7 @@ const GraduationPlan = require("../../models/GraduationPlan");
 const MandatoryCourseRemovalRequest = require("../../models/MandatoryCourseRemovalRequest");
 const Student = require("../../models/Student");
 const { getCurrentActiveAcademicTerm } = require("../academicTermService");
+const { compareTerms } = require("./forecast");
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
@@ -34,10 +35,14 @@ const resolveTerms = async (referenceDate) => {
   };
 };
 
-const loadForecastDataset = async ({ referenceDate = new Date() } = {}) => {
+const offeringFields = "course academicTerm publicationStatus groups.type groups.major groups.groupNumber groups.maximumCapacity";
+
+// `includePastOfferings` (step 3) also loads earlier terms' offerings, used only to find
+// a course's usual group size when it has no group in the next term yet.
+const loadForecastDataset = async ({ referenceDate = new Date(), includePastOfferings = false } = {}) => {
   const { currentTerm, targetTerm } = await resolveTerms(referenceDate);
 
-  const [terms, courses, students, records, plans, approvedRemovals, offerings] = await Promise.all([
+  const [terms, courses, students, records, plans, approvedRemovals, offerings, pastOfferings] = await Promise.all([
     AcademicTerm.find().select("academicYear season").lean(),
     Course.find()
       .select("code name courseType majors recommendedSemester majorSemesters offeringSeasons lectureHours tutorialHours labHours prerequisites")
@@ -52,7 +57,11 @@ const loadForecastDataset = async ({ referenceDate = new Date() } = {}) => {
       .select("student status terms")
       .lean(),
     MandatoryCourseRemovalRequest.find({ status: "APPROVED" }).select("student course").lean(),
-    CourseOffering.find({ academicTerm: targetTerm._id }).select("course publicationStatus groups.type groups.maximumCapacity").lean(),
+    // Cancelled offerings provide no seats.
+    CourseOffering.find({ academicTerm: targetTerm._id, publicationStatus: { $ne: "CANCELLED" } }).select(offeringFields).lean(),
+    includePastOfferings
+      ? CourseOffering.find({ academicTerm: { $ne: targetTerm._id }, publicationStatus: { $ne: "CANCELLED" } }).select(offeringFields).lean()
+      : [],
   ]);
 
   const termById = new Map(terms.map((term) => [String(term._id), term]));
@@ -76,6 +85,10 @@ const loadForecastDataset = async ({ referenceDate = new Date() } = {}) => {
     plans,
     approvedRemovals,
     offerings,
+    // Earlier terms only (a later term's offering is not evidence of the usual size today).
+    pastOfferings: pastOfferings
+      .map((offering) => ({ ...offering, academicTerm: termById.get(String(offering.academicTerm)) }))
+      .filter((offering) => offering.academicTerm && compareTerms(offering.academicTerm, targetTerm) < 0),
   };
 };
 

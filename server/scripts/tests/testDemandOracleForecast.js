@@ -348,6 +348,35 @@ const row = (forecast, code) => forecast.courses.find((course) => course.code ==
       assert.deepEqual(await Promise.all(models.map((m) => m.countDocuments())), countsBefore);
     });
 
+    // Step 3 (group counts) on the same fixture. DMET 401 next term: DMET lectures 1 and 2
+    // (25 seats each), tutorial 1 (25). Demand p90 = 3 -> 1 lecture needed (have 2), 1
+    // tutorial (have 1). DMET 402 has no group anywhere for its course; the usual lecture
+    // size across offerings is 10 (the shared seed's ten 10-seat lectures) -> 4 / 10 = 1 to add.
+    await check("group recommendations at the default 90% level match the hand computation", async () => {
+      const response = await get("/api/demand-oracle/recommendations", admin);
+      assert.equal(response.status, 200);
+      assert.equal(response.body.level, "p90");
+      const rows = (code) => response.body.courses.find((c) => c.code === code).rows;
+      assert.deepEqual(rows("DMET 401").map((r) => [r.component, r.major, r.existing.groups, r.recommendedGroups, r.status]), [
+        ["LECTURE", "DMET", 2, 1, "MORE_THAN_NEEDED"],
+        ["TUTORIAL", "DMET", 1, 1, "ENOUGH"],
+      ]);
+      const lecture402 = rows("DMET 402")[0];
+      assert.deepEqual(lecture402.groupSize, { seats: 10, source: "usual lecture size" });
+      assert.deepEqual([lecture402.recommendedGroups, lecture402.change, lecture402.status], [1, 1, "ADD"]);
+    });
+
+    await check("recommendations: level is validated, other roles are refused", async () => {
+      assert.equal((await get("/api/demand-oracle/recommendations?level=mean", admin)).body.level, "mean");
+      const bad = await get("/api/demand-oracle/recommendations?level=p99", admin);
+      assert.equal(bad.status, 400);
+      assert.equal(bad.body.errors[0].message, "Level must be mean, p75 or p90.");
+      assert.equal((await get("/api/demand-oracle/recommendations?level=p90&x=1", admin)).status, 400);
+      for (const viewer of [coordinator, advisor, student1]) {
+        assert.equal((await get("/api/demand-oracle/recommendations", viewer)).status, 403, viewer.role);
+      }
+    });
+
     await check("other roles get 403, no token gets 401", async () => {
       for (const viewer of [coordinator, advisor, student1]) {
         assert.equal((await get("/api/demand-oracle/forecast", viewer)).status, 403, viewer.role);

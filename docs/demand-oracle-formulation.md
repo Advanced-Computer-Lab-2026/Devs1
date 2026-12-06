@@ -123,3 +123,39 @@ For every term *T* up to the current term that has REGULAR results and a term be
 Metrics per cut-off and pooled: MAE, WAPE = Σ|D̂−D| / ΣD, bias = Σ(D̂−D) / ΣD (positive =
 over-forecast), and for B2 the share of courses whose actual value falls in the 90% range.
 B0 is compared with B1/B2 only on the cut-offs where B0 exists.
+
+# Step 3: group counts
+
+`GET /api/demand-oracle/recommendations?level=mean|p75|p90` (Administrator only, read-only,
+default `p90`) recommends how many groups to offer next term.
+
+## Formulation
+
+For course *c*, component *k* ∈ {lecture, tutorial, lab} (those with hours > 0) and major *m*
+(groups are numbered per major):
+
+  minimise n  subject to  n · s(c,k,m) ≥ D_q(c,m),  n ∈ ℤ≥0
+
+where D_q is the demand of major *m* at the chosen level (expected value, 75th or 90th
+percentile) and *s* is the group size. No constraint links different courses, components or
+majors (rooms and instructors are not modelled; slots are step 4), so the problem separates
+and the optimum is **n\* = ⌈D_q / s⌉** (0 when D_q = 0). A test checks it against brute force.
+No solver is used.
+
+## Inputs taken from the data (nothing invented)
+
+- **Existing groups**: distinct (major, group number) of that component in the next term's
+  offerings; a group meeting twice a week is stored as two rows and counts once. Cancelled
+  offerings count as no groups. Groups without a major (older offerings) mean the component is
+  planned for all majors together.
+- **Group size**, first match wins: the course's groups of that component next term (same
+  major first, then any major);
+  else the course's groups of that component in the latest earlier term; else the most common
+  size of that component across all offerings (each offering's groups counted separately). No size → status `NO_GROUP_SIZE`, no number.
+- **Result per row**: recommended groups, change = recommended − existing, and status `ADD`,
+  `ENOUGH` or `MORE_THAN_NEEDED` (reported only; nothing is removed or created).
+- **Electives**: pool seats needed vs elective lecture seats offered → `seatsShort`.
+
+Tutorial and lab groups are counted from demand and not tied to particular lecture groups.
+
+Step 3 also corrected step 1's seat summary, which counted each weekly row as a group.

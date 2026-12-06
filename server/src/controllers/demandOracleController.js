@@ -21,4 +21,12 @@ const getBacktest = async (_req, res) => {
   }
 };
 
-module.exports = { getForecast, getBacktest };
+const getGroupRecommendations = async (req, res) => {
+  try {
+    res.json(await service.getGroupRecommendations({ level: req.validated.query.level }));
+  } catch (error) {
+    respondWithError(res, error);
+  }
+};
+
+module.exports = { getForecast, getBacktest, getGroupRecommendations };

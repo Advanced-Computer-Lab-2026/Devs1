@@ -4,6 +4,7 @@
 
 const { computeRemainingCourses } = require("../remainingCoursesService");
 const { semesterForMajor } = require("../curriculumService");
+const { distinctGroups } = require("./capacity");
 
 const METHOD_VERSION = "demand-oracle/forecast-1";
 const SEASON_ORDER = { WINTER: 0, SPRING: 1, SUMMER: 2 };
@@ -102,15 +103,16 @@ const summarizeDemand = (probabilities) => {
   };
 };
 
+// Groups are counted once even when they meet more than once a week (several rows).
 const seatsFor = (offerings) => {
   if (!offerings.length) return null;
   const seats = {};
   for (const component of COMPONENTS) {
-    const groups = offerings.flatMap((offering) => (offering.groups || []).filter((group) => group.type === component));
+    const groups = distinctGroups(offerings, component);
     if (!groups.length) continue;
     seats[component] = {
       groups: groups.length,
-      capacity: groups.reduce((sum, group) => sum + (group.maximumCapacity || 0), 0),
+      capacity: groups.reduce((sum, group) => sum + group.capacity, 0),
     };
   }
   return seats;
@@ -285,6 +287,13 @@ const forecastDemand = (dataset) => {
         majors: course.majors || [],
         components: COMPONENTS.filter((component) => (course[`${component.toLowerCase()}Hours`] || 0) > 0),
         demand: summarizeDemand(list.map((need) => need.probability)),
+        // Groups are per major, so step 3 plans each major's demand separately.
+        demandByMajor: Object.fromEntries(
+          [...new Set(list.map((need) => need.major))].sort().map((major) => [
+            major,
+            summarizeDemand(list.filter((need) => need.major === major).map((need) => need.probability)),
+          ])
+        ),
         breakdown: { byReason, byStudentType },
         students: list.map((need) => ({ ...need, probability: round2(need.probability) })),
         offered: offerings.length > 0,
@@ -311,7 +320,7 @@ const forecastDemand = (dataset) => {
         electivesPerStudent: ELECTIVES_PER_SEMESTER,
         offeredCourses: [...new Set(pool.map((offering) => courseById.get(id(offering.course)).code))].sort(),
         lectureSeatsOffered: pool.reduce(
-          (sum, offering) => sum + (offering.groups || []).filter((g) => g.type === "LECTURE").reduce((s, g) => s + (g.maximumCapacity || 0), 0),
+          (sum, offering) => sum + distinctGroups([offering], "LECTURE").reduce((s, g) => s + g.capacity, 0),
           0
         ),
         studentList: students.sort((a, b) => a.studentId.localeCompare(b.studentId)),
