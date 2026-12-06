@@ -97,8 +97,25 @@ const { buildCalendarEvents } = require("../../src/services/calendarEvents");
       assert.equal(optional.scheduledStart, "2026-12-02T09:30:00.000Z");
       await checked(call("delete", `/tasks/${optional.id}`, { revision: optional.revision }), 200);
     }
+    for (const durationMinutes of [null, 60]) {
+      let pending = (await checked(call("post", "/tasks", { title: "Dated pending task", scheduledDate: "2026-12-01", scheduledTime: null, durationMinutes, requestId: crypto.randomUUID() }), 201)).task;
+      assert.equal(pending.bucket, "pending");
+      assert.equal(pending.scheduledStart, null);
+      assert.equal((await Task.findById(pending.id).lean()).scheduledDate, "2026-12-01");
+      assert((await checked(call("get", "/tasks?bucket=pending"), 200)).tasks.some(task => task.id === pending.id));
+      events = await checked(call("get", "/events?start=2026-12-01T00:00:00Z&end=2026-12-03T00:00:00Z"), 200);
+      assert(!events.events.some(event => event.id === pending.id), "Date-only pending tasks have no calendar block");
+      pending = (await checked(call("patch", `/tasks/${pending.id}`, { scheduledDate: "2026-12-02", revision: pending.revision }), 200)).task;
+      assert.equal(pending.scheduledDate, "2026-12-02");
+      assert.equal(pending.bucket, "pending");
+      await checked(call("patch", `/tasks/${pending.id}`, { scheduledDate: "2026-02-30", revision: pending.revision }), 400);
+      pending = (await checked(call("patch", `/tasks/${pending.id}`, { scheduledDate: null, revision: pending.revision }), 200)).task;
+      assert.equal(pending.scheduledDate, null);
+      assert.equal(pending.bucket, "pending");
+      await checked(call("delete", `/tasks/${pending.id}`, { revision: pending.revision }), 200);
+    }
     for (const timing of [
-      { scheduledDate: "2026-12-01", scheduledTime: null, durationMinutes: 60 },
+      { scheduledDate: null, scheduledTime: "10:15", durationMinutes: 60 },
       { scheduledDate: "2026-12-01", scheduledTime: "10:15", durationMinutes: null },
       { scheduledDate: "2026-02-30", scheduledTime: "10:15" },
       { scheduledDate: "2026-12-01", scheduledTime: "10:07" },

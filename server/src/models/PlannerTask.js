@@ -24,7 +24,7 @@ schema.pre("validate", function () {
     }
   }
   if (!this.completed && ((this.scheduledStart && this.durationMinutes === null) ||
-    ((this.scheduledDate || this.scheduledTime) && (!this.scheduledDate || !this.scheduledTime || !this.scheduledStart || this.durationMinutes === null)))) {
+    (this.scheduledTime && (!this.scheduledDate || !this.scheduledStart || this.durationMinutes === null)))) {
     this.invalidate("scheduledStart", "A scheduled task needs a date, time and duration.");
   }
 });

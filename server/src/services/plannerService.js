@@ -24,9 +24,43 @@ async function listTasks(owner, query) {
   const filter = { owner };
   if (query.category) filter.category = query.category === "none" ? null : query.category;
   if (query.search) filter.title = { $regex: query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+  const today = DateTime.now().setZone(TIME_ZONE).startOf("day");
+  const weekStart = today.minus({ days: today.weekday % 7 });
+  const taskDate = { $ifNull: ["$scheduledDate", { $dateToString: { date: "$scheduledStart", format: "%Y-%m-%d", timezone: TIME_ZONE, onNull: null } }] };
+  const ranges = {
+    today: [today.toISODate(), today.toISODate()],
+    tomorrow: [today.plus({ days: 1 }).toISODate(), today.plus({ days: 1 }).toISODate()],
+    week: [weekStart.toISODate(), weekStart.plus({ days: 6 }).toISODate()],
+    custom: [query.dateFrom, query.dateTo],
+  };
+  if (query.dateFilter === "none") filter.$expr = { $eq: [taskDate, null] };
+  else if (ranges[query.dateFilter]) {
+    const [from, to] = ranges[query.dateFilter];
+    filter.$expr = { $and: [{ $gte: [taskDate, from] }, { $lte: [taskDate, to] }] };
+  }
+  if (query.dueFilter === "none") filter.dueDate = null;
+  else if (query.dueFilter === "overdue") filter.dueDate = { $lt: today.toISODate(), $ne: null };
+  else if (["today", "week"].includes(query.dueFilter)) {
+    const [from, to] = ranges[query.dueFilter];
+    filter.dueDate = { $gte: from, $lte: to };
+  }
+  if (query.durationFilter === "none") filter.durationMinutes = null;
+  else if (query.durationFilter === "short") filter.durationMinutes = { $gt: 0, $lte: 30 };
+  else if (query.durationFilter === "medium") filter.durationMinutes = { $gt: 30, $lte: 60 };
+  else if (query.durationFilter === "long") filter.durationMinutes = { $gt: 60 };
   const selected = { ...filter, ...bucketFilter(query.bucket) };
+  const sortValue = { date: taskDate, dueDate: "$dueDate", duration: "$durationMinutes" }[query.sort || "dueDate"];
+  const match = { ...selected, owner: new mongoose.Types.ObjectId(owner), ...(filter.category ? { category: new mongoose.Types.ObjectId(filter.category) } : {}) };
+  const pipeline = [{ $match: match }];
+  if (sortValue) pipeline.push(
+    { $set: { _sortValue: { $ifNull: [sortValue, null] } } },
+    { $set: { _sortMissing: { $cond: [{ $eq: ["$_sortValue", null] }, 1, 0] } } },
+    { $sort: { _sortMissing: 1, _sortValue: 1, createdAt: -1, _id: 1 } },
+  );
+  else pipeline.push({ $sort: { createdAt: -1, _id: 1 } });
+  pipeline.push({ $skip: (query.page - 1) * 50 }, { $limit: 50 }, { $project: { _sortValue: 0, _sortMissing: 0 } });
   const [tasks, total, pending, todo, done] = await Promise.all([
-    Task.find(selected).sort({ dueDate: 1, createdAt: -1, _id: 1 }).skip((query.page - 1) * 50).limit(50).lean(),
+    Task.aggregate(pipeline),
     Task.countDocuments(selected), ...["pending", "todo", "done"].map(value => Task.countDocuments({ ...filter, ...bucketFilter(value) })),
   ]);
   return { tasks: tasks.map(serialize), total, page: query.page, pageSize: 50, counts: { pending, todo, done } };

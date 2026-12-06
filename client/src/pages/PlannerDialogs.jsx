@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "../api/authApi";
 import { createPlannerTask, updatePlannerTask, deletePlannerTask, savePlannerCategory, deletePlannerCategory } from "../api/plannerApi";
 import DatePicker from "../components/DatePicker";
 import EditableTimeInput, { NumberWheel } from "../components/EditableTimeInput";
+import PlannerColorPicker from "./PlannerColorPicker";
 
 const ZONE = "Africa/Cairo";
 const DURATIONS = [null, ...Array.from({ length: 96 }, (_, index) => (index + 1) * 15)];
@@ -14,7 +15,7 @@ const shakeField = field => {
   }
 };
 const animateInvalidField = event => shakeField(event.target.closest(".rounded-date-picker")?.querySelector(".rounded-date-trigger") || event.target);
-export function PlannerDialog({ title, subtitle, children, onClose, busy = false }) {
+export function PlannerDialog({ title, subtitle, children, onClose, busy = false, headerAction }) {
   const ref = useRef(null);
   const backdropPress = useRef(false);
   const [ready, setReady] = useState(false);
@@ -32,6 +33,8 @@ export function PlannerDialog({ title, subtitle, children, onClose, busy = false
     onToggle={event => { if (event.currentTarget.open) setReady(true); }}
     onKeyDownCapture={event => {
       if (event.key !== "Escape") return;
+      const colorPicker = ref.current.querySelector('.planner-color-trigger[aria-expanded="true"]');
+      if (colorPicker && !busy) { event.preventDefault(); event.stopPropagation(); colorPicker.click(); colorPicker.focus(); return; }
       const popup = ref.current.querySelector(".rounded-calendar:popover-open");
       if (popup) {
         event.preventDefault(); event.stopPropagation(); popup.hidePopover();
@@ -54,7 +57,7 @@ export function PlannerDialog({ title, subtitle, children, onClose, busy = false
       const rect = event.currentTarget.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
     }}>
-    <header><div className="planner-dialog-heading"><h2>{title}</h2>{subtitle && <p className="planner-dialog-subtitle">{subtitle}</p>}</div><button className="planner-icon-button" type="button" aria-label={`Close ${title}`} disabled={busy} onClick={onClose}>✕</button></header>
+    <header><div className="planner-dialog-heading"><h2>{title}</h2>{subtitle && <p className="planner-dialog-subtitle">{subtitle}</p>}</div><div className="planner-dialog-header-actions">{headerAction}<button className="planner-icon-button" type="button" aria-label={`Close ${title}`} disabled={busy} onClick={onClose}>✕</button></div></header>
     {ready && children}
   </dialog>;
 }
@@ -89,7 +92,24 @@ function PlannerDescription(props) {
 }
 
 export function PlannerTaskEditor({ task, categories, onClose, onSaved }) {
+  const schedulingRef = useRef(null);
+  const pendingDateRef = useRef(null);
+  const pendingDateOrigin = useRef(null);
   const [placement, setPlacement] = useState(() => task?.completed ? "done" : task?.scheduleRequested || task?.suggestedStart || task?.scheduledStart ? "scheduled" : "pending");
+  useLayoutEffect(() => {
+    const origin = pendingDateOrigin.current;
+    pendingDateOrigin.current = null;
+    const field = placement === "pending" ? pendingDateRef.current
+      : schedulingRef.current?.querySelector(".date-time-input-inline .planner-field");
+    if (!origin || !field || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const destination = field.getBoundingClientRect();
+    const contentTop = destination.top + parseFloat(getComputedStyle(field).paddingTop);
+    const animation = field.animate([
+      { width: `${origin.width}px`, transform: `translate(${origin.left - destination.left}px, ${origin.top - contentTop}px)`, zIndex: 1 },
+      { width: `${destination.width}px`, transform: "translate(0, 0)", zIndex: 1 },
+    ], { duration: 300, easing: "cubic-bezier(.16, 1, .3, 1)" });
+    return () => animation.cancel();
+  }, [placement]);
   const scheduling = placement === "scheduled";
   const showTiming = placement !== "pending";
   const [form, setForm] = useState(() => {
@@ -104,7 +124,13 @@ export function PlannerTaskEditor({ task, categories, onClose, onSaved }) {
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const choosePlacement = value => { setPlacement(value); setSubmitted(false); setError(""); };
+  const choosePlacement = value => {
+    const source = value !== placement && (value === "pending" || placement === "pending")
+      ? placement === "pending" ? pendingDateRef.current : schedulingRef.current?.querySelector(".date-time-input-inline .planner-field") : null;
+    const bounds = source?.getBoundingClientRect();
+    pendingDateOrigin.current = bounds ? { left: bounds.left, top: bounds.top + parseFloat(getComputedStyle(source).paddingTop), width: bounds.width } : null;
+    setPlacement(value); setSubmitted(false); setError("");
+  };
   const submitting = useRef(false);
   const set = event => setForm(value => ({ ...value, [event.target.name]: event.target.value }));
   const validateTiming = element => {
@@ -126,10 +152,9 @@ export function PlannerTaskEditor({ task, categories, onClose, onSaved }) {
     submitting.current = true; setBusy(true);
     try {
       const data = { ...form, completed: placement === "done", title: form.title.trim(), description: form.description.trim(), category: form.category || null, dueDate: form.dueDate || null,
-        durationMinutes: form.durationMinutes === null ? null : Number(form.durationMinutes), scheduledDate: showTiming ? form.scheduledDate || null : null, scheduledTime: showTiming ? form.scheduledTime : null };
-      if (task?.id) await updatePlannerTask(task, data);
-      else await createPlannerTask({ ...data, requestId });
-      onSaved(data.completed ? "done" : scheduling ? "todo" : "pending"); onClose();
+        durationMinutes: form.durationMinutes === null ? null : Number(form.durationMinutes), scheduledDate: form.scheduledDate || null, scheduledTime: showTiming ? form.scheduledTime : null };
+      const response = task?.id ? await updatePlannerTask(task, data) : await createPlannerTask({ ...data, requestId });
+      onSaved(data.completed ? "done" : scheduling ? "todo" : "pending", response.data.task); onClose();
     } catch (err) { setError(getApiErrorMessage(err, "Unable to save the task.")); }
     finally { submitting.current = false; setBusy(false); }
   };
@@ -149,7 +174,7 @@ export function PlannerTaskEditor({ task, categories, onClose, onSaved }) {
         <div className="planner-field"><label htmlFor="planner-due-date">Due date</label><DatePicker id="planner-due-date" name="dueDate" label="Due date" value={form.dueDate} onChange={set} disabled={busy} /></div>
         <label>Category<select name="category" value={form.category} onChange={set} disabled={busy}><option value="">Uncategorized</option>{categories.map(item => <option key={item._id} value={item._id}>{item.name}</option>)}</select></label>
       </div>
-      <div className="planner-scheduling">
+      <div className="planner-scheduling" ref={schedulingRef}>
         <fieldset className="planner-placement" disabled={busy}>
           <legend>Task placement</legend>
           <div className="planner-placement-options">
@@ -158,6 +183,7 @@ export function PlannerTaskEditor({ task, categories, onClose, onSaved }) {
             <label><input type="radio" name="placement" value="done" checked={placement === "done"} onChange={() => choosePlacement("done")} /><span>Mark as done</span></label>
           </div>
         </fieldset>
+        {!showTiming && <div ref={pendingDateRef} className="planner-field planner-pending-date"><label htmlFor="planner-pending-date">Date</label><DatePicker id="planner-pending-date" name="scheduledDate" label="Pending task date" value={form.scheduledDate} onChange={set} disabled={busy} /></div>}
         <div className={`planner-schedule-reveal${showTiming ? " is-expanded" : ""}`} inert={!showTiming} aria-hidden={!showTiming}>
         <div className="planner-schedule-clip"><div className="planner-form-row planner-schedule-row">
         <div className="date-time-input-12 date-time-input-inline">
@@ -182,33 +208,51 @@ export function PlannerTaskEditor({ task, categories, onClose, onSaved }) {
 }
 
 export function PlannerCategoryManager({ categories, onClose, onSaved }) {
-  const [editing, setEditing] = useState(null);
-  const [name, setName] = useState("");
-  const [color, setColor] = useState("#087f8c");
+  const [editor, setEditor] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
-  const reset = () => { setEditing(null); setName(""); setColor("#087f8c"); };
   const run = async operation => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError("");
-    try { await operation(); reset(); setDeleting(null); await onSaved(); }
+    try { await operation(); setDeleting(null); await onSaved(); }
     catch (err) { setError(getApiErrorMessage(err, "Unable to update categories.")); }
     finally { lock.current = false; setBusy(false); }
   };
-  return <PlannerDialog title="Categories" onClose={onClose} busy={busy}>
-    <p className="planner-hint">Choose a name and color. Categories are private to your Planner.</p>
+  return <><PlannerDialog title="Categories" onClose={onClose} busy={busy || !!editor}>
     {error && <p className="planner-error" role="alert">{error}</p>}
-    <ul className="planner-category-list">{categories.map(item => <li key={item._id}>
+    <ul className="planner-category-list"><li><span className="planner-color-dot" style={{ backgroundColor: "#bae6fd" }} /><span>Uncategorized</span><span className="planner-hint">Default</span></li>{categories.map(item => <li key={item._id}>
       <span className="planner-color-dot" style={{ backgroundColor: item.color }} /><span>{item.name}</span>
-      <button type="button" disabled={busy} aria-label={`Edit ${item.name}`} onClick={() => { setEditing(item); setName(item.name); setColor(item.color); setDeleting(null); }}>Edit</button>
+      <button type="button" disabled={busy} aria-haspopup="dialog" aria-label={`Edit ${item.name}`} onClick={() => { setEditor(item); setDeleting(null); setError(""); }}>Edit</button>
       <button type="button" className="planner-danger" disabled={busy} aria-label={`Delete ${item.name}`} onClick={() => setDeleting(item)}>Delete</button>
     </li>)}</ul>
-    {!categories.length && <p className="planner-empty">No categories yet. Add your first one below.</p>}
-    {deleting ? <div className="planner-delete-confirm"><p>Delete “{deleting.name}”? Its tasks will become uncategorized.</p><button type="button" className="planner-danger" disabled={busy} onClick={() => run(() => deletePlannerCategory(deleting))}>Confirm delete category</button><button type="button" disabled={busy} onClick={() => setDeleting(null)}>Keep category</button></div> : <form className="planner-form" onInvalid={animateInvalidField} onSubmit={event => { event.preventDefault(); run(() => savePlannerCategory(editing, { name: name.trim(), color })); }}>
-      <div className="planner-category-form"><label>{editing ? "Category name" : "New category"}<input value={name} onChange={event => setName(event.target.value)} maxLength={60} required disabled={busy} /></label><label>Color<input type="color" value={color} onChange={event => setColor(event.target.value)} disabled={busy} /></label></div>
-      <footer>{editing && <button type="button" disabled={busy} onClick={reset}>Cancel editing</button>}<button type="submit" className="planner-primary" disabled={busy}>{busy ? "Saving…" : editing ? "Save category" : "Add category"}</button></footer>
-    </form>}
+    {!categories.length && <p className="planner-empty">No custom categories yet. Use + to add one.</p>}
+    {deleting && <div className="planner-delete-confirm"><p>Delete “{deleting.name}”? Its tasks will become uncategorized.</p><button type="button" className="planner-danger" disabled={busy} onClick={() => run(() => deletePlannerCategory(deleting))}>Confirm delete category</button><button type="button" disabled={busy} onClick={() => setDeleting(null)}>Keep category</button></div>}
+    <footer className="planner-category-footer"><button type="button" className="planner-category-add" aria-label="New category" title="New category" aria-haspopup="dialog" disabled={busy || !!editor} onClick={() => { setDeleting(null); setError(""); setEditor({}); }}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button></footer>
+  </PlannerDialog>{editor && <PlannerCategoryEditor category={editor} onClose={() => setEditor(null)} onSaved={async () => { await onSaved(); setEditor(null); }} />}</>;
+}
+
+function PlannerCategoryEditor({ category, onClose, onSaved }) {
+  const [name, setName] = useState(category.name || "");
+  const [color, setColor] = useState(category.color || "#087f8c");
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const lock = useRef(false);
+  const editing = !!category._id;
+  const save = async event => {
+    event.preventDefault();
+    if (lock.current) return;
+    if (!name.trim()) { setError("Enter a category name."); return; }
+    lock.current = true; setBusy(true); setError("");
+    try { await savePlannerCategory(editing ? category : null, { name: name.trim(), color }); await onSaved(); }
+    catch (err) { setError(getApiErrorMessage(err, "Unable to save the category.")); }
+    finally { lock.current = false; setBusy(false); }
+  };
+  return <PlannerDialog title={editing ? "Edit category" : "New category"} onClose={onClose} busy={busy}>
+    <form className="planner-form" onInvalid={animateInvalidField} onSubmit={save}>
+      {error && <p className="planner-error" role="alert">{error}</p>}
+      <div className="planner-category-form"><label>Category name<input value={name} onChange={event => setName(event.target.value)} maxLength={60} required autoFocus disabled={busy} /></label><PlannerColorPicker value={color} onChange={setColor} disabled={busy} alwaysOpen /></div>
+      <footer><button type="submit" className="planner-primary" disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Add category"}</button></footer>
+    </form>
   </PlannerDialog>;
 }
