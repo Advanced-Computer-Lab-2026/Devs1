@@ -79,4 +79,39 @@ const loadForecastDataset = async ({ referenceDate = new Date() } = {}) => {
   };
 };
 
-module.exports = { loadForecastDataset, resolveTerms };
+// Step 2 (backtest): every term, every student (any status, since students who left
+// still studied in past terms) and every record. Read-only, bulk queries.
+const loadBacktestDataset = async ({ referenceDate = new Date() } = {}) => {
+  const current = await getCurrentActiveAcademicTerm(referenceDate);
+  if (!current) throw httpError(404, "No academic term has been set up yet.");
+
+  const [terms, courses, students, records] = await Promise.all([
+    AcademicTerm.find().select("academicYear season").lean(),
+    Course.find()
+      .select("code name courseType majors recommendedSemester majorSemesters offeringSeasons lectureHours tutorialHours labHours prerequisites")
+      .populate("prerequisites", "code name")
+      .lean(),
+    Student.find().select("studentId studentType major currentSemester").lean(),
+    AcademicRecord.find().select("student course academicTerm status grade creditHours attemptType").lean(),
+  ]);
+  const termById = new Map(terms.map((term) => [String(term._id), term]));
+
+  return {
+    currentTerm: { _id: current._id, academicYear: current.academicYear, season: current.season },
+    terms,
+    courses,
+    students: students.map((student) => ({
+      _id: student._id,
+      studentId: student.studentId,
+      fullName: "",
+      studentType: student.studentType,
+      major: student.major,
+      currentSemester: student.currentSemester,
+    })),
+    records: records
+      .map((record) => ({ ...record, academicTerm: termById.get(String(record.academicTerm)) }))
+      .filter((record) => record.academicTerm),
+  };
+};
+
+module.exports = { loadForecastDataset, loadBacktestDataset, resolveTerms };

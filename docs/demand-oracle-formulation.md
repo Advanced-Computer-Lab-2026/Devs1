@@ -91,3 +91,35 @@ recommendations are step 3, not step 1.
 - Pass rates come from small samples; ranges for courses with few students are wide.
 - A student currently taking *c* who fails it is not counted for *t*, because the courses
   are offered once a year plus Summer; that retake shows up in a later forecast.
+
+# Step 2: accuracy backtest
+
+`GET /api/demand-oracle/backtest` (Administrator only, read-only) answers "how accurate would
+the forecast have been?" without waiting for the next term.
+
+## Protocol (rolling origin, never shuffled across time)
+
+For every term *T* up to the current term that has REGULAR results and a term before it:
+- **As-of term** *a* = the term just before *T* in academic order.
+- **Known at the cut-off**: records of terms before *a* as stored; records of *a* shown as
+  *in progress* (status CURRENT, grade hidden, makeups of *a* dropped). Nothing from *T* or
+  later is used.
+- **Population**: students with a REGULAR record in *T* (any enrolment status today).
+  Drop-out is therefore not measured.
+- **Semester in *T***: `currentSemester` minus the regular (Winter/Spring) terms after *T* up to
+  the current term. Students for whom this is below 1 are excluded and counted.
+- Graduation plans and course removals are left out (no decision date is stored).
+- **Actual** D(c, T) = distinct population students with a REGULAR record of *c* in *T*.
+  Electives are compared as a pool (seats), not per course.
+
+## Models compared
+
+| | Model |
+|---|---|
+| B0 | Same season last year: students who took *c* then (only where that term exists) |
+| B1 | Oracle rule, every counted student certain |
+| B2 | Oracle forecast with pass-rate probabilities: expected value and 90% range |
+
+Metrics per cut-off and pooled: MAE, WAPE = Σ|D̂−D| / ΣD, bias = Σ(D̂−D) / ΣD (positive =
+over-forecast), and for B2 the share of courses whose actual value falls in the 90% range.
+B0 is compared with B1/B2 only on the cut-offs where B0 exists.
