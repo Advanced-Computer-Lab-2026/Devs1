@@ -159,3 +159,40 @@ No solver is used.
 Tutorial and lab groups are counted from demand and not tied to particular lecture groups.
 
 Step 3 also corrected step 1's seat summary, which counted each weekly row as a group.
+
+# Step 4: suggested clash-free slots
+
+Code: `server/src/services/demandOracle/slots.js` (pure). Tests:
+`server/scripts/tests/testDemandOracleSlots.js` (hand-computed and brute force) and the
+API check in `testDemandOracleForecast.js`. Shown in the "Suggested time" column of the
+Groups to offer tab, for rows whose status is ADD.
+
+## Formulation
+
+For each group to add of course c, component k, major m:
+
+- **Candidate slots**: the allowed time pairs in `constants/slotTimes.js` on every day the
+  next term's offerings already use (no day or time is invented).
+- **Meetings per week** w: how often this course's existing groups of component k meet
+  (most common), else 1. A suggestion is w meetings on different days.
+- **Students**: the forecast's students who may need c (major m), each with chance p_s(c).
+- **Hard clash** for student s at meeting set S: some course c' that s may need next term
+  (or another component of c) has groups for s's major and every one of them meets during
+  S, so s could not attend c' at all. Parallel groups are alternatives: overlapping one of
+  them is not a clash.
+- **Objective** (lexicographic): minimise Σ_s p_s(c) · max p_s(c') over the courses c'
+  that clash; then the number of groups of major m already meeting in that slot (spreads
+  the timetable); then day (Saturday first) and time.
+
+Search: the candidate set is small (≤ 7 days × 5 times), so every slot is scored; for w > 1
+the meetings are chosen greedily (best first meeting, then the best on another day). When
+several groups are added, each placed group counts as busy for the next one.
+
+## Limits (stated on the page)
+
+- Rooms and instructors are not modelled, so they are not checked.
+- The check is per course (a necessary condition): a student who needs two other courses
+  could, in rare cases, still be unable to combine them with the new group.
+- Biweekly groups are treated as weekly (cautious: it can only overstate a clash).
+- Next term's standard timetables do not exist yet in the evaluation data, so clashes come
+  from the next term's offerings and the forecast, not from study-group templates.

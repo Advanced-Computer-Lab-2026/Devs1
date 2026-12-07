@@ -175,11 +175,29 @@ function ForecastTab({ search }) {
   </>;
 }
 
+const DAY_LABELS = { SATURDAY: "Sat", SUNDAY: "Sun", MONDAY: "Mon", TUESDAY: "Tue", WEDNESDAY: "Wed", THURSDAY: "Thu", FRIDAY: "Fri" };
+
+// Step 4: where each group to add could meet without leaving students unable to attend
+// another course they need. Only rows that add groups have suggestions.
+function SuggestedSlots({ row }) {
+  if (row.status !== "ADD") return <span className="cell-muted">—</span>;
+  if (!row.suggestedSlots?.length) return <span className="cell-muted">No teaching days set up yet</span>;
+  return <ul className="demand-oracle-slots">{row.suggestedSlots.map((suggestion, index) => <li key={index}>
+    <span className="cell-primary">
+      {row.suggestedSlots.length > 1 ? `New group ${index + 1}: ` : ""}
+      {suggestion.meetings.map((meeting) => `${DAY_LABELS[meeting.day]} ${meeting.startTime}–${meeting.endTime}`).join(", ")}
+    </span>
+    <span className="cell-secondary">{suggestion.studentsWithClash
+      ? `${suggestion.studentsWithClash} student${suggestion.studentsWithClash === 1 ? "" : "s"} may clash (about ${suggestion.expectedStudentsWithClash})`
+      : "No clash for its students"}</span>
+  </li>)}</ul>;
+}
+
 function GroupsTab({ search }) {
   const [level, setLevel] = useState("p90");
   const [status, setStatus] = useState("");
   const { loading, data, error, retry } = useOracleData(true, `groups-${level}`, () => getDemandRecommendations(level), "We could not load the group recommendations.");
-  const columns = ["Course", "Part", "Major", "Students planned for", "Group size", "Offered now", "Recommended", "Status"];
+  const columns = ["Course", "Part", "Major", "Students planned for", "Group size", "Offered now", "Recommended", "Status", "Suggested time"];
 
   const levelPicker = <fieldset className="demand-oracle-levels">
     <legend>Caution level</legend>
@@ -229,12 +247,13 @@ function GroupsTab({ search }) {
                 <td className="demand-oracle-number">{row.existing.groups}{row.existing.groups ? <span className="cell-secondary">{row.existing.seats} seats</span> : null}</td>
                 <td className="demand-oracle-number">{row.recommendedGroups ?? "—"}</td>
                 <td><span className={`status-badge ${badge}`}>{text(row)}</span></td>
+                <td><SuggestedSlots row={row} /></td>
               </tr>;
             })}</tbody>
           </table>
         </div>}
       {data.electives.length ? <p className="admin-hint">Elective pool: {data.electives.map((pool) => `semester ${pool.semester} needs ${pool.seatsNeeded} seats, ${pool.lectureSeatsOffered} offered${pool.seatsShort ? ` (${pool.seatsShort} short)` : ""}`).join("; ")}.</p> : null}
-      <Assumptions items={data.assumptions} />
+      <Assumptions items={[...data.assumptions, ...(data.slots?.assumptions || [])]} />
     </>;
   }
   // Always mounted, so a screen reader announces the new result when the caution level changes.

@@ -366,6 +366,21 @@ const row = (forecast, code) => forecast.courses.find((course) => course.code ==
       assert.deepEqual([lecture402.recommendedGroups, lecture402.change, lecture402.status], [1, 1, "ADD"]);
     });
 
+    // Step 4. Next term teaches on Monday and Tuesday. DMET 401's only tutorial group meets
+    // Monday 10:00, so a DMET 402 lecture there would block it for students taking both.
+    await check("suggested slots: one clash-free slot for the group to add, on a day in use", async () => {
+      const response = await get("/api/demand-oracle/recommendations", admin);
+      assert.ok(["MONDAY", "TUESDAY"].every((day) => response.body.slots.days.includes(day)));
+      assert.equal(response.body.slots.times.length, 5);
+      const [suggestion] = response.body.courses.find((c) => c.code === "DMET 402").rows[0].suggestedSlots;
+      assert.equal(suggestion.meetings.length, 1);
+      assert.ok(response.body.slots.days.includes(suggestion.meetings[0].day));
+      assert.notDeepEqual(suggestion.meetings[0], { day: "MONDAY", startTime: "10:00", endTime: "11:30" });
+      assert.equal(suggestion.studentsWithClash, 0);
+      const enough = response.body.courses.find((c) => c.code === "DMET 401").rows;
+      assert.ok(enough.every((r) => r.suggestedSlots === undefined));
+    });
+
     await check("recommendations: level is validated, other roles are refused", async () => {
       assert.equal((await get("/api/demand-oracle/recommendations?level=mean", admin)).body.level, "mean");
       const bad = await get("/api/demand-oracle/recommendations?level=p99", admin);

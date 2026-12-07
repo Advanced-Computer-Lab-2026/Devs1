@@ -35,7 +35,7 @@ const resolveTerms = async (referenceDate) => {
   };
 };
 
-const offeringFields = "course academicTerm publicationStatus groups.type groups.major groups.groupNumber groups.maximumCapacity";
+const offeringFields = "course academicTerm publicationStatus groups.type groups.major groups.groupNumber groups.maximumCapacity groups.day groups.startTime groups.endTime";
 
 // `includePastOfferings` (step 3) also loads earlier terms' offerings, used only to find
 // a course's usual group size when it has no group in the next term yet.

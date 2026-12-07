@@ -5,6 +5,8 @@ const { loadForecastDataset, loadBacktestDataset } = require("./demandOracle/dat
 const { forecastDemand, compareTerms } = require("./demandOracle/forecast");
 const { backtestForecast } = require("./demandOracle/backtest");
 const { recommendGroups } = require("./demandOracle/capacity");
+const { suggestSlots } = require("./demandOracle/slots");
+const { SLOT_TIME_PAIRS } = require("../constants/slotTimes");
 
 const getNextTermForecast = async ({ referenceDate = new Date() } = {}) => {
   const dataset = await loadForecastDataset({ referenceDate });
@@ -21,14 +23,16 @@ const getBacktest = async ({ referenceDate = new Date() } = {}) => {
 const getGroupRecommendations = async ({ level, referenceDate = new Date() } = {}) => {
   const dataset = await loadForecastDataset({ referenceDate, includePastOfferings: true });
   const forecast = forecastDemand(dataset);
+  const recommendation = recommendGroups({
+    forecast,
+    targetOfferings: dataset.offerings,
+    pastOfferings: dataset.pastOfferings,
+    compareTerms,
+    level,
+  });
+  // Step 4: a suggested clash-free day and time for every group to add.
   return {
-    ...recommendGroups({
-      forecast,
-      targetOfferings: dataset.offerings,
-      pastOfferings: dataset.pastOfferings,
-      compareTerms,
-      level,
-    }),
+    ...suggestSlots({ recommendation, forecast, targetOfferings: dataset.offerings, slotPairs: SLOT_TIME_PAIRS }),
     generatedAt: new Date(),
   };
 };
