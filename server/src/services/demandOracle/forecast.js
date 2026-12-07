@@ -147,7 +147,9 @@ const planEntriesFor = (plans) => {
  *   offerings: [{ course, publicationStatus, groups: [{ type, maximumCapacity }] }],  // target term only
  * }
  */
-const forecastDemand = (dataset) => {
+// `passRateChange` (step 5, what-if): percentage points added to every pass rate, kept
+// within 0-100%. The default 0 leaves the forecast exactly as before.
+const forecastDemand = (dataset, { passRateChange = 0 } = {}) => {
   const { currentTerm, targetTerm } = dataset;
   const courseById = new Map(dataset.courses.map((course) => [id(course), course]));
 
@@ -157,7 +159,11 @@ const forecastDemand = (dataset) => {
       && courseById.has(id(record.course))
   ).map((record) => ({ ...record, course: courseById.get(id(record.course)) }));
 
-  const rates = firstAttemptPassRates(usableRecords, currentTerm);
+  const historical = firstAttemptPassRates(usableRecords, currentTerm);
+  const shift = (rate) => Math.min(1, Math.max(0, rate + passRateChange / 100));
+  const rates = passRateChange
+    ? { ...historical, overall: shift(historical.overall), rateFor: (courseId) => { const r = historical.rateFor(courseId); return { ...r, rate: shift(r.rate) }; } }
+    : historical;
   const recordsByStudent = new Map();
   for (const record of usableRecords) {
     const key = id(record.student);

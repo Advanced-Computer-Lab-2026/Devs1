@@ -8,6 +8,7 @@ import {
   getDemandForecast,
   getDemandOracleErrorMessage,
   getDemandRecommendations,
+  getDemandWhatIf,
 } from "../api/demandOracleApi";
 import "./courseOffering.css";
 import "./advising.css";
@@ -16,12 +17,14 @@ import "./demandOracle.css";
 
 // Demand Oracle (Sprint 3 extra feature, Administrator only): how many students will
 // need each course next term, how many groups to offer, and how accurate the forecast
-// has been. Everything is read-only; the page never changes offerings.
+// has been, and what changes if pass rates or group sizes change. Everything is
+// read-only; the page never changes offerings.
 
 const TABS = [
   ["forecast", "Next term demand"],
   ["groups", "Groups to offer"],
   ["accuracy", "Forecast accuracy"],
+  ["whatif", "What if"],
 ];
 const LEVELS = [
   ["mean", "Average", "Plan for the expected number of students."],
@@ -299,6 +302,137 @@ function AccuracyTab() {
   </>;
 }
 
+const signed = (value) => `${value > 0 ? "+" : ""}${number(value)}`;
+const SIZE_FIELDS = [["lectureSize", "Lecture group size"], ["tutorialSize", "Tutorial group size"], ["labSize", "Lab group size"]];
+const EMPTY_SCENARIO = { passRateChange: "", lectureSize: "", tutorialSize: "", labSize: "", level: "p90" };
+
+// Same rules as the server (validateWhatIfQuery), so mistakes show before a request.
+function scenarioErrors(form) {
+  const errors = {};
+  const whole = (text) => /^-?\d+$/.test(text.trim());
+  if (form.passRateChange.trim()) {
+    if (!whole(form.passRateChange)) errors.passRateChange = "Enter a whole number of percentage points.";
+    else if (Math.abs(Number(form.passRateChange)) > 30) errors.passRateChange = "Enter a change between -30 and +30 points.";
+  }
+  for (const [field] of SIZE_FIELDS) {
+    if (!form[field].trim()) continue;
+    if (!whole(form[field]) || Number(form[field]) < 1 || Number(form[field]) > 500) errors[field] = "Enter whole seats from 1 to 500.";
+  }
+  const anyChange = Number(form.passRateChange.trim() || 0) !== 0 || SIZE_FIELDS.some(([field]) => form[field].trim());
+  if (!Object.keys(errors).length && !anyChange) errors.form = "Choose at least one change: a pass rate change or a group size.";
+  return errors;
+}
+
+// Step 5: the same forecast and group counts, rerun with the Administrator's changes and
+// compared with the current plan. Nothing is saved.
+function WhatIfTab({ search }) {
+  const [form, setForm] = useState(EMPTY_SCENARIO);
+  const [errors, setErrors] = useState({});
+  const [scenario, setScenario] = useState(null);
+  const query = scenario ? new URLSearchParams(scenario).toString() : "";
+  const { loading, data, error, retry } = useOracleData(Boolean(scenario), `whatif-${query}`, () => getDemandWhatIf(scenario), "We could not run this scenario.");
+  const update = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+    setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
+  };
+  const submit = (event) => {
+    event.preventDefault();
+    if (loading) return; // aria-disabled keeps focus on the button while a scenario runs
+    const found = scenarioErrors(form);
+    setErrors(found);
+    if (Object.keys(found).length) {
+      const first = Object.keys(found).find((field) => field !== "form");
+      if (first) document.getElementById(`demand-whatif-${first}`)?.focus();
+      return;
+    }
+    setScenario(Object.fromEntries(Object.entries(form).map(([field, value]) => [field, value.trim()]).filter(([field, value]) => value && !(field === "passRateChange" && Number(value) === 0))));
+  };
+  const reset = () => { setForm(EMPTY_SCENARIO); setErrors({}); setScenario(null); };
+  const field = (name, label, hint, extra = {}) => <div className="demand-oracle-field">
+    <label htmlFor={`demand-whatif-${name}`}>{label}</label>
+    <input id={`demand-whatif-${name}`} type="number" inputMode="numeric" step="1" value={form[name]} onChange={update(name)}
+      aria-invalid={errors[name] ? true : undefined} aria-describedby={`demand-whatif-${name}-hint${errors[name] ? ` demand-whatif-${name}-error` : ""}`} {...extra} />
+    <p id={`demand-whatif-${name}-hint`} className="field-hint">{hint}</p>
+    {errors[name] ? <p id={`demand-whatif-${name}-error`} className="demand-oracle-field-error">{errors[name]}</p> : null}
+  </div>;
+
+  const columns = ["Course", "Part", "Major", "Students planned for", "Groups needed", "Offered now", "Status with the change"];
+  let results = null;
+  // After Reset there is no scenario: the previous result must not stay on screen.
+  if (!scenario) results = null;
+  else if (loading) results = <ContentSkeleton variant="table" columns={columns} rows={6} label="Running the scenario..." />;
+  else if (error) results = <LoadError message={error} onRetry={retry} what="scenario" />;
+  else if (data) {
+    const { before, after } = data.totals;
+    const rows = data.rows.filter((row) => matchesSearch(row, search));
+    const sizes = Object.entries(data.changes.groupSizes).map(([component, seats]) => `${COMPONENT_LABELS[component].toLowerCase()} groups of ${seats} seats`);
+    const metric = (label, key) => <div><dt>{label}</dt><dd>{number(after[key])}</dd>
+      <dd className="cell-secondary">now {number(before[key])}{after[key] !== before[key] ? ` (${signed(Math.round((after[key] - before[key]) * 10) / 10)})` : ", no change"}</dd></div>;
+    results = <>
+      <p className="demand-oracle-context">
+        {termLabel(data.targetTerm)} at <strong>{data.levelLabel}</strong>:{" "}
+        {[data.changes.passRateChange ? `pass rates ${signed(data.changes.passRateChange)} points (overall ${percent(data.passRates.before)} → ${percent(data.passRates.after)})` : null, ...sizes].filter(Boolean).join("; ")}.
+        {" "}Compared with the current plan; nothing is saved.
+      </p>
+      <dl className="demand-oracle-metrics">
+        {metric("Expected students (all courses)", "expectedStudents")}
+        {metric("Groups to add", "groupsToAdd")}
+        {metric("Rows needing more groups", "rowsNeedingGroups")}
+        {metric("Groups more than needed", "groupsMoreThanNeeded")}
+      </dl>
+      {rows.length === 0 ? <p className="admin-hint">{data.rows.length ? "No changed rows match your search." : "No course needs a different number of students or groups with this change."}</p> :
+        <div className="demand-oracle-table-wrap" role="region" aria-label="Rows changed by the scenario" tabIndex={0}>
+          <table className="group-table demand-oracle-table">
+            <caption className="visually-hidden">Course rows whose students or groups change in this scenario</caption>
+            <thead><tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+            <tbody>{rows.map((row) => {
+              const [badge, text] = STATUS[row.status];
+              const change = row.groups.after === null ? null : row.groups.after - row.offeredGroups;
+              return <tr key={`${row.courseId}-${row.component}-${row.major}`}>
+                <td><span className="cell-primary mono">{row.code}</span><span className="cell-secondary">{row.name}</span></td>
+                <td>{COMPONENT_LABELS[row.component]}</td>
+                <td>{row.major || "All majors"}</td>
+                <td className="demand-oracle-number">{number(row.students.before)} → {number(row.students.after)}<span className="cell-secondary">{row.students.change ? signed(row.students.change) : "no change"}</span></td>
+                <td className="demand-oracle-number">{row.groups.before ?? "—"} → {row.groups.after ?? "—"}
+                  <span className="cell-secondary">{row.groups.change ? signed(row.groups.change) : row.groups.change === 0 ? "no change" : ""}{row.groupSize.before !== row.groupSize.after ? ` · ${row.groupSize.after ?? "?"} seats each` : ""}</span></td>
+                <td className="demand-oracle-number">{row.offeredGroups}</td>
+                <td><span className={`status-badge ${badge}`}>{text({ change })}</span></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}
+      {data.unchangedRows ? <p className="admin-hint">{data.unchangedRows} other course row{data.unchangedRows === 1 ? " is" : "s are"} unchanged.</p> : null}
+      <Assumptions items={data.assumptions} />
+    </>;
+  }
+
+  return <>
+    <form className="demand-oracle-whatif" onSubmit={submit} noValidate aria-describedby="demand-whatif-intro">
+      <p id="demand-whatif-intro" className="demand-oracle-context">Try a change and compare it with the current plan for next term. Leave a field empty to keep it as it is.</p>
+      <div className="demand-oracle-whatif-fields">
+        {field("passRateChange", "Pass rate change (points)", "-30 to +30. -10 means every course is passed 10 points less often.", { min: -30, max: 30 })}
+        {SIZE_FIELDS.map(([name, label]) => <Fragment key={name}>{field(name, `${label} (seats)`, "1 to 500. Empty keeps the size from the offerings.", { min: 1, max: 500, placeholder: "From offerings" })}</Fragment>)}
+        <div className="demand-oracle-field">
+          <label htmlFor="demand-whatif-level">Caution level</label>
+          <select id="demand-whatif-level" value={form.level} onChange={update("level")}>
+            {LEVELS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+      </div>
+      {errors.form ? <p className="demand-oracle-field-error" role="alert">{errors.form}</p> : null}
+      <div className="demand-oracle-whatif-actions">
+        <button className="primary-button action-text-button" type="submit" aria-disabled={loading || undefined}>{loading ? "Running..." : "Run scenario"}</button>
+        <button className="secondary-button action-text-button" type="button" onClick={reset}>Reset</button>
+      </div>
+    </form>
+    {/* Always mounted, so screen readers hear when a scenario's result is ready. */}
+    <p className="visually-hidden" aria-live="polite">{scenario && data && !loading
+      ? `Scenario ready: ${data.rows.length} changed row${data.rows.length === 1 ? "" : "s"}, ${data.totals.after.groupsToAdd} group${data.totals.after.groupsToAdd === 1 ? "" : "s"} to add.`
+      : ""}</p>
+    {results}
+  </>;
+}
+
 export default function DemandOraclePage() {
   const [tab, setTab] = useState("forecast");
   const [visited, setVisited] = useState(() => new Set(["forecast"]));
@@ -311,7 +445,7 @@ export default function DemandOraclePage() {
   const searchable = tab !== "accuracy";
 
   return (
-    <div className="demand-oracle-page">
+    <div className="demand-oracle-page directory-body-scroll">
       <AdvisingDirectoryLayout
         title="Demand Oracle"
         headerSearch={searchable ? <TableSearch label="Search courses" onSubmit={(event) => { event.preventDefault(); setSearch(searchText.trim()); }}
@@ -335,7 +469,8 @@ export default function DemandOraclePage() {
         </div>
         {TABS.filter(([key]) => visited.has(key)).map(([key]) => <div key={key} id={`demand-panel-${key}`} role="tabpanel"
           aria-labelledby={`demand-tab-${key}`} className="demand-oracle-panel" hidden={tab !== key}>
-          {key === "forecast" ? <ForecastTab search={search} /> : key === "groups" ? <GroupsTab search={search} /> : <AccuracyTab />}
+          {key === "forecast" ? <ForecastTab search={search} /> : key === "groups" ? <GroupsTab search={search} />
+            : key === "whatif" ? <WhatIfTab search={search} /> : <AccuracyTab />}
         </div>)}
       </AdvisingDirectoryLayout>
     </div>

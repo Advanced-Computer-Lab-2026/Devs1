@@ -104,8 +104,11 @@ const groupSizeResolver = ({ targetOfferings, pastOfferings, compareTerms }) => 
  * targetOfferings / pastOfferings: offerings with groups (type, major, groupNumber,
  * maximumCapacity); past ones carry `academicTerm` { academicYear, season }.
  */
-const recommendGroups = ({ forecast, targetOfferings, pastOfferings, compareTerms, level = DEFAULT_LEVEL }) => {
-  const sizeFor = groupSizeResolver({ targetOfferings, pastOfferings, compareTerms });
+// `groupSizes` (step 5, what-if): { LECTURE: 40, ... } replaces the size from the data.
+const recommendGroups = ({ forecast, targetOfferings, pastOfferings, compareTerms, level = DEFAULT_LEVEL, groupSizes = {} }) => {
+  const fromData = groupSizeResolver({ targetOfferings, pastOfferings, compareTerms });
+  const sizeFor = (courseId, component, major) =>
+    groupSizes[component] ? { seats: groupSizes[component], source: "what-if size" } : fromData(courseId, component, major);
   const offeringsByCourse = new Map();
   for (const offering of targetOfferings) {
     const key = id(offering.course);

@@ -317,6 +317,29 @@ const row = (forecast, code) => forecast.courses.find((course) => course.code ==
     });
 
     // ---- Regression: academic history uses the same remaining-course helper ----
+    // Step 5 (what-if). DMET 301's rate 0.8 moves to 0.5 at -30 points and to 1 (kept at
+    // 100%) at +30: DMET 401 p = [1, 0.5, 0.5] -> E = 2.0; p = [1, 1, 1] -> E = 3.
+    await check("what-if pass rate: hand-computed DMET 401, clamped at 100%, certain rows untouched", () => {
+      assert.deepEqual(forecastDemand(clone(dataset), { passRateChange: 0 }), forecastDemand(clone(dataset)));
+      const lower = forecastDemand(clone(dataset), { passRateChange: -30 });
+      near(row(lower, "DMET 401").demand.expected, 2.0, "E at -30");
+      assert.equal(row(lower, "DMET 401").students.find((s) => s.studentId === data.students.s2.studentId).probability, 0.5);
+      const higher = forecastDemand(clone(dataset), { passRateChange: 30 });
+      assert.deepEqual([row(higher, "DMET 401").demand.expected, row(higher, "DMET 401").demand.low, row(higher, "DMET 401").demand.high], [3, 3, 3]);
+      for (const changed of [lower, higher]) {
+        assert.equal(row(changed, "DMET 402").demand.expected, 4); // retake + certain moving-up
+        assert.equal(row(changed, "DMET 601").demand.expected, 1); // graduation plan
+      }
+    });
+
+    await check("what-if pass rate: a higher rate never lowers any course's demand", () => {
+      const at = (change) => new Map(forecastDemand(clone(dataset), { passRateChange: change }).courses.map((c) => [c.code, c.demand.expected]));
+      const [down, same, up] = [at(-10), at(0), at(10)];
+      for (const [code, expected] of same) {
+        assert.ok((down.get(code) ?? 0) <= expected + 1e-9 && expected <= (up.get(code) ?? 0) + 1e-9, code);
+      }
+    });
+
     await check("academic history remaining courses are unchanged by the shared helper", async () => {
       const history = await getAcademicHistory({ role: "COORDINATOR" }, data.students.s4.studentId);
       assert.deepEqual(history.remainingCourses.map((c) => [c.code, c.status, c.prerequisitesMet]), [
@@ -390,6 +413,43 @@ const row = (forecast, code) => forecast.courses.find((course) => course.code ==
       for (const viewer of [coordinator, advisor, student1]) {
         assert.equal((await get("/api/demand-oracle/recommendations", viewer)).status, 403, viewer.role);
       }
+    });
+
+    await check("what-if API: pass rate -30 at the Average level changes DMET 401 only as computed", async () => {
+      const response = await get("/api/demand-oracle/what-if?level=mean&passRateChange=-30", admin);
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.changes, { passRateChange: -30, groupSizes: {} });
+      const lecture = response.body.rows.find((r) => r.code === "DMET 401" && r.component === "LECTURE");
+      assert.deepEqual([lecture.students, lecture.groups], [{ before: 2.6, after: 2, change: -0.6 }, { before: 1, after: 1, change: 0 }]);
+      assert.equal(response.body.rows.some((r) => r.code === "DMET 402" || r.code === "DMET 601"), false);
+      assert.ok(response.body.unchangedRows > 0);
+    });
+
+    await check("what-if API: lecture size 1 needs one group per student", async () => {
+      const response = await get("/api/demand-oracle/what-if?lectureSize=1", admin);
+      const lecture402 = response.body.rows.find((r) => r.code === "DMET 402" && r.component === "LECTURE");
+      assert.deepEqual([lecture402.groups.before, lecture402.groups.after, lecture402.groups.change, lecture402.status], [1, 4, 3, "ADD"]);
+      assert.deepEqual(lecture402.groupSize, { before: 10, after: 1 });
+      assert.ok(response.body.totals.after.groupsToAdd > response.body.totals.before.groupsToAdd);
+    });
+
+    await check("what-if API: changes are validated, other roles refused, nothing written", async () => {
+      const message = async (query) => (await get(`/api/demand-oracle/what-if${query}`, admin)).body.errors?.[0]?.message;
+      assert.equal(await message(""), "Choose at least one change: a pass rate change or a group size.");
+      assert.equal(await message("?passRateChange=0"), "Choose at least one change: a pass rate change or a group size.");
+      assert.equal(await message("?passRateChange=31"), "Pass rate change must be between -30 and +30 points.");
+      assert.equal(await message("?passRateChange=2.5"), "Pass rate change must be a whole number of percentage points.");
+      assert.equal(await message("?lectureSize=0"), "Lecture group size must be between 1 and 500 seats.");
+      assert.equal(await message("?labSize=abc"), "Lab group size must be a whole number of seats.");
+      assert.equal((await get("/api/demand-oracle/what-if?passRateChange=5&term=x", admin)).status, 400);
+      for (const viewer of [coordinator, advisor, student1]) {
+        assert.equal((await get("/api/demand-oracle/what-if?passRateChange=5", viewer)).status, 403, viewer.role);
+      }
+      assert.equal((await get("/api/demand-oracle/what-if?passRateChange=5")).status, 401);
+      const models = [CourseOffering, AcademicRecord, Student, GraduationPlan];
+      const before = await Promise.all(models.map((m) => m.countDocuments()));
+      assert.equal((await get("/api/demand-oracle/what-if?passRateChange=-10&tutorialSize=5", admin)).status, 200);
+      assert.deepEqual(await Promise.all(models.map((m) => m.countDocuments())), before);
     });
 
     await check("other roles get 403, no token gets 401", async () => {

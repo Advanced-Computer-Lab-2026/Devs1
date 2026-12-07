@@ -49,3 +49,23 @@
 }
 .demand-oracle-slots { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 12rem; text-align: left; }
 .demand-oracle-slots .cell-primary { white-space: nowrap; }
+
+.demand-oracle-whatif { margin-bottom: 18px; }
+.demand-oracle-whatif-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 12px; }
+.demand-oracle-field { display: flex; flex-direction: column; gap: 4px; }
+.demand-oracle-field label { color: var(--ui-text); font-size: 13px; font-weight: 600; }
+.demand-oracle-field :is(input, select) { min-height: 38px; }
+.demand-oracle-field .field-hint { margin: 0; color: var(--ui-muted); font-size: 12px; line-height: 1.4; }
+.demand-oracle-field-error { margin: 0; color: #a12735; font-size: 12px; font-weight: 600; }
+.demand-oracle-field input[aria-invalid="true"] { border-color: #a12735; }
+.demand-oracle-whatif-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.demand-oracle-whatif-actions .primary-button { width: fit-content; min-width: 12rem; margin: 0; }
+
+/* Spare width goes to the text columns, not to whichever column the browser picks:
+   number columns shrink to their content, the course column keeps room for its name. */
+.demand-oracle-table .demand-oracle-number { width: 1%; }
+.demand-oracle-table > tbody > tr > td:first-child { min-width: 13rem; }
+.demand-oracle-students td:first-child { min-width: 10rem; }
+.demand-oracle-whatif-actions .primary-button[aria-disabled="true"] { opacity: 0.7; cursor: progress; }
+.demand-oracle-page table.demand-oracle-students :is(th, td) { text-align: left; }
+.demand-oracle-students td:last-child { width: 40%; }

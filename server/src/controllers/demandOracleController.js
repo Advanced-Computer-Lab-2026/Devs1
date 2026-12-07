@@ -29,4 +29,12 @@ const getGroupRecommendations = async (req, res) => {
   }
 };
 
-module.exports = { getForecast, getBacktest, getGroupRecommendations };
+const getWhatIf = async (req, res) => {
+  try {
+    res.json(await service.getWhatIf(req.validated.query));
+  } catch (error) {
+    respondWithError(res, error);
+  }
+};
+
+module.exports = { getForecast, getBacktest, getGroupRecommendations, getWhatIf };

@@ -196,3 +196,35 @@ several groups are added, each placed group counts as busy for the next one.
 - Biweekly groups are treated as weekly (cautious: it can only overstate a clash).
 - Next term's standard timetables do not exist yet in the evaluation data, so clashes come
   from the next term's offerings and the forecast, not from study-group templates.
+
+# Step 5: what-if simulator
+
+Code: `server/src/services/demandOracle/simulate.js` (pure) plus optional inputs to the
+existing steps: `forecastDemand(dataset, { passRateChange })` and
+`recommendGroups({ ..., groupSizes })`; both default to the unchanged behaviour. API:
+`GET /api/demand-oracle/what-if` (Administrator only). Tests:
+`server/scripts/tests/testDemandOracleWhatIf.js` (pure) and the what-if checks in
+`testDemandOracleForecast.js` (hand-computed, validation, roles, read-only). Shown in the
+"What if" tab.
+
+## Scenario
+
+| Input | Range | Effect |
+|---|---|---|
+| `passRateChange` | -30..+30 points (whole) | every first-attempt pass rate r becomes min(1, max(0, r + Δ/100)); only "moving up" chances change (retakes and plans are certain) |
+| `lectureSize`, `tutorialSize`, `labSize` | 1..500 seats (whole) | replaces the group size taken from offerings, for every course |
+| `level` | mean / p75 / p90 | the caution level used for both runs |
+
+At least one change is required. The data is loaded once; the forecast and group counts
+run on it as it is (baseline) and with the changes (scenario). Rows (course, part, major)
+whose students at the chosen level, group count or status differ are listed, largest
+change in groups first; totals compare expected students, groups to add, rows needing
+more groups and groups more than needed. Deterministic (no random numbers), read-only.
+
+Hand check (fixture): DMET 301's pass rate 0.8 at -30 points becomes 0.5, so DMET 401's
+chances [1, 0.8, 0.8] become [1, 0.5, 0.5] and its expected students 2.6 -> 2.0; at +30 the
+rate is kept at 100% and every chance is 1 (expected 3).
+
+On the evaluation data the overall first-attempt pass rate is 98%, so pass-rate scenarios
+move expected students (527.6 -> 494.4 at -20 points) without changing group counts;
+group-size scenarios change counts directly.

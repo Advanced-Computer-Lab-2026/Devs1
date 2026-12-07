@@ -6,6 +6,7 @@ const { forecastDemand, compareTerms } = require("./demandOracle/forecast");
 const { backtestForecast } = require("./demandOracle/backtest");
 const { recommendGroups } = require("./demandOracle/capacity");
 const { suggestSlots } = require("./demandOracle/slots");
+const { compareScenario } = require("./demandOracle/simulate");
 const { SLOT_TIME_PAIRS } = require("../constants/slotTimes");
 
 const getNextTermForecast = async ({ referenceDate = new Date() } = {}) => {
@@ -37,4 +38,30 @@ const getGroupRecommendations = async ({ level, referenceDate = new Date() } = {
   };
 };
 
-module.exports = { getNextTermForecast, getBacktest, getGroupRecommendations };
+// Step 5: what-if. The data is loaded once; the forecast and group counts run on it as
+// it is and again with the Administrator's changes, and the results are compared.
+const getWhatIf = async ({ level, passRateChange = 0, lectureSize, tutorialSize, labSize, referenceDate = new Date() } = {}) => {
+  const dataset = await loadForecastDataset({ referenceDate, includePastOfferings: true });
+  const groupSizes = Object.fromEntries(
+    [["LECTURE", lectureSize], ["TUTORIAL", tutorialSize], ["LAB", labSize]].filter(([, size]) => size)
+  );
+  const run = (forecastOptions, sizes) => {
+    const forecast = forecastDemand(dataset, forecastOptions);
+    return {
+      forecast,
+      recommendation: recommendGroups({
+        forecast, targetOfferings: dataset.offerings, pastOfferings: dataset.pastOfferings, compareTerms, level, groupSizes: sizes,
+      }),
+    };
+  };
+  return {
+    ...compareScenario({
+      baseline: run({}, {}),
+      scenario: run({ passRateChange }, groupSizes),
+      changes: { passRateChange, groupSizes },
+    }),
+    generatedAt: new Date(),
+  };
+};
+
+module.exports = { getNextTermForecast, getBacktest, getGroupRecommendations, getWhatIf };
