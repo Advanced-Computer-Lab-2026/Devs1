@@ -23,6 +23,7 @@ import ExtraHoursRequestHistoryPage from "./pages/ExtraHoursRequestHistoryPage";
 import ExtraHoursReceiptPage from "./pages/ExtraHoursReceiptPage";
 import ExtraHoursStripeCheckoutPage from "./pages/ExtraHoursStripeCheckoutPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
+import DemandOraclePage from "./pages/DemandOraclePage";
 import AdminStudentDetailsPage, { CoordinatorNormalStudentDetailsPage } from "./pages/AdminStudentDetailsPage";
 import CoordinatorExtraHoursRequestsPage from "./pages/CoordinatorExtraHoursRequestsPage";
 import CoordinatorMandatoryRemovalRequestsPage from "./pages/CoordinatorMandatoryRemovalRequestsPage";
@@ -78,6 +79,7 @@ function App() {
         <Route path="/admin/terms" element={<AdminRoute><AcademicTermsPage /></AdminRoute>} />
         <Route path="/courses" element={<ProtectedRoute><CourseCataloguePage /></ProtectedRoute>} />
         <Route path="/admin/course-offerings" element={<AdminRoute><CourseOfferingListPage /></AdminRoute>} />
+        <Route path="/admin/demand-oracle" element={<AdminRoute><DemandOraclePage /></AdminRoute>} />
         <Route path="/admin/bachelor-projects" element={<AdminRoute><BachelorCataloguePage /></AdminRoute>} />
         <Route path="/admin/bachelor-offerings" element={<AdminRoute><BachelorOfferingsPage /></AdminRoute>} />
         <Route path="/admin/course-offerings/new" element={<AdminRoute><CourseOfferingFormPage /></AdminRoute>} />
