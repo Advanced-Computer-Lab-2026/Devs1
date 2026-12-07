@@ -9,7 +9,7 @@ const GraduationPlan = require("../../models/GraduationPlan");
 const MandatoryCourseRemovalRequest = require("../../models/MandatoryCourseRemovalRequest");
 const Student = require("../../models/Student");
 const { getCurrentActiveAcademicTerm } = require("../academicTermService");
-const { compareTerms } = require("./forecast");
+const { compareTerms } = require("./util");
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
@@ -54,7 +54,7 @@ const loadForecastDataset = async ({ referenceDate = new Date(), includePastOffe
       .lean(),
     AcademicRecord.find().select("student course academicTerm status grade creditHours attemptType").lean(),
     GraduationPlan.find({ status: { $in: ["SUBMITTED", "ACCEPTED", "EXIT_EXAM_APPROVED"] } })
-      .select("student status terms")
+      .select("student status terms updatedAt")
       .lean(),
     MandatoryCourseRemovalRequest.find({ status: "APPROVED" }).select("student course").lean(),
     // Cancelled offerings provide no seats.

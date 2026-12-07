@@ -14,7 +14,7 @@ const CAPACITY_VERSION = "demand-oracle/groups-1";
 const LEVELS = { mean: "Average", p75: "Safe (75%)", p90: "Very safe (90%)" };
 const DEFAULT_LEVEL = "p90";
 
-const id = (value) => String(value?._id ?? value);
+const { id, mostCommon, compareTerms } = require("./util");
 
 // A group that meets twice a week is stored as two rows with the same number, so groups
 // are counted by (major, groupNumber), never by row.
@@ -42,13 +42,6 @@ const groupsNeeded = (demand, groupSize) => {
   return Math.ceil(demand / groupSize - 1e-9);
 };
 
-const mostCommon = (values) => {
-  const counts = new Map();
-  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
-  // Most frequent; ties go to the smaller size (the cautious choice for counting groups).
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null;
-};
-
 /**
  * Group size for (course, component, major), from data only, first match wins:
  *  1. the course's groups of that component in the target term (same major first);
@@ -56,7 +49,7 @@ const mostCommon = (values) => {
  *  3. the most common size of that component across all offerings of every term.
  * Returns null when there is no group of that component anywhere (nothing is invented).
  */
-const groupSizeResolver = ({ targetOfferings, pastOfferings, compareTerms }) => {
+const groupSizeResolver = ({ targetOfferings, pastOfferings }) => {
   const byCourse = (offerings) => {
     const map = new Map();
     for (const offering of offerings) {
@@ -105,8 +98,8 @@ const groupSizeResolver = ({ targetOfferings, pastOfferings, compareTerms }) => 
  * maximumCapacity); past ones carry `academicTerm` { academicYear, season }.
  */
 // `groupSizes` (step 5, what-if): { LECTURE: 40, ... } replaces the size from the data.
-const recommendGroups = ({ forecast, targetOfferings, pastOfferings, compareTerms, level = DEFAULT_LEVEL, groupSizes = {} }) => {
-  const fromData = groupSizeResolver({ targetOfferings, pastOfferings, compareTerms });
+const recommendGroups = ({ forecast, targetOfferings, pastOfferings, level = DEFAULT_LEVEL, groupSizes = {} }) => {
+  const fromData = groupSizeResolver({ targetOfferings, pastOfferings });
   const sizeFor = (courseId, component, major) =>
     groupSizes[component] ? { seats: groupSizes[component], source: "what-if size" } : fromData(courseId, component, major);
   const offeringsByCourse = new Map();

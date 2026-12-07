@@ -13,22 +13,20 @@
 //   Rank slot sets by: expected students with a clash (sum over s of the chance s takes c
 //     times the largest chance s takes a clashing course), then how busy the slot already
 //     is for major m (fewer groups first, to spread the timetable), then day and time.
-//   Several new groups are placed one after another; each placed group counts as busy.
+//   Several new groups are placed one after another; each placed group counts as busy and
+//   as a group of its course, so later suggestions are checked against it too.
 // Rooms and instructors are not modelled, and students' choices among parallel groups
 // are unknown, so "clash-free" means: every student can still reach at least one group
 // of each other course they need, checked course by course (a necessary condition).
 
+const { timeToMinutes, overlaps } = require("../../utils/timetable");
+const { MAJORS, id, mostCommon, round1 } = require("./util");
+
 const SLOTS_VERSION = "demand-oracle/slots-1";
 const WEEK = ["SATURDAY", "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"];
 
-const id = (value) => String(value?._id ?? value);
-const toMinutes = (time) => {
-  const match = String(time || "").match(/^(\d{2}):(\d{2})$/);
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
-};
-const meetingOf = ({ day, startTime, endTime }) => ({ day, startTime, endTime, start: toMinutes(startTime), end: toMinutes(endTime) });
-const overlap = (a, b) => a.day === b.day && a.start < b.end && b.start < a.end;
-const round1 = (value) => Math.round(value * 10) / 10;
+const meetingOf = ({ day, startTime, endTime }) => ({ day, startTime, endTime, start: timeToMinutes(startTime), end: timeToMinutes(endTime) });
+const overlap = (a, b) => a.day === b.day && overlaps(a, b);
 
 // Groups of the target term keyed by course|component, each with its weekly meetings.
 // A group without a major (older offering style) is open to every major.
@@ -37,7 +35,7 @@ const groupIndex = (offerings) => {
   for (const offering of offerings) {
     const courseId = id(offering.course);
     for (const row of offering.groups || []) {
-      if (!row.day || toMinutes(row.startTime) === null || toMinutes(row.endTime) === null) continue;
+      if (!row.day || timeToMinutes(row.startTime) === null || timeToMinutes(row.endTime) === null) continue;
       const key = `${courseId}|${row.type}`;
       if (!index.has(key)) index.set(key, new Map());
       const groups = index.get(key);
@@ -51,12 +49,6 @@ const groupIndex = (offerings) => {
 
 const groupsFor = (index, courseId, component, major) =>
   [...(index.get(`${courseId}|${component}`)?.values() || [])].filter((group) => !group.major || !major || group.major === major);
-
-const mostCommon = (values, fallback) => {
-  const counts = new Map();
-  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? fallback;
-};
 
 /**
  * recommendation: output of recommendGroups. forecast: output of forecastDemand (courses
@@ -77,8 +69,8 @@ const suggestSlots = ({ recommendation, forecast, targetOfferings, slotPairs }) 
   for (const course of forecast.courses) {
     componentsByCourse.set(course.courseId, course.components);
     for (const student of course.students || []) {
-      if (!needsByStudent.has(student.studentId)) needsByStudent.set(student.studentId, { major: student.major, needs: new Map() });
-      needsByStudent.get(student.studentId).needs.set(course.courseId, student.probability);
+      if (!needsByStudent.has(student.studentId)) needsByStudent.set(student.studentId, new Map());
+      needsByStudent.get(student.studentId).set(course.courseId, student.probability);
     }
   }
 
@@ -87,7 +79,7 @@ const suggestSlots = ({ recommendation, forecast, targetOfferings, slotPairs }) 
   const markBusy = (major, meeting) => {
     for (const candidate of candidates) {
       if (!overlap(candidate, meeting)) continue;
-      for (const m of major ? [major] : ["CS", "DMET"]) {
+      for (const m of major ? [major] : MAJORS) {
         const key = `${m}|${candidate.day}|${candidate.startTime}`;
         busy.set(key, (busy.get(key) || 0) + 1);
       }
@@ -95,23 +87,48 @@ const suggestSlots = ({ recommendation, forecast, targetOfferings, slotPairs }) 
   };
   for (const groups of index.values()) for (const group of groups.values()) group.meetings.forEach((meeting) => markBusy(group.major, meeting));
 
+  // Groups a student of `major` could join, cached because the same lookups repeat for
+  // every candidate slot; the cache is cleared whenever a new group is placed.
+  const groupCache = new Map();
+  const reachableGroups = (courseId, component, major) => {
+    const key = `${courseId}|${component}|${major || ""}`;
+    if (!groupCache.has(key)) groupCache.set(key, groupsFor(index, courseId, component, major));
+    return groupCache.get(key);
+  };
+  const courseById = new Map(forecast.courses.map((course) => [course.courseId, course]));
+
   // Expected students with a clash, and their number, if the new group meets at `meetings`.
+  // First the courses whose part would become unreachable for a student of each major
+  // (every group they could join overlaps `meetings`), then each student's most likely
+  // such course. Usually nothing is blocked, and then no student needs to be visited.
   const clashes = (courseId, component, major, meetings) => {
-    const course = forecast.courses.find((c) => c.courseId === courseId);
+    const blockedByMajor = new Map();
+    const blockedFor = (studentMajor) => {
+      if (blockedByMajor.has(studentMajor)) return blockedByMajor.get(studentMajor);
+      const blocked = [];
+      for (const [otherCourseId, components] of componentsByCourse) {
+        for (const otherComponent of components || []) {
+          if (otherCourseId === courseId && otherComponent === component) continue;
+          const groups = reachableGroups(otherCourseId, otherComponent, studentMajor);
+          if (!groups.length) continue; // not offered yet: nothing to clash with
+          if (groups.every((group) => group.meetings.some((m) => meetings.some((n) => overlap(m, n))))) blocked.push(otherCourseId);
+        }
+      }
+      blockedByMajor.set(studentMajor, blocked);
+      return blocked;
+    };
+
     let expected = 0;
     let students = 0;
-    for (const student of course?.students || []) {
+    for (const student of courseById.get(courseId)?.students || []) {
       if (major && student.major !== major) continue;
-      const needs = needsByStudent.get(student.studentId)?.needs || new Map();
+      const blocked = blockedFor(student.major);
+      if (!blocked.length) continue;
+      const needs = needsByStudent.get(student.studentId);
       let worst = 0;
-      for (const [otherCourseId, chance] of needs) {
-        for (const otherComponent of componentsByCourse.get(otherCourseId) || []) {
-          if (otherCourseId === courseId && otherComponent === component) continue;
-          const groups = groupsFor(index, otherCourseId, otherComponent, student.major);
-          if (!groups.length) continue; // not offered yet: nothing to clash with
-          const blocked = groups.every((group) => group.meetings.some((m) => meetings.some((n) => overlap(m, n))));
-          if (blocked) worst = Math.max(worst, otherCourseId === courseId ? 1 : chance);
-        }
+      for (const otherCourseId of blocked) {
+        const chance = needs?.get(otherCourseId);
+        if (chance !== undefined) worst = Math.max(worst, otherCourseId === courseId ? 1 : chance);
       }
       if (worst > 0) {
         expected += student.probability * worst;
@@ -123,7 +140,7 @@ const suggestSlots = ({ recommendation, forecast, targetOfferings, slotPairs }) 
 
   const score = (courseId, component, major, meetings) => {
     const clash = clashes(courseId, component, major, meetings);
-    const majors = major ? [major] : ["CS", "DMET"];
+    const majors = major ? [major] : MAJORS;
     const load = meetings.reduce((sum, m) => sum + majors.reduce((s, x) => s + (busy.get(`${x}|${m.day}|${m.startTime}`) || 0), 0), 0);
     return { ...clash, load };
   };
@@ -155,6 +172,10 @@ const suggestSlots = ({ recommendation, forecast, targetOfferings, slotPairs }) 
         }
         if (!chosen.length) break;
         chosen.forEach((meeting) => markBusy(row.major, meeting));
+        const key = `${course.courseId}|${row.component}`;
+        if (!index.has(key)) index.set(key, new Map());
+        index.get(key).set(`new|${row.major || ""}|${n}`, { major: row.major || null, groupNumber: null, meetings: chosen });
+        groupCache.clear();
         suggestions.push({
           meetings: chosen.map(({ day, startTime, endTime }) => ({ day, startTime, endTime })),
           studentsWithClash: result.students,

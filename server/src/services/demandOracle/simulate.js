@@ -10,10 +10,11 @@
 //   groupSizes      { LECTURE, TUTORIAL, LAB }: seats per new group, replacing the size
 //                   taken from existing offerings.
 
+const { round1 } = require("./util");
+
 const SIMULATION_VERSION = "demand-oracle/what-if-1";
 
 const rowKey = (courseId, row) => `${courseId}|${row.component}|${row.major || ""}`;
-const round1 = (value) => Math.round(value * 10) / 10;
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
 const totalsOf = (forecast, recommendation) => ({

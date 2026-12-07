@@ -1,8 +1,9 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, memo, useEffect, useRef, useState } from "react";
 import ContentSkeleton from "../components/ContentSkeleton";
 import TableSearch from "../components/TableSearch";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
-import { termLabel } from "./advisingFormat";
+import { MAJOR_LABELS, formatHours as number, termLabel } from "./advisingFormat";
+import { formatTime } from "../utils/timeFormat";
 import {
   getDemandBacktest,
   getDemandForecast,
@@ -34,7 +35,7 @@ const LEVELS = [
 const REASONS = { "graduation-plan": "Graduation plan", retake: "Retake", "moving-up": "Moving up" };
 const COMPONENT_LABELS = { LECTURE: "Lecture", TUTORIAL: "Tutorial", LAB: "Lab" };
 const STATUS = {
-  ADD: ["workflow-pending_approval", (row) => `Add ${row.change} group${row.change === 1 ? "" : "s"}`],
+  ADD: ["workflow-pending_approval", (row) => `Add ${plural(row.change, "group")}`],
   ENOUGH: ["workflow-processed", () => "Enough"],
   MORE_THAN_NEEDED: ["workflow-not_started", (row) => `${-row.change} more than needed`],
   NO_GROUP_SIZE: ["workflow-reopened", () => "No group size known"],
@@ -47,31 +48,35 @@ const GROUP_FILTERS = [
   ["NO_GROUP_SIZE", "No group size known"],
 ];
 
-const number = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
 const range = ({ low, high }) => (low === high ? String(low) : `${low}–${high}`);
 const percent = (value) => (value === null || value === undefined ? "—" : `${(value * 100).toFixed(1)}%`);
 const signedPercent = (value) => (value === null || value === undefined ? "—" : `${value > 0 ? "+" : ""}${(value * 100).toFixed(1)}%`);
+const majorLabel = (major) => (major ? MAJOR_LABELS[major] || major : "All majors");
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 const matchesSearch = (course, search) =>
   !search || `${course.code} ${course.name || ""}`.toLowerCase().includes(search.toLowerCase());
 
 // Each tab loads when first opened and stays mounted afterwards, so switching tabs does
 // not reload it; `key` makes the groups tab reload when the caution level changes.
-function useOracleData(enabled, key, load, fallback) {
+function useOracleData(key, load, fallback, enabled = true) {
   const [state, setState] = useState({});
   const [attempt, setAttempt] = useState(0);
   const requestKey = `${key}#${attempt}`;
+  // The latest `load` is kept in a ref (updated before the request effect runs), so the
+  // request depends on the key alone.
+  const loadRef = useRef(load);
+  useEffect(() => { loadRef.current = load; });
   useEffect(() => {
     if (!enabled) return undefined;
     let cancelled = false;
-    load()
+    loadRef.current()
       .then(({ data }) => { if (!cancelled) setState({ requestKey, data }); })
       .catch((error) => { if (!cancelled) setState({ requestKey, error: getDemandOracleErrorMessage(error, fallback) }); });
     return () => { cancelled = true; };
-    // `load` is recreated each render; the request depends only on the key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, requestKey]);
-  const loading = enabled && state.requestKey !== requestKey;
-  return { loading, data: loading ? null : state.data, error: loading ? "" : state.error, retry: () => setAttempt((n) => n + 1) };
+  }, [enabled, requestKey, fallback]);
+  // Only the answer to the current request is shown; when disabled there is none.
+  const current = enabled && state.requestKey === requestKey;
+  return { loading: enabled && !current, data: current ? state.data : null, error: current ? state.error : "", retry: () => setAttempt((n) => n + 1) };
 }
 
 function LoadError({ message, onRetry, what }) {
@@ -80,6 +85,19 @@ function LoadError({ message, onRetry, what }) {
     <button className="secondary-button action-text-button" type="button" onClick={onRetry}>Retry {what}</button>
   </div>;
 }
+
+// The scrollable, labelled table shell every tab uses; each tab supplies the body.
+function OracleTable({ label, caption, columns, children }) {
+  return <div className="demand-oracle-table-wrap" role="region" aria-label={label} tabIndex={0}>
+    <table className="group-table demand-oracle-table">
+      <caption className="visually-hidden">{caption}</caption>
+      <thead><tr>{columns.map((column) => <th scope="col" key={column || "details"}>{column || <span className="visually-hidden">Students</span>}</th>)}</tr></thead>
+      {children}
+    </table>
+  </div>;
+}
+
+const CourseCell = ({ code, name }) => <td><span className="cell-primary mono">{code}</span><span className="cell-secondary">{name}</span></td>;
 
 function Assumptions({ items, title = "How this is calculated" }) {
   if (!items?.length) return null;
@@ -90,7 +108,7 @@ function Assumptions({ items, title = "How this is calculated" }) {
 }
 
 function ForecastTab({ search }) {
-  const { loading, data, error, retry } = useOracleData(true, "forecast", getDemandForecast, "We could not load the demand forecast.");
+  const { loading, data, error, retry } = useOracleData("forecast", getDemandForecast, "We could not load the demand forecast.");
   const [show, setShow] = useState("");
   const [open, setOpen] = useState(() => new Set());
   const toggle = (id) => setOpen((current) => {
@@ -122,16 +140,13 @@ function ForecastTab({ search }) {
       </select>
     </div>
     {courses.length === 0 ? <p className="admin-hint">No courses match your search and filter.</p> :
-      <div className="demand-oracle-table-wrap" role="region" aria-label="Next term demand by course" tabIndex={0}>
-        <table className="group-table demand-oracle-table">
-          <caption className="visually-hidden">Students expected to need each course in {termLabel(data.targetTerm)}</caption>
-          <thead><tr>{columns.map((column) => <th scope="col" key={column || "details"}>{column || <span className="visually-hidden">Students</span>}</th>)}</tr></thead>
+      <OracleTable label="Next term demand by course" caption={`Students expected to need each course in ${termLabel(data.targetTerm)}`} columns={columns}>
           <tbody>{courses.map((course) => {
             const isOpen = open.has(course.courseId);
             const reasons = Object.entries(course.breakdown.byReason).filter(([, count]) => count);
             return <Fragment key={course.courseId}>
               <tr>
-                <td><span className="cell-primary mono">{course.code}</span><span className="cell-secondary">{course.name}</span></td>
+                <CourseCell code={course.code} name={course.name} />
                 <td className="demand-oracle-number">{number(course.demand.expected)}</td>
                 <td className="demand-oracle-number">{range(course.demand)}</td>
                 <td>{reasons.length ? reasons.map(([reason, count]) => <span className="cell-secondary demand-oracle-reason" key={reason}>{REASONS[reason]}: {count}</span>) : <span className="cell-muted">Nobody</span>}</td>
@@ -141,7 +156,7 @@ function ForecastTab({ search }) {
                   : <span className="status-badge workflow-pending_approval">Not offered</span>}</td>
                 <td>{course.students.length ? <button type="button" className="secondary-button action-text-button" aria-expanded={isOpen}
                   aria-controls={isOpen ? `demand-students-${course.courseId}` : undefined} onClick={() => toggle(course.courseId)}>
-                  {isOpen ? "Hide students" : `Show ${course.students.length} student${course.students.length === 1 ? "" : "s"}`}
+                  {isOpen ? "Hide students" : `Show ${plural(course.students.length, "student")}`}
                 </button> : null}</td>
               </tr>
               {isOpen ? <tr className="demand-oracle-detail-row" id={`demand-students-${course.courseId}`}>
@@ -164,8 +179,7 @@ function ForecastTab({ search }) {
               </tr> : null}
             </Fragment>;
           })}</tbody>
-        </table>
-      </div>}
+      </OracleTable>}
     {data.electives.length ? <section className="demand-oracle-section" aria-labelledby="demand-electives-heading">
       <h3 id="demand-electives-heading" className="panel-title">Electives</h3>
       <p className="admin-hint">Which elective each student picks is not predicted, so electives are planned as one pool of seats per semester.</p>
@@ -188,10 +202,10 @@ function SuggestedSlots({ row }) {
   return <ul className="demand-oracle-slots">{row.suggestedSlots.map((suggestion, index) => <li key={index}>
     <span className="cell-primary">
       {row.suggestedSlots.length > 1 ? `New group ${index + 1}: ` : ""}
-      {suggestion.meetings.map((meeting) => `${DAY_LABELS[meeting.day]} ${meeting.startTime}–${meeting.endTime}`).join(", ")}
+      {suggestion.meetings.map((meeting) => `${DAY_LABELS[meeting.day]} ${formatTime(meeting.startTime)}–${formatTime(meeting.endTime)}`).join(", ")}
     </span>
     <span className="cell-secondary">{suggestion.studentsWithClash
-      ? `${suggestion.studentsWithClash} student${suggestion.studentsWithClash === 1 ? "" : "s"} may clash (about ${suggestion.expectedStudentsWithClash})`
+      ? `${plural(suggestion.studentsWithClash, "student")} may clash (about ${suggestion.expectedStudentsWithClash})`
       : "No clash for its students"}</span>
   </li>)}</ul>;
 }
@@ -199,7 +213,7 @@ function SuggestedSlots({ row }) {
 function GroupsTab({ search }) {
   const [level, setLevel] = useState("p90");
   const [status, setStatus] = useState("");
-  const { loading, data, error, retry } = useOracleData(true, `groups-${level}`, () => getDemandRecommendations(level), "We could not load the group recommendations.");
+  const { loading, data, error, retry } = useOracleData(`groups-${level}`, () => getDemandRecommendations(level), "We could not load the group recommendations.");
   const columns = ["Course", "Part", "Major", "Students planned for", "Group size", "Offered now", "Recommended", "Status", "Suggested time"];
 
   const levelPicker = <fieldset className="demand-oracle-levels">
@@ -220,11 +234,11 @@ function GroupsTab({ search }) {
       .flatMap((course) => course.rows.map((row) => ({ course, row })))
       .filter(({ row }) => !status || row.status === status);
     const toAdd = Object.values(data.totals).reduce((sum, total) => sum + total.groupsToAdd, 0);
-    announcement = `${data.levelLabel}: ${toAdd ? `${toAdd} group${toAdd === 1 ? "" : "s"} to add` : "no group needs to be added"}.`;
+    announcement = `${data.levelLabel}: ${toAdd ? `${plural(toAdd, "group")} to add` : "no group needs to be added"}.`;
     body = <>
       <p className="demand-oracle-context">
         At <strong>{data.levelLabel}</strong> for {termLabel(data.targetTerm)}: {toAdd
-          ? <strong>{toAdd} group{toAdd === 1 ? "" : "s"} to add</strong> : "no group needs to be added"}
+          ? <strong>{plural(toAdd, "group")} to add</strong> : "no group needs to be added"}
         {Object.entries(data.totals).filter(([, total]) => total.groupsToAdd).map(([component, total]) => ` · ${COMPONENT_LABELS[component]}: ${total.groupsToAdd}`)}.
         {" "}Nothing is changed automatically; edit offerings in Course Offerings.
       </p>
@@ -235,16 +249,13 @@ function GroupsTab({ search }) {
         </select>
       </div>
       {rows.length === 0 ? <p className="admin-hint">No rows match your search and filter.</p> :
-        <div className="demand-oracle-table-wrap" role="region" aria-label="Groups to offer" tabIndex={0}>
-          <table className="group-table demand-oracle-table">
-            <caption className="visually-hidden">Recommended groups per course, part and major</caption>
-            <thead><tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+        <OracleTable label="Groups to offer" caption="Recommended groups per course, part and major" columns={columns}>
             <tbody>{rows.map(({ course, row }) => {
               const [badge, text] = STATUS[row.status];
               return <tr key={`${course.courseId}-${row.component}-${row.major}`}>
-                <td><span className="cell-primary mono">{course.code}</span><span className="cell-secondary">{course.name}</span></td>
+                <CourseCell code={course.code} name={course.name} />
                 <td>{COMPONENT_LABELS[row.component]}</td>
-                <td>{row.major || "All majors"}</td>
+                <td>{majorLabel(row.major)}</td>
                 <td className="demand-oracle-number">{number(row.demand.atLevel)}<span className="cell-secondary">expected {number(row.demand.expected)}</span></td>
                 <td>{row.groupSize ? <><span className="demand-oracle-number">{row.groupSize.seats}</span><span className="cell-secondary">{row.groupSize.source}</span></> : <span className="cell-muted">Unknown</span>}</td>
                 <td className="demand-oracle-number">{row.existing.groups}{row.existing.groups ? <span className="cell-secondary">{row.existing.seats} seats</span> : null}</td>
@@ -253,8 +264,7 @@ function GroupsTab({ search }) {
                 <td><SuggestedSlots row={row} /></td>
               </tr>;
             })}</tbody>
-          </table>
-        </div>}
+        </OracleTable>}
       {data.electives.length ? <p className="admin-hint">Elective pool: {data.electives.map((pool) => `semester ${pool.semester} needs ${pool.seatsNeeded} seats, ${pool.lectureSeatsOffered} offered${pool.seatsShort ? ` (${pool.seatsShort} short)` : ""}`).join("; ")}.</p> : null}
       <Assumptions items={[...data.assumptions, ...(data.slots?.assumptions || [])]} />
     </>;
@@ -264,7 +274,7 @@ function GroupsTab({ search }) {
 }
 
 function AccuracyTab() {
-  const { loading, data, error, retry } = useOracleData(true, "accuracy", getDemandBacktest, "We could not load the forecast accuracy.");
+  const { loading, data, error, retry } = useOracleData("accuracy", getDemandBacktest, "We could not load the forecast accuracy.");
   const columns = ["Forecast for", "Made as of", "Students", "Courses", "Oracle error", "Range hit rate", "Last-year error", "Over / under"];
   if (loading) return <ContentSkeleton variant="dashboard" columns={columns} rows={6} label="Checking forecast accuracy..." />;
   if (error) return <LoadError message={error} onRetry={retry} what="accuracy check" />;
@@ -281,10 +291,7 @@ function AccuracyTab() {
       <div><dt>Actual inside the 90% range</dt><dd>{percent(allCutoffs.B2?.coverage)}</dd><dd className="cell-secondary">of {allCutoffs.B2?.courses ?? 0} course forecasts</dd></div>
       <div><dt>Over / under forecast</dt><dd>{signedPercent(allCutoffs.B2?.bias)}</dd><dd className="cell-secondary">positive means more than actual</dd></div>
     </dl>
-    <div className="demand-oracle-table-wrap" role="region" aria-label="Accuracy per term" tabIndex={0}>
-      <table className="group-table demand-oracle-table">
-        <caption className="visually-hidden">Forecast accuracy for each past term</caption>
-        <thead><tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+    <OracleTable label="Accuracy per term" caption="Forecast accuracy for each past term" columns={columns}>
         <tbody>{[...data.cutoffs].reverse().map((cutoff) => <tr key={cutoff.targetTerm.id}>
           <td>{termLabel(cutoff.targetTerm)}</td>
           <td>{termLabel(cutoff.asOfTerm)}</td>
@@ -295,8 +302,7 @@ function AccuracyTab() {
           <td className="demand-oracle-number">{cutoff.models.B0 ? percent(cutoff.models.B0.wape) : <span className="cell-muted">No term a year before</span>}</td>
           <td className="demand-oracle-number">{signedPercent(cutoff.models.B2?.bias)}</td>
         </tr>)}</tbody>
-      </table>
-    </div>
+    </OracleTable>
     <p className="admin-hint">Error is the total gap between forecast and actual students, as a share of actual students.</p>
     <Assumptions items={data.caveats} title="Limits of this check" />
   </>;
@@ -330,7 +336,7 @@ function WhatIfTab({ search }) {
   const [errors, setErrors] = useState({});
   const [scenario, setScenario] = useState(null);
   const query = scenario ? new URLSearchParams(scenario).toString() : "";
-  const { loading, data, error, retry } = useOracleData(Boolean(scenario), `whatif-${query}`, () => getDemandWhatIf(scenario), "We could not run this scenario.");
+  const { loading, data, error, retry } = useOracleData(`whatif-${query}`, () => getDemandWhatIf(scenario), "We could not run this scenario.", Boolean(scenario));
   const update = (field) => (event) => {
     setForm((current) => ({ ...current, [field]: event.target.value }));
     setErrors((current) => ({ ...current, [field]: undefined, form: undefined }));
@@ -348,7 +354,7 @@ function WhatIfTab({ search }) {
     setScenario(Object.fromEntries(Object.entries(form).map(([field, value]) => [field, value.trim()]).filter(([field, value]) => value && !(field === "passRateChange" && Number(value) === 0))));
   };
   const reset = () => { setForm(EMPTY_SCENARIO); setErrors({}); setScenario(null); };
-  const field = (name, label, hint, extra = {}) => <div className="demand-oracle-field">
+  const field = (name, label, hint, extra = {}) => <div className="demand-oracle-field" key={name}>
     <label htmlFor={`demand-whatif-${name}`}>{label}</label>
     <input id={`demand-whatif-${name}`} type="number" inputMode="numeric" step="1" value={form[name]} onChange={update(name)}
       aria-invalid={errors[name] ? true : undefined} aria-describedby={`demand-whatif-${name}-hint${errors[name] ? ` demand-whatif-${name}-error` : ""}`} {...extra} />
@@ -358,9 +364,7 @@ function WhatIfTab({ search }) {
 
   const columns = ["Course", "Part", "Major", "Students planned for", "Groups needed", "Offered now", "Status with the change"];
   let results = null;
-  // After Reset there is no scenario: the previous result must not stay on screen.
-  if (!scenario) results = null;
-  else if (loading) results = <ContentSkeleton variant="table" columns={columns} rows={6} label="Running the scenario..." />;
+  if (loading) results = <ContentSkeleton variant="table" columns={columns} rows={6} label="Running the scenario..." />;
   else if (error) results = <LoadError message={error} onRetry={retry} what="scenario" />;
   else if (data) {
     const { before, after } = data.totals;
@@ -381,17 +385,14 @@ function WhatIfTab({ search }) {
         {metric("Groups more than needed", "groupsMoreThanNeeded")}
       </dl>
       {rows.length === 0 ? <p className="admin-hint">{data.rows.length ? "No changed rows match your search." : "No course needs a different number of students or groups with this change."}</p> :
-        <div className="demand-oracle-table-wrap" role="region" aria-label="Rows changed by the scenario" tabIndex={0}>
-          <table className="group-table demand-oracle-table">
-            <caption className="visually-hidden">Course rows whose students or groups change in this scenario</caption>
-            <thead><tr>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+        <OracleTable label="Rows changed by the scenario" caption="Course rows whose students or groups change in this scenario" columns={columns}>
             <tbody>{rows.map((row) => {
               const [badge, text] = STATUS[row.status];
               const change = row.groups.after === null ? null : row.groups.after - row.offeredGroups;
               return <tr key={`${row.courseId}-${row.component}-${row.major}`}>
-                <td><span className="cell-primary mono">{row.code}</span><span className="cell-secondary">{row.name}</span></td>
+                <CourseCell code={row.code} name={row.name} />
                 <td>{COMPONENT_LABELS[row.component]}</td>
-                <td>{row.major || "All majors"}</td>
+                <td>{majorLabel(row.major)}</td>
                 <td className="demand-oracle-number">{number(row.students.before)} → {number(row.students.after)}<span className="cell-secondary">{row.students.change ? signed(row.students.change) : "no change"}</span></td>
                 <td className="demand-oracle-number">{row.groups.before ?? "—"} → {row.groups.after ?? "—"}
                   <span className="cell-secondary">{row.groups.change ? signed(row.groups.change) : row.groups.change === 0 ? "no change" : ""}{row.groupSize.before !== row.groupSize.after ? ` · ${row.groupSize.after ?? "?"} seats each` : ""}</span></td>
@@ -399,8 +400,7 @@ function WhatIfTab({ search }) {
                 <td><span className={`status-badge ${badge}`}>{text({ change })}</span></td>
               </tr>;
             })}</tbody>
-          </table>
-        </div>}
+        </OracleTable>}
       {data.unchangedRows ? <p className="admin-hint">{data.unchangedRows} other course row{data.unchangedRows === 1 ? " is" : "s are"} unchanged.</p> : null}
       <Assumptions items={data.assumptions} />
     </>;
@@ -411,7 +411,7 @@ function WhatIfTab({ search }) {
       <p id="demand-whatif-intro" className="demand-oracle-context">Try a change and compare it with the current plan for next term. Leave a field empty to keep it as it is.</p>
       <div className="demand-oracle-whatif-fields">
         {field("passRateChange", "Pass rate change (points)", "-30 to +30. -10 means every course is passed 10 points less often.", { min: -30, max: 30 })}
-        {SIZE_FIELDS.map(([name, label]) => <Fragment key={name}>{field(name, `${label} (seats)`, "1 to 500. Empty keeps the size from the offerings.", { min: 1, max: 500, placeholder: "From offerings" })}</Fragment>)}
+        {SIZE_FIELDS.map(([name, label]) => field(name, `${label} (seats)`, "1 to 500. Empty keeps the size from the offerings.", { min: 1, max: 500, placeholder: "From offerings" }))}
         <div className="demand-oracle-field">
           <label htmlFor="demand-whatif-level">Caution level</label>
           <select id="demand-whatif-level" value={form.level} onChange={update("level")}>
@@ -426,11 +426,17 @@ function WhatIfTab({ search }) {
       </div>
     </form>
     {/* Always mounted, so screen readers hear when a scenario's result is ready. */}
-    <p className="visually-hidden" aria-live="polite">{scenario && data && !loading
-      ? `Scenario ready: ${data.rows.length} changed row${data.rows.length === 1 ? "" : "s"}, ${data.totals.after.groupsToAdd} group${data.totals.after.groupsToAdd === 1 ? "" : "s"} to add.`
+    <p className="visually-hidden" aria-live="polite">{data
+      ? `Scenario ready: ${plural(data.rows.length, "changed row")}, ${plural(data.totals.after.groupsToAdd, "group")} to add.`
       : ""}</p>
     {results}
   </>;
+}
+
+const TAB_PANELS = { forecast: memo(ForecastTab), groups: memo(GroupsTab), accuracy: memo(AccuracyTab), whatif: memo(WhatIfTab) };
+function TabPanel({ name, search }) {
+  const Panel = TAB_PANELS[name];
+  return <Panel search={name === "accuracy" ? "" : search} />;
 }
 
 export default function DemandOraclePage() {
@@ -469,8 +475,7 @@ export default function DemandOraclePage() {
         </div>
         {TABS.filter(([key]) => visited.has(key)).map(([key]) => <div key={key} id={`demand-panel-${key}`} role="tabpanel"
           aria-labelledby={`demand-tab-${key}`} className="demand-oracle-panel" hidden={tab !== key}>
-          {key === "forecast" ? <ForecastTab search={search} /> : key === "groups" ? <GroupsTab search={search} />
-            : key === "whatif" ? <WhatIfTab search={search} /> : <AccuracyTab />}
+          <TabPanel name={key} search={search} />
         </div>)}
       </AdvisingDirectoryLayout>
     </div>

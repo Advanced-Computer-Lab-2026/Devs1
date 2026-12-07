@@ -312,6 +312,30 @@ const row = (forecast, code) => forecast.courses.find((course) => course.code ==
       assert.equal(forecast.electives[0].students, 2);
     });
 
+    await check("several binding plans: only the most recently updated one counts", () => {
+      // s4's accepted plan puts DMET 601 in the target term. A newer plan from another
+      // advisor moves it to the current term, so it leaves the target, whatever the order.
+      const newer = { student: data.students.s4._id, status: "SUBMITTED", updatedAt: "2099-01-01T00:00:00.000Z",
+        terms: [{ academicTerm: data.terms.current._id, courses: [{ course: data.courses.c3._id, academicTerm: data.terms.current._id }] }] };
+      for (const order of ["after", "before"]) {
+        const plans = clone(dataset);
+        plans.plans = order === "after" ? [...plans.plans, newer] : [newer, ...plans.plans];
+        assert.equal(row(forecastDemand(plans), "DMET 601"), undefined, order);
+      }
+      const older = clone(dataset);
+      older.plans = [{ ...newer, updatedAt: "2000-01-01T00:00:00.000Z" }, ...older.plans];
+      assert.equal(row(forecastDemand(older), "DMET 601").demand.expected, 1);
+    });
+
+    await check("a later REGULAR retake is not counted as a first attempt", () => {
+      // DMET 301 first attempts: 8 passed of 10. s4 failed it in the past Winter; a REGULAR
+      // retake passed in the past Spring must leave the rate at 8 / 10, not 9 / 11.
+      const retake = clone(dataset);
+      retake.records.push({ student: data.students.s4._id, course: data.courses.p1._id, academicTerm: termOf(data.terms.pastSpring), status: "COMPLETED", grade: "B", creditHours: 2, attemptType: "REGULAR" });
+      const s2 = row(forecastDemand(retake), "DMET 401").students.find((s) => s.studentId === data.students.s2.studentId);
+      assert.deepEqual(s2.uncertainPrerequisites, [{ code: "DMET 301", passRate: 0.8, attempts: 10, source: "course" }]);
+    });
+
     await check("same inputs give the same output", () => {
       assert.deepEqual(forecastDemand(clone(dataset)), base);
     });

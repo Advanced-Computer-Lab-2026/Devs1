@@ -40,7 +40,7 @@
 .demand-oracle-metrics dd.cell-secondary { font-size: 12px; font-weight: 400; color: var(--ui-muted); }
 
 .demand-oracle-notes { margin-top: 16px; color: var(--ui-soft); font-size: 13px; }
-.demand-oracle-notes summary { cursor: pointer; color: var(--ui-accent); }
+.demand-oracle-notes summary { cursor: pointer; color: var(--ui-accent); width: fit-content; min-height: 24px; padding: 4px 0; }
 .demand-oracle-notes ul { margin: 8px 0 0; padding-left: 18px; line-height: 1.6; }
 .demand-oracle-error { margin-bottom: 12px; }
 

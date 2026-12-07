@@ -5,23 +5,14 @@
 const { computeRemainingCourses } = require("../remainingCoursesService");
 const { semesterForMajor } = require("../curriculumService");
 const { distinctGroups } = require("./capacity");
+const { REGULAR_SEASONS, id, compareTerms, round2 } = require("./util");
 
 const METHOD_VERSION = "demand-oracle/forecast-1";
-const SEASON_ORDER = { WINTER: 0, SPRING: 1, SUMMER: 2 };
-const REGULAR_SEASONS = new Set(["WINTER", "SPRING"]);
 const BINDING_PLAN_STATUSES = new Set(["SUBMITTED", "ACCEPTED", "EXIT_EXAM_APPROVED"]);
 const COMPONENTS = ["LECTURE", "TUTORIAL", "LAB"];
 const ELECTIVES_PER_SEMESTER = 2; // curriculum: Elective I and Elective II
 const MIN_ATTEMPTS_FOR_COURSE_RATE = 5;
 const REASONS = ["graduation-plan", "retake", "moving-up"];
-
-const id = (value) => String(value?._id ?? value);
-
-// Academic order: year first, then Winter < Spring < Summer (never createdAt).
-const compareTerms = (a, b) => {
-  if (a.academicYear !== b.academicYear) return a.academicYear < b.academicYear ? -1 : 1;
-  return SEASON_ORDER[a.season] - SEASON_ORDER[b.season];
-};
 
 // Winter and Spring are regular semesters; Summer is not. `currentSemester` is the
 // student's semester in the current term, so moving to the next regular term adds one.
@@ -31,16 +22,26 @@ const projectedSemester = (currentSemester, currentTerm, targetTerm) => {
   return currentSemester + 1;
 };
 
-// First-attempt pass rate per course, from REGULAR attempts in terms strictly before
-// the current term (the current term's results are not known yet).
-const firstAttemptPassRates = (records, currentTerm) => {
+// First-attempt pass rate per course, from REGULAR attempts with a result in terms
+// strictly before the current term (the current term's results are not known yet).
+// Only each student's earliest such attempt of a course counts; a later REGULAR attempt
+// of the same course is a retake. `passRateChange` (what-if) adds percentage points to
+// every rate, kept within 0-100%.
+const RESULT_STATUSES = new Set(["COMPLETED", "FAILED", "UNATTENDED"]);
+const firstAttemptPassRates = (records, currentTerm, passRateChange = 0) => {
+  const firstAttempts = new Map();
+  for (const record of records) {
+    if (record.attemptType !== "REGULAR") continue;
+    if (!RESULT_STATUSES.has(record.status)) continue;
+    if (compareTerms(record.academicTerm, currentTerm) >= 0) continue;
+    const key = `${id(record.student)}|${id(record.course)}`;
+    const earlier = firstAttempts.get(key);
+    if (!earlier || compareTerms(record.academicTerm, earlier.academicTerm) < 0) firstAttempts.set(key, record);
+  }
   const byCourse = new Map();
   let passed = 0;
   let total = 0;
-  for (const record of records) {
-    if (record.attemptType !== "REGULAR") continue;
-    if (!["COMPLETED", "FAILED", "UNATTENDED"].includes(record.status)) continue;
-    if (compareTerms(record.academicTerm, currentTerm) >= 0) continue;
+  for (const record of firstAttempts.values()) {
     const key = id(record.course);
     const entry = byCourse.get(key) || { passed: 0, attempts: 0 };
     entry.attempts += 1;
@@ -49,11 +50,12 @@ const firstAttemptPassRates = (records, currentTerm) => {
     total += 1;
     if (record.status === "COMPLETED") passed += 1;
   }
-  const overall = total ? passed / total : 1;
+  const shift = (rate) => (passRateChange ? Math.min(1, Math.max(0, rate + passRateChange / 100)) : rate);
+  const overall = shift(total ? passed / total : 1);
   const rateFor = (courseId) => {
     const entry = byCourse.get(courseId);
     if (entry && entry.attempts >= MIN_ATTEMPTS_FOR_COURSE_RATE) {
-      return { rate: entry.passed / entry.attempts, attempts: entry.attempts, source: "course" };
+      return { rate: shift(entry.passed / entry.attempts), attempts: entry.attempts, source: "course" };
     }
     return { rate: overall, attempts: entry?.attempts || 0, source: "overall" };
   };
@@ -85,7 +87,6 @@ const quantile = (pmf, q) => {
   return pmf.length - 1;
 };
 
-const round2 = (value) => Math.round(value * 100) / 100;
 
 const summarizeDemand = (probabilities) => {
   const pmf = poissonBinomialPmf(probabilities);
@@ -118,18 +119,20 @@ const seatsFor = (offerings) => {
   return seats;
 };
 
-// One plan entry per course: where the student's binding graduation plan puts it.
+// One plan entry per course: where the student's binding graduation plan puts it. A
+// student can have several binding plans (one per advisor); as in graduationPlanService,
+// only the most recently updated one counts.
 const planEntriesFor = (plans) => {
+  const latest = plans
+    .filter((plan) => BINDING_PLAN_STATUSES.has(plan.status))
+    .reduce((best, plan) => (!best || new Date(plan.updatedAt || 0) >= new Date(best.updatedAt || 0) ? plan : best), null);
   const entries = new Map();
-  for (const plan of plans) {
-    if (!BINDING_PLAN_STATUSES.has(plan.status)) continue;
-    for (const term of plan.terms || []) {
-      for (const course of term.courses || []) {
-        entries.set(id(course.course), {
-          termId: id(course.academicTerm || term.academicTerm),
-          viaExitExam: Boolean(course.viaExitExam),
-        });
-      }
+  for (const term of latest?.terms || []) {
+    for (const course of term.courses || []) {
+      entries.set(id(course.course), {
+        termId: id(course.academicTerm || term.academicTerm),
+        viaExitExam: Boolean(course.viaExitExam),
+      });
     }
   }
   return entries;
@@ -148,7 +151,7 @@ const planEntriesFor = (plans) => {
  * }
  */
 // `passRateChange` (step 5, what-if): percentage points added to every pass rate, kept
-// within 0-100%. The default 0 leaves the forecast exactly as before.
+// within 0-100% (see firstAttemptPassRates). The default 0 leaves the forecast as before.
 const forecastDemand = (dataset, { passRateChange = 0 } = {}) => {
   const { currentTerm, targetTerm } = dataset;
   const courseById = new Map(dataset.courses.map((course) => [id(course), course]));
@@ -159,11 +162,7 @@ const forecastDemand = (dataset, { passRateChange = 0 } = {}) => {
       && courseById.has(id(record.course))
   ).map((record) => ({ ...record, course: courseById.get(id(record.course)) }));
 
-  const historical = firstAttemptPassRates(usableRecords, currentTerm);
-  const shift = (rate) => Math.min(1, Math.max(0, rate + passRateChange / 100));
-  const rates = passRateChange
-    ? { ...historical, overall: shift(historical.overall), rateFor: (courseId) => { const r = historical.rateFor(courseId); return { ...r, rate: shift(r.rate) }; } }
-    : historical;
+  const rates = firstAttemptPassRates(usableRecords, currentTerm, passRateChange);
   const recordsByStudent = new Map();
   for (const record of usableRecords) {
     const key = id(record.student);
@@ -183,6 +182,18 @@ const forecastDemand = (dataset, { passRateChange = 0 } = {}) => {
       curriculumByMajor.set(major, dataset.courses.filter((course) => (course.majors || []).includes(major)));
     }
     return curriculumByMajor.get(major);
+  };
+  // Semesters whose curriculum has an elective offered in the target season, per major.
+  const electiveSemestersByMajor = new Map();
+  const electiveSemestersFor = (major) => {
+    if (!electiveSemestersByMajor.has(major)) {
+      electiveSemestersByMajor.set(major, new Set(
+        curriculumFor(major)
+          .filter((course) => course.courseType === "ELECTIVE" && (course.offeringSeasons || []).includes(targetTerm.season))
+          .map((course) => semesterForMajor(course, major))
+      ));
+    }
+    return electiveSemestersByMajor.get(major);
   };
 
   const needs = new Map(); // courseId -> [{ student, reason, probability, uncertainPrerequisites }]
@@ -250,12 +261,7 @@ const forecastDemand = (dataset, { passRateChange = 0 } = {}) => {
     // which elective they choose is unknown, so no per-course number is invented.
     // Students with a binding graduation plan are left out: their plan names the courses.
     if (!hasPlan) {
-      const electiveSemesters = new Set(
-        curriculumFor(student.major)
-          .filter((course) => course.courseType === "ELECTIVE" && (course.offeringSeasons || []).includes(targetTerm.season))
-          .map((course) => semesterForMajor(course, student.major))
-      );
-      if (electiveSemesters.has(semester)) {
+      if (electiveSemestersFor(student.major).has(semester)) {
         if (!electivePools.has(semester)) electivePools.set(semester, []);
         electivePools.get(semester).push(who);
       }

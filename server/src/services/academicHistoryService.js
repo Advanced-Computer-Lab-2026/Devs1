@@ -3,7 +3,7 @@ const Course = require("../models/Course");
 const AcademicRecord = require("../models/AcademicRecord");
 const AdvisorAssignment = require("../models/AdvisorAssignment");
 const { calculateGpa, standingForGpa } = require("./gpaService");
-const { computeRemainingCourses, toTermSummary } = require("./remainingCoursesService");
+const { computeRemainingCourses, toTermSummary, attemptOf } = require("./remainingCoursesService");
 
 const SEASON_ORDER = { WINTER: 0, SPRING: 1, SUMMER: 2 };
 const ATTEMPT_ORDER = { REGULAR: 0, FIRST_MAKEUP: 1, SECOND_MAKEUP: 2 };
@@ -115,15 +115,6 @@ const getAcademicHistory = async (viewer, studentId) => {
 
   // A record whose course or term was deleted can no longer be placed anywhere.
   const validRecords = records.filter((record) => record.course && record.academicTerm);
-
-  const attemptOf = (record) => ({
-    courseKey: String(record.course._id),
-    grade: record.grade,
-    creditHours: record.creditHours,
-    academicYear: record.academicTerm.academicYear,
-    season: record.academicTerm.season,
-    attemptType: record.attemptType,
-  });
 
   // A regular attempt in a later term than the course's first attempt is a retake.
   const firstTermByCourse = new Map();

@@ -1,5 +1,6 @@
 const Joi = require("joi");
 const { runValidation } = require("./commonValidator");
+const { LEVELS, DEFAULT_LEVEL } = require("../services/demandOracle/capacity");
 
 // The forecast always targets the next term (decision 1) and the backtest covers every
 // past term, so neither takes parameters.
@@ -7,14 +8,10 @@ const validateForecastQuery = runValidation(Joi.object({}).required(), "query");
 const validateBacktestQuery = validateForecastQuery;
 
 // Caution level (decision 7): Average, Safe (75%) or Very safe (90%, the default).
-const validateRecommendationQuery = runValidation(
-  Joi.object({
-    level: Joi.string().valid("mean", "p75", "p90").default("p90").messages({
-      "any.only": "Level must be mean, p75 or p90.",
-    }),
-  }).required(),
-  "query"
-);
+const level = Joi.string().valid(...Object.keys(LEVELS)).default(DEFAULT_LEVEL).messages({
+  "any.only": "Level must be mean, p75 or p90.",
+});
+const validateRecommendationQuery = runValidation(Joi.object({ level }).required(), "query");
 
 // What-if (step 5): at least one change; pass rates move by -30..+30 points; group sizes
 // are whole seats from 1 to 500. Unknown parameters are refused.
@@ -26,9 +23,7 @@ const groupSize = (label) => Joi.number().integer().min(1).max(500).messages({
 });
 const validateWhatIfQuery = runValidation(
   Joi.object({
-    level: Joi.string().valid("mean", "p75", "p90").default("p90").messages({
-      "any.only": "Level must be mean, p75 or p90.",
-    }),
+    level,
     passRateChange: Joi.number().integer().min(-30).max(30).default(0).messages({
       "number.base": "Pass rate change must be a whole number of percentage points.",
       "number.integer": "Pass rate change must be a whole number of percentage points.",

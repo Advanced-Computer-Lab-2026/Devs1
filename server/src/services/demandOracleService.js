@@ -2,7 +2,7 @@
 // data with bulk queries and computes the forecast on demand; nothing is stored.
 
 const { loadForecastDataset, loadBacktestDataset } = require("./demandOracle/dataset");
-const { forecastDemand, compareTerms } = require("./demandOracle/forecast");
+const { forecastDemand } = require("./demandOracle/forecast");
 const { backtestForecast } = require("./demandOracle/backtest");
 const { recommendGroups } = require("./demandOracle/capacity");
 const { suggestSlots } = require("./demandOracle/slots");
@@ -28,7 +28,6 @@ const getGroupRecommendations = async ({ level, referenceDate = new Date() } = {
     forecast,
     targetOfferings: dataset.offerings,
     pastOfferings: dataset.pastOfferings,
-    compareTerms,
     level,
   });
   // Step 4: a suggested clash-free day and time for every group to add.
@@ -45,19 +44,19 @@ const getWhatIf = async ({ level, passRateChange = 0, lectureSize, tutorialSize,
   const groupSizes = Object.fromEntries(
     [["LECTURE", lectureSize], ["TUTORIAL", tutorialSize], ["LAB", labSize]].filter(([, size]) => size)
   );
-  const run = (forecastOptions, sizes) => {
-    const forecast = forecastDemand(dataset, forecastOptions);
-    return {
-      forecast,
-      recommendation: recommendGroups({
-        forecast, targetOfferings: dataset.offerings, pastOfferings: dataset.pastOfferings, compareTerms, level, groupSizes: sizes,
-      }),
-    };
-  };
+  const run = (forecast, sizes) => ({
+    forecast,
+    recommendation: recommendGroups({
+      forecast, targetOfferings: dataset.offerings, pastOfferings: dataset.pastOfferings, level, groupSizes: sizes,
+    }),
+  });
+  const baselineForecast = forecastDemand(dataset);
+  // A group-size-only scenario has the same forecast, so it is not computed twice.
+  const scenarioForecast = passRateChange ? forecastDemand(dataset, { passRateChange }) : baselineForecast;
   return {
     ...compareScenario({
-      baseline: run({}, {}),
-      scenario: run({ passRateChange }, groupSizes),
+      baseline: run(baselineForecast, {}),
+      scenario: run(scenarioForecast, groupSizes),
       changes: { passRateChange, groupSizes },
     }),
     generatedAt: new Date(),

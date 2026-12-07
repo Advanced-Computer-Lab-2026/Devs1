@@ -4,14 +4,11 @@
 // actually took each course in T (REGULAR academic records of T). Never shuffled across
 // time: each cut-off only sees terms strictly before its target.
 
-const { forecastDemand, compareTerms } = require("./forecast");
+const { forecastDemand } = require("./forecast");
+const { REGULAR_SEASONS, id, compareTerms, round2, round4 } = require("./util");
 
 const BACKTEST_VERSION = "demand-oracle/backtest-1";
-const REGULAR_SEASONS = new Set(["WINTER", "SPRING"]);
 
-const id = (value) => String(value?._id ?? value);
-const round2 = (value) => Math.round(value * 100) / 100;
-const round4 = (value) => Math.round(value * 10000) / 10000;
 const termSummary = (term) => ({ id: id(term), academicYear: term.academicYear, season: term.season });
 
 // MAE = mean |predicted - actual|; WAPE = Σ|error| / Σ actual; bias = Σ error / Σ actual

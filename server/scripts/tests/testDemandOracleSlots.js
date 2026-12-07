@@ -100,6 +100,20 @@ check("two new groups are spread over different slots", () => {
   assert.notDeepEqual(suggestedSlots[0].meetings, suggestedSlots[1].meetings);
 });
 
+check("a suggested group counts in later checks: new lecture and tutorial never share a slot", () => {
+  // NEW has no groups yet. Its first lecture goes to the free slot; the tutorial placed
+  // after it must avoid that slot, or its students could not attend both. BUSY (needed
+  // by nobody) makes slot B as busy as A once the lecture is placed, so load alone would
+  // put the tutorial on top of the lecture.
+  const courses = [course("NEW", ["LECTURE", "TUTORIAL"], [student("s1", 1)])];
+  const offerings = [{ course: "BUSY", groups: [row("LECTURE", "CS", 1, "SATURDAY", B)] }];
+  const result = run({ courses, offerings, rows: [["NEW", [addRow("LECTURE", "CS", 1), addRow("TUTORIAL", "CS", 1)]]] });
+  const [lecture] = rowOf(result, "NEW", 0).suggestedSlots;
+  const [tutorial] = rowOf(result, "NEW", 1).suggestedSlots;
+  assert.notDeepEqual(lecture.meetings, tutorial.meetings);
+  assert.equal(tutorial.studentsWithClash, 0);
+});
+
 check("rows that are not ADD are left unchanged; same input gives the same output", () => {
   const enough = { component: "LECTURE", major: "CS", change: 0, status: "ENOUGH" };
   const input = { ...base, rows: [["NEW", [enough, addRow("LECTURE", "CS", 1)]]] };
