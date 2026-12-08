@@ -70,8 +70,8 @@ try {
       if (path === '/home') homeBox = box;
       else for (const key of ['x', 'y', 'width', 'height']) assert(Math.abs(box[key] - homeBox[key]) < 1, `${width}px: Home and Schedule match ${key}`);
       assert(Math.abs(box.height - expectedHeight) < 1, 'Same height as advisor');
-      assert.equal(await page.getByRole('navigation', { name: 'Student pages' }).getByRole('link').count(), 3);
-      assert.equal(await page.locator('.advisor-island-links [aria-current="page"]').getAttribute('href'), path);
+      assert.equal(await page.getByRole('navigation', { name: 'Student pages' }).getByRole('link').count(), 2);
+      assert.equal(await page.locator('.normal-student-navigation [aria-current="page"]').getAttribute('href'), path);
       assert.equal(await page.locator('.standard-student-greeting-notch').count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px: no horizontal overflow`);
       assert.equal(await page.locator('.advisor-navigation-island').evaluate(el => getComputedStyle(el, '::before').content), 'none', 'No clipped rectangular shadow');
@@ -82,7 +82,7 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(origin + '/home');
-  const studentStyle = await page.locator('.advisor-island-links a').first().evaluate(el => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.paddingTop, s.paddingLeft, s.borderRadius]; });
+  const studentStyle = await page.locator('.normal-student-navigation > .advising-student-navigation-items > a').first().evaluate(el => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.paddingTop, s.paddingLeft, s.borderRadius]; });
   const advisor = await newContext({ id: 'advisor', role: 'ADVISOR', fullName: 'Fixture Advisor' });
   const advisorPage = await advisor.newPage(); await advisorPage.setViewportSize({ width: 1440, height: 900 }); await advisorPage.goto(origin + '/home');
   assert.deepEqual(studentStyle, await advisorPage.locator('.advisor-island-links a').first().evaluate(el => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.paddingTop, s.paddingLeft, s.borderRadius]; }));

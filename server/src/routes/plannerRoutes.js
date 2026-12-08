@@ -2,6 +2,8 @@ const express = require("express");
 const auth = require("../middleware/authMiddleware");
 const v = require("../validators/plannerValidator");
 const service = require("../services/plannerService");
+const focus = require("../services/plannerFocusService");
+const fv = require("../validators/plannerFocusValidator");
 const router = express.Router();
 router.use(auth, service.requirePlannerStudent);
 router.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
@@ -14,6 +16,12 @@ const handle = (fn, status = 200) => async (req, res) => {
   }
 };
 router.get("/tasks", v.list, handle(req => service.listTasks(req.plannerOwner, req.validated.query)));
+router.get("/focus", v.empty, handle(req => focus.state(req.plannerOwner)));
+router.get("/focus/tasks", fv.tasks, handle(req => focus.todayTasks(req.plannerOwner, req.validated.query.page)));
+router.get("/focus/sessions", fv.history, handle(req => focus.history(req.plannerOwner, req.validated.query)));
+router.delete("/focus/sessions/:id", v.id, v.empty, v.remove, handle(req => focus.removeHistory(req.plannerOwner, req.params.id, req.validated.body.revision)));
+router.post("/focus", v.empty, fv.start, handle(req => focus.start(req.plannerOwner, req.body), 201));
+router.post("/focus/:id", v.id, v.empty, fv.action, handle(req => focus.action(req.plannerOwner, req.params.id, req.body)));
 router.post("/tasks", v.empty, v.taskCreate, handle(req => service.saveTask(req.plannerOwner, null, req.body), 201));
 router.patch("/tasks/:id", v.id, v.empty, v.taskUpdate, handle(req => service.saveTask(req.plannerOwner, req.params.id, req.body)));
 router.delete("/tasks/:id", v.id, v.empty, v.remove, handle(req => service.removeTask(req.plannerOwner, req.params.id, req.body.revision)));

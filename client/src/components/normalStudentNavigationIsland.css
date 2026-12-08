@@ -45,3 +45,20 @@
 @media print {
   .normal-student-island-page .advisor-navigation-row { display: none; }
 }
+.normal-student-island-page .advisor-navigation-row { position: relative; z-index: 20; }
+.normal-student-navigation { display: flex; align-items: stretch; gap: 4px; height: 100%; }
+.normal-student-navigation .advising-student-navigation-items { display: contents; }
+.normal-student-navigation > .advising-student-navigation-items > :is(a, details) { flex: 1 1 auto; min-width: 0; }
+.normal-student-navigation .admin-nav-item { box-sizing: border-box; justify-content: center; height: 100%; padding: 8px clamp(6px, 1vw, 14px); color: var(--ui-soft); font: 600 15px/1.2 "DM Sans", system-ui, sans-serif; }
+.normal-student-navigation .admin-nav-item svg { width: 12px; height: 12px; flex: none; }
+.normal-student-navigation .admin-nav-item:is(:hover, [aria-current="page"], .is-current) { background: var(--ui-accent-soft); color: var(--ui-accent); }
+.normal-student-navigation .admin-nav-dropdown { z-index: 30; background: var(--ui-panel); border-color: var(--ui-line); }
+.normal-student-navigation .admin-nav-dropdown a { color: var(--ui-text); }
+.normal-student-navigation .admin-nav-dropdown a[aria-current="page"] { background: var(--ui-accent-soft); color: var(--ui-accent); }
+@media (max-width: 700px) {
+  .normal-student-navigation .admin-nav-group { position: static; }
+  .normal-student-navigation .admin-nav-group .admin-nav-dropdown { inset-inline: 0; width: auto; max-width: none; }
+}
+@media (max-width: 600px) {
+  .normal-student-navigation .admin-nav-item { padding: 4px; font-size: clamp(12px, 3.6vw, 14px); }
+}

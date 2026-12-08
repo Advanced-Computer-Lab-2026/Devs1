@@ -14,7 +14,7 @@ const parseDate = (value) => {
   return Number.isFinite(date.getTime()) ? date : new Date();
 };
 
-export default function DatePicker({ id, name, value = "", onChange, label, min, max, required = false, disabled = false, hideRequiredMessage = false }) {
+export default function DatePicker({ id, name, value = "", onChange, label, min, max, required = false, disabled = false, hideRequiredMessage = false, iconOnly = false }) {
   const [draft, setDraft] = useState(null);
   const [showError, setShowError] = useState(false);
   const uid = useId().replaceAll(":", "");
@@ -33,7 +33,7 @@ export default function DatePicker({ id, name, value = "", onChange, label, min,
   const visibleError = showError && error;
   const showErrorMessage = Boolean(visibleError && (!hideRequiredMessage || display));
   useLayoutEffect(() => {
-    inputRef.current.setCustomValidity(error);
+    inputRef.current?.setCustomValidity(error);
   }, [error]);
   const today = dateValue(new Date());
   const first = calendarDate(month, 0, 1);
@@ -44,16 +44,16 @@ export default function DatePicker({ id, name, value = "", onChange, label, min,
     setShowError(false);
     onChange({ target: { name, value: next } });
     popupRef.current.hidePopover();
-    inputRef.current.focus();
+    (iconOnly ? triggerRef : inputRef).current?.focus();
   };
   const focusDate = (next) => {
     if (!withinRange(dateValue(next))) return;
     setMonth(next);
     window.requestAnimationFrame(() => popupRef.current?.querySelector(`[data-date="${dateValue(next)}"]`)?.focus());
   };
-  return <div className="rounded-date-picker">
+  return <div className={`rounded-date-picker${iconOnly ? " is-icon-only" : ""}`}>
     <div className="rounded-date-trigger" style={{ anchorName: anchor }} data-invalid={Boolean(visibleError)}>
-      <input ref={inputRef} id={id} type="text" className="rounded-date-input" name={name} value={display}
+      {!iconOnly && <input ref={inputRef} id={id} type="text" className="rounded-date-input" name={name} value={display}
         placeholder="dd/mm/yyyy" maxLength={10} autoComplete="off" spellCheck={false}
         required={required} disabled={disabled} aria-label={label}
         aria-invalid={Boolean(visibleError) || undefined} aria-describedby={showErrorMessage ? `date-error-${uid}` : undefined}
@@ -74,9 +74,10 @@ export default function DatePicker({ id, name, value = "", onChange, label, min,
         onInvalid={(event) => { event.preventDefault(); setShowError(true); inputRef.current?.focus(); }}
         onKeyDown={(event) => {
           if (event.altKey && event.key === "ArrowDown") { event.preventDefault(); triggerRef.current?.click(); }
-        }} />
+        }} />}
     <button ref={triggerRef} type="button" className="rounded-date-calendar-button" disabled={disabled}
       aria-label={`Open ${label} calendar`} aria-haspopup="dialog" popoverTarget={`calendar-${uid}`}
+      title={iconOnly ? `${label}: ${formatDate(value)}` : undefined}
       onClick={() => {
         const preferredDate = value || today;
         const initialMonth = parseDate(min && preferredDate < min ? min : max && preferredDate > max ? max : preferredDate);
@@ -91,7 +92,7 @@ export default function DatePicker({ id, name, value = "", onChange, label, min,
     </div>
     {showErrorMessage && <span className="rounded-date-error" id={`date-error-${uid}`} role="alert">{error}</span>}
     <div ref={popupRef} id={`calendar-${uid}`} popover="auto" role="dialog" aria-label={`${label} calendar`}
-      className="rounded-calendar" style={{ positionAnchor: anchor }}>
+      className={`rounded-calendar${iconOnly ? " rounded-calendar-icon-picker" : ""}`} style={{ positionAnchor: anchor }}>
       <div className="rounded-calendar-heading">
         <button type="button" aria-label="Previous month" onClick={() => setMonth(calendarDate(month, -1, 1))}>‹</button>
         <strong aria-live="polite">{heading}</strong>

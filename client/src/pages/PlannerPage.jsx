@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -17,21 +17,23 @@ import { animatePlannerPendingTransfer } from "./plannerPendingTransfer";
 import { revealPlannerCalendarTransfer } from "./plannerCalendarTransfer";
 import { DEFAULT_TASK_FILTERS, matchesTaskFilters, comparePlannerTasks, matchesCalendarFilters } from "./plannerTaskFilters";
 import DatePicker from "../components/DatePicker";
+import PlannerFocus from "./PlannerFocus";
+import { taskForeground as contrast } from "./plannerTaskStyle";
 import "./directoryScrollbar.css";
 import "./planner.css";
+import "./plannerFocus.css";
 
 const ZONE = "Africa/Cairo";
 const tabs = [["pending", "Pending"], ["todo", "To do"], ["done", "Done"]];
 const formatStart = value => DateTime.fromISO(value, { zone: ZONE }).toFormat("d LLL · h:mm a");
-function contrast(hex) {
-  const rgb = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
-  return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722 > .179 ? "#000000" : "#ffffff";
-}
 export default function PlannerPage() {
   const { user } = useAuth();
   return user?.role === "STUDENT" && user.studentType === "NORMAL" ? <PlannerWorkspace key={user.id} /> : <Navigate to="/home" replace />;
 }
 function PlannerWorkspace() {
+  const { pathname } = useLocation();
+  const mode = pathname === "/my/planner/focus" ? "focus" : "plan";
+  const [focusReload, setFocusReload] = useState(0);
   const dragPreview = useRef(null);
   const calendarDrag = useRef(null), unscheduleHandler = useRef(null);
   const pendingFlights = useRef(new Map());
@@ -42,6 +44,11 @@ function PlannerWorkspace() {
   const [departingIds, setDepartingIds] = useState([]);
   const [pendingArrivals, setPendingArrivals] = useState([]);
   const calendar = useRef(null), list = useRef(null), pendingTab = useRef(null);
+  useEffect(() => {
+    if (mode !== "plan") return;
+    const frame = requestAnimationFrame(() => calendar.current?.getApi().updateSize());
+    return () => cancelAnimationFrame(frame);
+  }, [mode]);
   const selectionOrigin = useRef(null);
   const [bucket, setBucket] = useState("pending");
   const [search, setSearch] = useState("");
@@ -57,7 +64,7 @@ function PlannerWorkspace() {
     return () => media.removeEventListener("change", resize);
   }, []);
   useEffect(() => {
-    if (!desktopFilters || !showFilters) return;
+    if (!desktopFilters || !showFilters || mode !== "plan") return;
     filtersRef.current?.querySelector("input")?.focus();
     const outside = event => {
       if (!filtersRef.current?.contains(event.target) && !filterButtonRef.current?.contains(event.target)) setShowFilters(false);
@@ -69,7 +76,7 @@ function PlannerWorkspace() {
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", escape);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
-  }, [desktopFilters, showFilters]);
+  }, [desktopFilters, showFilters, mode]);
   const [taskFilters, setTaskFilters] = useState(DEFAULT_TASK_FILTERS);
   const [applyToCalendar, setApplyToCalendar] = useState(false);
   const calendarFiltersRef = useRef(null);
@@ -314,6 +321,7 @@ function PlannerWorkspace() {
     return transfer;
   };
   const editorSaved = (nextBucket, savedTask) => {
+    if (mode === "focus") { editor?.onFocusSaved?.(savedTask); refresh(); setFocusReload(value => value + 1); return; }
     const destinationBucket = nextBucket === "todo" && editor?.completed ? bucket : nextBucket === "todo" && !editor?.scheduledStart ? "pending" : nextBucket;
     if (nextBucket === "pending" && editor?.scheduledStart && savedTask && !savedTask.scheduledStart) {
       const source = [...document.querySelectorAll("[data-planner-event-id]")].find(element => element.dataset.plannerEventId === savedTask.id && !element.classList.contains("fc-event-mirror"));
@@ -372,7 +380,7 @@ function PlannerWorkspace() {
     return { backgroundColor: color, borderColor: color, textColor: contrast(color), display: matchesCalendarFilters(event, calendarFilters) ? undefined : "none", classNames: [...(task?.completed ? ["planner-completed-event"] : []), ...(task?.durationMinutes === 15 ? ["planner-quarter-hour-event"] : [])] };
   };
   return <main className="planner-page normal-student-island-page">
-    <div className="planner-layout">
+    <div className="planner-layout" hidden={mode !== "plan"} id="planner-plan-panel" role="region" aria-label="Plan">
       <section className="planner-calendar-section" aria-label="Planner calendar">
         <div className="planner-page-header">
           <NormalStudentNavigationRow />
@@ -493,6 +501,11 @@ function PlannerWorkspace() {
         <div className="planner-settings-cutout"><button type="button" className="planner-settings-button" aria-label="Manage categories" aria-haspopup="dialog" title="Planner settings" disabled={busy} onClick={() => setManageCategories(true)}><span aria-hidden="true">⚙</span></button></div>
       </aside>
     </div>
+    <PlannerFocus categories={categories} onEditTask={(task, onSaved) => setEditor({ ...task, onFocusSaved: onSaved })} onManageCategories={() => setManageCategories(true)} active={mode === "focus"} reload={focusReload} onTasksChanged={refresh} onScheduleTask={task => {
+      const now = DateTime.now().setZone(ZONE);
+      const start = now.plus({ minutes: 15 - now.minute % 15 }).startOf("minute");
+      setEditor({ ...task, scheduleRequested: true, suggestedStart: start.toFormat("yyyy-LL-dd'T'HH:mm"), durationMinutes: task.durationMinutes || 30 });
+    }} />
     {editor && <PlannerTaskEditor task={editor} categories={categories} onClose={() => setEditor(null)} onSaved={editorSaved} />}
     {monthDay && <PlannerDialog title={DateTime.fromJSDate(monthDay.date, { zone: ZONE }).toFormat("cccc, d LLLL")} subtitle={`${monthDay.events.length} events`} onClose={() => setMonthDay(null)}>
       <ul className="planner-month-day-events">{monthDay.events.map(event => <li key={event.id}>
