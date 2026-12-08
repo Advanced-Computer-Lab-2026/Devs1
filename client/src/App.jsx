@@ -55,6 +55,7 @@ import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
 import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";
 import ScheduleHistoryPage from "./pages/ScheduleHistoryPage";
+import CvDraftsPage from "./pages/CvDraftsPage";
 
 function App() {
   const { user } = useAuth();
@@ -76,6 +77,9 @@ function App() {
         <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
         <Route path="/my/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        <Route path="/my/cvs" element={<RoleRoute roles={["STUDENT"]}><CvDraftsPage /></RoleRoute>} />
+        <Route path="/my/cvs/new" element={<RoleRoute roles={["STUDENT"]}><CvDraftsPage /></RoleRoute>} />
+        <Route path="/my/cvs/:draftId" element={<RoleRoute roles={["STUDENT"]}><CvDraftsPage /></RoleRoute>} />
         <Route path="/admin/terms" element={<AdminRoute><AcademicTermsPage /></AdminRoute>} />
         <Route path="/courses" element={<ProtectedRoute><CourseCataloguePage /></ProtectedRoute>} />
         <Route path="/admin/course-offerings" element={<AdminRoute><CourseOfferingListPage /></AdminRoute>} />
