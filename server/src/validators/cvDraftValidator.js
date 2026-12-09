@@ -10,6 +10,11 @@ const entry = Joi.object({
   description: Joi.string().trim().max(3000).allow("").default(""),
 });
 
+const projectEntry = entry.keys({
+  toolsUsed: Joi.string().trim().max(500).allow("").default(""),
+  skills: Joi.string().trim().max(1000).allow("").default(""),
+});
+
 const body = Joi.object({
   title: Joi.string().trim().min(1).max(100).required(),
   contact: Joi.object({
@@ -23,7 +28,7 @@ const body = Joi.object({
   summary: Joi.string().trim().max(3000).allow("").default(""),
   education: Joi.array().items(entry).max(30).default([]),
   experience: Joi.array().items(entry).max(30).default([]),
-  projects: Joi.array().items(entry).max(30).default([]),
+  projects: Joi.array().items(projectEntry).max(30).default([]),
   skills: Joi.array().items(Joi.string().trim().max(100).allow("")).max(100).default([]),
   certifications: Joi.array().items(entry).max(30).default([]),
   languages: Joi.array().items(Joi.string().trim().max(100).allow("")).max(50).default([]),

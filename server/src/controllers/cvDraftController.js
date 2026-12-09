@@ -1,6 +1,7 @@
 const CvDraft = require("../models/CvDraft");
 const Student = require("../models/Student");
 const { renderCvDraftPdf } = require("../services/cvDraftPdfService");
+const { renderCvDraftDocument } = require("../services/cvDraftDocumentService");
 
 const studentForUser = async (userId) => {
   const student = await Student.findOne({ user: userId }).select("_id").lean();
@@ -70,4 +71,16 @@ const downloadMyCvDraftPdf = handle(async (req, res) => {
   res.status(200).send(pdf);
 }, "Unable to generate the CV PDF.");
 
-module.exports = { listMyCvDrafts, createMyCvDraft, getMyCvDraft, updateMyCvDraft, deleteMyCvDraft, downloadMyCvDraftPdf };
+const downloadMyCvDraftDocument = handle(async (req, res) => {
+  const student = await studentForUser(req.user.id);
+  const draft = await CvDraft.findOne({ _id: req.params.draftId, student: student._id }).lean();
+  if (!draft) return res.status(404).json({ message: "CV draft was not found." });
+  const document = renderCvDraftDocument(draft);
+  const safeTitle = (draft.title || "student-cv").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "student-cv";
+  res.setHeader("Content-Type", "application/rtf; charset=us-ascii");
+  res.setHeader("Content-Disposition", `attachment; filename="${safeTitle}.rtf"`);
+  res.setHeader("Content-Length", document.length);
+  res.status(200).send(document);
+}, "Unable to generate the CV document.");
+
+module.exports = { listMyCvDrafts, createMyCvDraft, getMyCvDraft, updateMyCvDraft, deleteMyCvDraft, downloadMyCvDraftPdf, downloadMyCvDraftDocument };

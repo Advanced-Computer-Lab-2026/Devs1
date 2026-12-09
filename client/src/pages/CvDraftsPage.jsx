@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../api/axios";
 import { getApiErrorMessage } from "../api/authApi";
-import { downloadCvDraftPdf, getCvPdfErrorMessage } from "../api/cvDraftApi";
+import { downloadCvDraftDocument, downloadCvDraftPdf, getCvPdfErrorMessage } from "../api/cvDraftApi";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useAuth } from "../context/useAuth";
 import AdvisingStudentNavigationRow from "../components/AdvisingStudentNavigationRow";
@@ -70,19 +70,42 @@ const editableDraft = (value) => ({
   summary: value.summary,
   education: (value.education || []).map(({ title, organization, location, startDate, endDate, description }) => ({ title, organization, location, startDate, endDate, description })),
   experience: (value.experience || []).map(({ title, organization, location, startDate, endDate, description }) => ({ title, organization, location, startDate, endDate, description })),
-  projects: (value.projects || []).map(({ title, organization, location, startDate, endDate, description }) => ({ title, organization, location, startDate, endDate, description })),
+  projects: (value.projects || []).map(({ title, toolsUsed, skills, organization, location, startDate, endDate, description }) => ({ title, toolsUsed, skills, organization, location, startDate, endDate, description })),
   certifications: (value.certifications || []).map(({ title, organization, location, startDate, endDate, description }) => ({ title, organization, location, startDate, endDate, description })),
   activities: (value.activities || []).map(({ title, organization, location, startDate, endDate, description }) => ({ title, organization, location, startDate, endDate, description })),
   skills: value.skills || [],
   languages: value.languages || [],
 });
 
-function EntryFields({ entry, onChange, onRemove, label }) {
-  const fields = [["title", "Role, degree, or project"], ["organization", "Organization or institution"], ["location", "Location"], ["startDate", "Start date"], ["endDate", "End date"], ["description", "Details"]];
-  return <fieldset className="cv-entry"><legend>{label}</legend><button className="cv-remove cv-entry-remove" type="button" onClick={onRemove} aria-label={`Remove ${label.toLowerCase()}`} title={`Remove ${label}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6" /></svg></button>
-    <div className="cv-field-grid">{fields.map(([key, title]) => <label className={key === "description" ? "cv-wide" : ""} key={key}>{title}
-      {key === "description" ? <textarea rows="3" maxLength="3000" value={entry[key] || ""} onChange={(event) => onChange(key, event.target.value)} /> : <input maxLength="160" value={entry[key] || ""} onChange={(event) => onChange(key, event.target.value)} />}
-    </label>)}</div>
+function EntryFields({ entry, onChange, onRemove, label, sectionKey }) {
+  const isEducation = sectionKey === "education";
+  const isProject = sectionKey === "projects";
+  const [showExtraDetails, setShowExtraDetails] = useState(Boolean(entry.description) && !isProject);
+  const roleLabel = sectionKey === "experience" ? "Role" : sectionKey === "activities" ? "Activity" : sectionKey === "certifications" ? "Certification" : "Role, degree, or project";
+  const fields = isProject
+    ? [["title", "Project name"], ["toolsUsed", "Tools used"], ["skills", "Skills"]]
+    : isEducation
+    ? [["organization", "School or university"], ["title", "Degree"], ["location", "Location"], ["startDate", "Start date"], ["endDate", "End date"]]
+    : [["title", roleLabel], ["organization", "Organization or institution"], ["location", "Location"], ["startDate", "Start date"], ["endDate", "End date"]];
+  return <fieldset className={`cv-entry${isProject ? " cv-entry-project" : ""}`}><legend>{label}</legend><button className="cv-remove cv-entry-remove" type="button" onClick={onRemove} aria-label={`Remove ${label.toLowerCase()}`} title={`Remove ${label}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6" /></svg></button>
+    <div className="cv-field-grid">{fields.map(([key, title]) => {
+      const isDate = key === "startDate" || key === "endDate";
+      const hasLegacyDate = isDate && entry[key] && !/^\d{4}-\d{2}-\d{2}$/.test(entry[key]);
+      if (key === "toolsUsed") return <div className="cv-project-suggestion-field cv-project-tools-field" key={key}>
+        <label>Tools used<input maxLength="500" value={entry.toolsUsed || ""} onChange={(event) => onChange("toolsUsed", event.target.value)} /></label>
+        <ToolSuggestions value={entry.toolsUsed || ""} onChange={(value) => onChange("toolsUsed", value)} />
+      </div>;
+      if (key === "skills") return <div className="cv-project-suggestion-field cv-project-skills-field" key={key}>
+        <label>Skills<input maxLength="1000" value={entry.skills || ""} onChange={(event) => onChange("skills", event.target.value)} /></label>
+        <ProjectSkillSuggestions value={entry.skills || ""} onChange={(value) => onChange("skills", value)} />
+      </div>;
+      return <label className={isProject && key === "title" ? "cv-project-name-field" : undefined} key={key}>{title}
+        <input type={isDate ? "date" : "text"} maxLength={isDate ? undefined : key === "toolsUsed" ? 500 : key === "skills" ? 1000 : 160} value={hasLegacyDate ? "" : entry[key] || ""} onChange={(event) => onChange(key, event.target.value)} />
+        {hasLegacyDate && <small className="cv-entry-date-note">Previously saved: {entry[key]}</small>}
+      </label>;
+    })}
+      {isProject ? <label className="cv-wide cv-entry-project-description">Brief description<textarea rows="3" maxLength="1000" value={entry.description || ""} onChange={(event) => onChange("description", event.target.value)} /></label> : showExtraDetails ? <div className="cv-wide cv-entry-extra-details"><label>Extra details<textarea rows="3" maxLength="3000" value={entry.description || ""} onChange={(event) => onChange("description", event.target.value)} /></label><button className="cv-entry-extra-details-remove" type="button" onClick={() => { onChange("description", ""); setShowExtraDetails(false); }} aria-label="Remove extra details" title="Remove extra details">×</button></div> : <div className="cv-wide cv-entry-extra-details"><button className="cv-secondary-button" type="button" onClick={() => setShowExtraDetails(true)}>Add extra details</button></div>}
+    </div>
   </fieldset>;
 }
 
@@ -129,7 +152,7 @@ function CvBentoCard({ sectionKey, icon, title, description, className = "", col
   </>;
 }
 
-function CvEntrySection({ sectionKey, title, description, entries, onChange, collapsible, openSection, detailHost, onToggleSection }) {
+function CvEntrySection({ sectionKey, title, description, entries, onChange, collapsible, gridMode = false, openSection, detailHost, onToggleSection }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const visibleIndex = Math.min(activeIndex, Math.max(0, entries.length - 1));
   const addLabel = { education: "education", experience: "experience", projects: "project", certifications: "certification", activities: "activity" }[sectionKey];
@@ -137,17 +160,22 @@ function CvEntrySection({ sectionKey, title, description, entries, onChange, col
     onChange([...entries, {}]);
     setActiveIndex(entries.length);
   };
-  const removeEntry = () => {
-    const nextEntries = entries.filter((_, index) => index !== visibleIndex);
+  const removeEntryAt = (removeIndex) => {
+    const nextEntries = entries.filter((_, index) => index !== removeIndex);
     onChange(nextEntries);
     setActiveIndex((index) => Math.min(index, Math.max(0, nextEntries.length - 1)));
   };
+  const removeEntry = () => removeEntryAt(visibleIndex);
+  const updateEntry = (entryIndex, field, value) => onChange(entries.map((item, index) => index === entryIndex ? { ...item, [field]: value } : item));
 
   return <CvBentoCard sectionKey={sectionKey} icon={sectionKey} title={title} description={description} className={`cv-entry-section cv-${sectionKey}-section`} collapsible={collapsible} openSection={openSection} detailHost={detailHost} onToggleSection={onToggleSection}>
-    <div className="cv-section-heading cv-entry-section-heading"><button className="cv-secondary-button" type="button" onClick={addEntry}>Add {addLabel}</button></div>
-    {entries.length ? <div className="cv-entry-carousel">
+    {!gridMode && <div className="cv-section-heading cv-entry-section-heading"><button className="cv-secondary-button cv-add-icon-button" type="button" onClick={addEntry} aria-label={`Add ${addLabel}`} title={`Add ${addLabel}`}>+</button></div>}
+    {gridMode ? <div className="cv-entry-grid">
+      {entries.map((entry, index) => <EntryFields key={entry._id || index} sectionKey={sectionKey} label={`${title} ${index + 1}`} entry={entry} onChange={(field, value) => updateEntry(index, field, value)} onRemove={() => removeEntryAt(index)} />)}
+      <button className="cv-secondary-button cv-add-icon-button cv-entry-grid-add" type="button" onClick={addEntry} aria-label={`Add ${addLabel}`} title={`Add ${addLabel}`}>+</button>
+    </div> : entries.length ? <div className="cv-entry-carousel">
       <button className="cv-entry-arrow" type="button" disabled={visibleIndex === 0} onClick={() => setActiveIndex((index) => Math.max(0, index - 1))} aria-label={`Show previous ${addLabel} entry`} title={`Previous ${addLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
-      <div className="cv-entry-card-slot" aria-live="polite"><EntryFields key={entries[visibleIndex]._id || visibleIndex} label={`${title} ${visibleIndex + 1}`} entry={entries[visibleIndex]} onChange={(field, value) => onChange(entries.map((item, index) => index === visibleIndex ? { ...item, [field]: value } : item))} onRemove={removeEntry} /></div>
+      <div className="cv-entry-card-slot" aria-live="polite"><EntryFields key={entries[visibleIndex]._id || visibleIndex} sectionKey={sectionKey} label={`${title} ${visibleIndex + 1}`} entry={entries[visibleIndex]} onChange={(field, value) => updateEntry(visibleIndex, field, value)} onRemove={removeEntry} /></div>
       <button className="cv-entry-arrow" type="button" disabled={visibleIndex >= entries.length - 1} onClick={() => setActiveIndex((index) => Math.min(entries.length - 1, index + 1))} aria-label={`Show next ${addLabel} entry`} title={`Next ${addLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></button>
       <span className="cv-entry-position">{visibleIndex + 1} of {entries.length}</span>
     </div> : <p className="cv-empty-inline">No {title.toLowerCase()} added yet.</p>}
@@ -155,6 +183,31 @@ function CvEntrySection({ sectionKey, title, description, entries, onChange, col
 }
 
 const suggestedSkills = ["Communication", "Teamwork", "Problem-solving", "Time management", "Adaptability", "Critical thinking", "Python", "Microsoft Excel", "Data analysis", "Project management", "Leadership", "Public speaking"];
+const suggestedTools = ["React", "Node.js", "Express", "MongoDB", "JavaScript", "TypeScript", "Python", "Git", "Docker", "Figma", "PostgreSQL", "AWS"];
+
+function ToolSuggestions({ value, onChange }) {
+  const values = value.split(",").map((item) => item.trim()).filter(Boolean);
+  const existing = new Set(values.map((item) => item.toLocaleLowerCase()));
+  const available = suggestedTools.filter((tool) => !existing.has(tool.toLocaleLowerCase()));
+  if (!available.length) return null;
+
+  return <div className="cv-skill-suggestions" role="group" aria-label="Suggested tools to add">
+    <p>Suggested tools</p>
+    <div>{available.map((tool) => <button className="cv-skill-suggestion" type="button" key={tool} onClick={() => onChange([...values, tool].join(", "))} aria-label={`Add ${tool} to tools used`}>+ {tool}</button>)}</div>
+  </div>;
+}
+
+function ProjectSkillSuggestions({ value, onChange }) {
+  const values = value.split(",").map((item) => item.trim()).filter(Boolean);
+  const existing = new Set(values.map((item) => item.toLocaleLowerCase()));
+  const available = suggestedSkills.filter((skill) => !existing.has(skill.toLocaleLowerCase()));
+  if (!available.length) return null;
+
+  return <div className="cv-skill-suggestions" role="group" aria-label="Suggested project skills to add">
+    <p>Suggested skills</p>
+    <div>{available.map((skill) => <button className="cv-skill-suggestion" type="button" key={skill} onClick={() => onChange([...values, skill].join(", "))} aria-label={`Add ${skill} to project skills`}>+ {skill}</button>)}</div>
+  </div>;
+}
 
 function SkillSuggestions({ values, onChange }) {
   const existing = new Set(values.map((value) => value.trim().toLocaleLowerCase()));
@@ -174,14 +227,14 @@ function SkillValueChips({ values, onChange, showAdd = false }) {
       <button className="cv-skill-remove" type="button" onClick={() => onChange(values.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove skill ${index + 1}`}><span aria-hidden="true">×</span></button>
     </div>)}
     {!values.length && <p className="cv-empty-inline">No skills added yet.</p>}
-    {showAdd && <button className="cv-secondary-button" type="button" onClick={() => onChange([...values, ""])}>Add skill</button>}
+    {showAdd && <button className="cv-secondary-button cv-add-icon-button" type="button" onClick={() => onChange([...values, ""])} aria-label="Add skill" title="Add skill">+</button>}
   </div>;
 }
 
 function StringList({ title, description, values, onChange, openSection, detailHost, onToggleSection }) {
   const sectionKey = title === "Skills" ? "skills" : "languages";
   return <CvBentoCard sectionKey={sectionKey} icon={sectionKey} title={title} description={description} className={`cv-${sectionKey}-section`} openSection={openSection} detailHost={detailHost} onToggleSection={onToggleSection}>
-    <div className="cv-section-heading cv-entry-section-heading"><button className="cv-secondary-button" type="button" onClick={() => onChange([...values, ""])}>Add {title === "Skills" ? "skill" : "language"}</button></div>
+    <div className="cv-section-heading cv-entry-section-heading"><button className="cv-secondary-button cv-add-icon-button" type="button" onClick={() => onChange([...values, ""])} aria-label={`Add ${title === "Skills" ? "skill" : "language"}`} title={`Add ${title === "Skills" ? "skill" : "language"}`}>+</button></div>
     {title === "Skills" && <SkillSuggestions values={values} onChange={onChange} />}
     {title === "Skills" ? <SkillValueChips values={values} onChange={onChange} /> : values.length ? values.map((value, index) => <div className="cv-string-row" key={index}><label><span className="visually-hidden">{title} {index + 1}</span><input maxLength="100" value={value} onChange={(event) => onChange(values.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} /></label><button className="cv-remove" type="button" onClick={() => onChange(values.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove ${title.toLowerCase()} ${index + 1}`}>Remove</button></div>) : <p className="cv-empty-inline">No {title.toLowerCase()} added yet.</p>}
   </CvBentoCard>;
@@ -201,7 +254,9 @@ function LanguagePicker({ values, onChange, collapsible = true, openSection, det
   const customLanguages = [...new Set(values.filter((value) => typeof value === "string" && value.trim() && !knownNames.has(normalized(value))))]
     .map((name) => ({ code: `custom-${name}`, name }));
   const options = [...standardLanguages, ...customLanguages];
-  const filtered = options.filter(({ name, code }) => `${name} ${code}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const searchQuery = query.trim().toLocaleLowerCase();
+  const filtered = searchQuery ? options.filter(({ name, code }) => `${name} ${code}`.toLocaleLowerCase().includes(searchQuery)) : [];
+  const visibleResults = filtered.slice(0, 5);
   const selectedCount = values.filter((value) => typeof value === "string" && value.trim()).length;
   const selectedLanguages = [...new Map(values.filter((value) => typeof value === "string" && value.trim()).map((value) => [normalized(value), value.trim()])).values()];
   const toggleLanguage = (name) => {
@@ -210,19 +265,19 @@ function LanguagePicker({ values, onChange, collapsible = true, openSection, det
     else if (selectedCount < 50) onChange([...values, name]);
   };
 
-  return <CvBentoCard sectionKey="languages" icon="languages" title="Languages" description="Select every language you know." className="cv-language-section" collapsible={collapsible} openSection={openSection} detailHost={detailHost} onToggleSection={onToggleSection}>
+  return <CvBentoCard sectionKey="languages" icon="languages" title="Languages" className="cv-language-section" collapsible={collapsible} openSection={openSection} detailHost={detailHost} onToggleSection={onToggleSection}>
     <div className="cv-language-layout">
       <div className="cv-language-panel">
-        <h3>Language list</h3>
         <label className="cv-language-search">Search languages<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Type a language name" /></label>
         <div className="cv-language-options" role="group" aria-label="Available languages">
-          {filtered.length ? filtered.map(({ code, name }) => {
+          {searchQuery && visibleResults.length ? visibleResults.map(({ code, name }) => {
             const checked = values.some((value) => normalized(value) === normalized(name));
             return <label className="cv-language-option" key={code}>
               <input type="checkbox" checked={checked} disabled={!checked && selectedCount >= 50} onChange={() => toggleLanguage(name)} />
               <span>{name}</span>
             </label>;
-          }) : <p className="cv-empty-inline">No languages match your search.</p>}
+          }) : searchQuery ? <p className="cv-empty-inline">No languages match your search.</p> : null}
+          {filtered.length > visibleResults.length && <p className="cv-empty-inline">More matches available. Type to narrow your search.</p>}
         </div>
       </div>
       <div className="cv-language-panel cv-language-selected-panel">
@@ -330,10 +385,12 @@ export default function CvDraftsPage() {
   const StringCollection = guidedCreation ? GuidedStringList : StringList;
   const [openBentoSection, setOpenBentoSection] = useState("");
   const [drafts, setDrafts] = useState([]);
+  const [draftSearchQuery, setDraftSearchQuery] = useState("");
   const [draft, setDraft] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [downloadingId, setDownloadingId] = useState("");
+  const [downloadingFormat, setDownloadingFormat] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [validationErrors, setValidationErrors] = useState([]);
@@ -410,21 +467,26 @@ export default function CvDraftsPage() {
     finally { setSaving(false); }
   };
 
-  const downloadPdf = async (id, filename) => {
+  const downloadExport = async (id, filename, format = "pdf") => {
     if (!id || downloadingId) return;
-    setDownloadingId(id); setError("");
+    setDownloadingId(id); setDownloadingFormat(format); setError("");
     try {
-      const response = await downloadCvDraftPdf(id);
-      const url = URL.createObjectURL(new Blob([response.data], { type: "application/pdf" }));
+      const isDocument = format === "document";
+      const response = isDocument ? await downloadCvDraftDocument(id) : await downloadCvDraftPdf(id);
+      const extension = isDocument ? "rtf" : "pdf";
+      const mimeType = isDocument ? "application/rtf" : "application/pdf";
+      const url = URL.createObjectURL(new Blob([response.data], { type: mimeType }));
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `${(filename || "student-cv").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-|-$/g, "") || "student-cv"}.pdf`;
+      anchor.download = `${(filename || "student-cv").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-|-$/g, "") || "student-cv"}.${extension}`;
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (downloadError) {
-      setError(await getCvPdfErrorMessage(downloadError, "Unable to download this CV as a PDF. Please try again."));
-    } finally { setDownloadingId(""); }
+      setError(await getCvPdfErrorMessage(downloadError, format === "document" ? "Unable to download this CV as a document. Please try again." : "Unable to download this CV as a PDF. Please try again."));
+    } finally { setDownloadingId(""); setDownloadingFormat(""); }
   };
+  const downloadPdf = (id, filename) => downloadExport(id, filename, "pdf");
+  const downloadDocument = (id, filename) => downloadExport(id, filename, "document");
 
   const removeDraft = async (id) => {
     const target = drafts.find((item) => item._id === id);
@@ -447,6 +509,16 @@ export default function CvDraftsPage() {
 
   const pageTitle = draft ? (draft.title || "Edit CV draft") : "My CVs";
   const isEntrySectionOpen = ["education", "experience", "projects", "certifications", "activities"].includes(openBentoSection);
+  const isLanguageSectionOpen = openBentoSection === "languages";
+  const normalizedDraftSearch = draftSearchQuery.trim().toLocaleLowerCase();
+  const filteredDrafts = normalizedDraftSearch ? drafts.filter((item) => {
+    const nameText = [item.title, item.contact?.fullName].filter(Boolean).join(" ").toLocaleLowerCase();
+    const dateText = [item.createdAt, item.updatedAt].filter(Boolean).flatMap((dateValue) => {
+      const date = new Date(dateValue);
+      return Number.isNaN(date.getTime()) ? [] : [date.toLocaleDateString(), date.toLocaleString(), date.toLocaleDateString(undefined, { month: "long" }), date.toLocaleDateString(undefined, { month: "short" }), date.toISOString().slice(0, 10)];
+    }).join(" ").toLocaleLowerCase();
+    return nameText.includes(normalizedDraftSearch) || dateText.includes(normalizedDraftSearch);
+  }) : drafts;
   return <main className={`student-home-page cv-page${guidedCreation ? " is-guided-page" : ""}${draft && !guidedCreation ? " is-editor-page" : ""}${showIsland ? ` advisor-island-page ${user?.studentType === "ADVISING" ? "advising-student-island-page" : "normal-student-island-page"}` : ""}`}>
     <div className="student-home-shell cv-shell">
       <section className="student-home-panel cv-panel" aria-labelledby="cv-page-title">
@@ -456,17 +528,20 @@ export default function CvDraftsPage() {
             <div className="cv-header-title"><h1 id="cv-page-title">{pageTitle}</h1><p>{draft ? "Build and save your CV as a private draft. You can return and edit it at any time." : "Create and manage your CV drafts."}</p></div>
           </div>
         </header>
-        <div className="cv-content">
+        <div className={`cv-content${!draft && !loading && !isNew ? " cv-list-content" : ""}`}>
           {error && <div className="cv-alert" role="alert" aria-live="assertive"><strong>{error}</strong>
             {validationErrors.length > 0 && <><p>Review these fields and correct each item before saving:</p><ul>{validationErrors.map((item, index) => <li key={`${item.field || "request"}-${index}`}><strong>{item.field ? item.field.replaceAll(".", " → ") : "CV details"}:</strong> {item.message}</li>)}</ul></>}
           </div>}{message && <p className="cv-success" role="status">{message}</p>}
           {loading ? <p role="status">Loading your CV drafts…</p> : draft ? <>
-            <div className="cv-toolbar"><Link className="cv-back-link" to="/my/cvs">← All CV drafts</Link><div className="cv-toolbar-actions"><span>Draft · Last saved {draft.updatedAt ? new Date(draft.updatedAt).toLocaleString() : "not saved yet"}</span>{(draftId || activeDraftId) && <button className="cv-secondary-button" type="button" disabled={Boolean(downloadingId)} onClick={() => downloadPdf(draftId || activeDraftId, draft.title)}>{downloadingId ? "Preparing PDF…" : "Download saved PDF"}</button>}</div></div>
-            <form onSubmit={save} className={`cv-form${guidedCreation ? " is-guided" : ""}`}>
+            <div className="cv-toolbar"><Link className="cv-back-link" to="/my/cvs">← All CV drafts</Link><div className="cv-toolbar-actions">{(draftId || activeDraftId) && <>
+              <button className="cv-create-ribbon cv-download-ribbon" type="button" disabled={Boolean(downloadingId)} onClick={() => downloadPdf(draftId || activeDraftId, draft.title)} aria-label={downloadingFormat === "pdf" ? "Preparing saved PDF" : "Download saved PDF"} title={downloadingFormat === "pdf" ? "Preparing PDF…" : "Download saved PDF"}><span>{downloadingFormat === "pdf" ? "Preparing PDF…" : "Download saved PDF"}</span>{downloadingFormat === "pdf" ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>}</button>
+              <button className="cv-create-ribbon cv-download-ribbon cv-document-ribbon" type="button" disabled={Boolean(downloadingId)} onClick={() => downloadDocument(draftId || activeDraftId, draft.title)} aria-label={downloadingFormat === "document" ? "Preparing document" : "Download document"} title={downloadingFormat === "document" ? "Preparing document…" : "Download document"}><span>{downloadingFormat === "document" ? "Preparing document…" : "Download document"}</span>{downloadingFormat === "document" ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7m-7 3h7" /></svg>}</button>
+            </>}</div></div>
+            <form onSubmit={save} className={`cv-form${guidedCreation ? " is-guided" : ""}${guidedCreation && stepIndex === 4 ? " is-projects-step" : ""}`}>
               {guidedCreation && <CvStepProgress currentStep={stepIndex} />}
               {guidedCreation && <p key={`motivation-${stepIndex}`} className="cv-guided-motivation"><span className="visually-hidden">{creationSteps[stepIndex].note}</span><span aria-hidden="true">{Array.from(creationSteps[stepIndex].note).map((character, index) => character === " " ? " " : <span className="cv-guided-motivation-letter" style={{ "--cv-letter-delay": `${index * 18}ms` }} key={`${stepIndex}-${index}`}>{character}</span>)}</span></p>}
               <div className={guidedCreation ? "cv-guided-workspace" : "cv-editor-layout"}>
-              <div key={guidedCreation ? `guided-step-${stepIndex}` : "full-form"} ref={stepFieldsRef} className={guidedCreation ? "cv-step-fields" : "cv-form-fields"}>
+              <div key={guidedCreation ? `guided-step-${stepIndex}` : "full-form"} ref={stepFieldsRef} className={guidedCreation ? `cv-step-fields${stepIndex === 1 ? " is-profile-step" : ""}` : "cv-form-fields"}>
               {(!guidedCreation || stepIndex === 0) && <>
               <CvBentoCard sectionKey="contact" icon="contact" title="Contact information" description="Give this version a name and add the details employers can use to reach you." className="cv-contact-section" collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection}>
                 <label className="cv-title-field">CV version name<input required maxLength="100" value={draft.title || ""} onChange={(event) => update("title", event.target.value)} /></label>
@@ -476,19 +551,20 @@ export default function CvDraftsPage() {
                 <CvBentoCard sectionKey="profile" icon="profile" title="Professional profile" description="Summarize your focus, strengths, and the value you bring." className="cv-profile-section" collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection}><label>Profile summary<textarea rows="5" maxLength="3000" value={draft.summary || ""} onChange={(event) => update("summary", event.target.value)} /></label></CvBentoCard>
                 <StringCollection title="Skills" description="Add technical and transferable strengths that are relevant to your goals." values={draft.skills || []} onChange={(value) => update("skills", value)} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />
               </>}
-              {(!guidedCreation || stepIndex === 2) && sections.filter(([key]) => key === "education").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
-              {(!guidedCreation || stepIndex === 3) && sections.filter(([key]) => key === "experience").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
-              {(!guidedCreation || stepIndex === 4) && sections.filter(([key]) => key === "projects").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
-              {(!guidedCreation || stepIndex === 5) && sections.filter(([key]) => key === "certifications").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
-              {(!guidedCreation || stepIndex === 6) && sections.filter(([key]) => key === "activities").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
+              {(!guidedCreation || stepIndex === 2) && sections.filter(([key]) => key === "education").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} gridMode={guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
+              {(!guidedCreation || stepIndex === 3) && sections.filter(([key]) => key === "experience").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} gridMode={guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
+              {(!guidedCreation || stepIndex === 4) && sections.filter(([key]) => key === "projects").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} gridMode={guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
+              {(!guidedCreation || stepIndex === 5) && sections.filter(([key]) => key === "certifications").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} gridMode={guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
+              {(!guidedCreation || stepIndex === 6) && sections.filter(([key]) => key === "activities").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} gridMode={guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
               {(!guidedCreation || stepIndex === 7) && <LanguagePicker values={draft.languages || []} onChange={(value) => update("languages", value)} collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />}
               {guidedCreation && stepIndex === 8 && <section className="cv-form-section cv-review"><CvCardTitle icon="review" title="Ready when you are" /><p>Your draft can be changed any time. You don’t need to fill every section before saving.</p><dl><div><dt>CV title</dt><dd>{draft.title || "Untitled CV"}</dd></div><div><dt>Education entries</dt><dd>{draft.education?.length || 0}</dd></div><div><dt>Experience entries</dt><dd>{draft.experience?.length || 0}</dd></div><div><dt>Projects</dt><dd>{draft.projects?.length || 0}</dd></div><div><dt>Skills</dt><dd>{draft.skills?.filter(Boolean).length || 0}</dd></div></dl></section>}
               </div>
-              {!guidedCreation && <aside ref={setDetailHost} className={`cv-editor-detail${isEntrySectionOpen ? " is-entry-display" : ""}`} aria-label="Selected CV section">
+              {!guidedCreation && <aside ref={setDetailHost} className={`cv-editor-detail${isEntrySectionOpen ? " is-entry-display" : ""}${isLanguageSectionOpen ? " is-language-display" : ""}`} aria-label="Selected CV section">
                 {!openBentoSection && <div className="cv-editor-empty-detail"><CvCardIcon icon="profile" /><h2>Choose a section to edit</h2><p>Select any tile on the left to open its details here.</p></div>}
               </aside>}
               </div>
               <div className="cv-actions">
+                <span className="cv-save-status">Draft · Last saved {draft.updatedAt ? new Date(draft.updatedAt).toLocaleString() : "not saved yet"}</span>
                 {guidedCreation ? <>
                   {stepIndex > 0 ? <button className="cv-secondary-button cv-step-arrow-button" type="button" onClick={() => setStepIndex((current) => Math.max(0, current - 1))} aria-label="Go to previous step" title="Previous step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg></button> : <Link className="cv-secondary-button cv-step-arrow-button" to="/my/cvs" aria-label="Exit CV creation and return to drafts" title="Return to drafts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg></Link>}
                   <button className="cv-primary-button cv-step-arrow-button" disabled={saving} aria-label={saving ? "Saving CV draft" : stepIndex < creationSteps.length - 1 ? "Save and continue to next step" : "Save CV draft"} title={saving ? "Saving…" : stepIndex < creationSteps.length - 1 ? "Save and continue" : "Save CV draft"}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg></button>
@@ -496,23 +572,31 @@ export default function CvDraftsPage() {
               </div>
             </form>
           </> : <>
-            <div className="cv-list-heading"><div><h2>Saved drafts</h2><p>Each draft is private to your student account and can be edited whenever you need.</p></div><Link className="cv-create-ribbon" to="/my/cvs/new" aria-label="Create new CV"><span>Create new CV</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></Link></div>
-            {drafts.length ? <ul className="cv-draft-list">{drafts.map((item) => <li key={item._id}>
+            <div className="cv-list-create-bar"><Link className="cv-create-ribbon" to="/my/cvs/new" aria-label="Create new CV"><span>Create new CV</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></Link></div>
+            <div className="cv-list-scroll">
+            <div className="cv-list-heading"><div><h2>Saved drafts</h2><p>Each draft is private to your student account and can be edited whenever you need.</p></div></div>
+            {drafts.length > 0 && <label className="cv-draft-search"><span className="visually-hidden">Search CV drafts by name or date</span><input type="search" value={draftSearchQuery} onChange={(event) => setDraftSearchQuery(event.target.value)} placeholder="Search by CV name or date" /></label>}
+            {drafts.length ? filteredDrafts.length ? <ul className="cv-draft-list">{filteredDrafts.map((item) => <li key={item._id}>
               <div className="cv-draft-main">
                 <Link className="cv-draft-card-link" to={`/my/cvs/${item._id}`}><div className="cv-draft-card-heading"><strong>{item.title}</strong><span>{item.contact?.fullName || "No name added"}</span></div></Link>
                 <CvDraftPdfPreview draftId={item._id} title={item.title}>
                   <div className="cv-draft-actions">
-                    <button className="cv-draft-download" type="button" disabled={Boolean(downloadingId)} onClick={() => downloadPdf(item._id, item.title)} aria-label={downloadingId === item._id ? `Preparing ${item.title} PDF` : `Download ${item.title} PDF`} title={downloadingId === item._id ? "Preparing PDF…" : "Download PDF"}>
-                      {downloadingId === item._id ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>}
-                      <span className="visually-hidden">{downloadingId === item._id ? "Preparing PDF…" : "Download PDF"}</span>
+                    <button className="cv-draft-download" type="button" disabled={Boolean(downloadingId)} onClick={() => downloadPdf(item._id, item.title)} aria-label={downloadingId === item._id && downloadingFormat === "pdf" ? `Preparing ${item.title} PDF` : `Download ${item.title} PDF`} title={downloadingId === item._id && downloadingFormat === "pdf" ? "Preparing PDF…" : "Download PDF"}>
+                      {downloadingId === item._id && downloadingFormat === "pdf" ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>}
+                      <span className="visually-hidden">{downloadingId === item._id && downloadingFormat === "pdf" ? "Preparing PDF…" : "Download PDF"}</span>
+                    </button>
+                    <button className="cv-draft-download cv-draft-document" type="button" disabled={Boolean(downloadingId)} onClick={() => downloadDocument(item._id, item.title)} aria-label={downloadingId === item._id && downloadingFormat === "document" ? `Preparing ${item.title} document` : `Download ${item.title} document`} title={downloadingId === item._id && downloadingFormat === "document" ? "Preparing document…" : "Download document"}>
+                      {downloadingId === item._id && downloadingFormat === "document" ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7m-7 3h7" /></svg>}
+                      <span className="visually-hidden">{downloadingId === item._id && downloadingFormat === "document" ? "Preparing document…" : "Download document"}</span>
                     </button>
                     <button className="cv-draft-delete" type="button" onClick={() => removeDraft(item._id)} aria-label={`Delete ${item.title}`} title="Delete CV"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6" /></svg></button>
                   </div>
                 </CvDraftPdfPreview>
                 <small className="cv-draft-last-edited">Last edited {new Date(item.updatedAt).toLocaleDateString()}</small>
               </div>
-            </li>)}</ul>
+            </li>)}</ul> : <p className="cv-no-search-results" role="status">No CV drafts match “{draftSearchQuery}”. Try another name or date.</p>
               : <div className="cv-empty"><h2>No CV drafts yet</h2><p>Start with your contact details, then add the experience and skills you want to highlight.</p><Link className="cv-primary-button" to="/my/cvs/new">Create your first CV</Link></div>}
+            </div>
           </>}
         </div>
       </section>
