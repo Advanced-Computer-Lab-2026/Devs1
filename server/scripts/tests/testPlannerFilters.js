@@ -100,6 +100,50 @@ const Student = require("../../src/models/Student");
       assert.equal(new Set([...first.tasks, ...second.tasks].map(task => task.id)).size, 55);
       if (["dueDate", "duration"].includes(sort)) assert(second.tasks.every(task => task.durationMinutes === null), "Missing values sort after all defined values across pages");
     }
+    Settings.now = () => Date.UTC(2026, 11, 9, 10);
+    const completionRecords = [
+      ["Completion yesterday", "2026-12-08T21:59:59.999Z", "2026-12-09"],
+      ["Completion midnight", "2026-12-08T22:00:00.000Z", "2026-12-10"],
+      ["Completion today", "2026-12-09T01:00:00.000Z", null],
+      ["Completion old", "2026-12-05T10:00:00.000Z", null],
+    ];
+    await Task.create(completionRecords.map(([title, completedAt, scheduledDate]) => ({ owner: owner._id, title, completed: true, completedAt, scheduledDate, durationMinutes: 30, requestId: crypto.randomUUID() })));
+    const legacy = await Task.create({ owner: owner._id, title: "Completion legacy", completed: true, requestId: crypto.randomUUID() });
+    await Task.collection.updateOne({ _id: legacy._id }, { $unset: { completedAt: "" } });
+    await Task.create({ owner: fixture.students.s2._id, title: "Completion foreign", completed: true, requestId: crypto.randomUUID() });
+    const completionQuery = { bucket: "done", search: "Completion " };
+    await matches({ ...completionQuery, completionFilter: "today" }, ["Completion midnight", "Completion today"]);
+    await matches({ ...completionQuery, completionFilter: "yesterday" }, ["Completion yesterday"]);
+    await matches({ ...completionQuery, completionFilter: "week" }, ["Completion yesterday", "Completion midnight", "Completion today"]);
+    await matches({ ...completionQuery, completionFilter: "none" }, ["Completion legacy"]);
+    await matches({ ...completionQuery, completionFilter: "custom", completionFrom: "2026-12-08", completionTo: "2026-12-09" }, ["Completion yesterday", "Completion midnight", "Completion today"]);
+    const combined = { ...completionQuery, completionFilter: "today", dateFilter: "tomorrow", durationFilter: "short", category: "none" };
+    await matches(combined, ["Completion midnight"]);
+    assert.deepEqual((await list(combined)).counts, { pending: 0, todo: 0, done: 1 });
+    await matches({ bucket: "pending", completionFilter: "today" }, []);
+    for (const query of [
+      { completionFilter: "bad" }, { completionFilter: "tomorrow" }, { completionFilter: "custom" },
+      { completionFilter: "custom", completionFrom: "2026-02-30", completionTo: "2026-12-09" },
+      { completionFilter: "custom", completionFrom: "2026-12-10", completionTo: "2026-12-09" },
+      { completionFrom: "2026-12-09" }, { completionFilter: { $ne: "none" } },
+    ]) await list(query, 400);
+    const { DEFAULT_TASK_FILTERS, matchesTaskFilters, matchesCalendarFilters } = await import("../../../client/src/pages/plannerTaskFilters.js");
+    const clientFilters = { ...DEFAULT_TASK_FILTERS, completionFilter: "custom", completionFrom: "2026-12-09", completionTo: "2026-12-09" };
+    const completed = (await list(completionQuery)).tasks;
+    assert.deepEqual(completed.filter(task => matchesTaskFilters(task, clientFilters)).map(task => task.title).sort(), ["Completion midnight", "Completion today"]);
+    for (const task of completed) assert.equal(matchesCalendarFilters({ extendedProps: { kind: "task", task } }, clientFilters), matchesTaskFilters(task, clientFilters));
+    assert(matchesCalendarFilters({ extendedProps: { kind: "class" } }, clientFilters), "Completion filtering preserves university classes");
+    const combinedClientFilters = { ...clientFilters, dateFilter: "custom", dateFrom: "2026-12-10", dateTo: "2026-12-10" };
+    assert.deepEqual(completed.filter(task => matchesTaskFilters(task, combinedClientFilters)).map(task => task.title), ["Completion midnight"]);
+    Settings.now = () => Date.UTC(2026, 11, 8, 22, 30);
+    await matches({ ...completionQuery, completionFilter: "today" }, ["Completion midnight", "Completion today"]);
+    Settings.now = () => Date.UTC(2026, 11, 9, 10);
+    await Task.create(Array.from({ length: 55 }, (_, index) => ({ owner: owner._id, title: `Completion paged ${index}`, completed: true, completedAt: "2026-12-09T08:00:00.000Z", requestId: crypto.randomUUID() })));
+    const completionPages = await Promise.all([1, 2].map(page => list({ bucket: "done", search: "Completion paged", completionFilter: "today", page })));
+    assert.deepEqual(completionPages.map(result => result.tasks.length), [50, 5]);
+    assert(completionPages.every(result => result.total === 55 && result.counts.done === 55));
+    assert.equal(new Set(completionPages.flatMap(result => result.tasks.map(task => task.id))).size, 55);
+    console.log("PASS completion presets, inclusive Cairo ranges, separate schedule filtering, legacy dates, combined counts, pagination, invalid queries and matching client/calendar filtering");
     console.log("PASS all task date/deadline/duration presets, combined filters, inclusive ranges, tab counts, legacy dates, Cairo day/week boundaries, ownership, invalid queries and sorting across pagination");
   } finally {
     Settings.now = previousNow;

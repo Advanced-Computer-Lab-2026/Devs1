@@ -12,10 +12,14 @@ const schema = new mongoose.Schema({
   scheduledTime: { type: String, default: null, validate: value => value === null || /^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(value) },
   scheduledStart: { type: Date, default: null },
   completed: { type: Boolean, default: false },
+  completedAt: { type: Date, default: null, validate: { validator: value => value === null || value.getTime() <= DateTime.now().toMillis(), message: "Completion time cannot be in the future." } },
   revision: { type: Number, default: 0, min: 0 },
   requestId: { type: String, required: true, immutable: true },
 }, { timestamps: true });
 schema.pre("validate", function () {
+  if (!this.completed) this.completedAt = null;
+  else if (this.isNew) this.completedAt ??= DateTime.now().toJSDate();
+  else if (this.isModified("completed") && !this.isModified("completedAt")) this.completedAt = DateTime.now().toJSDate();
   if (this.scheduledStart && (this.scheduledDate || this.scheduledTime)) {
     const local = this.scheduledDate && this.scheduledTime ? `${this.scheduledDate}T${this.scheduledTime}` : null;
     const expected = local && DateTime.fromISO(local, { zone: "Africa/Cairo" });

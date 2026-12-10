@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const { DateTime } = require("luxon");
 const Student = require("../models/Student");
 const Task = require("../models/PlannerTask");
+const FocusSession = require("../models/PlannerFocusSession");
 const Category = require("../models/PlannerCategory");
 const AcademicTerm = require("../models/AcademicTerm");
 const { getProcessedScheduleForDownload } = require("./scheduleService");
@@ -37,6 +38,12 @@ async function listTasks(owner, query) {
   else if (ranges[query.dateFilter]) {
     const [from, to] = ranges[query.dateFilter];
     filter.$expr = { $and: [{ $gte: [taskDate, from] }, { $lte: [taskDate, to] }] };
+  }
+  const completionRanges = { ...ranges, yesterday: [today.minus({ days: 1 }).toISODate(), today.minus({ days: 1 }).toISODate()], custom: [query.completionFrom, query.completionTo] };
+  if (query.completionFilter === "none") filter.completedAt = null;
+  else if (completionRanges[query.completionFilter]) {
+    const [from, to] = completionRanges[query.completionFilter];
+    filter.completedAt = { $gte: DateTime.fromISO(from, { zone: TIME_ZONE }).startOf("day").toJSDate(), $lt: DateTime.fromISO(to, { zone: TIME_ZONE }).startOf("day").plus({ days: 1 }).toJSDate() };
   }
   if (query.dueFilter === "none") filter.dueDate = null;
   else if (query.dueFilter === "overdue") filter.dueDate = { $lt: today.toISODate(), $ne: null };
@@ -76,10 +83,11 @@ async function saveTask(owner, id, body) {
       if (!id && task) { saved = task; return; }
       if (id && !task) throw fail(404, "Task not found.");
       if (id && task.revision !== body.revision) throw fail(409, "This task changed in another window. Refresh and try again.");
-      const timeChanged = task && (("scheduledStart" in body && (body.scheduledStart ? Date.parse(body.scheduledStart) : null) !== (task.scheduledStart?.getTime() ?? null)) || ("durationMinutes" in body && body.durationMinutes !== task.durationMinutes));
-      // Completed details may be recorded explicitly; calendar moves still require reopening.
-      if (task?.completed && body.completed !== false && timeChanged && !("scheduledDate" in body || "scheduledTime" in body)) throw fail(409, "Reopen this task before changing its scheduled time.");
+      if (task && !task.completed && body.completed === true && await FocusSession.exists({ owner, task: task._id, open: true, status: { $in: ["RUNNING", "PAUSED"] } }).session(session)) {
+        throw Object.assign(fail(409, "End this task's Focus session before marking it done."), { code: "FOCUS_SESSION_ACTIVE" });
+      }
       const values = { ...body };
+      if ("completedAt" in values && !(body.completed ?? task?.completed)) throw fail(400, "Only done tasks can have a completion date and time.");
       const separateTiming = "scheduledDate" in body || "scheduledTime" in body;
       if (separateTiming && "scheduledStart" in body) throw fail(400, "Choose either separate date/time fields or a scheduled start.");
       if (separateTiming) {
@@ -94,6 +102,13 @@ async function saveTask(owner, id, body) {
         const start = body.scheduledStart && DateTime.fromISO(body.scheduledStart, { zone: TIME_ZONE });
         values.scheduledDate = start ? start.toISODate() : null;
         values.scheduledTime = start ? start.toFormat("HH:mm") : null;
+      }
+      if (task?.completed && body.completed !== false) {
+        const previousStart = task.scheduledStart && DateTime.fromJSDate(task.scheduledStart, { zone: TIME_ZONE });
+        const previous = { scheduledDate: task.scheduledDate || previousStart?.toISODate() || null, scheduledTime: task.scheduledTime || previousStart?.toFormat("HH:mm") || null, durationMinutes: task.durationMinutes };
+        const timeChanged = Object.keys(previous).some(field => field in values && values[field] !== previous[field]) ||
+          ("scheduledStart" in values && (values.scheduledStart ? new Date(values.scheduledStart).getTime() : null) !== (task.scheduledStart?.getTime() ?? null));
+        if (timeChanged) throw fail(409, "Reopen this task before changing its scheduled date, time or duration.");
       }
       delete values.revision;
       if (id) delete values.requestId;

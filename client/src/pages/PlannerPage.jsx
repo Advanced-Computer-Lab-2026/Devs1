@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -19,6 +19,7 @@ import { DEFAULT_TASK_FILTERS, matchesTaskFilters, comparePlannerTasks, matchesC
 import DatePicker from "../components/DatePicker";
 import PlannerFocus from "./PlannerFocus";
 import { taskForeground as contrast } from "./plannerTaskStyle";
+import { showFocusSessionRequired } from "./plannerFocusFeedback";
 import "./directoryScrollbar.css";
 import "./planner.css";
 import "./plannerFocus.css";
@@ -31,6 +32,7 @@ export default function PlannerPage() {
   return user?.role === "STUDENT" && user.studentType === "NORMAL" ? <PlannerWorkspace key={user.id} /> : <Navigate to="/home" replace />;
 }
 function PlannerWorkspace() {
+  const navigate = useNavigate();
   const { pathname } = useLocation();
   const mode = pathname === "/my/planner/focus" ? "focus" : "plan";
   const [focusReload, setFocusReload] = useState(0);
@@ -84,14 +86,18 @@ function PlannerWorkspace() {
   const changeTaskFilter = (name, value) => {
     setTaskFilters(current => ({ ...current, [name]: value,
       ...(name === "dateFilter" && value === "custom" ? { dateFrom: current.dateFrom || DateTime.now().setZone(ZONE).toISODate(), dateTo: current.dateTo || DateTime.now().setZone(ZONE).toISODate() } : {}),
+      ...(name === "completionFilter" && value === "custom" ? { completionFrom: current.completionFrom || DateTime.now().setZone(ZONE).toISODate(), completionTo: current.completionTo || DateTime.now().setZone(ZONE).toISODate() } : {}),
     }));
     setPage(1);
   };
   const resetFilters = () => { setSearch(""); setQuerySearch(""); setCategory(""); setTaskFilters(DEFAULT_TASK_FILTERS); setApplyToCalendar(false); setPage(1); };
-  const activeFilterCount = [Boolean(search), Boolean(category), taskFilters.dateFilter !== "all", taskFilters.dueFilter !== "all", taskFilters.durationFilter !== "all"].filter(Boolean).length;
+  const activeFilterCount = [Boolean(search), Boolean(category), taskFilters.dateFilter !== "all", taskFilters.completionFilter !== "all", taskFilters.dueFilter !== "all", taskFilters.durationFilter !== "all"].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
-  const dateRangeError = taskFilters.dateFilter !== "custom" ? "" : !taskFilters.dateFrom || !taskFilters.dateTo
+  const scheduledRangeError = taskFilters.dateFilter !== "custom" ? "" : !taskFilters.dateFrom || !taskFilters.dateTo
     ? "Choose both a start date and an end date." : taskFilters.dateFrom > taskFilters.dateTo ? "The end date must be on or after the start date." : "";
+  const completionRangeError = taskFilters.completionFilter !== "custom" ? "" : !taskFilters.completionFrom || !taskFilters.completionTo
+    ? "Choose both a completion start date and an end date." : taskFilters.completionFrom > taskFilters.completionTo ? "The completion end date must be on or after the start date." : "";
+  const dateRangeError = scheduledRangeError || completionRangeError;
   const calendarFilters = useMemo(() => applyToCalendar ? { ...taskFilters, search: querySearch.trim(), category, invalidDateRange: Boolean(dateRangeError) } : null, [applyToCalendar, taskFilters, querySearch, category, dateRangeError]);
   useEffect(() => {
     if (calendarFiltersRef.current === calendarFilters) return;
@@ -119,6 +125,7 @@ function PlannerWorkspace() {
   const [editor, setEditor] = useState(null), [classEvent, setClassEvent] = useState(null), [manageCategories, setManageCategories] = useState(false);
   const [monthDay, setMonthDay] = useState(null);
   const [busy, setBusy] = useState(false), [actionError, setActionError] = useState("");
+  const [completingTask, setCompletingTask] = useState(null);
   const mutationLock = useRef(false), eventRequest = useRef(0);
   const byCategory = useMemo(() => new Map(categories.map(item => [item._id, item])), [categories]);
   useLayoutEffect(() => {
@@ -156,8 +163,8 @@ function PlannerWorkspace() {
     const controller = new AbortController();
     const savedTransfers = [...pendingTransfers.current].filter(([, transfer]) => transfer.saved).map(([id]) => id);
     const savedSchedules = [...scheduledTransfers.current].filter(([, transfer]) => transfer.saved).map(([id]) => id);
-    const { dateFrom, dateTo, ...filters } = taskFilters;
-    listPlannerTasks({ bucket, search: querySearch, category, page, ...filters, ...(filters.dateFilter === "custom" ? { dateFrom, dateTo } : {}) }, controller.signal).then(response => {
+    const { dateFrom, dateTo, completionFrom, completionTo, ...filters } = taskFilters;
+    listPlannerTasks({ bucket, search: querySearch, category, page, ...filters, ...(filters.dateFilter === "custom" ? { dateFrom, dateTo } : {}), ...(filters.completionFilter === "custom" ? { completionFrom, completionTo } : {}) }, controller.signal).then(response => {
       if (controller.signal.aborted) return;
       setData(response.data); setListError("");
       if (savedSchedules.length) {
@@ -187,9 +194,22 @@ function PlannerWorkspace() {
     if (mutationLock.current) return false;
     mutationLock.current = true; setBusy(true); setActionError("");
     try { const response = await updatePlannerTask(task, values); onSaved?.(response.data.task); refresh(); return true; }
-    catch (err) { setActionError(getApiErrorMessage(err, "Unable to update the task.")); return false; }
+    catch (err) {
+      if (!showFocusSessionRequired(err, () => navigate("/my/planner/focus"))) setActionError(getApiErrorMessage(err, "Unable to update the task."));
+      return false;
+    }
     finally { mutationLock.current = false; setBusy(false); }
-  }, [refresh]);
+  }, [refresh, navigate]);
+  const completeTask = async task => {
+    if (task.completed || busy || mutationLock.current) return;
+    setCompletingTask(task.id);
+    try {
+      await saveChange(task, { completed: true }, () => {
+        setData(current => ({ ...current, tasks: current.tasks.filter(item => item.id !== task.id) }));
+        setFocusReload(value => value + 1);
+      });
+    } finally { setCompletingTask(null); }
+  };
   useEffect(() => {
     const motion = createPlannerListMotion(list.current);
     const preview = createPlannerDragPreview(list.current.closest(".planner-page"), list.current);
@@ -289,7 +309,7 @@ function PlannerWorkspace() {
     if (event.extendedProps.plannerSaving) return;
     setMonthDay(null);
     if (event.extendedProps.kind === "class") setClassEvent(event);
-    else setEditor({ ...event.extendedProps.task, calendarSourceRect: element.getBoundingClientRect() });
+    else setEditor({ ...event.extendedProps.task, viewOnly: true, calendarSourceRect: element.getBoundingClientRect() });
   };
   const move = async info => {
     const task = info.event.extendedProps.task;
@@ -465,13 +485,21 @@ function PlannerWorkspace() {
           <header className="planner-filter-heading"><h2>Task filters</h2><button type="button" className="planner-filter-close" aria-label="Close filters" onClick={() => { setShowFilters(false); filterButtonRef.current?.focus(); }}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></header>
           <label><span className="planner-sr-only">Search tasks</span><input type="search" placeholder="Search tasks…" value={search} onChange={event => setSearch(event.target.value)} /></label>
           <label>Category<select aria-label="Filter by category" value={category} onChange={event => { setCategory(event.target.value); setPage(1); }}><option value="">All categories</option><option value="none">Uncategorized</option>{categories.map(item => <option key={item._id} value={item._id}>{item.name}</option>)}</select></label>
-          <label>Date<select value={taskFilters.dateFilter} onChange={event => changeTaskFilter("dateFilter", event.target.value)}><option value="all">All dates</option><option value="none">No date</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="week">This week</option><option value="custom">Custom range</option></select></label>
+          <label>Scheduled date<select value={taskFilters.dateFilter} onChange={event => changeTaskFilter("dateFilter", event.target.value)}><option value="all">All dates</option><option value="none">No date</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="week">This week</option><option value="custom">Custom range</option></select></label>
           {taskFilters.dateFilter === "custom" && <>
             <div className="planner-filter-date-range">
             <div className="planner-filter-date"><label htmlFor="planner-filter-from">From</label><DatePicker id="planner-filter-from" name="dateFrom" label="Filter start date" value={taskFilters.dateFrom} onChange={event => changeTaskFilter("dateFrom", event.target.value)} /></div>
             <div className="planner-filter-date"><label htmlFor="planner-filter-to">To</label><DatePicker id="planner-filter-to" name="dateTo" label="Filter end date" value={taskFilters.dateTo} onChange={event => changeTaskFilter("dateTo", event.target.value)} /></div>
             </div>
-            {dateRangeError && <p className="planner-filter-error" role="alert">{dateRangeError}</p>}
+            {scheduledRangeError && <p className="planner-filter-error" role="alert">{scheduledRangeError}</p>}
+          </>}
+          <label>Completion date<select value={taskFilters.completionFilter} onChange={event => changeTaskFilter("completionFilter", event.target.value)}><option value="all">All completion dates</option><option value="none">No completion date</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">This week</option><option value="custom">Custom range</option></select></label>
+          {taskFilters.completionFilter === "custom" && <>
+            <div className="planner-filter-date-range">
+              <div className="planner-filter-date"><label htmlFor="planner-completion-filter-from">From</label><DatePicker id="planner-completion-filter-from" name="completionFrom" label="Completion filter start date" value={taskFilters.completionFrom} onChange={event => changeTaskFilter("completionFrom", event.target.value)} /></div>
+              <div className="planner-filter-date"><label htmlFor="planner-completion-filter-to">To</label><DatePicker id="planner-completion-filter-to" name="completionTo" label="Completion filter end date" value={taskFilters.completionTo} onChange={event => changeTaskFilter("completionTo", event.target.value)} /></div>
+            </div>
+            {completionRangeError && <p className="planner-filter-error" role="alert">{completionRangeError}</p>}
           </>}
           <label>Due date<select value={taskFilters.dueFilter} onChange={event => changeTaskFilter("dueFilter", event.target.value)}><option value="all">All deadlines</option><option value="overdue">Overdue</option><option value="today">Due today</option><option value="week">Due this week</option><option value="none">No deadline</option></select></label>
           <label>Duration<select value={taskFilters.durationFilter} onChange={event => changeTaskFilter("durationFilter", event.target.value)}><option value="all">Any duration</option><option value="none">No duration</option><option value="short">Up to 30 minutes</option><option value="medium">Over 30–60 minutes</option><option value="long">Over an hour</option></select></label>
@@ -489,10 +517,14 @@ function PlannerWorkspace() {
             const color = cat?.color || "#bae6fd";
             const arriving = arrivals.some(arrival => arrival.id === task.id);
             return <li key={`${task.id}:${task.revision}`} data-planner-task-id={task.id} className={`planner-task-card${arriving ? " planner-task-arriving" : ""}`} data-planner-draggable={bucket === "pending" && !busy && !arriving ? "true" : "false"} data-task={JSON.stringify(task)} style={{ "--task-color": color, "--task-foreground": contrast(color) }}>
-              <button type="button" className="planner-task-open" disabled={busy || arriving} aria-haspopup="dialog" aria-label={`${task.title}, ${task.durationMinutes ?? "N/A"} minutes, ${cat?.name || "Uncategorized"}`} onClick={event => { const source = event.currentTarget.closest(".planner-task-card"); setEditor({ ...task, pendingSourceRect: source.getBoundingClientRect(), pendingSourceCopy: source.cloneNode(true) }); }}>
+              <button type="button" className="planner-task-open" disabled={busy || arriving} aria-haspopup="dialog" aria-label={`${task.title}, ${task.durationMinutes ?? "N/A"} minutes, ${cat?.name || "Uncategorized"}`} onClick={event => { const source = event.currentTarget.closest(".planner-task-card"); setEditor({ ...task, viewOnly: true, pendingSourceRect: source.getBoundingClientRect(), pendingSourceCopy: source.cloneNode(true) }); }}>
                 <span className="planner-task-title">{task.title}</span>
                 <span className="planner-task-duration">{task.durationMinutes ?? "N/A"} min</span>
               </button>
+              {!task.completed && <label className="planner-task-complete-control" title="Mark task as done"
+                onPointerDownCapture={event => event.stopPropagation()} onMouseDownCapture={event => event.stopPropagation()} onTouchStartCapture={event => event.stopPropagation()}>
+                <input type="checkbox" className="planner-task-complete-input" aria-label={`Mark ${task.title} as done`} aria-busy={completingTask === task.id} checked={completingTask === task.id} disabled={busy || arriving} onChange={() => void completeTask(task)} />
+              </label>}
             </li>;
           })}</ul>}
         </div>
@@ -506,7 +538,7 @@ function PlannerWorkspace() {
       const start = now.plus({ minutes: 15 - now.minute % 15 }).startOf("minute");
       setEditor({ ...task, scheduleRequested: true, suggestedStart: start.toFormat("yyyy-LL-dd'T'HH:mm"), durationMinutes: task.durationMinutes || 30 });
     }} />
-    {editor && <PlannerTaskEditor task={editor} categories={categories} onClose={() => setEditor(null)} onSaved={editorSaved} />}
+    {editor && <PlannerTaskEditor task={editor} initialViewOnly={editor.viewOnly} categories={categories} onClose={() => setEditor(null)} onSaved={editorSaved} onSessionsChanged={() => setFocusReload(value => value + 1)} />}
     {monthDay && <PlannerDialog title={DateTime.fromJSDate(monthDay.date, { zone: ZONE }).toFormat("cccc, d LLLL")} subtitle={`${monthDay.events.length} events`} onClose={() => setMonthDay(null)}>
       <ul className="planner-month-day-events">{monthDay.events.map(event => <li key={event.id}>
         <button type="button" className={`planner-month-day-event${event.extendedProps.task?.completed ? " planner-completed-event" : ""}`} disabled={busy || event.extendedProps.plannerSaving} onClick={click => openCalendarEvent(event, click.currentTarget)}>

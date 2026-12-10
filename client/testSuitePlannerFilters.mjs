@@ -78,7 +78,7 @@ try {
   await page.getByRole("button", { name: "Close filters", exact: true }).click();
   assert.equal(await floating.isVisible(), false);
   await desktopTrigger.click();
-  await select("Date", "today", "dateFilter");
+  await select("Scheduled date", "today", "dateFilter");
   await expectTitles(["A"]);
   assert.equal(await page.locator(".planner-filter-active").textContent(), "1");
   for (const [name, text] of [[/Pending/, "Pending1"], [/To do/, "To do1"], [/Done/, "Done1"]]) assert.equal(await page.getByRole("tab", { name }).textContent(), text);
@@ -88,7 +88,7 @@ try {
   if (!await page.locator("#planner-filters").isVisible()) await desktopTrigger.click();
   await reset();
   for (const [value, expected] of [["none", ["F"]], ["tomorrow", ["B"]], ["week", ["B", "A", "C", "D"]]]) {
-    await select("Date", value, "dateFilter"); await expectTitles(expected);
+    await select("Scheduled date", value, "dateFilter"); await expectTitles(expected);
   }
   await reset();
   for (const [value, expected] of [["overdue", ["B"]], ["today", ["A"]], ["week", ["B", "A", "C"]], ["none", ["F", "D"]]]) {
@@ -137,7 +137,7 @@ try {
     await select("Sort by", value, "sort"); await expectTitles(expected);
   }
   await reset();
-  await select("Date", "custom", "dateFilter"); await expectTitles(["A"]);
+  await select("Scheduled date", "custom", "dateFilter"); await expectTitles(["A"]);
   await page.getByRole("button", { name: "Open Filter start date calendar", exact: true }).click();
   await page.locator("#planner-filters .rounded-calendar:popover-open").waitFor();
   await page.keyboard.press("Escape");
@@ -189,7 +189,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 600 });
   assert.equal(await desktopTrigger.getAttribute("aria-expanded"), "false", "Returning to desktop closes the mobile inline filters");
   await desktopTrigger.click();
-  await select("Date", "custom", "dateFilter");
+  await select("Scheduled date", "custom", "dateFilter");
   const compactBox = await page.locator("#planner-filters").boundingBox();
   assert(compactBox.y >= 0 && compactBox.y + compactBox.height <= 600, "Custom-range panel fits short desktop viewports");
   await page.getByRole("combobox", { name: "Sort by", exact: true }).scrollIntoViewIfNeeded();

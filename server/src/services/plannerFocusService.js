@@ -11,10 +11,10 @@ const progress = (session, time) => {
   return { remainingMs: session.remainingMs - spent, elapsedMs: session.elapsedMs + spent };
 };
 const settle = (session, time) => Object.assign(session, progress(session, time), { runStartedAt: null });
-async function serialize(session, time = now()) {
+async function serialize(session, time = now(), knownTask) {
   if (!session) return null;
   const value = session.toObject ? session.toObject() : session;
-  const task = await Task.findOne({ _id: value.task, owner: value.owner }).lean();
+  const task = knownTask === undefined ? await Task.findOne({ _id: value.task, owner: value.owner }).lean() : knownTask;
   return { id: String(value._id), taskId: String(value.task), taskTitle: value.taskTitle, task: taskDTO(task),
     status: value.status, durationMinutes: value.durationMinutes,
     workMinutes: value.workMinutes ?? value.durationMinutes, breakMinutes: value.breakMinutes ?? 0,
@@ -41,9 +41,10 @@ async function state(owner) {
   ]);
   return { session: await serialize(active), recentSessions: await Promise.all(recent.map(item => serialize(item))) };
 }
-async function todayTasks(owner, page) {
-  const today = DateTime.now().setZone(ZONE).startOf("day");
-  const filter = { owner, completed: false, $or: [
+async function todayTasks(owner, page, date) {
+  const today = date ? DateTime.fromISO(date, { zone: ZONE }).startOf("day") : DateTime.now().setZone(ZONE).startOf("day");
+  if (!today.isValid) throw fail(400, "Choose a valid task date.");
+  const filter = { owner, $or: [
     { scheduledDate: today.toISODate() },
     { scheduledDate: null, scheduledStart: { $gte: today.toJSDate(), $lt: today.plus({ days: 1 }).toJSDate() } },
   ] };
@@ -65,6 +66,18 @@ async function history(owner, { date, page }) {
     Session.countDocuments(filter),
   ]);
   return { sessions: await Promise.all(sessions.map(item => serialize(item))), total, page, pageSize: 50, date: day.toISODate() };
+}
+async function taskHistory(owner, taskId, page) {
+  const task = await Task.findOne({ _id: taskId, owner }).lean();
+  if (!task) throw fail(404, "Task not found.");
+  await expire(owner);
+  const filter = { owner, task: taskId };
+  const [sessions, total] = await Promise.all([
+    Session.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 50).limit(50),
+    Session.countDocuments(filter),
+  ]);
+  const time = now();
+  return { sessions: await Promise.all(sessions.map(item => serialize(item, time, task))), total, page, pageSize: 50 };
 }
 async function removeHistory(owner, id, revision) {
   const session = await Session.findOne({ _id: id, owner });
@@ -104,11 +117,21 @@ async function start(owner, body) {
     if (workMinutes + breakMinutes > durationMinutes) throw fail(400, `Work and break times together cannot exceed the task duration (${durationMinutes} minutes).`);
   }
   try {
-    const session = await Session.create({ owner, task: task._id, taskTitle: task.title, requestId: body.requestId,
-      durationMinutes, workMinutes: ratioMode ? null : workMinutes, breakMinutes: ratioMode ? null : breakMinutes,
-      totalBreakMinutes: ratioMode ? body.totalBreakMinutes : null, breakCount: ratioMode ? body.breakCount : null,
-      remainingMs: durationMinutes * 60000, runStartedAt: now() });
-    return { session: await serialize(session) };
+    const transaction = await mongoose.startSession();
+    try {
+      let session;
+      await transaction.withTransaction(async () => {
+        // Share a task write with completion so concurrent starts cannot bypass its active-session guard.
+        const locked = await Task.updateOne({ _id: task._id, owner, completed: false, revision: task.revision },
+          { $inc: { __v: 1 } }, { session: transaction, runValidators: true, timestamps: false });
+        if (!locked.matchedCount) throw fail(409, "This task changed. Select it again before starting focus.");
+        [session] = await Session.create([{ owner, task: task._id, taskTitle: task.title, requestId: body.requestId,
+          durationMinutes, workMinutes: ratioMode ? null : workMinutes, breakMinutes: ratioMode ? null : breakMinutes,
+          totalBreakMinutes: ratioMode ? body.totalBreakMinutes : null, breakCount: ratioMode ? body.breakCount : null,
+          remainingMs: durationMinutes * 60000, runStartedAt: now() }], { session: transaction });
+      });
+      return { session: await serialize(session) };
+    } finally { await transaction.endSession(); }
   } catch (error) {
     if (error.code === 11000) {
       const retried = await Session.findOne({ owner, requestId: body.requestId });
@@ -148,4 +171,4 @@ async function action(owner, id, body) {
   } finally { await transaction.endSession(); }
   return { session: await serialize(saved) };
 }
-module.exports = { state, todayTasks, history, removeHistory, start, action };
+module.exports = { state, todayTasks, history, taskHistory, removeHistory, start, action };

@@ -12,12 +12,13 @@ const handle = (fn, status = 200) => async (req, res) => {
   catch (error) {
     if (!error.statusCode && !["ValidationError"].includes(error.name) && error.code !== 11000) console.error("Planner operation failed:", error);
     const statusCode = error.statusCode || (error.code === 11000 ? 409 : error.name === "ValidationError" ? 400 : 500);
-    res.status(statusCode).json({ message: error.statusCode ? error.message : error.code === 11000 ? "A category with this name already exists." : error.name === "ValidationError" ? "Check the task or category details." : "Unable to complete the Planner operation. Please try again." });
+    res.status(statusCode).json({ message: error.statusCode ? error.message : error.code === 11000 ? "A category with this name already exists." : error.name === "ValidationError" ? "Check the task or category details." : "Unable to complete the Planner operation. Please try again.", ...(error.code === "FOCUS_SESSION_ACTIVE" ? { code: error.code } : {}) });
   }
 };
 router.get("/tasks", v.list, handle(req => service.listTasks(req.plannerOwner, req.validated.query)));
+router.get("/tasks/:id/sessions", v.id, fv.taskHistory, handle(req => focus.taskHistory(req.plannerOwner, req.params.id, req.validated.query.page)));
 router.get("/focus", v.empty, handle(req => focus.state(req.plannerOwner)));
-router.get("/focus/tasks", fv.tasks, handle(req => focus.todayTasks(req.plannerOwner, req.validated.query.page)));
+router.get("/focus/tasks", fv.tasks, handle(req => focus.todayTasks(req.plannerOwner, req.validated.query.page, req.validated.query.date)));
 router.get("/focus/sessions", fv.history, handle(req => focus.history(req.plannerOwner, req.validated.query)));
 router.delete("/focus/sessions/:id", v.id, v.empty, v.remove, handle(req => focus.removeHistory(req.plannerOwner, req.params.id, req.validated.body.revision)));
 router.post("/focus", v.empty, fv.start, handle(req => focus.start(req.plannerOwner, req.body), 201));

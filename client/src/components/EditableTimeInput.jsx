@@ -112,7 +112,7 @@ export function NumberWheel({ values, value, onChange, label, disabled, readOnly
   </div>;
 }
 
-export default function EditableTimeInput({ value = "00:00", onChange, disabled = false, label = "Time", minuteStep = 1, allowNA = false }) {
+export default function EditableTimeInput({ value = "00:00", onChange, disabled = false, readOnly = false, label = "Time", minuteStep = 1, allowNA = false }) {
   const [draftParts, setDraftParts] = useState(() => ({ source: value, ...timeParts(value), ...(allowNA && value === null ? { hour: null, minute: null } : {}) }));
   const minutes = minuteStep === 1 ? MINUTES : MINUTES.filter(minute => minute % minuteStep === 0);
   const minuteValues = allowNA ? [null, ...minutes] : minutes;
@@ -120,18 +120,19 @@ export default function EditableTimeInput({ value = "00:00", onChange, disabled 
     ? draftParts.source === value ? draftParts : { hour: null, minute: null, period: "AM" }
     : timeParts(value);
   const update = (nextHour, nextMinute, nextPeriod = period) => {
+    if (disabled || readOnly) return;
     const h = nextHour % 12 + (nextPeriod === "PM" ? 12 : 0);
     const nextValue = nextHour === null || nextMinute === null ? null : `${pad(h)}:${pad(nextMinute)}`;
     setDraftParts({ source: nextValue, hour: nextHour, minute: nextMinute, period: nextPeriod });
     onChange({ target: { value: nextValue } });
   };
   return <div className="editable-time-input" role="group" aria-label={label}>
-    <NumberWheel values={allowNA ? OPTIONAL_HOURS : HOURS} value={hour} label={`${label} hour`} disabled={disabled} onChange={(next) => update(next, minute)} />
+    <NumberWheel values={allowNA ? OPTIONAL_HOURS : HOURS} value={hour} label={`${label} hour`} disabled={disabled} readOnly={readOnly} onChange={(next) => update(next, minute)} />
     <span className="editable-time-separator" aria-hidden="true">:</span>
-    <NumberWheel values={minuteValues} value={minute} label={`${label} minute`} disabled={disabled}
+    <NumberWheel values={minuteValues} value={minute} label={`${label} minute`} disabled={disabled} readOnly={readOnly}
       onChange={(next) => update(hour, next === null ? null : Math.min(minutes.at(-1), Math.round(next / minuteStep) * minuteStep))} />
-    <button type="button" className="editable-time-period" disabled={disabled}
-      aria-label={`${label}: ${period}, switch to ${period === "AM" ? "PM" : "AM"}`}
+    <button type="button" className="editable-time-period" disabled={disabled || readOnly}
+      aria-label={readOnly ? `${label}: ${period}` : `${label}: ${period}, switch to ${period === "AM" ? "PM" : "AM"}`}
       onClick={() => update(hour, minute, period === "AM" ? "PM" : "AM")}>{period}</button>
   </div>;
 }

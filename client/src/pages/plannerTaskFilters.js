@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 
-export const DEFAULT_TASK_FILTERS = { dateFilter: "all", dateFrom: "", dateTo: "", dueFilter: "all", durationFilter: "all", sort: "dueDate" };
+export const DEFAULT_TASK_FILTERS = { dateFilter: "all", dateFrom: "", dateTo: "", completionFilter: "all", completionFrom: "", completionTo: "", dueFilter: "all", durationFilter: "all", sort: "dueDate" };
 
 const taskDate = task => task.scheduledDate || (task.scheduledStart ? DateTime.fromISO(task.scheduledStart, { zone: "Africa/Cairo" }).toISODate() : null);
 
@@ -18,6 +18,11 @@ export function matchesTaskFilters(task, filters) {
   if (filters.dateFilter === "none" && date) return false;
   const range = ranges[filters.dateFilter];
   if (range && (!date || date < range[0] || date > range[1])) return false;
+  const completionDate = task.completedAt ? DateTime.fromISO(task.completedAt, { zone: "Africa/Cairo" }).toISODate() : null;
+  if (filters.completionFilter === "none" && completionDate) return false;
+  const completionRanges = { ...ranges, yesterday: [today.minus({ days: 1 }).toISODate(), today.minus({ days: 1 }).toISODate()], custom: [filters.completionFrom, filters.completionTo] };
+  const completionRange = completionRanges[filters.completionFilter];
+  if (completionRange && (!completionDate || completionDate < completionRange[0] || completionDate > completionRange[1])) return false;
   if (filters.dueFilter === "none" && task.dueDate) return false;
   if (filters.dueFilter === "overdue" && (!task.dueDate || task.dueDate >= today.toISODate())) return false;
   const dueRange = ranges[filters.dueFilter];
