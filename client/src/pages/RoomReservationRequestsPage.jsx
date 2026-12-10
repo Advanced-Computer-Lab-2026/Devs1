@@ -86,7 +86,7 @@ function DecisionModal({ mode, reservation, onClose, onCompleted }) {
             </ul>
           </div>
         )}
-        {error && <p className="feedback feedback-error" role="alert">{error}</p>}
+        {error && <p className="room-banner is-error" role="alert">{error}</p>}
         <form className="room-modal-form" onSubmit={handleSubmit}>
           <label>
             {mode === "approve" ? "Decision note (optional)" : mode === "reject" ? "Rejection reason" : "Cancellation reason"}
@@ -138,7 +138,6 @@ export default function RoomReservationRequestsPage() {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [modal, setModal] = useState(null);
 
   const load = useCallback(async (query, page = 1, limit = 25) => {
@@ -235,20 +234,33 @@ export default function RoomReservationRequestsPage() {
             </button>
           </p>
         )}
-        {message && <p className="room-banner is-success" role="status">{message}</p>}
         {busy && result && <ContentSkeleton refreshing label="Refreshing reservation requests..." />}
-        {result?.total === 0 ? (
-          <p className="admin-hint">No reservation requests match these filters.</p>
-        ) : (
-          <div className="advisor-plans-table-wrap rooms-table-wrap" role="region" aria-label="Reservation requests" tabIndex={0}>
-            {busy && !result && <span className="skeleton-status" role="status">Loading reservation requests...</span>}
-            <table className="advisor-plans-table advisor-directory-table advising-table rooms-table" aria-labelledby="advisor-directory-heading">
-              <thead>
-                <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
-              </thead>
-              <tbody>
-                {busy && !result && <SkeletonRows columns={columns.length} matchTable secondaryColumns={[]} />}
-                {(result?.reservations || []).map((item) => (
+        <div className="advisor-plans-table-wrap rooms-table-wrap" role="region" aria-label="Reservation requests" tabIndex={0}>
+          {busy && !result && <span className="skeleton-status" role="status">Loading reservation requests...</span>}
+          <table className="advisor-plans-table advisor-directory-table advising-table rooms-table" aria-labelledby="advisor-directory-heading">
+            <thead>
+              <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
+            </thead>
+            <tbody>
+              {busy && !result && <SkeletonRows columns={columns.length} matchTable secondaryColumns={[]} />}
+              {!busy && !error && result?.total === 0 && (
+                <tr>
+                  <td colSpan={columns.length} className="room-reservations-empty-cell">
+                    <div className="room-reservations-empty" role="status">
+                      <h3>{applied.status || applied.date || applied.building ? "No reservation requests match your filters" : "No reservation requests yet"}</h3>
+                      <p>
+                        {applied.status || applied.date || applied.building
+                          ? "Try another status, date, or building, or reset your filters to see all requests."
+                          : "Submitted room reservation requests from students and staff will appear here for review."}
+                      </p>
+                      {(applied.status || applied.date || applied.building) && (
+                        <button type="button" className="room-action-btn" onClick={reset}>Reset filters</button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+              {(result?.reservations || []).map((item) => (
                   <tr key={item._id}>
                     <td>
                       <strong>{item.requester?.fullName || "—"}</strong>
@@ -314,10 +326,9 @@ export default function RoomReservationRequestsPage() {
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+            </tbody>
+          </table>
+        </div>
         {result && (
           <DirectoryPagination
             noun="requests"
@@ -346,7 +357,6 @@ export default function RoomReservationRequestsPage() {
           onCompleted={(updated, mode) => {
             setModal(null);
             const verb = mode === "approve" ? "approved" : mode === "reject" ? "rejected" : "cancelled";
-            setMessage(`Reservation for ${updated.room?.code || "room"} ${verb}.`);
             operationToast.success({
               key: `staff-res:${updated._id}:${mode}`,
               title: `Reservation ${verb}`,

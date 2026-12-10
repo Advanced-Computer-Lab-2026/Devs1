@@ -135,7 +135,7 @@ export async function runRoomUiTests({ origin, users, date }) {
     const approveDialog = staff.getByRole("dialog", { name: /Approve reservation · B2\.102/i });
     await approveDialog.waitFor();
     await approveDialog.getByRole("button", { name: "Confirm approval", exact: true }).click();
-    await staff.getByText(/Reservation for B2\.102 approved/i).first().waitFor();
+    await staff.getByText("Reservation approved", { exact: true }).first().waitFor();
     await staff.screenshot({ path: path.join(screenshots, "reservation-requests-desktop.png"), fullPage: true });
 
     // Student sees Approved on My Reservations & sees notification link
@@ -148,19 +148,22 @@ export async function runRoomUiTests({ origin, users, date }) {
     await cancelDialog.waitFor();
     await cancelDialog.getByLabel("Cancellation reason", { exact: true }).fill("Maintenance override");
     await cancelDialog.getByRole("button", { name: "Confirm cancellation", exact: true }).click();
-    await staff.getByText(/Reservation for B2\.102 cancelled/i).first().waitFor();
+    await staff.getByText("Reservation cancelled", { exact: true }).first().waitFor();
 
     // Staff creates and cancels a room closure
     await staff.goto(`${base}/room-closures`);
+    await staff.locator(".room-reservations-empty").getByRole("heading", { name: "No room closures scheduled" }).waitFor();
+    await staff.screenshot({ path: path.join(screenshots, "room-closures-empty-desktop.png"), fullPage: true });
     await staff.getByRole("button", { name: "Add closure", exact: true }).click();
     const closureDialog = staff.getByRole("dialog", { name: /Add room closure/i });
     await closureDialog.waitFor();
+    await staff.screenshot({ path: path.join(screenshots, "room-closure-modal-desktop.png"), fullPage: true });
     await closureDialog.getByLabel("Reason", { exact: true }).fill("Midterm exam setup");
     await closureDialog.getByRole("button", { name: "Save closure", exact: true }).click();
     await staff.getByRole("cell", { name: "Midterm exam setup", exact: true }).waitFor();
     await staff.screenshot({ path: path.join(screenshots, "room-closures-desktop.png"), fullPage: true });
     await staff.getByRole("button", { name: /Cancel closure for/i }).first().click();
-    await staff.getByText(/Closure for .* cancelled/i).first().waitFor();
+    await staff.getByText("Room closure cancelled", { exact: true }).first().waitFor();
 
     // Admin edits room settings modal on Manage Rooms
     await admin.getByRole("button", { name: "Edit settings for B2.101", exact: true }).click();

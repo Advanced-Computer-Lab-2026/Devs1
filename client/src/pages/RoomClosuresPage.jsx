@@ -91,7 +91,7 @@ function CreateClosureModal({ rooms, meta, onClose, onCreated }) {
         <p className="modal-description">
           Close a room for exams, maintenance, or university events. Any conflicting approved reservations must be cancelled first.
         </p>
-        {error && <p className="feedback feedback-error" role="alert">{error}</p>}
+        {error && <p className="room-banner is-error" role="alert">{error}</p>}
         {conflicts.length > 0 && (
           <div className="room-conflict-box" role="alert">
             <strong>Conflicting approved reservations:</strong>
@@ -181,7 +181,6 @@ export default function RoomClosuresPage() {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
   const [creating, setCreating] = useState(false);
 
   const load = useCallback(async (query, page = 1, limit = 25) => {
@@ -227,13 +226,11 @@ export default function RoomClosuresPage() {
   const handleCancelClosure = async (closure) => {
     setBusy(true);
     setError("");
-    setMessage("");
     try {
       const { data } = await cancelRoomClosure(closure._id);
       setResult((old) =>
         old ? { ...old, closures: old.closures.map((row) => (row._id === closure._id ? data.closure : row)) } : old
       );
-      setMessage(`Closure for ${closure.room?.code || "room"} cancelled.`);
       operationToast.success({
         key: `cancel-closure:${closure._id}`,
         title: "Room closure cancelled",
@@ -281,6 +278,7 @@ export default function RoomClosuresPage() {
   );
 
   const columns = ["Room", "Date", "Slots", "Type", "Reason", "Created by", "Status", "Action"];
+  const hasAppliedFilters = Boolean(applied.status || applied.date || applied.building);
 
   return (
     <>
@@ -308,51 +306,67 @@ export default function RoomClosuresPage() {
             </button>
           </p>
         )}
-        {message && <p className="room-banner is-success" role="status">{message}</p>}
         {busy && result && <ContentSkeleton refreshing label="Refreshing room closures..." />}
-        {result?.total === 0 ? (
-          <p className="admin-hint">No room closures scheduled.</p>
-        ) : (
-          <div className="advisor-plans-table-wrap rooms-table-wrap" role="region" aria-label="Room closures" tabIndex={0}>
-            {busy && !result && <span className="skeleton-status" role="status">Loading room closures...</span>}
-            <table className="advisor-plans-table advisor-directory-table advising-table rooms-table" aria-labelledby="advisor-directory-heading">
-              <thead>
-                <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
-              </thead>
-              <tbody>
-                {busy && !result && <SkeletonRows columns={columns.length} matchTable secondaryColumns={[]} />}
-                {(result?.closures || []).map((item) => (
-                  <tr key={item._id}>
-                    <td><strong>{item.room?.code || "—"}</strong></td>
-                    <td>{formatDate(item.date)}</td>
-                    <td>{formatSlotRange(item.firstSlot, item.lastSlot)}</td>
-                    <td>{CLOSURE_REASON_LABELS[item.reasonType] || item.reasonType}</td>
-                    <td className="room-purpose-cell">{item.reason}</td>
-                    <td>{item.createdBy?.fullName || "—"}</td>
-                    <td>
-                      <span className={`room-status-pill status-${item.status}`}>
-                        {CLOSURE_STATUS_LABELS[item.status] || item.status}
-                      </span>
-                    </td>
-                    <td>
-                      {item.status === "ACTIVE" ? (
-                        <button
-                          type="button"
-                          className="room-action-btn is-danger"
-                          disabled={busy}
-                          onClick={() => handleCancelClosure(item)}
-                          aria-label={`Cancel closure for ${item.room?.code}`}
-                        >
-                          Cancel
+        <div className="advisor-plans-table-wrap rooms-table-wrap" role="region" aria-label="Room closures" tabIndex={0}>
+          {busy && !result && <span className="skeleton-status" role="status">Loading room closures...</span>}
+          <table className="advisor-plans-table advisor-directory-table advising-table rooms-table" aria-labelledby="advisor-directory-heading">
+            <thead>
+              <tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
+            </thead>
+            <tbody>
+              {busy && !result && <SkeletonRows columns={columns.length} matchTable secondaryColumns={[]} />}
+              {!busy && !error && result?.total === 0 && (
+                <tr>
+                  <td colSpan={columns.length} className="room-reservations-empty-cell">
+                    <div className="room-reservations-empty" role="status">
+                      <h3>{hasAppliedFilters ? "No room closures match your filters" : "No room closures scheduled"}</h3>
+                      <p>
+                        {hasAppliedFilters
+                          ? "Try another status, date, or building, or reset your filters to see all closures."
+                          : "Block rooms temporarily for exams, maintenance, or university events. Active closures appear here and exclude those slots from availability search."}
+                      </p>
+                      {hasAppliedFilters ? (
+                        <button type="button" className="room-action-btn" onClick={reset}>Reset filters</button>
+                      ) : (
+                        <button type="button" className="room-action-btn is-primary" onClick={() => setCreating(true)} disabled={!rooms.length}>
+                          Schedule a closure
                         </button>
-                      ) : "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+              {(result?.closures || []).map((item) => (
+                <tr key={item._id}>
+                  <td><strong>{item.room?.code || "—"}</strong></td>
+                  <td>{formatDate(item.date)}</td>
+                  <td>{formatSlotRange(item.firstSlot, item.lastSlot)}</td>
+                  <td>{CLOSURE_REASON_LABELS[item.reasonType] || item.reasonType}</td>
+                  <td className="room-purpose-cell">{item.reason}</td>
+                  <td>{item.createdBy?.fullName || "—"}</td>
+                  <td>
+                    <span className={`room-status-pill status-${item.status}`}>
+                      {CLOSURE_STATUS_LABELS[item.status] || item.status}
+                    </span>
+                  </td>
+                  <td>
+                    {item.status === "ACTIVE" ? (
+                      <button
+                        type="button"
+                        className="room-action-btn is-danger"
+                        disabled={busy}
+                        onClick={() => handleCancelClosure(item)}
+                        aria-label={`Cancel closure for ${item.room?.code}`}
+                      >
+                        Cancel
+                      </button>
+                    ) : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {result && (
           <DirectoryPagination
             noun="closures"
@@ -380,7 +394,6 @@ export default function RoomClosuresPage() {
           onClose={() => setCreating(false)}
           onCreated={(closure) => {
             setCreating(false);
-            setMessage(`Closure added for ${closure.room?.code || "room"} on ${formatDate(closure.date)}.`);
             operationToast.success({
               key: `create-closure:${closure._id}`,
               title: "Room closure added",

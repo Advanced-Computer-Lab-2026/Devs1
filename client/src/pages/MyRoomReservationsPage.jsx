@@ -61,7 +61,7 @@ function CancelOwnModal({ reservation, onClose, onCancelled }) {
           <div><dt>Date</dt><dd>{formatDate(reservation.date)}</dd></div>
           <div><dt>Time</dt><dd>{formatSlotRange(reservation.firstSlot, reservation.lastSlot)}</dd></div>
         </dl>
-        {error && <p className="feedback feedback-error" role="alert">{error}</p>}
+        {error && <p className="room-banner is-error" role="alert">{error}</p>}
         <form className="room-modal-form" onSubmit={handleSubmit}>
           <label>
             Reason (optional)

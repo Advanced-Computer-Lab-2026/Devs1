@@ -295,7 +295,7 @@ function ReservationRequestModal({ room, searched, onClose, onSubmitted }) {
           <div><dt>Type</dt><dd>{formatRoomType(room.roomType)}</dd></div>
           <div><dt>Capacity</dt><dd>{room.capacity} people</dd></div>
         </dl>
-        {error && <p className="feedback feedback-error" role="alert">{error}</p>}
+        {error && <p className="room-banner is-error" role="alert">{error}</p>}
         <form className="room-modal-form" onSubmit={handleSubmit}>
           <label>
             Attendees
@@ -391,7 +391,7 @@ function EditRoomModal({ room, meta, onClose, onSaved }) {
     <div className="modal-overlay" role="presentation" onClick={(e) => { if (e.target === e.currentTarget && !saving) onClose(); }}>
       <div className="modal-content room-modal" role="dialog" aria-modal="true" aria-labelledby="room-settings-modal-title">
         <h2 id="room-settings-modal-title" className="modal-title">Room settings · {room.code}</h2>
-        {error && <p className="feedback feedback-error" role="alert">{error}</p>}
+        {error && <p className="room-banner is-error" role="alert">{error}</p>}
         <form className="room-modal-form" onSubmit={handleSubmit}>
           <div className="room-modal-grid">
             <label>
