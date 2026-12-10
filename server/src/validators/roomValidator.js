@@ -10,6 +10,7 @@ const calendarDate = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, 
 }).messages({ "any.invalid": "Enter a real calendar date in YYYY-MM-DD format." });
 
 const filters = {
+  search: Joi.string().trim().max(100).allow(""),
   building: Joi.string().uppercase().pattern(/^[A-Z]$/),
   section: Joi.number().integer().min(0).max(999),
   floor: Joi.number().integer().min(0).max(9),

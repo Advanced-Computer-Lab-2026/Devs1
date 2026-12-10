@@ -177,6 +177,30 @@ const nextMonday = () => {
       assert.equal(availRes.status, 200);
       assert(availRes.body.total > 0);
     });
+    await test("Room-name search matches case-insensitively, escapes regex characters, and enforces max length", async () => {
+      const byPartial = await get({ ...query, search: "b2.20" });
+      assert.equal(byPartial.status, 200);
+      assert(byPartial.body.rooms.length > 0);
+      assert(byPartial.body.rooms.every((r) => r.code.includes("B2.20")));
+
+      const byLabel = await get({ ...query, search: "cad lab" });
+      assert.equal(byLabel.status, 200);
+      assert(byLabel.body.rooms.some((r) => r.code === "C7.101 CAD LAB"));
+
+      // Regex characters like .* must be treated literally, not as wildcards
+      const regexSafe = await get({ ...query, search: ".*" });
+      assert.equal(regexSafe.status, 200);
+      assert.equal(regexSafe.body.total, 0);
+
+      // Admin catalogue search by room name
+      const adminSearch = await request(app).get("/api/rooms").query({ search: "H10" }).set("Authorization", auth("admin"));
+      assert.equal(adminSearch.status, 200);
+      assert(adminSearch.body.rooms.some((r) => r.code === "H10"));
+
+      // Overlong search rejected by Joi
+      const tooLong = await get({ ...query, search: "A".repeat(101) });
+      assert.equal(tooLong.status, 400);
+    });
     console.log(`${count} backend test groups passed.`);
     if (process.argv.includes("--ui")) {
       const server = app.listen(0, "127.0.0.1");

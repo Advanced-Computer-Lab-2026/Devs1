@@ -4,6 +4,7 @@ import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import DirectoryPagination from "../components/DirectoryPagination";
 import ContentSkeleton, { SkeletonRows } from "../components/ContentSkeleton";
 import DatePicker from "../components/DatePicker";
+import TableSearch from "../components/TableSearch";
 import { useAuth } from "../context/useAuth";
 import {
   createRoomReservation,
@@ -29,6 +30,7 @@ const errorMessage = (error, fallback = "Unable to load rooms. Please try again.
   error.response?.data?.message || fallback;
 
 const initialFilters = {
+  search: "",
   date: "",
   firstSlot: "1",
   lastSlot: "1",
@@ -480,6 +482,7 @@ export default function RoomsPage() {
   const [requestRoom, setRequestRoom] = useState(null);
   const [submittedNotice, setSubmittedNotice] = useState(null);
   const request = useRef(null);
+  const searchTimer = useRef(null);
 
   const search = useCallback(async (query, page = 1, limit = 25) => {
     request.current?.abort();
@@ -519,6 +522,7 @@ export default function RoomsPage() {
     return () => {
       controller.abort();
       request.current?.abort();
+      window.clearTimeout(searchTimer.current);
     };
   }, [search]);
 
@@ -529,6 +533,31 @@ export default function RoomsPage() {
       [name]: value,
       ...(name === "firstSlot" && Number(value) > Number(old.lastSlot) ? { lastSlot: value } : {}),
     }));
+  };
+
+  const handleRoomNameChange = (event) => {
+    const value = event.target.value;
+    setForm((old) => ({ ...old, search: value }));
+    window.clearTimeout(searchTimer.current);
+    const next = { ...(searched || form), search: value };
+    if (!next.date) return;
+    searchTimer.current = window.setTimeout(() => {
+      void search(next, 1, result?.limit || 25);
+    }, 250);
+  };
+
+  const handleRoomNameSubmit = (event) => {
+    event.preventDefault();
+    window.clearTimeout(searchTimer.current);
+    const next = { ...(searched || form), search: form.search };
+    if (next.date) void search(next, 1, result?.limit || 25);
+  };
+
+  const handleRoomNameClear = () => {
+    window.clearTimeout(searchTimer.current);
+    const next = { ...(searched || form), search: "" };
+    setForm((old) => ({ ...old, search: "" }));
+    if (next.date) void search(next, 1, result?.limit || 25);
   };
 
   const filters = meta ? (
@@ -582,11 +611,27 @@ export default function RoomsPage() {
         busy={busy}
         filters={filters}
         onResetFilters={() => {
+          window.clearTimeout(searchTimer.current);
           const defaults = defaultFiltersFromMeta(meta);
           setForm(defaults);
           if (defaults.date) void search(defaults, 1, result?.limit || 25);
         }}
         headerStudentCount={result ? `${result.total} rooms available` : "Campus rooms"}
+        headerSearch={
+          <TableSearch
+            label="Search by room name"
+            onSubmit={handleRoomNameSubmit}
+            onClear={handleRoomNameClear}
+          >
+            <input
+              name="search"
+              value={form.search}
+              onChange={handleRoomNameChange}
+              placeholder="Room name (e.g. B2.202, H1)"
+              maxLength={100}
+            />
+          </TableSearch>
+        }
         filterAdjacentAction={
           <div className="room-header-links">
             <Link className="page-back-button" to="/my/room-reservations">My reservations</Link>
@@ -651,12 +696,13 @@ export default function RoomsPage() {
 export function RoomManagementPage() {
   const [result, setResult] = useState(null);
   const [meta, setMeta] = useState(null);
-  const [form, setForm] = useState({ building: "", section: "", floor: "", roomType: "", isBookable: "" });
+  const [form, setForm] = useState({ search: "", building: "", section: "", floor: "", roomType: "", isBookable: "" });
   const [applied, setApplied] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [editingRoom, setEditingRoom] = useState(null);
+  const searchTimer = useRef(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -671,7 +717,10 @@ export function RoomManagementPage() {
       .catch((err) => {
         if (!controller.signal.aborted) setError(errorMessage(err));
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      window.clearTimeout(searchTimer.current);
+    };
   }, []);
 
   const load = async (page = 1, limit = result?.limit || 25, query = applied) => {
@@ -710,13 +759,36 @@ export function RoomManagementPage() {
     });
 
   const reset = () => {
-    const next = { building: "", section: "", floor: "", roomType: "", isBookable: "" };
+    window.clearTimeout(searchTimer.current);
+    const next = { search: "", building: "", section: "", floor: "", roomType: "", isBookable: "" };
     setForm(next);
     void act(() => load(1, result?.limit || 25, next));
   };
 
   const handleFilterChange = (event) => {
     setForm((old) => ({ ...old, [event.target.name]: event.target.value }));
+  };
+
+  const handleRoomNameChange = (event) => {
+    const value = event.target.value;
+    setForm((old) => ({ ...old, search: value }));
+    window.clearTimeout(searchTimer.current);
+    const next = { ...applied, search: value };
+    searchTimer.current = window.setTimeout(() => {
+      void act(() => load(1, result?.limit || 25, next));
+    }, 250);
+  };
+
+  const handleRoomNameSubmit = (event) => {
+    event.preventDefault();
+    window.clearTimeout(searchTimer.current);
+    void act(() => load(1, result?.limit || 25, { ...applied, search: form.search }));
+  };
+
+  const handleRoomNameClear = () => {
+    window.clearTimeout(searchTimer.current);
+    setForm((old) => ({ ...old, search: "" }));
+    void act(() => load(1, result?.limit || 25, { ...applied, search: "" }));
   };
 
   const filters = meta && (
@@ -744,6 +816,21 @@ export function RoomManagementPage() {
         filters={filters}
         onResetFilters={reset}
         headerStudentCount={result ? `${result.total} rooms` : "Loading..."}
+        headerSearch={
+          <TableSearch
+            label="Search by room name"
+            onSubmit={handleRoomNameSubmit}
+            onClear={handleRoomNameClear}
+          >
+            <input
+              name="search"
+              value={form.search}
+              onChange={handleRoomNameChange}
+              placeholder="Room name (e.g. B2.202, H1)"
+              maxLength={100}
+            />
+          </TableSearch>
+        }
         filterAdjacentAction={
           <div className="room-header-links">
             <Link className="page-back-button" to="/room-closures">Room Closures</Link>

@@ -66,7 +66,16 @@ export async function runRoomUiTests({ origin, users, date }) {
     await student.getByRole("cell", { name: "B2.202", exact: true }).waitFor();
     assert.equal(await student.getByRole("link", { name: "Manage rooms" }).count(), 0);
     await student.screenshot({ path: path.join(screenshots, "search-desktop.png"), fullPage: true });
-    console.log("PASS UI: initial auto-load plus real student availability search and location filters");
+    await student.getByRole("button", { name: "Search by room name", exact: true }).click();
+    const roomSearchInput = student.getByRole("searchbox", { name: "Search by room name" });
+    await roomSearchInput.fill("B2.202");
+    await roomSearchInput.press("Enter");
+    await student.getByText("1 rooms available").waitFor();
+    await student.getByRole("cell", { name: "B2.202", exact: true }).waitFor();
+    await roomSearchInput.fill("");
+    await student.getByRole("cell", { name: "B2.201", exact: true }).waitFor();
+    await student.getByRole("button", { name: "Close search by room name", exact: true }).click();
+    console.log("PASS UI: initial auto-load, room-name search, plus real student availability search and location filters");
 
     const admin = await makePage("admin");
     await admin.goto(`${base}/admin/rooms`);

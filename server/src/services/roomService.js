@@ -78,9 +78,12 @@ const runRoomTransaction = async (work) => {
   }
 };
 
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const catalogueFilter = (query, user, admin = false) => ({
   ...(!admin ? { isActive: true } : {}),
   ...(user.role === "STUDENT" ? { isVisibleToStudents: true } : {}),
+  ...(query.search ? { code: { $regex: escapeRegex(query.search), $options: "i" } } : {}),
   ...Object.fromEntries(["building", "section", "floor"].filter((key) => query[key] !== undefined).map((key) => [key, query[key]])),
 });
 
