@@ -1,8 +1,9 @@
-import { AdvisorNavigationRow } from "./AdvisorNavigationIsland";
+import AdvisingStudentNavigationRow from "./AdvisingStudentNavigationRow";
 import "./normalStudentNavigationIsland.css";
 
-const destinations = [["Home", "/home"], ["Schedule", "/my/schedule"], ["My CVs", "/my/cvs"]];
+const groups = [["Planner", [["Plan", "/my/planner"], ["Focus", "/my/planner/focus"]]]];
+const leadingLinks = [["Schedule", "/my/schedule"], ["My CVs", "/my/cvs"]];
 
 export default function NormalStudentNavigationRow() {
-  return <AdvisorNavigationRow destinations={destinations} label="Student pages" />;
+  return <AdvisingStudentNavigationRow groups={groups} leadingLinks={leadingLinks} label="Student pages" navigationClassName="normal-student-navigation" />;
 }

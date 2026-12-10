@@ -17,6 +17,7 @@ const scheduleActivityRoutes = require("./scheduleActivityRoutes");
 const cvDraftRoutes = require("./cvDraftRoutes");
 
 const apiRoutes = [
+  ["/api/planner", require("./plannerRoutes")],
   ["/api/schedule-activities", scheduleActivityRoutes],
   ["/api/cv-drafts", cvDraftRoutes],
   ["/api/calendar", require("./calendarRoutes")],

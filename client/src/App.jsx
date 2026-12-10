@@ -1,5 +1,5 @@
 import AdministratorNavigationMotion from "./components/AdministratorNavigationMotion";
-import { useLayoutEffect } from "react";
+import { lazy, Suspense, useLayoutEffect } from "react";
 import AppToaster from "./components/AppToaster";
 import AdvisorNavigationProvider from "./components/AdvisorNavigationProvider";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -56,6 +56,7 @@ import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";
 import ScheduleHistoryPage from "./pages/ScheduleHistoryPage";
 import CvDraftsPage from "./pages/CvDraftsPage";
+const PlannerPage = lazy(() => import("./pages/PlannerPage"));
 
 function App() {
   const { user } = useAuth();
@@ -130,6 +131,7 @@ function App() {
         <Route path="/my/scheduling-preferences" element={<RoleRoute roles={["STUDENT"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/scheduling-preferences" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/my/schedule" element={<RoleRoute roles={["STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"]}><SchedulePage /></RoleRoute>} />
+        <Route path="/my/planner/*" element={<RoleRoute roles={["STUDENT"]}><Suspense fallback={<p role="status">Loading Planner…</p>}><PlannerPage /></Suspense></RoleRoute>} />
         <Route path="/advising/students/:studentId/schedule" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/admin/students/:studentId/schedule" element={<RoleRoute roles={["ADMINISTRATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/coordinator/students/:studentId/schedule" element={<RoleRoute roles={["COORDINATOR"]}><SchedulePage /></RoleRoute>} />
