@@ -14,7 +14,7 @@ import "./cvDrafts.css";
 
 const emptyDraft = () => ({
   title: "Untitled CV",
-  contact: { fullName: "", email: "", phone: "", location: "", website: "", linkedIn: "" },
+  contact: { fullName: "", email: "", phone: "", location: "", website: "", linkedIn: "", github: "" },
   summary: "", education: [], experience: [], projects: [], skills: [], certifications: [], languages: [], activities: [],
 });
 
@@ -43,6 +43,10 @@ const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
 const standardLanguages = isoLanguageCodes.map((code) => ({ code, name: languageNames.of(code) || code }))
   .sort((first, second) => first.name.localeCompare(second.name));
 
+function LocationPicker({ label, value = "", onChange }) {
+  return <label className="cv-location-field">{label}<input type="text" maxLength="160" value={value} onChange={(event) => onChange(event.target.value)} placeholder="City, country" /></label>;
+}
+
 function StepIcon({ name }) {
   const paths = {
     person: <><circle cx="12" cy="8" r="3.2" /><path d="M5 20c.7-3.4 3.1-5.2 7-5.2s6.3 1.8 7 5.2" /></>,
@@ -64,6 +68,27 @@ function CvStepProgress({ currentStep }) {
   </ol>;
 }
 
+function CvDownloadActions({ draftId, title, downloadingId, downloadingFormat, onDownloadPdf, onDownloadDocument, reviewMode = false }) {
+  if (reviewMode) return <>
+    <button className="cv-review-download-button" type="button" disabled={Boolean(downloadingId)} onClick={() => onDownloadPdf(draftId, title)} aria-label={downloadingFormat === "pdf" ? "Preparing PDF" : "Download PDF"} title={downloadingFormat === "pdf" ? "Preparing PDF…" : "Download PDF"}>
+      <span>{downloadingFormat === "pdf" ? "Preparing PDF…" : "Download PDF"}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>
+    </button>
+    <button className="cv-review-download-button cv-review-document-button" type="button" disabled={Boolean(downloadingId)} onClick={() => onDownloadDocument(draftId, title)} aria-label={downloadingFormat === "document" ? "Preparing document" : "Download document"} title={downloadingFormat === "document" ? "Preparing document…" : "Download document"}>
+      <span>{downloadingFormat === "document" ? "Preparing document…" : "Download document"}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7m-7 3h7" /></svg>
+    </button>
+  </>;
+  return <>
+    <button className="cv-create-ribbon cv-download-ribbon" type="button" disabled={Boolean(downloadingId)} onClick={() => onDownloadPdf(draftId, title)} aria-label={downloadingFormat === "pdf" ? "Preparing saved PDF" : "Download saved PDF"} title={downloadingFormat === "pdf" ? "Preparing PDF…" : "Download saved PDF"}>
+      <span>{downloadingFormat === "pdf" ? "Preparing PDF…" : "Download saved PDF"}</span>
+      {downloadingFormat === "pdf" ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>}
+    </button>
+    <button className="cv-create-ribbon cv-download-ribbon cv-document-ribbon" type="button" disabled={Boolean(downloadingId)} onClick={() => onDownloadDocument(draftId, title)} aria-label={downloadingFormat === "document" ? "Preparing document" : "Download document"} title={downloadingFormat === "document" ? "Preparing document…" : "Download document"}>
+      <span>{downloadingFormat === "document" ? "Preparing document…" : "Download document"}</span>
+      {downloadingFormat === "document" ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7m-7 3h7" /></svg>}
+    </button>
+  </>;
+}
+
 const editableDraft = (value) => ({
   title: value.title,
   contact: value.contact,
@@ -77,7 +102,7 @@ const editableDraft = (value) => ({
   languages: value.languages || [],
 });
 
-function EntryFields({ entry, onChange, onRemove, label, sectionKey }) {
+function EntryFields({ entry, onChange, onRemove, label, sectionKey, cardRef }) {
   const isEducation = sectionKey === "education";
   const isProject = sectionKey === "projects";
   const [showExtraDetails, setShowExtraDetails] = useState(Boolean(entry.description) && !isProject);
@@ -87,7 +112,7 @@ function EntryFields({ entry, onChange, onRemove, label, sectionKey }) {
     : isEducation
     ? [["organization", "School or university"], ["title", "Degree"], ["location", "Location"], ["startDate", "Start date"], ["endDate", "End date"]]
     : [["title", roleLabel], ["organization", "Organization or institution"], ["location", "Location"], ["startDate", "Start date"], ["endDate", "End date"]];
-  return <fieldset className={`cv-entry${isProject ? " cv-entry-project" : ""}`}><legend>{label}</legend><button className="cv-remove cv-entry-remove" type="button" onClick={onRemove} aria-label={`Remove ${label.toLowerCase()}`} title={`Remove ${label}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6" /></svg></button>
+  return <fieldset ref={cardRef} className={`cv-entry${isProject ? " cv-entry-project" : ""}`}><legend>{label}</legend><button className="cv-remove cv-entry-remove" type="button" onClick={onRemove} aria-label={`Remove ${label.toLowerCase()}`} title={`Remove ${label}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6" /></svg></button>
     <div className="cv-field-grid">{fields.map(([key, title]) => {
       const isDate = key === "startDate" || key === "endDate";
       const hasLegacyDate = isDate && entry[key] && !/^\d{4}-\d{2}-\d{2}$/.test(entry[key]);
@@ -99,12 +124,13 @@ function EntryFields({ entry, onChange, onRemove, label, sectionKey }) {
         <label>Skills<input maxLength="1000" value={entry.skills || ""} onChange={(event) => onChange("skills", event.target.value)} /></label>
         <ProjectSkillSuggestions value={entry.skills || ""} onChange={(value) => onChange("skills", value)} />
       </div>;
+      if (key === "location") return <LocationPicker key={key} label={title} value={entry.location || ""} onChange={(value) => onChange("location", value)} />;
       return <label className={isProject && key === "title" ? "cv-project-name-field" : undefined} key={key}>{title}
         <input type={isDate ? "date" : "text"} maxLength={isDate ? undefined : key === "toolsUsed" ? 500 : key === "skills" ? 1000 : 160} value={hasLegacyDate ? "" : entry[key] || ""} onChange={(event) => onChange(key, event.target.value)} />
         {hasLegacyDate && <small className="cv-entry-date-note">Previously saved: {entry[key]}</small>}
       </label>;
     })}
-      {isProject ? <label className="cv-wide cv-entry-project-description">Brief description<textarea rows="3" maxLength="1000" value={entry.description || ""} onChange={(event) => onChange("description", event.target.value)} /></label> : showExtraDetails ? <div className="cv-wide cv-entry-extra-details"><label>Extra details<textarea rows="3" maxLength="3000" value={entry.description || ""} onChange={(event) => onChange("description", event.target.value)} /></label><button className="cv-entry-extra-details-remove" type="button" onClick={() => { onChange("description", ""); setShowExtraDetails(false); }} aria-label="Remove extra details" title="Remove extra details">×</button></div> : <div className="cv-wide cv-entry-extra-details"><button className="cv-secondary-button" type="button" onClick={() => setShowExtraDetails(true)}>Add extra details</button></div>}
+      {isProject ? <label className="cv-wide cv-entry-project-description">Brief description<textarea rows="3" maxLength="3000" value={entry.description || ""} onChange={(event) => onChange("description", event.target.value)} /></label> : showExtraDetails ? <div className="cv-wide cv-entry-extra-details"><label>Extra details<textarea rows="3" maxLength="3000" value={entry.description || ""} onChange={(event) => onChange("description", event.target.value)} /></label><button className="cv-entry-extra-details-remove" type="button" onClick={() => { onChange("description", ""); setShowExtraDetails(false); }} aria-label="Remove extra details" title="Remove extra details">×</button></div> : <div className="cv-wide cv-entry-extra-details"><button className="cv-secondary-button" type="button" onClick={() => setShowExtraDetails(true)}>Add extra details</button></div>}
     </div>
   </fieldset>;
 }
@@ -154,24 +180,49 @@ function CvBentoCard({ sectionKey, icon, title, description, className = "", col
 
 function CvEntrySection({ sectionKey, title, description, entries, onChange, collapsible, gridMode = false, openSection, detailHost, onToggleSection }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [starterDismissed, setStarterDismissed] = useState(false);
+  const entryGridRef = useRef(null);
+  const pendingScrollIndex = useRef(null);
   const visibleIndex = Math.min(activeIndex, Math.max(0, entries.length - 1));
+  const hasStarterCard = gridMode && entries.length === 0 && !starterDismissed;
+  const visibleEntries = hasStarterCard ? [{}] : entries;
   const addLabel = { education: "education", experience: "experience", projects: "project", certifications: "certification", activities: "activity" }[sectionKey];
   const addEntry = () => {
-    onChange([...entries, {}]);
-    setActiveIndex(entries.length);
+    const nextEntries = entries.length ? [...entries, {}] : hasStarterCard ? [{}, {}] : [{}];
+    pendingScrollIndex.current = nextEntries.length - 1;
+    onChange(nextEntries);
+    setActiveIndex(nextEntries.length - 1);
   };
   const removeEntryAt = (removeIndex) => {
-    const nextEntries = entries.filter((_, index) => index !== removeIndex);
+    const nextEntries = visibleEntries.filter((_, index) => index !== removeIndex);
     onChange(nextEntries);
+    if (!nextEntries.length) setStarterDismissed(true);
     setActiveIndex((index) => Math.min(index, Math.max(0, nextEntries.length - 1)));
   };
   const removeEntry = () => removeEntryAt(visibleIndex);
-  const updateEntry = (entryIndex, field, value) => onChange(entries.map((item, index) => index === entryIndex ? { ...item, [field]: value } : item));
+  const updateEntry = (entryIndex, field, value) => onChange(visibleEntries.map((item, index) => index === entryIndex ? { ...item, [field]: value } : item));
+  const attachGridCard = (index) => (element) => {
+    if (!element || pendingScrollIndex.current !== index || !entryGridRef.current) return;
+    pendingScrollIndex.current = null;
+    requestAnimationFrame(() => {
+      const grid = entryGridRef.current;
+      if (!grid || !element.isConnected) return;
+      const gridRect = grid.getBoundingClientRect();
+      const cardRect = element.getBoundingClientRect();
+      const cardTop = cardRect.top - gridRect.top + grid.scrollTop;
+      const cardBottom = cardTop + cardRect.height;
+      const previousCard = index > 0 ? grid.querySelectorAll(".cv-entry")[index - 1] : null;
+      const startsNewRow = previousCard && cardRect.top - previousCard.getBoundingClientRect().top > 4;
+      if (startsNewRow || cardTop < grid.scrollTop || cardBottom > grid.scrollTop + grid.clientHeight) {
+        grid.scrollTo({ top: Math.max(0, cardTop - 4), behavior: "smooth" });
+      }
+    });
+  };
 
   return <CvBentoCard sectionKey={sectionKey} icon={sectionKey} title={title} description={description} className={`cv-entry-section cv-${sectionKey}-section`} collapsible={collapsible} openSection={openSection} detailHost={detailHost} onToggleSection={onToggleSection}>
     {!gridMode && <div className="cv-section-heading cv-entry-section-heading"><button className="cv-secondary-button cv-add-icon-button" type="button" onClick={addEntry} aria-label={`Add ${addLabel}`} title={`Add ${addLabel}`}>+</button></div>}
-    {gridMode ? <div className="cv-entry-grid">
-      {entries.map((entry, index) => <EntryFields key={entry._id || index} sectionKey={sectionKey} label={`${title} ${index + 1}`} entry={entry} onChange={(field, value) => updateEntry(index, field, value)} onRemove={() => removeEntryAt(index)} />)}
+    {gridMode ? <div ref={entryGridRef} className="cv-entry-grid">
+      {visibleEntries.map((entry, index) => <EntryFields key={entry._id || index} cardRef={attachGridCard(index)} sectionKey={sectionKey} label={`${title} ${index + 1}`} entry={entry} onChange={(field, value) => updateEntry(index, field, value)} onRemove={() => removeEntryAt(index)} />)}
       <button className="cv-secondary-button cv-add-icon-button cv-entry-grid-add" type="button" onClick={addEntry} aria-label={`Add ${addLabel}`} title={`Add ${addLabel}`}>+</button>
     </div> : entries.length ? <div className="cv-entry-carousel">
       <button className="cv-entry-arrow" type="button" disabled={visibleIndex === 0} onClick={() => setActiveIndex((index) => Math.max(0, index - 1))} aria-label={`Show previous ${addLabel} entry`} title={`Previous ${addLabel}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg></button>
@@ -210,6 +261,7 @@ function ProjectSkillSuggestions({ value, onChange }) {
 }
 
 function SkillSuggestions({ values, onChange }) {
+  if (values.length >= 100) return null;
   const existing = new Set(values.map((value) => value.trim().toLocaleLowerCase()));
   const available = suggestedSkills.filter((skill) => !existing.has(skill.toLocaleLowerCase()));
   if (!available.length) return null;
@@ -227,7 +279,7 @@ function SkillValueChips({ values, onChange, showAdd = false }) {
       <button className="cv-skill-remove" type="button" onClick={() => onChange(values.filter((_, itemIndex) => itemIndex !== index))} aria-label={`Remove skill ${index + 1}`}><span aria-hidden="true">×</span></button>
     </div>)}
     {!values.length && <p className="cv-empty-inline">No skills added yet.</p>}
-    {showAdd && <button className="cv-secondary-button cv-add-icon-button" type="button" onClick={() => onChange([...values, ""])} aria-label="Add skill" title="Add skill">+</button>}
+    {showAdd && values.length < 100 && <button className="cv-secondary-button cv-add-icon-button" type="button" onClick={() => onChange([...values, ""])} aria-label="Add skill" title="Add skill">+</button>}
   </div>;
 }
 
@@ -242,7 +294,7 @@ function StringList({ title, description, values, onChange, openSection, detailH
 
 function GuidedStringList({ title, description, values, onChange }) {
   return <section className="cv-form-section"><div className="cv-section-heading"><div><CvCardTitle icon={title === "Skills" ? "skills" : "languages"} title={title} /><p>{description}</p></div></div>
-    {title === "Skills" ? <SkillValueChips values={values} onChange={onChange} showAdd /> : <label>{title}, one per line<textarea rows="5" maxLength="4000" value={values.join("\n")} onChange={(event) => onChange(event.target.value.split("\n").slice(0, 50))} /></label>}
+    {title === "Skills" ? <SkillValueChips values={values} onChange={onChange} showAdd /> : <label>{title}, one per line<textarea rows="5" maxLength="5100" value={values.join("\n")} onChange={(event) => onChange(event.target.value.split("\n"))} /></label>}
     {title === "Skills" && <SkillSuggestions values={values} onChange={onChange} />}
   </section>;
 }
@@ -293,11 +345,12 @@ function LanguagePicker({ values, onChange, collapsible = true, openSection, det
   </CvBentoCard>;
 }
 
-function CvDraftPdfPreview({ draftId, title, children }) {
+function CvDraftPdfPreview({ draftId, title, children, className = "", fullDocument = false }) {
   const previewRef = useRef(null);
   const [shouldLoad, setShouldLoad] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
-  const [pdfUrl, setPdfUrl] = useState("");
+  const [pdfPages, setPdfPages] = useState([]);
+  const [pdfDocumentUrl, setPdfDocumentUrl] = useState("");
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState("");
 
@@ -314,57 +367,72 @@ function CvDraftPdfPreview({ draftId, title, children }) {
   useEffect(() => {
     if (!shouldLoad) return undefined;
     let active = true;
-    let objectUrl = "";
+    const objectUrls = [];
     let loadingTask;
     let renderTask;
     let pdfReceived = false;
-    setPdfUrl(""); setPreviewError(""); setLoadingPreview(true);
-    const renderFirstPage = async () => {
+    setPdfPages([]); setPdfDocumentUrl(""); setPreviewError(""); setLoadingPreview(true);
+    const renderPdfPages = async () => {
       try {
         const response = await downloadCvDraftPdf(draftId);
         pdfReceived = true;
         if (!active) return;
+        if (fullDocument) {
+          const pdfBlob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: "application/pdf" });
+          const objectUrl = URL.createObjectURL(pdfBlob);
+          objectUrls.push(objectUrl);
+          setPdfDocumentUrl(objectUrl);
+          return;
+        }
         const pdfjs = await import("pdfjs-dist");
         pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
         loadingTask = pdfjs.getDocument({ data: new Uint8Array(await response.data.arrayBuffer()) });
         const pdf = await loadingTask.promise;
-        const page = await pdf.getPage(1);
-        const viewport = page.getViewport({ scale: 1.5 });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
-        const context = canvas.getContext("2d", { alpha: false });
-        if (!context) throw new Error("Canvas rendering is unavailable.");
-        renderTask = page.render({ canvasContext: context, viewport });
-        await renderTask.promise;
-        renderTask = undefined;
-        const imageBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-        canvas.width = 0; canvas.height = 0;
-        if (!imageBlob) throw new Error("The PDF preview image could not be created.");
-        objectUrl = URL.createObjectURL(imageBlob);
-        if (active) setPdfUrl(objectUrl);
+        const pageCount = Math.min(pdf.numPages, 1);
+        for (let pageNumber = 1; pageNumber <= pageCount && active; pageNumber += 1) {
+          const page = await pdf.getPage(pageNumber);
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          const context = canvas.getContext("2d", { alpha: false });
+          if (!context) throw new Error("Canvas rendering is unavailable.");
+          renderTask = page.render({ canvasContext: context, viewport });
+          await renderTask.promise;
+          renderTask = undefined;
+          const imageBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+          canvas.width = 0; canvas.height = 0;
+          page.cleanup();
+          if (!imageBlob) throw new Error("The PDF preview image could not be created.");
+          objectUrls.push(URL.createObjectURL(imageBlob));
+          if (active) setPdfPages([...objectUrls]);
+        }
         await pdf.destroy();
         loadingTask = undefined;
       } catch (error) {
         if (active) {
-          const message = pdfReceived ? "The PDF loaded, but its first-page image could not be rendered." : await getCvPdfErrorMessage(error, "The first-page preview could not be rendered.");
+          const message = pdfReceived ? "The PDF loaded, but the preview could not render every page." : await getCvPdfErrorMessage(error, "The PDF preview could not be rendered.");
           setPreviewError(message);
         }
       } finally { if (active) setLoadingPreview(false); }
     };
-    renderFirstPage();
+    renderPdfPages();
     return () => {
       active = false;
       renderTask?.cancel();
       loadingTask?.destroy();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrls.forEach((objectUrl) => URL.revokeObjectURL(objectUrl));
     };
-  }, [draftId, retryCount, shouldLoad]);
+  }, [draftId, fullDocument, retryCount, shouldLoad]);
 
-  return <div className="cv-draft-pdf-preview" ref={previewRef}>
-    {pdfUrl ? <img alt={`First page of ${title} CV PDF`} src={pdfUrl} /> : previewError
+  return <div className={`cv-draft-pdf-preview${className ? ` ${className}` : ""}`} ref={previewRef} role={fullDocument ? "region" : undefined} aria-label={fullDocument ? `Scrollable preview of all ${title} PDF pages` : undefined} tabIndex={fullDocument ? 0 : undefined}>
+    {fullDocument && pdfDocumentUrl ? <iframe className="cv-review-pdf-frame" title={`Scrollable preview of ${title} PDF`} src={`${pdfDocumentUrl}#toolbar=0&navpanes=0`} /> : pdfPages.length ? <>
+      {fullDocument && loadingPreview && <p className="cv-review-preview-status" role="status">Rendering PDF pages…</p>}
+      {pdfPages.map((pageUrl, index) => <img key={`${retryCount}-${index}`} alt={`Page ${index + 1} of ${title} CV PDF`} src={pageUrl} />)}
+      {previewError && <div className="cv-pdf-preview-message" role="alert"><span>{previewError}</span><button type="button" className="cv-secondary-button" onClick={() => setRetryCount((count) => count + 1)}>Retry preview</button></div>}
+    </> : previewError
       ? <div className="cv-pdf-preview-message" role="alert"><span>{previewError}</span><button type="button" className="cv-secondary-button" onClick={() => setRetryCount((count) => count + 1)}>Retry preview</button></div>
-      : <p role="status">{loadingPreview ? "Preparing first-page preview…" : "PDF preview will load when this card is nearby."}</p>}
+      : <p role="status">{loadingPreview ? "Preparing PDF preview…" : "PDF preview will load when this card is nearby."}</p>}
     {children}
   </div>;
 }
@@ -426,19 +494,67 @@ export default function CvDraftsPage() {
   const toggleBentoSection = (sectionKey) => setOpenBentoSection((current) => current === sectionKey ? "" : sectionKey);
   const validateCurrentStep = () => {
     if (!guidedCreation || !stepFieldsRef.current) return true;
-    const controls = [...stepFieldsRef.current.querySelectorAll("input, textarea, select")];
-    const invalidControls = controls.filter((control) => !control.checkValidity());
-    if (!invalidControls.length) return true;
+    const controls = [...stepFieldsRef.current.querySelectorAll("input, textarea, select, button")];
+    controls.forEach((control) => { control.setCustomValidity(""); delete control.dataset.validationField; });
 
-    const details = invalidControls.map((control) => {
+    const customDetails = [];
+    const addError = (field, message, control) => {
+      customDetails.push({ field, message, control });
+      if (control) { control.setCustomValidity(message); control.dataset.validationField = field; }
+    };
+    const checkLength = (value, max, field) => {
+      if (String(value ?? "").length > max) addError(field, `Use ${max} characters or fewer.`);
+    };
+
+    if (stepIndex === 0) {
+      checkLength(draft.title, 100, "title");
+      const contactLimits = { fullName: 160, email: 254, phone: 40, location: 160, website: 300, linkedIn: 300, github: 300 };
+      Object.entries(contactLimits).forEach(([field, max]) => checkLength(draft.contact?.[field], max, `contact.${field}`));
+    }
+
+    if (stepIndex === 1) {
+      checkLength(draft.summary, 3000, "summary");
+      if ((draft.skills || []).length > 100) addError("skills", "Add no more than 100 skills.");
+      (draft.skills || []).forEach((skill, index) => checkLength(skill, 100, `skills.${index}`));
+    }
+
+    const sectionByStep = { 2: "education", 3: "experience", 4: "projects", 5: "certifications", 6: "activities" };
+    const sectionKey = sectionByStep[stepIndex];
+    if (sectionKey) {
+      const entries = draft[sectionKey] || [];
+      if (entries.length > 30) addError(sectionKey, "Add no more than 30 entries to this section.");
+      const limits = sectionKey === "projects"
+        ? { title: 160, toolsUsed: 500, skills: 1000, description: 3000 }
+        : { title: 160, organization: 160, location: 160, startDate: 40, endDate: 40, description: 3000 };
+      entries.forEach((entry, index) => {
+        Object.entries(limits).forEach(([field, max]) => checkLength(entry[field], max, `${sectionKey}.${index}.${field}`));
+        const start = entry.startDate || "";
+        const end = entry.endDate || "";
+        if (/^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && end < start) {
+          const endDateControl = stepFieldsRef.current.querySelectorAll(".cv-entry")[index]?.querySelectorAll('input[type="date"]')[1];
+          addError(`${sectionKey}.${index}.endDate`, "End date must be on or after the start date.", endDateControl);
+        }
+      });
+    }
+
+    if (stepIndex === 7) {
+      if ((draft.languages || []).length > 50) addError("languages", "Add no more than 50 languages.", stepFieldsRef.current.querySelector("textarea"));
+      (draft.languages || []).forEach((language, index) => checkLength(language, 100, `languages.${index}`));
+    }
+
+    const invalidControls = controls.filter((control) => !control.checkValidity());
+    if (!invalidControls.length && !customDetails.length) return true;
+
+    const details = [...invalidControls.map((control) => {
       const label = control.closest("label")?.innerText?.split("\n")[0]?.trim() || control.getAttribute("aria-label") || "This field";
-      const field = control.name || label;
+      const field = control.dataset.validationField || control.name || label;
       return { field, message: control.validationMessage || "Check this value and try again." };
-    });
+    }), ...customDetails.filter(({ control }) => !control)];
     setValidationErrors(details);
     setError(`Please correct ${details.length === 1 ? "this field" : "these fields"} in ${creationSteps[stepIndex].shortTitle.toLowerCase()} before continuing.`);
-    invalidControls[0].focus();
-    invalidControls[0].reportValidity();
+    const firstInvalidControl = invalidControls[0] || controls.find((control) => control.validationMessage);
+    firstInvalidControl?.focus();
+    firstInvalidControl?.reportValidity();
     return false;
   };
   const save = async (event) => {
@@ -511,6 +627,7 @@ export default function CvDraftsPage() {
   const pageTitle = draft ? (draft.title || "Edit CV draft") : "My CVs";
   const isEntrySectionOpen = ["education", "experience", "projects", "certifications", "activities"].includes(openBentoSection);
   const isLanguageSectionOpen = openBentoSection === "languages";
+  const isContactSectionOpen = openBentoSection === "contact";
   const normalizedDraftSearch = draftSearchQuery.trim().toLocaleLowerCase();
   const filteredDrafts = normalizedDraftSearch ? drafts.filter((item) => {
     const nameText = [item.title, item.contact?.fullName].filter(Boolean).join(" ").toLocaleLowerCase();
@@ -537,19 +654,21 @@ export default function CvDraftsPage() {
             {validationErrors.length > 0 && <><p>Review these fields and correct each item before saving:</p><ul>{validationErrors.map((item, index) => <li key={`${item.field || "request"}-${index}`}><strong>{item.field ? item.field.replaceAll(".", " → ") : "CV details"}:</strong> {item.message}</li>)}</ul></>}
           </div>}{message && <p className="cv-success" role="status">{message}</p>}
           {loading ? <p role="status">Loading your CV drafts…</p> : draft ? <>
-            <div className="cv-toolbar"><Link className="cv-back-link" to="/my/cvs">← All CV drafts</Link><div className="cv-toolbar-actions">{(draftId || activeDraftId) && <>
-              <button className="cv-create-ribbon cv-download-ribbon" type="button" disabled={Boolean(downloadingId)} onClick={() => downloadPdf(draftId || activeDraftId, draft.title)} aria-label={downloadingFormat === "pdf" ? "Preparing saved PDF" : "Download saved PDF"} title={downloadingFormat === "pdf" ? "Preparing PDF…" : "Download saved PDF"}><span>{downloadingFormat === "pdf" ? "Preparing PDF…" : "Download saved PDF"}</span>{downloadingFormat === "pdf" ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3" /></svg>}</button>
-              <button className="cv-create-ribbon cv-download-ribbon cv-document-ribbon" type="button" disabled={Boolean(downloadingId)} onClick={() => downloadDocument(draftId || activeDraftId, draft.title)} aria-label={downloadingFormat === "document" ? "Preparing document" : "Download document"} title={downloadingFormat === "document" ? "Preparing document…" : "Download document"}><span>{downloadingFormat === "document" ? "Preparing document…" : "Download document"}</span>{downloadingFormat === "document" ? <svg className="is-loading" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" strokeDasharray="40 18" /></svg> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7m-7 3h7" /></svg>}</button>
-            </>}</div></div>
-            <form onSubmit={save} className={`cv-form${guidedCreation ? " is-guided" : ""}${guidedCreation && stepIndex === 4 ? " is-projects-step" : ""}`}>
+            <div className="cv-toolbar"><Link className="cv-back-link" to="/my/cvs">← All CV drafts</Link><div className="cv-toolbar-actions">{!guidedCreation && (draftId || activeDraftId) && <CvDownloadActions draftId={draftId || activeDraftId} title={draft.title} downloadingId={downloadingId} downloadingFormat={downloadingFormat} onDownloadPdf={downloadPdf} onDownloadDocument={downloadDocument} />}</div></div>
+            <form onSubmit={save} onInput={() => stepFieldsRef.current?.querySelectorAll("[data-validation-field]").forEach((control) => { control.setCustomValidity(""); delete control.dataset.validationField; })} className={`cv-form${guidedCreation ? " is-guided" : ""}${guidedCreation && stepIndex === 4 ? " is-projects-step" : ""}`}>
               {guidedCreation && <CvStepProgress currentStep={stepIndex} />}
               {guidedCreation && <p key={`motivation-${stepIndex}`} className="cv-guided-motivation"><span className="visually-hidden">{creationSteps[stepIndex].note}</span><span aria-hidden="true">{Array.from(creationSteps[stepIndex].note).map((character, index) => character === " " ? " " : <span className="cv-guided-motivation-letter" style={{ "--cv-letter-delay": `${index * 18}ms` }} key={`${stepIndex}-${index}`}>{character}</span>)}</span></p>}
               <div className={guidedCreation ? "cv-guided-workspace" : "cv-editor-layout"}>
               <div key={guidedCreation ? `guided-step-${stepIndex}` : "full-form"} ref={stepFieldsRef} className={guidedCreation ? `cv-step-fields${stepIndex === 1 ? " is-profile-step" : ""}` : "cv-form-fields"}>
               {(!guidedCreation || stepIndex === 0) && <>
               <CvBentoCard sectionKey="contact" icon="contact" title="Contact information" description="Give this version a name and add the details employers can use to reach you." className="cv-contact-section" collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection}>
-                <label className="cv-title-field">CV version name<input required maxLength="100" value={draft.title || ""} onChange={(event) => update("title", event.target.value)} /></label>
-                <div className="cv-field-grid">{[["fullName", "Full name"], ["email", "Email address"], ["phone", "Phone number"], ["location", "City and country"], ["website", "Portfolio or website"], ["linkedIn", "LinkedIn profile"]].map(([key, label]) => <label key={key}>{label}<input type={key === "email" ? "email" : "text"} maxLength={key === "email" ? 254 : 300} value={draft.contact?.[key] || ""} onChange={(event) => updateContact(key, event.target.value)} /></label>)}</div>
+                <label className="cv-title-field">CV version name<input maxLength="100" placeholder="Untitled CV" value={draft.title || ""} onChange={(event) => update("title", event.target.value)} /></label>
+                <div className="cv-field-grid">{[["fullName", "Full name"], ["email", "Email address"], ["phone", "Phone number"], ["website", "Portfolio or website"], ["location", "City and country"], ["linkedIn", "LinkedIn profile"], ["github", "GitHub profile"]].map(([key, label]) => {
+                  if (key === "location") return <LocationPicker key={key} label={label} value={draft.contact?.location || ""} onChange={(value) => updateContact(key, value)} />;
+                  const maxLength = { fullName: 160, email: 254, phone: 40, location: 160, website: 300, linkedIn: 300, github: 300 }[key];
+                  const type = key === "email" ? "email" : key === "phone" ? "tel" : ["website", "linkedIn", "github"].includes(key) ? "url" : "text";
+                  return <label key={key}>{label}<input type={type} maxLength={maxLength} placeholder={type === "url" ? "https://example.com" : undefined} value={draft.contact?.[key] || ""} onChange={(event) => updateContact(key, event.target.value)} /></label>;
+                })}</div>
               </CvBentoCard></>}
               {(!guidedCreation || stepIndex === 1) && <>
                 <CvBentoCard sectionKey="profile" icon="profile" title="Professional profile" description="Summarize your focus, strengths, and the value you bring." className="cv-profile-section" collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection}><label>Profile summary<textarea rows="5" maxLength="3000" value={draft.summary || ""} onChange={(event) => update("summary", event.target.value)} /></label></CvBentoCard>
@@ -561,9 +680,9 @@ export default function CvDraftsPage() {
               {(!guidedCreation || stepIndex === 5) && sections.filter(([key]) => key === "certifications").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} gridMode={guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
               {(!guidedCreation || stepIndex === 6) && sections.filter(([key]) => key === "activities").map(([key, title, description]) => <CvEntrySection key={key} sectionKey={key} title={title} description={description} entries={draft[key] || []} onChange={(entries) => update(key, entries)} collapsible={!guidedCreation} gridMode={guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />)}
               {(!guidedCreation || stepIndex === 7) && <LanguagePicker values={draft.languages || []} onChange={(value) => update("languages", value)} collapsible={!guidedCreation} openSection={openBentoSection} detailHost={detailHost} onToggleSection={toggleBentoSection} />}
-              {guidedCreation && stepIndex === 8 && <section className="cv-form-section cv-review"><CvCardTitle icon="review" title="Ready when you are" /><p>Your draft can be changed any time. You don’t need to fill every section before saving.</p><dl><div><dt>CV title</dt><dd>{draft.title || "Untitled CV"}</dd></div><div><dt>Education entries</dt><dd>{draft.education?.length || 0}</dd></div><div><dt>Experience entries</dt><dd>{draft.experience?.length || 0}</dd></div><div><dt>Projects</dt><dd>{draft.projects?.length || 0}</dd></div><div><dt>Skills</dt><dd>{draft.skills?.filter(Boolean).length || 0}</dd></div></dl></section>}
+              {guidedCreation && stepIndex === creationSteps.length - 1 && <section className="cv-form-section cv-review"><CvCardTitle icon="review" title="Ready when you are" /><div className="cv-review-layout">{(draftId || activeDraftId) ? <CvDraftPdfPreview fullDocument draftId={draftId || activeDraftId} title={draft.title || "Untitled CV"} className="cv-review-preview" /> : <div className="cv-review-preview cv-review-preview-empty" role="status">Save your draft to see its PDF preview.</div>}<div className="cv-review-options"><div className="cv-review-callout"><svg className="cv-review-callout-arrow" viewBox="0 0 128 48" fill="none" aria-hidden="true"><path d="M124 8C92 4 77 8 59 19C43 28 29 34 8 31" /><path d="M19 22L8 31L21 37" /></svg><p>Your CV is ready! Check it, go back to edit, or download now!</p></div>{(draftId || activeDraftId) && <div className="cv-review-download-actions" role="group" aria-label="Download completed CV"><CvDownloadActions reviewMode draftId={draftId || activeDraftId} title={draft.title} downloadingId={downloadingId} downloadingFormat={downloadingFormat} onDownloadPdf={downloadPdf} onDownloadDocument={downloadDocument} /></div>}</div></div></section>}
               </div>
-              {!guidedCreation && <aside ref={setDetailHost} className={`cv-editor-detail${isEntrySectionOpen ? " is-entry-display" : ""}${isLanguageSectionOpen ? " is-language-display" : ""}`} aria-label="Selected CV section">
+              {!guidedCreation && <aside ref={setDetailHost} className={`cv-editor-detail${isEntrySectionOpen ? " is-entry-display" : ""}${isLanguageSectionOpen ? " is-language-display" : ""}${isContactSectionOpen ? " is-contact-display" : ""}`} aria-label="Selected CV section">
                 {!openBentoSection && <div className="cv-editor-empty-detail"><CvCardIcon icon="profile" /><h2>Choose a section to edit</h2><p>Select any tile on the left to open its details here.</p></div>}
               </aside>}
               </div>
@@ -618,3 +737,4 @@ export default function CvDraftsPage() {
     />
   </main>;
 }
+
