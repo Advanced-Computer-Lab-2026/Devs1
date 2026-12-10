@@ -21,8 +21,8 @@ export default function AdvisorNavigationProvider({ children }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const enabled = (user?.role === "ADVISOR" && ADVISOR_ISLAND_PATHS.includes(pathname)) ||
-    (user?.role === "STUDENT" && user.studentType === "NORMAL" && NORMAL_STUDENT_ISLAND_PATHS.includes(pathname)) ||
-    (user?.role === "STUDENT" && user.studentType === "ADVISING" && ADVISING_STUDENT_ISLAND_PATHS.includes(pathname)) ||
+    (user?.role === "STUDENT" && user.studentType === "NORMAL" && (NORMAL_STUDENT_ISLAND_PATHS.includes(pathname) || pathname.startsWith("/my/cvs/"))) ||
+    (user?.role === "STUDENT" && user.studentType === "ADVISING" && (ADVISING_STUDENT_ISLAND_PATHS.includes(pathname) || pathname.startsWith("/my/cvs/"))) ||
     (user?.role === "COORDINATOR" && COORDINATOR_ISLAND_PATHS.includes(pathname)) ||
     (user?.role === "ADMINISTRATOR" && ADMINISTRATOR_ISLAND_PATHS.includes(pathname));
   const userKey = user?.id || user?._id || user?.email;

@@ -1,5 +1,5 @@
 import AdministratorNavigationMotion from "./components/AdministratorNavigationMotion";
-import { useLayoutEffect } from "react";
+import { lazy, Suspense, useLayoutEffect } from "react";
 import AppToaster from "./components/AppToaster";
 import AdvisorNavigationProvider from "./components/AdvisorNavigationProvider";
 import { Navigate, Route, Routes } from "react-router-dom";
@@ -21,12 +21,14 @@ import AdvisingStudentsPage from "./pages/AdvisingStudentsPage";
 import SlotChangeRequestsPage from "./pages/SlotChangeRequestsPage";
 import AdvisingStudentDetailPage, { AdvisingStudentOtherDetailsPage, CoordinatorStudentDraftPage, AdvisorStudentDraftPage } from "./pages/AdvisingStudentDetailPage";
 import AcademicHistoryPage from "./pages/AcademicHistoryPage";
+import GpaWhatIfPage from "./pages/GpaWhatIfPage";
 import WalletPage from "./pages/WalletPage";
 import ExtraHoursSettlementChoicePage from "./pages/ExtraHoursSettlementChoicePage";
 import ExtraHoursRequestHistoryPage from "./pages/ExtraHoursRequestHistoryPage";
 import ExtraHoursReceiptPage from "./pages/ExtraHoursReceiptPage";
 import ExtraHoursStripeCheckoutPage from "./pages/ExtraHoursStripeCheckoutPage";
 import CoordinatorStudentsPage from "./pages/CoordinatorStudentsPage";
+import DemandOraclePage from "./pages/DemandOraclePage";
 import AdminStudentDetailsPage, { CoordinatorNormalStudentDetailsPage } from "./pages/AdminStudentDetailsPage";
 import CoordinatorExtraHoursRequestsPage from "./pages/CoordinatorExtraHoursRequestsPage";
 import CoordinatorMandatoryRemovalRequestsPage from "./pages/CoordinatorMandatoryRemovalRequestsPage";
@@ -58,6 +60,8 @@ import MySlotChangeRequestsPage from "./pages/MySlotChangeRequestsPage";
 import ScheduleActivityHistoryPage from "./pages/ScheduleActivityHistoryPage";
 import PendingWorkDashboardPage from "./pages/PendingWorkDashboardPage";
 import ScheduleHistoryPage from "./pages/ScheduleHistoryPage";
+import CvDraftsPage from "./pages/CvDraftsPage";
+const PlannerPage = lazy(() => import("./pages/PlannerPage"));
 
 function App() {
   const { user } = useAuth();
@@ -84,9 +88,13 @@ function App() {
         <Route path="/admin/rooms" element={<AdminRoute><RoomManagementPage /></AdminRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
         <Route path="/my/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+        <Route path="/my/cvs" element={<RoleRoute roles={["STUDENT"]}><CvDraftsPage /></RoleRoute>} />
+        <Route path="/my/cvs/new" element={<RoleRoute roles={["STUDENT"]}><CvDraftsPage /></RoleRoute>} />
+        <Route path="/my/cvs/:draftId" element={<RoleRoute roles={["STUDENT"]}><CvDraftsPage /></RoleRoute>} />
         <Route path="/admin/terms" element={<AdminRoute><AcademicTermsPage /></AdminRoute>} />
         <Route path="/courses" element={<ProtectedRoute><CourseCataloguePage /></ProtectedRoute>} />
         <Route path="/admin/course-offerings" element={<AdminRoute><CourseOfferingListPage /></AdminRoute>} />
+        <Route path="/admin/demand-oracle" element={<AdminRoute><DemandOraclePage /></AdminRoute>} />
         <Route path="/admin/bachelor-projects" element={<AdminRoute><BachelorCataloguePage /></AdminRoute>} />
         <Route path="/admin/bachelor-offerings" element={<AdminRoute><BachelorOfferingsPage /></AdminRoute>} />
         <Route path="/admin/course-offerings/new" element={<AdminRoute><CourseOfferingFormPage /></AdminRoute>} />
@@ -119,6 +127,7 @@ function App() {
           <Route path=":planId" element={<AdvisorGraduationPlanModal />} />
         </Route>
         <Route path="/my/academic-history" element={<RoleRoute roles={["STUDENT"]}><AcademicHistoryPage /></RoleRoute>} />
+        <Route path="/my/gpa-what-if" element={<RoleRoute roles={["STUDENT"]}><GpaWhatIfPage /></RoleRoute>} />
         <Route path="/my/wallet" element={<RoleRoute roles={["STUDENT"]}><WalletPage /></RoleRoute>} />
         <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />
         <Route path="/my/graduation-plans-and-exit-exams" element={<RoleRoute roles={["STUDENT"]}><GraduationPlansPage /></RoleRoute>} />
@@ -133,6 +142,7 @@ function App() {
         <Route path="/my/scheduling-preferences" element={<RoleRoute roles={["STUDENT"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/advising/students/:studentId/scheduling-preferences" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulingPreferencesPage /></RoleRoute>} />
         <Route path="/my/schedule" element={<RoleRoute roles={["STUDENT", "ADVISOR", "COORDINATOR", "ADMINISTRATOR"]}><SchedulePage /></RoleRoute>} />
+        <Route path="/my/planner/*" element={<RoleRoute roles={["STUDENT"]}><Suspense fallback={<p role="status">Loading Planner…</p>}><PlannerPage /></Suspense></RoleRoute>} />
         <Route path="/advising/students/:studentId/schedule" element={<RoleRoute roles={["ADVISOR", "COORDINATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/admin/students/:studentId/schedule" element={<RoleRoute roles={["ADMINISTRATOR"]}><SchedulePage /></RoleRoute>} />
         <Route path="/coordinator/students/:studentId/schedule" element={<RoleRoute roles={["COORDINATOR"]}><SchedulePage /></RoleRoute>} />

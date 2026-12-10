@@ -209,20 +209,20 @@ try {
     await studentPage.setViewportSize({ width: 390, height: 844 });
     const header = studentPage.getByRole("heading", { name: "Extra-hours settlement document.", exact: true });
     await header.waitFor();
-    assert.equal(await studentPage.locator(".home-shell").count(), 1);
+    assert.equal(await studentPage.locator(".advisor-plans-workspace").count(), 1);
     assert(await studentPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await studentPage.emulateMedia({ media: "print" });
-    assert.equal(await header.isVisible(), true, "Preserve the latest main receipt frame in print");
+    assert.equal(await header.isVisible(), false, "Print the document without the workspace navigation");
     assert.equal(await studentPage.getByRole("heading", { name: "Deferred-Payment Confirmation" }).isVisible(), true);
     await studentPage.emulateMedia({ media: "screen" });
   });
 
-  await check("Stripe checkout preserves the latest page frame, retry and Back", async () => {
+  await check("Stripe checkout uses the directory layout and preserves retry and Back", async () => {
     await studentPage.goto(`${webUrl}/my/extra-hours-payment/${ids.pending}`);
     await studentPage.getByRole("heading", { name: "Extra-hours payment.", exact: true }).waitFor();
     await studentPage.getByText("Fixture checkout unavailable").waitFor();
     await studentPage.getByText("CSEN 501", { exact: true }).waitFor();
-    assert.equal(await studentPage.locator(".home-shell").count(), 1);
+    assert.equal(await studentPage.locator(".advisor-plans-workspace").count(), 1);
     await studentPage.getByRole("button", { name: "Try Stripe checkout again" }).click();
     await studentPage.getByText("Fixture checkout unavailable").waitFor();
     await studentPage.getByRole("link", { name: "Back", exact: true }).click();

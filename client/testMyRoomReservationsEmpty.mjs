@@ -57,7 +57,7 @@ try {
     assert(heading.x >= 0 && heading.x + heading.width <= width, `${studentType} ${width}: title fits`);
     if (studentType === "NORMAL") {
       const links = await page.getByRole("navigation", { name: "Student pages" }).getByRole("link").all();
-      assert.equal(links.length, 4);
+      assert.equal(links.length, 3);
       for (const link of links) {
         assert(await link.evaluate((element) => element.scrollWidth <= element.clientWidth + 1), `${width}: navigation label fits`);
       }

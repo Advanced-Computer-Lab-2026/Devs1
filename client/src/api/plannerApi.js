@@ -1,0 +1,17 @@
+import api from "./axios";
+const base = "/api/planner";
+export const listPlannerTasks = (params, signal) => api.get(`${base}/tasks`, { params, signal });
+export const listPlannerCategories = signal => api.get(`${base}/categories`, { signal });
+export const getPlannerEvents = (params, signal) => api.get(`${base}/events`, { params, signal });
+export const getPlannerFocus = signal => api.get(`${base}/focus`, { signal });
+export const getPlannerFocusTasks = (page, signal, date) => api.get(`${base}/focus/tasks`, { params: { page, date }, signal });
+export const getPlannerFocusHistory = (date, page, signal) => api.get(`${base}/focus/sessions`, { params: { date, page }, signal });
+export const getPlannerTaskSessions = (taskId, page, signal) => api.get(`${base}/tasks/${taskId}/sessions`, { params: { page }, signal });
+export const deletePlannerFocusSession = session => api.delete(`${base}/focus/sessions/${session.id}`, { data: { revision: session.revision } });
+export const startPlannerFocus = data => api.post(`${base}/focus`, data);
+export const actPlannerFocus = (session, action, outcome) => api.post(`${base}/focus/${session.id}`, { action, revision: session.revision, ...(outcome ? { outcome } : {}) });
+export const createPlannerTask = data => api.post(`${base}/tasks`, data);
+export const updatePlannerTask = (task, data) => api.patch(`${base}/tasks/${task.id}`, { ...data, revision: task.revision });
+export const deletePlannerTask = task => api.delete(`${base}/tasks/${task.id}`, { data: { revision: task.revision } });
+export const savePlannerCategory = (category, data) => category ? api.patch(`${base}/categories/${category._id}`, { ...data, revision: category.revision }) : api.post(`${base}/categories`, data);
+export const deletePlannerCategory = category => api.delete(`${base}/categories/${category._id}`, { data: { revision: category.revision } });

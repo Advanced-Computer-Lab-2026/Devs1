@@ -71,7 +71,7 @@ export default function AdvisorNavigationIsland({ destinations = links, roomDest
     <div className="advisor-nav advisor-navigation-island" data-state={message?.type || "navigation"}>
       <nav className={children ? `advisor-island-custom-links ${navigationClassName}` : `advisor-island-links${hasRoomGroup ? " has-room-group" : ""}`} aria-label={label} ref={navigationRef} aria-hidden={Boolean(message)} inert={Boolean(message)}>
         {children || <>
-          {destinations.map(([itemLabel, to]) => <NavLink key={to} to={to} end className={to === "/home" ? "advisor-island-home-link" : undefined} onClick={() => setRoomOpen(false)}>
+          {destinations.map(([itemLabel, to]) => <NavLink key={to} to={to} end={to !== "/my/cvs"} className={to === "/home" ? "advisor-island-home-link" : undefined} onClick={() => setRoomOpen(false)}>
             {to === "/home" ? <svg className="advisor-island-home-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg> : null}
             <span>{itemLabel}</span>
           </NavLink>)}

@@ -6,10 +6,10 @@ import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { downloadTranscriptPdf, getAcademicHistory, readBlobErrorMessage } from "../api/advisingApi";
 import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import DashboardMenu from "./DashboardMenu";
 import TranscriptByYear from "./TranscriptByYear";
+import GpaWhatIfPanel from "./GpaWhatIfPanel";
 import "./academicHistory.css";
 import {
   ATTEMPT_LABELS,
@@ -332,6 +332,9 @@ export default function AcademicHistoryPage() {
             )}
           </section>
 
+          {/* Extra feature: GPA what-if simulator, next to the courses it plans for. */}
+          <GpaWhatIfPanel studentId={isStudent ? undefined : studentId} hidden={usesStudentLayout && historyView !== "current"} />
+
           <section className="admin-panel" aria-labelledby="remaining-heading" hidden={usesStudentLayout && historyView !== "remaining"}>
             <SectionHeader
               title={<span id="remaining-heading">Remaining courses</span>}
@@ -461,16 +464,15 @@ export default function AcademicHistoryPage() {
           <div className="pending-work-content academic-history-content">{content}</div>
         </AdvisingDirectoryLayout>
       ) : (
-        <AppPageShell
-          eyebrow={student ? `ACADEMIC HISTORY · ${student.studentId}` : "ACADEMIC HISTORY"}
-          title={student ? `${student.fullName}.` : "Academic history."}
-          backTo={user?.role === "COORDINATOR" ? coordinatorReturnTo : (typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")) ? location.state.returnTo : `/advising/students/${encodeURIComponent(studentId)}`}
+        <AdvisingDirectoryLayout
+          title="Academic History"
+          headerStudentCount={student && `${student.fullName} · ${student.studentId}`}
+          backTo={(typeof location.state?.returnTo === "string" && location.state.returnTo.startsWith("/advising/")) ? location.state.returnTo : `/advising/students/${encodeURIComponent(studentId)}`}
           backState={location.state?.returnState}
-          preferHistory={user?.role === "ADVISOR"}
-          actions={downloadAction}
+          headerAction={downloadAction}
         >
           {content}
-        </AppPageShell>
+        </AdvisingDirectoryLayout>
       )}
     </div>
   );

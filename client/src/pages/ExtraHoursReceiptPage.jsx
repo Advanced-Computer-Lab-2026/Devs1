@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { downloadMyExtraHoursReceipt, getMyExtraHoursReceipt, readBlobErrorMessage } from "../api/advisingApi";
 import { operationToast } from "../utils/operationToast";
 import { useAuth } from "../context/useAuth";
-import AppPageShell from "./AppPageShell";
+import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import "./extraHoursReceipt.css";
 
 const currency = (amount) => `EGP ${Number(amount || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -74,15 +74,13 @@ export default function ExtraHoursReceiptPage() {
   const isDeferredConfirmation = receipt?.documentType === "DEFERRED_PAYMENT_CONFIRMATION";
 
   return (
-    <AppPageShell
-      eyebrow="ADVISING STUDENT"
+    <div className="extra-hours-receipt-page">
+    <AdvisingDirectoryLayout
       title="Extra-hours settlement document."
-      description="View the payment receipt or deferred-payment confirmation for your extra-hours request."
       backTo="/my/extra-hours-requests/history"
       preferHistory={user?.role === "STUDENT" && user?.studentType === "ADVISING"}
       backLabel="Request history"
-      wide
-      actions={receipt || loading ? <>
+      headerAction={receipt || loading ? <div className="extra-hours-receipt-actions">
         <button className="secondary-button action-text-button" type="button" disabled={loading || downloading} onClick={download}>
           {downloading ? "Preparing PDF..." : "Download PDF"}
         </button>
@@ -92,7 +90,7 @@ export default function ExtraHoursReceiptPage() {
           onClick={() => window.print()}
           aria-label="Print deferred-payment confirmation"
         >Print</button> : null}
-      </> : null}
+      </div> : null}
     >
       {loading ? <StudentDataSkeleton kind="receipt" refreshing={Boolean(receipt)} label="Loading document..." /> : null}
       {message ? <div className="extra-hours-receipt-message" role="alert">
@@ -141,6 +139,7 @@ export default function ExtraHoursReceiptPage() {
           <Link className="secondary-button" to="/my/extra-hours-requests/history">Extra-hours request history</Link>
         </div>
       </section> : null}
-    </AppPageShell>
+    </AdvisingDirectoryLayout>
+    </div>
   );
 }

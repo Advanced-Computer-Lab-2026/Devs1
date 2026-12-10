@@ -14,12 +14,15 @@ const bachelorProjectRoutes = require("./bachelorProjectRoutes");
 const bachelorOfferingRoutes = require("./bachelorOfferingRoutes");
 const slotChangeRoutes = require("./slotChangeRoutes");
 const scheduleActivityRoutes = require("./scheduleActivityRoutes");
+const cvDraftRoutes = require("./cvDraftRoutes");
 
 const apiRoutes = [
   ["/api/rooms", require("./roomRoutes")],
   ["/api/room-reservations", require("./roomReservationRoutes")],
   ["/api/room-closures", require("./roomClosureRoutes")],
+  ["/api/planner", require("./plannerRoutes")],
   ["/api/schedule-activities", scheduleActivityRoutes],
+  ["/api/cv-drafts", cvDraftRoutes],
   ["/api/calendar", require("./calendarRoutes")],
   ["/api/slot-change-requests", slotChangeRoutes],
   ["/api/financial-records", financialRecordRoutes],
@@ -36,6 +39,7 @@ const apiRoutes = [
   ["/api/notifications", notificationRoutes],
   ["/api/bachelor-projects", bachelorProjectRoutes],
   ["/api/bachelor-offerings", bachelorOfferingRoutes],
+  ["/api/demand-oracle", require("./demandOracleRoutes")],
 ];
 
 const mountApiRoutes = (app) => {

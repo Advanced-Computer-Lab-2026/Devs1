@@ -54,7 +54,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const emit = (type, options) => page.evaluate(async ({ type, options }) => { const { operationToast } = await import('/src/utils/operationToast.js'); operationToast[type](options); }, { type, options });
   const dismiss = () => page.getByRole('button', { name: 'Dismiss message and restore navigation' }).click();
-  for (const [width, height, expectedHeight] of [[1920, 1080, 46], [1440, 900, 46], [1280, 720, 46], [1024, 768, 46], [768, 900, 66], [390, 844, 64], [320, 568, 70.4]]) {
+  for (const [width, height, expectedHeight] of [[1920, 1080, 46], [1440, 900, 46], [1280, 720, 46], [1024, 768, 46], [768, 900, 66], [390, 844, 84], [320, 568, 84]]) {
     await page.setViewportSize({ width, height });
     let homeBox;
     for (const path of ['/home', '/my/schedule']) {
@@ -71,18 +71,28 @@ try {
       }
       if (path === '/home') homeBox = box;
       else for (const key of ['x', 'y', 'width', 'height']) assert(Math.abs(box[key] - homeBox[key]) < 1, `${width}px: Home and Schedule match ${key}`);
-      assert(Math.abs(box.height - expectedHeight) < 1, 'Same height as advisor');
-      const links = page.getByRole('navigation', { name: 'Student pages' }).getByRole('link');
-      assert.equal(await links.count(), 4);
+      assert(Math.abs(box.height - expectedHeight) < 1, 'Responsive navigation height');
+      const navigation = page.getByRole('navigation', { name: 'Student pages' });
+      const links = navigation.locator('.admin-nav-item');
+      assert.equal(await navigation.getByRole('link').count(), 3);
+      assert.equal(await navigation.locator('summary').count(), 2);
       const linkBoxes = [];
       for (const link of await links.all()) {
         assert(await link.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${width}px: navigation label fits`);
         const linkBox = await link.boundingBox();
         assert(linkBox.x >= box.x && linkBox.x + linkBox.width <= box.x + box.width + 1, 'Link stays inside menu');
+        assert(linkBox.y >= box.y && linkBox.y + linkBox.height <= box.y + box.height + 1, 'Link stays vertically inside menu');
         for (const previous of linkBoxes) assert(linkBox.x >= previous.x + previous.width - 1 || linkBox.y >= previous.y + previous.height - 1, 'Navigation links do not overlap');
         linkBoxes.push(linkBox);
       }
-      assert.equal(await page.locator('.advisor-island-links [aria-current="page"]').getAttribute('href'), path);
+      assert.equal(await page.locator('.normal-student-navigation [aria-current="page"]').getAttribute('href'), path);
+      for (const [label, destinations] of [['Room', ['/rooms', '/my/room-reservations']], ['Planner', ['/my/planner', '/my/planner/focus']]]) {
+        const toggle = navigation.locator('summary').filter({ hasText: label });
+        await toggle.click();
+        for (const href of destinations) assert(await navigation.locator(`a[href="${href}"]`).isVisible());
+        await page.keyboard.press('Escape');
+        assert.equal(await navigation.locator('details[open]').count(), 0);
+      }
       assert.equal(await page.locator('.standard-student-greeting-notch').count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px: no horizontal overflow`);
       assert.equal(await page.locator('.advisor-navigation-island').evaluate(el => getComputedStyle(el, '::before').content), 'none', 'No clipped rectangular shadow');
@@ -93,10 +103,12 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(origin + '/home');
-  const studentStyle = await page.locator('.advisor-island-links a').first().evaluate(el => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.paddingTop, s.paddingLeft, s.borderRadius]; });
+  const studentStyle = await page.locator('.normal-student-navigation > .advising-student-navigation-items > a').first().evaluate(el => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.paddingTop, s.paddingLeft, s.borderRadius]; });
   const advisor = await newContext({ id: 'advisor', role: 'ADVISOR', fullName: 'Fixture Advisor' });
   const advisorPage = await advisor.newPage(); await advisorPage.setViewportSize({ width: 1440, height: 900 }); await advisorPage.goto(origin + '/home');
-  assert.deepEqual(studentStyle, await advisorPage.locator('.advisor-island-links a').first().evaluate(el => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.paddingTop, s.paddingLeft, s.borderRadius]; }));
+  // Student dropdown navigation and the compact advisor menu intentionally use different sizing.
+  assert.deepEqual(studentStyle, ['15px', '600', '8px', '14px', '999px']);
+  assert.deepEqual(await advisorPage.locator('.advisor-island-links a').first().evaluate(el => { const s = getComputedStyle(el); return [s.fontSize, s.fontWeight, s.paddingTop, s.paddingLeft, s.borderRadius]; }), ['13.5px', '600', '6px', '10px', '22px']);
   await advisor.close();
   await page.getByRole('navigation', { name: 'Student pages' }).getByRole('link', { name: 'Schedule', exact: true }).click();
   await page.waitForURL('**/my/schedule');
