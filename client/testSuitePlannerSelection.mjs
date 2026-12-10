@@ -83,9 +83,9 @@ try {
       assert.equal(await page.locator('.fc-highlight').count(),0,'Selection clears on opening');
     };
     const check=async(minutes,start)=>{
-      assert(await dialog.getByRole('radio',{name:'Schedule task',exact:true}).isChecked());
+      assert(await dialog.getByRole('radio',{name:'To do',exact:true}).isChecked());
       assert.equal(await dialog.getByRole('spinbutton',{name:'Duration',exact:true}).getAttribute('aria-valuenow'),String(minutes));
-      assert.equal(await dialog.getByRole('textbox',{name:'Scheduled Start date',exact:true}).inputValue(),DateTime.fromISO(today).toFormat('dd/LL/yyyy'));
+      assert.equal(await dialog.getByRole('textbox',{name:'Scheduled date',exact:true}).inputValue(),DateTime.fromISO(today).toFormat('dd/LL/yyyy'));
       const [h,m]=start.split(':').map(Number);
       assert.equal(await dialog.getByRole('spinbutton',{name:/ hour$/}).getAttribute('aria-valuenow'),String(h%12||12));
       assert.equal(await dialog.getByRole('spinbutton',{name:/ minute$/}).getAttribute('aria-valuenow'),String(m));

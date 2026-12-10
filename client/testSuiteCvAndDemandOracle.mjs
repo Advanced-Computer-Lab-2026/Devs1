@@ -97,7 +97,7 @@ test("CV browser flow saves to MongoDB, renders the PDF preview, exports both fo
     assert.equal(content.subarray(0, prefix.length).toString(), prefix);
   }
   await page.getByRole("button", { name: "Delete Browser CV", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete CV", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete CV", exact: true }).click();
   await page.getByRole("heading", { name: "No CV drafts yet" }).waitFor();
   assert.equal(await CvDraft.exists({ _id: saved._id }), null);
   assert.deepEqual(opened.errors, []);
