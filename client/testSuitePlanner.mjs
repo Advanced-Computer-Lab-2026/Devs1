@@ -73,9 +73,13 @@ try {
       const task={id:String(++counter),createdAt:new Date().toISOString(),completed:false,scheduledStart:null,...body,revision:0};syncTiming(task,body);tasks.push(task);return send({task:normalize(task)},201);
     }
     if(path.startsWith('/api/planner/tasks/')) {
+      if(method==='GET' && path.endsWith('/sessions')) {
+        return send({sessions:[],total:0,page:Number(url.searchParams.get('page') || 1),pageSize:50});
+      }
       if(method==='PATCH' && saveGate)await saveGate;
       if(failSave)return send({message:'Task could not be saved. Try again.'},500);
       const id=path.split('/').at(-1), task=tasks.find(item=>item.id===id);
+      if(!task)return send({message:'Task not found.'},404);
       if(method==='DELETE') {tasks=tasks.filter(item=>item.id!==id);return send({message:'Deleted'});}
       if(task.revision!==body.revision)return send({message:'This task changed in another window. Refresh and try again.'},409);
       Object.assign(task,body,{revision:task.revision+1});syncTiming(task,body); return send({task:normalize(task)});
