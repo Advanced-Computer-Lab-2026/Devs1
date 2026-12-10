@@ -1,5 +1,19 @@
 .cv-page { --student-panel-padding: clamp(16px, 2.2vw, 34px); }
 .cv-shell { min-height: 100dvh; }
+.cv-page.is-list-page .cv-panel { padding: 0; overflow: visible; box-shadow: none; }
+.cv-page.is-list-page .cv-header { flex: 0 0 auto; }
+.cv-page.is-list-page .cv-navigation-container { grid-template-columns: max-content minmax(0, 1fr) auto; }
+.cv-page.is-list-page .cv-navigation-container > .advisor-navigation-row { position: relative; z-index: 1; width: auto; padding: 0 8px 8px 0; border-bottom-right-radius: 30px; background: var(--ui-bg); }
+.cv-page.is-list-page .cv-navigation-container > .advisor-navigation-row::before, .cv-page.is-list-page .cv-navigation-container > .advisor-navigation-row::after { position: absolute; width: 20px; height: 20px; background: radial-gradient(circle at bottom right, transparent 19px, var(--ui-bg) 20px); content: ""; pointer-events: none; }
+.cv-page.is-list-page .cv-navigation-container > .advisor-navigation-row::before { left: 0; bottom: -20px; }
+.cv-page.is-list-page .cv-navigation-container > .advisor-navigation-row::after { top: 0; right: -20px; }
+.cv-page.is-list-page .cv-navigation-container .advisor-navigation-notch, .cv-page.is-list-page .cv-navigation-container .advisor-navigation-cutout { padding: 0; border-radius: 0 0 30px 0; background: transparent; }
+.cv-page.is-list-page .cv-navigation-container .advisor-navigation-notch::after { content: none; }
+.cv-page.is-list-page .cv-navigation-container .advisor-navigation-fill { display: none; }
+.cv-header-action-cutout { position: relative; z-index: 1; grid-column: 3; grid-row: 1; align-self: start; display: flex; padding: 0 0 8px 8px; border-bottom-left-radius: 24px; background: var(--ui-bg); }
+.cv-header-action-cutout::before, .cv-header-action-cutout::after { position: absolute; width: 20px; height: 20px; background: radial-gradient(circle at bottom left, transparent 19px, var(--ui-bg) 20px); content: ""; pointer-events: none; }
+.cv-header-action-cutout::before { top: 0; left: -20px; }
+.cv-header-action-cutout::after { right: 0; bottom: -20px; }
 .cv-panel { flex: 1; min-height: 0; overflow: hidden; border-radius: 22px; background: var(--ui-panel); }
 .cv-header { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; position: relative; z-index: 3; }
 .cv-navigation-container { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: stretch; min-width: 0; border-radius: 22px 22px 0 0; background: var(--ui-panel); }
@@ -409,4 +423,11 @@
   .cv-create-ribbon, .cv-create-ribbon > span { transition: none; }
   .cv-step-dot, .cv-stepper li::before { transition: none; }
   .cv-bento-chevron { transition: none; }
+}
+@media (max-width: 760px) {
+  .cv-page.is-list-page .cv-navigation-container { grid-template-columns: minmax(0, 1fr) auto; }
+  .cv-page.is-list-page .cv-header-title { grid-column: 1 / -1; grid-row: 2; }
+  .cv-page.is-list-page .cv-header-action-cutout { grid-column: 2; }
+  .cv-page.is-list-page .cv-header-action-cutout .cv-create-ribbon { flex-basis: 52px; width: 52px; gap: 0; padding-inline: 15px; }
+  .cv-page.is-list-page .cv-header-action-cutout .cv-create-ribbon > span { max-width: 0; opacity: 0; }
 }

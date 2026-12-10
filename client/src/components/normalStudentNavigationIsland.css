@@ -1,4 +1,5 @@
-.normal-student-island-page .advisor-navigation-row { --advisor-island-width: 264px; }
+.normal-student-island-page .advisor-navigation-row { --advisor-island-width: max-content; }
+.normal-student-island-page .advisor-navigation-shell:not(.is-message) { width: max-content; max-width: calc(100vw - 2 * var(--advisor-island-padding) - 26px); }
 .normal-student-island-page .advisor-island-links { display: flex; }
 .normal-student-island-page .advisor-navigation-shell.is-message { width: min(420px, calc(100vw - 2 * var(--advisor-island-padding) - 26px)); }
 .normal-student-island-page .advisor-navigation-fill { border-top-right-radius: 0; }
@@ -46,9 +47,10 @@
   .normal-student-island-page .advisor-navigation-row { display: none; }
 }
 .normal-student-island-page .advisor-navigation-row { position: relative; z-index: 20; }
-.normal-student-navigation { display: flex; align-items: stretch; gap: 4px; height: 100%; }
+.normal-student-navigation { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 4px; width: max-content; max-width: 100%; height: 100%; }
 .normal-student-navigation .advising-student-navigation-items { display: contents; }
-.normal-student-navigation > .advising-student-navigation-items > :is(a, details) { flex: 1 1 auto; min-width: 0; }
+.normal-student-island-page .normal-student-navigation > .advising-student-navigation-items > :is(a, details) { flex: 0 0 auto; min-width: max-content; }
+.normal-student-island-page .advisor-navigation-shell .normal-student-navigation .admin-nav-item { white-space: nowrap; overflow-wrap: normal; }
 .normal-student-navigation .admin-nav-item { box-sizing: border-box; justify-content: center; height: 100%; padding: 8px clamp(6px, 1vw, 14px); color: var(--ui-soft); font: 600 15px/1.2 "DM Sans", system-ui, sans-serif; }
 .normal-student-navigation .admin-nav-item svg { width: 12px; height: 12px; flex: none; }
 .normal-student-navigation .admin-nav-item:is(:hover, [aria-current="page"], .is-current) { background: var(--ui-accent-soft); color: var(--ui-accent); }

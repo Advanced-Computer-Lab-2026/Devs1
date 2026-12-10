@@ -355,11 +355,13 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
     <div className="planner-focus-grid">
       <aside className="planner-focus-panel planner-focus-agenda planner-focus-sessions planner-work-section" aria-label="Focus session history">
         <header className="planner-focus-navigation"><NormalStudentNavigationRow /></header>
+        <div className="planner-focus-panel-heading">
+        <div className="planner-focus-heading-title"><h2>Sessions</h2><span>{viewingToday ? todaysSessions.length : historyMatches ? history.total : 0}</span></div>
         <div ref={historyCalendar} className="planner-focus-history-calendar">
           <button type="button" className="planner-focus-history-today" aria-label="Show today's sessions" disabled={viewingToday} onClick={() => changeSessionDate("")}>Today</button>
           <DatePicker iconOnly label="Session date" value={selectedSessionDate} max={currentDay} onChange={event => changeSessionDate(event.target.value)} />
         </div>
-        <div className="planner-focus-panel-heading"><div className="planner-focus-heading-title"><h2>Sessions</h2><span>{viewingToday ? todaysSessions.length : historyMatches ? history.total : 0}</span></div></div>
+        </div>
         <div className="planner-focus-agenda-scroll directory-scrollbar">
           {sessionsLoading ? <p role="status">Loading sessions…</p> : sessionsError ? <p className="planner-error" role="alert">{sessionsError}<button type="button" onClick={() => { setHistoryError(""); setHistoryLoading(true); setReload(value => value + 1); }}>Retry sessions</button></p> : displayedSessions.length ? <ul className="planner-focus-history" aria-label={viewingToday ? "Today's sessions" : `Sessions for ${selectedSessionDate}`}>{displayedSessions.map(item => {
             const color = byCategory.get(item.task?.category)?.color || "#bae6fd";
