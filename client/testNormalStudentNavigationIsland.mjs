@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
@@ -7,7 +9,7 @@ const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.
 await server.listen();
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-const artifacts = '../../artifacts/normal-student-navigation-island';
+const artifacts = path.join(os.tmpdir(), 'normal-student-navigation-island');
 await mkdir(artifacts, { recursive: true });
 const course = { courseId: 'course', code: 'CSEN 401', name: 'Computer Programming', creditHours: 4 };
 const schedule = { scheduleId: 'schedule', studentName: 'Fixture Student', studentGucId: '61-00001', type: 'STANDARD', status: 'PROCESSED', registeredCreditHours: 4, daysOff: ['FRIDAY'], courses: [course], weeklyActivities: [{ courseId: 'course', courseCode: course.code, courseName: course.name, dayName: 'SUNDAY', type: 'LECTURE', startTime: '08:15', endTime: '09:45', room: 'C6.203' }] };
@@ -52,7 +54,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const emit = (type, options) => page.evaluate(async ({ type, options }) => { const { operationToast } = await import('/src/utils/operationToast.js'); operationToast[type](options); }, { type, options });
   const dismiss = () => page.getByRole('button', { name: 'Dismiss message and restore navigation' }).click();
-  for (const [width, height, expectedHeight] of [[1440, 900, 46], [1280, 720, 46], [1024, 768, 46], [768, 900, 66], [390, 844, 64], [320, 568, 70.4]]) {
+  for (const [width, height, expectedHeight] of [[1920, 1080, 46], [1440, 900, 46], [1280, 720, 46], [1024, 768, 46], [768, 900, 66], [390, 844, 64], [320, 568, 70.4]]) {
     await page.setViewportSize({ width, height });
     let homeBox;
     for (const path of ['/home', '/my/schedule']) {
@@ -70,7 +72,16 @@ try {
       if (path === '/home') homeBox = box;
       else for (const key of ['x', 'y', 'width', 'height']) assert(Math.abs(box[key] - homeBox[key]) < 1, `${width}px: Home and Schedule match ${key}`);
       assert(Math.abs(box.height - expectedHeight) < 1, 'Same height as advisor');
-      assert.equal(await page.getByRole('navigation', { name: 'Student pages' }).getByRole('link').count(), 2);
+      const links = page.getByRole('navigation', { name: 'Student pages' }).getByRole('link');
+      assert.equal(await links.count(), 4);
+      const linkBoxes = [];
+      for (const link of await links.all()) {
+        assert(await link.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${width}px: navigation label fits`);
+        const linkBox = await link.boundingBox();
+        assert(linkBox.x >= box.x && linkBox.x + linkBox.width <= box.x + box.width + 1, 'Link stays inside menu');
+        for (const previous of linkBoxes) assert(linkBox.x >= previous.x + previous.width - 1 || linkBox.y >= previous.y + previous.height - 1, 'Navigation links do not overlap');
+        linkBoxes.push(linkBox);
+      }
       assert.equal(await page.locator('.advisor-island-links [aria-current="page"]').getAttribute('href'), path);
       assert.equal(await page.locator('.standard-student-greeting-notch').count(), 0);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px: no horizontal overflow`);

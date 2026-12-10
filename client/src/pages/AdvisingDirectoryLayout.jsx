@@ -38,7 +38,7 @@ export default function AdvisingDirectoryLayout({ title = "Advising Students", c
         {topContent}
         <div className={`coordinator-plan-list-layout${filtersOpen ? " is-filters-open" : ""}`}>
           <section className="advisor-plan-block coordinator-plans-card" aria-labelledby="advisor-directory-heading" aria-busy={busy}>
-            <header className={`advisor-plan-block-heading${showAdministratorIsland ? " administrator-island-directory-header" : showCoordinatorIsland ? " coordinator-island-directory-header" : showAdvisorIsland ? " advisor-island-directory-header" : showStudentIsland ? " advising-student-navigation-header" : ""}`}>
+            <header className={`advisor-plan-block-heading${showAdministratorIsland ? " administrator-island-directory-header" : showCoordinatorIsland ? " coordinator-island-directory-header" : showAdvisorIsland || showNormalStudentIsland ? " advisor-island-directory-header" : showStudentIsland ? " advising-student-navigation-header" : ""}`}>
               {showAdministratorIsland ? <AdministratorNavigationRow /> : showCoordinatorIsland ? <CoordinatorNavigationRow /> : showStudentIsland ? <AdvisingStudentNavigationRow /> : showNormalStudentIsland ? <NormalStudentNavigationRow /> : showAdvisorIsland ? <AdvisorNavigationRow /> : <div className="advisor-plans-home-slot">
                 <div className="advisor-plans-home-cutout">
                   {preferHistory

@@ -1,6 +1,6 @@
 export const ADMINISTRATOR_NAVIGATION_GROUPS = [
   ["Academic", [["Academic Terms", "/admin/terms"], ["Course Catalogue", "/courses"], ["Course Offerings", "/admin/course-offerings"]]],
-  ["Rooms", [["Find a Room", "/rooms"], ["My Room Reservations", "/my/room-reservations"], ["Reservation Requests", "/room-reservations"], ["Room Closures", "/room-closures"], ["Manage Rooms", "/admin/rooms"]]],
+  ["Rooms", [["Reservation Requests", "/room-reservations"], ["Room Closures", "/room-closures"], ["Manage Rooms", "/admin/rooms"]]],
   ["Bachelor", [["Bachelor Catalogue", "/admin/bachelor-projects"], ["Bachelor Offerings", "/admin/bachelor-offerings"]]],
   ["Students", [["Student Directory", "/admin/students"], ["Financial Records", "/financial-records"]]],
 ];

@@ -45,7 +45,17 @@ export async function runRoomUiTests({ origin, users, date }) {
       await page.getByRole("region", { name: "Available rooms" }).waitFor();
     };
     const student = await makePage("student1");
-    await student.goto(`${base}/rooms`);
+    await student.goto(`${base}/my/room-reservations`);
+    const emptyBox = student.locator(".room-reservations-empty");
+    await emptyBox.getByRole("heading", { name: "No room reservations yet" }).waitFor();
+    const centering = await student.evaluate(() => {
+      const cell = document.querySelector(".room-reservations-empty-cell").getBoundingClientRect();
+      const box = document.querySelector(".room-reservations-empty").getBoundingClientRect();
+      return Math.abs((cell.left + cell.width / 2) - (box.left + box.width / 2));
+    });
+    assert(centering <= 2, `Expected centered empty state, horizontal offset was ${centering}px`);
+    await student.screenshot({ path: path.join(screenshots, "my-reservations-empty-desktop.png"), fullPage: true });
+    await emptyBox.getByRole("link", { name: "Find a Room" }).click();
     await student.getByRole("cell", { name: "B2.101", exact: true }).waitFor();
     await student.getByRole("button", { name: "Open filters" }).click();
     await student.getByRole("textbox", { name: "Date", exact: true }).fill(date.split("-").reverse().join("/"));

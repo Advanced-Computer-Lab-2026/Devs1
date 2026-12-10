@@ -1,4 +1,10 @@
 /* Reuse the directory, filter, table and pagination design from the other pages. */
+.rooms-directory .advisor-navigation-row:has(a[href="/advising/students"]) {
+  --advisor-island-width: min(560px, calc(100vw - 2 * var(--advisor-island-padding) - 26px));
+  --advisor-island-height: 100px;
+}
+.rooms-directory .advisor-island-links:has(a[href="/advising/students"]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.rooms-directory .advisor-navigation-shell .advisor-island-links:has(a[href="/advising/students"]) a { white-space: normal; }
 .rooms-directory .room-filters { display: grid; gap: 16px; }
 .rooms-directory .room-filters label, .rooms-directory .room-filters > div { display: grid; gap: 8px; min-width: 0; }
 .rooms-directory .room-filters .rounded-date-picker { display: block; }
@@ -54,6 +60,67 @@
 .rooms-directory .room-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; white-space: nowrap; }
 .rooms-directory .room-toggle input { width: 18px; height: 18px; accent-color: var(--ui-accent); }
 .rooms-directory .rooms-table-wrap:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+
+.rooms-directory .rooms-table .room-reservations-empty-cell {
+  white-space: normal;
+  padding: 48px 24px;
+  text-align: center;
+  vertical-align: middle;
+}
+.rooms-directory .room-reservations-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: min(460px, 100%);
+  margin: 0 auto;
+  padding: 32px 24px;
+  border: 1px dashed var(--ui-line);
+  border-radius: 16px;
+  background: var(--ui-panel-raised, #f8fbfb);
+  text-align: center;
+  box-sizing: border-box;
+}
+.rooms-directory .room-reservations-empty h3 {
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.rooms-directory .rooms-table .room-reservations-empty p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-align: center;
+}
+.rooms-directory .room-reservations-empty .room-action-btn {
+  min-height: 40px;
+  padding: 8px 20px;
+  margin-top: 4px;
+  text-decoration: none;
+}
+.rooms-directory .room-reservations-empty .room-action-btn:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .rooms-directory .rooms-table .room-reservations-empty-cell { padding: 28px 16px; }
+  .rooms-directory .room-reservations-empty {
+    position: sticky;
+    left: 16px;
+    width: min(460px, calc(100vw - 72px));
+    padding: 24px 18px;
+  }
+}
+@media (max-width: 600px) {
+  .rooms-directory .coordinator-plans-card > .advisor-plan-block-heading > .coordinator-directory-title-row { grid-area: 2 / 1 / 3 / -1; }
+  .rooms-directory .coordinator-plans-card > .advisor-plan-block-heading > .coordinator-filter-slot { grid-area: 3 / 1 / 4 / -1; background: var(--ui-panel); }
+  .rooms-directory.coordinator-island-page .coordinator-plans-card > .advisor-plan-block-heading > .coordinator-directory-title-row { grid-area: 3 / 1 / 4 / -1; }
+  .rooms-directory.coordinator-island-page .coordinator-plans-card > .advisor-plan-block-heading > .coordinator-filter-slot { grid-area: 4 / 1 / 5 / -1; }
+  .rooms-directory .coordinator-filter-cutout { justify-content: flex-end; }
+}
 
 .rooms-directory .room-header-links { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rooms-directory .room-hours-cell { display: grid; gap: 2px; font-size: 13px; }

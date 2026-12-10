@@ -14,6 +14,7 @@ import {
 import { formatDate } from "../utils/dateFormat";
 import { RESERVATION_STATUS_LABELS, formatSlotRange } from "../utils/roomLabels";
 import { operationToast } from "../utils/operationToast";
+import { useAuth } from "../context/useAuth";
 import "./rooms.css";
 
 const errorMessage = (error, fallback = "Unable to load reservation requests. Please try again.") =>
@@ -130,6 +131,7 @@ function DecisionModal({ mode, reservation, onClose, onCompleted }) {
 }
 
 export default function RoomReservationRequestsPage() {
+  const { user } = useAuth();
   const [meta, setMeta] = useState(null);
   const [form, setForm] = useState({ status: "", date: "", building: "" });
   const [applied, setApplied] = useState({ status: "", date: "", building: "" });
@@ -220,7 +222,7 @@ export default function RoomReservationRequestsPage() {
         headerStudentCount={result ? `${result.total} requests` : "Loading..."}
         filterAdjacentAction={
           <div className="room-header-links">
-            <Link className="page-back-button" to="/rooms">Find a Room</Link>
+            {user?.role !== "ADMINISTRATOR" && <Link className="page-back-button" to="/rooms">Find a Room</Link>}
             <Link className="page-back-button" to="/room-closures">Room Closures</Link>
           </div>
         }

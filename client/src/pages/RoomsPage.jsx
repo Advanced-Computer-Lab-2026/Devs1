@@ -115,7 +115,6 @@ function SearchRoomTable({ rooms = [], loading = false, staff = false, onRequest
     "Floor",
     "Type",
     "Capacity",
-    "Availability",
     ...(staff ? ["Student visibility"] : []),
     "Action",
   ];
@@ -140,7 +139,6 @@ function SearchRoomTable({ rooms = [], loading = false, staff = false, onRequest
               <td>{room.floor ?? "—"}</td>
               <td>{formatRoomType(room.roomType)}</td>
               <td>{room.capacity ?? "—"}</td>
-              <td><span className="room-status-pill is-available">Available to request</span></td>
               {staff && <td>{room.isVisibleToStudents ? "Visible" : "Hidden"}</td>}
               <td>
                 <button
@@ -748,7 +746,6 @@ export function RoomManagementPage() {
         headerStudentCount={result ? `${result.total} rooms` : "Loading..."}
         filterAdjacentAction={
           <div className="room-header-links">
-            <Link className="page-back-button" to="/rooms">Find a Room</Link>
             <Link className="page-back-button" to="/room-closures">Room Closures</Link>
           </div>
         }

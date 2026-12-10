@@ -5,7 +5,7 @@ import { useAdvisorNavigation } from "./advisorNavigationContext";
 import { ADVISING_STUDENT_NAVIGATION_GROUPS } from "./advisingStudentNavigation";
 import "./advisingStudentNavigationIsland.css";
 
-export default function AdvisingStudentNavigationRow({ groups = ADVISING_STUDENT_NAVIGATION_GROUPS, label = "Student pages", trailingLinks = [], inline = false, navigationClassName = "advising-home-navigation view-switcher" }) {
+export default function AdvisingStudentNavigationRow({ groups = ADVISING_STUDENT_NAVIGATION_GROUPS, label = "Student pages", leadingLinks = [], trailingLinks = [], inline = false, navigationClassName = "advising-home-navigation view-switcher" }) {
   const { pathname } = useLocation();
   const { message } = useAdvisorNavigation();
   const items = useRef(null);
@@ -29,6 +29,7 @@ export default function AdvisingStudentNavigationRow({ groups = ADVISING_STUDENT
   return <Frame label={label} navigationClassName={navigationClassName}>
     <div className="advising-student-navigation-items" ref={items}>
       <NavLink className="admin-nav-item" to="/home" end data-navigation-current={pathname === "/home"}>Home</NavLink>
+      {leadingLinks.map(([title, path]) => <NavLink key={path} className="admin-nav-item" to={path} end data-navigation-current={pathname === path}>{title}</NavLink>)}
       {groups.map(([label, links]) => {
         const current = links.some(([, path]) => path === pathname);
         return <details className="admin-nav-group" key={label} name="student-navigation">

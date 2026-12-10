@@ -12,6 +12,7 @@ import {
   formatSlotRange,
 } from "../utils/roomLabels";
 import { operationToast } from "../utils/operationToast";
+import { useAuth } from "../context/useAuth";
 import "./rooms.css";
 
 const errorMessage = (error, fallback = "Unable to load your room reservations. Please try again.") =>
@@ -88,6 +89,8 @@ function CancelOwnModal({ reservation, onClose, onCancelled }) {
 }
 
 export default function MyRoomReservationsPage() {
+  const { user } = useAuth();
+  const showRoomSearch = user?.role !== "ADMINISTRATOR";
   const [form, setForm] = useState({ status: "", date: "" });
   const [applied, setApplied] = useState({ status: "", date: "" });
   const [result, setResult] = useState(null);
@@ -150,6 +153,7 @@ export default function MyRoomReservationsPage() {
   );
 
   const columns = ["Room", "Date", "Slots", "Attendees", "Purpose", "Status", "Action"];
+  const hasAppliedFilters = Boolean(applied.status || applied.date);
 
   return (
     <>
@@ -160,7 +164,7 @@ export default function MyRoomReservationsPage() {
         filters={filters}
         onResetFilters={reset}
         headerStudentCount={result ? `${result.total} requests` : "Loading..."}
-        filterAdjacentAction={<Link className="page-back-button" to="/rooms">Find a Room</Link>}
+        filterAdjacentAction={showRoomSearch && <Link className="page-back-button" to="/rooms">Find a Room</Link>}
       >
         {error && (
           <p className="room-banner is-error" role="alert">
@@ -171,11 +175,6 @@ export default function MyRoomReservationsPage() {
           </p>
         )}
         {busy && result && <ContentSkeleton refreshing label="Refreshing your reservations..." />}
-        {result?.total === 0 ? (
-          <p className="admin-hint">
-            No room reservation requests found. <Link to="/rooms">Find a free room</Link> to submit a request.
-          </p>
-        ) : (
           <div className="advisor-plans-table-wrap rooms-table-wrap" role="region" aria-label="My room reservations" tabIndex={0}>
             {busy && !result && <span className="skeleton-status" role="status">Loading reservations...</span>}
             <table className="advisor-plans-table advisor-directory-table advising-table rooms-table" aria-labelledby="advisor-directory-heading">
@@ -184,6 +183,24 @@ export default function MyRoomReservationsPage() {
               </thead>
               <tbody>
                 {busy && !result && <SkeletonRows columns={columns.length} matchTable secondaryColumns={[]} />}
+                {!busy && !error && result?.total === 0 && (
+                  <tr>
+                    <td colSpan={columns.length} className="room-reservations-empty-cell">
+                      <div className="room-reservations-empty" role="status">
+                        <h3>{hasAppliedFilters ? "No reservations match your filters" : "No room reservations yet"}</h3>
+                        <p>{hasAppliedFilters
+                          ? "Try another status or date, or reset your filters to see all requests."
+                          : showRoomSearch ? "Find an available room and submit a request. Your reservations and their approval status will appear here."
+                          : "Your reservations and their approval status will appear here."}</p>
+                        {hasAppliedFilters ? (
+                          <button type="button" className="room-action-btn" onClick={reset}>Reset filters</button>
+                        ) : showRoomSearch && (
+                          <Link className="room-action-btn is-primary" to="/rooms">Find a Room</Link>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                )}
                 {(result?.reservations || []).map((item) => {
                   const canCancel = item.status === "PENDING" || item.status === "APPROVED";
                   return (
@@ -225,7 +242,6 @@ export default function MyRoomReservationsPage() {
               </tbody>
             </table>
           </div>
-        )}
         {result && (
           <DirectoryPagination
             noun="requests"
