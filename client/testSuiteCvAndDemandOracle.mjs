@@ -149,3 +149,70 @@ test("Demand Oracle handles forecast retry and validates read-only what-if scena
   assert.equal(await lectureSize.inputValue(), "");
   assert.deepEqual(errors, []);
 });
+
+test("Demand Oracle refreshes group recommendations by caution level and filters the displayed rows", async t => {
+  const recommendationLevels = [];
+  const targetTerm = { season: "SPRING", academicYear: "2026/2027" };
+  const lectureRow = {
+    component: "LECTURE", major: "CS", groupSize: { seats: 20, source: "current offerings" },
+    existing: { groups: 1, seats: 20 }, recommendedGroups: 1, change: 0, status: "ENOUGH",
+    demand: { atLevel: 18, expected: 18 },
+  };
+  const { page, errors } = await openPage({ id: "admin1", role: "ADMINISTRATOR" }, "fixture", (route, url) => {
+    const reply = json => route.fulfill({ headers, json });
+    if (url.pathname === "/api/demand-oracle/forecast") {
+      return reply({
+        targetTerm, currentTerm: { season: "WINTER", academicYear: "2026/2027" },
+        courses: [], electives: [], population: { students: 0, NORMAL: 0, ADVISING: 0 },
+      });
+    }
+    if (url.pathname === "/api/demand-oracle/recommendations") {
+      const level = url.searchParams.get("level");
+      recommendationLevels.push(level);
+      const high = level === "p90";
+      const algorithms = high ? {
+        ...lectureRow, recommendedGroups: 2, change: 1, status: "ADD", demand: { atLevel: 24, expected: 18 },
+        suggestedSlots: [{ meetings: [{ day: "MONDAY", startTime: "10:00", endTime: "11:30" }], studentsWithClash: 0 }],
+      } : lectureRow;
+      return reply({
+        targetTerm, levelLabel: high ? "Very safe (90%)" : "Average",
+        courses: [
+          { courseId: "algorithms", code: "CSEN 501", name: "Algorithms", rows: [algorithms] },
+          { courseId: "databases", code: "CSEN 502", name: "Databases", rows: [lectureRow] },
+        ],
+        totals: { LECTURE: { groupsToAdd: high ? 1 : 0 } }, electives: [], assumptions: [],
+      });
+    }
+    return reply({ notifications: [], unreadCount: 0 });
+  });
+  t.after(() => page.close());
+  await page.goto(webOrigin + "/admin/demand-oracle");
+  await page.getByRole("tab", { name: "Groups to offer" }).click();
+  const table = page.getByRole("table", { name: "Recommended groups per course, part and major" });
+  const algorithms = table.getByRole("row", { name: /CSEN 501/ });
+  const databases = table.getByRole("row", { name: /CSEN 502/ });
+  await algorithms.getByText("Add 1 group", { exact: true }).waitFor();
+  await algorithms.getByText(/Mon/).waitFor();
+  await databases.getByText("Enough", { exact: true }).waitFor();
+
+  const show = page.getByRole("combobox", { name: "Show", exact: true });
+  await show.selectOption("ADD");
+  await databases.waitFor({ state: "hidden" });
+  await page.getByRole("radio", { name: /^Average/ }).check();
+  await page.getByText("No rows match your search and filter.").waitFor();
+  assert.equal(recommendationLevels[0], "p90");
+  assert.equal(recommendationLevels.at(-1), "mean");
+  await show.selectOption("");
+  await algorithms.getByText("Enough", { exact: true }).waitFor();
+  await algorithms.getByText(/Mon/).waitFor({ state: "hidden" });
+
+  await page.getByRole("button", { name: "Search courses", exact: true }).click();
+  const search = page.getByRole("searchbox", { name: "Search courses" });
+  await search.fill("csen 502");
+  await search.press("Enter");
+  await algorithms.waitFor({ state: "hidden" });
+  await databases.waitFor();
+  await search.fill("");
+  await algorithms.waitFor();
+  assert.deepEqual(errors, []);
+});

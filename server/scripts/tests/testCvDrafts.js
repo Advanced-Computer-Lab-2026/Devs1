@@ -28,6 +28,18 @@ function send(viewer, method, url, body) {
   return body === undefined ? req : req.send(body);
 }
 
+function getRtf(viewer, url) {
+  return send(viewer, "get", url)
+    .buffer(true)
+    .parse((res, done) => {
+      res.setEncoding("ascii");
+      let body = "";
+      res.on("data", chunk => { body += chunk; });
+      res.on("end", () => done(null, body));
+    })
+    .expect(200).expect("Content-Type", /application\/rtf/);
+}
+
 test("students can create, list, edit, export, and delete a persisted CV", async () => {
   const owner = fixture.viewers.student1;
   const created = await send(owner, "post", path, input).expect(201);
@@ -48,15 +60,7 @@ test("students can create, list, edit, export, and delete a persisted CV", async
   const pdf = await send(owner, "get", `${url}/pdf`).expect(200).expect("Content-Type", /application\/pdf/);
   assert.equal(pdf.headers["content-disposition"], 'attachment; filename="Updated-CV.pdf"');
   assert.equal(pdf.body.subarray(0, 5).toString(), "%PDF-");
-  const rtf = await send(owner, "get", `${url}/document`)
-    .buffer(true)
-    .parse((res, done) => {
-      res.setEncoding("ascii");
-      let body = "";
-      res.on("data", chunk => { body += chunk; });
-      res.on("end", () => done(null, body));
-    })
-    .expect(200).expect("Content-Type", /application\/rtf/);
+  const rtf = await getRtf(owner, `${url}/document`);
   assert.equal(rtf.headers["content-disposition"], 'attachment; filename="Updated-CV.rtf"');
   assert.ok(rtf.body.startsWith("{\\rtf1"));
   assert.ok(rtf.body.includes("Built \\{tools\\} with care."));
@@ -105,4 +109,20 @@ test("Joi rejects invalid payloads and Mongoose rejects invalid draft fields", a
   await assert.rejects(CvDraft.create({ ...input, title: "x".repeat(101), student: fixture.students.s1._id }), {
     name: "ValidationError",
   });
+});
+
+test("RTF export preserves Unicode, line breaks, and literal formatting characters", async () => {
+  const owner = fixture.viewers.student2;
+  const created = await send(owner, "post", path, {
+    title: "السيرة الذاتية",
+    contact: { fullName: "أحمد" },
+    summary: "Café {notes}\\draft\nSecond\tline 😀",
+    projects: [{ title: "Scheduling", toolsUsed: "React", skills: "Testing" }],
+  }).expect(201);
+  const rtf = await getRtf(owner, `${path}/${created.body.draft._id}/document`);
+  assert.equal(rtf.headers["content-disposition"], 'attachment; filename="student-cv.rtf"');
+  assert.ok(rtf.body.includes("\\u1571?\\u1581?\\u1605?\\u1583?"), "Arabic name uses RTF Unicode escapes");
+  assert.ok(rtf.body.includes("Caf\\u233? \\{notes\\}\\\\draft\\line Second\\tab line \\u-10179?\\u-8704?"));
+  assert.ok(rtf.body.includes("Tools used: React"));
+  assert.ok(rtf.body.includes("Skills: Testing"));
 });

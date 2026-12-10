@@ -15,6 +15,8 @@ const existing = course(500, "Existing course");
 const candidate = course(501, "Algorithms");
 const full = course(502, "Full course", 1);
 const overLimit = course(503, "Over-limit course", 6);
+const databases = course(504, "Databases", 3);
+const networks = course(505, "Networks", 2);
 const group = (groupNumber, day, remainingCapacity = 5) => ({
   id: `lecture-${groupNumber}`, type: "LECTURE", groupNumber, day, remainingCapacity,
   startTime: "08:15", endTime: "09:45", room: "H1", maximumCapacity: 20,
@@ -40,7 +42,7 @@ after(async () => {
   await vite?.close();
 });
 
-async function openDraft(t, { alternative = true, failApply = false } = {}) {
+async function openDraft(t, { alternative = true, failOnSubmission, multipleCourses = false, pairedTutorials = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   t.after(() => page.close());
   page.setDefaultTimeout(10000);
@@ -48,15 +50,32 @@ async function openDraft(t, { alternative = true, failApply = false } = {}) {
   page.on("pageerror", error => errors.push(error.message));
   const submissions = [];
   const selected = [existing];
+  const assignments = new Map([[existing.courseOfferingId, { lectureGroupNumber: 1 }]]);
   let version = 1;
   const draft = () => ({ id: "draft1", status: "DRAFT", version, courseIds: selected.map(item => item.courseId) });
+  const offeredCandidate = pairedTutorials ? { ...candidate, tutorialHours: 2 } : candidate;
+  const availableHours = multipleCourses ? 13 : 9;
   const slots = {
     [existing.courseOfferingId]: [group(1, "MONDAY")],
     [candidate.courseOfferingId]: [group(1, "MONDAY"), group(2, "TUESDAY", alternative ? 5 : 0), group(3, "WEDNESDAY", 0)],
     [full.courseOfferingId]: [group(1, "WEDNESDAY", 0)],
     [overLimit.courseOfferingId]: [group(1, "THURSDAY")],
   };
-  const courses = [candidate, full, overLimit];
+  if (pairedTutorials) {
+    const tutorial = (number, lectureGroupNumber, day) => ({
+      ...group(number, day), id: `tutorial-${number}`, type: "TUTORIAL", lectureGroupNumber,
+    });
+    slots[candidate.courseOfferingId].push(
+      tutorial(1, 1, "THURSDAY"),
+      tutorial(2, 2, "TUESDAY"),
+      tutorial(3, 2, "WEDNESDAY"),
+    );
+  }
+  const courses = multipleCourses ? [offeredCandidate, databases, networks] : [offeredCandidate, full, overLimit];
+  if (multipleCourses) {
+    slots[databases.courseOfferingId] = [group(2, "WEDNESDAY")];
+    slots[networks.courseOfferingId] = [group(2, "THURSDAY")];
+  }
   await page.addInitScript(() => {
     localStorage.setItem("gucToken", "fixture");
     localStorage.setItem("gucUser", JSON.stringify({ id: "advisor1", role: "ADVISOR", fullName: "Fixture Advisor" }));
@@ -88,8 +107,8 @@ async function openDraft(t, { alternative = true, failApply = false } = {}) {
         academicTerm: term, currentSemester: 5, courses, selectedCourses: selected, mandatoryCourses: [],
         selection: { canAddCourses: true, draft: draft() },
         creditHourSummary: {
-          available: true, draftVersion: version, selected: selectedHours, allowed: 9, remaining: 9 - selectedHours,
-          reservedForBachelor: 0, standardForCourses: 9, extra: 0,
+          available: true, draftVersion: version, selected: selectedHours, allowed: availableHours,
+          remaining: availableHours - selectedHours, reservedForBachelor: 0, standardForCourses: availableHours, extra: 0,
         },
         extraHours: { canRequest: false, courseRequestStatuses: {} },
       });
@@ -99,15 +118,19 @@ async function openDraft(t, { alternative = true, failApply = false } = {}) {
       const offered = [existing, ...courses].find(item => item.courseOfferingId === offeringId);
       return reply({
         course: offered, draftVersion: version, groups: slots[offeringId],
-        assignment: selected.includes(offered) ? { lectureGroupNumber: offered === existing ? 1 : 2 } : {},
+        assignment: assignments.get(offeringId) || {},
       });
     }
     if (pathname === `${apiPath}/draft-schedule/courses` && req.method() === "POST") {
       const submission = req.postDataJSON();
       submissions.push(submission);
       if (submission.lectureGroupNumber === 1) return reply({ message: "Timetable clash with existing course." }, 409);
-      if (failApply) return reply({ message: "This draft version is stale." }, 409);
-      selected.push(candidate);
+      if (submissions.length === failOnSubmission || submission.version !== version) {
+        return reply({ message: "This draft version is stale." }, 409);
+      }
+      const { courseOffering, lectureGroupNumber, tutorialGroupNumber } = submission;
+      selected.push(courses.find(item => item.courseOfferingId === courseOffering));
+      assignments.set(courseOffering, { lectureGroupNumber, tutorialGroupNumber });
       version += 1;
       return reply({ message: "Course added.", draft: draft() }, 201);
     }
@@ -145,7 +168,7 @@ test("schedule suggestion previews compatible groups and applies only after conf
 });
 
 test("a stale draft response stops suggestion application and reports the error", async t => {
-  const { page, submissions, errors, selected } = await openDraft(t, { failApply: true });
+  const { page, submissions, errors, selected } = await openDraft(t, { failOnSubmission: 1 });
   await page.getByRole("button", { name: "Suggest schedule" }).click();
   await page.getByRole("dialog", { name: "Schedule suggestion" }).getByRole("button", { name: "Apply suggestion" }).click();
   await page.getByText(/No suggested courses were added.*draft version is stale/).first().waitFor();
@@ -154,11 +177,12 @@ test("a stale draft response stops suggestion application and reports the error"
   assert.deepEqual(errors, []);
 });
 
-async function causeClash(page) {
+async function causeClash(page, tutorial = false) {
   const choose = page.getByRole("button", { name: "Choose course groups for Algorithms" });
   const dialog = page.getByRole("dialog", { name: "Algorithms", exact: true });
   await choose.click();
   await dialog.getByRole("combobox", { name: /^Lecture group/ }).selectOption("1");
+  if (tutorial) await dialog.getByRole("combobox", { name: /^Tutorial group/ }).selectOption("1");
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByRole("button", { name: "Add Algorithms to draft", exact: true }).click();
   await page.getByText("Timetable clash with existing course.", { exact: true }).first().waitFor();
@@ -185,5 +209,35 @@ test("clash resolution stays disabled when all alternatives are full", async t =
   assert.equal(await dialog.getByRole("button", { name: "Resolve timetable clash for Algorithms" }).isDisabled(), true);
   assert.deepEqual(submissions, [expectedSubmission(1)]);
   assert.deepEqual(selected, [existing]);
+  assert.deepEqual(errors, []);
+});
+
+test("suggestion applies sequentially, preserves the first save, and stops after a stale second save", async t => {
+  const { page, submissions, errors, selected } = await openDraft(t, { multipleCourses: true, failOnSubmission: 2 });
+  await page.getByRole("button", { name: "Suggest schedule" }).click();
+  const dialog = page.getByRole("dialog", { name: "Schedule suggestion" });
+  await dialog.getByText("3 courses suggested · 9 additional credit hours").waitFor();
+  await dialog.getByRole("button", { name: "Apply suggestion" }).evaluate(button => {
+    button.click();
+    button.click();
+  });
+  await page.getByText(/Added 1 of 3 suggested courses before stopping.*draft version is stale/).first().waitFor();
+  assert.deepEqual(submissions, [
+    expectedSubmission(2),
+    { ...expectedSubmission(2), courseOffering: databases.courseOfferingId, version: 2 },
+  ]);
+  assert.deepEqual(selected, [existing, candidate]);
+  assert.deepEqual(errors, []);
+});
+
+test("clash resolution chooses a tutorial linked to the replacement lecture without overlapping it", async t => {
+  const { page, submissions, errors } = await openDraft(t, { pairedTutorials: true });
+  const dialog = await causeClash(page, true);
+  await dialog.getByRole("button", { name: "Resolve timetable clash for Algorithms" }).click();
+  await page.getByText("CSEN 501 added to draft", { exact: true }).waitFor();
+  assert.deepEqual(submissions, [
+    { ...expectedSubmission(1), tutorialGroupNumber: 1 },
+    { ...expectedSubmission(2), tutorialGroupNumber: 3 },
+  ]);
   assert.deepEqual(errors, []);
 });
