@@ -234,3 +234,13 @@ export const processAdvisingSchedule = (studentId, academicTerm, version) =>
 // Requirement 82: return a processed schedule to Draft with a required reason.
 export const reopenAdvisingSchedule = (studentId, academicTerm, version, reason) =>
   api.post(`/api/advising-students/${encodeURIComponent(studentId)}/schedule/reopen`, { academicTerm, version, reason });
+
+// Extra feature: GPA what-if simulator. Without a student ID the signed-in
+// student's own record is used (advising or normal). Nothing is saved.
+export const simulateGpaWhatIf = (studentId, hypotheticals = []) =>
+  api.post(
+    studentId
+      ? `/api/advising-students/${encodeURIComponent(studentId)}/gpa-what-if`
+      : "/api/advising-students/me/gpa-what-if",
+    { hypotheticals }
+  );
