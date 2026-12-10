@@ -59,12 +59,19 @@ const worstGradeForGoodStanding = (evaluate) => {
   return null;
 };
 
-const worstGradeToStayGood = (baseAttempts, courses, plannedGrades, courseId) =>
-  worstGradeForGoodStanding((grade) => {
+// Per-course sensitivity only makes sense once every other target course has a
+// planned grade; otherwise unset courses would be silently dropped from the GPA.
+const hasAllOtherGrades = (courses, plannedGrades, courseId) =>
+  courses.every((course) => course.courseId === courseId || plannedGrades.has(course.courseId));
+
+const worstGradeToStayGood = (baseAttempts, courses, plannedGrades, courseId) => {
+  if (!hasAllOtherGrades(courses, plannedGrades, courseId)) return "PENDING";
+  return worstGradeForGoodStanding((grade) => {
     const grades = new Map(plannedGrades);
     grades.set(courseId, grade);
     return projectGpa(baseAttempts, courses, grades);
   });
+};
 
 const uniformWorstGrade = (baseAttempts, courses) =>
   worstGradeForGoodStanding((grade) =>
@@ -177,6 +184,8 @@ const simulateGpaWhatIf = async (viewer, studentId, { hypotheticals = [] } = {})
     projected: {
       gpa: projectedGpa,
       academicStanding: standingForGpa(projectedGpa),
+      plannedCourseCount: plannedGrades.size,
+      totalCourseCount: courses.length,
       delta:
         projectedGpa === null || currentGpa === null
           ? null

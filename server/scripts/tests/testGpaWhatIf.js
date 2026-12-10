@@ -93,31 +93,52 @@ const tokenFor = (user) => jwt.sign({ id: String(user._id), role: user.role }, p
     const byCode = (body, code) => body.courses.find((item) => item.code === code);
 
     // 1. Projection and per-course worst grade (hand-computed).
+    // With only c3 set (c4 still unset), c3 waits for c4 ("PENDING"), while c4
+    // has every other course set so its exact threshold is computed.
     let res = await me(probation.token, { hypotheticals: [{ courseId: String(c3._id), grade: "A" }] });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.current.gpa, 4);
     assert.equal(res.body.current.academicStanding, "PROBATION");
     assert.equal(res.body.projected.gpa, 3); // (10 + 6 + 2) / 6
     assert.equal(res.body.projected.academicStanding, "GOOD_ACADEMIC_STANDING");
+    assert.equal(res.body.projected.plannedCourseCount, 1);
+    assert.equal(res.body.projected.totalCourseCount, 2);
     assert.equal(res.body.projected.delta, -1);
     assert.equal(res.body.courses.length, 2);
     assert.equal(byCode(res.body, "CSEN 103").source, "CURRENT");
     assert.equal(byCode(res.body, "CSEN 103").hypotheticalGrade, "A");
-    assert.equal(byCode(res.body, "CSEN 103").worstGradeToStayGood, "C"); // C=3.67, C-=3.77
+    assert.equal(byCode(res.body, "CSEN 103").worstGradeToStayGood, "PENDING");
     assert.equal(byCode(res.body, "CSEN 104").worstGradeToStayGood, "ANY"); // even F gives 3.50
     assert.equal(res.body.escapePlan.reachable, true);
     assert.equal(res.body.escapePlan.uniformWorstGrade, "C-"); // C-=3.65, D+=3.85
     assert.match(res.body.escapePlan.message, /C- or better in every course/);
     assert.equal(res.body.threshold, 3.7);
+    // With both current courses set, both rows return exact thresholds.
+    res = await me(probation.token, {
+      hypotheticals: [
+        { courseId: String(c3._id), grade: "A" },
+        { courseId: String(c4._id), grade: "B" },
+      ],
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.projected.gpa, 2.75); // (10 + 6 + 2 + 4) / 8
+    assert.equal(byCode(res.body, "CSEN 103").worstGradeToStayGood, "D"); // D=3.50, F=3.75
+    assert.equal(byCode(res.body, "CSEN 104").worstGradeToStayGood, "ANY"); // F=3.50
     console.log("PASS projects the GPA and the worst grade per course that keeps good standing");
 
-    // 2. Without planned grades, the projection equals the current GPA.
+    // 2. Without planned grades ({} or { hypotheticals: [] } sent by the UI), the projection equals the current GPA
+    // and multi-course rows show PENDING rather than silently dropping unset courses.
     res = await me(probation.token);
     assert.equal(res.status, 200);
     assert.equal(res.body.projected.gpa, 4);
     assert.equal(res.body.projected.delta, 0);
     assert(res.body.courses.every((item) => item.hypotheticalGrade === null));
-    console.log("PASS an empty plan leaves the projection at the current GPA");
+    assert(res.body.courses.every((item) => item.worstGradeToStayGood === "PENDING"));
+    const emptyArrayRes = await me(probation.token, { hypotheticals: [] });
+    assert.equal(emptyArrayRes.status, 200, JSON.stringify(emptyArrayRes.body));
+    assert.equal(emptyArrayRes.body.projected.gpa, 4);
+    assert.equal(emptyArrayRes.body.courses.length, 2);
+    console.log("PASS an empty plan ({} or []) leaves the projection at the current GPA");
 
     // 3. A planned retake replaces the earlier F, as a real retake would.
     res = await me(probation.token, { hypotheticals: [{ courseId: String(c1._id), grade: "A" }] });
@@ -185,6 +206,8 @@ const tokenFor = (user) => jwt.sign({ id: String(user._id), role: user.role }, p
     await bad({ hypotheticals: [{ courseId: String(c3._id), grade: "E" }] });
     await bad({ hypotheticals: [{ courseId: "not-an-id", grade: "A" }] });
     await bad({ hypotheticals: [{ courseId: String(c3._id) }] });
+    await bad({ hypotheticals: [{}] });
+    await bad({ hypotheticals: [null] });
     await bad({ hypotheticals: [{ courseId: String(c3._id), grade: "A" }, { courseId: String(c3._id), grade: "B" }] });
     await bad({ hypotheticals: [{ courseId: String(c3._id), grade: "A", extra: 1 }] });
     await bad({ hypotheticals: "A" });

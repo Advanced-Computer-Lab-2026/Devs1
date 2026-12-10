@@ -11,8 +11,12 @@ const STANDING_LABELS = {
 const SOURCE_LABELS = { CURRENT: "In progress", RETAKE: "Retake", NEW: "New" };
 
 const formatGpa = (gpa) => (gpa === null || gpa === undefined ? "—" : gpa.toFixed(2));
-const worstGradeLabel = (grade) =>
-  grade === "ANY" ? "Any grade" : grade === null ? "Not reachable" : `${grade} or better`;
+const worstGradeLabel = (grade) => {
+  if (grade === "PENDING") return "Set other grades";
+  if (grade === "ANY") return "Any grade";
+  if (grade === null) return "Not reachable";
+  return `${grade} or better`;
+};
 
 function Standing({ value }) {
   const standing = STANDING_LABELS[value];
@@ -85,7 +89,7 @@ export default function GpaWhatIfPanel({ studentId, hidden = false }) {
         </span>
       </div>
       <p className="admin-hint">
-        Choose an expected grade for each course to see the projected GPA. Nothing is saved.
+        Choose an expected grade for every course, then click Simulate to see your projected GPA and the lowest grade each course can take while your other chosen grades stay fixed. Nothing is saved.
       </p>
 
       {message ? <p className="feedback feedback-error" role="alert">{message}</p> : null}
@@ -105,6 +109,9 @@ export default function GpaWhatIfPanel({ studentId, hidden = false }) {
               <p className="detail-sub">
                 <Standing value={result.projected.academicStanding} />
                 {result.projected.delta ? ` (${result.projected.delta > 0 ? "+" : ""}${result.projected.delta.toFixed(2)})` : ""}
+                {result.projected.plannedCourseCount > 0 && result.projected.plannedCourseCount < result.projected.totalCourseCount
+                  ? ` · ${result.projected.plannedCourseCount} of ${result.projected.totalCourseCount} courses set`
+                  : ""}
               </p>
             </div>
           </div>
@@ -121,7 +128,14 @@ export default function GpaWhatIfPanel({ studentId, hidden = false }) {
                     <th scope="col" className="num">Hours</th>
                     <th scope="col">Previous grade</th>
                     <th scope="col">Expected grade</th>
-                    <th scope="col">To stay in good standing</th>
+                    <th
+                      scope="col"
+                      title="Lowest grade needed in this course assuming your other expected grades stay as chosen"
+                    >
+                      {result.current.academicStanding === "PROBATION"
+                        ? "Lowest grade to reach good standing"
+                        : "Lowest grade to stay in good standing"}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -152,11 +166,11 @@ export default function GpaWhatIfPanel({ studentId, hidden = false }) {
 
           {result.courses.length > 0 ? (
             <div className="gpa-what-if-actions">
-              <button className="primary-button" type="button" onClick={() => run(grades)} disabled={simulating || !hasPlan}>
-                {simulating ? "Calculating..." : "Simulate"}
-              </button>
               <button className="page-back-button" type="button" onClick={reset} disabled={simulating || !hasPlan}>
                 Clear grades
+              </button>
+              <button className="primary-button" type="button" onClick={() => run(grades)} disabled={simulating || !hasPlan}>
+                {simulating ? "Calculating..." : "Simulate"}
               </button>
             </div>
           ) : null}

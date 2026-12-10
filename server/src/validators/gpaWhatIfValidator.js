@@ -13,7 +13,7 @@ const gpaWhatIfBody = Joi.object({
           .valid(...Object.keys(GRADE_POINTS))
           .required()
           .messages({ "any.only": "Grade must be one of the GUC grades, for example A, B+ or F." }),
-      }).required()
+      })
     )
     .max(30)
     .unique("courseId")
