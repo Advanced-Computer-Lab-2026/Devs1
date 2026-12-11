@@ -520,16 +520,16 @@ export default function CvDraftsPage() {
     }).join(" ").toLocaleLowerCase();
     return nameText.includes(normalizedDraftSearch) || dateText.includes(normalizedDraftSearch);
   }) : drafts;
-  const normalDraftList = user?.studentType === "NORMAL" && !draft && !isNew && !draftId;
+  const studentDraftList = ["NORMAL", "ADVISING"].includes(user?.studentType) && !draft && !isNew && !draftId;
   const createCvLink = <Link className="cv-create-ribbon" to="/my/cvs/new" aria-label="Create new CV"><span>Create new CV</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></Link>;
-  return <main className={`student-home-page cv-page${normalDraftList ? " is-list-page" : ""}${guidedCreation ? " is-guided-page" : ""}${draft && !guidedCreation ? " is-editor-page" : ""}${showCvNavigation ? ` advisor-island-page ${user?.studentType === "ADVISING" ? "advising-student-island-page" : "normal-student-island-page"}` : ""}`}>
+  return <main className={`student-home-page cv-page${studentDraftList ? " is-list-page" : ""}${guidedCreation ? " is-guided-page" : ""}${draft && !guidedCreation ? " is-editor-page" : ""}${showCvNavigation ? ` advisor-island-page ${user?.studentType === "ADVISING" ? "advising-student-island-page" : "normal-student-island-page"}` : ""}`}>
     <div className="student-home-shell cv-shell">
       <section className="student-home-panel cv-panel" aria-labelledby="cv-page-title">
         <header className="cv-header">
           <div className="cv-navigation-container">
             {showCvNavigation && (user?.studentType === "ADVISING" ? <AdvisingStudentNavigationRow /> : <NormalStudentNavigationRow />)}
             <div className="cv-header-title"><h1 id="cv-page-title">{pageTitle}</h1><p>{draft ? "Build and save your CV as a private draft. You can return and edit it at any time." : "Create and manage your CV drafts."}</p></div>
-            {normalDraftList && <div className="cv-header-action-cutout">{createCvLink}</div>}
+            {studentDraftList && <div className="cv-header-action-cutout">{createCvLink}</div>}
           </div>
         </header>
         <div className={`cv-content${!draft && !loading && !isNew ? " cv-list-content" : ""}`}>
@@ -576,7 +576,7 @@ export default function CvDraftsPage() {
               </div>
             </form>
           </> : <>
-            {!normalDraftList && <div className="cv-list-create-bar">{createCvLink}</div>}
+            {!studentDraftList && <div className="cv-list-create-bar">{createCvLink}</div>}
             <div className="cv-list-scroll">
             <div className="cv-list-heading"><div><h2>Saved drafts</h2><p>Each draft is private to your student account and can be edited whenever you need.</p></div></div>
             {drafts.length > 0 && <label className="cv-draft-search"><span className="visually-hidden">Search CV drafts by name or date</span><input type="search" value={draftSearchQuery} onChange={(event) => setDraftSearchQuery(event.target.value)} placeholder="Search by CV name or date" /></label>}
