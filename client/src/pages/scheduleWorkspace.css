@@ -94,7 +94,10 @@
 .schedule-workspace .student-home-other-times .student-home-class { max-width: 320px; }
 .schedule-workspace .schedule-registered-courses { margin-top: 24px; }
 .schedule-registered-courses h2 { margin: 0; font-size: 1.3rem; }
+.schedule-registered-courses .schedule-courses-header-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .schedule-registered-courses .section-meta { display: flex; align-items: center; min-height: 1.5em; }
+.schedule-registered-courses .schedule-gpa-what-if-link { color: var(--student-accent, var(--ui-accent)); font-size: .875rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.schedule-registered-courses .schedule-gpa-what-if-link:is(:hover, :focus-visible) { text-decoration: underline; }
 .schedule-workspace .standard-student-course-list { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
 .schedule-workspace .standard-student-course-list > li { display: block; padding: 0; }
 .schedule-course-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; width: 100%; height: 100%; min-height: 110px; box-sizing: border-box; padding: 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ui-text); font: inherit; text-align: left; }

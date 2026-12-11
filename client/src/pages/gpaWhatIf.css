@@ -19,6 +19,23 @@
 .gpa-what-if-standing-probation { color: #b42335; font-weight: 700; }
 .gpa-what-if-standing-good { color: #176b3d; font-weight: 700; }
 .gpa-what-if-plan { margin: 14px 0 0; color: var(--ui-text, var(--ink)); font-size: 14px; line-height: 1.5; }
+.gpa-what-if-note { margin: 6px 0 0; font-size: 12px; }
+
+.gpa-what-if-page .gpa-what-if-page-heading {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gpa-what-if-page .gpa-what-if-page-body {
+  display: block;
+}
+
+.gpa-what-if-page .gpa-what-if-page-body > .gpa-what-if {
+  margin: 0;
+  padding: 6px 4px 12px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
 .gpa-what-if .gpa-what-if-actions {
   display: flex;
   flex-wrap: wrap;

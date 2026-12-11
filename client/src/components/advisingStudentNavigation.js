@@ -4,4 +4,4 @@ export const ADVISING_STUDENT_NAVIGATION_GROUPS = [
   ["Payments", [["Extra-Hours Requests", "/my/extra-hours-requests"], ["Payments & Deferred Charges", "/my/payment-history"], ["My Wallet", "/my/wallet"]]],
   ["Planner", [["Plan", "/my/planner"], ["Focus", "/my/planner/focus"]]],
 ];
-export const ADVISING_STUDENT_ISLAND_PATHS = ["/home", "/my/cvs/new", ...ADVISING_STUDENT_NAVIGATION_GROUPS.flatMap(([, links]) => links.map(([, path]) => path))];
+export const ADVISING_STUDENT_ISLAND_PATHS = ["/home", "/my/gpa-what-if", "/my/cvs/new", ...ADVISING_STUDENT_NAVIGATION_GROUPS.flatMap(([, links]) => links.map(([, path]) => path))];

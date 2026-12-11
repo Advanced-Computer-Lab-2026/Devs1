@@ -116,6 +116,11 @@ export default function GpaWhatIfPanel({ studentId, hidden = false }) {
             </div>
           </div>
           <p className="gpa-what-if-plan">{result.escapePlan.message}</p>
+          {result.current.source === "PROFILE_ESTIMATED" && result.current.priorCreditHours ? (
+            <p className="admin-hint gpa-what-if-note">
+              Using your profile GPA with {formatHours(result.current.priorCreditHours)} estimated prior curriculum credit hours because earlier semester records are not on file.
+            </p>
+          ) : null}
 
           {result.courses.length > 0 ? (
             <div className="history-table-scroll">

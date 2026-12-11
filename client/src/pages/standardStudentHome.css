@@ -209,9 +209,12 @@
 }
 
 .standard-student-schedule-summary a {
-  margin-inline-start: auto;
   color: var(--student-accent);
   font-weight: 700;
+}
+
+.standard-student-schedule-summary a:only-child {
+  margin-inline-start: auto;
 }
 
 .standard-student-sidebar {
