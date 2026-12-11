@@ -13,17 +13,10 @@ const fields = {
 };
 const revision = Joi.number().integer().min(0).required();
 const validate = (schema, source) => runValidation(Joi.object(schema).required(), source);
-module.exports = {
-  id: validate({ id: objectId.required() }, "params"),
-  empty: validate({}, "query"),
-  taskCreate: validate({ ...fields, title: fields.title.required(), completedAt: Joi.when("completed", { is: true, then: completionTime, otherwise: Joi.forbidden() }), requestId: Joi.string().guid({ version: "uuidv4" }).required() }, "body"),
-  taskUpdate: runValidation(Joi.object({ ...fields, completedAt: completionTime, revision }).or(...Object.keys(fields), "completedAt").required(), "body"),
-  remove: validate({ revision }, "body"),
-  categoryCreate: validate({ name: Joi.string().trim().min(1).max(60).required(), color: Joi.string().pattern(/^#[a-f\d]{6}$/i).required() }, "body"),
-  categoryUpdate: validate({ name: Joi.string().trim().min(1).max(60).required(), color: Joi.string().pattern(/^#[a-f\d]{6}$/i).required(), revision }, "body"),
-  list: runValidation(Joi.object({
+const taskListSchema = Joi.object({
     bucket: Joi.string().valid("pending", "todo", "done").default("pending"),
     search: Joi.string().trim().allow("").max(160).default(""), category: objectId.allow("none", "").default(""),
+    categories: Joi.array().items(objectId.allow("none")).single().unique().max(200),
     page: Joi.number().integer().min(1).max(100000).default(1),
     dateFilter: Joi.string().valid("all", "none", "today", "tomorrow", "week", "custom").default("all"),
     dateFrom: Joi.when("dateFilter", { is: "custom", then: date.required(), otherwise: Joi.forbidden() }),
@@ -34,7 +27,17 @@ module.exports = {
     dueFilter: Joi.string().valid("all", "overdue", "today", "week", "none").default("all"),
     durationFilter: Joi.string().valid("all", "none", "short", "medium", "long").default("all"),
     sort: Joi.string().valid("date", "dueDate", "duration", "newest").default("dueDate"),
-  }).custom((value, helpers) => (value.dateFilter === "custom" && value.dateFrom > value.dateTo) || (value.completionFilter === "custom" && value.completionFrom > value.completionTo) ? helpers.error("any.invalid") : value).required(), "query"),
+  }).custom((value, helpers) => (value.category && value.categories?.length) || (value.dateFilter === "custom" && value.dateFrom > value.dateTo) || (value.completionFilter === "custom" && value.completionFrom > value.completionTo) ? helpers.error("any.invalid") : value).required();
+module.exports = {
+  id: validate({ id: objectId.required() }, "params"),
+  empty: validate({}, "query"),
+  taskCreate: validate({ ...fields, title: fields.title.required(), completedAt: Joi.when("completed", { is: true, then: completionTime, otherwise: Joi.forbidden() }), requestId: Joi.string().guid({ version: "uuidv4" }).required() }, "body"),
+  taskUpdate: runValidation(Joi.object({ ...fields, completedAt: completionTime, revision }).or(...Object.keys(fields), "completedAt").required(), "body"),
+  remove: validate({ revision }, "body"),
+  categoryCreate: validate({ name: Joi.string().trim().min(1).max(60).required(), color: Joi.string().pattern(/^#[a-f\d]{6}$/i).required() }, "body"),
+  categoryUpdate: validate({ name: Joi.string().trim().min(1).max(60).required(), color: Joi.string().pattern(/^#[a-f\d]{6}$/i).required(), revision }, "body"),
+  list: runValidation(taskListSchema, "query"),
+  taskListSchema,
   events: runValidation(Joi.object({ start: start.required(), end: start.required() }).custom((value, helpers) => {
     const length = Date.parse(value.end) - Date.parse(value.start);
     return length > 0 && length <= 63 * 86400000 ? value : helpers.error("any.invalid");

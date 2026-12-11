@@ -32,7 +32,7 @@ const renderCvDraftPdf = (cv) => new Promise((resolve, reject) => {
     doc.moveDown(0.2).font("Helvetica").fontSize(11).fillColor(COLORS.muted).text(clean(cv.title), { width });
   }
 
-  const contact = [cv.contact?.email, cv.contact?.phone, cv.contact?.location, cv.contact?.website, cv.contact?.linkedIn].map(clean).filter(Boolean);
+  const contact = [cv.contact?.email, cv.contact?.phone, cv.contact?.location, cv.contact?.website, cv.contact?.linkedIn, cv.contact?.github].map(clean).filter(Boolean);
   if (contact.length) {
     doc.moveDown(0.6);
     doc.font("Helvetica").fontSize(9.5).fillColor(COLORS.muted).text(contact.join("  ·  "), { width, lineGap: 3 });

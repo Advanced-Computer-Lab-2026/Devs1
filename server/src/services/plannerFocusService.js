@@ -41,7 +41,7 @@ async function state(owner) {
   ]);
   return { session: await serialize(active), recentSessions: await Promise.all(recent.map(item => serialize(item))) };
 }
-async function todayTasks(owner, page, date) {
+async function todayTasks(owner, page, date, all = false) {
   const today = date ? DateTime.fromISO(date, { zone: ZONE }).startOf("day") : DateTime.now().setZone(ZONE).startOf("day");
   if (!today.isValid) throw fail(400, "Choose a valid task date.");
   const filter = { owner, $or: [
@@ -51,7 +51,7 @@ async function todayTasks(owner, page, date) {
   const [tasks, total] = await Promise.all([
     Task.aggregate([{ $match: { ...filter, owner: new mongoose.Types.ObjectId(owner) } },
       { $set: { _untimed: { $cond: [{ $ifNull: ["$scheduledStart", false] }, 0, 1] } } },
-      { $sort: { _untimed: 1, scheduledStart: 1, createdAt: 1, _id: 1 } }, { $skip: (page - 1) * 50 }, { $limit: 50 }, { $project: { _untimed: 0 } }]),
+      { $sort: { _untimed: 1, scheduledStart: 1, createdAt: 1, _id: 1 } }, ...(all ? [] : [{ $skip: (page - 1) * 50 }, { $limit: 50 }]), { $project: { _untimed: 0 } }]),
     Task.countDocuments(filter),
   ]);
   return { tasks: tasks.map(taskDTO), total, page, pageSize: 50, date: today.toISODate() };

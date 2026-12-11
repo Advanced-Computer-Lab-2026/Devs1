@@ -32,7 +32,8 @@ const { buildCalendarEvents } = require("../../src/services/calendarEvents");
       return response.body;
     };
     await checked(call("get", "/tasks", undefined, null), 401);
-    for (const viewer of [fixture.viewers.student1, fixture.viewers.advisor, fixture.viewers.coordinator, fixture.viewers.admin]) await checked(call("get", "/tasks", undefined, viewer), 403);
+    await checked(call("get", "/tasks", undefined, fixture.viewers.student1), 200);
+    for (const viewer of [fixture.viewers.advisor, fixture.viewers.coordinator, fixture.viewers.admin]) await checked(call("get", "/tasks", undefined, viewer), 403);
     assert.deepEqual((await checked(call("get", "/tasks"), 200)).counts, { pending: 0, todo: 0, done: 0 });
     let category = (await checked(call("post", "/categories", { name: "Study", color: "#087f8c" }), 201)).category;
     const foreignCategory = (await checked(call("post", "/categories", { name: "Other", color: "#334455" }, other), 201)).category;
@@ -217,7 +218,7 @@ const { buildCalendarEvents } = require("../../src/services/calendarEvents");
     const invalid = new Task({ owner: owner._id, title: "Invalid", durationMinutes: 1, requestId: crypto.randomUUID(), dueDate: "2026-02-30" });
     await assert.rejects(invalid.validate(), { name: "ValidationError" });
     await assert.rejects(new Category({ owner: owner._id, name: "Bad", color: "red" }).validate(), { name: "ValidationError" });
-    console.log("PASS normal-only auth, ownership, CRUD, idempotency, categories, validation, bucket transitions, concurrent/stale writes, pagination and persistence");
+    console.log("PASS student-only auth, ownership, CRUD, idempotency, categories, validation, bucket transitions, concurrent/stale writes, pagination and persistence");
 
     const series = buildCalendarEvents({ scheduleId: "test", courses: [], weeklyActivities: [{ courseId: "c1", courseCode: "CSEN 1", courseName: "Algorithms", day: "SUNDAY", type: "LECTURE", groupNumber: 1, room: "H1", frequency: "WEEKLY", startTime: "09:00", endTime: "10:00" }] }, { teachingStartDate: "2026-04-01", teachingEndDate: "2026-05-15" }, [], normal.id);
     const occurrences = expandClasses(series, Date.parse("2026-04-01"), Date.parse("2026-06-01"));
@@ -232,6 +233,21 @@ const { buildCalendarEvents } = require("../../src/services/calendarEvents");
     events = await checked(call("get", `/events?start=${encodeURIComponent(new Date(fixture.term.teachingStartDate).toISOString())}&end=${encodeURIComponent(new Date(new Date(fixture.term.teachingStartDate).getTime() + 14 * 86400000).toISOString())}`, undefined, other), 200);
     assert(events.events.some(event => event.extendedProps.kind === "class"), JSON.stringify(events));
     assert(events.events.every(event => event.editable === false));
+    const teachingDates = {
+      start: DateTime.fromJSDate(fixture.term.teachingStartDate, { zone: "Africa/Cairo" }).toISODate(),
+      end: DateTime.fromJSDate(fixture.term.teachingEndDate, { zone: "Africa/Cairo" }).toISODate(),
+    };
+    assert.deepEqual(events.classTeachingDates, teachingDates);
+    for (const offset of [-30, 150]) {
+      const start = DateTime.fromJSDate(fixture.term.teachingStartDate).plus({ days: offset });
+      const outside = await checked(call("get", `/events?start=${encodeURIComponent(start.toISO())}&end=${encodeURIComponent(start.plus({ days: 7 }).toISO())}`, undefined, other), 200);
+      assert.deepEqual(outside.classTeachingDates, teachingDates, "Teaching dates remain discoverable outside the term");
+      assert.equal(outside.classMessage, "", "A period outside teaching dates is not a class-loading error");
+      assert.equal(outside.events.filter(event => event.extendedProps.kind === "class").length, 0);
+    }
+    const classId = events.events.find(event => event.extendedProps.kind === "class").id;
+    await checked(call("patch", `/tasks/${classId}`, { title: "Changed class", revision: 0 }, other), 400);
+    await checked(call("delete", `/tasks/${classId}`, { revision: 0 }, other), 400);
     console.log("PASS bounded class events, read-only schedule integration, weekly/biweekly recurrence and Cairo daylight-saving time");
   } finally { await stopDb(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
