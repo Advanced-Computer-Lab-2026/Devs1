@@ -11,8 +11,8 @@ const fail = (statusCode, message) => Object.assign(new Error(message), { status
 
 async function requirePlannerStudent(req, res, next) {
   try {
-    const student = req.user.role === "STUDENT" && await Student.findOne({ user: req.user.id, studentType: "NORMAL" }).select("_id").lean();
-    if (!student) return res.status(403).json({ message: "Planner is available to normal students only." });
+    const student = req.user.role === "STUDENT" && await Student.findOne({ user: req.user.id, studentType: { $in: ["NORMAL", "ADVISING"] } }).select("_id").lean();
+    if (!student) return res.status(403).json({ message: "Planner is available to students only." });
     req.plannerOwner = student._id;
     next();
   } catch (error) { next(error); }
@@ -21,9 +21,10 @@ const bucket = task => task.completed ? "done" : task.scheduledStart ? "todo" : 
 const serialize = task => ({ ...task, id: String(task._id), category: task.category ? String(task.category) : null, bucket: bucket(task), owner: undefined, requestId: undefined, __v: undefined });
 const bucketFilter = value => value === "done" ? { completed: true } : { completed: false, scheduledStart: value === "pending" ? null : { $ne: null } };
 
-async function listTasks(owner, query) {
+function buildTaskFilter(owner, query) {
   const filter = { owner };
-  if (query.category) filter.category = query.category === "none" ? null : query.category;
+  const categoryIds = query.categories?.length ? query.categories : query.category ? [query.category] : [];
+  if (categoryIds.length) filter.category = { $in: categoryIds.map(id => id === "none" ? null : new mongoose.Types.ObjectId(id)) };
   if (query.search) filter.title = { $regex: query.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
   const today = DateTime.now().setZone(TIME_ZONE).startOf("day");
   const weekStart = today.minus({ days: today.weekday % 7 });
@@ -55,9 +56,14 @@ async function listTasks(owner, query) {
   else if (query.durationFilter === "short") filter.durationMinutes = { $gt: 0, $lte: 30 };
   else if (query.durationFilter === "medium") filter.durationMinutes = { $gt: 30, $lte: 60 };
   else if (query.durationFilter === "long") filter.durationMinutes = { $gt: 60 };
+  return filter;
+}
+async function listTasks(owner, query) {
+  const filter = buildTaskFilter(owner, query);
+  const taskDate = { $ifNull: ["$scheduledDate", { $dateToString: { date: "$scheduledStart", format: "%Y-%m-%d", timezone: TIME_ZONE, onNull: null } }] };
   const selected = { ...filter, ...bucketFilter(query.bucket) };
   const sortValue = { date: taskDate, dueDate: "$dueDate", duration: "$durationMinutes" }[query.sort || "dueDate"];
-  const match = { ...selected, owner: new mongoose.Types.ObjectId(owner), ...(filter.category ? { category: new mongoose.Types.ObjectId(filter.category) } : {}) };
+  const match = { ...selected, owner: new mongoose.Types.ObjectId(owner) };
   const pipeline = [{ $match: match }];
   if (sortValue) pipeline.push(
     { $set: { _sortValue: { $ifNull: [sortValue, null] } } },
@@ -193,15 +199,20 @@ async function calendarEvents(owner, viewer, query) {
     id: String(task._id), title: task.title, start: task.scheduledStart.toISOString(), end: new Date(task.scheduledStart.getTime() + task.durationMinutes * 60000).toISOString(), editable: !task.completed,
     extendedProps: { kind: "task", task: serialize(task) },
   }));
-  let classes = [], classMessage = "";
+  let classes = [], classMessage = "", classTeachingDates = null;
   try {
     const schedule = await getProcessedScheduleForDownload(viewer);
     const term = await AcademicTerm.findById(schedule.academicTermId).lean();
     if (!term) throw fail(409, "The academic term is unavailable.");
-    classes = expandClasses(buildCalendarEvents(schedule, term, [], viewer.id), start, end);
+    const series = buildCalendarEvents(schedule, term, [], viewer.id);
+    classes = expandClasses(series, start, end);
+    if (series.size) classTeachingDates = {
+      start: DateTime.fromJSDate(new Date(term.teachingStartDate), { zone: TIME_ZONE }).toISODate(),
+      end: DateTime.fromJSDate(new Date(term.teachingEndDate), { zone: TIME_ZONE }).toISODate(),
+    };
   } catch (error) {
     classMessage = error.statusCode && error.statusCode < 500 ? "University classes will appear when your processed schedule and teaching dates are available." : "Unable to load university classes. Your personal tasks are still available.";
   }
-  return { events: [...classes, ...taskEvents], classMessage, timeZone: TIME_ZONE };
+  return { events: [...classes, ...taskEvents], classMessage, classTeachingDates, timeZone: TIME_ZONE };
 }
-module.exports = { requirePlannerStudent, listTasks, categories, saveTask, removeTask, saveCategory, removeCategory, calendarEvents, expandClasses };
+module.exports = { buildTaskFilter, requirePlannerStudent, listTasks, categories, saveTask, removeTask, saveCategory, removeCategory, calendarEvents, expandClasses };

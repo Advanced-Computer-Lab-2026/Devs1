@@ -5,6 +5,8 @@ const service = require("../services/plannerService");
 const focus = require("../services/plannerFocusService");
 const fv = require("../validators/plannerFocusValidator");
 const router = express.Router();
+const exportsValidator = require("../validators/plannerExportValidator");
+const plannerPdf = require("../services/plannerPdfService");
 router.use(auth, service.requirePlannerStudent);
 router.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 const handle = (fn, status = 200) => async (req, res) => {
@@ -31,4 +33,14 @@ router.post("/categories", v.empty, v.categoryCreate, handle(req => service.save
 router.patch("/categories/:id", v.id, v.empty, v.categoryUpdate, handle(req => service.saveCategory(req.plannerOwner, req.params.id, req.body)));
 router.delete("/categories/:id", v.id, v.empty, v.remove, handle(req => service.removeCategory(req.plannerOwner, req.params.id, req.body.revision)));
 router.get("/events", v.events, handle(req => service.calendarEvents(req.plannerOwner, req.user, req.validated.query)));
+for (const kind of ["plan", "focus"]) router.post(`/exports/${kind}/pdf`, v.empty, exportsValidator[kind], async (req, res) => {
+  try {
+    const data = await plannerPdf.exportData(req.plannerOwner, req.user, kind, req.validated.body);
+    const pdf = await plannerPdf.renderPlannerPdf(data);
+    res.type("application/pdf").set("Content-Disposition", `attachment; filename="${kind}-${data.start.toISODate()}.pdf"`).send(pdf);
+  } catch (error) {
+    console.error("Planner PDF failed:", error);
+    res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : "Unable to prepare the PDF. Please try again." });
+  }
+});
 module.exports = router;

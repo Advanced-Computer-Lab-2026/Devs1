@@ -7,15 +7,18 @@ import interactionPlugin, { Draggable } from "@fullcalendar/interaction";
 import luxonPlugin from "@fullcalendar/luxon3";
 import { DateTime } from "luxon";
 import { useAuth } from "../context/useAuth";
-import NormalStudentNavigationRow from "../components/NormalStudentNavigationRow";
+import PlannerNavigationRow from "../components/PlannerNavigationRow";
 import { getApiErrorMessage } from "../api/authApi";
 import { getPlannerEvents, listPlannerTasks, listPlannerCategories, updatePlannerTask } from "../api/plannerApi";
 import { PlannerDialog, PlannerTaskEditor, PlannerCategoryManager } from "./PlannerDialogs";
+import PlannerClassDialog from "./PlannerClassDialog";
+import PlannerExportDialog from "./PlannerExportDialog";
+import PlannerSkeleton from "./PlannerSkeleton";
 import { createPlannerDragPreview } from "./plannerDragPreview";
 import { createPlannerListMotion } from "./plannerListMotion";
 import { animatePlannerPendingTransfer } from "./plannerPendingTransfer";
 import { revealPlannerCalendarTransfer } from "./plannerCalendarTransfer";
-import { DEFAULT_TASK_FILTERS, matchesTaskFilters, comparePlannerTasks, matchesCalendarFilters } from "./plannerTaskFilters";
+import { DEFAULT_TASK_FILTERS, matchesTaskFilters, comparePlannerTasks, matchesCalendarFilters, matchesCategoryFilter } from "./plannerTaskFilters";
 import DatePicker from "../components/DatePicker";
 import PlannerFocus from "./PlannerFocus";
 import { taskForeground as contrast } from "./plannerTaskStyle";
@@ -29,9 +32,9 @@ const tabs = [["pending", "Pending"], ["todo", "To do"], ["done", "Done"]];
 const formatStart = value => DateTime.fromISO(value, { zone: ZONE }).toFormat("d LLL · h:mm a");
 export default function PlannerPage() {
   const { user } = useAuth();
-  return user?.role === "STUDENT" && user.studentType === "NORMAL" ? <PlannerWorkspace key={user.id} /> : <Navigate to="/home" replace />;
+  return user?.role === "STUDENT" && ["NORMAL", "ADVISING"].includes(user.studentType) ? <PlannerWorkspace key={user.id} studentType={user.studentType} /> : <Navigate to="/home" replace />;
 }
-function PlannerWorkspace() {
+function PlannerWorkspace({ studentType }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const mode = pathname === "/my/planner/focus" ? "focus" : "plan";
@@ -55,7 +58,7 @@ function PlannerWorkspace() {
   const [bucket, setBucket] = useState("pending");
   const [search, setSearch] = useState("");
   const [querySearch, setQuerySearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [selectedCategories, setSelectedCategories] = useState([]);
   const [desktopFilters, setDesktopFilters] = useState(() => window.matchMedia("(min-width: 851px)").matches);
   const [showFilters, setShowFilters] = useState(() => !window.matchMedia("(min-width: 851px)").matches);
   const filtersRef = useRef(null), filterButtonRef = useRef(null);
@@ -90,15 +93,15 @@ function PlannerWorkspace() {
     }));
     setPage(1);
   };
-  const resetFilters = () => { setSearch(""); setQuerySearch(""); setCategory(""); setTaskFilters(DEFAULT_TASK_FILTERS); setApplyToCalendar(false); setPage(1); };
-  const activeFilterCount = [Boolean(search), Boolean(category), taskFilters.dateFilter !== "all", taskFilters.completionFilter !== "all", taskFilters.dueFilter !== "all", taskFilters.durationFilter !== "all"].filter(Boolean).length;
+  const resetFilters = () => { setSearch(""); setQuerySearch(""); setSelectedCategories([]); setTaskFilters(DEFAULT_TASK_FILTERS); setApplyToCalendar(false); setPage(1); };
+  const activeFilterCount = [Boolean(search), selectedCategories.length > 0, taskFilters.dateFilter !== "all", taskFilters.completionFilter !== "all", taskFilters.dueFilter !== "all", taskFilters.durationFilter !== "all"].filter(Boolean).length;
   const hasActiveFilters = activeFilterCount > 0;
   const scheduledRangeError = taskFilters.dateFilter !== "custom" ? "" : !taskFilters.dateFrom || !taskFilters.dateTo
     ? "Choose both a start date and an end date." : taskFilters.dateFrom > taskFilters.dateTo ? "The end date must be on or after the start date." : "";
   const completionRangeError = taskFilters.completionFilter !== "custom" ? "" : !taskFilters.completionFrom || !taskFilters.completionTo
     ? "Choose both a completion start date and an end date." : taskFilters.completionFrom > taskFilters.completionTo ? "The completion end date must be on or after the start date." : "";
   const dateRangeError = scheduledRangeError || completionRangeError;
-  const calendarFilters = useMemo(() => applyToCalendar ? { ...taskFilters, search: querySearch.trim(), category, invalidDateRange: Boolean(dateRangeError) } : null, [applyToCalendar, taskFilters, querySearch, category, dateRangeError]);
+  const calendarFilters = useMemo(() => applyToCalendar ? { ...taskFilters, search: querySearch.trim(), categories: selectedCategories, invalidDateRange: Boolean(dateRangeError) } : null, [applyToCalendar, taskFilters, querySearch, selectedCategories, dateRangeError]);
   useEffect(() => {
     if (calendarFiltersRef.current === calendarFilters) return;
     calendarFiltersRef.current = calendarFilters;
@@ -114,16 +117,21 @@ function PlannerWorkspace() {
   const [categories, setCategories] = useState([]);
   const [loadedKey, setLoadedKey] = useState(""), [listError, setListError] = useState("");
   const [categoriesError, setCategoriesError] = useState("");
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
   const [calendarError, setCalendarError] = useState("");
   const [classMessage, setClassMessage] = useState("");
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarView, setCalendarView] = useState({ type: "timeGridWeek", title: "", includesToday: true });
+  const [loadedCalendarRange, setLoadedCalendarRange] = useState("");
+  const calendarRange = `${calendarView.rangeStart}:${calendarView.rangeEnd}`;
+  const calendarSkeleton = !calendarError && (!loadedCalendarRange || loadedCalendarRange !== calendarRange);
   const [reload, setReload] = useState(0);
-  const listKey = JSON.stringify([bucket, querySearch, category, page, taskFilters, reload]);
+  const listKey = JSON.stringify([bucket, querySearch, selectedCategories, page, taskFilters, reload]);
   const loading = !dateRangeError && loadedKey !== listKey;
-  const refreshing = loading && loadedKey && JSON.stringify(JSON.parse(loadedKey).slice(0, -1)) === JSON.stringify([bucket, querySearch, category, page, taskFilters]);
+  const refreshing = loading && loadedKey && JSON.stringify(JSON.parse(loadedKey).slice(0, -1)) === JSON.stringify([bucket, querySearch, selectedCategories, page, taskFilters]);
   const [editor, setEditor] = useState(null), [classEvent, setClassEvent] = useState(null), [manageCategories, setManageCategories] = useState(false);
   const [monthDay, setMonthDay] = useState(null);
+  const [pdfOptions, setPdfOptions] = useState(null);
   const [busy, setBusy] = useState(false), [actionError, setActionError] = useState("");
   const [completingTask, setCompletingTask] = useState(null);
   const mutationLock = useRef(false), eventRequest = useRef(0);
@@ -144,18 +152,19 @@ function PlannerWorkspace() {
       }
     }
   }, [pendingArrivals]);
-  const matchingArrivals = dateRangeError ? [] : pendingArrivals.filter(task => (!querySearch || task.title.toLowerCase().includes(querySearch.toLowerCase())) && (!category || (category === "none" ? !task.category : task.category === category)) && matchesTaskFilters(task, taskFilters));
+  const matchingArrivals = dateRangeError ? [] : pendingArrivals.filter(task => (!querySearch || task.title.toLowerCase().includes(querySearch.toLowerCase())) && matchesCategoryFilter(task, selectedCategories) && matchesTaskFilters(task, taskFilters));
   const arrivals = bucket === "pending" ? matchingArrivals : [];
   const visibleTasks = dateRangeError ? [] : [...arrivals, ...(loading && !refreshing ? [] : data.tasks).filter(task => !pendingArrivals.some(arrival => arrival.id === task.id))].filter(task => !departingIds.includes(task.id)).sort((a, b) => comparePlannerTasks(a, b, taskFilters.sort));
   const unconfirmedArrivals = matchingArrivals.filter(task => !task.plannerListConfirmed).length;
   const counts = dateRangeError ? { pending: 0, todo: 0, done: 0 } : { ...data.counts, pending: data.counts.pending + unconfirmedArrivals, todo: Math.max(0, data.counts.todo - unconfirmedArrivals) };
   const updateCalendarView = useCallback(info => {
     const now = Date.now();
-    const next = { type: info.view.type, title: info.view.title, includesToday: now >= info.view.currentStart.getTime() && now < info.view.currentEnd.getTime() };
-    setCalendarView(current => current.type === next.type && current.title === next.title && current.includesToday === next.includesToday ? current : next);
+    const next = { type: info.view.type, title: info.view.title, includesToday: now >= info.view.currentStart.getTime() && now < info.view.currentEnd.getTime(), rangeStart: info.view.activeStart.getTime(), rangeEnd: info.view.activeEnd.getTime() };
+    setCalendarView(current => current.type === next.type && current.title === next.title && current.includesToday === next.includesToday && current.rangeStart === next.rangeStart && current.rangeEnd === next.rangeEnd ? current : next);
   }, []);
   const loadCategories = useCallback(signal => listPlannerCategories(signal).then(response => { setCategories(response.data.categories); setCategoriesError(""); })
-    .catch(err => { if (err.code !== "ERR_CANCELED") setCategoriesError(getApiErrorMessage(err, "Unable to load categories.")); }), []);
+    .catch(err => { if (err.code !== "ERR_CANCELED") setCategoriesError(getApiErrorMessage(err, "Unable to load categories.")); })
+    .finally(() => { if (!signal?.aborted) setCategoriesLoaded(true); }), []);
   useEffect(() => { const controller = new AbortController(); void loadCategories(controller.signal); return () => controller.abort(); }, [loadCategories]);
   useEffect(() => { const timer = setTimeout(() => { setQuerySearch(search); setPage(1); }, 250); return () => clearTimeout(timer); }, [search]);
   useEffect(() => {
@@ -164,7 +173,7 @@ function PlannerWorkspace() {
     const savedTransfers = [...pendingTransfers.current].filter(([, transfer]) => transfer.saved).map(([id]) => id);
     const savedSchedules = [...scheduledTransfers.current].filter(([, transfer]) => transfer.saved).map(([id]) => id);
     const { dateFrom, dateTo, completionFrom, completionTo, ...filters } = taskFilters;
-    listPlannerTasks({ bucket, search: querySearch, category, page, ...filters, ...(filters.dateFilter === "custom" ? { dateFrom, dateTo } : {}), ...(filters.completionFilter === "custom" ? { completionFrom, completionTo } : {}) }, controller.signal).then(response => {
+    listPlannerTasks({ bucket, search: querySearch, categories: selectedCategories, page, ...filters, ...(filters.dateFilter === "custom" ? { dateFrom, dateTo } : {}), ...(filters.completionFilter === "custom" ? { completionFrom, completionTo } : {}) }, controller.signal).then(response => {
       if (controller.signal.aborted) return;
       setData(response.data); setListError("");
       if (savedSchedules.length) {
@@ -182,7 +191,7 @@ function PlannerWorkspace() {
       .catch(err => { if (err.code !== "ERR_CANCELED") setListError(getApiErrorMessage(err, "Unable to load tasks.")); })
       .finally(() => { if (!controller.signal.aborted) setLoadedKey(listKey); });
     return () => controller.abort();
-  }, [bucket, querySearch, category, page, reload, listKey, taskFilters, dateRangeError]);
+  }, [bucket, querySearch, selectedCategories, page, reload, listKey, taskFilters, dateRangeError]);
   useEffect(() => { calendar.current?.getApi().refetchEvents(); }, [byCategory]);
   const refresh = useCallback((nextBucket, refetchCalendar = true) => {
     setReload(value => value + 1);
@@ -255,7 +264,7 @@ function PlannerWorkspace() {
         }
         success(response.data.events.filter(event => !droppedEvents.current.has(event.id) && !pendingTransfers.current.has(event.id) && matchesCalendarFilters(event, calendarFiltersRef.current)));
       });
-      if (request === eventRequest.current) { setCalendarError(""); setClassMessage(response.data.classMessage); }
+      if (request === eventRequest.current) { setCalendarError(""); setClassMessage(response.data.classMessage); setLoadedCalendarRange(`${Date.parse(range.startStr)}:${Date.parse(range.endStr)}`); }
     }).catch(err => {
       failure(err);
       if (request === eventRequest.current) setCalendarError(getApiErrorMessage(err, "Unable to load the calendar."));
@@ -312,6 +321,7 @@ function PlannerWorkspace() {
     else setEditor({ ...event.extendedProps.task, viewOnly: true, calendarSourceRect: element.getBoundingClientRect() });
   };
   const move = async info => {
+    if (info.event.extendedProps.kind !== "task") { info.revert(); return; }
     const task = info.event.extendedProps.task;
     if (info.event.allDay) {
       const previous = DateTime.fromISO(task.scheduledStart, { zone: ZONE });
@@ -336,7 +346,7 @@ function PlannerWorkspace() {
     droppedEvents.current.delete(task.id);
     event?.remove();
     setPendingArrivals(current => [{ ...task, scheduledStart: null, scheduledDate: saved ? task.scheduledDate : null, scheduledTime: null, bucket: "pending", revision: task.revision + (saved ? 0 : 1) }, ...current.filter(item => item.id !== task.id)]);
-    setBucket("pending"); setPage(1); setSearch(""); setQuerySearch(""); setCategory(""); setTaskFilters(current => ({ ...DEFAULT_TASK_FILTERS, sort: current.sort }));
+    setBucket("pending"); setPage(1); setSearch(""); setQuerySearch(""); setSelectedCategories([]); setTaskFilters(current => ({ ...DEFAULT_TASK_FILTERS, sort: current.sort }));
     setListError("");
     return transfer;
   };
@@ -399,11 +409,17 @@ function PlannerWorkspace() {
     const color = byCategory.get(task?.category)?.color || "#bae6fd";
     return { backgroundColor: color, borderColor: color, textColor: contrast(color), display: matchesCalendarFilters(event, calendarFilters) ? undefined : "none", classNames: [...(task?.completed ? ["planner-completed-event"] : []), ...(task?.durationMinutes === 15 ? ["planner-quarter-hour-event"] : [])] };
   };
-  return <main className="planner-page normal-student-island-page">
+  const openPdfExport = () => {
+                const api = calendar.current.getApi(), today = DateTime.now().setZone(ZONE);
+                const month = api.view.type === "dayGridMonth";
+                const date = month && today.toMillis() >= api.view.activeStart.getTime() && today.toMillis() < api.view.activeEnd.getTime() ? today : DateTime.fromJSDate(api.view.currentStart, { zone: ZONE });
+                setPdfOptions({ date: date.toISODate(), view: api.view.type === "timeGridDay" ? "daily" : "weekly" });
+  };
+  return <main className={`planner-page ${studentType === "ADVISING" ? "advising-student-island-page" : "normal-student-island-page"}`}>
     <div className="planner-layout" hidden={mode !== "plan"} id="planner-plan-panel" role="region" aria-label="Plan">
       <section className="planner-calendar-section" aria-label="Planner calendar">
         <div className="planner-page-header">
-          <NormalStudentNavigationRow />
+          <PlannerNavigationRow />
           <div className="planner-calendar-toolbar" role="group" aria-label="Calendar controls">
             <div className="planner-calendar-control-group">
               <button type="button" className="planner-period-button" aria-label="Previous period" disabled={!calendarView.title} onClick={() => calendar.current.getApi().prev()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg></button>
@@ -413,14 +429,16 @@ function PlannerWorkspace() {
             <h2 className="planner-calendar-title" aria-live="polite">{calendarView.title}</h2>
             <div className="planner-calendar-control-group" role="group" aria-label="Calendar view">
               {[["dayGridMonth", "Month"], ["timeGridWeek", "Week"], ["timeGridDay", "Day"]].map(([type, label]) => <button key={type} type="button" aria-pressed={calendarView.type === type} disabled={!calendarView.title} onClick={() => calendar.current.getApi().changeView(type)}>{label}</button>)}
+
             </div>
           </div>
         </div>
         <div className="planner-calendar-body">
           {(calendarError || classMessage) && <div className="planner-calendar-notice"><p role={calendarError ? "alert" : "status"}>{calendarError || classMessage}</p><button type="button" onClick={() => calendar.current.getApi().refetchEvents()}>Retry classes & calendar</button></div>}
-          <span className="planner-sr-only" role="status">{calendarLoading ? "Loading calendar…" : ""}</span>
-          <div className="planner-calendar-scroll directory-scrollbar" role="region" tabIndex={0} aria-label="Personal calendar" aria-busy={calendarLoading}
+          <span className="planner-sr-only" role="status">{calendarLoading && !calendarSkeleton ? "Loading calendar…" : ""}</span>
+          <div className={`planner-calendar-scroll directory-scrollbar${calendarSkeleton ? " planner-calendar-initial-loading" : ""}`} role="region" tabIndex={0} aria-label="Personal calendar" aria-busy={calendarLoading || calendarSkeleton}
             onPointerDownCapture={event => { selectionOrigin.current = { x: event.clientX, y: event.clientY, pointerType: event.pointerType }; }}>
+            {calendarSkeleton && <div className="planner-calendar-skeleton"><PlannerSkeleton variant={calendarView.type === "dayGridMonth" ? "calendar-month" : "calendar"} columns={calendarView.type === "timeGridDay" ? 1 : 7} label="Loading calendar…" /></div>}
             <FullCalendar ref={calendar} plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, luxonPlugin]}
               initialView="timeGridWeek" timeZone={ZONE} firstDay={0} height="100%" nowIndicator dragRevertDuration={0}
               headerToolbar={false} datesSet={updateCalendarView}
@@ -469,7 +487,7 @@ function PlannerWorkspace() {
         </div>
       </section>
       <aside className="planner-work-section" aria-label="Task workspace">
-        <div className="planner-filter-cutout"><button ref={filterButtonRef} type="button" className="planner-primary planner-filter-button" aria-label={hasActiveFilters ? `Filter tasks (${activeFilterCount} active)` : "Filter tasks"} aria-expanded={showFilters} aria-controls="planner-filters" title={showFilters ? "Hide filters" : "Show filters"} disabled={busy} onClick={() => setShowFilters(value => !value)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>{hasActiveFilters && <span className="planner-filter-active" aria-hidden="true">{desktopFilters ? activeFilterCount : null}</span>}</button></div>
+        <div className="planner-filter-cutout"><button ref={filterButtonRef} type="button" className="planner-primary planner-filter-button" aria-label={hasActiveFilters ? `Filter tasks (${activeFilterCount} active)` : "Filter tasks"} aria-expanded={showFilters} aria-controls="planner-filters" title={showFilters ? "Hide filters" : "Show filters"} disabled={busy} onClick={() => setShowFilters(value => !value)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z" /></svg>{hasActiveFilters && <span className="planner-filter-active" aria-hidden="true">{desktopFilters ? activeFilterCount : null}</span>}</button><button type="button" className="planner-download-button" aria-label="Download calendar" title="Download calendar" disabled={!calendarView.title} onClick={openPdfExport}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3" /></svg></button></div>
         <div className="planner-tabs" role="tablist" aria-label="Task status">{tabs.map(([value, label]) => <button key={value} ref={value === "pending" ? pendingTab : null} type="button" role="tab" aria-selected={bucket === value} id={`planner-tab-${value}`} aria-controls="planner-task-list" tabIndex={bucket === value ? 0 : -1}
           onKeyDown={event => { if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return; event.preventDefault(); const index = event.key === "Home" ? 0 : event.key === "End" ? 2 : (tabs.findIndex(([item]) => item === value) + (event.key === "ArrowRight" ? 1 : 2)) % 3; setBucket(tabs[index][0]); setPage(1); document.getElementById(`planner-tab-${tabs[index][0]}`).focus(); }}
           onClick={() => { setBucket(value); setPage(1); }} title={value === "pending" ? "Drop an incomplete calendar task here to unschedule it" : undefined}>{label}<span>{counts[value]}</span></button>)}</div>
@@ -484,7 +502,18 @@ function PlannerWorkspace() {
           }}>
           <header className="planner-filter-heading"><h2>Task filters</h2><button type="button" className="planner-filter-close" aria-label="Close filters" onClick={() => { setShowFilters(false); filterButtonRef.current?.focus(); }}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></header>
           <label><span className="planner-sr-only">Search tasks</span><input type="search" placeholder="Search tasks…" value={search} onChange={event => setSearch(event.target.value)} /></label>
-          <label>Category<select aria-label="Filter by category" value={category} onChange={event => { setCategory(event.target.value); setPage(1); }}><option value="">All categories</option><option value="none">Uncategorized</option>{categories.map(item => <option key={item._id} value={item._id}>{item.name}</option>)}</select></label>
+          <fieldset className="planner-category-filter">
+            <legend>Categories</legend>
+            <div className="planner-category-filter-heading"><span>{selectedCategories.length ? `${selectedCategories.length} selected` : "All categories"}</span><button type="button" disabled={!selectedCategories.length} onClick={() => { setSelectedCategories([]); setPage(1); }}>Clear</button></div>
+            <div className="planner-category-filter-options directory-scrollbar">
+              {!categoriesLoaded && !categoriesError ? <PlannerSkeleton variant="categories" label="Loading categories…" /> : <>
+              {[{ _id: "none", name: "Uncategorized", color: "#bae6fd" }, ...categories].map(item => <label className="planner-category-filter-option" key={item._id}>
+                <input type="checkbox" checked={selectedCategories.includes(item._id)} onChange={event => { setSelectedCategories(current => event.target.checked ? [...current, item._id] : current.filter(id => id !== item._id)); setPage(1); }} />
+                <span className="planner-color-dot" style={{ backgroundColor: item.color }} aria-hidden="true" /><span>{item.name}</span>
+              </label>)}
+              </>}
+            </div>
+          </fieldset>
           <label>Scheduled date<select value={taskFilters.dateFilter} onChange={event => changeTaskFilter("dateFilter", event.target.value)}><option value="all">All dates</option><option value="none">No date</option><option value="today">Today</option><option value="tomorrow">Tomorrow</option><option value="week">This week</option><option value="custom">Custom range</option></select></label>
           {taskFilters.dateFilter === "custom" && <>
             <div className="planner-filter-date-range">
@@ -510,7 +539,8 @@ function PlannerWorkspace() {
         {categoriesError && <p className="planner-error" role="alert">{categoriesError}<button type="button" onClick={() => loadCategories()}>Retry categories</button></p>}
         {actionError && <p className="planner-error" role="alert">{actionError}<button type="button" onClick={() => { setActionError(""); refresh(); }}>Refresh tasks</button></p>}
         <div ref={list} className="planner-task-list directory-scrollbar" role="tabpanel" id="planner-task-list" aria-labelledby={`planner-tab-${bucket}`} aria-busy={loading}>
-          {loading && !refreshing && !arrivals.length && <p className="planner-empty" role="status">Loading tasks…</p>}
+          {loading && !refreshing && !arrivals.length && !listError && <PlannerSkeleton label="Loading tasks…" />}
+          {loading && refreshing && <span className="planner-sr-only" role="status">Refreshing tasks…</span>}
           {listError && !dateRangeError && <div className="planner-error" role="alert">{listError}<button type="button" onClick={() => refresh()}>Retry tasks</button></div>}
           {(!listError || dateRangeError) && !loading && !visibleTasks.length ? <div className="planner-empty"><h3>{dateRangeError ? "Choose a valid date range" : hasActiveFilters ? "No matching tasks" : bucket === "pending" ? "A little space to start" : bucket === "todo" ? "Nothing scheduled yet" : "Your wins will live here"}</h3><p>{dateRangeError ? "Update the From and To dates in the filters." : hasActiveFilters ? "Try different filters or reset them." : bucket === "pending" ? "Create a task, then give it a time on your calendar." : bucket === "todo" ? "Drag a Pending task onto the calendar to plan your day." : "Mark any task as done when you finish it."}</p></div> : !!visibleTasks.length && <ul>{visibleTasks.map(task => {
             const cat = byCategory.get(task.category);
@@ -547,7 +577,8 @@ function PlannerWorkspace() {
         </button>
       </li>)}</ul>
     </PlannerDialog>}
-    {manageCategories && <PlannerCategoryManager categories={categories} onClose={() => setManageCategories(false)} onSaved={async () => { await loadCategories(); if (category) { setCategory(""); setPage(1); } refresh(); }} />}
-    {classEvent && <PlannerDialog title="University class" onClose={() => setClassEvent(null)}><h3>{classEvent.title}</h3><p>{formatStart(classEvent.start.toISOString())} (Cairo)</p><p className="planner-class-description">{classEvent.extendedProps.description}</p><p className="planner-hint">University classes are read-only. Your official schedule is managed on the Schedule page.</p></PlannerDialog>}
+    {manageCategories && <PlannerCategoryManager categories={categories} onClose={() => setManageCategories(false)} onSaved={async () => { await loadCategories(); if (selectedCategories.length) { setSelectedCategories([]); setPage(1); } refresh(); }} />}
+    {classEvent && <PlannerClassDialog event={classEvent} onClose={() => setClassEvent(null)} />}
+    {pdfOptions && <PlannerExportDialog kind="plan" initialDate={pdfOptions.date} initialView={pdfOptions.view} filters={{ ...taskFilters, search: querySearch.trim(), categories: selectedCategories }} hasFilters={hasActiveFilters} applyFilters={applyToCalendar} onClose={() => setPdfOptions(null)} />}
   </main>;
 }
