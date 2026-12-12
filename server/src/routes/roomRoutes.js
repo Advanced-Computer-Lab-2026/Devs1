@@ -1,0 +1,12 @@
+const router = require("express").Router();
+const auth = require("../middleware/authMiddleware");
+const { requireRole } = require("../middleware/roleMiddleware");
+const v = require("../validators/roomValidator");
+const c = require("../controllers/roomController");
+router.use(auth);
+router.get("/metadata", c.metadata);
+router.get("/available", v.validateAvailability, c.available);
+router.get("/", requireRole("ADMINISTRATOR"), v.validateRoomList, c.list);
+router.post("/import", requireRole("ADMINISTRATOR"), v.validateRoomImport, c.importCatalogue);
+router.patch("/:id", requireRole("ADMINISTRATOR"), v.validateRoomParams, v.validateRoomUpdate, c.update);
+module.exports = router;

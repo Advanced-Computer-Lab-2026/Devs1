@@ -5,7 +5,7 @@ import { useAdvisorNavigation } from "./advisorNavigationContext";
 import { ADVISING_STUDENT_NAVIGATION_GROUPS } from "./advisingStudentNavigation";
 import "./advisingStudentNavigationIsland.css";
 
-export default function AdvisingStudentNavigationRow({ groups = ADVISING_STUDENT_NAVIGATION_GROUPS, label = "Student pages", trailingLinks = [], leadingLinks = [], inline = false, navigationClassName = "advising-home-navigation view-switcher" }) {
+export default function AdvisingStudentNavigationRow({ groups = ADVISING_STUDENT_NAVIGATION_GROUPS, label = "Student pages", leadingLinks = [], trailingLinks = [], inline = false, navigationClassName = "advising-home-navigation view-switcher" }) {
   const { pathname } = useLocation();
   const { message } = useAdvisorNavigation();
   const items = useRef(null);

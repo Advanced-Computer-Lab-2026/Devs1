@@ -6,6 +6,10 @@ import PlannerRouteSkeleton from "./pages/PlannerRouteSkeleton";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/auth/AuthPages";
 import HomePage from "./pages/HomePage";
+import RoomsPage, { RoomManagementPage } from "./pages/RoomsPage";
+import MyRoomReservationsPage from "./pages/MyRoomReservationsPage";
+import RoomReservationRequestsPage from "./pages/RoomReservationRequestsPage";
+import RoomClosuresPage from "./pages/RoomClosuresPage";
 import { AdminRoute, ProtectedRoute, RoleRoute } from "./app/routeGuards";
 import { useAuth } from "./context/useAuth";
 import CourseOfferingListPage from "./pages/CourseOfferingListPage";
@@ -79,6 +83,11 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/home" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+        <Route path="/rooms" element={<ProtectedRoute><RoomsPage /></ProtectedRoute>} />
+        <Route path="/my/room-reservations" element={<ProtectedRoute><MyRoomReservationsPage /></ProtectedRoute>} />
+        <Route path="/room-reservations" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><RoomReservationRequestsPage /></RoleRoute>} />
+        <Route path="/room-closures" element={<RoleRoute roles={["COORDINATOR", "ADMINISTRATOR"]}><RoomClosuresPage /></RoleRoute>} />
+        <Route path="/admin/rooms" element={<AdminRoute><RoomManagementPage /></AdminRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
         <Route path="/my/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/my/cvs" element={<RoleRoute roles={["STUDENT"]}><CvDraftsPage /></RoleRoute>} />

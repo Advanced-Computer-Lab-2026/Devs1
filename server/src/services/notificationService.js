@@ -853,6 +853,113 @@ const notifyStudentOnExitExamDecision = async ({
   });
 };
 
+const formatSlotRange = (firstSlot, lastSlot) =>
+  Number(firstSlot) === Number(lastSlot) ? `slot ${firstSlot}` : `slots ${firstSlot}–${lastSlot}`;
+
+const notifyStaffOnRoomReservationSubmitted = async ({
+  actorUserId,
+  reservationId,
+  roomCode,
+  date,
+  firstSlot,
+  lastSlot,
+  requesterName,
+}) => {
+  try {
+    const staff = await User.find({
+      role: { $in: ["COORDINATOR", "ADMINISTRATOR"] },
+      accountStatus: "ACTIVE",
+    })
+      .select("_id")
+      .lean();
+    const requesterLabel = requesterName || "A user";
+    return notifyAffectedUsers({
+      actorUserId,
+      recipientUserIds: staff.map((user) => user._id),
+      type: "ROOM_RESERVATION_SUBMITTED",
+      title: "Room Reservation Request Submitted",
+      message: `${requesterLabel} requested room ${roomCode} on ${date} (${formatSlotRange(firstSlot, lastSlot)}).`,
+      relatedEntity: reservationId ? { entityType: "RoomReservation", entityId: reservationId } : undefined,
+    });
+  } catch (error) {
+    console.error("Failed to notify staff of room reservation request:", error);
+    return [];
+  }
+};
+
+const notifyUserOnRoomReservationDecision = async ({
+  actorUserId,
+  recipientUserId,
+  reservationId,
+  roomCode,
+  date,
+  firstSlot,
+  lastSlot,
+  status,
+  decisionNote,
+}) => {
+  try {
+    const isApproved = status === "APPROVED";
+    const noteStr = decisionNote ? ` Note: ${decisionNote}` : "";
+    return notifyAffectedUsers({
+      actorUserId,
+      recipientUserIds: [recipientUserId],
+      type: isApproved ? "ROOM_RESERVATION_APPROVED" : "ROOM_RESERVATION_REJECTED",
+      title: isApproved ? "Room Reservation Approved" : "Room Reservation Rejected",
+      message: `Your room reservation request for ${roomCode} on ${date} (${formatSlotRange(firstSlot, lastSlot)}) was ${status.toLowerCase()}.${noteStr}`,
+      relatedEntity: reservationId ? { entityType: "RoomReservation", entityId: reservationId } : undefined,
+    });
+  } catch (error) {
+    console.error("Failed to notify requester of room reservation decision:", error);
+    return [];
+  }
+};
+
+const notifyOnRoomReservationCancelled = async ({
+  actorUserId,
+  requesterUserId,
+  cancelledByStaff,
+  reservationId,
+  roomCode,
+  date,
+  firstSlot,
+  lastSlot,
+  reason,
+  requesterName,
+}) => {
+  try {
+    const reasonStr = reason ? ` Reason: ${reason}` : "";
+    if (cancelledByStaff) {
+      return notifyAffectedUsers({
+        actorUserId,
+        recipientUserIds: [requesterUserId],
+        type: "ROOM_RESERVATION_CANCELLED",
+        title: "Room Reservation Cancelled",
+        message: `Your approved reservation for ${roomCode} on ${date} (${formatSlotRange(firstSlot, lastSlot)}) was cancelled by staff.${reasonStr}`,
+        relatedEntity: reservationId ? { entityType: "RoomReservation", entityId: reservationId } : undefined,
+      });
+    }
+    const staff = await User.find({
+      role: { $in: ["COORDINATOR", "ADMINISTRATOR"] },
+      accountStatus: "ACTIVE",
+    })
+      .select("_id")
+      .lean();
+    const requesterLabel = requesterName || "A user";
+    return notifyAffectedUsers({
+      actorUserId,
+      recipientUserIds: staff.map((user) => user._id),
+      type: "ROOM_RESERVATION_CANCELLED",
+      title: "Approved Room Reservation Cancelled",
+      message: `${requesterLabel} cancelled their approved reservation for ${roomCode} on ${date} (${formatSlotRange(firstSlot, lastSlot)}).${reasonStr}`,
+      relatedEntity: reservationId ? { entityType: "RoomReservation", entityId: reservationId } : undefined,
+    });
+  } catch (error) {
+    console.error("Failed to notify on room reservation cancellation:", error);
+    return [];
+  }
+};
+
 module.exports = {
   getMyNotifications,
   markNotificationAsRead,
@@ -884,4 +991,7 @@ module.exports = {
   notifyStudentOnRefund,
   notifyStudentOnGraduationPlanDecision,
   notifyStudentOnExitExamDecision,
+  notifyStaffOnRoomReservationSubmitted,
+  notifyUserOnRoomReservationDecision,
+  notifyOnRoomReservationCancelled,
 };

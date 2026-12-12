@@ -18,6 +18,9 @@ const studentEventRoutes = require("./studentEventRoutes");
 const cvDraftRoutes = require("./cvDraftRoutes");
 
 const apiRoutes = [
+  ["/api/rooms", require("./roomRoutes")],
+  ["/api/room-reservations", require("./roomReservationRoutes")],
+  ["/api/room-closures", require("./roomClosureRoutes")],
   ["/api/planner", require("./plannerRoutes")],
   ["/api/schedule-activities", scheduleActivityRoutes],
   ["/api/cv-drafts", cvDraftRoutes],

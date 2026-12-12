@@ -13,6 +13,7 @@ const { notifyAffectedUsers } = require("./notificationService");
 const { semesterForMajor } = require("./curriculumService");
 const { isAllowedSlotTimePair } = require("../constants/slotTimes");
 const { isLectureRoom, isTeachingRoom } = require("../constants/roomRules");
+const { assertNoApprovedReservationConflictsForOffering } = require("./roomService");
 
 const announceAssignedOfferingChange = async (offering, course) => {
   try {
@@ -1097,6 +1098,17 @@ const getCourseOrFail = async (courseId) => {
   return course;
 };
 
+const assertNoRoomReservationConflicts = async ({ academicTermId, groups, session }) => {
+  try {
+    await assertNoApprovedReservationConflictsForOffering({ academicTermId, items: groups, session });
+  } catch (error) {
+    if (error?.statusCode) {
+      throw new OfferingError(error.message, error.statusCode);
+    }
+    throw error;
+  }
+};
+
 const createCourseOffering = async (payload) => {
   const [course, academicTerm] = await Promise.all([
     Course.findById(payload.course),
@@ -1141,29 +1153,60 @@ const createCourseOffering = async (payload) => {
     groups,
   });
 
-  let offering;
-
-  try {
-    offering = await CourseOffering.create({
-      course: course._id,
-      academicTerm: academicTerm._id,
-      instructors,
-      eligibleGroups,
-      publicationStatus,
-      groups,
-    });
-  } catch (error) {
-    if (isDuplicateKey(error)) {
-      throw new OfferingError(
-        "This course already has an offering in the selected academic term.",
-        409
-      );
+  const persistOffering = async (session = null) => {
+    if (publicationStatus === "PUBLISHED") {
+      await assertNoRoomReservationConflicts({
+        academicTermId: academicTerm._id,
+        groups,
+        session,
+      });
     }
-    throw error;
-  }
 
-  offering.conflictFlags = await detectConflicts(offering);
-  await offering.save();
+    let created;
+    try {
+      if (session) {
+        [created] = await CourseOffering.create(
+          [
+            {
+              course: course._id,
+              academicTerm: academicTerm._id,
+              instructors,
+              eligibleGroups,
+              publicationStatus,
+              groups,
+            },
+          ],
+          { session }
+        );
+      } else {
+        created = await CourseOffering.create({
+          course: course._id,
+          academicTerm: academicTerm._id,
+          instructors,
+          eligibleGroups,
+          publicationStatus,
+          groups,
+        });
+      }
+    } catch (error) {
+      if (isDuplicateKey(error)) {
+        throw new OfferingError(
+          "This course already has an offering in the selected academic term.",
+          409
+        );
+      }
+      throw error;
+    }
+
+    created.conflictFlags = await detectConflicts(created, session);
+    await created.save(session ? { session } : undefined);
+    return created;
+  };
+
+  const offering =
+    publicationStatus === "PUBLISHED"
+      ? await runOfferingTransaction((session) => persistOffering(session))
+      : await persistOffering(null);
 
   return mapOffering(offering, course);
 };
@@ -1286,6 +1329,13 @@ const updateCourseOffering = async (offeringId, payload) => {
         offering, course, previousGroups: previous.groups, groups, session,
       });
     }
+    if (publicationStatus === "PUBLISHED") {
+      await assertNoRoomReservationConflicts({
+        academicTermId: offering.academicTerm,
+        groups,
+        session,
+      });
+    }
 
     offering.publicationStatus = publicationStatus;
     offering.instructors = instructors;
@@ -1361,6 +1411,13 @@ const upsertCourseOfferingGroup = async (offeringId, group) => {
     await assertAssignedTimetablesStayValid({
       offering, course, previousGroups: existingGroups, groups, session,
     });
+    if (offering.publicationStatus === "PUBLISHED") {
+      await assertNoRoomReservationConflicts({
+        academicTermId: offering.academicTerm,
+        groups,
+        session,
+      });
+    }
 
     offering.groups = groups;
     offering.conflictFlags = await detectConflicts(offering, session);
