@@ -333,7 +333,9 @@ export default function AcademicHistoryPage() {
           </section>
 
           {/* Extra feature: GPA what-if simulator, next to the courses it plans for. */}
-          <GpaWhatIfPanel studentId={isStudent ? undefined : studentId} hidden={usesStudentLayout && historyView !== "current"} />
+          {import.meta.env.VITE_HIDE_GPA_WHAT_IF !== "true" && (
+            <GpaWhatIfPanel studentId={isStudent ? undefined : studentId} hidden={usesStudentLayout && historyView !== "current"} />
+          )}
 
           <section className="admin-panel" aria-labelledby="remaining-heading" hidden={usesStudentLayout && historyView !== "remaining"}>
             <SectionHeader

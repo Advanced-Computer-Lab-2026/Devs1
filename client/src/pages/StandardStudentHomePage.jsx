@@ -102,7 +102,9 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
             ) : schedule && <p className="student-home-message">No registered courses for this schedule.</p>}
           </section>
           <footer className="standard-student-schedule-summary">
-            <Link to="/my/gpa-what-if">GPA what-if <span aria-hidden="true">→</span></Link>
+            {import.meta.env.VITE_HIDE_GPA_WHAT_IF !== "true" && (
+              <Link to="/my/gpa-what-if">GPA what-if <span aria-hidden="true">→</span></Link>
+            )}
             <Link to="/my/schedule">View schedule <span aria-hidden="true">→</span></Link>
           </footer>
           </div>

@@ -119,7 +119,9 @@ function App() {
           <Route path=":planId" element={<AdvisorGraduationPlanModal />} />
         </Route>
         <Route path="/my/academic-history" element={<RoleRoute roles={["STUDENT"]}><AcademicHistoryPage /></RoleRoute>} />
-        <Route path="/my/gpa-what-if" element={<RoleRoute roles={["STUDENT"]}><GpaWhatIfPage /></RoleRoute>} />
+        {import.meta.env.VITE_HIDE_GPA_WHAT_IF !== "true" && (
+          <Route path="/my/gpa-what-if" element={<RoleRoute roles={["STUDENT"]}><GpaWhatIfPage /></RoleRoute>} />
+        )}
         <Route path="/my/wallet" element={<RoleRoute roles={["STUDENT"]}><WalletPage /></RoleRoute>} />
         <Route path="/my/payment-history" element={<RoleRoute roles={["STUDENT"]}><PaymentHistoryPage /></RoleRoute>} />
         <Route path="/my/graduation-plans-and-exit-exams" element={<RoleRoute roles={["STUDENT"]}><GraduationPlansPage /></RoleRoute>} />
