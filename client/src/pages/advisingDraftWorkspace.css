@@ -144,14 +144,18 @@
 .advising-course-slots-dialog-body { min-height: 0; padding: 18px 24px; overflow-y: auto; }
 .advising-course-slots-dialog-body .group-table { display: table; width: 100%; min-width: 0; table-layout: fixed; overflow: visible; }
 .advising-course-slots-dialog-body .group-table :is(th, td) { padding: 7px 5px; font-size: .72rem; overflow-wrap: anywhere; }
-.advising-schedule-suggestion-dialog { width: min(700px, calc(100vw - 32px)); max-width: none; max-height: min(88dvh, 850px); padding: 0; overflow: hidden; border: 1px solid #d5dddf; border-radius: 14px; background: var(--surface, #fff); color: var(--ink); box-shadow: 0 24px 70px rgba(16, 47, 61, .24); }
+.advising-schedule-suggestion-dialog { width: min(1200px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; overflow: hidden; border: 1px solid #d5dddf; border-radius: 14px; background: var(--surface, #fff); color: var(--ink); box-shadow: 0 24px 70px rgba(16, 47, 61, .24); }
 .advising-schedule-suggestion-dialog::backdrop { background: rgba(16, 39, 47, .48); }
-.advising-schedule-suggestion-content { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: min(88dvh, 850px); }
+.advising-schedule-suggestion-content { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100dvh - 32px); }
 .advising-schedule-suggestion-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px 24px 14px; border-bottom: 1px solid var(--line); }
 .advising-schedule-suggestion-header .kicker { margin: 0 0 4px; color: var(--ui-accent, #087c98); font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .advising-schedule-suggestion-header h2 { margin: 0; color: var(--ink); font-size: 1.25rem; }
 .advising-schedule-suggestion-header p:last-child { margin: 4px 0 0; color: var(--muted); font-size: .82rem; }
 .advising-schedule-suggestion-body { min-height: 0; padding: 18px 24px; overflow-y: auto; }
+.advising-suggestion-timetable { margin-top: 12px; }
+.advising-suggestion-timetable .student-home-timetable td { height: 72px; padding: 4px; }
+.advising-suggestion-timetable .student-home-cell-cards { min-height: 0; }
+.advising-suggestion-timetable .student-home-class { min-height: 0; padding: 6px 8px; }
 .advising-suggestion-course-list, .advising-suggestion-excluded ul { display: grid; gap: 9px; margin: 12px 0 0; padding: 0; list-style: none; }
 .advising-suggestion-course-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; }
 .advising-suggestion-course-list li > strong { color: var(--ink); }
