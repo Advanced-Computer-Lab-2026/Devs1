@@ -333,7 +333,7 @@ export default function AcademicHistoryPage() {
           </section>
 
           {/* Extra feature: GPA what-if simulator, next to the courses it plans for. */}
-          {import.meta.env.VITE_HIDE_GPA_WHAT_IF !== "true" && (
+          {import.meta.env.VITE_HIDE_GPA_WHAT_IF === "false" && (
             <GpaWhatIfPanel studentId={isStudent ? undefined : studentId} hidden={usesStudentLayout && historyView !== "current"} />
           )}
 
