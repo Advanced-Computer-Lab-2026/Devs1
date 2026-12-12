@@ -9,6 +9,7 @@ import { useAuth } from "../context/useAuth";
 import AdvisingDirectoryLayout from "./AdvisingDirectoryLayout";
 import DashboardMenu from "./DashboardMenu";
 import TranscriptByYear from "./TranscriptByYear";
+import GpaWhatIfPanel from "./GpaWhatIfPanel";
 import "./academicHistory.css";
 import {
   ATTEMPT_LABELS,
@@ -330,6 +331,9 @@ export default function AcademicHistoryPage() {
               </div>
             )}
           </section>
+
+          {/* Extra feature: GPA what-if simulator, next to the courses it plans for. */}
+          <GpaWhatIfPanel studentId={isStudent ? undefined : studentId} hidden={usesStudentLayout && historyView !== "current"} />
 
           <section className="admin-panel" aria-labelledby="remaining-heading" hidden={usesStudentLayout && historyView !== "remaining"}>
             <SectionHeader

@@ -1,5 +1,5 @@
 export const ADMINISTRATOR_NAVIGATION_GROUPS = [
-  ["Academic", [["Academic Terms", "/admin/terms"], ["Course Catalogue", "/courses"], ["Course Offerings", "/admin/course-offerings"]]],
+  ["Academic", [["Academic Terms", "/admin/terms"], ["Course Catalogue", "/courses"], ["Course Offerings", "/admin/course-offerings"], ["Demand Oracle", "/admin/demand-oracle"]]],
   ["Bachelor", [["Bachelor Catalogue", "/admin/bachelor-projects"], ["Bachelor Offerings", "/admin/bachelor-offerings"]]],
   ["Students", [["Student Directory", "/admin/students"], ["Financial Records", "/financial-records"]]],
 ];

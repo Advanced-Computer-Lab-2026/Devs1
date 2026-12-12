@@ -1,0 +1,32 @@
+.planner-skeleton-cards { display: grid; gap: 12px; padding: 2px 0; }
+.planner-skeleton-card { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px; border: 1px solid var(--ui-line, #d5e1e1); border-radius: 14px; background: var(--ui-panel, #fff); }
+.planner-skeleton-card > div { display: grid; flex: 1; gap: 8px; min-width: 0; }
+.planner-skeleton-circle { flex: none; width: 22px; height: 22px; border-radius: 50%; }
+.planner-skeleton-cards-sessions .planner-skeleton-card { min-height: 90px; }
+.planner-skeleton-details { display: grid; gap: 14px; padding-top: 18px; }
+.planner-skeleton-title { height: 24px; }
+.planner-skeleton-details > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 8px; }
+.planner-skeleton-details > div > div { display: grid; gap: 10px; }
+.planner-skeleton-timer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 18px; min-height: 280px; padding: 24px; border-radius: 24px; background: var(--ui-panel, #fff); }
+.planner-skeleton-timer > div { display: grid; gap: 24px; }
+.planner-skeleton-digits { height: 48px; }
+.planner-skeleton-dial { width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.planner-skeleton-categories { display: grid; gap: 12px; padding: 4px 0; }
+.planner-skeleton-categories > div { display: flex; align-items: center; gap: 10px; }
+.planner-skeleton-checkbox { flex: none; width: 16px; height: 16px; }
+.planner-calendar-scroll { position: relative; }
+.planner-calendar-initial-loading > .fc { visibility: hidden; }
+.planner-calendar-skeleton { position: absolute; inset: 0; z-index: 1; overflow: hidden; padding: 12px; background: var(--ui-panel, #fff); pointer-events: none; }
+.planner-calendar-skeleton :is(.content-skeleton, .skeleton-content, .planner-skeleton-calendar) { height: 100%; }
+.planner-skeleton-calendar { display: flex; flex-direction: column; min-height: 0; }
+.planner-skeleton-calendar-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; gap: 1px; padding: 14px 0 18px; border-bottom: 1px solid var(--ui-line, #d5e1e1); }
+.planner-skeleton-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: 1; min-height: 0; background: repeating-linear-gradient(to bottom, transparent 0, transparent 43px, var(--ui-line, #d5e1e1) 44px, transparent 45px); }
+.planner-skeleton-calendar-grid > div { min-width: 0; padding: 0 4px; border-right: 1px solid var(--ui-line, #d5e1e1); }
+.planner-skeleton-calendar-grid > div:first-child { border-left: 1px solid var(--ui-line, #d5e1e1); }
+.planner-skeleton-calendar-event { display: block; width: 100%; height: 70px; border-radius: 6px; }
+.planner-skeleton-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); flex: 1; min-height: 0; }
+.planner-skeleton-month-grid > div { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 10px 6px; border-right: 1px solid var(--ui-line, #d5e1e1); border-bottom: 1px solid var(--ui-line, #d5e1e1); overflow: hidden; }
+@media (max-width: 480px) {
+  .planner-skeleton-timer { min-height: 220px; padding: 18px; gap: 12px; }
+  .planner-skeleton-details > div { gap: 14px; }
+}

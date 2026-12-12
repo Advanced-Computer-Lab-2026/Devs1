@@ -140,6 +140,7 @@ export default function StandardStudentHomePage({ user, onLogout, loggingOut }) 
               onEventsChanged={loadUpcomingEvents}
             />
             <footer className="standard-student-schedule-summary">
+              <Link to="/my/gpa-what-if">GPA what-if <span aria-hidden="true">→</span></Link>
               <Link to="/my/schedule">View full schedule <span aria-hidden="true">→</span></Link>
             </footer>
           </div>
