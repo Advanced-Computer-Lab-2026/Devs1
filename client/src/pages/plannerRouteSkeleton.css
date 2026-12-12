@@ -1,0 +1,42 @@
+.planner-route-skeleton { box-sizing: border-box; height: 100dvh; padding: 14px; border-radius: 30px; background: var(--ui-bg, #edf1f0); color: var(--ui-text, #102b2e); font: 400 14px/1.5 "DM Sans", system-ui, sans-serif; overflow: auto; }
+.planner-route-skeleton * { box-sizing: border-box; }
+.planner-route-panel { position: relative; min-width: 0; min-height: 0; padding: 18px; border-radius: 24px; background: var(--ui-panel, #fff); overflow: hidden; }
+.planner-route-panel h2 { margin: 0 0 18px; font-size: 1.1rem; line-height: 32px; letter-spacing: -.02em; }
+.planner-route-plan-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(310px, 27vw, 390px); gap: 14px; height: 100%; min-height: 0; }
+.planner-route-calendar { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.planner-route-plan-header { display: flex; align-items: stretch; }
+.planner-route-plan-header > .advisor-navigation-row { flex: none; width: auto; }
+.planner-route-plan-header .advisor-navigation-fill { display: none; }
+.planner-route-plan-header > div:last-child:not(.advisor-navigation-row) { display: flex; flex: 1; align-items: center; justify-content: center; min-width: 0; padding: 0 14px 8px; border-radius: 24px 24px 0 0; background: var(--ui-panel, #fff); }
+.planner-route-calendar-body { flex: 1; min-height: 0; padding: 18px; border-radius: 24px 0 24px 24px; background: var(--ui-panel, #fff); overflow: hidden; }
+.planner-route-calendar-body :is(.content-skeleton, .skeleton-content, .planner-skeleton-calendar) { height: 100%; }
+.planner-route-task-tabs { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 28px; padding: 10px; border: 1px solid var(--ui-line, #d5e1e1); border-radius: 999px; }
+.planner-route-focus-grid { display: grid; grid-template-columns: clamp(336px, 26.4vw, 420px) minmax(0, 1fr) clamp(336px, 26.4vw, 420px); gap: 14px; height: 100%; min-height: 0; }
+.planner-route-sessions { grid-column: 1; grid-row: 1; padding-top: 76px; }
+.planner-route-focus-navigation { position: absolute; top: 0; left: 0; width: max-content; max-width: 100%; background: var(--ui-bg, #edf1f0); border-bottom-right-radius: 24px; }
+.planner-route-focus-navigation .advisor-navigation-row { width: max-content; }
+.planner-route-focus-navigation .advisor-navigation-fill { display: none; }
+.planner-route-focus-main { display: grid; grid-column: 2; grid-row: 1; grid-template-rows: minmax(min-content, .8fr) minmax(300px, 1fr); gap: 14px; min-width: 0; min-height: 0; }
+.planner-route-focus-main > .planner-route-panel { padding: 24px; }
+.planner-route-focus-main > .planner-route-panel h2 { margin-bottom: 0; font-size: .75rem; color: var(--ui-muted, #526b6e); }
+.planner-route-focus-tasks { grid-column: 3; grid-row: 1; }
+@media (max-width: 1249px) {
+  .planner-route-focus-grid { grid-template-columns: 336px minmax(0, 1fr); height: auto; }
+  .planner-route-sessions { grid-row: 1 / 3; }
+  .planner-route-focus-tasks { grid-column: 2; grid-row: 2; min-height: 400px; }
+}
+@media (max-width: 1050px) { .planner-route-plan-grid { grid-template-columns: minmax(0, 1fr) 310px; } }
+@media (max-width: 900px) {
+  .planner-route-focus-grid { grid-template-columns: minmax(0, 1fr); }
+  .planner-route-sessions { grid-row: 1; max-height: 400px; }
+  .planner-route-focus-main { grid-column: 1; grid-row: 2; grid-template-rows: auto auto; }
+  .planner-route-focus-tasks { grid-column: 1; grid-row: 3; }
+}
+@media (max-width: 850px) {
+  .planner-route-plan { height: auto; min-height: 100dvh; }
+  .planner-route-plan-grid { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .planner-route-calendar { height: 780px; max-height: 95dvh; min-height: 560px; }
+  .planner-route-plan-grid > aside { min-height: 450px; }
+}
+@media (max-width: 600px) { .planner-route-plan-header { flex-wrap: wrap; } .planner-route-plan-header > div:last-child:not(.advisor-navigation-row) { flex-basis: 100%; min-height: 72px; } }
+@media (max-width: 480px) { .planner-route-skeleton { padding: 10px; } .planner-route-calendar-body { padding: 14px 10px; } }

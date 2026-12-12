@@ -90,13 +90,16 @@ function ScheduleWorkspace({ title, eyebrow, backLabel, onBack, actions, tags, d
   );
 }
 
-function CourseSummary({ courses, registeredCreditHours, onCourseClick, loading }) {
+function CourseSummary({ courses, registeredCreditHours, onCourseClick, loading, headerExtra }) {
   if (!loading && !courses?.length) return null;
   return (
     <section className="standard-student-courses schedule-registered-courses" aria-labelledby="schedule-courses-heading">
       <div className="panel-header">
         <h2 id="schedule-courses-heading">Registered courses</h2>
-        <span className="section-meta">{loading ? <SkeletonLine width="130px" /> : <>{courses.length} course{courses.length === 1 ? "" : "s"} · {registeredCreditHours} credit hours</>}</span>
+        <div className="schedule-courses-header-meta">
+          <span className="section-meta">{loading ? <SkeletonLine width="130px" /> : <>{courses.length} course{courses.length === 1 ? "" : "s"} · {registeredCreditHours} credit hours</>}</span>
+          {headerExtra}
+        </div>
       </div>
       <ul className="standard-student-course-list">
         {loading ? Array.from({ length: 6 }, (_, index) => (
@@ -410,6 +413,9 @@ function ScheduleView() {
   const studentLabel = schedule.studentGucId
     ? `${schedule.studentName} (${schedule.studentGucId})`
     : schedule.studentName;
+  const courseDetails = Object.fromEntries(
+    (schedule.courses || []).map((course) => [course.courseId, course])
+  );
 
   return (
     <ScheduleWorkspace
@@ -501,9 +507,24 @@ function ScheduleView() {
           {(!schedule.weeklyActivities || schedule.weeklyActivities.length === 0) && (
             <p className="student-home-message" role="status">{schedule.message || "No classes scheduled for this academic term."}</p>
           )}
-          <StudentWeeklyTimetable activities={schedule.weeklyActivities || []} daysOff={schedule.daysOff || []}
-            onActivityClick={handleActivityClick} showEndTimes scrollClassName="directory-scrollbar" />
-          <CourseSummary courses={schedule.courses || []} registeredCreditHours={schedule.registeredCreditHours} onCourseClick={handleCourseClick} />
+          <StudentWeeklyTimetable
+            activities={schedule.weeklyActivities || []}
+            daysOff={schedule.daysOff || []}
+            courseDetails={courseDetails}
+            onActivityClick={handleActivityClick}
+            showEndTimes
+            scrollClassName="directory-scrollbar"
+          />
+          <CourseSummary
+            courses={schedule.courses || []}
+            registeredCreditHours={schedule.registeredCreditHours}
+            onCourseClick={handleCourseClick}
+            headerExtra={isStudent && studentType === "NORMAL" ? (
+              <Link className="schedule-gpa-what-if-link no-print" to="/my/gpa-what-if">
+                GPA what-if <span aria-hidden="true">→</span>
+              </Link>
+            ) : null}
+          />
         </section>
       </div>
     </ScheduleWorkspace>

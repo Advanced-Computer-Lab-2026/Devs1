@@ -10,6 +10,10 @@ import { getApiErrorMessage } from "../api/authApi";
 import { operationToast } from "../utils/operationToast";
 import { formatTime } from "../utils/timeFormat";
 import {
+  PREDEFINED_SCHEDULING_SLOTS,
+  findPredefinedSlot,
+} from "../utils/schedulingSlots";
+import {
   getSchedulingPreferences,
   submitSchedulingPreferences,
 } from "../api/advisingApi";
@@ -27,8 +31,8 @@ const PREFERENCE_TYPE_OPTIONS = [
   { value: "PREFERRED_DAY", label: "Preferred day" },
   { value: "AVOIDED_DAY", label: "Day to avoid" },
   { value: "DESIRED_DAY_OFF", label: "Desired day off" },
-  { value: "PREFERRED_TIME_RANGE", label: "Preferred time range" },
-  { value: "AVOIDED_TIME_RANGE", label: "Time range to avoid" },
+  { value: "PREFERRED_TIME_RANGE", label: "Preferred slot" },
+  { value: "AVOIDED_TIME_RANGE", label: "Slot to avoid" },
   { value: "PREFERRED_GROUP", label: "Preferred group" },
 ];
 
@@ -42,39 +46,15 @@ const DAYS_OF_WEEK = [
   { value: "SATURDAY", label: "Saturday" },
 ];
 
-const TIME_SLOT_PRESETS = [
-  { label: "Slot 1 (8:30 AM – 10:00 AM)", start: "08:30", end: "10:00" },
-  { label: "Slot 2 (10:15 AM – 11:45 AM)", start: "10:15", end: "11:45" },
-  { label: "Slot 3 (12:00 PM – 1:30 PM)", start: "12:00", end: "13:30" },
-  { label: "Slot 4 (1:45 PM – 3:15 PM)", start: "13:45", end: "15:15" },
-  { label: "Slot 5 (3:30 PM – 5:00 PM)", start: "15:30", end: "17:00" },
-  { label: "Morning (8:30 AM – 12:00 PM)", start: "08:30", end: "12:00" },
-  { label: "Afternoon (12:00 PM – 5:00 PM)", start: "12:00", end: "17:00" },
-];
-
-const WHOLE_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-const WHOLE_TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
-  const totalMinutes = index * 15;
-  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
-  const minutes = String(totalMinutes % 60).padStart(2, "0");
-  const value = `${hours}:${minutes}`;
-  return { value, label: formatTime(value) };
-});
-
-const getWholeTimeOptions = (currentValue) => {
-  if (!WHOLE_TIME_PATTERN.test(currentValue || "")) return WHOLE_TIME_OPTIONS;
-  if (WHOLE_TIME_OPTIONS.some((option) => option.value === currentValue)) return WHOLE_TIME_OPTIONS;
-  return [...WHOLE_TIME_OPTIONS, { value: currentValue, label: formatTime(currentValue) }]
-    .sort((left, right) => left.value.localeCompare(right.value));
-};
-
 const getInitialValueForType = (type) => {
   if (type === "PREFERRED_DAY" || type === "AVOIDED_DAY" || type === "DESIRED_DAY_OFF") {
     return "SUNDAY";
   }
   if (type === "PREFERRED_TIME_RANGE" || type === "AVOIDED_TIME_RANGE") {
-    return { start: "08:30", end: "13:30" };
+    return {
+      start: PREDEFINED_SCHEDULING_SLOTS[0].start,
+      end: PREDEFINED_SCHEDULING_SLOTS[0].end,
+    };
   }
   if (type === "PREFERRED_GROUP") {
     return { courseCode: "", componentType: "LECTURE", groupNumber: 1 };
@@ -244,8 +224,8 @@ export default function SchedulingPreferencesPage() {
         return;
       }
       if (["PREFERRED_TIME_RANGE", "AVOIDED_TIME_RANGE"].includes(pref.type) &&
-        (!pref.value?.start || !pref.value?.end || pref.value.start >= pref.value.end)) {
-        reportSubmissionError(`Choose a time range with an end after the start for preference #${i + 1}.`);
+        !findPredefinedSlot(pref.value)) {
+        reportSubmissionError(`Please select one of the predefined slots for preference #${i + 1}.`);
         return;
       }
       if (typeof pref.value === "object" && pref.type === "PREFERRED_GROUP") {
@@ -311,88 +291,41 @@ export default function SchedulingPreferencesPage() {
     }
 
     if (isTimeRangeType) {
-      const start = typeof pref.value === "object" ? pref.value.start || "08:30" : "08:30";
-      const end = typeof pref.value === "object" ? pref.value.end || "13:30" : "13:30";
+      const matchedSlot = findPredefinedSlot(pref.value);
       const timeKind = pref.type === "PREFERRED_TIME_RANGE" ? "preferred" : "avoided";
-      const startOptions = getWholeTimeOptions(start);
-      const endOptions = getWholeTimeOptions(end);
-      const matchedPreset =
-        TIME_SLOT_PRESETS.find((preset) => preset.start === start && preset.end === end)?.label || "";
+      const legacyLabel =
+        !matchedSlot && pref.value?.start && pref.value?.end
+          ? `${formatTime(pref.value.start)} – ${formatTime(pref.value.end)} (select a predefined slot)`
+          : "Select a slot...";
 
       return (
-        <div className="time-range-fields">
-          <div className="time-input-wrap">
-            <label htmlFor={`pref-val-start-${index}`} className="time-sub-label">From</label>
-            <select
-              id={`pref-val-start-${index}`}
-              className="pref-input time-whole-select"
-              aria-label={`Preference ${index + 1} ${timeKind} start time`}
-              value={start}
-              onChange={(e) =>
-                handleValueChange(index, {
-                  ...(typeof pref.value === "object" ? pref.value : {}),
-                  start: e.target.value,
-                  end,
-                })
-              }
-              disabled={!canEdit}
-            >
-              {startOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="time-input-wrap">
-            <label htmlFor={`pref-val-end-${index}`} className="time-sub-label">To</label>
-            <select
-              id={`pref-val-end-${index}`}
-              className="pref-input time-whole-select"
-              aria-label={`Preference ${index + 1} ${timeKind} end time`}
-              value={end}
-              onChange={(e) =>
-                handleValueChange(index, {
-                  ...(typeof pref.value === "object" ? pref.value : {}),
-                  start,
-                  end: e.target.value,
-                })
-              }
-              disabled={!canEdit}
-            >
-              {endOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <select
-            className="pref-input time-presets-select"
-            value={matchedPreset}
-            onChange={(e) => {
-              const preset = TIME_SLOT_PRESETS.find((p) => p.label === e.target.value);
-              if (preset) {
-                handleValueChange(index, {
-                  ...(typeof pref.value === "object" && pref.value.day ? { day: pref.value.day } : {}),
-                  start: preset.start,
-                  end: preset.end,
-                });
-              }
-            }}
-            disabled={!canEdit}
-            aria-label={`Preference ${index + 1} preset time slots`}
-          >
+        <select
+          id={`pref-val-${index}`}
+          className="pref-input time-slot-select"
+          aria-label={`Preference ${index + 1} ${timeKind} slot`}
+          value={matchedSlot ? matchedSlot.key : ""}
+          onChange={(e) => {
+            const slot = PREDEFINED_SCHEDULING_SLOTS.find((item) => item.key === e.target.value);
+            if (!slot) return;
+            handleValueChange(index, {
+              ...(typeof pref.value === "object" && pref.value?.day ? { day: pref.value.day } : {}),
+              start: slot.start,
+              end: slot.end,
+            });
+          }}
+          disabled={!canEdit}
+        >
+          {!matchedSlot && (
             <option value="" disabled>
-              Select preset slot...
+              {legacyLabel}
             </option>
-            {TIME_SLOT_PRESETS.map((slot) => (
-              <option key={slot.label} value={slot.label}>
-                {slot.label}
-              </option>
-            ))}
-          </select>
-        </div>
+          )}
+          {PREDEFINED_SCHEDULING_SLOTS.map((slot) => (
+            <option key={slot.key} value={slot.key}>
+              {slot.label}
+            </option>
+          ))}
+        </select>
       );
     }
 
@@ -611,7 +544,7 @@ export default function SchedulingPreferencesPage() {
               {preferences.length === 0 ? (
                 <div className="empty-prefs-box">
                   <p className="admin-hint">
-                    No scheduling preferences added yet. Click <strong>“+ Add preference”</strong> to add preferred days, times, or groups.
+                    No scheduling preferences added yet. Click <strong>“+ Add preference”</strong> to add preferred days, slots, or groups.
                   </p>
                 </div>
               ) : (
@@ -644,7 +577,7 @@ export default function SchedulingPreferencesPage() {
                         </div>
 
                         <div className="pref-field-group pref-value-field-group">
-                          {["PREFERRED_TIME_RANGE", "AVOIDED_TIME_RANGE", "PREFERRED_GROUP"].includes(pref.type) ? (
+                          {pref.type === "PREFERRED_GROUP" ? (
                             <span className="pref-field-label">Preference Details</span>
                           ) : (
                             <label htmlFor={`pref-val-${index}`} className="pref-field-label">

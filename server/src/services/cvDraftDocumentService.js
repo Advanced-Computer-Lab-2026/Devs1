@@ -45,7 +45,7 @@ const renderCvDraftDocument = (cv) => {
   const fullName = clean(cv.contact?.fullName) || clean(cv.title) || "Curriculum Vitae";
   paragraph(fullName, { bold: true, size: 36, color: 3, after: 90 });
   if (clean(cv.contact?.fullName) && clean(cv.title)) paragraph(cv.title, { size: 22, color: 1, after: 100 });
-  const contact = [cv.contact?.email, cv.contact?.phone, cv.contact?.location, cv.contact?.website, cv.contact?.linkedIn].map(clean).filter(Boolean);
+  const contact = [cv.contact?.email, cv.contact?.phone, cv.contact?.location, cv.contact?.website, cv.contact?.linkedIn, cv.contact?.github].map(clean).filter(Boolean);
   if (contact.length) paragraph(contact.join("  ·  "), { size: 18, color: 1, after: 180 });
   if (clean(cv.summary)) { heading("Profile"); paragraph(cv.summary, { after: 180 }); }
   entriesSection("Education", cv.education);

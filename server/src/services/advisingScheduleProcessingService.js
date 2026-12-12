@@ -322,6 +322,10 @@ const processAdvisingSchedule = async (viewer, studentId, input = {}) => {
     studentObjectId: student._id, scheduleId: processed._id, type: "ADVISEE_SCHEDULE_PROCESSED",
     title: "Advisee schedule processed", message: `The schedule for student ${student.studentId} was processed.` });
 
+  if (processed && student) {
+    await require("./calendarService").autoSyncStudentSchedule({ studentId: student._id, userId: student.user?._id || student.user });
+  }
+
   return { message: "The schedule has been processed and is now final.", schedule: scheduleSummary(processed) };
 };
 
@@ -380,6 +384,10 @@ const reopenAdvisingSchedule = async (viewer, studentId, input = {}) => {
   if (reopened && student) await notifyAssignedAdvisorOnScheduleChange({ actorUserId: viewer.id,
     studentObjectId: student._id, scheduleId: reopened._id, type: "ADVISEE_SCHEDULE_REOPENED",
     title: "Advisee schedule reopened", message: `The schedule for student ${student.studentId} was reopened.` });
+
+  if (reopened && student) {
+    await require("./calendarService").autoSyncStudentSchedule({ studentId: student._id, userId: student.user?._id || student.user });
+  }
 
   return { message: "The schedule has been reopened and returned to Draft.", schedule: scheduleSummary(reopened) };
 };

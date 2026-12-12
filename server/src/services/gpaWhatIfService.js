@@ -6,6 +6,8 @@
 const Student = require("../models/Student");
 const Course = require("../models/Course");
 const AcademicRecord = require("../models/AcademicRecord");
+const Schedule = require("../models/Schedule");
+const { getCurrentActiveAcademicTerm } = require("./academicTermService");
 const {
   GRADE_POINTS,
   PROBATION_THRESHOLD,
@@ -40,14 +42,68 @@ const toPlannedAttempt = (course, grade) => ({
   ...FUTURE_ATTEMPT,
 });
 
+const effectiveSemesterForMajor = (course, major) => {
+  const override = (course.majorSemesters || []).find((entry) => entry.major === major);
+  return override ? override.semester : course.recommendedSemester;
+};
+
+// When a student (commonly a normal student without academic-history records)
+// has no graded AcademicRecord attempts, fall back to their stored profile GPA
+// and estimate prior credit hours from curriculum courses before their current semester.
+const resolvePriorBaseline = async (student, currentCourseIds) => {
+  if (typeof student.gpa !== "number" || Number.isNaN(student.gpa)) {
+    return { gpa: null, hours: 0, source: "RECORDS" };
+  }
+  const profileGpa = Math.round(student.gpa * 100) / 100;
+  if (!student.currentSemester || student.currentSemester <= 1) {
+    return { gpa: profileGpa, hours: 0, source: "PROFILE" };
+  }
+  const curriculum = await Course.find(
+    { majors: student.major },
+    "creditHours recommendedSemester majorSemesters"
+  ).lean();
+  let priorHours = 0;
+  for (const course of curriculum) {
+    if (currentCourseIds.has(String(course._id))) continue;
+    const sem = effectiveSemesterForMajor(course, student.major);
+    if (Number.isInteger(sem) && sem >= 1 && sem < student.currentSemester) {
+      priorHours += Number(course.creditHours || 0);
+    }
+  }
+  return {
+    gpa: profileGpa,
+    hours: priorHours,
+    source: priorHours > 0 ? "PROFILE_ESTIMATED" : "PROFILE",
+  };
+};
+
 // gradesByCourse maps courseId -> grade for the target courses being planned.
-const projectGpa = (baseAttempts, courses, gradesByCourse) =>
-  calculateGpa([
-    ...baseAttempts,
-    ...courses
-      .filter((course) => gradesByCourse.has(course.courseId))
-      .map((course) => toPlannedAttempt(course, gradesByCourse.get(course.courseId))),
-  ]);
+const projectGpa = (baseAttempts, priorBaseline, courses, gradesByCourse) => {
+  const planned = courses
+    .filter((course) => gradesByCourse.has(course.courseId))
+    .map((course) => toPlannedAttempt(course, gradesByCourse.get(course.courseId)));
+
+  if (priorBaseline === null) {
+    return calculateGpa([...baseAttempts, ...planned]);
+  }
+
+  if (planned.length === 0) {
+    return priorBaseline.gpa;
+  }
+
+  let weightedPoints = 0;
+  let hours = 0;
+  if (priorBaseline.gpa !== null && priorBaseline.hours > 0) {
+    weightedPoints += priorBaseline.gpa * priorBaseline.hours;
+    hours += priorBaseline.hours;
+  }
+  for (const attempt of planned) {
+    if (!Object.hasOwn(GRADE_POINTS, attempt.grade)) continue;
+    weightedPoints += GRADE_POINTS[attempt.grade] * attempt.creditHours;
+    hours += attempt.creditHours;
+  }
+  return hours === 0 ? null : Math.round((weightedPoints / hours) * 100) / 100;
+};
 
 // The worst grade that still leaves the projection in good standing.
 // "ANY" when even an F keeps good standing, null when even an A+ is not enough.
@@ -59,16 +115,23 @@ const worstGradeForGoodStanding = (evaluate) => {
   return null;
 };
 
-const worstGradeToStayGood = (baseAttempts, courses, plannedGrades, courseId) =>
-  worstGradeForGoodStanding((grade) => {
+// Per-course sensitivity only makes sense once every other target course has a
+// planned grade; otherwise unset courses would be silently dropped from the GPA.
+const hasAllOtherGrades = (courses, plannedGrades, courseId) =>
+  courses.every((course) => course.courseId === courseId || plannedGrades.has(course.courseId));
+
+const worstGradeToStayGood = (baseAttempts, priorBaseline, courses, plannedGrades, courseId) => {
+  if (!hasAllOtherGrades(courses, plannedGrades, courseId)) return "PENDING";
+  return worstGradeForGoodStanding((grade) => {
     const grades = new Map(plannedGrades);
     grades.set(courseId, grade);
-    return projectGpa(baseAttempts, courses, grades);
+    return projectGpa(baseAttempts, priorBaseline, courses, grades);
   });
+};
 
-const uniformWorstGrade = (baseAttempts, courses) =>
+const uniformWorstGrade = (baseAttempts, priorBaseline, courses) =>
   worstGradeForGoodStanding((grade) =>
-    projectGpa(baseAttempts, courses, new Map(courses.map((course) => [course.courseId, grade])))
+    projectGpa(baseAttempts, priorBaseline, courses, new Map(courses.map((course) => [course.courseId, grade])))
   );
 
 // Students use /me and always get their own record, advising or normal.
@@ -119,7 +182,9 @@ const simulateGpaWhatIf = async (viewer, studentId, { hypotheticals = [] } = {})
     if (!before || compareAttempts(before, attempt) < 0) latestAttempt.set(attempt.courseKey, attempt);
   }
 
-  // Target courses: every in-progress course, then any extra planned course.
+  // Target courses: in-progress academic records first; when none exist (for
+  // example normal students who only have a processed standard schedule), fall
+  // back to the student's processed schedule for the current active term.
   const courses = [];
   const seen = new Set();
   for (const record of records.filter((r) => r.status === "CURRENT")) {
@@ -134,6 +199,38 @@ const simulateGpaWhatIf = async (viewer, studentId, { hypotheticals = [] } = {})
       source: "CURRENT",
     });
   }
+
+  if (courses.length === 0) {
+    const currentTerm = await getCurrentActiveAcademicTerm();
+    if (currentTerm) {
+      const schedule = await Schedule.findOne({
+        student: student._id,
+        academicTerm: currentTerm._id,
+        status: "PROCESSED",
+      })
+        .populate("entries.course", "code name creditHours")
+        .lean();
+
+      const scheduleCourses = [];
+      for (const entry of schedule?.entries || []) {
+        if (!entry.course) continue;
+        const courseId = String(entry.course._id);
+        if (seen.has(courseId)) continue;
+        seen.add(courseId);
+        scheduleCourses.push({
+          courseId,
+          code: entry.course.code,
+          name: entry.course.name,
+          creditHours: Number(entry.creditHours ?? entry.course.creditHours ?? 0),
+          source: "CURRENT",
+        });
+      }
+      scheduleCourses.sort((a, b) => a.code.localeCompare(b.code));
+      courses.push(...scheduleCourses);
+    }
+  }
+
+  const currentCourseIds = new Set(seen);
 
   const extraIds = [...new Set(hypotheticals.map((item) => item.courseId))].filter((id) => !seen.has(id));
   if (extraIds.length) {
@@ -158,10 +255,12 @@ const simulateGpaWhatIf = async (viewer, studentId, { hypotheticals = [] } = {})
   }
 
   const plannedGrades = new Map(hypotheticals.map((item) => [item.courseId, item.grade]));
-  const currentGpa = calculateGpa(baseAttempts);
-  const projectedGpa = projectGpa(baseAttempts, courses, plannedGrades);
+  const recordsGpa = calculateGpa(baseAttempts);
+  const priorBaseline = recordsGpa === null ? await resolvePriorBaseline(student, currentCourseIds) : null;
+  const currentGpa = recordsGpa !== null ? recordsGpa : priorBaseline.gpa;
+  const projectedGpa = projectGpa(baseAttempts, priorBaseline, courses, plannedGrades);
   const currentStanding = standingForGpa(currentGpa);
-  const uniform = courses.length ? uniformWorstGrade(baseAttempts, courses) : null;
+  const uniform = courses.length ? uniformWorstGrade(baseAttempts, priorBaseline, courses) : null;
   const reachable = courses.length ? uniform !== null : currentStanding === GOOD;
 
   return {
@@ -173,10 +272,17 @@ const simulateGpaWhatIf = async (viewer, studentId, { hypotheticals = [] } = {})
     },
     threshold: PROBATION_THRESHOLD,
     gradeScale: GRADES_WORST_FIRST.slice().reverse(),
-    current: { gpa: currentGpa, academicStanding: currentStanding },
+    current: {
+      gpa: currentGpa,
+      academicStanding: currentStanding,
+      source: priorBaseline ? priorBaseline.source : "RECORDS",
+      priorCreditHours: priorBaseline && priorBaseline.hours > 0 ? priorBaseline.hours : null,
+    },
     projected: {
       gpa: projectedGpa,
       academicStanding: standingForGpa(projectedGpa),
+      plannedCourseCount: plannedGrades.size,
+      totalCourseCount: courses.length,
       delta:
         projectedGpa === null || currentGpa === null
           ? null
@@ -186,14 +292,22 @@ const simulateGpaWhatIf = async (viewer, studentId, { hypotheticals = [] } = {})
       ...course,
       previousGrade: latestAttempt.get(course.courseId)?.grade || null,
       hypotheticalGrade: plannedGrades.get(course.courseId) || null,
-      worstGradeToStayGood: worstGradeToStayGood(baseAttempts, courses, plannedGrades, course.courseId),
+      worstGradeToStayGood: worstGradeToStayGood(
+        baseAttempts,
+        priorBaseline,
+        courses,
+        plannedGrades,
+        course.courseId
+      ),
     })),
     escapePlan: {
       reachable,
       uniformWorstGrade: uniform,
       message: courses.length
         ? escapeMessage(currentStanding, reachable, uniform)
-        : "There are no current courses to plan. Add a course to simulate a retake.",
+        : student.studentType === "NORMAL"
+          ? "No processed current-term schedule or in-progress courses were found to simulate."
+          : "There are no current courses to plan. Add a course to simulate a retake.",
     },
     generatedAt: new Date().toISOString(),
   };

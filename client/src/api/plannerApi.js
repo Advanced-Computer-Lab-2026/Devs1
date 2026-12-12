@@ -1,6 +1,7 @@
 import api from "./axios";
 const base = "/api/planner";
-export const listPlannerTasks = (params, signal) => api.get(`${base}/tasks`, { params, signal });
+export const downloadPlannerPdf = (kind, data, signal) => api.post(`${base}/exports/${kind}/pdf`, data, { signal, responseType: "blob" });
+export const listPlannerTasks = (params, signal) => api.get(`${base}/tasks`, { params, signal, paramsSerializer: { indexes: null } });
 export const listPlannerCategories = signal => api.get(`${base}/categories`, { signal });
 export const getPlannerEvents = (params, signal) => api.get(`${base}/events`, { params, signal });
 export const getPlannerFocus = signal => api.get(`${base}/focus`, { signal });

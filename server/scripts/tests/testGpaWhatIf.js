@@ -14,6 +14,7 @@ const Advisor = require("../../src/models/Advisor");
 const Course = require("../../src/models/Course");
 const AcademicRecord = require("../../src/models/AcademicRecord");
 const AcademicTerm = require("../../src/models/AcademicTerm");
+const Schedule = require("../../src/models/Schedule");
 const { worstGradeForGoodStanding, GRADES_WORST_FIRST } = require("../../src/services/gpaWhatIfService");
 
 const app = express();
@@ -37,12 +38,14 @@ const tokenFor = (user) => jwt.sign({ id: String(user._id), role: user.role }, p
     const past = await term("2024/2025", "WINTER", "2024-10-01", "2025-01-30");
     const now = await term("2024/2025", "SPRING", "2025-02-01", "2025-06-30");
 
-    const course = (code, creditHours, majors = ["CS"]) => Course.create({
-      code, name: `Course ${code}`, courseType: "CORE", creditHours, lectureHours: creditHours, majors,
+    const course = (code, creditHours, majors = ["CS"], extra = {}) => Course.create({
+      code, name: `Course ${code}`, courseType: "CORE", creditHours, lectureHours: creditHours, majors, ...extra,
     });
-    const [c1, c2, c3, c4, c5, dmetOnly] = await Promise.all([
+    const [c1, c2, c3, c4, c5, dmetOnly, prior1, prior2] = await Promise.all([
       course("CSEN 101", 2), course("CSEN 102", 2), course("CSEN 103", 2),
       course("CSEN 104", 2), course("CSEN 105", 8), course("DMET 101", 2, ["DMET"]),
+      course("CSEN 001", 2, ["CS"], { recommendedSemester: 1 }),
+      course("CSEN 002", 2, ["CS"], { recommendedSemester: 2 }),
     ]);
 
     let n = 0;
@@ -53,17 +56,32 @@ const tokenFor = (user) => jwt.sign({ id: String(user._id), role: user.role }, p
         passwordHash: "x", role,
       });
     };
-    const student = async (type, records) => {
+    const student = async (type, records, extraProfile = {}) => {
       const account = await user("STUDENT");
       const profile = await Student.create({
         user: account._id, studentId: `61-${String(n).padStart(5, "0")}`, studentType: type,
-        major: "CS", gpa: 4, currentSemester: 3, academicStanding: "PROBATION",
+        major: "CS", gpa: 4, currentSemester: 3, academicStanding: "PROBATION", ...extraProfile,
       });
-      await AcademicRecord.create(records.map(([c, status, grade, academicTerm = past]) => ({
-        student: profile._id, course: c._id, academicTerm: academicTerm._id, status, grade, creditHours: c.creditHours,
-      })));
+      if (records.length) {
+        await AcademicRecord.create(records.map(([c, status, grade, academicTerm = past]) => ({
+          student: profile._id, course: c._id, academicTerm: academicTerm._id, status, grade, creditHours: c.creditHours,
+        })));
+      }
       return { account, profile, token: tokenFor(account) };
     };
+    const makeStandardSchedule = (profile, coursesForSchedule, status = "PROCESSED") => Schedule.create({
+      student: profile._id,
+      academicTerm: now._id,
+      scheduleType: "STANDARD",
+      status,
+      standardScheduleTemplate: new mongoose.Types.ObjectId(),
+      entries: coursesForSchedule.map((c) => ({
+        course: c._id,
+        courseOffering: new mongoose.Types.ObjectId(),
+        creditHours: c.creditHours,
+      })),
+      registeredCreditHours: coursesForSchedule.reduce((sum, c) => sum + c.creditHours, 0),
+    });
 
     // Probation student: F and C in the past (GPA 4.00), two courses in progress.
     const probation = await student("ADVISING", [
@@ -77,6 +95,14 @@ const tokenFor = (user) => jwt.sign({ id: String(user._id), role: user.role }, p
     // Exactly on the 3.70 line, nothing in progress.
     const boundary = await student("ADVISING", [[c1, "COMPLETED", "D+"]]);
     const normal = await student("NORMAL", [[c1, "COMPLETED", "B"], [c2, "CURRENT", undefined, now]]);
+    const normalScheduleWithHistory = await student("NORMAL", [[c1, "COMPLETED", "B"]], { gpa: 2, academicStanding: "GOOD_ACADEMIC_STANDING" });
+    await makeStandardSchedule(normalScheduleWithHistory.profile, [c2, c3]);
+    const normalNoRecordsSem3 = await student("NORMAL", [], { gpa: 3.8, currentSemester: 3, academicStanding: "PROBATION" });
+    await makeStandardSchedule(normalNoRecordsSem3.profile, [c2, c3]);
+    const normalNoRecordsSem1 = await student("NORMAL", [], { gpa: 1, currentSemester: 1, academicStanding: "GOOD_ACADEMIC_STANDING" });
+    await makeStandardSchedule(normalNoRecordsSem1.profile, [c2, c3]);
+    const normalDraftSchedule = await student("NORMAL", [], { gpa: 2, currentSemester: 3, academicStanding: "GOOD_ACADEMIC_STANDING" });
+    await makeStandardSchedule(normalDraftSchedule.profile, [c2, c3], "DRAFT");
 
     const advisorUser = await user("ADVISOR");
     await Advisor.create({ user: advisorUser._id, advisingSystemStatus: "ACTIVE" });
@@ -93,31 +119,52 @@ const tokenFor = (user) => jwt.sign({ id: String(user._id), role: user.role }, p
     const byCode = (body, code) => body.courses.find((item) => item.code === code);
 
     // 1. Projection and per-course worst grade (hand-computed).
+    // With only c3 set (c4 still unset), c3 waits for c4 ("PENDING"), while c4
+    // has every other course set so its exact threshold is computed.
     let res = await me(probation.token, { hypotheticals: [{ courseId: String(c3._id), grade: "A" }] });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.current.gpa, 4);
     assert.equal(res.body.current.academicStanding, "PROBATION");
     assert.equal(res.body.projected.gpa, 3); // (10 + 6 + 2) / 6
     assert.equal(res.body.projected.academicStanding, "GOOD_ACADEMIC_STANDING");
+    assert.equal(res.body.projected.plannedCourseCount, 1);
+    assert.equal(res.body.projected.totalCourseCount, 2);
     assert.equal(res.body.projected.delta, -1);
     assert.equal(res.body.courses.length, 2);
     assert.equal(byCode(res.body, "CSEN 103").source, "CURRENT");
     assert.equal(byCode(res.body, "CSEN 103").hypotheticalGrade, "A");
-    assert.equal(byCode(res.body, "CSEN 103").worstGradeToStayGood, "C"); // C=3.67, C-=3.77
+    assert.equal(byCode(res.body, "CSEN 103").worstGradeToStayGood, "PENDING");
     assert.equal(byCode(res.body, "CSEN 104").worstGradeToStayGood, "ANY"); // even F gives 3.50
     assert.equal(res.body.escapePlan.reachable, true);
     assert.equal(res.body.escapePlan.uniformWorstGrade, "C-"); // C-=3.65, D+=3.85
     assert.match(res.body.escapePlan.message, /C- or better in every course/);
     assert.equal(res.body.threshold, 3.7);
+    // With both current courses set, both rows return exact thresholds.
+    res = await me(probation.token, {
+      hypotheticals: [
+        { courseId: String(c3._id), grade: "A" },
+        { courseId: String(c4._id), grade: "B" },
+      ],
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.projected.gpa, 2.75); // (10 + 6 + 2 + 4) / 8
+    assert.equal(byCode(res.body, "CSEN 103").worstGradeToStayGood, "D"); // D=3.50, F=3.75
+    assert.equal(byCode(res.body, "CSEN 104").worstGradeToStayGood, "ANY"); // F=3.50
     console.log("PASS projects the GPA and the worst grade per course that keeps good standing");
 
-    // 2. Without planned grades, the projection equals the current GPA.
+    // 2. Without planned grades ({} or { hypotheticals: [] } sent by the UI), the projection equals the current GPA
+    // and multi-course rows show PENDING rather than silently dropping unset courses.
     res = await me(probation.token);
     assert.equal(res.status, 200);
     assert.equal(res.body.projected.gpa, 4);
     assert.equal(res.body.projected.delta, 0);
     assert(res.body.courses.every((item) => item.hypotheticalGrade === null));
-    console.log("PASS an empty plan leaves the projection at the current GPA");
+    assert(res.body.courses.every((item) => item.worstGradeToStayGood === "PENDING"));
+    const emptyArrayRes = await me(probation.token, { hypotheticals: [] });
+    assert.equal(emptyArrayRes.status, 200, JSON.stringify(emptyArrayRes.body));
+    assert.equal(emptyArrayRes.body.projected.gpa, 4);
+    assert.equal(emptyArrayRes.body.courses.length, 2);
+    console.log("PASS an empty plan ({} or []) leaves the projection at the current GPA");
 
     // 3. A planned retake replaces the earlier F, as a real retake would.
     res = await me(probation.token, { hypotheticals: [{ courseId: String(c1._id), grade: "A" }] });
@@ -154,12 +201,67 @@ const tokenFor = (user) => jwt.sign({ id: String(user._id), role: user.role }, p
     assert(!GRADES_WORST_FIRST.includes("FA"));
     console.log("PASS 3.70 counts as probation and an empty term is explained");
 
-    // 6. Normal students can simulate their own GPA.
+    // 6. Normal students can simulate their own GPA from CURRENT records or their processed schedule.
     res = await me(normal.token, { hypotheticals: [{ courseId: String(c2._id), grade: "B+" }] });
     assert.equal(res.status, 200);
     assert.equal(res.body.student.studentType, "NORMAL");
+    assert.equal(res.body.current.source, "RECORDS");
     assert.equal(res.body.projected.gpa, 1.85); // (4 + 3.4) / 4
-    console.log("PASS normal students can simulate their own GPA");
+
+    // 6b. Normal student without CURRENT AcademicRecords falls back to processed active-term Schedule.
+    res = await me(normalScheduleWithHistory.token, {
+      hypotheticals: [
+        { courseId: String(c2._id), grade: "B+" },
+        { courseId: String(c3._id), grade: "A" },
+      ],
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.current.gpa, 2);
+    assert.equal(res.body.current.source, "RECORDS");
+    assert.equal(res.body.courses.length, 2);
+    assert.equal(res.body.projected.gpa, 1.57); // (4 + 3.4 + 2) / 6
+    assert.equal(byCode(res.body, "CSEN 102").worstGradeToStayGood, "ANY");
+
+    // 6c. Normal student with NO AcademicRecords uses profile GPA + estimated prior curriculum hours (prior1 + prior2 = 4 hrs).
+    res = await me(normalNoRecordsSem3.token, { hypotheticals: [] });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.current.gpa, 3.8);
+    assert.equal(res.body.current.academicStanding, "PROBATION");
+    assert.equal(res.body.current.source, "PROFILE_ESTIMATED");
+    assert.equal(res.body.current.priorCreditHours, 4);
+    assert.equal(res.body.projected.gpa, 3.8);
+    assert.equal(res.body.courses.length, 2);
+    assert(res.body.courses.every((item) => item.worstGradeToStayGood === "PENDING"));
+
+    res = await me(normalNoRecordsSem3.token, {
+      hypotheticals: [
+        { courseId: String(c2._id), grade: "D" },
+        { courseId: String(c3._id), grade: "D" },
+      ],
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.projected.gpa, 3.9); // (3.8*4 + 4*2 + 4*2) / 8
+    assert.equal(res.body.projected.academicStanding, "PROBATION");
+    assert.equal(byCode(res.body, "CSEN 102").worstGradeToStayGood, "C"); // C=3.65, C-=3.73
+
+    // 6d. Semester-1 normal student with NO AcademicRecords projects directly from current-term courses.
+    res = await me(normalNoRecordsSem1.token, {
+      hypotheticals: [
+        { courseId: String(c2._id), grade: "A" },
+        { courseId: String(c3._id), grade: "B" },
+      ],
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.current.source, "PROFILE");
+    assert.equal(res.body.current.priorCreditHours, null);
+    assert.equal(res.body.projected.gpa, 1.5); // (1*2 + 2*2) / 4
+
+    // 6e. Unprocessed (DRAFT) normal-student schedules are not leaked into GPA simulation.
+    res = await me(normalDraftSchedule.token, { hypotheticals: [] });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.courses.length, 0);
+    assert.match(res.body.escapePlan.message, /processed current-term schedule/i);
+    console.log("PASS normal students can simulate their own GPA (with records, processed schedule, or profile baseline)");
 
     // 7. Staff access follows the academic-history rule.
     const id = probation.profile.studentId;
@@ -185,6 +287,8 @@ const tokenFor = (user) => jwt.sign({ id: String(user._id), role: user.role }, p
     await bad({ hypotheticals: [{ courseId: String(c3._id), grade: "E" }] });
     await bad({ hypotheticals: [{ courseId: "not-an-id", grade: "A" }] });
     await bad({ hypotheticals: [{ courseId: String(c3._id) }] });
+    await bad({ hypotheticals: [{}] });
+    await bad({ hypotheticals: [null] });
     await bad({ hypotheticals: [{ courseId: String(c3._id), grade: "A" }, { courseId: String(c3._id), grade: "B" }] });
     await bad({ hypotheticals: [{ courseId: String(c3._id), grade: "A", extra: 1 }] });
     await bad({ hypotheticals: "A" });

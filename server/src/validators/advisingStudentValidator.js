@@ -44,10 +44,14 @@ const preferenceSchema = Joi.object({
       "DESIRED_DAY_OFF"
     )
     .required(),
-  value: Joi.any().required().custom((value, helpers) =>
-    isValidPreferenceValue(helpers.state.ancestors[0].type, value)
-      ? value
-      : helpers.error("any.invalid")),
+  value: Joi.any().required().custom((value, helpers) => {
+    const type = helpers.state.ancestors[0].type;
+    if (isValidPreferenceValue(type, value)) return value;
+    if (type === "PREFERRED_TIME_RANGE" || type === "AVOIDED_TIME_RANGE") {
+      return helpers.message("Time slot preference must be one of the 5 predefined slots (First through Fifth slot).");
+    }
+    return helpers.error("any.invalid");
+  }),
   priority: Joi.number().integer().min(1).max(100),
 }).required();
 

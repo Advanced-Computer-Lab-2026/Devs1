@@ -46,6 +46,10 @@ export function comparePlannerTasks(a, b, sort) {
   return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0) || a.id.localeCompare(b.id);
 }
 
+export function matchesCategoryFilter(task, categories) {
+  return !categories?.length || categories.includes(task.category || "none");
+}
+
 export function matchesCalendarFilters(event, filters) {
   if (!filters || event.extendedProps.kind !== "task") return true;
   if (filters.invalidDateRange) return false;
@@ -53,5 +57,6 @@ export function matchesCalendarFilters(event, filters) {
   if (!task) return false;
   if (filters.search && !task.title.toLowerCase().includes(filters.search.toLowerCase())) return false;
   if (filters.category && (filters.category === "none" ? Boolean(task.category) : task.category !== filters.category)) return false;
+  if (!matchesCategoryFilter(task, filters.categories)) return false;
   return matchesTaskFilters(task, filters);
 }

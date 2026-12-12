@@ -2,13 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DateTime } from "luxon";
 import { getApiErrorMessage } from "../api/authApi";
 import { getPlannerFocus, getPlannerFocusTasks, getPlannerFocusHistory, deletePlannerFocusSession, listPlannerTasks, startPlannerFocus, actPlannerFocus, updatePlannerTask } from "../api/plannerApi";
-import NormalStudentNavigationRow from "../components/NormalStudentNavigationRow";
+import PlannerNavigationRow from "../components/PlannerNavigationRow";
+import useAdvisingFocusNavigationLayout from "../components/useAdvisingFocusNavigationLayout";
 import { validInterval, validBreakInterval, pomodoroSegments, currentPomodoroSegment, focusedTimeMs } from "./pomodoro";
 import { ratioSegments } from "../../../shared/pomodoroPlan.mjs";
 import { NumberWheel } from "../components/EditableTimeInput";
 import { taskForeground } from "./plannerTaskStyle";
 import DatePicker from "../components/DatePicker";
 import { PlannerDialog } from "./PlannerDialogs";
+import PlannerExportDialog from "./PlannerExportDialog";
+import PlannerSkeleton from "./PlannerSkeleton";
+import { SkeletonLine } from "../components/ContentSkeleton";
 
 const ZONE = "Africa/Cairo";
 const POMODORO_MINUTES = Array.from({ length: 284 }, (_, index) => 25 + index * 5);
@@ -151,6 +155,16 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
   const lock = useRef(false), stateRequest = useRef(0), startRequest = useRef(null), sessionPanel = useRef(null), taskDetails = useRef(null);
   const currentDay = DateTime.fromMillis(clock + offset, { zone: ZONE }).toISODate();
   const selectedTaskDate = taskDate || currentDay;
+  const [pdfDate, setPdfDate] = useState(null);
+  const navigationGrid = useRef(null);
+  useAdvisingFocusNavigationLayout(navigationGrid, active);
+  const [todayLoadedKey, setTodayLoadedKey] = useState("");
+  const [pendingLoadedKey, setPendingLoadedKey] = useState("");
+  const todayKey = JSON.stringify([selectedTaskDate, todayPage]);
+  const pendingKey = JSON.stringify([pendingQuery, pendingPage]);
+  const todaySkeleton = todayLoadedKey !== todayKey && !todayError;
+  const pendingSkeleton = pendingLoadedKey !== pendingKey && !pendingError;
+  const sessionSkeleton = !loaded && !loadError;
   const selectedSessionDate = historyDate || currentDay;
   const viewingToday = selectedSessionDate === currentDay;
   const remaining = session ? session.status === "RUNNING" ? Math.max(0, Date.parse(session.deadline) - clock - offset) : session.remainingMs : (hasDuration ? duration * 60000 : 0);
@@ -229,7 +243,7 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
     if (!active) return;
     const controller = new AbortController();
     getPlannerFocusTasks(todayPage, controller.signal, selectedTaskDate).then(response => {
-      if (!controller.signal.aborted) { setToday({ tasks: [], total: 0, pageSize: 50, ...response.data }); setTodayError(""); }
+      if (!controller.signal.aborted) { setToday({ tasks: [], total: 0, pageSize: 50, ...response.data }); setTodayError(""); setTodayLoadedKey(JSON.stringify([selectedTaskDate, todayPage])); }
       if (!controller.signal.aborted && todayPage > 1 && !response.data.tasks?.length) setTodayPage(Math.max(1, Math.ceil(response.data.total / 50)));
     }).catch(error => { if (error.code !== "ERR_CANCELED" && !controller.signal.aborted) setTodayError(getApiErrorMessage(error, "Unable to load tasks for this date.")); })
       .finally(() => { if (!controller.signal.aborted) setTodayLoading(false); });
@@ -240,7 +254,7 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
     if (!picker || !active) return;
     const controller = new AbortController();
     listPlannerTasks({ bucket: "pending", search: pendingQuery, page: pendingPage, sort: "date" }, controller.signal).then(response => {
-      if (!controller.signal.aborted) { setPending({ tasks: [], total: 0, pageSize: 50, ...response.data }); setPendingError(""); }
+      if (!controller.signal.aborted) { setPending({ tasks: [], total: 0, pageSize: 50, ...response.data }); setPendingError(""); setPendingLoadedKey(JSON.stringify([pendingQuery, pendingPage])); }
       if (!controller.signal.aborted && pendingPage > 1 && !response.data.tasks?.length) setPendingPage(Math.max(1, Math.ceil(response.data.total / 50)));
     }).catch(error => { if (error.code !== "ERR_CANCELED") setPendingError(getApiErrorMessage(error, "Unable to load pending tasks.")); })
       .finally(() => { if (!controller.signal.aborted) setPendingLoading(false); });
@@ -352,18 +366,19 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
   });
   return <section className="planner-focus-view directory-scrollbar" hidden={!active} id="planner-focus-panel" aria-label="Focus">
     <h1 className="planner-sr-only">Focus on today</h1>
-    <div className="planner-focus-grid">
+    <div className="planner-focus-grid" ref={navigationGrid}>
       <aside className="planner-focus-panel planner-focus-agenda planner-focus-sessions planner-work-section" aria-label="Focus session history">
-        <header className="planner-focus-navigation"><NormalStudentNavigationRow /></header>
+        <header className="planner-focus-navigation"><PlannerNavigationRow /></header>
         <div className="planner-focus-panel-heading">
-        <div className="planner-focus-heading-title"><h2>Sessions</h2><span>{viewingToday ? todaysSessions.length : historyMatches ? history.total : 0}</span></div>
+        <div className="planner-focus-heading-title"><h2>Sessions</h2><span>{sessionsLoading && !displayedSessions.length && !sessionsError ? <SkeletonLine width="18px" /> : viewingToday ? todaysSessions.length : historyMatches ? history.total : 0}</span></div>
         <div ref={historyCalendar} className="planner-focus-history-calendar">
           <button type="button" className="planner-focus-history-today" aria-label="Show today's sessions" disabled={viewingToday} onClick={() => changeSessionDate("")}>Today</button>
           <DatePicker iconOnly label="Session date" value={selectedSessionDate} max={currentDay} onChange={event => changeSessionDate(event.target.value)} />
         </div>
         </div>
-        <div className="planner-focus-agenda-scroll directory-scrollbar">
-          {sessionsLoading ? <p role="status">Loading sessions…</p> : sessionsError ? <p className="planner-error" role="alert">{sessionsError}<button type="button" onClick={() => { setHistoryError(""); setHistoryLoading(true); setReload(value => value + 1); }}>Retry sessions</button></p> : displayedSessions.length ? <ul className="planner-focus-history" aria-label={viewingToday ? "Today's sessions" : `Sessions for ${selectedSessionDate}`}>{displayedSessions.map(item => {
+        <div className="planner-focus-agenda-scroll directory-scrollbar" aria-busy={sessionsLoading && !sessionsError}>
+          {sessionsLoading && displayedSessions.length > 0 && !sessionsError && <span className="planner-sr-only" role="status">Refreshing sessions…</span>}
+          {sessionsLoading && !displayedSessions.length && !sessionsError ? <PlannerSkeleton variant="sessions" label="Loading sessions…" /> : sessionsError ? <p className="planner-error" role="alert">{sessionsError}<button type="button" onClick={() => { setHistoryError(""); setHistoryLoading(true); setReload(value => value + 1); }}>Retry sessions</button></p> : displayedSessions.length ? <ul className="planner-focus-history" aria-label={viewingToday ? "Today's sessions" : `Sessions for ${selectedSessionDate}`}>{displayedSessions.map(item => {
             const color = byCategory.get(item.task?.category)?.color || "#bae6fd";
             const status = item.outcome === "COMPLETE" ? "Task finished" : item.outcome === "SCHEDULE" ? "Scheduled another session" : item.outcome === "LATER" ? "Continue later" : item.status === "REVIEW" ? "Awaiting review" : item.status === "PAUSED" ? "Paused" : "In progress";
             return <li key={item.id} className="planner-task-card" style={{ "--task-color": color, "--task-foreground": taskForeground(color) }}>
@@ -375,22 +390,26 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
         </div>
       </aside>
       <aside className="planner-focus-panel planner-focus-agenda planner-focus-task-sidebar planner-work-section" aria-label={`Focus tasks for ${selectedTaskDate}`}>
+        <div className="planner-filter-cutout planner-focus-download-cutout"><button type="button" className="planner-download-button" aria-label="Download Focus sheet" title="Download Focus sheet" onClick={() => setPdfDate(selectedTaskDate)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 17v3h16v-3" /></svg></button></div>
         <div className="planner-focus-panel-heading">
           <div className="planner-focus-heading-title">
             <h2>Tasks</h2>
-            <span>{today.total}</span>
+            <span>{todaySkeleton ? <SkeletonLine width="18px" /> : today.total}</span>
           </div>
           <div className="planner-focus-task-calendar">
+
             <button type="button" className="planner-focus-history-today" aria-label="Show today's tasks" disabled={selectedTaskDate === currentDay} onClick={() => changeTaskDate("")}>Today</button>
             <DatePicker iconOnly label="Task date" value={selectedTaskDate} onChange={event => changeTaskDate(event.target.value)} />
           </div>
         </div>
-        <div className="planner-focus-agenda-scroll directory-scrollbar">
-        {todayLoading ? <p role="status">Loading tasks…</p> : todayError ? <p className="planner-error" role="alert">{todayError}<button type="button" onClick={() => { setTodayLoading(true); setReload(value => value + 1); }}>Retry tasks</button></p> : today.tasks.length ? <FocusTaskList byCategory={byCategory} tasks={today.tasks} disabled={hasSession || busy} selectedId={session?.task?.id || selected?.id} onChoose={choose} /> : <div className="planner-focus-empty"><p>{selectedTaskDate === currentDay ? "Nothing planned for today." : "Nothing planned for this date."}</p><p>Pick a Pending task below, or add a date in Plan.</p></div>}
+        <div className="planner-focus-agenda-scroll directory-scrollbar" aria-busy={todaySkeleton || (todayLoading && !todayError)}>
+        {todayLoading && !todaySkeleton && !todayError && <span className="planner-sr-only" role="status">Refreshing tasks…</span>}
+        {todaySkeleton ? <PlannerSkeleton label="Loading tasks…" /> : todayError ? <p className="planner-error" role="alert">{todayError}<button type="button" onClick={() => { setTodayError(""); setTodayLoading(true); setReload(value => value + 1); }}>Retry tasks</button></p> : today.tasks.length ? <FocusTaskList byCategory={byCategory} tasks={today.tasks} disabled={hasSession || busy} selectedId={session?.task?.id || selected?.id} onChoose={choose} /> : <div className="planner-focus-empty"><p>{selectedTaskDate === currentDay ? "Nothing planned for today." : "Nothing planned for this date."}</p><p>Pick a Pending task below, or add a date in Plan.</p></div>}
         {pageButtons(today, todayPage, setTodayPage)}
 
-        {picker && <div id="planner-focus-pending" className="planner-focus-pending"><label>Search Pending tasks<input type="search" value={pendingSearch} maxLength={160} onChange={event => { setPendingSearch(event.target.value); setPendingLoading(true); }} /></label>
-          {pendingLoading ? <p role="status">Loading pending tasks…</p> : pendingError ? <p className="planner-error" role="alert">{pendingError}<button type="button" onClick={() => setReload(value => value + 1)}>Retry pending tasks</button></p> : pending.tasks.length ? <FocusTaskList byCategory={byCategory} tasks={pending.tasks} disabled={hasSession || busy} selectedId={session?.task?.id || selected?.id} onChoose={choose} /> : <p>No matching Pending tasks.</p>}
+        {picker && <div id="planner-focus-pending" className="planner-focus-pending" aria-busy={pendingSkeleton || (pendingLoading && !pendingError)}><label>Search Pending tasks<input type="search" value={pendingSearch} maxLength={160} onChange={event => { setPendingSearch(event.target.value); setPendingError(""); setPendingLoading(true); }} /></label>
+          {pendingLoading && !pendingSkeleton && !pendingError && <span className="planner-sr-only" role="status">Refreshing pending tasks…</span>}
+          {pendingSkeleton ? <PlannerSkeleton label="Loading pending tasks…" /> : pendingError ? <p className="planner-error" role="alert">{pendingError}<button type="button" onClick={() => { setPendingError(""); setPendingLoading(true); setReload(value => value + 1); }}>Retry pending tasks</button></p> : pending.tasks.length ? <FocusTaskList byCategory={byCategory} tasks={pending.tasks} disabled={hasSession || busy} selectedId={session?.task?.id || selected?.id} onChoose={choose} /> : <p>No matching Pending tasks.</p>}
           {pageButtons(pending, pendingPage, setPendingPage)}
         </div>}
         </div>
@@ -403,6 +422,7 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
             <h2 id="focus-details-heading">Task details</h2>
             {displayedTask && onEditTask && <button type="button" className="planner-focus-edit-task" aria-label="Edit task" title="Edit task" disabled={busy || hasSession} onClick={editTask}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m16 3 5 5-12 12-6 1 1-6L16 3Z" /><path d="m13 6 5 5" /></svg></button>}
           </div>
+          {sessionSkeleton ? <PlannerSkeleton variant="details" label="Loading task details…" /> : <>
           <div className="planner-focus-task-title-row">
             <h3>{session?.taskTitle || displayedTask?.title || "Choose a task to begin"}</h3>
           </div>
@@ -416,12 +436,13 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
               <div className="planner-focus-recorded"><dt>Focus in today's sessions</dt><dd>{loaded && !loadError ? spent(recordedFocus) : "Unavailable"}</dd><small>Break time excluded</small></div>
             </dl>
           </> : <p className="planner-focus-copy">Choose one of today's tasks or pick a Pending task to see its details.</p>}
+          </>}
         </section>
         <div className="planner-focus-timer-cutout">
         <section ref={sessionPanel} className="planner-focus-panel planner-focus-session" aria-label="Focus session">
-          {loadError && <p className="planner-error" role="alert">{loadError}<button type="button" onClick={() => setReload(value => value + 1)}>Retry focus session</button></p>}
+          {loadError && <p className="planner-error" role="alert">{loadError}<button type="button" onClick={() => { setLoadError(""); setReload(value => value + 1); }}>Retry focus session</button></p>}
           {actionError && <p className="planner-error" role="alert">{actionError}</p>}
-          {!loaded && !loadError && <p role="status">Loading your session…</p>}
+          {sessionSkeleton ? <PlannerSkeleton variant="timer" label="Loading your session…" /> : <>
           <h2 className="planner-sr-only">{totalMinutes === 15 ? "Task timer" : "Pomodoro timer"}</h2>
           <form className={`planner-form planner-pomodoro-shell${showTimer ? "" : " planner-pomodoro-setup"}`} aria-label={showTimer ? "Focus timer" : hasDuration ? "Pomodoro settings" : "Task duration"} onSubmit={event => {
             if (showTimer) event.preventDefault();
@@ -451,6 +472,7 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
             </div>
           </form>
             <p className="planner-timer-status" role="status" hidden={!showTimer}>{phase === "READY" ? selected ? hasDuration ? totalMinutes === 15 ? "Press play when you’re ready to focus." : "Press play when you’re ready to focus. Work and breaks switch automatically." : "Set a planned duration for this task before starting focus." : "Choose a task to start your timer." : phase === "REVIEW" ? "Session ended. Review your work." : totalMinutes === 15 ? phase === "PAUSED" ? "Timer paused." : "Timer running." : phase === "PAUSED" ? `${periodLabel} timer paused.` : currentSegment?.kind === "BREAK" ? currentSegment === segments.at(-1) ? "Break time. Your session ends after this break." : "Break time. Your next focus period starts automatically." : "Focus time. Your breaks are included in the session."}</p>
+          </>}
         </section>
         </div>
       </div>
@@ -460,5 +482,6 @@ export default function PlannerFocus({ active, reload: externalReload, onTasksCh
       {sessionDeleteError && <p className="planner-error" role="alert">{sessionDeleteError}</p>}
       <div className="planner-session-delete-actions"><button type="button" disabled={deletingSession} onClick={() => setDeleteTarget(null)}>Cancel</button><button type="button" className="planner-danger" disabled={deletingSession} onClick={() => void removeSession()}>{deletingSession ? "Deleting…" : "Confirm delete"}</button></div>
     </PlannerDialog>}
+    {pdfDate && <PlannerExportDialog kind="focus" initialDate={pdfDate} onClose={() => setPdfDate(null)} />}
   </section>;
 }

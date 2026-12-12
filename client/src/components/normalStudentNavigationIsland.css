@@ -61,10 +61,15 @@
   .normal-student-navigation .admin-nav-group { position: static; }
   .normal-student-navigation .admin-nav-group .admin-nav-dropdown { inset-inline: 0; width: auto; max-width: none; }
 }
-@media (max-width: 600px) {
+@media (max-width: 1200px) {
   .normal-student-island-page .advisor-navigation-row { --advisor-island-height: 84px; }
-  .normal-student-island-page .advisor-navigation-shell:not(.is-message) { width: calc(100vw - 2 * var(--advisor-island-padding) - 26px); }
-  .normal-student-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .normal-student-island-page .advisor-navigation-shell:not(.is-message) { width: min(560px, calc(100vw - 2 * var(--advisor-island-padding) - 26px)); }
+  .normal-student-navigation { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); width: 100%; }
   .normal-student-island-page .normal-student-navigation > .advising-student-navigation-items > :is(a, details) { flex: 0 1 auto; min-width: 0; }
+  .normal-student-island-page :is(.normal-student-home-header, .normal-student-schedule-header) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .normal-student-island-page .advisor-navigation-row { --advisor-island-height: 122px; }
+  .normal-student-navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
   .normal-student-navigation .admin-nav-item { padding: 4px; font-size: clamp(12px, 3.6vw, 14px); }
 }

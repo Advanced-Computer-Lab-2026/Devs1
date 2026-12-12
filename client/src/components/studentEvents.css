@@ -1,0 +1,960 @@
+/* Dashboard events widget, modal editor, Google-style time picker, and /my/events page */
+
+/* Organized home page split: Timetable primary zone + Events dock */
+.standard-student-dashboard .standard-student-week > .student-home-organized-body,
+.student-home-organized-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 0;
+}
+
+.student-home-calendar-zone {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.student-home-calendar-zone .student-home-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Refine home timetable slots: show full details (code, type, room) with ZERO inner scrollbar */
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody {
+  grid-auto-rows: minmax(max-content, 1fr);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody td {
+  padding: 4px;
+  justify-content: stretch;
+  overflow: visible;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-cell-cards {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin-inline: 0;
+  overflow: visible;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  flex: 1 0 auto;
+  padding: 5px 6px;
+  border-radius: 7px;
+  background: var(--ui-accent-soft);
+  color: var(--student-text);
+  line-height: 1.2;
+  overflow: visible;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class strong {
+  font-size: .78rem;
+  line-height: 1.2;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class small {
+  font-size: .7rem;
+  line-height: 1.2;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class + .student-home-class {
+  margin-top: 0;
+}
+
+/* Instant hover tooltip showing full course name on slot hover */
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class[data-course-name]::after {
+  content: attr(data-course-name);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  z-index: 25;
+  width: max-content;
+  max-width: 210px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #102b2e;
+  color: #f9fbfb;
+  font-size: .72rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  box-shadow: 0 8px 20px rgb(16 43 46 / 26%);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class[data-course-name]:is(:hover, :focus-visible)::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Flip tooltip below on first slot row so it never clips under the header row */
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody tr:first-child .student-home-class[data-course-name]::after {
+  bottom: auto;
+  top: calc(100% + 6px);
+  transform: translate(-50%, -4px);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody tr:first-child .student-home-class[data-course-name]:is(:hover, :focus-visible)::after {
+  transform: translate(-50%, 0);
+}
+
+/* Keep tooltip inside the right edge on the last weekday column */
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody td:last-child .student-home-class[data-course-name]::after {
+  left: auto;
+  right: 0;
+  transform: translate(0, 4px);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody td:last-child .student-home-class[data-course-name]:is(:hover, :focus-visible)::after {
+  transform: translate(0, 0);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody tr:first-child td:last-child .student-home-class[data-course-name]::after {
+  transform: translate(0, -4px);
+}
+
+:is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody tr:first-child td:last-child .student-home-class[data-course-name]:is(:hover, :focus-visible)::after {
+  transform: translate(0, 0);
+}
+
+.dashboard-events-section {
+  flex: 0 0 auto;
+  margin-top: 14px;
+  padding: 13px 14px;
+  border: 1px solid var(--student-line, var(--ui-line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--student-surface, #eef3f3) 48%, var(--student-panel, #f9fbfb));
+}
+
+.dashboard-events-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.dashboard-events-heading-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dashboard-events-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: -.02em;
+}
+
+.dashboard-events-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: var(--student-accent, var(--ui-accent));
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+.dashboard-calendar-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dashboard-calendar-pill.is-connected {
+  background: #ecfdf3;
+  color: #18743b;
+}
+
+.dashboard-calendar-pill.is-connected::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #18743b;
+}
+
+.dashboard-calendar-pill.is-disconnected {
+  background: var(--ui-panel, #fff);
+  border: 1px solid var(--student-line, var(--ui-line));
+  color: var(--student-muted, var(--ui-muted));
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.dashboard-calendar-pill.is-disconnected:hover {
+  border-color: var(--student-accent, #087f8c);
+  color: var(--student-accent, #087f8c);
+}
+
+.dashboard-events-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.event-add-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 13px;
+  box-sizing: border-box;
+  border: 1px solid #087f8c;
+  border-radius: 999px;
+  background: #087f8c;
+  color: #fff;
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgb(8 127 140 / 22%);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.event-add-button:hover:not(:disabled) {
+  background: #066773;
+  border-color: #066773;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgb(6 103 115 / 26%);
+}
+
+.event-add-button:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 2px 5px rgb(6 103 115 / 20%);
+}
+
+.event-add-button:focus-visible {
+  outline: 2px solid var(--student-accent, #087f8c);
+  outline-offset: 2px;
+}
+
+.event-view-all-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 14px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--student-accent, #087f8c) 38%, var(--student-line, #cbd5e1));
+  border-radius: 999px;
+  background: var(--ui-panel-raised, #fff);
+  color: var(--student-accent, #087f8c);
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(16 43 46 / 7%);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.event-view-all-link:hover {
+  border-color: var(--student-accent, #087f8c);
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: #066773;
+  text-decoration: none;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgb(16 43 46 / 11%);
+}
+
+.event-view-all-link:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 3px rgb(16 43 46 / 8%);
+}
+
+.event-view-all-link:focus-visible {
+  outline: 2px solid var(--student-accent, #087f8c);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-add-button,
+  .event-view-all-link {
+    transition: none;
+  }
+
+  .event-add-button:hover:not(:disabled),
+  .event-view-all-link:hover {
+    transform: none;
+  }
+}
+
+.dashboard-events-empty {
+  padding: 10px 12px;
+  border: 1px dashed var(--student-line, var(--ui-line));
+  border-radius: 12px;
+  background: var(--ui-panel-raised, #fff);
+}
+
+.dashboard-events-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--student-line, var(--ui-line));
+  border-left: 3px solid var(--student-accent, #087f8c);
+  border-radius: 12px;
+  background: var(--ui-panel-raised, #fff);
+  min-width: 0;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.dashboard-event-card:hover {
+  box-shadow: 0 4px 12px rgb(16 43 46 / 8%);
+}
+
+.dashboard-event-card.is-exam { border-left-color: #c81e1e; }
+.dashboard-event-card.is-quiz { border-left-color: #d97706; }
+.dashboard-event-card.is-deadline { border-left-color: #c2410c; }
+.dashboard-event-card.is-assignment { border-left-color: #0284c7; }
+
+.event-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.event-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 700;
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: var(--ui-accent, #087f8c);
+}
+
+.event-category-pill.is-exam {
+  background: #fde8e8;
+  color: #9b1c1c;
+}
+
+.event-category-pill.is-quiz {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.event-category-pill.is-deadline {
+  background: #fff1e5;
+  color: #915000;
+}
+
+.event-category-pill.is-assignment {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.event-sync-pill {
+  font-size: .66rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ecfdf3;
+  color: #18743b;
+}
+
+.event-sync-pill.is-failed {
+  background: #fef2f2;
+  color: #b42318;
+}
+
+.event-sync-pill.is-local {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.dashboard-event-title {
+  margin: 0;
+  font-size: .86rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+
+.dashboard-event-meta {
+  margin: 0;
+  font-size: .76rem;
+  line-height: 1.35;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+
+.dashboard-event-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.event-inline-action {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ui-accent, #087f8c);
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.event-inline-action:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.event-inline-action:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.event-inline-action.is-danger {
+  color: #b42318;
+}
+
+/* Home dashboards balanced split: Timetable gets primary height, Events dock stays crisp */
+.advising-student-dashboard .student-home-week {
+  overflow: auto;
+  gap: 12px;
+}
+
+.advising-student-dashboard .student-home-calendar-zone .student-home-table-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.advising-student-dashboard .dashboard-events-section {
+  margin-top: 0;
+  max-height: clamp(148px, 24dvh, 220px);
+  overflow: auto;
+}
+
+.standard-student-dashboard .dashboard-events-section {
+  max-height: clamp(150px, 24dvh, 225px);
+  overflow: auto;
+}
+
+/* Student Event Modal */
+.student-event-modal {
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+.student-event-modal .modal-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.student-event-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-panel);
+  color: var(--ui-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.student-event-close:hover:not(:disabled) {
+  border-color: var(--ui-accent, #087f8c);
+  color: var(--ui-text);
+}
+
+.student-event-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.student-event-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.student-event-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.student-event-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.student-event-field label {
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--ui-soft, #425b5e);
+}
+
+.student-event-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-panel, #fff);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .875rem;
+  box-sizing: border-box;
+}
+
+.student-event-textarea {
+  min-height: 88px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.student-event-input:focus-visible {
+  outline: 2px solid var(--ui-accent, #087f8c);
+  outline-offset: 2px;
+}
+
+.student-event-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--ui-text);
+  cursor: pointer;
+}
+
+/* Google Calendar-inspired Date & Time block */
+.gcal-schedule-card {
+  padding: 12px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ui-accent-soft, #e7f4f5) 28%, var(--ui-panel, #fff));
+  gap: 10px;
+}
+
+.gcal-schedule-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.gcal-schedule-heading {
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+  color: var(--ui-text);
+}
+
+.gcal-schedule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.gcal-timezone-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ui-panel, #fff);
+  border: 1px solid var(--ui-line);
+  font-size: .72rem;
+  font-weight: 600;
+  color: var(--ui-muted);
+}
+
+.gcal-schedule-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gcal-schedule-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+/* Google Calendar-style Time Combobox */
+.gcal-time-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-panel, #fff);
+  color: var(--ui-text);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.gcal-time-picker:hover:not(.is-disabled) {
+  border-color: color-mix(in srgb, var(--ui-accent, #087f8c) 55%, var(--ui-line));
+}
+
+.gcal-time-picker.is-open,
+.gcal-time-picker:focus-within:not(.is-disabled) {
+  border-color: var(--ui-accent, #087f8c);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-accent, #087f8c) 16%, transparent);
+}
+
+.gcal-time-picker.is-disabled {
+  opacity: .6;
+  background: var(--ui-bg, #f4f7f7);
+}
+
+.gcal-time-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-right: 7px;
+  color: var(--ui-muted);
+}
+
+.gcal-time-picker.is-open .gcal-time-icon {
+  color: var(--ui-accent, #087f8c);
+}
+
+:root[data-theme] body .modal-content .gcal-time-input,
+.gcal-time-input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ui-text);
+  font: 500 .875rem/1.3 "DM Sans", system-ui, sans-serif;
+  outline: none;
+  box-shadow: none;
+}
+
+:root[data-theme] body .modal-content .gcal-time-input:focus-visible,
+.gcal-time-input:focus-visible {
+  outline: none;
+}
+
+.gcal-time-clear,
+.gcal-time-chevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 160ms ease;
+}
+
+.gcal-time-clear:hover,
+.gcal-time-chevron:hover:not(:disabled) {
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: var(--ui-accent, #087f8c);
+}
+
+.gcal-time-picker.is-open .gcal-time-chevron svg {
+  transform: rotate(180deg);
+}
+
+.gcal-time-listbox {
+  z-index: 10050;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-panel, #fff);
+  box-shadow: 0 14px 36px rgb(16 44 47 / 18%), 0 2px 6px rgb(16 44 47 / 8%);
+  font-family: "DM Sans", system-ui, sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-accent, #087f8c) transparent;
+}
+
+.gcal-time-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  font-size: .85rem;
+  line-height: 1.25;
+  color: var(--ui-text);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.gcal-time-option.is-active {
+  background: color-mix(in srgb, var(--ui-accent-soft, #e7f4f5) 85%, #fff);
+}
+
+.gcal-time-option.is-selected {
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: var(--ui-accent, #087f8c);
+  font-weight: 700;
+}
+
+.gcal-time-option.is-empty-option {
+  border-bottom: 1px solid var(--ui-line);
+  border-radius: 9px 9px 4px 4px;
+  margin-bottom: 4px;
+  padding-bottom: 9px;
+}
+
+.gcal-time-option-label {
+  white-space: nowrap;
+}
+
+.gcal-time-option-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.gcal-time-option-duration {
+  font-size: .75rem;
+  font-weight: 500;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}
+
+.gcal-time-option.is-selected .gcal-time-option-duration {
+  color: var(--ui-accent, #087f8c);
+}
+
+.gcal-time-option-check {
+  color: var(--ui-accent, #087f8c);
+  flex: none;
+}
+
+.student-event-sync-note {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--ui-accent-soft, #e7f4f5);
+  color: var(--ui-text);
+  font-size: .8rem;
+  line-height: 1.45;
+}
+
+/* Full /my/events Page */
+.events-page-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.events-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.events-filter-chip {
+  min-height: 34px;
+  padding: 6px 13px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.events-filter-chip.is-active {
+  background: #087f8c;
+  border-color: #087f8c;
+  color: #fff;
+}
+
+.events-search-input {
+  min-width: min(260px, 100%);
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .85rem;
+}
+
+.events-list-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.event-full-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  background: var(--ui-panel);
+  box-shadow: 0 3px 10px rgb(16 43 46 / 6%);
+}
+
+.event-full-description {
+  margin: 0;
+  font-size: .84rem;
+  line-height: 1.5;
+  color: var(--ui-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.event-full-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.event-card-btn {
+  padding: 5px 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 999px;
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.event-card-btn:hover:not(:disabled) {
+  border-color: #087f8c;
+  color: #087f8c;
+}
+
+.event-card-btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.event-card-btn.is-danger {
+  color: #b42318;
+}
+
+.event-card-btn.is-danger:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #b42318;
+}
+
+@media (max-width: 600px) {
+  .student-event-form-grid,
+  .gcal-schedule-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.standard-student-dashboard, .advising-student-dashboard) .student-home-timetable tbody td {
+    padding: 2px;
+  }
+
+  :is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class {
+    padding: 3px;
+  }
+
+  :is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class strong {
+    font-size: .64rem;
+  }
+
+  :is(.standard-student-dashboard, .advising-student-dashboard) .student-home-class small {
+    font-size: .58rem;
+  }
+
+  .dashboard-events-section {
+    padding: 10px;
+    max-height: none;
+  }
+}

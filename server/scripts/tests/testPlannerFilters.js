@@ -6,6 +6,7 @@ const { DateTime, Settings } = require("luxon");
 const { startDb, stopDb, buildApp, bearer, seed } = require("./helpers/bachelorStudentDetailsFixtures");
 const Task = require("../../src/models/PlannerTask");
 const Student = require("../../src/models/Student");
+const Category = require("../../src/models/PlannerCategory");
 
 (async () => {
   await startDb();
@@ -144,6 +145,27 @@ const Student = require("../../src/models/Student");
     assert(completionPages.every(result => result.total === 55 && result.counts.done === 55));
     assert.equal(new Set(completionPages.flatMap(result => result.tasks.map(task => task.id))).size, 55);
     console.log("PASS completion presets, inclusive Cairo ranges, separate schedule filtering, legacy dates, combined counts, pagination, invalid queries and matching client/calendar filtering");
+    const categoryA = await Category.create({ owner: owner._id, name: "Study", color: "#087f8c" });
+    const categoryB = await Category.create({ owner: owner._id, name: "Projects", color: "#8844aa" });
+    await Task.updateMany({ owner: owner._id, title: { $in: ["A", "H"] } }, { $set: { category: categoryA._id } });
+    await Task.updateOne({ owner: owner._id, title: "B" }, { $set: { category: categoryB._id } });
+    const selectedCategories = [String(categoryA._id), String(categoryB._id)];
+    await matches({ categories: selectedCategories }, ["A", "B"]);
+    await matches({ categories: [String(categoryA._id)] }, ["A"]);
+    assert.deepEqual((await list({ categories: selectedCategories })).counts, { pending: 2, todo: 0, done: 1 });
+    await matches({ category: String(categoryA._id) }, ["A"]);
+    const withUncategorized = await list({ categories: [String(categoryB._id), "none"] });
+    assert(withUncategorized.tasks.some(task => task.title === "B"));
+    assert(withUncategorized.tasks.some(task => !task.category));
+    assert(withUncategorized.tasks.every(task => !task.category || task.category === String(categoryB._id)));
+    for (const categories of [["bad"], [String(categoryA._id), String(categoryA._id)], { $ne: "none" }]) await list({ categories }, 400);
+    await list({ category: "none", categories: selectedCategories }, 400);
+    const categoryFilters = { ...DEFAULT_TASK_FILTERS, categories: selectedCategories };
+    assert(matchesCalendarFilters({ extendedProps: { kind: "task", task: { category: String(categoryB._id) } } }, categoryFilters));
+    assert(!matchesCalendarFilters({ extendedProps: { kind: "task", task: { category: null } } }, categoryFilters));
+    assert(matchesCalendarFilters({ extendedProps: { kind: "task", task: { category: null } } }, { ...categoryFilters, categories: ["none", String(categoryA._id)] }));
+    assert(matchesCalendarFilters({ extendedProps: { kind: "class" } }, categoryFilters));
+    console.log("PASS multiple categories, Uncategorized combinations, legacy single-category queries, tab counts, validation and calendar matching");
     console.log("PASS all task date/deadline/duration presets, combined filters, inclusive ranges, tab counts, legacy dates, Cairo day/week boundaries, ownership, invalid queries and sorting across pagination");
   } finally {
     Settings.now = previousNow;

@@ -1592,6 +1592,10 @@ const completeSwapRequest = async (viewer, requestId) => {
     } catch (notifErr) {
       console.error("Failed to notify students on completed swap:", notifErr);
     }
+    await require("./calendarService").autoSyncStudentsSchedules([
+      { studentId: student._id, userId: viewer.id },
+      ...(requesterStudentId ? [{ studentId: requesterStudentId }] : []),
+    ]);
   }
 
   return result;

@@ -159,11 +159,11 @@ try {
   await reset();
   const search = page.getByRole("searchbox", { name: "Search tasks", exact: true });
   await search.fill("A"); await expectTitles(["A"]);
-  await select("Filter by category", "none", "category"); await expectTitles(["A"]);
+  await page.getByRole("checkbox", { name: "Uncategorized", exact: true }).check(); await expectTitles(["A"]);
   const filterButton = page.getByRole("button", { name: /Filter tasks/ });
   await filterButton.click(); assert.equal(await search.isVisible(), false);
   await filterButton.click(); assert.equal(await search.inputValue(), "A");
-  assert.equal(await page.getByRole("combobox", { name: "Filter by category", exact: true }).inputValue(), "none");
+  assert.equal(await page.getByRole("checkbox", { name: "Uncategorized", exact: true }).isChecked(), true);
   await reset();
   failNextList = true;
   await select("Duration", "long", "durationFilter");

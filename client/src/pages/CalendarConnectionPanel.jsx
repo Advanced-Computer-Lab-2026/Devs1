@@ -17,7 +17,7 @@ function GoogleLogo() {
   </svg>;
 }
 
-export default function CalendarConnectionPanel({ scheduleStatus }) {
+export default function CalendarConnectionPanel({ scheduleStatus, onConnectionChanged }) {
   const [params] = useSearchParams();
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +39,7 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
   }, [reload]);
   const run = async (action) => {
     if (busy) return;
-    if (["sync", "authorize"].includes(action) && !canSynchronize) return;
+    if (action === "sync" && !canSynchronize) return;
     // Open synchronously from the click so popup blockers allow the OAuth tab.
     const authorizationTab = ["authorize", "open"].includes(action) ? window.open("about:blank", "_blank") : null;
     if (["authorize", "open"].includes(action) && !authorizationTab) {
@@ -78,6 +78,7 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
       try {
         const response = await getCalendarStatus();
         setStatus(response.data);
+        if (onConnectionChanged) await onConnectionChanged();
       } catch {
         operationToast.warning({ key: "calendar-operation", title: "Calendar view needs refresh", description: "The operation succeeded. Refresh the connection status to see the latest details." });
       }
@@ -92,10 +93,10 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
   return (
     <section className="admin-panel profile-panel calendar-connection" aria-label="Calendar connection">
       <h2 className="calendar-connection-heading">Google Calendar</h2>
-      <p className="calendar-connection-description">Add your processed schedule to a separate GUC calendar. Classes repeat during the teaching period in Cairo time. Sync again whenever your processed schedule changes.</p>
+      <p className="calendar-connection-description">Connect Google Calendar anytime. Personal events sync automatically as you create or update them, and your processed weekly classes sync automatically in Cairo time.</p>
       <p className="calendar-connection-privacy">Connect securely through Google. We never ask for or store your Google password.</p>
       {loadingStatus && !busy && <p className="loading-indicator" role="status">Loading connection...</p>}
-      {params.get("calendar") === "connected" && status?.status === "CONNECTED" && <p role="status">Google Calendar connected. You can now synchronize your processed schedule.</p>}
+      {params.get("calendar") === "connected" && status?.status === "CONNECTED" && <p role="status">Google Calendar connected. New events and processed schedules sync automatically.</p>}
       {params.get("calendar") === "denied" && <p role="status">Google Calendar access was not granted. You can try connecting again.</p>}
       {error && <p className="eligible-courses-error" role="alert">{error}</p>}
       {status && <>
@@ -103,7 +104,7 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
         {status.lastSynchronizedAt && <p>Last synchronized: {formatTimestamp(status.lastSynchronizedAt, { timeZone: "Africa/Cairo" })} (Cairo)</p>}
         {!status.configured && <p role="status">Google Calendar is not configured. Please contact administration.</p>}
         <div className="calendar-connection-actions">
-          <button type="button" className="secondary-button" disabled={busy || (status.status !== "CONNECTED" && (!status.configured || !canSynchronize))} aria-describedby={status.status !== "CONNECTED" && !canSynchronize ? "calendar-schedule-status-hint" : undefined} onClick={() => run(status.status === "CONNECTED" ? "open" : "authorize")}>
+          <button type="button" className="secondary-button" disabled={busy || (status.status !== "CONNECTED" && !status.configured)} onClick={() => run(status.status === "CONNECTED" ? "open" : "authorize")}>
             {["open", "authorize"].includes(busy) ? (
               <span className="loading-indicator" role="status">{busy === "open" ? "Opening…" : "Connecting…"}</span>
             ) : <><GoogleLogo />{status.status === "CONNECTED" ? "Open Google Calendar" : status.status === "DISCONNECTED" ? "Connect Google Calendar" : "Reconnect Google Calendar"}</>}
@@ -111,8 +112,8 @@ export default function CalendarConnectionPanel({ scheduleStatus }) {
           {status.status === "CONNECTED" && <button type="button" className="secondary-button action-text-button" disabled={busy || !status.configured || !canSynchronize} aria-describedby={!canSynchronize ? "calendar-schedule-status-hint" : undefined} onClick={() => run("sync")}>{busy === "sync" ? <span className="loading-indicator" role="status">Synchronizing…</span> : "Synchronize processed schedule"}</button>}
           {status.status !== "DISCONNECTED" && <button type="button" className="secondary-button action-text-button" disabled={busy} onClick={() => run("disconnect")}>{busy === "disconnect" ? <span className="loading-indicator" role="status">Disconnecting…</span> : "Disconnect Google Calendar"}</button>}
         </div>
-        {!canSynchronize && <p id="calendar-schedule-status-hint">Your schedule must be processed before you can connect or synchronize it with Google Calendar.</p>}
-        {status.status !== "DISCONNECTED" && <p className="calendar-disconnect-description">Disconnecting removes the app-created GUC schedule calendar and revokes this app's Google access.</p>}
+        {!canSynchronize && <p id="calendar-schedule-status-hint">Personal events sync automatically once connected. Your weekly classes will appear automatically once your schedule is processed.</p>}
+        {status.status !== "DISCONNECTED" && <p className="calendar-disconnect-description">Disconnecting removes the app-created GUC calendar and revokes this app's Google access.</p>}
       </>}
       {error && <button type="button" className="secondary-button action-text-button" disabled={busy || loadingStatus} onClick={() => { setLoadingStatus(true); setReload((value) => value + 1); }}>Refresh calendar connection</button>}
     </section>

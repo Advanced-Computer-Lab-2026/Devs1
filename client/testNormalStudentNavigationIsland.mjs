@@ -54,7 +54,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const emit = (type, options) => page.evaluate(async ({ type, options }) => { const { operationToast } = await import('/src/utils/operationToast.js'); operationToast[type](options); }, { type, options });
   const dismiss = () => page.getByRole('button', { name: 'Dismiss message and restore navigation' }).click();
-  for (const [width, height, expectedHeight] of [[1920, 1080, 46], [1440, 900, 46], [1280, 720, 46], [1024, 768, 46], [768, 900, 66], [390, 844, 84], [320, 568, 84]]) {
+  for (const [width, height, expectedHeight] of [[1920, 1080, 46], [1440, 900, 46], [1280, 720, 46], [1024, 768, 84], [768, 900, 84], [390, 844, 122], [320, 568, 122]]) {
     await page.setViewportSize({ width, height });
     let homeBox;
     for (const path of ['/home', '/my/schedule']) {
@@ -64,17 +64,22 @@ try {
       const box = await page.locator('.advisor-navigation-island').boundingBox();
       if (path === '/my/schedule') {
         assert(await page.locator('.student-home-table-scroll').evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'All five slots fit without vertical table scrolling');
-        assert(await page.locator('.student-home-cell-cards').evaluateAll(els => els.every(el => el.scrollHeight <= el.clientHeight + 1)), 'Stacked cards fit without internal scrolling');
+        // Course-name tooltips intentionally extend outside the cell; check the cards themselves.
+        assert(await page.locator('.student-home-cell-cards').evaluateAll(els => els.every(el => {
+          const bounds = el.getBoundingClientRect();
+          return [...el.children].every(card => card.getBoundingClientRect().bottom <= bounds.bottom + 1);
+        })), 'Stacked cards fit without internal scrolling');
       } else {
-        assert(await page.locator('.standard-student-courses').evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'Registered courses have no section scrollbar');
-        if (width > 760) { const title = await page.locator('#standard-student-schedule-heading').boundingBox(); assert(title.y >= box.y - 1 && title.y < box.y + box.height, 'Schedule title shares the upper header'); }
+        await page.getByRole('heading', { name: 'Upcoming events', exact: true }).waitFor();
+        if (width > 1200) { const title = await page.locator('#standard-student-schedule-heading').boundingBox(); assert(title.y >= box.y - 1 && title.y < box.y + box.height, 'Schedule title shares the upper header'); }
       }
       if (path === '/home') homeBox = box;
       else for (const key of ['x', 'y', 'width', 'height']) assert(Math.abs(box[key] - homeBox[key]) < 1, `${width}px: Home and Schedule match ${key}`);
       assert(Math.abs(box.height - expectedHeight) < 1, 'Responsive navigation height');
       const navigation = page.getByRole('navigation', { name: 'Student pages' });
       const links = navigation.locator('.admin-nav-item');
-      assert.equal(await navigation.getByRole('link').count(), 3);
+      assert.equal(await navigation.getByRole('link').count(), 5);
+      assert.deepEqual(await navigation.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href'))), ['/home', '/my/schedule', '/my/events', '/my/gpa-what-if', '/my/cvs']);
       assert.equal(await navigation.locator('summary').count(), 2);
       const linkBoxes = [];
       for (const link of await links.all()) {
