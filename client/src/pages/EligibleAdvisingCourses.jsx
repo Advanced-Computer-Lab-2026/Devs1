@@ -551,6 +551,21 @@ function ScheduleSuggestionDialog({ suggestion, applying, onApply, onClose }) {
     ["tutorialGroupNumber", "Tutorial"],
     ["labGroupNumber", "Lab"],
   ];
+  const groupFieldByType = { LECTURE: "lectureGroupNumber", TUTORIAL: "tutorialGroupNumber", LAB: "labGroupNumber" };
+  // Place only the suggested courses on the shared weekly timetable, in the
+  // slots of the groups the suggestion chose.
+  const suggestedActivities = suggestion.courses.flatMap((item) => item.rows.map((row) => ({
+    courseId: item.course.courseId,
+    courseCode: item.course.code,
+    courseName: item.course.name,
+    type: row.type,
+    frequency: row.frequency,
+    dayName: row.day,
+    startTime: row.startTime,
+    endTime: row.endTime,
+    room: row.room,
+    [groupFieldByType[row.type]]: row.groupNumber,
+  })));
 
   return (
     <dialog className="advising-schedule-suggestion-dialog" ref={dialogRef}
@@ -570,6 +585,11 @@ function ScheduleSuggestionDialog({ suggestion, applying, onApply, onClose }) {
         <div className="advising-schedule-suggestion-body">
           <p className="detail-note">{suggestion.existingCount} course{suggestion.existingCount === 1 ? "" : "s"} already in the draft will stay as they are. Review the proposed groups before applying them.</p>
           {suggestion.preferencesUsed > 0 ? <p className="detail-note">The suggestion considered {suggestion.preferencesUsed} ranked student preference{suggestion.preferencesUsed === 1 ? "" : "s"}, while keeping course, capacity, timetable and credit-hour rules in place.</p> : null}
+          {suggestedActivities.length ? (
+            <div className="advising-draft-timetable advising-suggestion-timetable">
+              <StudentWeeklyTimetable activities={suggestedActivities} showEndTimes showDetails />
+            </div>
+          ) : null}
           {suggestion.courses.length ? (
             <ul className="advising-suggestion-course-list">
               {suggestion.courses.map((item) => (
